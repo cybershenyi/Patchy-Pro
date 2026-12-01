@@ -1,3 +1,4 @@
+#include <QDockWidget>
 #include <QFontComboBox>
 #include <QFormLayout>
 // MainWindow's right-hand panels, split out of main_window.cpp: create_docks builds
@@ -397,6 +398,8 @@ private:
     if (visible.empty()) {
       return Prefixes::Shown;
     }
+    if (parentWidget() && parentWidget()->objectName() == "layersPanel")
+      return Prefixes::Shown;
     const auto room = width + shrink_room(visible);
     return run_width(visible, 0, visible.size()) > room &&
                    run_width(visible, 0, visible.size(), Prefixes::Dropped) <= room
@@ -939,6 +942,12 @@ constexpr char kWindowPanelIdProperty[] = "patchy.windowPanelId";
 }  // namespace
 
 void MainWindow::show_panel(const QString& panel_id) {
+  if (auto *native = findChild<QDockWidget *>("studio." + panel_id)) {
+    release_home_screen_chrome(native);
+    native->show();
+    native->raise();
+    return;
+  }
   if (panel_column_ == nullptr || !panel_column_->has_panel(panel_id)) {
     return;
   }
@@ -951,6 +960,13 @@ void MainWindow::show_panel(const QString& panel_id) {
 }
 
 void MainWindow::toggle_window_panel(const QString& panel_id) {
+  if (auto *native = findChild<QDockWidget *>("studio." + panel_id)) {
+    if (native->isHidden())
+      show_panel(panel_id);
+    else
+      native->hide();
+    return;
+  }
   if (panel_column_ == nullptr || !panel_column_->has_panel(panel_id)) {
     return;
   }
@@ -1007,7 +1023,10 @@ void MainWindow::install_window_panel_entries() {
     auto* action = new QAction(window_menu);
     action->setObjectName(QLatin1String(panel.action_name));
     action->setCheckable(true);
-    action->setChecked(panel_column_->panel_visible(id));
+    if (auto *native = findChild<QDockWidget *>("studio." + id))
+      action->setChecked(!native->isHidden());
+    else
+      action->setChecked(panel_column_->panel_visible(id));
     action->setMenuRole(QAction::NoRole);
     action->setProperty(kWorksWithoutDocumentProperty, true);
     action->setProperty(kWindowPanelIdProperty, id);
@@ -1016,7 +1035,10 @@ void MainWindow::install_window_panel_entries() {
                     panel.default_key == Qt::Key_unknown ? QKeySequence() : QKeySequence(panel.default_key));
     connect(action, &QAction::triggered, this, [this, action, id] {
       toggle_window_panel(id);
-      action->setChecked(panel_column_->panel_visible(id));
+      if (auto *native = findChild<QDockWidget *>("studio." + id))
+        action->setChecked(!native->isHidden());
+      else
+        action->setChecked(panel_column_->panel_visible(id));
     });
     window_panel_actions_.push_back(action);
   }
@@ -1108,7 +1130,10 @@ void MainWindow::sort_window_panel_entries() {
     window_menu->removeAction(action);
     window_menu->insertAction(window_documents_separator_, action);
     if (const auto id = action->property(kWindowPanelIdProperty).toString(); !id.isEmpty()) {
-      action->setChecked(panel_column_->panel_visible(id));
+      if (auto *native = findChild<QDockWidget *>("studio." + id))
+        action->setChecked(!native->isHidden());
+      else
+        action->setChecked(panel_column_->panel_visible(id));
     }
   }
   std::vector<QAction*> trailing{window_toolbars_separator_};
@@ -1628,6 +1653,9 @@ void MainWindow::reset_panels() {
   // until a document opens.
   const bool home_chrome = home_screen_chrome_hidden_;
   set_home_screen_chrome_hidden(false);
+  const auto state = property("studioDefaultDockLayout").toByteArray();
+  if (!state.isEmpty())
+    restoreState(state);
   // The titles first, so the heights below are measured with the rows in place.
   set_panel_titles_visible(true);
   for (const auto& id : panel_column_->panel_ids()) {
@@ -2980,10 +3008,19 @@ void MainWindow::create_docks() {
   const auto typography = section("Typography","文字排版",{active_layer_text_label_});
   auto *family = new QFontComboBox(typography.body);
   family->setObjectName("studioInspectorFont");
-  auto *size = new QDoubleSpinBox(typography.body);
+  auto *size = new UnitSpinBox(SpinUnit::Points, typography.body);
   size->setObjectName("studioInspectorSize");
   size->setRange(text_size_spin_->minimum(),text_size_spin_->maximum());
   size->setSuffix(" pt"); size->setKeyboardTracking(false);
+  size->setProperty("studioTypeUnit", true);
+  size->set_context_provider([this] {
+    return UnitConversionContext{
+        has_active_document() ? text_size_ppi(document()) : 300.0, 0};
+  });
+  size->set_display_unit(
+      app_settings().value("studio/typePoints", false).toBool()
+          ? SpinUnit::Points
+          : SpinUnit::Pixels);
   auto *typeForm = new QFormLayout;
   typography.layout->insertLayout(0,typeForm);
   typeForm->addRow(family);
@@ -2996,9 +3033,18 @@ void MainWindow::create_docks() {
   tracking->setRange(-1000,1000);
   tracking->setObjectName("studioTracking");
   tracking->setKeyboardTracking(false);
-  auto *leading = new QDoubleSpinBox;
+  auto *leading = new UnitSpinBox(SpinUnit::Points);
   leading->setRange(0.01,10000); leading->setSuffix(" pt");
   leading->setObjectName("studioLeading"); leading->setKeyboardTracking(false);
+  leading->setProperty("studioTypeUnit", true);
+  leading->set_context_provider([this] {
+    return UnitConversionContext{
+        has_active_document() ? text_size_ppi(document()) : 300.0, 0};
+  });
+  leading->set_display_unit(
+      app_settings().value("studio/typePoints", false).toBool()
+          ? SpinUnit::Points
+          : SpinUnit::Pixels);
   auto *autoLeading = new QCheckBox;
   autoLeading->setObjectName("studioAutoLeading");
   bind_widget_text(autoLeading,QT_TR_NOOP("Auto leading"));
@@ -3142,6 +3188,43 @@ void MainWindow::create_docks() {
 
   // Beside the document tabs: the tabs take every width change, the column keeps its
   // width, and the splitter handle is the column's draggable edge.
+  setDockNestingEnabled(true);
+  QList<QDockWidget *> studioPanels;
+  auto makeDock = [&](const PanelSpec &spec) {
+    auto *native = new QDockWidget(spec.title, this);
+    native->setObjectName("studio." + spec.id);
+    auto *holder = new QWidget;
+    auto *box = new QVBoxLayout(holder);
+    box->setContentsMargins(2, 2, 2, 2);
+    box->setSpacing(2);
+    if (spec.header_widget)
+      box->addWidget(spec.header_widget, 0, Qt::AlignRight);
+    if (qobject_cast<QAbstractScrollArea *>(spec.content))
+      box->addWidget(spec.content);
+    else {
+      auto *scroll = new QScrollArea;
+      scroll->setWidgetResizable(true);
+      scroll->setFrameShape(QFrame::NoFrame);
+      scroll->setWidget(spec.content);
+      box->addWidget(scroll);
+    }
+    native->setWidget(holder);
+    native->setStyleSheet(
+        "QDockWidget::title { padding: 4px 7px; background: palette(midlight); "
+        "border-bottom: 1px solid palette(mid); }");
+    addDockWidget(Qt::RightDockWidgetArea, native);
+    for (auto [id, title] : kPanelTitles)
+      if (spec.id == QLatin1String(id)) {
+        register_retranslation(
+            [native, title] { native->setWindowTitle(tr(title)); });
+      }
+    studioPanels.append(native);
+    native->setVisible(spec.id == "layersDock" || spec.id == "propertiesDock");
+  };
+  for (const auto &spec : tab_specs)
+    makeDock(spec);
+  for (const auto &spec : panel_specs)
+    makeDock(spec);
   auto *fold = new QToolButton(panel_column_);
   fold->setObjectName("studioFoldProperties");
   fold->setCheckable(true);
@@ -3149,22 +3232,20 @@ void MainWindow::create_docks() {
   auto *columnLayout = qobject_cast<QVBoxLayout*>(panel_column_->layout());
   columnLayout->insertWidget(0,fold,0,Qt::AlignRight);
   auto *stack = panel_column_->findChild<QSplitter*>("panelColumnSplitter");
-  connect(fold,&QToolButton::toggled,this,[=,this](bool folded) {
-    panel_column_->setProperty("studioFolded",folded);
-    if (folded) panel_column_->setProperty("expandedWidth",panel_column_->width());
-    stack->setVisible(!folded);
-    fold->setText(folded ? QStringLiteral("«") : QStringLiteral("»"));
-    if (folded) panel_column_->setFixedWidth(28);
-    else {
-      panel_column_->setMaximumWidth(QWIDGETSIZE_MAX);
-      panel_column_->setMinimumWidth(kRightDockFloorWidth);
-      apply_right_column_width(std::max(kRightDockFloorWidth,panel_column_->property("expandedWidth").toInt()));
-      update_right_dock_minimum_width();
+  stack->hide();
+  panel_column_->setFixedWidth(28);
+  connect(fold, &QToolButton::toggled, this, [=](bool folded) {
+    for (auto *d : studioPanels) {
+      if (d->isFloating())
+        continue;
+      if (folded) {
+        d->setProperty("beforeFold", !d->isHidden());
+        d->hide();
+      } else if (d->property("beforeFold").toBool())
+        d->show();
     }
-    app_settings().setValue("studio/foldProperties",folded);
+    fold->setText(folded ? QStringLiteral("«") : QStringLiteral("»"));
   });
-  if (app_settings().value("studio/foldProperties").toBool())
-    QTimer::singleShot(0,fold,[fold]{fold->setChecked(true);});
   workspace_splitter_->addWidget(panel_column_);
   workspace_splitter_->setStretchFactor(0, 1);
   workspace_splitter_->setStretchFactor(1, 0);

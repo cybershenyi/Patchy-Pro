@@ -2017,6 +2017,15 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
   snap_targets_layout->addWidget(snap_selection_check, 3, 0, 1, 2);
 
   view_form->addRow(tr("Default units:"), ruler_units_combo);
+  auto *typeUnits = new QComboBox(view_group);
+  typeUnits->addItems({"px", "pt"});
+  typeUnits->setCurrentIndex(
+      app_settings().value("studio/typePoints", false).toBool());
+  view_form->addRow(LocalizationManager::instance().current_language() ==
+                            "zh_CN"
+                        ? QStringLiteral("文字单位")
+                        : QStringLiteral("Text units"),
+                    typeUnits);
   view_form->addRow(tr("Default visibility:"), visibility_row);
   view_form->addRow(tr("Grid spacing:"), grid_spacing_spin);
   view_form->addRow(tr("Grid subdivisions:"), grid_subdivisions_spin);
@@ -2600,6 +2609,11 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
     apply_tool_palette_preferences(toolbar_icon_size_from_token(toolbar_icon_size_combo->currentData().toString()),
                                    tool_flyout_open_mode_from_token(tool_flyout_open_combo->currentData().toString()));
     set_use_shift_for_tool_switch(use_shift_tool_switch_check->isChecked());
+    settings.setValue("studio/typePoints", typeUnits->currentIndex() == 1);
+    for (auto *spin : findChildren<UnitSpinBox *>())
+      if (spin->property("studioTypeUnit").toBool())
+        spin->set_display_unit(typeUnits->currentIndex() ? SpinUnit::Points
+                                                         : SpinUnit::Pixels);
     set_ruler_unit_preference(measurement_unit_from_settings_token(
         ruler_units_combo->currentData().toString(), MeasurementUnit::Pixels));
     settings.setValue(QStringLiteral("view/rulerUnits"), ruler_units_combo->currentData().toString());
@@ -3595,7 +3609,8 @@ void MainWindow::load_view_settings() {
   show_outside_canvas_ = settings.value(QStringLiteral("view/contentOutsideCanvas"), false).toBool();
   if (outside_canvas_action_) outside_canvas_action_->setChecked(show_outside_canvas_);
   view_grid_visible_ = settings.value(QStringLiteral("view/gridVisible"), view_grid_visible_).toBool();
-  view_pixel_grid_visible_ = settings.value(QStringLiteral("view/pixelGrid"), view_pixel_grid_visible_).toBool();
+  view_pixel_grid_visible_ =
+      settings.value(QStringLiteral("studio/pixelGrid"), false).toBool();
   view_pixel_grid_min_zoom_percent_ = valid_pixel_grid_min_zoom_percent(
       settings.value(QStringLiteral("view/pixelGridMinZoom"), kDefaultPixelGridMinZoomPercent).toInt());
   view_guides_visible_ = settings.value(QStringLiteral("view/guidesVisible"), view_guides_visible_).toBool();
@@ -3686,7 +3701,7 @@ void MainWindow::save_view_settings() const {
   settings.setValue(QStringLiteral("view/rulerUnits"), measurement_unit_settings_token(ruler_unit_));
   settings.setValue(QStringLiteral("view/contentOutsideCanvas"), show_outside_canvas_);
   settings.setValue(QStringLiteral("view/gridVisible"), view_grid_visible_);
-  settings.setValue(QStringLiteral("view/pixelGrid"), view_pixel_grid_visible_);
+  settings.setValue(QStringLiteral("studio/pixelGrid"), false);
   settings.setValue(QStringLiteral("view/pixelGridMinZoom"), view_pixel_grid_min_zoom_percent_);
   settings.setValue(QStringLiteral("view/guidesVisible"), view_guides_visible_);
   settings.setValue(QStringLiteral("view/guidesLocked"), view_guides_locked_);

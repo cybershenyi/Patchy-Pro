@@ -1,14 +1,8 @@
-#include <QCheckBox>
-#include <QComboBox>
-#include <QFormLayout>
-#include <QKeySequenceEdit>
-#include <QDialogButtonBox>
-#include <QHeaderView>
-#include <QToolBar>
-#include <QToolButton>
 #include "psd/psd_document_io.hpp"
 #include "ui/app_settings.hpp"
 #include "ui/canvas_widget.hpp"
+#include "ui/dialog_utils.hpp"
+#include "ui/hotkey_sets.hpp"
 #include "ui/image_document_io.hpp"
 #include "ui/localization.hpp"
 #include "ui/main_window.hpp"
@@ -16,16 +10,24 @@
 #include "ui/new_layer_dialog.hpp"
 #include "ui/web_export.hpp"
 #include <QBoxLayout>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDialogButtonBox>
 #include <QDir>
 #include <QDockWidget>
 #include <QFileInfo>
+#include <QFormLayout>
+#include <QHeaderView>
 #include <QInputDialog>
+#include <QKeySequenceEdit>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QScopedValueRollback>
 #include <QStatusBar>
 #include <QTimer>
+#include <QToolBar>
+#include <QToolButton>
 #include <QTreeWidget>
 
 namespace patchy::ui {
@@ -177,11 +179,16 @@ void MainWindow::create_action_panel() {
   auto *body = new QWidget(dock);
   auto *column = new QVBoxLayout(body);
   action_tree_ = new QTreeWidget(body);
+  action_tree_->setExpandsOnDoubleClick(false);
   action_tree_->setColumnCount(2);
   action_tree_->header()->setStretchLastSection(false);
   action_tree_->header()->setSectionResizeMode(0, QHeaderView::Stretch);
   action_tree_->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
   action_tree_->setHeaderHidden(true);
+  auto *foldAction = new QToolButton(body);
+  foldAction->setText(QStringLiteral("»"));
+  foldAction->setObjectName("studioFoldAction");
+  column->addWidget(foldAction, 0, Qt::AlignRight);
   column->addWidget(action_tree_);
   auto *row = new QHBoxLayout;
   column->addLayout(row);
@@ -202,6 +209,15 @@ void MainWindow::create_action_panel() {
   remove->setObjectName("actionDeleteButton");
   stop->setEnabled(false);
   recorded_actions_ = app_settings().value("customActions/library").toMap();
+  if (!app_settings().value("studio/atnGroup1").toBool()) {
+    const QString name = QStringLiteral("新建白图层");
+    if (!recorded_actions_.contains(name)) {
+      recorded_actions_.insert(name,
+                               QVariantList{QVariantMap{{"kind", "layer"}}});
+      app_settings().setValue("customActions/library", recorded_actions_);
+    }
+    app_settings().setValue("studio/atnGroup1", true);
+  }
   for (auto it = recorded_actions_.cbegin(); it != recorded_actions_.cend();
        ++it) {
     auto *item = new QTreeWidgetItem(action_tree_, {it.key()});
@@ -316,6 +332,20 @@ void MainWindow::create_action_panel() {
   };
   for (int i = 0; i < action_tree_->topLevelItemCount(); ++i)
     bindShortcut(action_tree_->topLevelItem(i));
+  if (!app_settings().value("studio/qiuKeysInitialized").toBool()) {
+    auto keys =
+        hotkey_set_overrides(*find_builtin_hotkey_set(QStringLiteral("qiu")),
+                             hotkey_registry_.commands());
+    const auto previous = hotkey_registry_.overrides();
+    for (auto it = previous.cbegin(); it != previous.cend(); ++it)
+      if (it.key().startsWith("recorded."))
+        keys.insert(it.key(), it.value());
+    if (!keys.contains("recorded.新建白图层"))
+      keys.insert("recorded.新建白图层", {QKeySequence(Qt::Key_F1)});
+    hotkey_registry_.apply_overrides(keys);
+    app_settings().setValue("hotkeySets/active", "qiu");
+    app_settings().setValue("studio/qiuKeysInitialized", true);
+  }
   connect(stop, &QPushButton::clicked, this, [this, bindShortcut] {
     for (int i = 0; i < action_tree_->topLevelItemCount(); ++i) {
       auto *item = action_tree_->topLevelItem(i);
@@ -345,8 +375,11 @@ void MainWindow::create_action_panel() {
     QHBoxLayout functionLayout(&functionRow);
     functionLayout.setContentsMargins(0,0,0,0);
     QComboBox functionKey;
+    functionKey.setMinimumWidth(90);
+    dialog.setMinimumWidth(395);
     functionKey.addItem(QStringLiteral("—"));
     for (int f=1;f<=19;++f) functionKey.addItem(QStringLiteral("F%1").arg(f));
+    fit_combo_popup_to_entries(functionKey);
     QCheckBox shift(QStringLiteral("Shift"));
 #ifdef Q_OS_MACOS
     QCheckBox command(QStringLiteral("Command"));
@@ -430,9 +463,11 @@ void MainWindow::create_action_panel() {
     if (!binding.isEmpty()) overrides.insert("recorded."+next,binding);
     hotkey_registry_.apply_overrides(overrides);
   });
-  connect(action_tree_, &QTreeWidget::itemDoubleClicked,this,[options](QTreeWidgetItem* item,int) {
-    if (!item->parent()) options->click();
-  });
+  connect(action_tree_, &QTreeWidget::itemDoubleClicked, this,
+          [options](QTreeWidgetItem *item, int) {
+            if (item)
+              options->click();
+          });
   for (const auto &id :
        {"select.all", "select.deselect", "select.inverse", "layer.merge_down",
         "layer.merge_visible", "layer.duplicate", "image.flip_horizontal",
@@ -494,6 +529,8 @@ void MainWindow::create_action_panel() {
     if (auto *menu = menuBar()->findChild<QMenu *>("windowMenu"))
       menu->addAction(panel->toggleViewAction());
   }
+  if (auto *layers = findChild<QDockWidget *>("studio.layersDock"))
+    splitDockWidget(layers, character_dock_, Qt::Horizontal);
   tabifyDockWidget(character_dock_, paragraph_dock_);
   tabifyDockWidget(character_dock_, dock);
   dock->raise();
@@ -506,6 +543,7 @@ void MainWindow::create_action_panel() {
   fold->setObjectName("studioFoldTools");
   fold->setFixedWidth(23);
   rail->addWidget(fold);
+  connect(foldAction, &QToolButton::clicked, fold, &QToolButton::click);
   const auto updateRail = [=] {
     bool any = false;
     for (auto *panel : docks) any |= !panel->isHidden() && !panel->isFloating();
@@ -528,7 +566,8 @@ void MainWindow::create_action_panel() {
     updateRail();
   });
   for (auto *panel : docks) connect(panel,&QDockWidget::visibilityChanged,fold,updateRail);
-  const auto state = app_settings().value("studio/dockLayout").toByteArray();
+  const auto state = app_settings().value("studio/dockLayout3").toByteArray();
+  setProperty("studioDefaultDockLayout", saveState());
   if (!state.isEmpty()) restoreState(state);
   register_retranslation(updateRail);
   updateRail();

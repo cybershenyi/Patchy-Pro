@@ -2007,6 +2007,44 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   // presets, the pixel sizes taken from the New Document templates and the user's saved
   // presets switch to the mode they belong to. The rows come from ui/crop_presets.hpp.
   add_option_label(QT_TR_NOOP("Preset:"), {CanvasTool::Crop});
+  crop_delete_pixels_check_ =
+      new CheckGlyphBox(tr("Delete Cropped Pixels"), toolbar);
+  crop_delete_pixels_check_->setObjectName(
+      QStringLiteral("cropDeletePixelsCheck"));
+  crop_delete_pixels_check_->setChecked(current_crop_delete_pixels_);
+  bind_tooltip(crop_delete_pixels_check_,
+               QT_TR_NOOP("Crop every layer to the new canvas; off, layers "
+                          "keep their pixels beyond it"));
+  add_option_separator({CanvasTool::Crop});
+  add_option_widget(crop_delete_pixels_check_, {CanvasTool::Crop});
+  connect(crop_delete_pixels_check_, &QCheckBox::toggled, this,
+          [this](bool checked) {
+            current_crop_delete_pixels_ = checked;
+            save_tool_settings();
+          });
+  auto *fill = new QComboBox(toolbar);
+  fill->setObjectName("studioCropFill");
+  const bool chinese =
+      LocalizationManager::instance().current_language() == "zh_CN";
+  for (const auto &label :
+       (chinese ? QStringList{"填充：透明", "填充：背景色", "填充：前景色"}
+                : QStringList{"Fill: Transparent", "Fill: Background",
+                              "Fill: Foreground"}))
+    fill->addItem(label);
+  fill->setCurrentIndex(app_settings().value("studio/cropFill", 0).toInt());
+  connect(fill, &QComboBox::currentIndexChanged, this,
+          [](int i) { app_settings().setValue("studio/cropFill", i); });
+  register_retranslation([fill] {
+    const bool zh =
+        LocalizationManager::instance().current_language() == "zh_CN";
+    const QStringList labels =
+        zh ? QStringList{"填充：透明", "填充：背景色", "填充：前景色"}
+           : QStringList{"Fill: Transparent", "Fill: Background",
+                         "Fill: Foreground"};
+    for (int i = 0; i < labels.size(); ++i)
+      fill->setItemText(i, labels[i]);
+  });
+  add_option_widget(fill, {CanvasTool::Crop});
   crop_preset_combo_ = new ElidingComboBox(toolbar);
   crop_preset_combo_->setObjectName(QStringLiteral("cropPresetCombo"));
   // A fixed width: a saved preset's name never changes the bar's row (the popup widens to
@@ -2305,17 +2343,6 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   apply_crop_guide_options();
   // Canvas Size's two layer options, as Photoshop's "Delete Cropped Pixels"
   // (on by default there too) plus Patchy's own off-canvas layer delete.
-  crop_delete_pixels_check_ = new CheckGlyphBox(tr("Delete Cropped Pixels"), toolbar);
-  crop_delete_pixels_check_->setObjectName(QStringLiteral("cropDeletePixelsCheck"));
-  crop_delete_pixels_check_->setChecked(current_crop_delete_pixels_);
-  bind_tooltip(crop_delete_pixels_check_,
-               QT_TR_NOOP("Crop every layer to the new canvas; off, layers keep their pixels beyond it"));
-  add_option_separator({CanvasTool::Crop});
-  add_option_widget(crop_delete_pixels_check_, {CanvasTool::Crop});
-  connect(crop_delete_pixels_check_, &QCheckBox::toggled, this, [this](bool checked) {
-    current_crop_delete_pixels_ = checked;
-    save_tool_settings();
-  });
   crop_delete_layers_check_ = new CheckGlyphBox(tr("Delete Off-Canvas Layers"), toolbar);
   crop_delete_layers_check_->setObjectName(QStringLiteral("cropDeleteLayersCheck"));
   crop_delete_layers_check_->setChecked(current_crop_delete_layers_);
@@ -2747,6 +2774,12 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
       brush_preset_combo_,
       {CanvasTool::Brush, CanvasTool::MixerBrush, CanvasTool::Clone, CanvasTool::Healing, CanvasTool::Smudge,
        CanvasTool::Eraser});
+  auto *saveBrush = new QPushButton(QStringLiteral("＋"), toolbar);
+  bind_tooltip(saveBrush, QT_TR_NOOP("Save Current Brush..."));
+  add_option_widget(saveBrush, {CanvasTool::Brush, CanvasTool::Eraser,
+                                CanvasTool::MixerBrush});
+  connect(saveBrush, &QPushButton::clicked, this,
+          &MainWindow::save_current_automation_brush);
   // The tip and its Dynamics join the Preset group at the start of the bar: what the brush
   // is comes before how it paints (GitHub issue 364 follow-up). Pattern Stamp has no Preset,
   // so its bar starts with Tip.
@@ -5887,6 +5920,11 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   text_size_auto_points_ = text_size_spin_->value();
   // Sized for a realistic widest value; the trimmed max ("10000 pt") is narrower.
   text_size_spin_->setProperty(kToolbarSpinboxWidthSampleProperty, 888.88);
+  text_size_spin_->setProperty("studioTypeUnit", true);
+  text_size_spin_->set_display_unit(
+      app_settings().value("studio/typePoints", false).toBool()
+          ? SpinUnit::Points
+          : SpinUnit::Pixels);
   configure_toolbar_spinbox(text_size_spin_, 60);
   add_option_widget(text_size_spin_, {CanvasTool::Text, CanvasTool::TypeMask});
   // Anti-alias lives in the Character panel and Type > Anti-Alias (GitHub issue 673); the bar

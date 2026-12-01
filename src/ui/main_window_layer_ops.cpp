@@ -1,42 +1,45 @@
-#include "ui/palette_panel.hpp"
-#include "ui/theme_script_host.hpp"
 #include "core/artboard.hpp"
 #include "core/layer.hpp"
-#include "core/pixel_buffer.hpp"
-#include "core/smart_filter_effects.hpp"
-#include "core/pattern_resource.hpp"
-#include "core/smart_filter.hpp"
-#include "ui/appearance_edits.hpp"
 #include "core/layer_alignment.hpp"
+#include "core/pattern_resource.hpp"
+#include "core/pixel_buffer.hpp"
+#include "core/rotated_crop.hpp"
+#include "core/smart_filter.hpp"
+#include "core/smart_filter_effects.hpp"
+#include "formats/animation_timing.hpp"
+#include "ui/appearance_edits.hpp"
 #include "ui/appearance_properties.hpp"
 #include "ui/fill_dialog.hpp"
+#include "ui/localization.hpp"
+#include "ui/palette_panel.hpp"
+#include "ui/theme_script_host.hpp"
+#include <QAbstractItemView>
 #include <QAction>
+#include <QActionGroup>
 #include <QApplication>
 #include <QByteArray>
 #include <QCheckBox>
 #include <QColor>
-#include <QAbstractItemView>
 #include <QComboBox>
-#include <QFontMetrics>
 #include <QCoreApplication>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
-#include <QFileInfo>
 #include <QEvent>
 #include <QEventLoop>
+#include <QFileInfo>
+#include <QFontMetrics>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QImage>
 #include <QLabel>
 #include <QLatin1Char>
 #include <QLineEdit>
-#include <QActionGroup>
 #include <QMenu>
-#include <QPainter>
 #include <QMessageBox>
 #include <QMimeData>
 #include <QObject>
+#include <QPainter>
 #include <QPoint>
 #include <QPointF>
 #include <QPointer>
@@ -63,9 +66,8 @@
 #include <QWidget>
 #include <Qt>
 #include <QtGlobal>
-#include <vector>
 #include <span>
-#include "formats/animation_timing.hpp"
+#include <vector>
 // MainWindow's clipboard and layer operations, split out of main_window.cpp:
 // the cut/copy/copy-merged/paste flows and system-clipboard plumbing, the
 // transform/warp dialogs, layer add/folder/via-copy/via-cut, masks, duplicate,
@@ -7371,15 +7373,22 @@ void MainWindow::commit_crop_rect(QRect rect, double angle_degrees) {
     return;
   }
   // A refusal leaves the crop session alive so the user can still adjust or Esc.
-  if (refuse_crop_with_artboards() || refuse_document_geometry_change()) {
+  const bool rotated = std::abs(angle_degrees) >= 0.01;
+  if (refuse_crop_with_artboards() ||
+      (document_contains_unparsed_smart_objects(document()) &&
+       refuse_document_geometry_change())) {
     return;
   }
 
   auto& doc = document();
   auto cropped_document = doc;
-  const auto extension_color = edit_color(canvas_->secondary_color());
+  const auto fillChoice = app_settings().value("studio/cropFill", 0).toInt();
+  const auto extension_color =
+      fillChoice == 1   ? edit_color(canvas_->secondary_color())
+      : fillChoice == 2 ? edit_color(canvas_->primary_color())
+                        : EditColor{0, 0, 0, 0};
   const auto frame = to_core_rect(rect);
-  const auto rotated = std::abs(angle_degrees) >= 0.01;
+
   std::size_t deleted_layers = 0;
   if (current_crop_delete_layers_) {
     // Canvas Size's "delete layers fully off the canvas". It runs against the
@@ -7388,7 +7397,11 @@ void MainWindow::commit_crop_rect(QRect rect, double angle_degrees) {
     // is a conservative test: a layer outside it is certainly outside the box.
     deleted_layers = patchy::remove_layers_outside_canvas(cropped_document, frame);
   }
-  if (rotated || current_crop_delete_pixels_) {
+  if (rotated) {
+    if (!rotate_crop_frame(cropped_document, frame, angle_degrees,
+                           extension_color, current_crop_delete_pixels_))
+      return;
+  } else if (current_crop_delete_pixels_) {
     // Delete Cropped Pixels (the default, as in Photoshop): the expansion
     // fills with the background color under a "Background" layer, transparent
     // elsewhere; a rotated box straightens on commit. `crop_document` crops
@@ -7405,6 +7418,62 @@ void MainWindow::commit_crop_rect(QRect rect, double angle_degrees) {
       return;
     }
     patchy::resize_canvas_to_frame(cropped_document, frame, extension_color, false, layer_from_background_name());
+  }
+  if (document_contains_smart_filters(cropped_document)) {
+    auto rebuild = [&](auto &&self, std::vector<Layer> &layers) -> bool {
+      for (auto &layer : layers) {
+        if (const auto *original = layer.smart_filter_stack()) {
+          auto stack = *original;
+          if (!rotated && !stack.mask.bounds.empty()) {
+            stack.mask.bounds.x -= frame.x;
+            stack.mask.bounds.y -= frame.y;
+          }
+          layer.set_smart_filter_stack(std::move(stack));
+          if (!refresh_smart_object_layer_preview(
+                  cropped_document, layer, TransformInterpolation::Bicubic,
+                  true, QFileInfo(session().path).absolutePath()))
+            return false;
+        }
+        if (!layer.children().empty() && !self(self, layer.children()))
+          return false;
+      }
+      return true;
+    };
+    if (!rebuild(rebuild, cropped_document.layers())) {
+      show_status_error(
+          LocalizationManager::instance().current_language() == "zh_CN"
+              ? QStringLiteral(
+                    "该智能滤镜或其源文件无法重新渲染。原文档已保留。")
+              : QStringLiteral("Cannot render this Smart Filter or its source. "
+                               "The document is unchanged."));
+      return;
+    }
+  }
+  QRegion margin;
+  if (extension_color.a) {
+    QTransform originalToResult;
+    originalToResult.translate(frame.width / 2.0, frame.height / 2.0);
+    originalToResult.rotate(rotated ? -angle_degrees : 0.0);
+    originalToResult.translate(-frame.x - frame.width / 2.0,
+                               -frame.y - frame.height / 2.0);
+    margin = QRegion(QRect(0, 0, frame.width, frame.height))
+                 .subtracted(originalToResult.map(
+                     QRegion(QRect(0, 0, doc.width(), doc.height()))));
+  }
+  if (!margin.isEmpty()) {
+    auto active = cropped_document.active_layer_id();
+    auto &added = cropped_document.add_pixel_layer(
+        "Crop fill",
+        PixelBuffer(frame.width, frame.height, cropped_document.format()));
+    EditOptions options;
+    options.primary = extension_color;
+    for (const auto &strip : margin)
+      (void)fill_rect(cropped_document, added.id(), to_core_rect(strip),
+                      options);
+    auto &layers = cropped_document.layers();
+    std::rotate(layers.begin(), layers.end() - 1, layers.end());
+    if (active)
+      cropped_document.set_active_layer(*active);
   }
   push_undo_snapshot(tr("Crop"));
   doc = std::move(cropped_document);

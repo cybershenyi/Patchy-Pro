@@ -1,22 +1,24 @@
-#include "ui/canvas_widget.hpp"
-#include <QKeySequenceEdit>
-#include <QMouseEvent>
-#include <QLineEdit>
-#include <QComboBox>
-#include <QToolButton>
-#include <QMenuBar>
+#include "core/smart_filter.hpp"
+#include "psd/psd_document_io.hpp"
 #include "ui/app_settings.hpp"
+#include "ui/canvas_widget.hpp"
 #include "ui/localization.hpp"
 #include "ui/main_window.hpp"
 #include "ui/new_layer_dialog.hpp"
 #include <QApplication>
+#include <QComboBox>
 #include <QDockWidget>
 #include <QFileInfo>
 #include <QInputDialog>
+#include <QKeySequenceEdit>
+#include <QLineEdit>
+#include <QMenuBar>
+#include <QMouseEvent>
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QTextEdit>
 #include <QTimer>
+#include <QToolButton>
 #include <QTreeWidget>
 #include <iostream>
 
@@ -36,6 +38,9 @@ public:
     {
       MainWindow w;
       w.show();
+      QApplication::processEvents();
+      require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
+              "welcome hides actions");
       makeDoc(w, 160, "First");
       auto *dock = w.findChild<QDockWidget *>("customActionsDock");
       require(dock, "action dock");
@@ -104,7 +109,8 @@ public:
     w.show();
     makeDoc(w, 100, "Second");
     auto *dock = w.findChild<QDockWidget *>("customActionsDock");
-    w.action_tree_->setCurrentItem(w.action_tree_->topLevelItem(0));
+    w.action_tree_->setCurrentItem(
+        w.action_tree_->findItems("Workflow", Qt::MatchExactly).value(0));
     require(w.tool_palette_customization_.two_columns, "persisted toolbar");
     require(w.findChild<QComboBox*>("studioInspectorStyle")->currentIndex()==1, "persisted inspector style");
     auto* item = w.action_tree_->currentItem();
@@ -163,6 +169,58 @@ public:
     mouse(QEvent::MouseButtonPress,{42,30},Qt::LeftButton,Qt::LeftButton);
     mouse(QEvent::MouseButtonRelease,{42,30},Qt::LeftButton,Qt::NoButton);
     require(!canvas->selected_document_region().contains({42,30}) && canvas->selected_document_region().contains({24,30}), "subtract dab");
+    auto *props = w.findChild<QDockWidget *>("studio.propertiesDock");
+    require(props && w.findChild<QDockWidget *>("studio.channelsDock"),
+            "independent panel windows");
+    props->setFloating(true);
+    require(props->isFloating(), "floating properties");
+    const auto *smaller = w.hotkey_registry_.find_command("brush.smaller");
+    const auto *larger = w.hotkey_registry_.find_command("brush.larger");
+    require(smaller->action->shortcuts().contains(QKeySequence("X")) &&
+                larger->action->shortcuts().contains(QKeySequence("C")),
+            "Qiu brush keys");
+    auto sample = psd::DocumentIo::read_file(
+        std::filesystem::path(__FILE__)
+            .parent_path()
+            .parent_path()
+            .parent_path() /
+        "test-fixtures/psd/photoshop-smart-filter-box-blur.psd");
+    const auto originalWidth = sample.width(), originalHeight = sample.height();
+    auto filterLayer = std::find_if(
+        sample.layers().begin(), sample.layers().end(),
+        [](const Layer &l) { return l.smart_filter_stack() != nullptr; });
+    require(filterLayer != sample.layers().end(), "fixture has a smart filter");
+    const auto smart = filterLayer->id();
+    w.add_document_session(std::move(sample), "Crop");
+    w.commit_crop_rect(QRect(4, 4, originalWidth - 8, originalHeight - 8), 0);
+    require(w.document().width() == originalWidth - 8 &&
+                w.document().find_layer(smart)->smart_filter_stack(),
+            "non destructive smart crop");
+    w.commit_crop_rect(QRect(-4, -4, originalWidth, originalHeight), 0);
+    require(w.document().width() == originalWidth &&
+                w.document().find_layer(smart)->smart_filter_stack(),
+            "restore smart canvas");
+    const auto reopened = psd::DocumentIo::read(
+        psd::DocumentIo::write_layered_rgb8(w.document()));
+    require(std::any_of(reopened.layers().begin(), reopened.layers().end(),
+                        [](const Layer &l) {
+                          return l.smart_filter_stack() != nullptr;
+                        }),
+            "roundtrip cropped filter");
+    w.commit_crop_rect(QRect(4, 4, originalWidth - 8, originalHeight - 8),
+                       15.0);
+    require(w.document().width() == originalWidth - 8 &&
+                w.document().find_layer(smart)->smart_filter_stack(),
+            "rotated smart crop");
+    makeDoc(w, 80, "Keep pixels");
+    const auto base = *w.document().active_layer_id();
+    EditOptions paint;
+    paint.primary = {255, 0, 0, 255};
+    (void)fill_rect(w.document(), base, {1, 1, 3, 3}, paint);
+    w.commit_crop_rect(QRect(10, 10, 60, 60), 0);
+    w.commit_crop_rect(QRect(-10, -10, 80, 80), 0);
+    require(w.document().find_layer(base)->pixels().row(2)[2 * 4] == 255,
+            "restored off-canvas pixel");
     std::cout << "PASS record, persist, restart, replay on second document, "
                  "PSD/PNG, character dock"
               << std::endl;

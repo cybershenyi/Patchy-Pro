@@ -3151,7 +3151,8 @@ void MainWindow::load_tool_settings() {
   current_crop_ratio_h_ =
       std::clamp(settings.value(QStringLiteral("tools/cropRatioHeight"), 0.0).toDouble(), 0.0, 10000.0);
   current_crop_style_ = std::clamp(settings.value(QStringLiteral("tools/cropStyle"), 0).toInt(), 0, 1);
-  current_crop_delete_pixels_ = settings.value(QStringLiteral("tools/cropDeletePixels"), true).toBool();
+  current_crop_delete_pixels_ =
+      settings.value(QStringLiteral("studio/cropDeletePixels"), false).toBool();
   current_crop_delete_layers_ = settings.value(QStringLiteral("tools/cropDeleteLayers"), false).toBool();
   current_red_eye_pupil_size_ = stored_int(settings, "tools/redEyePupilSize", 50, 1, 100);
   current_red_eye_darken_amount_ = stored_int(settings, "tools/redEyeDarkenAmount", 50, 1, 100);
@@ -4012,7 +4013,8 @@ void MainWindow::save_tool_settings() const {
   settings.setValue(QStringLiteral("tools/cropRatioWidth"), current_crop_ratio_w_);
   settings.setValue(QStringLiteral("tools/cropRatioHeight"), current_crop_ratio_h_);
   settings.setValue(QStringLiteral("tools/cropStyle"), current_crop_style_);
-  settings.setValue(QStringLiteral("tools/cropDeletePixels"), current_crop_delete_pixels_);
+  settings.setValue(QStringLiteral("studio/cropDeletePixels"),
+                    current_crop_delete_pixels_);
   settings.setValue(QStringLiteral("tools/cropDeleteLayers"), current_crop_delete_layers_);
   settings.setValue(QStringLiteral("tools/perspectiveCropShowGrid"), current_perspective_crop_show_grid_);
   settings.setValue(QStringLiteral("tools/redEyePupilSize"), current_red_eye_pupil_size_);

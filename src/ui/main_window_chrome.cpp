@@ -1,3 +1,4 @@
+#include <QDockWidget>
 // MainWindow window-chrome implementation, split out of main_window.cpp: the frameless-
 // window machinery (Win32 WM_NCCALCSIZE/WM_NCHITTEST native frame, the Qt-neutral
 // startSystemMove/startSystemResize path Linux uses, resize borders and cursors,
@@ -1637,7 +1638,16 @@ void MainWindow::set_home_screen_chrome_hidden(bool hidden) {
     // Whatever shows now, the menu bar and the document tab area excepted: the toolbars (the
     // tool palette and the options bar, docked or floating), the panel column and the status
     // bar. A bar Hide Panels, a screen mode or the user hid is not ours to show later.
+    if (property("studioDefaultDockLayout").isValid())
+      app_settings().setValue("studio/dockLayout3", saveState());
     home_screen_hidden_chrome_.clear();
+    for (auto *dock :
+         findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
+      if (!dock->isHidden()) {
+        home_screen_hidden_chrome_.emplace_back(dock);
+        dock->hide();
+      }
+    }
     if (isVisible()) {
       hide_home_screen_bars();
     } else {

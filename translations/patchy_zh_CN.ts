@@ -19502,7 +19502,7 @@ Do you want to replace it?</source>
     </message>
     <message>
         <source>Remove Object</source>
-        <translation>移除对象</translation>
+        <translation>内容识别填充</translation>
     </message>
     <message>
         <source>Remove Object needs a pixel layer</source>
@@ -30291,7 +30291,7 @@ Y: %2
     </message>
     <message>
         <source>Remove Object</source>
-        <translation>移除对象</translation>
+        <translation>内容识别填充</translation>
     </message>
     <message>
         <source>Patch: draw around the area to fix, then drag the selection to a clean source area, or press Enter to remove the object automatically</source>
@@ -30439,7 +30439,7 @@ Y: %2
     </message>
     <message>
         <source>Remove &amp;Object...</source>
-        <translation>移除对象(&amp;O)...</translation>
+        <translation>内容识别填充(&amp;O)...</translation>
     </message>
     <message>
         <source>Remove Object needs a selection: select the area to remove first</source>

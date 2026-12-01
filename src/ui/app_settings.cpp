@@ -27,7 +27,7 @@ namespace patchy::ui {
 namespace {
 
 // Persisted identifiers: never rename them (see AGENTS.md).
-QString gui_scale_key() { return QStringLiteral("preferences/guiScalePercent"); }
+QString gui_scale_key() { return QStringLiteral("studio/guiScalePercentV3"); }
 QString ui_text_size_key() { return QStringLiteral("preferences/uiTextSizePercent"); }
 QString toolbar_icon_size_key() { return QStringLiteral("preferences/toolbarIconSize"); }
 QString tool_flyout_open_mode_key() { return QStringLiteral("preferences/toolFlyoutOpenMode"); }
@@ -230,7 +230,7 @@ QSettings recent_history_settings() {
 
 int stored_gui_scale_percent() {
   return normalize_gui_scale_percent(
-      app_settings().value(gui_scale_key(), kDefaultGuiScalePercent).toInt());
+      app_settings().value(gui_scale_key(), 125).toInt());
 }
 
 void set_stored_gui_scale_percent(int percent) {

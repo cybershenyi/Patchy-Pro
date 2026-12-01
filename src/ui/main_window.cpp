@@ -7010,7 +7010,8 @@ void MainWindow::closeEvent(QCloseEvent* event) {
   // geometry is saved): the layout record counts the bars it hid as shown.
   set_panels_hidden(false);
   restore_standard_screen_chrome();
-  app_settings().setValue("studio/dockLayout", saveState());
+  if (!home_screen_chrome_hidden_)
+    app_settings().setValue("studio/dockLayout3", saveState());
   save_window_geometry();
   save_panel_layout();
   // An asset being written in the background is listed before the window goes.
@@ -9779,12 +9780,21 @@ void MainWindow::open_text_character_dialog() {
   family->setObjectName("dockCharacterFamily");
   family->setCurrentFont(text_font_combo_->currentFont());
   layout->addRow(tr("Font:"),family);
-  auto* size = new QDoubleSpinBox(dialog);
+  auto *size = new UnitSpinBox(SpinUnit::Points, dialog);
   size->setObjectName("dockCharacterSize");
   size->setRange(text_size_spin_->minimum(), text_size_spin_->maximum());
   size->setSuffix(QStringLiteral(" pt"));
   size->setKeyboardTracking(false);
   size->setValue(text_size_spin_->value());
+  size->setProperty("studioTypeUnit", true);
+  size->set_context_provider([this] {
+    return UnitConversionContext{
+        has_active_document() ? text_size_ppi(document()) : 300.0, 0};
+  });
+  size->set_display_unit(
+      app_settings().value("studio/typePoints", false).toBool()
+          ? SpinUnit::Points
+          : SpinUnit::Pixels);
   layout->addRow(tr("Size:"),size);
   connect(family,&QFontComboBox::currentFontChanged,text_font_combo_,&QFontComboBox::setCurrentFont);
   connect(size,&QDoubleSpinBox::valueChanged,text_size_spin_,&QDoubleSpinBox::setValue);
@@ -9892,6 +9902,15 @@ void MainWindow::open_text_character_dialog() {
   text_character_leading_spin_->setToolTip(tr("Line spacing (Photoshop leading). Entering a value turns Auto leading off."));
   configure_dialog_spinbox(text_character_leading_spin_);
   configure_text_character_spin(text_character_leading_spin_);
+  text_character_leading_spin_->setProperty("studioTypeUnit", true);
+  text_character_leading_spin_->set_context_provider([this] {
+    return UnitConversionContext{
+        has_active_document() ? text_size_ppi(document()) : 300.0, 0};
+  });
+  text_character_leading_spin_->set_display_unit(
+      app_settings().value("studio/typePoints", false).toBool()
+          ? SpinUnit::Points
+          : SpinUnit::Pixels);
   layout->addRow(tr("Leading:"), text_character_leading_spin_);
   // Auto leading sits directly under the field it governs.
   text_character_auto_leading_ = new QCheckBox(tr("Auto leading"), dialog);

@@ -1,3 +1,5 @@
+#include "core/rotated_crop.hpp"
+#include "core/smart_filter.hpp"
 #include "core/vector_compound.hpp"
 // Document and layer geometry operations (crop, rotate, flip, image/canvas resize, and the
 // DocumentChannel geometry counterparts) split out of pixel_tools.cpp as pure moves; bodies
@@ -669,13 +671,17 @@ void sample_rotated_crop_pixels(const PixelBuffer& source, Rect source_bounds, P
   });
 }
 
-void crop_layer_mask_rotated(Layer& layer, Rect crop, const RotatedCropMap& map) {
+void crop_layer_mask_rotated(Layer &layer, Rect crop, const RotatedCropMap &map,
+                             bool trim) {
   auto& mask = layer.mask();
   if (!mask.has_value()) {
     return;
   }
   const auto result_canvas = Rect::from_size(crop.width, crop.height);
-  const auto destination_bounds = intersect_rect(rotated_crop_bounds(mask->bounds, map), result_canvas);
+  const auto destination_bounds =
+      trim ? intersect_rect(rotated_crop_bounds(mask->bounds, map),
+                            result_canvas)
+           : rotated_crop_bounds(mask->bounds, map);
   if (destination_bounds.empty() || mask->pixels.empty()) {
     mask->bounds = {};
     mask->pixels = PixelBuffer(0, 0, mask->pixels.format());
@@ -688,19 +694,36 @@ void crop_layer_mask_rotated(Layer& layer, Rect crop, const RotatedCropMap& map)
   mask->bounds = destination_bounds;
 }
 
-void crop_layer_to_rect_rotated(Layer& layer, Rect crop, const RotatedCropMap& map, EditColor extension_color,
-                                bool is_background = false) {
+void crop_layer_to_rect_rotated(Layer &layer, Rect crop,
+                                const RotatedCropMap &map,
+                                EditColor extension_color, bool is_background,
+                                bool trim) {
+  crop_layer_mask_rotated(layer, crop, map, trim);
+  if (auto *prior = layer.smart_filter_stack();
+      prior && !prior->mask.pixels.empty()) {
+    auto stack = *prior;
+    auto bounds = rotated_crop_bounds(stack.mask.bounds, map);
+    PixelBuffer mask(bounds.width, bounds.height, stack.mask.pixels.format());
+    fill_coverage(mask, stack.mask.default_color);
+    sample_rotated_crop_pixels(stack.mask.pixels, stack.mask.bounds, mask,
+                               bounds, map);
+    stack.mask.bounds = bounds;
+    stack.mask.pixels = std::move(mask);
+    layer.set_smart_filter_stack(std::move(stack));
+  }
   if (layer.kind() == LayerKind::Group) {
     for (auto& child : layer.children()) {
-      crop_layer_to_rect_rotated(child, crop, map, extension_color);
+      crop_layer_to_rect_rotated(child, crop, map, extension_color, false,
+                                 trim);
     }
     return;
   }
-  crop_layer_mask_rotated(layer, crop, map);
+
   const auto result_canvas = Rect::from_size(crop.width, crop.height);
   if (layer.kind() != LayerKind::Pixel) {
     if (!layer.bounds().empty()) {
-      const auto moved = intersect_rect(rotated_crop_bounds(layer.bounds(), map), result_canvas);
+      const auto bounds = rotated_crop_bounds(layer.bounds(), map);
+      const auto moved = trim ? intersect_rect(bounds, result_canvas) : bounds;
       layer.set_bounds(moved.empty() ? Rect{} : moved);
     }
     return;
@@ -708,7 +731,8 @@ void crop_layer_to_rect_rotated(Layer& layer, Rect crop, const RotatedCropMap& m
 
   const auto old_bounds = layer.bounds();
   const auto& source = std::as_const(layer).pixels();
-  if ((is_background || layer.name() == "Background") && source.format().channels >= 3) {
+  if (trim && (is_background || layer.name() == "Background") &&
+      source.format().channels >= 3) {
     // Canvas-sized rebuild with the canvas-resize fill rules under the exposed
     // corners, mirroring the expanding path.
     PixelBuffer rotated(crop.width, crop.height,
@@ -720,7 +744,9 @@ void crop_layer_to_rect_rotated(Layer& layer, Rect crop, const RotatedCropMap& m
     return;
   }
 
-  const auto destination_bounds = intersect_rect(rotated_crop_bounds(old_bounds, map), result_canvas);
+  const auto bounds = rotated_crop_bounds(old_bounds, map);
+  const auto destination_bounds =
+      trim ? intersect_rect(bounds, result_canvas) : bounds;
   if (destination_bounds.empty() || source.empty()) {
     PixelBuffer empty(0, 0, source.format());
     layer.set_pixels(std::move(empty));
@@ -1560,12 +1586,21 @@ bool crop_document(Document& document, Rect crop, double angle_degrees, EditColo
     return false;
   }
 
+  return rotate_crop_frame(document, crop, angle_degrees, extension_color,
+                           true);
+}
+
+bool rotate_crop_frame(Document &document, Rect crop, double angle_degrees,
+                       EditColor extension_color, bool trim_layers) {
   const auto map = rotated_crop_map(crop, angle_degrees);
   compose_document_text_transforms(document.layers(), map.forward);
   compose_document_smart_object_placements(document.layers(), map.forward);
   const auto background_id = document_background_id(std::as_const(document));
   for (auto& layer : document.layers()) {
-    crop_layer_to_rect_rotated(layer, crop, map, extension_color, background_id == layer.id());
+    if (!trim_layers && background_id == layer.id())
+      release_background(layer, "Layer 0");
+    crop_layer_to_rect_rotated(layer, crop, map, extension_color,
+                               background_id == layer.id(), trim_layers);
   }
   for (auto& channel : document.channels()) {
     crop_document_channel_rotated(channel, crop, map);

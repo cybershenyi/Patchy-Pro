@@ -85,6 +85,16 @@ public:
               "document names stay on the tabs");
       w.mark_session_modified(w.session());
       require(tabs->tabText(first) == "First*" && w.windowTitle() == studioTitle, "editing keeps the window title");
+      auto* home = w.findChild<QToolButton*>("studioHomeButton");
+      auto* resume = w.findChild<QPushButton*>("startPanelReturnButton");
+      require(home && resume && home->isVisible(), "Home button available in editor");
+      home->click();
+      QApplication::processEvents();
+      require(resume->isVisible() && !home->isVisible() && tabs->count() == 2, "Home retains both documents");
+      resume->click();
+      QApplication::processEvents();
+      require(home->isVisible() && !resume->isVisible() && tabs->currentIndex() == first &&
+              tabs->tabText(first) == "First*", "Return to editor retains active unsaved tab");
       tabs->setCurrentIndex(other);
       require(w.session().title == "Title check" && w.windowTitle() == studioTitle, "switching keeps the window title");
       tabs->setCurrentIndex(first);

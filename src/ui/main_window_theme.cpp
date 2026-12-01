@@ -76,6 +76,9 @@ QString photoshop_style_template() {
     QDockWidget QWidget { font-size: 11px; font-weight: normal; }
     QWidget#studioPanelTitle QToolButton { padding: 0px 3px; }
     QMainWindow::separator { width: 2px; height: 2px; background: @dock_separator_bg; }
+    /* Qt raises these masked input widgets over the docks to widen the resize
+       target. Only QMainWindow::separator should paint the dividing line. */
+    QWidget#qt_qmainwindow_extended_splitter { background: transparent; border: none; }
     /* The panel column's dividers: its edge beside the document tabs
        (rightDockResizeHandle) and the strips between its sections. Styled
        through ::handle so the platform style draws no grip dots on them. */

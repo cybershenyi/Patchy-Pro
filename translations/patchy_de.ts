@@ -37612,6 +37612,10 @@ Fixiert: %1</translation>
         <source>AI Image Tools</source>
         <translation>KI-Bildwerkzeuge</translation>
     </message>
+    <message>
+        <source>Home</source>
+        <translation>Startseite</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -41373,6 +41377,10 @@ Fixiert: %1</translation>
     <message>
         <source>Show the recent files as a grid of thumbnails</source>
         <translation>Zuletzt verwendete Dateien als Raster aus Miniaturen anzeigen</translation>
+    </message>
+    <message>
+        <source>Return to editor</source>
+        <translation>Zurück zum Editor</translation>
     </message>
 </context>
 <context>

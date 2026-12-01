@@ -1638,8 +1638,11 @@ void MainWindow::set_home_screen_chrome_hidden(bool hidden) {
     // Whatever shows now, the menu bar and the document tab area excepted: the toolbars (the
     // tool palette and the options bar, docked or floating), the panel column and the status
     // bar. A bar Hide Panels, a screen mode or the user hid is not ours to show later.
-    if (property("studioDefaultDockLayout").isValid() && !property("studioSizeOnDocumentOpen").toBool())
+    if (browsing_home_) {
+      setProperty("studioLayoutBeforeBrowsing", saveState());
+    } else if (property("studioDefaultDockLayout").isValid() && !property("studioSizeOnDocumentOpen").toBool()) {
       app_settings().setValue("studio/dockLayout5", saveState());
+    }
     QStringList activeTabs;
     for (auto* dock : findChildren<QDockWidget*>(QString(), Qt::FindDirectChildrenOnly)) {
       if (!dock->isHidden() && dock->geometry().intersects(rect()) && !tabifiedDockWidgets(dock).isEmpty())
@@ -1697,6 +1700,11 @@ void MainWindow::set_home_screen_chrome_hidden(bool hidden) {
       }
     }
     home_screen_hidden_chrome_.clear();
+    const auto editor_layout = property("studioLayoutBeforeBrowsing").toByteArray();
+    if (!editor_layout.isEmpty()) {
+      setProperty("studioLayoutBeforeBrowsing", QVariant{});
+      restoreState(editor_layout);
+    }
     for (const auto& name : property("studioHomeActiveTabs").toStringList())
       if (auto* dock = findChild<QDockWidget*>(name))
         dock->raise();
@@ -1761,7 +1769,7 @@ void MainWindow::sync_home_screen_chrome() {
   if (!home_screen_chrome_ready_) {
     return;
   }
-  set_home_screen_chrome_hidden(sessions_.empty());
+  set_home_screen_chrome_hidden(sessions_.empty() || browsing_home_);
 }
 
 void MainWindow::refresh_hide_panels_action() {

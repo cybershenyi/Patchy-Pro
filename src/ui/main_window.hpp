@@ -3846,6 +3846,7 @@ private:
   QTabWidget* document_tabs_{nullptr};
   // Overlay child of document_tabs_, visible only while sessions_ is empty
   // (startup no longer auto-creates a document).
+  bool browsing_home_{false};
   StartPanel* start_panel_{nullptr};
   QPointer<QWidget> theme_effects_overlay_;  // a ThemeEffectsOverlay
   QMenu* theme_menu_{nullptr};

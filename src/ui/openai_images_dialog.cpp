@@ -61,6 +61,25 @@
 namespace patchy::ui {
 namespace {
 
+// Keep a generous mouse target around a compact rail in both the dock and the dialog.
+QSlider* make_blend_slider(QWidget* parent) {
+  auto* slider = new QSlider(Qt::Horizontal, parent);
+  slider->setFixedHeight(20);
+  set_themed_style(*slider, QStringLiteral(R"(
+    QSlider { background: transparent; border: none; padding: 0; }
+    QSlider::groove:horizontal {
+      height: 4px; background: @slider_groove_bg; border-radius: 2px;
+    }
+    QSlider::sub-page:horizontal { background: @accent; border-radius: 2px; }
+    QSlider::handle:horizontal {
+      width: 10px; margin: -4px 0; background: @slider_handle_bg;
+      border: 1px solid @slider_handle_border; border-radius: 6px;
+    }
+    QSlider:focus::handle:horizontal { border-color: @accent; }
+  )"));
+  return slider;
+}
+
 // Persisted settings keys (never renamed).
 constexpr char kModelKey[] = "openAiImages/model";
 constexpr char kSizeKey[] = "openAiImages/size";
@@ -869,7 +888,7 @@ void OpenAiImagesDialog::build_ui() {
   else readout_row->addWidget(expand_readout_);
   readout_row->addStretch(1);
   auto* blend_label = new QLabel(tr("Blend:"), expand_page);
-  expand_blend_slider_ = new QSlider(Qt::Horizontal, expand_page);
+  expand_blend_slider_ = make_blend_slider(expand_page);
   expand_blend_slider_->setObjectName(QStringLiteral("openAiImagesExpandBlendSlider"));
   expand_blend_slider_->setRange(0, 100);
   expand_blend_slider_->setValue(kExpandBlendDefault);
@@ -1230,7 +1249,7 @@ void OpenAiImagesDialog::build_ui() {
   edge_row_ = new QWidget(this);
   auto* edge_layout = new QHBoxLayout(edge_row_);
   edge_layout->setContentsMargins(0, 0, 0, 0);
-  edge_slider_ = new QSlider(Qt::Horizontal, edge_row_);
+  edge_slider_ = make_blend_slider(edge_row_);
   edge_slider_->setObjectName(QStringLiteral("openAiImagesEdgeBlendSlider"));
   edge_slider_->setRange(0, 100);
   edge_slider_->setValue(kEdgeBlendDefault);

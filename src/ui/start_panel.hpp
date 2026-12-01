@@ -52,6 +52,7 @@ class StartPanel final : public QWidget {
   // Enables the Clipboard button; MainWindow mirrors File > Open from Clipboard's
   // enabled state here (an image on the clipboard). Always off in the browser build.
   void set_clipboard_available(bool available);
+  void set_return_available(bool available);
 
   // Recent Files as a grid of thumbnails or as the list (GitHub issue 750). The two buttons
   // beside the filter switch it; the choice is stored (`startPanel/recentFilesGridView`,
@@ -73,6 +74,7 @@ class StartPanel final : public QWidget {
   QSize minimumSizeHint() const override;
 
  signals:
+  void return_requested();
   void new_document_requested();
   void open_clipboard_requested();
   void open_requested();
@@ -131,6 +133,7 @@ class StartPanel final : public QWidget {
   QLabel* update_status_label_{nullptr};
   // The layout at the bottom of the panel that holds the status line (see the constructor).
   QVBoxLayout* update_status_area_{nullptr};
+  QPushButton* return_button_{};
   QPushButton* clipboard_button_{nullptr};
   QWidget* column_{nullptr};
   QVBoxLayout* column_layout_{nullptr};

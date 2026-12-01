@@ -1,5 +1,7 @@
 # Features and compatibility
 
+Studio’s Home button opens recent files while keeping the editing session open. Choose Return to editor to resume.
+
 [Back to Patchy](../README.md) | [Screenshot gallery](screenshots.md)
 
 Related documents:

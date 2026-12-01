@@ -5538,6 +5538,11 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
   start_panel_ = new StartPanel(document_tabs_);
   start_panel_->hide();
   connect(start_panel_, &StartPanel::minimum_size_changed, this, [this] { apply_home_screen_minimum_size(); });
+  connect(start_panel_, &StartPanel::return_requested, this, [this] {
+    browsing_home_ = false;
+    update_start_panel_visibility();
+    if (auto* canvas = fallback_active_canvas()) canvas->setFocus();
+  });
   connect(start_panel_, &StartPanel::new_document_requested, this, [this] { create_new_document(); });
   connect(start_panel_, &StartPanel::open_requested, this, [this] { open_document(); });
   connect(start_panel_, &StartPanel::recent_file_requested, this,

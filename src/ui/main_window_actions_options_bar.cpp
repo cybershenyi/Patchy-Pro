@@ -916,6 +916,27 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   toolbar->setIconSize(QSize(18, 18));
   addToolBar(Qt::TopToolBarArea, toolbar);
 
+  auto* home = new QToolButton(toolbar);
+  home->setObjectName(QStringLiteral("studioHomeButton"));
+  home->setAutoRaise(true);
+  home->setIcon(themed_glyph_icon(QStringLiteral("studio-home"), 16, &ThemePalette::icon_ink,
+      [](QPainter& painter, const QColor& ink) {
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(ink);
+        painter.drawPolygon(QPolygonF{{1, 7}, {8, 1}, {15, 7}, {13, 7}, {13, 14},
+                                      {9.5, 14}, {9.5, 10}, {6.5, 10}, {6.5, 14}, {3, 14}, {3, 7}});
+      }));
+  register_retranslation([home] {
+    home->setToolTip(tr("Home"));
+    home->setAccessibleName(tr("Home"));
+  });
+  connect(home, &QToolButton::clicked, this, [this] {
+    browsing_home_ = true;
+    update_start_panel_visibility();
+  });
+  toolbar->addWidget(home);
+  toolbar->addSeparator();
+
   // Host the tool options in a wrapping flow layout so they fold onto a second
   // row when the window is too narrow, instead of being clipped off the edge.
   auto* options_content = new OptionsFlowContainer(toolbar);

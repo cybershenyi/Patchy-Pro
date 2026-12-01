@@ -37528,6 +37528,10 @@ Locked: %1</source>
         <source>AI Image Tools</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Home</source>
+        <translation>Home</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -41289,6 +41293,10 @@ Locked: %1</source>
     <message>
         <source>Show the recent files as a grid of thumbnails</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Return to editor</source>
+        <translation>Return to editor</translation>
     </message>
 </context>
 <context>

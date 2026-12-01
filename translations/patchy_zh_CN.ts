@@ -37490,6 +37490,10 @@ Locked: %1</source>
         <source>AI Image Tools</source>
         <translation>AI 图像工具</translation>
     </message>
+    <message>
+        <source>Home</source>
+        <translation>主页</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -41246,6 +41250,10 @@ Locked: %1</source>
     <message>
         <source>Show the recent files as a grid of thumbnails</source>
         <translation>以缩略图网格显示最近使用的文件</translation>
+    </message>
+    <message>
+        <source>Return to editor</source>
+        <translation>返回编辑</translation>
     </message>
 </context>
 <context>

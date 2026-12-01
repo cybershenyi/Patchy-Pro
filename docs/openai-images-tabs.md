@@ -1,5 +1,7 @@
 # OpenAI Image Tools: Expand, Animate and Describe
 
+The Edge Blend slider has a narrow track, a compact handle and a percentage readout. Drag the handle or use the arrow keys to adjust the blend.
+
 The Expand, Animate and Describe tabs of the OpenAI Image Tools dialog. The dialog, Edit and Remove, the seams, variations and API facts are in [openai-images.md](openai-images.md); the binding rules are in [legal-constraints.md](legal-constraints.md#prompt-driven-image-generation).
 
 ## Expand

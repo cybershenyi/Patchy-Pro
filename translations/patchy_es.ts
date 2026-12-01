@@ -37612,6 +37612,10 @@ Bloqueada: %1</translation>
         <source>AI Image Tools</source>
         <translation>Herramientas de imagen con IA</translation>
     </message>
+    <message>
+        <source>Home</source>
+        <translation>Inicio</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -41373,6 +41377,10 @@ Bloqueada: %1</translation>
     <message>
         <source>Show the recent files as a grid of thumbnails</source>
         <translation>Mostrar los archivos recientes como cuadrícula de miniaturas</translation>
+    </message>
+    <message>
+        <source>Return to editor</source>
+        <translation>Volver al editor</translation>
     </message>
 </context>
 <context>

@@ -386,7 +386,13 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   bind_translated_text(open_button, QT_TR_NOOP("Open..."), "patchy::ui::StartPanel");
   open_button->setObjectName(QStringLiteral("startPanelOpenButton"));
   open_button->setCursor(Qt::PointingHandCursor);
-  for (auto* button : {new_button, clipboard_button_, open_button}) {
+  return_button_ = new QPushButton(buttons_);
+  bind_translated_text(return_button_, QT_TR_NOOP("Return to editor"), "patchy::ui::StartPanel");
+  return_button_->setObjectName(QStringLiteral("startPanelReturnButton"));
+  return_button_->setCursor(Qt::PointingHandCursor);
+  return_button_->hide();
+  connect(return_button_, &QPushButton::clicked, this, &StartPanel::return_requested);
+  for (auto* button : {return_button_, new_button, clipboard_button_, open_button}) {
     // Tab reaches them; a click does not take the keyboard from the filter field, so only
     // the control Tab or the panel itself put there shows the focus outline.
     button->setFocusPolicy(Qt::TabFocus);
@@ -1073,6 +1079,11 @@ bool StartPanel::eventFilter(QObject* watched, QEvent* event) {
     }
   }
   return QWidget::eventFilter(watched, event);
+}
+
+void StartPanel::set_return_available(bool available) {
+  return_button_->setVisible(available);
+  update_buttons_placement();
 }
 
 void StartPanel::set_clipboard_available(bool available) {

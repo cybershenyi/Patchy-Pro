@@ -302,15 +302,14 @@ void MainWindow::add_document_session(Document document, QString title, QString 
   initialize_session_history(*session, initial_history_label.isEmpty()
                                                     ? tr("New document")
                                                     : std::move(initial_history_label));
+  if (!background) browsing_home_ = false;
   // Hide the welcome panel before adding a visible canvas or pumping progress.
   // Tab insertion activates the first page synchronously; handle activation
   // once below so a large document does not rebuild every layer row twice.
-  if (start_panel_ != nullptr) {
-    start_panel_->hide();
+  if (!browsing_home_) {
+    if (start_panel_ != nullptr) start_panel_->hide();
+    set_home_screen_chrome_hidden(false);
   }
-  // The bars and panels come back before the canvas is sized, so the document is fitted to
-  // the view it really gets.
-  set_home_screen_chrome_hidden(false);
   {
     const QSignalBlocker blocker(document_tabs_);
     const auto tab_index = document_tabs_->addTab(canvas, tab_title);
@@ -405,8 +404,10 @@ void MainWindow::update_start_panel_visibility() {
   if (start_panel_ == nullptr || document_tabs_ == nullptr) {
     return;
   }
-  const bool show = sessions_.empty();
+  if (sessions_.empty()) browsing_home_ = false;
+  const bool show = sessions_.empty() || browsing_home_;
   if (show) {
+    start_panel_->set_return_available(!sessions_.empty());
     refresh_recent_history();
     start_panel_->set_recent_files(recent_files_);
     start_panel_->setGeometry(document_tabs_->rect());
@@ -425,7 +426,7 @@ void MainWindow::apply_home_screen_minimum_size() {
   // with the bars and the column hidden nothing else holds the window open (Seth, November 29,
   // 2026: it could be dragged to a sliver). The tab area takes the panel's minimum while the
   // Home Screen shows and gets its own back when a document opens.
-  if (sessions_.empty()) {
+  if (sessions_.empty() || browsing_home_) {
     if (!document_tabs_minimum_before_home_.has_value()) {
       document_tabs_minimum_before_home_ = document_tabs_->minimumSize();
     }
@@ -1713,6 +1714,10 @@ MainWindow::DocumentSession* MainWindow::session_for_file_path(const QString& pa
 }
 
 void MainWindow::activate_document_session(DocumentSession& target_session) {
+  if (browsing_home_) {
+    browsing_home_ = false;
+    update_start_panel_visibility();
+  }
   if (target_session.float_window != nullptr) {
     if (target_session.float_window->isMinimized()) {
       // show() is a no-op on a minimized window; the user must SEE the document

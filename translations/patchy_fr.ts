@@ -37612,6 +37612,10 @@ Verrouillé : %1</translation>
         <source>AI Image Tools</source>
         <translation>Outils d’image IA</translation>
     </message>
+    <message>
+        <source>Home</source>
+        <translation>Accueil</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -41373,6 +41377,10 @@ Verrouillé : %1</translation>
     <message>
         <source>Show the recent files as a grid of thumbnails</source>
         <translation>Afficher les fichiers récents en grille de vignettes</translation>
+    </message>
+    <message>
+        <source>Return to editor</source>
+        <translation>Revenir à l’éditeur</translation>
     </message>
 </context>
 <context>

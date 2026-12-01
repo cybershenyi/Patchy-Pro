@@ -1,5 +1,7 @@
 # Platforms, privacy, and interface
 
+The Home button at the left of Tool Options opens the welcome screen. Return to editor resumes the current document with its unsaved edits and open tabs.
+
 For editing tools, files and formats, see the [full feature list](features.md).
 
 ## Platforms, privacy and updates

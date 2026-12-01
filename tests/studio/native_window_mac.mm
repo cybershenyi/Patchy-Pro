@@ -5,14 +5,38 @@
 #include "ui/theme_manager.hpp"
 #include <QAction>
 #include <QEventLoop>
+#include <QDockWidget>
 #include <QImage>
 #include <QProcess>
 #include <QTimer>
+#include <QAbstractButton>
 #include <cstdio>
 #include <stdexcept>
 
 namespace patchy::ui {
 namespace {
+void check_transparent_dock_hit_area(MainWindow& window) {
+  auto* dock = window.findChild<QDockWidget*>("studio.propertiesDock");
+  auto* hit = window.findChild<QWidget*>("qt_qmainwindow_extended_splitter", Qt::FindDirectChildrenOnly);
+  if (!dock || !hit) throw std::runtime_error("Dock separator fixture missing");
+  const auto bounds = hit->geometry();
+  const auto mask = hit->mask();
+  const bool hidden = hit->isHidden();
+  // Nested dock moves can place the masked resize target over the title and
+  // its controls. Their visible pixels must survive the hit area above them.
+  const QRect sample(dock->x() + 90, dock->y() + 2, 6, 75);
+  const auto before = window.grab(sample).toImage();
+  hit->setGeometry(sample);
+  hit->setMask(QRegion(2, 0, 2, sample.height()));
+  hit->show();
+  hit->raise();
+  const auto after = window.grab(sample).toImage();
+  hit->setGeometry(bounds);
+  hit->setMask(mask);
+  hit->setVisible(!hidden);
+  if (before != after) throw std::runtime_error("Dock resize target painted over panel");
+}
+
 void check_display(MainWindow& window, const QString& capture, bool editor) {
   // Cocoa commits view layout and handles maximise/restore asynchronously.
   for (int attempt = 0; attempt < 6; ++attempt) {
@@ -63,6 +87,17 @@ void verify_native_studio_window(const QString& temp) {
   fixture.fill(QColor(20, 190, 200));
   const auto path = temp + "/canvas.png";
   if (!fixture.save(path)) throw std::runtime_error("Could not write canvas fixture");
+  window.open_command_line_files({path});
+  check_display(window, shot, true);
+  check_transparent_dock_hit_area(window);
+  auto* home = window.findChild<QAbstractButton*>("studioHomeButton");
+  auto* resume = window.findChild<QAbstractButton*>("startPanelReturnButton");
+  if (!home || !resume) throw std::runtime_error("Home navigation buttons missing");
+  home->click();
+  check_display(window, shot, false);
+  resume->click();
+  check_display(window, shot, true);
+  home->click();
   window.open_command_line_files({path});
   check_display(window, shot, true);
   window.showMaximized();

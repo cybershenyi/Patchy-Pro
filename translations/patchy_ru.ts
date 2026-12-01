@@ -37734,6 +37734,10 @@ Locked: %1</source>
         <source>AI Image Tools</source>
         <translation>Инструменты ИИ для изображений</translation>
     </message>
+    <message>
+        <source>Home</source>
+        <translation>Главная</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -41500,6 +41504,10 @@ Locked: %1</source>
     <message>
         <source>Show the recent files as a grid of thumbnails</source>
         <translation>Показывать последние файлы сеткой миниатюр</translation>
+    </message>
+    <message>
+        <source>Return to editor</source>
+        <translation>Вернуться в редактор</translation>
     </message>
 </context>
 <context>

@@ -37734,6 +37734,10 @@ Zablokowano: %1</translation>
         <source>AI Image Tools</source>
         <translation>Narzędzia obrazów AI</translation>
     </message>
+    <message>
+        <source>Home</source>
+        <translation>Strona główna</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -41500,6 +41504,10 @@ Zablokowano: %1</translation>
     <message>
         <source>Show the recent files as a grid of thumbnails</source>
         <translation>Pokaż ostatnie pliki jako siatkę miniatur</translation>
+    </message>
+    <message>
+        <source>Return to editor</source>
+        <translation>Wróć do edytora</translation>
     </message>
 </context>
 <context>

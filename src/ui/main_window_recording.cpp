@@ -558,6 +558,9 @@ void MainWindow::create_action_panel() {
   tabifyDockWidget(layers, channels);
   for (auto* panel : workspace)
     panel->show();
+#ifndef Q_OS_WASM
+  install_openai_docks();
+#endif
   auto* columns = new StudioDockColumns(this, character_dock_, paragraph_dock_);
   size_default_studio_workspace();
   setProperty("studioDefaultDockLayout", saveState());

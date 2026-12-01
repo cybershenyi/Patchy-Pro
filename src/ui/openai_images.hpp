@@ -118,7 +118,7 @@ inline constexpr char kMaskedEditComplexity[] = "low";
 // Responses API with this fixed instruction, and the reply is shown as text. Patchy never puts
 // the description into a prompt or a generation request (docs/legal-constraints.md,
 // "Prompt-driven image generation"), and describes only the image as it is now.
-inline constexpr char kDescribeModel[] = "gpt-6.1-sol";
+inline constexpr char kDescribeModel[] = "gpt-6.2-sol";
 inline constexpr char kDescribeInstructions[] =
     "Describe this image in detail and accurately. Cover the overall scene and setting; each person (apparent age "
     "range, build, hair, clothing, pose, expression and what they are doing, without guessing who they are); the "

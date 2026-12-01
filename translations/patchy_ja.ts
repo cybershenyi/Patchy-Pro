@@ -37466,6 +37466,22 @@ Locked: %1</source>
         <source>What happens to an image dropped on a document&apos;s canvas. Place as Smart Object embeds it in that document, as File &gt; Place &gt; Place Embedded does; Ask every time offers both. A file dropped on the document tabs still opens in a new tab, and so do PDFs and camera raw files.</source>
         <translation>ドキュメントのキャンバスにドロップした画像の扱いです。「スマートオブジェクトとして配置」は、「ファイル &gt; 配置 &gt; 埋め込みを配置」と同じようにそのドキュメントに埋め込みます。「毎回確認する」はどちらにするかを確認します。ドキュメントのタブにドロップしたファイルは、これまでどおり新しいタブで開きます。PDF とカメラ Raw ファイルも同様です。</translation>
     </message>
+    <message>
+        <source>Result %1</source>
+        <translation>結果 %1</translation>
+    </message>
+    <message>
+        <source>Fill with AI</source>
+        <translation>AI で塗りつぶす</translation>
+    </message>
+    <message>
+        <source>Remove selection with AI</source>
+        <translation>削除</translation>
+    </message>
+    <message>
+        <source>Alternative results</source>
+        <translation>生成結果の候補</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -37740,10 +37756,6 @@ Locked: %1</source>
     <message>
         <source>Background:</source>
         <translation>背景:</translation>
-    </message>
-    <message>
-        <source>Each image becomes its own layer, and each one is billed</source>
-        <translation>画像はそれぞれ別のレイヤーになり、1 枚ごとに課金されます</translation>
     </message>
     <message>
         <source>Stop</source>
@@ -38346,6 +38358,10 @@ Locked: %1</source>
     <message>
         <source>Full color (experimental)</source>
         <translation>フルカラー (試験的)</translation>
+    </message>
+    <message>
+        <source>Each generated result is billed separately</source>
+        <translation>生成結果ごとに個別に課金されます</translation>
     </message>
 </context>
 <context>

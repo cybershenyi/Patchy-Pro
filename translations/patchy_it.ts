@@ -37588,6 +37588,22 @@ Bloccato: %1</translation>
         <source>What happens to an image dropped on a document&apos;s canvas. Place as Smart Object embeds it in that document, as File &gt; Place &gt; Place Embedded does; Ask every time offers both. A file dropped on the document tabs still opens in a new tab, and so do PDFs and camera raw files.</source>
         <translation>Cosa succede a un&apos;immagine rilasciata sul quadro di un documento. Inserisci come oggetto avanzato la incorpora in quel documento, come File &gt; Inserisci &gt; Inserisci elementi incorporati; Chiedi ogni volta offre entrambe le scelte. Un file rilasciato sulle schede dei documenti si apre comunque in una nuova scheda, così come i PDF e i file camera raw.</translation>
     </message>
+    <message>
+        <source>Result %1</source>
+        <translation>Risultato %1</translation>
+    </message>
+    <message>
+        <source>Fill with AI</source>
+        <translation>Riempi con IA</translation>
+    </message>
+    <message>
+        <source>Remove selection with AI</source>
+        <translation>Rimuovi</translation>
+    </message>
+    <message>
+        <source>Alternative results</source>
+        <translation>Risultati alternativi</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -37862,10 +37878,6 @@ Bloccato: %1</translation>
     <message>
         <source>Background:</source>
         <translation>Sfondo:</translation>
-    </message>
-    <message>
-        <source>Each image becomes its own layer, and each one is billed</source>
-        <translation>Ogni immagine diventa un livello e ognuna viene addebitata</translation>
     </message>
     <message>
         <source>Stop</source>
@@ -38471,6 +38483,10 @@ Bloccato: %1</translation>
     <message>
         <source>Full color (experimental)</source>
         <translation>Colori pieni (sperimentale)</translation>
+    </message>
+    <message>
+        <source>Each generated result is billed separately</source>
+        <translation>Ogni risultato generato viene fatturato separatamente</translation>
     </message>
 </context>
 <context>

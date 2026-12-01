@@ -37588,6 +37588,22 @@ Verrouillé : %1</translation>
         <source>What happens to an image dropped on a document&apos;s canvas. Place as Smart Object embeds it in that document, as File &gt; Place &gt; Place Embedded does; Ask every time offers both. A file dropped on the document tabs still opens in a new tab, and so do PDFs and camera raw files.</source>
         <translation>Ce que devient une image déposée sur la zone de travail d&apos;un document. Importer comme objet dynamique l&apos;incorpore dans ce document, comme Fichier &gt; Placer &gt; Importer et incorporer ; Toujours demander propose les deux. Un fichier déposé sur les onglets des documents s&apos;ouvre toujours dans un nouvel onglet, tout comme les PDF et les fichiers Camera Raw.</translation>
     </message>
+    <message>
+        <source>Result %1</source>
+        <translation>Résultat %1</translation>
+    </message>
+    <message>
+        <source>Fill with AI</source>
+        <translation>Remplir avec l’IA</translation>
+    </message>
+    <message>
+        <source>Remove selection with AI</source>
+        <translation>Supprimer</translation>
+    </message>
+    <message>
+        <source>Alternative results</source>
+        <translation>Autres résultats</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -37862,10 +37878,6 @@ Verrouillé : %1</translation>
     <message>
         <source>Background:</source>
         <translation>Arrière-plan :</translation>
-    </message>
-    <message>
-        <source>Each image becomes its own layer, and each one is billed</source>
-        <translation>Chaque image devient un calque et chacune est facturée</translation>
     </message>
     <message>
         <source>Stop</source>
@@ -38471,6 +38483,10 @@ Verrouillé : %1</translation>
     <message>
         <source>Full color (experimental)</source>
         <translation>Couleurs complètes (expérimental)</translation>
+    </message>
+    <message>
+        <source>Each generated result is billed separately</source>
+        <translation>Chaque résultat généré est facturé séparément</translation>
     </message>
 </context>
 <context>

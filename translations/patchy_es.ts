@@ -37588,6 +37588,22 @@ Bloqueada: %1</translation>
         <source>What happens to an image dropped on a document&apos;s canvas. Place as Smart Object embeds it in that document, as File &gt; Place &gt; Place Embedded does; Ask every time offers both. A file dropped on the document tabs still opens in a new tab, and so do PDFs and camera raw files.</source>
         <translation>Qué ocurre con una imagen soltada sobre el lienzo de un documento. Colocar como objeto inteligente la incrusta en ese documento, igual que Archivo &gt; Colocar &gt; Colocar incrustado; Preguntar siempre ofrece ambas opciones. Un archivo soltado sobre las pestañas de documentos se sigue abriendo en una pestaña nueva, igual que los PDF y los archivos Camera Raw.</translation>
     </message>
+    <message>
+        <source>Result %1</source>
+        <translation>Resultado %1</translation>
+    </message>
+    <message>
+        <source>Fill with AI</source>
+        <translation>Rellenar con IA</translation>
+    </message>
+    <message>
+        <source>Remove selection with AI</source>
+        <translation>Quitar</translation>
+    </message>
+    <message>
+        <source>Alternative results</source>
+        <translation>Resultados alternativos</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -37862,10 +37878,6 @@ Bloqueada: %1</translation>
     <message>
         <source>Background:</source>
         <translation>Fondo:</translation>
-    </message>
-    <message>
-        <source>Each image becomes its own layer, and each one is billed</source>
-        <translation>Cada imagen se convierte en su propia capa y cada una se cobra</translation>
     </message>
     <message>
         <source>Stop</source>
@@ -38471,6 +38483,10 @@ Bloqueada: %1</translation>
     <message>
         <source>Full color (experimental)</source>
         <translation>Color completo (experimental)</translation>
+    </message>
+    <message>
+        <source>Each generated result is billed separately</source>
+        <translation>Cada resultado generado se factura por separado</translation>
     </message>
 </context>
 <context>

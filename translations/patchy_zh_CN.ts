@@ -37466,6 +37466,22 @@ Locked: %1</source>
         <source>What happens to an image dropped on a document&apos;s canvas. Place as Smart Object embeds it in that document, as File &gt; Place &gt; Place Embedded does; Ask every time offers both. A file dropped on the document tabs still opens in a new tab, and so do PDFs and camera raw files.</source>
         <translation>拖放到文档画布上的图像如何处理。“置入为智能对象”会将其嵌入该文档，与“文件 &gt; 置入 &gt; 置入嵌入对象”相同；“每次询问”会让你选择。拖放到文档标签页上的文件仍会在新标签页中打开，PDF 和相机原始数据文件也是如此。</translation>
     </message>
+    <message>
+        <source>Result %1</source>
+        <translation>结果 %1</translation>
+    </message>
+    <message>
+        <source>Fill with AI</source>
+        <translation>通过 AI 大模型填充</translation>
+    </message>
+    <message>
+        <source>Remove selection with AI</source>
+        <translation>移去</translation>
+    </message>
+    <message>
+        <source>Alternative results</source>
+        <translation>备选结果</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -37742,10 +37758,6 @@ Locked: %1</source>
         <translation>背景:</translation>
     </message>
     <message>
-        <source>Each image becomes its own layer, and each one is billed</source>
-        <translation>每张图像成为单独的图层，每张都会计费</translation>
-    </message>
-    <message>
         <source>Stop</source>
         <translation>停止</translation>
     </message>
@@ -37871,7 +37883,7 @@ Locked: %1</source>
     </message>
     <message>
         <source>Variations:</source>
-        <translation>变体:</translation>
+        <translation>生成数量：</translation>
     </message>
     <message>
         <source>The key works, but it cannot use the GPT Image 2.6 models.</source>
@@ -38049,11 +38061,11 @@ Locked: %1</source>
     </message>
     <message>
         <source>Show variation %1</source>
-        <translation>显示变体 %1</translation>
+        <translation>查看结果 %1</translation>
     </message>
     <message>
         <source>Results:</source>
-        <translation>结果:</translation>
+        <translation>备选结果：</translation>
     </message>
     <message>
         <source>New layer</source>
@@ -38081,15 +38093,15 @@ Locked: %1</source>
     </message>
     <message>
         <source>Click a result to see another variation.</source>
-        <translation>单击结果可查看其他变体。</translation>
+        <translation>点击缩略图可切换备选结果。</translation>
     </message>
     <message>
         <source>The result layer changed since, so its other variations were cleared.</source>
-        <translation>结果图层此后已更改，因此其他变体已清除。</translation>
+        <translation>结果图层已更改，此处的备选结果已清除。</translation>
     </message>
     <message>
         <source>Showing variation %1.</source>
-        <translation>正在显示变体 %1。</translation>
+        <translation>正在显示结果 %1。</translation>
     </message>
     <message>
         <source>Your prompt and any reference images are sent to OpenAI, and generations use your API key, so be careful as they cost real money.</source>
@@ -38346,6 +38358,10 @@ Locked: %1</source>
     <message>
         <source>Full color (experimental)</source>
         <translation>全彩（实验性）</translation>
+    </message>
+    <message>
+        <source>Each generated result is billed separately</source>
+        <translation>每个生成结果单独计费</translation>
     </message>
 </context>
 <context>

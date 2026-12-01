@@ -7137,6 +7137,9 @@ void MainWindow::show_import_notes_status(const QStringList& notices) {
 
 void MainWindow::configure_canvas(CanvasWidget* canvas) {
   canvas->setObjectName(QStringLiteral("canvas"));
+#ifndef Q_OS_WASM
+  install_openai_selection_bar(canvas);
+#endif
   canvas->set_clone_source_changed_callback([this, canvas] {
     if (canvas == canvas_) {
       refresh_clone_source_panel();

@@ -37588,6 +37588,22 @@ Bloqueado: %1</translation>
         <source>What happens to an image dropped on a document&apos;s canvas. Place as Smart Object embeds it in that document, as File &gt; Place &gt; Place Embedded does; Ask every time offers both. A file dropped on the document tabs still opens in a new tab, and so do PDFs and camera raw files.</source>
         <translation>O que acontece com uma imagem solta sobre a tela de um documento. Inserir como objeto inteligente a incorpora nesse documento, como Arquivo &gt; Inserir &gt; Inserir incorporado; Perguntar sempre oferece as duas opções. Um arquivo solto sobre as abas dos documentos continua abrindo em uma nova aba, assim como PDFs e arquivos Camera Raw.</translation>
     </message>
+    <message>
+        <source>Result %1</source>
+        <translation>Resultado %1</translation>
+    </message>
+    <message>
+        <source>Fill with AI</source>
+        <translation>Preencher com IA</translation>
+    </message>
+    <message>
+        <source>Remove selection with AI</source>
+        <translation>Remover</translation>
+    </message>
+    <message>
+        <source>Alternative results</source>
+        <translation>Resultados alternativos</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -37862,10 +37878,6 @@ Bloqueado: %1</translation>
     <message>
         <source>Background:</source>
         <translation>Fundo:</translation>
-    </message>
-    <message>
-        <source>Each image becomes its own layer, and each one is billed</source>
-        <translation>Cada imagem vira uma camada própria, e cada uma é cobrada</translation>
     </message>
     <message>
         <source>Stop</source>
@@ -38471,6 +38483,10 @@ Bloqueado: %1</translation>
     <message>
         <source>Full color (experimental)</source>
         <translation>Cores completas (experimental)</translation>
+    </message>
+    <message>
+        <source>Each generated result is billed separately</source>
+        <translation>Cada resultado gerado é cobrado separadamente</translation>
     </message>
 </context>
 <context>

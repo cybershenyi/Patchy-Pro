@@ -37710,6 +37710,22 @@ Locked: %1</source>
         <source>What happens to an image dropped on a document&apos;s canvas. Place as Smart Object embeds it in that document, as File &gt; Place &gt; Place Embedded does; Ask every time offers both. A file dropped on the document tabs still opens in a new tab, and so do PDFs and camera raw files.</source>
         <translation>Что происходит с изображением, перетащенным на холст документа. «Поместить как смарт-объект» встраивает его в этот документ, как Файл &gt; Поместить &gt; Поместить встроенное; «Спрашивать каждый раз» предлагает выбор. Файл, перетащенный на вкладки документов, по-прежнему открывается в новой вкладке, как и файлы PDF и Camera Raw.</translation>
     </message>
+    <message>
+        <source>Result %1</source>
+        <translation>Результат %1</translation>
+    </message>
+    <message>
+        <source>Fill with AI</source>
+        <translation>Залить с помощью ИИ</translation>
+    </message>
+    <message>
+        <source>Remove selection with AI</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Alternative results</source>
+        <translation>Варианты результата</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -37984,10 +38000,6 @@ Locked: %1</source>
     <message>
         <source>Background:</source>
         <translation>Фон:</translation>
-    </message>
-    <message>
-        <source>Each image becomes its own layer, and each one is billed</source>
-        <translation>Каждое изображение становится отдельным слоем и оплачивается отдельно</translation>
     </message>
     <message>
         <source>Stop</source>
@@ -38596,6 +38608,10 @@ Locked: %1</source>
     <message>
         <source>Full color (experimental)</source>
         <translation>Полный цвет (экспериментально)</translation>
+    </message>
+    <message>
+        <source>Each generated result is billed separately</source>
+        <translation>Каждый созданный результат оплачивается отдельно</translation>
     </message>
 </context>
 <context>

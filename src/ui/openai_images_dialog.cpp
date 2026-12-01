@@ -39,6 +39,7 @@
 #include <QHelpEvent>
 #include <QToolTip>
 #include <QStyledItemDelegate>
+#include <QDockWidget>
 #include <QTabBar>
 #include <QTabWidget>
 #include <QTimer>
@@ -458,8 +459,8 @@ void OpenAiExpandFrameView::leaveEvent(QEvent* event) {
   QWidget::leaveEvent(event);
 }
 
-OpenAiImagesDialog::OpenAiImagesDialog(MainWindow* window, QWidget* parent)
-    : QDialog(parent), window_(window), client_(std::make_unique<openai::Client>(this)),
+OpenAiImagesDialog::OpenAiImagesDialog(MainWindow* window, QWidget* parent, bool docked)
+    : QDialog(parent, docked ? Qt::Widget : Qt::Dialog), docked_(docked), window_(window), client_(std::make_unique<openai::Client>(this)),
       key_store_(openai::make_key_store()) {
   setObjectName(QStringLiteral("openAiImagesDialog"));
   setWindowTitle(tr("OpenAI Image Tools via API Key"));
@@ -472,7 +473,11 @@ OpenAiImagesDialog::~OpenAiImagesDialog() { client_->cancel(); }
 void OpenAiImagesDialog::build_ui() {
   auto* root = new QVBoxLayout(this);
   root->setContentsMargins(0, 0, 0, 0);
-  auto* content = install_dark_dialog_chrome(*this, root, tr("OpenAI Image Tools via API Key"));
+  auto* content = docked_ ? root : install_dark_dialog_chrome(*this, root, tr("OpenAI Image Tools via API Key"));
+  if (docked_) {
+    setWindowFlags(Qt::Widget);
+    root->setContentsMargins(6, 6, 6, 6);
+  }
 
   // Config (the last tab): the user's own key, billed by OpenAI, and the image model and
   // quality every image tab uses (Seth, 2026-11-06).
@@ -685,7 +690,6 @@ void OpenAiImagesDialog::build_ui() {
   create_row_layout->addWidget(background_combo_, 2);
   create_layout->addLayout(create_options);
   create_layout->addStretch(1);
-  mode_tabs_->addTab(create_page, tr("Create"));
 
   // Edit and Remove work on the selection: the visible image around it goes to OpenAI with a
   // mask, and the result comes back as a new layer masked to the selection
@@ -723,7 +727,6 @@ void OpenAiImagesDialog::build_ui() {
   size_prompt_edit(*edit_prompt_edit_);
   edit_layout->addWidget(edit_prompt_edit_);
   edit_layout->addStretch(1);
-  mode_tabs_->addTab(edit_page, tr("Edit"));
 
   auto* remove_page = new QWidget(mode_tabs_);
   remove_page->setObjectName(QStringLiteral("openAiImagesRemovePage"));
@@ -735,6 +738,8 @@ void OpenAiImagesDialog::build_ui() {
            "openAiImagesRemoveHint");
   remove_layout->addStretch(1);
   mode_tabs_->addTab(remove_page, tr("Remove"));
+  mode_tabs_->addTab(edit_page, tr("Edit"));
+  mode_tabs_->addTab(create_page, tr("Create"));
 
   // Expand grows the canvas by the pixels typed for each side (never a list of shapes, never a
   // crop) and fills the new area on a new layer masked to it.
@@ -984,6 +989,25 @@ void OpenAiImagesDialog::build_ui() {
   describe_layout->addStretch(1);
   connect(describe_source_combo_, &QComboBox::currentIndexChanged, this, [this] { refresh_describe_preview(); });
   mode_tabs_->addTab(describe_page, tr("Describe"));
+  if (docked_) {
+    mode_tabs_->tabBar()->hide();
+    auto* operations = new QButtonGroup(this);
+    auto* grid = new QGridLayout();
+    grid->setSpacing(2);
+    for (int index = RemoveTab; index <= ConfigTab; ++index) {
+      auto* button = new QToolButton(this);
+      button->setObjectName(QStringLiteral("openAiOperation%1").arg(index));
+      button->setText(index == ConfigTab ? tr("Config") : mode_tabs_->tabText(index));
+      button->setCheckable(true);
+      button->setChecked(index == RemoveTab);
+      button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+      grid->addWidget(button, index / 4, index % 4);
+      operations->addButton(button, index);
+    }
+    connect(operations, &QButtonGroup::idClicked, mode_tabs_, &QTabWidget::setCurrentIndex);
+    connect(mode_tabs_, &QTabWidget::currentChanged, operations, [operations](int i) { operations->button(i)->setChecked(true); });
+    content->addLayout(grid);
+  }
   content->addWidget(mode_tabs_, 1);
   content->addWidget(references_box_);
 
@@ -1033,7 +1057,7 @@ void OpenAiImagesDialog::build_ui() {
     button->setToolButtonStyle(Qt::ToolButtonTextOnly);
     button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     button->setFixedHeight(24);
-    button->setToolTip(tr("Each image becomes its own layer, and each one is billed"));
+    button->setToolTip(tr("Each generated result is billed separately"));
     count_group_->addButton(button, count);
     count_row->addWidget(button);
   }
@@ -1105,8 +1129,15 @@ void OpenAiImagesDialog::build_ui() {
   masked_row_layout->addWidget(edge_row_, 3);
   shared_options->addRow(target_label_, masked_row);
   content->addLayout(shared_options);
-  shared_options->setRowVisible(masked_row, false);
-  connect(mode_tabs_, &QTabWidget::currentChanged, this, [this, shared_options, count_row, masked_row] {
+  if (docked_) {
+    for (auto* form : {create_options, shared_options, config_options}) form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    for (auto* row : {create_row_layout, model_row_layout, masked_row_layout}) row->setDirection(QBoxLayout::TopToBottom);
+    references_label->setWordWrap(true);
+    reference_buttons->removeWidget(references_label);
+    references_layout->insertWidget(0, references_label);
+    expand_blend_slider_->setMinimumWidth(60);
+  }
+  const auto sync_tab = [this, shared_options, count_row, masked_row] {
     const bool masked = mode_tabs_->currentIndex() == EditTab || mode_tabs_->currentIndex() == RemoveTab;
     shared_options->setRowVisible(masked_row, masked);
     // Variations apply to the image tabs; Describe uses a text model, Config sends nothing.
@@ -1119,7 +1150,8 @@ void OpenAiImagesDialog::build_ui() {
     // After the shown and hidden widgets settle, so the minimum is the new tab's.
     QTimer::singleShot(0, this, &OpenAiImagesDialog::fit_height_to_current_tab);
     update_action_button();
-  });
+  };
+  connect(mode_tabs_, &QTabWidget::currentChanged, this, sync_tab);
   // Both option groups share one label column, so their fields start at the same x.
   int label_width = 0;
   std::vector<QWidget*> option_labels;
@@ -1145,6 +1177,7 @@ void OpenAiImagesDialog::build_ui() {
   status_label_ = new QLabel(this);
   status_label_->setObjectName(QStringLiteral("openAiImagesStatusLabel"));
   status_label_->setWordWrap(true);
+  status_label_->setWordWrap(docked_);
   status_label_->setTextFormat(Qt::RichText);
   status_label_->setTextInteractionFlags(Qt::TextBrowserInteraction);
   status_label_->setOpenExternalLinks(true);
@@ -1170,7 +1203,8 @@ void OpenAiImagesDialog::build_ui() {
   connect(close_button, &QPushButton::clicked, this, &QDialog::reject);
   buttons->addWidget(stop_button_);
   buttons->addWidget(generate_button_, 1);
-  buttons->addWidget(close_button);
+  if (docked_) close_button->hide();
+  else buttons->addWidget(close_button);
   content->addLayout(buttons);
 
   spinner_timer_ = new QTimer(this);
@@ -1183,12 +1217,27 @@ void OpenAiImagesDialog::build_ui() {
   });
   update_reference_buttons();
   clear_results();
+  sync_tab();
   // The dialog is as tall as the current tab needs, which keeps it shorter than the main
   // window's smallest height (about 690 px), so it never covers more than the window it
   // belongs to (Seth, 2026-11-06). QTabWidget's preferred size counts every page, so the
   // height comes from the minimum size, where hidden pages ask for nothing.
   fit_tabs_to_current_page();
-  resize(760, std::max(minimumSizeHint().height(), kDialogFloorHeight));
+  if (!docked_) resize(760, std::max(minimumSizeHint().height(), kDialogFloorHeight));
+}
+
+void OpenAiImagesDialog::selected_result_changed(std::int64_t session_id, std::uint64_t layer_id, int index,
+                                                  std::uint64_t revision) {
+  if (!results_ || !results_->embedded || results_->session_id != session_id || results_->layer_id != layer_id) return;
+  results_->shown = index;
+  results_->revision = revision;
+  results_group_->button(index)->setChecked(true);
+}
+
+void OpenAiImagesDialog::show_operation(Tab tab) {
+  if (busy()) return;
+  mode_tabs_->setCurrentIndex(tab);
+  if (tab == EditTab) edit_prompt_edit_->setFocus(Qt::OtherFocusReason);
 }
 
 void OpenAiImagesDialog::load_settings() {
@@ -1712,7 +1761,8 @@ void OpenAiImagesDialog::generate_masked(bool remove) {
           };
           std::uint64_t revision = 0;
           if (!window_->openai_write_into_layer(active_session, active_layer, active_revision, layer_region,
-                                                set.prepare(set.images.front()), true, &revision)) {
+                                                set.prepare(set.images.front()), true, &revision,
+                                                set.images.size() > 1 ? &set.active_base : nullptr, &set.patch_offset)) {
             show_status(tr("The images arrived, but the active layer changed or closed meanwhile."), true);
             return;
           }
@@ -1755,7 +1805,7 @@ void OpenAiImagesDialog::generate() {
   if (client_->busy()) {
     return;
   }
-  // A new request ends the previous result's variations: what is shown stays.
+  // Release the previous request's live blend state. Embedded results belong to the document.
   clear_results();
   // Feedback at the click, painted now: capturing the document and preparing the images take a
   // moment before the request goes out (Seth, 2026-11-07).
@@ -1937,6 +1987,11 @@ void OpenAiImagesDialog::apply_edge_blend() {
   }
   std::uint64_t revision = 0;
   const double amount = edge_amount();
+  if (results_->embedded && results_->into_active_layer) {
+    if (window_->openai_layer_revision(results_->session_id, results_->layer_id) == results_->revision && embed_results(*results_))
+      results_->revision = window_->openai_layer_revision(results_->session_id, results_->layer_id).value_or(0);
+    return;
+  }
   const bool written =
       results_->into_active_layer
           ? window_->openai_write_into_layer(results_->session_id, results_->layer_id, results_->revision,
@@ -1966,6 +2021,12 @@ void OpenAiImagesDialog::apply_expand_blend() {
     return;
   }
   std::uint64_t revision = 0;
+  if (results_->embedded) {
+    if (window_->openai_layer_revision(results_->session_id, results_->layer_id) != results_->revision) return;
+    if (embed_results(*results_))
+      results_->revision = window_->openai_layer_revision(results_->session_id, results_->layer_id).value_or(0);
+    return;
+  }
   if (!window_->openai_replace_layer_pixels(
           results_->session_id, results_->layer_id, results_->revision,
           results_->prepare(results_->images[static_cast<std::size_t>(results_->shown)]), &revision)) {
@@ -1991,11 +2052,32 @@ void OpenAiImagesDialog::report_added(int added, std::int64_t tokens) {
   show_status(message);
 }
 
+bool OpenAiImagesDialog::embed_results(const ResultSet& results) {
+  std::vector<QImage> choices;
+  for (const auto& raw : results.images) {
+    auto image = results.prepare(raw);
+    if (!results.active_base.isNull()) {
+      auto whole = results.active_base.copy();
+      QPainter painter(&whole);
+      painter.setCompositionMode(QPainter::CompositionMode_Source);
+      painter.drawImage(results.patch_offset, image);
+      painter.end();
+      image = std::move(whole);
+    }
+    choices.push_back(std::move(image));
+  }
+  return window_->store_openai_variations(results.session_id, results.layer_id, choices, results.shown);
+}
+
 void OpenAiImagesDialog::present_results(ResultSet results) {
   if (window_ != nullptr && !results.into_active_layer) {
     results.revision = window_->openai_layer_revision(results.session_id, results.layer_id).value_or(0);
   }
   results.shown = 0;
+  if (window_ && (!results.into_active_layer || !results.active_base.isNull())) {
+    results.embedded = embed_results(results);
+    results.revision = window_->openai_layer_revision(results.session_id, results.layer_id).value_or(0);
+  }
   results_ = std::move(results);
   const int count = static_cast<int>(results_->images.size());
   for (int index = 0; index < openai::kMaxImagesPerRequest; ++index) {
@@ -2008,8 +2090,9 @@ void OpenAiImagesDialog::present_results(ResultSet results) {
   }
   results_group_->button(0)->setChecked(true);
   // A single result needs no picker.
-  results_row_->setVisible(count > 1);
-  results_label_->setVisible(count > 1);
+  const bool inline_picker = count > 1 && (!docked_ || !results_->embedded);
+  results_row_->setVisible(inline_picker);
+  results_label_->setVisible(inline_picker);
 }
 
 void OpenAiImagesDialog::clear_results() {
@@ -2025,7 +2108,19 @@ bool OpenAiImagesDialog::show_variation(int index) {
       index >= static_cast<int>(results_->images.size())) {
     return false;
   }
+  if (results_->embedded && !window_->openai_layer_revision(results_->session_id, results_->layer_id)) {
+    clear_results();
+    return false;
+  }
   if (index == results_->shown) {
+    return true;
+  }
+  if (results_->embedded) {
+    if (window_->openai_target_session_id() != results_->session_id ||
+        !window_->select_openai_variation(index, results_->layer_id)) return false;
+    results_->shown = index;
+    results_->revision = window_->openai_layer_revision(results_->session_id, results_->layer_id).value_or(0);
+    results_group_->button(index)->setChecked(true);
     return true;
   }
   const auto pixels = results_->prepare(results_->images[static_cast<std::size_t>(index)]);
@@ -2081,12 +2176,13 @@ void OpenAiImagesDialog::fit_tabs_to_current_page() {
   // so each tab needs only its own (the dialog stays below the main window's minimum height).
   for (int index = 0; index < mode_tabs_->count(); ++index) {
     mode_tabs_->widget(index)->setSizePolicy(
-        QSizePolicy::Preferred, index == mode_tabs_->currentIndex() ? QSizePolicy::Preferred : QSizePolicy::Ignored);
+        (docked_ && index != mode_tabs_->currentIndex()) ? QSizePolicy::Ignored : QSizePolicy::Preferred, index == mode_tabs_->currentIndex() ? QSizePolicy::Preferred : QSizePolicy::Ignored);
   }
   mode_tabs_->updateGeometry();
 }
 
 void OpenAiImagesDialog::fit_height_to_current_tab() {
+  if (docked_) return;
   // Each tab gets the height it needs: no empty band where a shorter tab would leave slack.
   if (layout() != nullptr) {
     layout()->activate();
@@ -2206,7 +2302,7 @@ bool OpenAiImagesDialog::eventFilter(QObject* watched, QEvent* event) {
     // Patchy's hotkeys are application-wide: without this, Ctrl+A and Ctrl+C in a text field
     // here (the read-only Describe box above all) select and copy the canvas instead. Claiming
     // the override sends the key on to the field, which handles it as text.
-    if (event->type() == QEvent::ShortcutOverride && widget != nullptr && widget->window() == this &&
+    if (event->type() == QEvent::ShortcutOverride && widget != nullptr && (widget == this || isAncestorOf(widget)) &&
         (qobject_cast<QLineEdit*>(widget) != nullptr || qobject_cast<QPlainTextEdit*>(widget) != nullptr)) {
       for (const auto standard : {QKeySequence::SelectAll, QKeySequence::Copy, QKeySequence::Cut, QKeySequence::Paste,
                                   QKeySequence::Undo, QKeySequence::Redo}) {
@@ -2216,7 +2312,7 @@ bool OpenAiImagesDialog::eventFilter(QObject* watched, QEvent* event) {
         }
       }
     }
-    if (widget != nullptr && widget->window() == this && key_event->matches(QKeySequence::Paste) &&
+    if (widget != nullptr && (widget == this || isAncestorOf(widget)) && key_event->matches(QKeySequence::Paste) &&
         qobject_cast<QLineEdit*>(widget) == nullptr && qobject_cast<QPlainTextEdit*>(widget) == nullptr) {
       // Claim the key from the hotkeys first, then paste on the press itself.
       key_event->accept();
@@ -2316,8 +2412,13 @@ void OpenAiImagesDialog::update_reference_buttons() {
 }
 
 void OpenAiImagesDialog::done(int result) {
-  // Closing stops a request that is still running; nothing arrives into a closed dialog. The
-  // shown variation stays; the others are dropped.
+  if (docked_) {
+    for (auto* host = parentWidget(); host; host = host->parentWidget()) {
+      if (auto* dock = qobject_cast<QDockWidget*>(host)) { dock->hide(); break; }
+    }
+    return;
+  }
+  // A standalone dialog cancels an outstanding request on close.
   client_->cancel();
   clear_results();
   set_busy(false);

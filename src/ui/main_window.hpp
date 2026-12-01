@@ -541,7 +541,13 @@ public:
   // (ai_setup_dialog.hpp), single non-modal instance like the guide.
   void open_ai_setup_dialog();
   // Plugins > OpenAI Image Tools (docs/openai-images.md): single non-modal instance. Not on wasm.
-  void open_openai_images_dialog();
+  void open_openai_images_dialog(bool edit_selection = false);
+  void install_openai_docks();
+  void install_openai_selection_bar(CanvasWidget* canvas);
+  void refresh_openai_variations();
+  bool store_openai_variations(std::int64_t session_id, LayerId layer_id, const std::vector<QImage>& images,
+                               int shown = 0);
+  bool select_openai_variation(int index, std::optional<LayerId> expected = std::nullopt);
   // The dialog's view of the window: the active document's canvas size (empty without one),
   // its session id (-1 without one), and reference images from the active layer (rendered
   // alone, cropped to its bounds) or from the visible composite. Null images set *error.
@@ -594,7 +600,8 @@ public:
   bool openai_active_layer_region(QRect region, std::int64_t* session_id, LayerId* layer_id, std::uint64_t* revision,
                                   QImage* pixels, QString* error) const;
   bool openai_write_into_layer(std::int64_t session_id, LayerId layer_id, std::uint64_t expected_revision, QRect region,
-                               const QImage& composed, bool push_undo, std::uint64_t* revision);
+                               const QImage& composed, bool push_undo, std::uint64_t* revision,
+                               QImage* layer_image = nullptr, QPoint* patch_offset = nullptr);
   // Animate: each GIF the API returned opens as a new untitled document, one layer per frame,
   // frame 1 on top and every delay in the layer name, as opening an animated GIF does
   // (docs/animation.md). Returns the documents added.

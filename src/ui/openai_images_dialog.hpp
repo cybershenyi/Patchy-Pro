@@ -77,10 +77,12 @@ class OpenAiImagesDialog final : public QDialog {
   Q_OBJECT
  public:
   // The operation tabs, in order.
-  enum Tab { CreateTab = 0, EditTab = 1, RemoveTab = 2, ExpandTab = 3, AnimateTab = 4, DescribeTab = 5, ConfigTab = 6 };
+  enum Tab { RemoveTab = 0, EditTab = 1, CreateTab = 2, ExpandTab = 3, AnimateTab = 4, DescribeTab = 5, ConfigTab = 6 };
   // `window` may be null (the offscreen dialog sweep): the reference buttons and results
   // then have nowhere to go.
-  explicit OpenAiImagesDialog(MainWindow* window, QWidget* parent = nullptr);
+  explicit OpenAiImagesDialog(MainWindow* window, QWidget* parent = nullptr, bool docked = false);
+  void show_operation(Tab tab);
+  void selected_result_changed(std::int64_t session_id, std::uint64_t layer_id, int index, std::uint64_t revision);
   ~OpenAiImagesDialog() override;
 
   void done(int result) override;
@@ -112,6 +114,7 @@ class OpenAiImagesDialog final : public QDialog {
   bool show_variation(int index);
 
  private:
+  bool docked_;
   void build_ui();
   void load_settings();
   void save_settings() const;
@@ -131,14 +134,16 @@ class OpenAiImagesDialog final : public QDialog {
   [[nodiscard]] QImage describe_source_image(QString* error) const;
   void refresh_describe_preview();
   void update_expand_readout();
-  // A result with several variations: kept here (never in the document), one shown in the
-  // result layer, the rest a click away until the next request, a close, or an edit.
+  // The last request also retains its input images for live blend adjustments.
   struct ResultSet {
     std::int64_t session_id{-1};
     std::uint64_t layer_id{0};
     std::uint64_t revision{0};
     std::vector<QImage> images;                     // as the API returned them (prepared per kind)
     std::function<QImage(const QImage&)> prepare;   // to the pixels the layer gets
+    bool embedded{false};
+    QImage active_base;
+    QPoint patch_offset;
     bool into_active_layer{false};
     QRect region;                                   // the active layer write's region
     int shown{0};
@@ -148,6 +153,7 @@ class OpenAiImagesDialog final : public QDialog {
     bool edge_adjustable{false};
     bool expand_adjustable{false};  // Expand: the Blend slider re-prepares the pixels
   };
+  bool embed_results(const ResultSet& results);
   void present_results(ResultSet results);
   void clear_results();
   void report_added(int added, std::int64_t tokens);

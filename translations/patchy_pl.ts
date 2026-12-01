@@ -37710,6 +37710,22 @@ Zablokowano: %1</translation>
         <source>What happens to an image dropped on a document&apos;s canvas. Place as Smart Object embeds it in that document, as File &gt; Place &gt; Place Embedded does; Ask every time offers both. A file dropped on the document tabs still opens in a new tab, and so do PDFs and camera raw files.</source>
         <translation>Co dzieje się z obrazem upuszczonym na płótno dokumentu. „Umieść jako obiekt inteligentny” osadza go w tym dokumencie, tak jak Plik &gt; Umieść &gt; Umieść osadzone; „Zapytaj za każdym razem” daje wybór. Plik upuszczony na karty dokumentów nadal otwiera się w nowej karcie, podobnie jak pliki PDF i Camera Raw.</translation>
     </message>
+    <message>
+        <source>Result %1</source>
+        <translation>Wynik %1</translation>
+    </message>
+    <message>
+        <source>Fill with AI</source>
+        <translation>Wypełnij za pomocą AI</translation>
+    </message>
+    <message>
+        <source>Remove selection with AI</source>
+        <translation>Usuń</translation>
+    </message>
+    <message>
+        <source>Alternative results</source>
+        <translation>Alternatywne wyniki</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -37984,10 +38000,6 @@ Zablokowano: %1</translation>
     <message>
         <source>Background:</source>
         <translation>Tło:</translation>
-    </message>
-    <message>
-        <source>Each image becomes its own layer, and each one is billed</source>
-        <translation>Każdy obraz staje się osobną warstwą i każdy jest rozliczany</translation>
     </message>
     <message>
         <source>Stop</source>
@@ -38596,6 +38608,10 @@ Zablokowano: %1</translation>
     <message>
         <source>Full color (experimental)</source>
         <translation>Pełny kolor (eksperymentalny)</translation>
+    </message>
+    <message>
+        <source>Each generated result is billed separately</source>
+        <translation>Opłata jest naliczana oddzielnie za każdy wygenerowany wynik</translation>
     </message>
 </context>
 <context>

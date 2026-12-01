@@ -37504,6 +37504,22 @@ Locked: %1</source>
         <source>What happens to an image dropped on a document&apos;s canvas. Place as Smart Object embeds it in that document, as File &gt; Place &gt; Place Embedded does; Ask every time offers both. A file dropped on the document tabs still opens in a new tab, and so do PDFs and camera raw files.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Result %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fill with AI</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove selection with AI</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Alternative results</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -37777,10 +37793,6 @@ Locked: %1</source>
     </message>
     <message>
         <source>Background:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Each image becomes its own layer, and each one is billed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -38386,6 +38398,10 @@ Locked: %1</source>
     </message>
     <message>
         <source>Full color (experimental)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Each generated result is billed separately</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

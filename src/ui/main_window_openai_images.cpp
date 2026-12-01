@@ -1,6 +1,11 @@
 // Plugins > OpenAI Image Tools (docs/openai-images.md): the window side of the dialog. Results are
 // plain pixel layers; nothing about the request is kept on them for regeneration
 // (docs/legal-constraints.md, "Prompt-driven image generation").
+#include "core/adjustment_layer.hpp"
+#include "core/smart_object.hpp"
+#include "core/vector_shape.hpp"
+#include "psd/psd_document_io.hpp"
+#include "psd/psd_smart_objects.hpp"
 #include "core/layer.hpp"
 #include "core/layer_metadata.hpp"
 #include "core/layer_render_utils.hpp"
@@ -18,6 +23,16 @@
 #include "ui/openai_images.hpp"
 #include "ui/openai_images_dialog.hpp"
 
+#include <QBuffer>
+#include <QDockWidget>
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QMenuBar>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QTimer>
+#include <QToolButton>
 #include <QPainter>
 #include <QStatusBar>
 
@@ -58,19 +73,346 @@ std::pair<PixelBuffer, QPoint> placed_pixels(const QImage& image, QSize canvas, 
   return {pixels_at_depth(placed, depth), origin};
 }
 
+constexpr auto kAlternativesFile = "Patchy AI Results.psb";
+
+bool is_bitmap_layer(const Layer* layer) {
+  return layer && layer->kind() == LayerKind::Pixel && !layer_is_text(*layer) && !layer_is_smart_object(*layer) &&
+         !layer_is_vector_shape(*layer) && !layer_is_fill_layer(*layer) && !layer_is_adjustment(*layer);
+}
+
+class ResultsPanel final : public QWidget {
+ public:
+  explicit ResultsPanel(MainWindow* window) {
+    auto* row = new QHBoxLayout(this);
+    row->setContentsMargins(5, 6, 5, 6);
+    for (int i = 0; i < openai::kMaxImagesPerRequest; ++i) {
+      auto* button = new QToolButton(this);
+      button->setObjectName(QStringLiteral("openAiResult%1").arg(i + 1));
+      button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+      button->setText(MainWindow::tr("Result %1").arg(i + 1));
+      button->setIconSize(QSize(40, 40));
+      button->setCheckable(true);
+      button->hide();
+      row->addWidget(button);
+      buttons.push_back(button);
+      connect(button, &QToolButton::clicked, this, [window, i] { window->select_openai_variation(i); });
+    }
+    row->addStretch();
+  }
+  std::vector<QToolButton*> buttons;
+  std::shared_ptr<const std::vector<std::uint8_t>> bytes;
+  LayerId selected_layer{};
+  std::int64_t selected_session{-1};
+  bool multiple{};
+  std::optional<Document> child;
+};
+
+class SelectionBar final : public QFrame {
+ public:
+  SelectionBar(CanvasWidget* canvas, MainWindow* window, std::function<bool()> eligible)
+      : QFrame(canvas), canvas_(canvas), eligible_(std::move(eligible)) {
+    setObjectName(QStringLiteral("openAiSelectionBar"));
+    setAttribute(Qt::WA_NoMousePropagation);
+    setStyleSheet(QStringLiteral(
+        "QFrame#openAiSelectionBar {background:#505050;border:1px solid #383838;border-radius:4px;}"
+        "QFrame#openAiSelectionBar QPushButton {background:transparent;color:white;border:1px solid #797979;"
+        "border-radius:3px;padding:2px 6px;} QFrame#openAiSelectionBar QPushButton:hover {background:#646464;}"));
+    auto* row = new QHBoxLayout(this);
+    row->setSpacing(4);
+    row->setContentsMargins(4, 3, 4, 3);
+    for (bool edit : {true, false}) {
+      auto* button =
+          new QPushButton(edit ? MainWindow::tr("Fill with AI") : MainWindow::tr("Remove selection with AI"), this);
+      button->setObjectName(edit ? "openAiSelectionFill" : "openAiSelectionRemove");
+      button->setFocusPolicy(Qt::NoFocus);
+      row->addWidget(button);
+      connect(button, &QPushButton::clicked, this, [this, window, edit] {
+        if (eligible_() && canvas_->has_selection()) window->open_openai_images_dialog(edit);
+      });
+    }
+    hide();
+    timer_.setSingleShot(true);
+    connect(&timer_, &QTimer::timeout, this, [this] { sync(); });
+    canvas->installEventFilter(this);
+  }
+
+ protected:
+  bool eventFilter(QObject*, QEvent* e) override {
+    if ((e->type() == QEvent::Paint || e->type() == QEvent::Resize || e->type() == QEvent::Show ||
+         e->type() == QEvent::MouseButtonRelease) &&
+        !timer_.isActive() && (!isHidden() || canvas_->has_selection()))
+      timer_.start(0);
+    return false;
+  }
+
+ private:
+  void sync() {
+    const auto selection = canvas_->selected_document_rect();
+    if (!selection || canvas_->pointer_gesture_active() || !eligible_()) {
+      hide();
+      return;
+    }
+    QPolygon outline;
+    for (auto corner : {selection->topLeft(), selection->topRight(), selection->bottomRight(), selection->bottomLeft()})
+      outline << canvas_->widget_position_for_document_point(corner);
+    const auto viewport = canvas_->rect();
+    const auto visible = outline.boundingRect().intersected(viewport);
+    if (visible.isEmpty()) {
+      hide();
+      return;
+    }
+    adjustSize();
+    const int top = visible.top() - height() - 7;
+    const int x = std::clamp(visible.center().x() - width() / 2, 0, std::max(0, viewport.width() - width()));
+    const int y = std::clamp(top >= 0 ? top : visible.bottom() + 7, 0, std::max(0, viewport.height() - height()));
+    if (pos() != QPoint(x, y)) move(x, y);
+    if (isHidden()) {
+      show();
+      raise();
+    }
+  }
+  CanvasWidget* canvas_;
+  std::function<bool()> eligible_;
+  QTimer timer_;
+};
+
 }  // namespace
 
-void MainWindow::open_openai_images_dialog() {
-  if (openai_images_dialog_ != nullptr) {
-    openai_images_dialog_->show();
-    openai_images_dialog_->raise();
-    openai_images_dialog_->activateWindow();
-    return;
+void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
+  new SelectionBar(canvas, this, [this, canvas] {
+    if (canvas != canvas_ || !has_active_document() || preview_dialog_edit_locked() || canvas->quick_mask_active() ||
+        canvas->free_transform_active() || canvas->layer_edit_target() != CanvasWidget::LayerEditTarget::Content)
+      return false;
+    const auto& doc = std::as_const(*this).document();
+    const auto id = doc.active_layer_id();
+    const auto* layer = id ? doc.find_layer(*id) : nullptr;
+    return is_bitmap_layer(layer);
+  });
+}
+
+void MainWindow::install_openai_docks() {
+  auto* menu = menuBar()->findChild<QMenu*>("windowMenu");
+  auto add = [this, menu](const char* id, const QString& title) {
+    auto* dock = new QDockWidget(title, this);
+    dock->setObjectName(id);
+    addDockWidget(Qt::RightDockWidgetArea, dock);
+    if (menu) menu->addAction(dock->toggleViewAction());
+    dock->hide();
+    return dock;
+  };
+  auto* tools = add("studio.openAiToolsDock", tr("OpenAI Image Tools"));
+  auto* results = add("studio.openAiResultsDock", tr("Alternative results"));
+  auto* panel = new ResultsPanel(this);
+  results->setWidget(panel);
+  register_retranslation([this, tools, results, panel] {
+    tools->setWindowTitle(tr("OpenAI Image Tools"));
+    results->setWindowTitle(tr("Alternative results"));
+    for (size_t i = 0; i < panel->buttons.size(); ++i) panel->buttons[i]->setText(tr("Result %1").arg(i + 1));
+    for (auto* button : findChildren<QPushButton*>("openAiSelectionFill")) button->setText(tr("Fill with AI"));
+    for (auto* button : findChildren<QPushButton*>("openAiSelectionRemove"))
+      button->setText(tr("Remove selection with AI"));
+  });
+  auto* properties = findChild<QDockWidget*>("studio.propertiesDock");
+  auto* actions = findChild<QDockWidget*>("customActionsDock");
+  if (properties) tabifyDockWidget(properties, tools);
+  if (actions) tabifyDockWidget(actions, results);
+  connect(tools, &QDockWidget::visibilityChanged, this, [this, tools](bool visible) {
+    if (!visible || openai_images_dialog_) return;
+    auto* scroll = new QScrollArea(tools);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    auto* dialog = new OpenAiImagesDialog(this, scroll, true);
+    openai_images_dialog_ = dialog;
+    scroll->setWidget(dialog);
+    tools->setWidget(scroll);
+  });
+}
+
+void MainWindow::open_openai_images_dialog(bool edit_selection) {
+  auto* dock = findChild<QDockWidget*>("studio.openAiToolsDock");
+  if (!dock) return;
+  dock->show();
+  dock->raise();
+  auto* dialog = qobject_cast<OpenAiImagesDialog*>(openai_images_dialog_.data());
+  if (dialog) dialog->show_operation(edit_selection ? OpenAiImagesDialog::EditTab : OpenAiImagesDialog::RemoveTab);
+}
+
+namespace {
+
+std::shared_ptr<const std::vector<std::uint8_t>> write_results_psb(const Document& child) {
+  psd::WriteOptions options;
+  options.large_document = true;
+  return std::make_shared<const std::vector<std::uint8_t>>(psd::DocumentIo::write_layered_rgb8(child, options));
+}
+
+const SmartObjectSource* result_source(const Document& doc, const Layer* layer) {
+  if (!layer || !layer_is_smart_object(*layer)) return nullptr;
+  const auto* source = doc.metadata().smart_objects.find(smart_object_source_uuid(*layer));
+  return source && source->kind == SmartObjectSourceKind::Embedded && source->filename == kAlternativesFile &&
+                 source->file_bytes && !source->file_bytes->empty()
+             ? source
+             : nullptr;
+}
+
+}  // namespace
+
+bool MainWindow::store_openai_variations(std::int64_t session_id, LayerId layer_id, const std::vector<QImage>& images,
+                                         int shown) {
+  auto* target = session_with_id(session_id);
+  if (!target || images.empty() || images.size() > openai::kMaxImagesPerRequest || shown < 0 ||
+      shown >= static_cast<int>(images.size()))
+    return false;
+  auto& doc = target->document;
+  const auto* layer = std::as_const(doc).find_layer(layer_id);
+  if (!layer || layer->kind() != LayerKind::Pixel) return false;
+  const auto bounds = layer->bounds();
+  Document child(images.front().width(), images.front().height(), PixelFormat::rgba8());
+  child.print_settings() = std::as_const(doc).print_settings();
+  for (int i = 0; i < static_cast<int>(images.size()); ++i) {
+    if (images[i].isNull() || images[i].size() != images.front().size()) return false;
+    auto& choice =
+        child.add_pixel_layer(tr("Result %1").arg(i + 1).toStdString(), pixels_at_depth(images[i], BitDepth::UInt8));
+    choice.set_visible(i == shown);
   }
-  auto* dialog = new OpenAiImagesDialog(this, this);
-  dialog->setAttribute(Qt::WA_DeleteOnClose);
-  openai_images_dialog_ = dialog;
-  run_non_modal_dialog(*dialog);
+  child.set_active_layer(std::as_const(child).layers()[shown].id());
+  const auto* old = result_source(doc, layer);
+  if (!old && (bounds.width != child.width() || bounds.height != child.height() || layer_is_smart_object(*layer)))
+    return false;
+  try {
+    auto bytes = write_results_psb(child);
+    if (old) {
+      const auto uuid = old->uuid;
+      auto updated = doc;
+      auto* source = updated.metadata().smart_objects.find(uuid);
+      source->file_bytes = std::move(bytes);
+      source->dirty = true;
+      if (!refresh_smart_object_layers_for_source(updated, uuid, images[shown], child.print_settings().horizontal_ppi,
+                                                  false, false, {}, source))
+        return false;
+      doc = std::move(updated);
+    } else {
+      SmartObjectPlacement placement;
+      placement.uuid = generate_smart_object_uuid();
+      placement.width = bounds.width;
+      placement.height = bounds.height;
+      placement.resolution = child.print_settings().horizontal_ppi;
+      const double l = bounds.x, t = bounds.y, r = l + bounds.width, b = t + bounds.height;
+      placement.transform = {l, t, r, t, r, b, l, b};
+      const auto instance = generate_smart_object_uuid();
+      auto sold = psd::author_placed_layer_sold_payload(placement, instance);
+      doc.metadata().smart_objects.add_embedded(placement.uuid, kAlternativesFile, "8BPB", std::move(bytes));
+      auto* output = doc.find_layer(layer_id);
+      set_layer_smart_object_metadata(*output, placement, instance, "SoLd", "", kSmartObjectRasterStatusPatchy);
+      output->unknown_psd_blocks().push_back(UnknownPsdBlock{"SoLd", std::move(sold)});
+    }
+  } catch (const std::exception& e) {
+    show_status_error(QString::fromUtf8(e.what()));
+    return false;
+  }
+  mark_session_modified(*target);
+  if (target == active_session()) {
+    canvas_->document_changed();
+    refresh_layer_list();
+    refresh_layer_controls();
+  }
+  return true;
+}
+
+void MainWindow::refresh_openai_variations() {
+  auto* dock = findChild<QDockWidget*>("studio.openAiResultsDock");
+  if (!dock || !dock->widget() || shutting_down_) return;
+  auto* panel = static_cast<ResultsPanel*>(dock->widget());
+  const auto* doc = has_active_document() ? &std::as_const(*this).document() : nullptr;
+  const auto id = doc ? doc->active_layer_id() : std::nullopt;
+  const auto* source = id ? result_source(*doc, doc->find_layer(*id)) : nullptr;
+  const auto bytes = source ? source->file_bytes : nullptr;
+  const auto session_id = openai_target_session_id();
+  if (panel->bytes == bytes && panel->selected_layer == id.value_or(0) && panel->selected_session == session_id) return;
+  panel->selected_layer = id.value_or(0);
+  panel->selected_session = session_id;
+  const bool reload = panel->bytes != bytes;
+  panel->bytes = bytes;
+  if (reload) {
+    panel->multiple = false;
+    panel->child.reset();
+    for (auto* button : panel->buttons) button->hide();
+    if (bytes) {
+      try {
+        panel->child = psd::DocumentIo::read(*bytes);
+        const auto& layers = std::as_const(*panel->child).layers();
+        if (layers.size() > 1 && layers.size() <= panel->buttons.size()) {
+          panel->multiple = true;
+          for (size_t i = 0; i < layers.size(); ++i) {
+            auto* button = panel->buttons[i];
+            const auto image = qimage_from_pixel_buffer(layers[i].pixels());
+            button->setIcon(
+                QIcon(QPixmap::fromImage(image.scaled(40, 40, Qt::KeepAspectRatio, Qt::SmoothTransformation))));
+            button->setChecked(layers[i].visible());
+            button->show();
+          }
+        }
+      } catch (const std::exception& e) {
+        show_status_error(QString::fromUtf8(e.what()));
+      }
+    }
+  }
+  if (panel->multiple) {
+    dock->show();
+    dock->raise();
+  } else
+    dock->hide();
+}
+
+bool MainWindow::select_openai_variation(int index, std::optional<LayerId> expected) {
+  if (!has_active_document() || preview_dialog_edit_locked()) return false;
+  const auto& doc = std::as_const(*this).document();
+  auto id = doc.active_layer_id();
+  if (expected && expected != id) return false;
+  const auto* source = id ? result_source(doc, doc.find_layer(*id)) : nullptr;
+  if (!source) return false;
+  try {
+    auto* dock = findChild<QDockWidget*>("studio.openAiResultsDock");
+    auto* panel = dock ? static_cast<ResultsPanel*>(dock->widget()) : nullptr;
+    auto child = panel && panel->bytes == source->file_bytes && panel->child
+                     ? *panel->child
+                     : psd::DocumentIo::read(*source->file_bytes);
+    const auto& layers = std::as_const(child).layers();
+    if (index < 0 || static_cast<size_t>(index) >= layers.size() || layers.size() > openai::kMaxImagesPerRequest)
+      return false;
+    if (layers[index].visible()) {
+      if (panel) panel->buttons[index]->setChecked(true);
+      return true;
+    }
+    for (size_t i = 0; i < layers.size(); ++i) child.layers()[i].set_visible(static_cast<int>(i) == index);
+    child.set_active_layer(layers[index].id());
+    const auto uuid = source->uuid;
+    auto updated = doc;
+    auto* changed = updated.metadata().smart_objects.find(uuid);
+    auto new_bytes = write_results_psb(child);
+    changed->file_bytes = new_bytes;
+    changed->dirty = true;
+    if (!refresh_smart_object_layers_for_source(updated, uuid, qimage_from_document(child, true),
+                                                child.print_settings().horizontal_ppi, false, false, {}, changed))
+      return false;
+    if (panel && panel->bytes == source->file_bytes) {
+      panel->bytes = std::move(new_bytes);
+      panel->child = std::move(child);
+      for (size_t i = 0; i < panel->buttons.size(); ++i) panel->buttons[i]->setChecked(static_cast<int>(i) == index);
+    }
+    push_undo_snapshot(tr("Result %1").arg(index + 1));
+    document() = std::move(updated);
+    if (auto* dialog = qobject_cast<OpenAiImagesDialog*>(openai_images_dialog_.data()))
+      dialog->selected_result_changed(session().session_id, *id, index,
+                                      openai_layer_revision(session().session_id, *id).value_or(0));
+    mark_session_modified(session());
+    canvas_->document_changed();
+    refresh_layer_list();
+    refresh_layer_controls();
+    return true;
+  } catch (const std::exception& error) {
+    show_status_error(QString::fromUtf8(error.what()));
+    return false;
+  }
 }
 
 QSize MainWindow::openai_canvas_size() const {
@@ -580,7 +922,7 @@ bool MainWindow::openai_active_layer_region(QRect region, std::int64_t* session_
   }
   const auto active = doc.active_layer_id();
   const auto* layer = active.has_value() ? doc.find_layer(*active) : nullptr;
-  if (layer == nullptr || layer->kind() != LayerKind::Pixel) {
+  if (!is_bitmap_layer(layer)) {
     return fail(tr("The active layer is not a pixel layer; choose New layer as the target."));
   }
   if (layer_effectively_locks_image_pixels(doc.layers(), layer->id())) {
@@ -604,7 +946,8 @@ bool MainWindow::openai_active_layer_region(QRect region, std::int64_t* session_
 }
 
 bool MainWindow::openai_write_into_layer(std::int64_t session_id, LayerId layer_id, std::uint64_t expected_revision,
-                                         QRect region, const QImage& composed, bool push_undo, std::uint64_t* revision) {
+                                         QRect region, const QImage& composed, bool push_undo, std::uint64_t* revision,
+                                         QImage* layer_image, QPoint* patch_offset) {
   if (openai_layer_revision(session_id, layer_id) != expected_revision || shutting_down_ || preview_dialog_edit_locked() ||
       composed.size() != region.size()) {
     return false;
@@ -643,6 +986,10 @@ bool MainWindow::openai_write_into_layer(std::int64_t session_id, LayerId layer_
   if (push_undo) {
     push_undo_snapshot(tr("OpenAI Image Tools"));
     layer = doc.find_layer(layer_id);
+  }
+  if (layer_image && patch_offset) {
+    *layer_image = whole;
+    *patch_offset = region.topLeft() - united.topLeft();
   }
   if (opaque) {
     PixelBuffer rgb(united.width(), united.height(), PixelFormat::rgb8());

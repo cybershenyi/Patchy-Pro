@@ -37588,6 +37588,22 @@ Fixiert: %1</translation>
         <source>What happens to an image dropped on a document&apos;s canvas. Place as Smart Object embeds it in that document, as File &gt; Place &gt; Place Embedded does; Ask every time offers both. A file dropped on the document tabs still opens in a new tab, and so do PDFs and camera raw files.</source>
         <translation>Was mit einem Bild geschieht, das auf die Arbeitsfläche eines Dokuments gezogen wird. „Als Smartobjekt platzieren“ bettet es in dieses Dokument ein, wie Datei &gt; Platzieren &gt; Eingebettet platzieren; „Jedes Mal fragen“ bietet beides an. Eine auf die Dokument-Tabs gezogene Datei wird weiterhin in einem neuen Tab geöffnet, ebenso PDFs und Camera-Raw-Dateien.</translation>
     </message>
+    <message>
+        <source>Result %1</source>
+        <translation>Ergebnis %1</translation>
+    </message>
+    <message>
+        <source>Fill with AI</source>
+        <translation>Mit KI füllen</translation>
+    </message>
+    <message>
+        <source>Remove selection with AI</source>
+        <translation>Entfernen</translation>
+    </message>
+    <message>
+        <source>Alternative results</source>
+        <translation>Alternative Ergebnisse</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -37862,10 +37878,6 @@ Fixiert: %1</translation>
     <message>
         <source>Background:</source>
         <translation>Hintergrund:</translation>
-    </message>
-    <message>
-        <source>Each image becomes its own layer, and each one is billed</source>
-        <translation>Jedes Bild wird eine eigene Ebene und wird einzeln berechnet</translation>
     </message>
     <message>
         <source>Stop</source>
@@ -38471,6 +38483,10 @@ Fixiert: %1</translation>
     <message>
         <source>Full color (experimental)</source>
         <translation>Vollfarbe (experimentell)</translation>
+    </message>
+    <message>
+        <source>Each generated result is billed separately</source>
+        <translation>Jedes erzeugte Ergebnis wird einzeln abgerechnet</translation>
     </message>
 </context>
 <context>

@@ -26,6 +26,8 @@
 #include <QElapsedTimer>
 #include <QUrl>
 #include <QDropEvent>
+#include <QDockWidget>
+#include <QScrollArea>
 #include <QDragEnterEvent>
 #include <QImageWriter>
 #include <QJsonArray>
@@ -736,7 +738,7 @@ void ui_openai_file_key_store_keeps_the_key_owner_only() {
 // The dialog's own steps, run inside run_non_modal_dialog's loop; they end by closing it.
 void run_openai_dialog_steps(patchy::ui::MainWindow& window, FakeApi& api, const std::shared_ptr<QString>& stored_key,
                              std::size_t layers_before) {
-  auto* dialog = qobject_cast<patchy::ui::OpenAiImagesDialog*>(find_top_level_dialog(QStringLiteral("openAiImagesDialog")));
+  auto* dialog = window.findChild<patchy::ui::OpenAiImagesDialog*>("openAiImagesDialog");
   CHECK(dialog != nullptr);
   if (dialog == nullptr) {
     return;
@@ -764,28 +766,16 @@ void run_openai_dialog_steps(patchy::ui::MainWindow& window, FakeApi& api, const
   CHECK(key_edit->echoMode() == QLineEdit::Password);
   CHECK(dialog->findChild<QToolButton*>(QStringLiteral("openAiImagesKeyStorageInfoButton")) != nullptr);
   (void)capture_widget_artifact("ui_openai_images_dialog", *dialog);
-  // The dialog is shorter than the main window's smallest height on every tab, so it never
-  // covers more than the window it belongs to (Seth, 2026-11-06).
-  {
-    const int main_minimum = window.minimumSizeHint().height();
-    CHECK(dialog->height() < main_minimum);
-    for (int index = 0; index < tabs->count(); ++index) {
-      tabs->setCurrentIndex(index);
-      for (int pass = 0; pass < 4; ++pass) {  // the deferred fit, layout passes, the text-size growth
-        QApplication::processEvents();
-      }
-      CHECK(dialog->minimumSizeHint().height() < main_minimum);
-      CHECK(dialog->height() < main_minimum);
-      // Settled: further layout passes leave it alone (the fit and the growth agree).
-      const int settled = dialog->height();
-      for (int pass = 0; pass < 4; ++pass) {
-        QApplication::processEvents();
-      }
-      CHECK(dialog->height() == settled);
-      (void)capture_widget_artifact("ui_openai_images_dialog_tab" + std::to_string(index), *dialog);
-    }
-    tabs->setCurrentIndex(patchy::ui::OpenAiImagesDialog::CreateTab);
+  auto* dock = window.findChild<QDockWidget*>("studio.openAiToolsDock");
+  CHECK(dock && dock->isVisible() && dock->findChild<QScrollArea*>());
+  CHECK(tabs->currentIndex() == patchy::ui::OpenAiImagesDialog::RemoveTab);
+  for (int i = 0; i < tabs->count(); ++i) {
+    auto* operation = dialog->findChild<QToolButton*>(QStringLiteral("openAiOperation%1").arg(i));
+    CHECK(operation && operation->isVisible());
+    operation->click();
+    CHECK(tabs->currentIndex() == i);
   }
+  tabs->setCurrentIndex(patchy::ui::OpenAiImagesDialog::CreateTab);
 
   // One tab per operation, all enabled; the action button is named after the current one.
   CHECK(tabs->count() == 7);
@@ -960,7 +950,7 @@ void run_openai_dialog_steps(patchy::ui::MainWindow& window, FakeApi& api, const
   // Two variations make ONE layer; the Results row offers both and swaps the layer's pixels.
   CHECK(std::as_const(patchy::ui::MainWindowTestAccess::document(window)).layers().size() == layers_before + 1);
   CHECK(dialog->result_count() == 2 && dialog->shown_variation() == 0);
-  auto* second = dialog->findChild<QToolButton*>(QStringLiteral("openAiImagesResult2"));
+  auto* second = window.findChild<QToolButton*>(QStringLiteral("openAiResult2"));
   CHECK(second != nullptr && second->isVisible() && !second->icon().isNull());
   const auto shown_pixel = [&] {
     const auto* layer = find_layer_named(std::as_const(patchy::ui::MainWindowTestAccess::document(window)), "OpenAI: a red ball");
@@ -984,7 +974,9 @@ void run_openai_dialog_steps(patchy::ui::MainWindow& window, FakeApi& api, const
   CHECK(shown_pixel() == QColor(0, 0, 255, 255));
   CHECK(std::as_const(patchy::ui::MainWindowTestAccess::document(window)).layers().size() == layers_before + 1);
   CHECK(dialog->image_count() == 2);  // picking a variation leaves the count alone
-  // Undo removes the result layer; its variations go with it.
+  // First undo selects the previous result, then undo removes the result layer.
+  patchy::ui::MainWindowTestAccess::undo(window);
+  CHECK(shown_pixel() == QColor(255, 0, 0, 255));
   patchy::ui::MainWindowTestAccess::undo(window);
   CHECK(std::as_const(patchy::ui::MainWindowTestAccess::document(window)).layers().size() == layers_before);
   CHECK(!dialog->show_variation(0));
@@ -1149,6 +1141,8 @@ void run_openai_dialog_steps(patchy::ui::MainWindow& window, FakeApi& api, const
         CHECK(wait_until([&] { return beside_pixel() != QColor(255, 255, 255, 255); }));
         edge->setValue(50);
       }
+      patchy::ui::MainWindowTestAccess::undo(window);
+      CHECK(base_pixel() == first_pixel);
       patchy::ui::MainWindowTestAccess::undo(window);
       CHECK(base_pixel() == QColor(255, 255, 255, 255));
       if (auto* count_one_again = dialog->findChild<QToolButton*>(QStringLiteral("openAiImagesCount1"));
@@ -1538,14 +1532,9 @@ void ui_openai_images_dialog_adds_generated_layers() {
   }
   // A model saved by an older build, which the dialog no longer offers.
   patchy::ui::app_settings().setValue(QStringLiteral("openAiImages/model"), QStringLiteral("gpt-image-2"));
-  // run_non_modal_dialog keeps a nested loop until the dialog closes, so the steps run from it.
-  bool steps_ran = false;
-  QTimer::singleShot(0, guarded([&] {
-    run_openai_dialog_steps(window, api, stored_key, layers_before);
-    steps_ran = true;
-  }));
   action->trigger();
-  CHECK(steps_ran);
+  QApplication::processEvents();
+  run_openai_dialog_steps(window, api, stored_key, layers_before);
 }
 
 // The info mark's note names where this platform keeps a remembered key.

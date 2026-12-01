@@ -37466,6 +37466,22 @@ Locked: %1</source>
         <source>What happens to an image dropped on a document&apos;s canvas. Place as Smart Object embeds it in that document, as File &gt; Place &gt; Place Embedded does; Ask every time offers both. A file dropped on the document tabs still opens in a new tab, and so do PDFs and camera raw files.</source>
         <translation>문서의 캔버스에 놓은 이미지를 처리하는 방법입니다. &apos;스마트 개체로 배치&apos;는 파일 &gt; 배치 &gt; 포함하여 가져오기와 같은 방식으로 해당 문서에 포함하고, &apos;매번 물어보세요&apos;는 둘 중 하나를 묻습니다. 문서 탭에 놓은 파일은 계속 새 탭에서 열리며, PDF와 Camera Raw 파일도 마찬가지입니다.</translation>
     </message>
+    <message>
+        <source>Result %1</source>
+        <translation>결과 %1</translation>
+    </message>
+    <message>
+        <source>Fill with AI</source>
+        <translation>AI로 채우기</translation>
+    </message>
+    <message>
+        <source>Remove selection with AI</source>
+        <translation>제거</translation>
+    </message>
+    <message>
+        <source>Alternative results</source>
+        <translation>대체 결과</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -37740,10 +37756,6 @@ Locked: %1</source>
     <message>
         <source>Background:</source>
         <translation>배경:</translation>
-    </message>
-    <message>
-        <source>Each image becomes its own layer, and each one is billed</source>
-        <translation>각 이미지는 별도 레이어가 되며 이미지마다 비용이 청구됩니다</translation>
     </message>
     <message>
         <source>Stop</source>
@@ -38346,6 +38358,10 @@ Locked: %1</source>
     <message>
         <source>Full color (experimental)</source>
         <translation>풀 컬러 (실험적)</translation>
+    </message>
+    <message>
+        <source>Each generated result is billed separately</source>
+        <translation>생성 결과마다 별도로 요금이 부과됩니다</translation>
     </message>
 </context>
 <context>

@@ -1,4 +1,9 @@
 #include "core/smart_filter.hpp"
+#include "core/smart_object.hpp"
+#include "ui/openai_images_dialog.hpp"
+#include <QTabWidget>
+#include <QScrollArea>
+#include <QScrollBar>
 #include "psd/psd_document_io.hpp"
 #include "ui/app_settings.hpp"
 #include "ui/canvas_widget.hpp"
@@ -274,6 +279,27 @@ public:
     mouse(QEvent::MouseButtonRelease,{70,30},Qt::LeftButton,Qt::NoButton);
     auto region=canvas->selected_document_region();
     require(region.contains({42,30}) && !region.contains({42,45}), "painted footprint");
+    auto* bar = canvas->findChild<QWidget*>("openAiSelectionBar");
+    auto* fill = canvas->findChild<QPushButton*>("openAiSelectionFill");
+    auto* remove = canvas->findChild<QPushButton*>("openAiSelectionRemove");
+    QApplication::processEvents();
+    require(bar && bar->isVisible() && fill && remove, "bitmap selection shows contextual actions");
+    openai::set_key_store_factory_for_testing([dir] { return openai::make_file_key_store(dir + "/test-store"); });
+    fill->click();
+    QApplication::processEvents();
+    auto* toolsDock = w.findChild<QDockWidget*>("studio.openAiToolsDock");
+    auto* tabs = toolsDock->findChild<QTabWidget*>("openAiImagesModeTabs");
+    require(toolsDock->isVisible() && tabs && tabs->currentIndex() == OpenAiImagesDialog::EditTab, "fill opens docked Edit");
+    remove->click();
+    require(tabs->currentIndex()==OpenAiImagesDialog::RemoveTab && tabs->currentIndex()==0 &&
+            tabs->widget(2)->objectName()=="openAiImagesCreatePage", "remove opens first operation");
+    auto* scroll = toolsDock->findChild<QScrollArea*>();
+    require(scroll && scroll->horizontalScrollBar()->maximum()==0, "remove controls fit dock width");
+    toolsDock->hide();
+    w.open_openai_images_dialog();
+    require(toolsDock->isVisible() && tabs->currentIndex()==0, "reopen tool dock");
+    toolsDock->hide();
+    openai::set_key_store_factory_for_testing(nullptr);
     canvas->set_selection_mode(CanvasWidget::SelectionMode::Subtract);
     mouse(QEvent::MouseButtonPress,{42,30},Qt::LeftButton,Qt::LeftButton);
     mouse(QEvent::MouseButtonRelease,{42,30},Qt::LeftButton,Qt::NoButton);
@@ -352,6 +378,42 @@ public:
     w.commit_crop_rect(QRect(-10, -10, 80, 80), 0);
     require(w.document().find_layer(base)->pixels().row(2)[2 * 4] == 255,
             "restored off-canvas pixel");
+    makeDoc(w, 80, "Offline AI alternatives");
+    const auto sessionId = w.openai_target_session_id();
+    QImage red(16, 20, QImage::Format_RGBA8888), blue(red.size(), red.format()), mask(red.size(), QImage::Format_Grayscale8);
+    red.fill(Qt::red); blue.fill(Qt::blue); mask.fill(Qt::white);
+    require(openai::describe_request_json(red, openai::kDescribeModel)["model"].toString() == "gpt-6.2-sol",
+            "describe model is used in request");
+    LayerId one=0, many=0;
+    require(w.add_openai_masked_layers(sessionId, {red}, {9,12,16,20}, mask, "Single", 0, &one)==1 &&
+            w.store_openai_variations(sessionId, one, {red}), "single smart result");
+    auto* choices = w.findChild<QDockWidget*>("studio.openAiResultsDock");
+    require(choices && choices->isHidden(), "one result never opens a picker");
+    require(w.add_openai_masked_layers(sessionId, {red}, {5,7,16,20}, mask, "Two", 0, &many)==1 &&
+            w.store_openai_variations(sessionId, many, {red,blue}), "multiple smart results");
+    require(!choices->isHidden() && layer_is_smart_object(*std::as_const(w).document().find_layer(many)),
+            "multi-result smart object opens picker");
+    auto* b2=choices->findChild<QToolButton*>("openAiResult2");
+    auto* b1=choices->findChild<QToolButton*>("openAiResult1");
+    require(b1 && b2 && !b2->isHidden(), "second preview available");
+    b2->click();
+    auto verifyColour=[&](bool second) {
+      const auto* layer=std::as_const(w).document().find_layer(*std::as_const(w).document().active_layer_id());
+      require(layer && layer->mask() && layer->bounds().x==5 && layer->bounds().y==7 &&
+              layer->pixels().row(0)[second ? 2 : 0]==255, "switch preserves mask, placement and displayed pixels");
+    };
+    verifyColour(true);
+    w.select_layers_in_layer_list({one},one);
+    require(choices->isHidden(), "selecting a single result hides previous picker");
+    w.select_layers_in_layer_list({many},many);
+    require(!choices->isHidden() && b2->isChecked(), "selecting smart object restores chosen result");
+    auto aiReopened=psd::DocumentIo::read(psd::DocumentIo::write_layered_rgb8(std::as_const(w).document()));
+    const auto aiReopenedId=aiReopened.layers().back().id();
+    aiReopened.set_active_layer(aiReopenedId);
+    w.add_document_session(std::move(aiReopened),"Reopened AI results");
+    require(!choices->isHidden() && b2->isChecked(),"alternatives persisted inside PSD");
+    b1->click(); verifyColour(false);
+    require(b1->isChecked(),"switch persisted choices offline");
     std::cout << "PASS record, persist, restart, replay on second document, "
                  "PSD/PNG, character dock"
               << std::endl;

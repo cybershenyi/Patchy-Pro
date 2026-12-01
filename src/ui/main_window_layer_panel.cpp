@@ -5636,6 +5636,9 @@ void MainWindow::refresh_layer_controls() {
     return;
   }
   const UiProfileScope profile_scope("refresh_layer_controls");
+#ifndef Q_OS_WASM
+  refresh_openai_variations();
+#endif
   refresh_merge_visible_action_state();
   refresh_layer_visibility_action_text();
   sync_text_options_from_active_layer();

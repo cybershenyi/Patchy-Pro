@@ -37466,6 +37466,22 @@ Locked: %1</source>
         <source>What happens to an image dropped on a document&apos;s canvas. Place as Smart Object embeds it in that document, as File &gt; Place &gt; Place Embedded does; Ask every time offers both. A file dropped on the document tabs still opens in a new tab, and so do PDFs and camera raw files.</source>
         <translation>拖放到文件版面上的影像如何處理。「置入為智慧型物件」會將它嵌入該文件，與「檔案 &gt; 置入 &gt; 置入嵌入的物件」相同；「每次詢問」會讓你選擇。拖放到文件分頁上的檔案仍會在新分頁中開啟，PDF 和相機原始檔也是如此。</translation>
     </message>
+    <message>
+        <source>Result %1</source>
+        <translation>結果 %1</translation>
+    </message>
+    <message>
+        <source>Fill with AI</source>
+        <translation>透過 AI 模型填滿</translation>
+    </message>
+    <message>
+        <source>Remove selection with AI</source>
+        <translation>移除</translation>
+    </message>
+    <message>
+        <source>Alternative results</source>
+        <translation>備選結果</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -37740,10 +37756,6 @@ Locked: %1</source>
     <message>
         <source>Background:</source>
         <translation>背景:</translation>
-    </message>
-    <message>
-        <source>Each image becomes its own layer, and each one is billed</source>
-        <translation>每張影像成為單獨的圖層，每張都會計費</translation>
     </message>
     <message>
         <source>Stop</source>
@@ -38346,6 +38358,10 @@ Locked: %1</source>
     <message>
         <source>Full color (experimental)</source>
         <translation>全彩（實驗性）</translation>
+    </message>
+    <message>
+        <source>Each generated result is billed separately</source>
+        <translation>每個生成結果分別計費</translation>
     </message>
 </context>
 <context>

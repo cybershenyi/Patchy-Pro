@@ -23,6 +23,8 @@
 #include "ui/openai_images.hpp"
 #include "ui/openai_images_dialog.hpp"
 
+#include "ui/app_settings.hpp"
+#include <QMouseEvent>
 #include <QBuffer>
 #include <QDockWidget>
 #include <QFrame>
@@ -47,11 +49,12 @@ namespace {
 
 constexpr int kLayerNamePromptChars = 48;
 
-QString layer_name_for_prompt(const QString& prompt, int index, int count) {
+QString layer_name_for_prompt(const QString& prompt, int index, int count, const QString& service) {
   auto words = prompt.simplified();
   if (words.size() > kLayerNamePromptChars) {
     words = words.left(kLayerNamePromptChars).trimmed() + QStringLiteral("...");
   }
+  if (!service.isEmpty()) return service + QStringLiteral(": ") + words;
   if (count > 1) {
     return MainWindow::tr("OpenAI %1: %2").arg(index + 1).arg(words);
   }
@@ -130,6 +133,31 @@ class SelectionBar final : public QFrame {
         if (eligible_() && canvas_->has_selection()) window->open_openai_images_dialog(edit);
       });
     }
+    grip_ = new QToolButton(this);
+    grip_->setObjectName("selectionBarHandle");
+    grip_->setText(QStringLiteral("⠿"));
+    grip_->setCursor(Qt::OpenHandCursor);
+    grip_->setFocusPolicy(Qt::NoFocus);
+    grip_->setToolTip(MainWindow::tr("Drag to move"));
+    grip_->installEventFilter(this);
+    row->addWidget(grip_);
+    pin_ = new QToolButton(this);
+    pin_->setObjectName("selectionBarPin");
+    pin_->setText(QStringLiteral("📌"));
+    pin_->setCheckable(true);
+    pin_->setFocusPolicy(Qt::NoFocus);
+    pin_->setToolTip(MainWindow::tr("Pin position"));
+    row->addWidget(pin_);
+    connect(pin_, &QToolButton::toggled, this, [this](bool pinned) {
+      auto settings = app_settings();
+      settings.setValue("studio/selectionBarPinned", pinned);
+      if (pinned) {
+        pinnedPosition_ = pos();
+        settings.setValue("studio/selectionBarPosition", pinnedPosition_);
+      }
+      offset_ = {};
+      sync();
+    });
     hide();
     timer_.setSingleShot(true);
     connect(&timer_, &QTimer::timeout, this, [this] { sync(); });
@@ -137,7 +165,32 @@ class SelectionBar final : public QFrame {
   }
 
  protected:
-  bool eventFilter(QObject*, QEvent* e) override {
+  bool eventFilter(QObject* watched, QEvent* e) override {
+    if (watched == grip_) {
+      if (e->type() == QEvent::MouseButtonPress) {
+        auto* m = static_cast<QMouseEvent*>(e);
+        if (m->button() != Qt::LeftButton) return false;
+        dragOffset_ = m->globalPosition().toPoint() - mapToGlobal(QPoint());
+        grip_->setCursor(Qt::ClosedHandCursor);
+        return true;
+      }
+      if (dragOffset_ && (e->type() == QEvent::MouseMove || e->type() == QEvent::MouseButtonRelease)) {
+        const auto global = static_cast<QMouseEvent*>(e)->globalPosition().toPoint();
+        move(clampPosition(canvas_->mapFromGlobal(global - *dragOffset_)));
+        if (e->type() == QEvent::MouseButtonRelease) {
+          offset_ = pos() - anchor_;
+          if (pin_->isChecked()) {
+            pinnedPosition_ = pos();
+            app_settings().setValue("studio/selectionBarPosition", pinnedPosition_);
+          }
+          grip_->setCursor(Qt::OpenHandCursor);
+          dragOffset_.reset();
+        }
+        return true;
+      }
+      return false;
+    }
+    if (e->type() == QEvent::Show) reloadPin_ = true;
     if ((e->type() == QEvent::Paint || e->type() == QEvent::Resize || e->type() == QEvent::Show ||
          e->type() == QEvent::MouseButtonRelease) &&
         !timer_.isActive() && (!isHidden() || canvas_->has_selection()))
@@ -146,7 +199,12 @@ class SelectionBar final : public QFrame {
   }
 
  private:
+  QPoint clampPosition(QPoint p) const {
+    return {std::clamp(p.x(), 0, std::max(0, canvas_->width()-width())),
+            std::clamp(p.y(), 0, std::max(0, canvas_->height()-height()))};
+  }
   void sync() {
+    if (dragOffset_) return;
     const auto selection = canvas_->selected_document_rect();
     if (!selection || canvas_->pointer_gesture_active() || !eligible_()) {
       hide();
@@ -157,7 +215,15 @@ class SelectionBar final : public QFrame {
       outline << canvas_->widget_position_for_document_point(corner);
     const auto viewport = canvas_->rect();
     const auto visible = outline.boundingRect().intersected(viewport);
-    if (visible.isEmpty()) {
+    // Consult shared preferences on re-entry so a pin follows the user between documents.
+    if (isHidden() || reloadPin_) {
+      reloadPin_ = false;
+      QSignalBlocker block(pin_);
+      auto settings = app_settings();
+      pin_->setChecked(settings.value("studio/selectionBarPinned", false).toBool());
+      pinnedPosition_ = settings.value("studio/selectionBarPosition").toPoint();
+    }
+    if (visible.isEmpty() && !pin_->isChecked()) {
       hide();
       return;
     }
@@ -165,12 +231,20 @@ class SelectionBar final : public QFrame {
     const int top = visible.top() - height() - 7;
     const int x = std::clamp(visible.center().x() - width() / 2, 0, std::max(0, viewport.width() - width()));
     const int y = std::clamp(top >= 0 ? top : visible.bottom() + 7, 0, std::max(0, viewport.height() - height()));
-    if (pos() != QPoint(x, y)) move(x, y);
+    anchor_ = {x,y};
+    const QPoint target = clampPosition(pin_->isChecked()
+        ? pinnedPosition_ : anchor_ + offset_);
+    if (pos() != target) move(target);
     if (isHidden()) {
       show();
       raise();
     }
   }
+  QToolButton* grip_;
+  QToolButton* pin_;
+  std::optional<QPoint> dragOffset_;
+  QPoint anchor_, offset_, pinnedPosition_;
+  bool reloadPin_{true};
   CanvasWidget* canvas_;
   std::function<bool()> eligible_;
   QTimer timer_;
@@ -190,6 +264,44 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
   });
 }
 
+namespace {
+
+QImage selection_thumbnail(const CanvasWidget& canvas, const QImage& composite, QRect bounds) {
+  const int padding = std::max(3, std::max(bounds.width(), bounds.height()) / 8);
+  const QRect crop = bounds.adjusted(-padding, -padding, padding, padding).intersected(composite.rect());
+  if (crop.isEmpty()) return {};
+  auto size = crop.size().scaled(192, 92, Qt::KeepAspectRatio).expandedTo(QSize(1, 1));
+  QImage preview(size, QImage::Format_RGB32);
+  QPainter painter(&preview);
+  for (int y = 0; y < size.height(); y += 8)
+    for (int x = 0; x < size.width(); x += 8)
+      painter.fillRect(x, y, 8, 8, (x / 8 + y / 8) % 2 ? QColor(189,189,189) : QColor(225,225,225));
+  painter.setRenderHint(QPainter::SmoothPixmapTransform);
+  painter.drawImage(preview.rect(), composite, crop);
+  painter.end();
+  auto coverage = [&](int x, int y) -> int {
+    if (!preview.rect().contains(x, y)) return 0;
+    return canvas.selection_alpha_at({crop.x() + int((x + .5) * crop.width() / size.width()),
+                                      crop.y() + int((y + .5) * crop.height() / size.height())});
+  };
+  for (int y = 0; y < size.height(); ++y) {
+    auto* row = reinterpret_cast<QRgb*>(preview.scanLine(y));
+    for (int x = 0; x < size.width(); ++x) {
+      const auto alpha = coverage(x, y);
+      if (alpha > 0 && (!coverage(x-1,y) || !coverage(x+1,y) || !coverage(x,y-1) || !coverage(x,y+1))) {
+        row[x] = qRgb(39, 164, 255);
+      } else {
+        const int light = 128 + alpha / 2;
+        const auto rgb = row[x];
+        row[x] = qRgb(qRed(rgb)*light/255, qGreen(rgb)*light/255, qBlue(rgb)*light/255);
+      }
+    }
+  }
+  return preview;
+}
+
+}  // namespace
+
 void MainWindow::install_openai_docks() {
   auto* menu = menuBar()->findChild<QMenu*>("windowMenu");
   auto add = [this, menu](const char* id, const QString& title) {
@@ -200,12 +312,14 @@ void MainWindow::install_openai_docks() {
     dock->hide();
     return dock;
   };
-  auto* tools = add("studio.openAiToolsDock", tr("OpenAI Image Tools"));
+  auto* tools = add("studio.openAiToolsDock", tr("AI Image Tools"));
   auto* results = add("studio.openAiResultsDock", tr("Alternative results"));
   auto* panel = new ResultsPanel(this);
   results->setWidget(panel);
   register_retranslation([this, tools, results, panel] {
-    tools->setWindowTitle(tr("OpenAI Image Tools"));
+    tools->setWindowTitle(tr("AI Image Tools"));
+    for (auto* grip : findChildren<QToolButton*>("selectionBarHandle")) grip->setToolTip(tr("Drag to move"));
+    for (auto* pin : findChildren<QToolButton*>("selectionBarPin")) pin->setToolTip(tr("Pin position"));
     results->setWindowTitle(tr("Alternative results"));
     for (size_t i = 0; i < panel->buttons.size(); ++i) panel->buttons[i]->setText(tr("Result %1").arg(i + 1));
     for (auto* button : findChildren<QPushButton*>("openAiSelectionFill")) button->setText(tr("Fill with AI"));
@@ -225,6 +339,41 @@ void MainWindow::install_openai_docks() {
     openai_images_dialog_ = dialog;
     scroll->setWidget(dialog);
     tools->setWidget(scroll);
+    auto* timer = new QTimer(dialog);
+    connect(timer, &QTimer::timeout, dialog, [this, dialog, lastSession = std::int64_t{-1},
+            lastLayer = LayerId{}, lastRegion = QRegion{}, lastMask = qint64{}, lastFrame = qint64{},
+            lastMaskBounds = QRect{}]() mutable {
+      if (shutting_down_) return;
+      const auto* doc = has_active_document() ? &std::as_const(*this).document() : nullptr;
+      const auto layer = doc ? doc->active_layer_id() : std::nullopt;
+      if (canvas_ && layer && dialog->wants_selection_preview() && canvas_->has_selection() &&
+          !canvas_->quick_mask_active() && canvas_->layer_edit_target() == CanvasWidget::LayerEditTarget::Content &&
+          is_bitmap_layer(doc->find_layer(*layer))) {
+        if (canvas_->pointer_gesture_active()) return;
+        const auto frame = canvas_->current_composite();
+        const auto selection = canvas_->capture_selection_snapshot();
+        if (!frame.isNull() && !selection.selection.isEmpty()) {
+          if (lastSession != session().session_id || lastLayer != *layer || lastRegion != selection.selection ||
+              lastMask != selection.mask_alpha.cacheKey() || lastFrame != frame.cacheKey() ||
+              lastMaskBounds != selection.mask_bounds) {
+            dialog->set_selection_preview(selection_thumbnail(*canvas_, frame, selection.selection.boundingRect()));
+            lastSession = session().session_id;
+            lastLayer = *layer;
+            lastRegion = selection.selection;
+            lastMask = selection.mask_alpha.cacheKey();
+            lastMaskBounds = selection.mask_bounds;
+            lastFrame = frame.cacheKey();
+          }
+          return;
+        }
+      }
+      if (lastSession >= 0) {
+        lastSession = -1;
+        lastRegion = {};
+        dialog->set_selection_preview({});
+      }
+    });
+    timer->start(150);
   });
 }
 
@@ -484,7 +633,7 @@ QImage MainWindow::openai_reference_from_visible_image(QString* error) const {
 }
 
 int MainWindow::add_openai_generated_layers(std::int64_t session_id, const std::vector<QImage>& images,
-                                            const QString& prompt, bool fit_to_canvas, LayerId* added_top) {
+                                            const QString& prompt, bool fit_to_canvas, LayerId* added_top, const QString& service) {
   std::vector<QImage> usable;
   for (const auto& image : images) {
     if (!image.isNull()) {
@@ -508,7 +657,7 @@ int MainWindow::add_openai_generated_layers(std::int64_t session_id, const std::
                                             BitDepth::UInt8);
       const auto width = pixels.width();
       const auto height = pixels.height();
-      auto& layer = new_document.add_pixel_layer(layer_name_for_prompt(prompt, index, count).toStdString(),
+      auto& layer = new_document.add_pixel_layer(layer_name_for_prompt(prompt, index, count, service).toStdString(),
                                                  std::move(pixels));
       layer.set_bounds(Rect{origin.x(), origin.y(), width, height});
     }
@@ -545,7 +694,7 @@ int MainWindow::add_openai_generated_layers(std::int64_t session_id, const std::
     auto [pixels, origin] = placed_pixels(usable[static_cast<std::size_t>(index)], canvas, fit_to_canvas, depth);
     const auto width = pixels.width();
     const auto height = pixels.height();
-    Layer layer(doc.allocate_layer_id(), layer_name_for_prompt(prompt, index, count).toStdString(), std::move(pixels));
+    Layer layer(doc.allocate_layer_id(), layer_name_for_prompt(prompt, index, count, service).toStdString(), std::move(pixels));
     layer.set_bounds(Rect{origin.x(), origin.y(), width, height});
     const auto id = layer.id();
     insert_layer_after_anchor(doc, std::move(layer), anchor);
@@ -567,7 +716,7 @@ int MainWindow::add_openai_generated_layers(std::int64_t session_id, const std::
 }
 
 bool MainWindow::openai_masked_source(std::int64_t* session_id, QRect* region, QImage* context, QImage* coverage,
-                                      QString* error, bool whole_when_none) const {
+                                      QString* error, bool whole_when_none, bool include_surroundings) const {
   const auto fail = [error](const QString& message) {
     if (error != nullptr) {
       *error = message;
@@ -586,7 +735,8 @@ bool MainWindow::openai_masked_source(std::int64_t* session_id, QRect* region, Q
   // No selection (Edit): the whole canvas, fully covered (Seth, 2026-11-06).
   const QRect canvas_rect(0, 0, doc.width(), doc.height());
   // Edit (whole_when_none) sends a crop around the selection, Remove the wider context.
-  const auto area = openai::context_region(selected ? *bounds : canvas_rect, canvas_rect.size(), whole_when_none);
+  const auto area = selected && !include_surroundings ? bounds->intersected(canvas_rect)
+      : openai::context_region(selected ? *bounds : canvas_rect, canvas_rect.size(), whole_when_none);
   if (area.isEmpty()) {
     return fail(tr("The selection is outside the canvas."));
   }
@@ -603,6 +753,18 @@ bool MainWindow::openai_masked_source(std::int64_t* session_id, QRect* region, Q
   *region = area;
   *context = display_qimage_from_pixel_buffer(
       flatten_document_rgba8_rect(doc, Rect{area.x(), area.y(), area.width(), area.height()}));
+  if (selected && !include_surroundings) {
+    // Clear all channels, including hidden RGB, before PNG encoding or resampling.
+    *context = context->convertToFormat(QImage::Format_RGBA8888);
+    for (int y = 0; y < area.height(); ++y) {
+      auto* pixels = context->scanLine(y);
+      const auto* alpha = cover_image.constScanLine(y);
+      for (int x = 0; x < area.width(); ++x) {
+        if (alpha[x] == 0) std::memset(pixels + x * 4, 0, 4);
+        else pixels[x * 4 + 3] = (pixels[x * 4 + 3] * alpha[x] + 127) / 255;
+      }
+    }
+  }
   *coverage = cover_image;
   return true;
 }

@@ -64,8 +64,8 @@ and `MainWindow::rename_document_file` / `adopt_renamed_document_path`
   (`replace_recent_file`, which also clears both names from the missing and confirmed
   caches), the recovery sidecar is rewritten (`DocumentRecoveryCoordinator::refresh_sidecar`,
   keeping the copy's `savedAt`; a write in flight is followed by the rewrite), and
-  `refresh_document_tab_titles` updates tabs, float titles and the window title (macOS
-  `windowFilePath` included). The Window menu rebuilds on show. Scripts read `doc.name` and
+  `refresh_document_tab_titles` updates the tabs, floating document titles and the macOS
+  file proxy. The Studio main window displays its fixed name on the Home Screen and in the editor. The Window menu rebuilds on show. Scripts read `doc.name` and
   `doc.path` live, and the MCP state fingerprint changes by itself.
 - **Not touched**: other documents that link the file as an external Smart Object (the
   same as a rename in the file manager; they relink).

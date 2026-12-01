@@ -2921,13 +2921,13 @@ void MainWindow::build_menu_bar_actions(ActionBuildContext& ctx) {
   legacy_plugins_menu_->setObjectName(QStringLiteral("legacyPluginsMenu"));
   // Plugins > Companions > OpenAI Image Tools via API Key (docs/openai-images.md): built in, owned
   // by the window and placed at the top of the Companions submenu by CompanionMenu.
-  auto* openai_images_action = new QAction(tr("OpenAI Image Tools via API Key (built-in)..."), this);
+  auto* openai_images_action = new QAction(tr("AI Image Tools"), this);
   openai_images_action->setObjectName(QStringLiteral("pluginsOpenAiImagesAction"));
   openai_images_action->setMenuRole(QAction::NoRole);
   openai_images_action->setProperty(kWorksWithoutDocumentProperty, true);  // results open a new document
   register_hotkey(openai_images_action, "plugins.openai_images");
   bind_action_text(openai_images_action,
-                   QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "OpenAI Image Tools via API Key (built-in)..."));
+                   QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "AI Image Tools"));
 #ifndef Q_OS_WASM
   connect(openai_images_action, &QAction::triggered, this, [this] { open_openai_images_dialog(); });
   // Plugins > Companions (docs/companions.md); the Plugins menu owns it.

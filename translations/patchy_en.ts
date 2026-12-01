@@ -36354,10 +36354,6 @@ Locked: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>OpenAI Image Tools via API Key (built-in)...</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>OpenAI Image Tools</source>
         <translation type="unfinished"></translation>
     </message>
@@ -37520,6 +37516,18 @@ Locked: %1</source>
         <source>Alternative results</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Drag to move</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pin position</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>AI Image Tools</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -38402,6 +38410,94 @@ Locked: %1</source>
     </message>
     <message>
         <source>Each generated result is billed separately</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Seedream accepts up to 10 input images.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Image service</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Volcengine · Seedream</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Custom · OpenAI Images API</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Base URL</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>API key for this service</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This service key is kept for this session.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Images and prompts go to %1. Generation is billed by that service.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enter a valid HTTPS base URL and model ID.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Match canvas (economy)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Current selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Very high</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Maximum</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Completed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Partially completed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stopped</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Last task: %1 · %2 · %3/%4 · %5 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Requested %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Returned %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Include surrounding pixels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remember key</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

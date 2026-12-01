@@ -36436,10 +36436,6 @@ Verrouillé : %1</translation>
         <translation>Les pixels du calque actif sont verrouillés ; choisissez Nouveau calque comme cible.</translation>
     </message>
     <message>
-        <source>OpenAI Image Tools via API Key (built-in)...</source>
-        <translation>Outils d&apos;image OpenAI par clé d&apos;API (intégré)...</translation>
-    </message>
-    <message>
         <source>OpenAI Image Tools</source>
         <translation>Outils d&apos;image OpenAI</translation>
     </message>
@@ -37604,6 +37600,18 @@ Verrouillé : %1</translation>
         <source>Alternative results</source>
         <translation>Autres résultats</translation>
     </message>
+    <message>
+        <source>Drag to move</source>
+        <translation>Faire glisser pour déplacer</translation>
+    </message>
+    <message>
+        <source>Pin position</source>
+        <translation>Épingler la position</translation>
+    </message>
+    <message>
+        <source>AI Image Tools</source>
+        <translation>Outils d’image IA</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -38487,6 +38495,94 @@ Verrouillé : %1</translation>
     <message>
         <source>Each generated result is billed separately</source>
         <translation>Chaque résultat généré est facturé séparément</translation>
+    </message>
+    <message>
+        <source>Seedream accepts up to 10 input images.</source>
+        <translation>Seedream accepte jusqu’à 10 images en entrée.</translation>
+    </message>
+    <message>
+        <source>Image service</source>
+        <translation>Service d’images</translation>
+    </message>
+    <message>
+        <source>Volcengine · Seedream</source>
+        <translation>Volcengine · Seedream</translation>
+    </message>
+    <message>
+        <source>Custom · OpenAI Images API</source>
+        <translation>Personnalisé · API Images d’OpenAI</translation>
+    </message>
+    <message>
+        <source>Base URL</source>
+        <translation>URL de base</translation>
+    </message>
+    <message>
+        <source>API key for this service</source>
+        <translation>Clé API de ce service</translation>
+    </message>
+    <message>
+        <source>This service key is kept for this session.</source>
+        <translation>Cette clé est conservée pour la session.</translation>
+    </message>
+    <message>
+        <source>Images and prompts go to %1. Generation is billed by that service.</source>
+        <translation>Les images et consignes sont envoyées à %1. Ce service facture la génération.</translation>
+    </message>
+    <message>
+        <source>Enter a valid HTTPS base URL and model ID.</source>
+        <translation>Saisissez une URL HTTPS et un identifiant de modèle valides.</translation>
+    </message>
+    <message>
+        <source>Match canvas (economy)</source>
+        <translation>Adapter à la toile (économique)</translation>
+    </message>
+    <message>
+        <source>Current selection</source>
+        <translation>Sélection actuelle</translation>
+    </message>
+    <message>
+        <source>Very high</source>
+        <translation>Très élevée</translation>
+    </message>
+    <message>
+        <source>Maximum</source>
+        <translation>Maximale</translation>
+    </message>
+    <message>
+        <source>Completed</source>
+        <translation>Terminée</translation>
+    </message>
+    <message>
+        <source>Partially completed</source>
+        <translation>Partiellement terminée</translation>
+    </message>
+    <message>
+        <source>Failed</source>
+        <translation>Échec</translation>
+    </message>
+    <message>
+        <source>Stopped</source>
+        <translation>Arrêtée</translation>
+    </message>
+    <message>
+        <source>Last task: %1 · %2 · %3/%4 · %5 s</source>
+        <translation>Dernière tâche : %1 · %2 · %3/%4 · %5 s</translation>
+    </message>
+    <message>
+        <source>Requested %1</source>
+        <translation>Demandé %1</translation>
+    </message>
+    <message>
+        <source>Returned %1</source>
+        <translation>Reçu %1</translation>
+    </message>
+    <message>
+        <source>Include surrounding pixels</source>
+        <translation>Inclure les pixels autour</translation>
+    </message>
+    <message>
+        <source>Remember key</source>
+        <translation>Mémoriser la clé</translation>
     </message>
 </context>
 <context>

@@ -561,6 +561,8 @@ void MainWindow::create_action_panel() {
 #ifndef Q_OS_WASM
   install_openai_docks();
 #endif
+  auto* toolOptions = findChild<QToolBar*>("Options");
+  if (toolOptions) toolOptions->show();
   auto* columns = new StudioDockColumns(this, character_dock_, paragraph_dock_);
   size_default_studio_workspace();
   setProperty("studioDefaultDockLayout", saveState());
@@ -569,6 +571,12 @@ void MainWindow::create_action_panel() {
     columns->restoreCollapsed();
   } else {
     setProperty("studioSizeOnDocumentOpen", true);
+  }
+  // Older saved workspaces sometimes captured the Home Screen with Options hidden.
+  // Migrate its visibility once, then respect explicit changes in the Window menu.
+  if (toolOptions && !app_settings().value("studio/optionsBarRestored8", false).toBool()) {
+    toolOptions->show();
+    app_settings().setValue("studio/optionsBarRestored8", true);
   }
 #ifdef Q_OS_MACOS
   QTimer::singleShot(0, this, [this] { install_title_language_button(this); });

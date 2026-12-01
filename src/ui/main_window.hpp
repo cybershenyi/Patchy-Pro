@@ -560,13 +560,13 @@ public:
   // from the prompt, as one undo step. `fit_to_canvas` scales each image to fit the
   // canvas; otherwise it keeps its pixel size. All are centered. Returns the layers added.
   int add_openai_generated_layers(std::int64_t session_id, const std::vector<QImage>& images, const QString& prompt,
-                                  bool fit_to_canvas, LayerId* added_top = nullptr);
+                                  bool fit_to_canvas, LayerId* added_top = nullptr, const QString& service = {});
   // Edit and Remove: the active document's selection as a request source. `region` is the
   // context area (openai::context_region), `context` the visible image over it (RGBA8) and
   // `coverage` the selection over it (Grayscale8). With no selection, `whole_when_none` takes
   // the whole canvas (Edit), else it fails with *error (Remove); no document always fails.
   bool openai_masked_source(std::int64_t* session_id, QRect* region, QImage* context, QImage* coverage,
-                            QString* error, bool whole_when_none = false) const;
+                            QString* error, bool whole_when_none = false, bool include_surroundings = false) const;
   // Adds each region-sized image as a new pixel layer at `region` in the document with
   // `session_id`, masked by `coverage` when it is not null (otherwise the image's transparency
   // is the shape), as one undo step. Returns the layers added; 0 when that document has closed.

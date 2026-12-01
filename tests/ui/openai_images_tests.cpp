@@ -255,8 +255,17 @@ void ui_openai_request_size_follows_the_canvas_within_api_limits() {
     CHECK(size.width() <= openai::kMaxRequestEdge && size.height() <= openai::kMaxRequestEdge);
   }
   CHECK(openai::fit_request_size({1024, 1024}) == QSize(1024, 1024));
+  QImage chart(552,467,QImage::Format_RGBA8888);
+  for (int y = 0; y < chart.height(); ++y)
+    for (int x = 0; x < chart.width(); ++x) chart.setPixelColor(x,y,(x+y)%2 ? Qt::black : Qt::white);
+  QImage mask(chart.size(),QImage::Format_Grayscale8);
+  mask.fill(255);
+  const auto aligned = openai::masked_edit_images(chart, mask, openai::markup_edge_pad(chart.size()), true, true);
+  CHECK(openai::result_for_region(aligned.image,aligned)==chart);
   const auto wide = openai::fit_request_size({1920, 1080});
-  CHECK(wide.width() > wide.height());
+  CHECK(wide.width() == 1920);
+  CHECK(openai::fit_request_size({3840, 2160}) == QSize(3840, 2160));
+  CHECK(openai::fit_request_size({2560, 1440}) == QSize(2560, 1440));
   CHECK(std::abs(static_cast<double>(wide.width()) / wide.height() - 16.0 / 9.0) < 0.05);
   const auto clamped = openai::fit_request_size({4000, 200});
   CHECK(clamped.width() == 3 * clamped.height());
@@ -361,7 +370,7 @@ void ui_openai_responses_keep_alpha_usage_and_errors() {
                                QStringLiteral("chatgpt-image-latest")}));
 }
 
-// A reference image file with a Unicode name opens; a large one is scaled to 2048 px.
+// A reference image file with a Unicode name opens; a large one is scaled to 3840 px.
 void ui_openai_reference_files_open_from_unicode_paths() {
   const auto directory = patchy::test::unicode_artifact_dir(u8"openai-references");
   const auto cleanup = qScopeGuard([&] { patchy::test::remove_test_scratch_tree(directory.parent_path()); });
@@ -377,7 +386,7 @@ void ui_openai_reference_files_open_from_unicode_paths() {
   }
   QImage big(4096, 1024, QImage::Format_RGBA8888);
   big.fill(Qt::blue);
-  CHECK(openai::prepare_reference_image(big).size() == QSize(2048, 512));
+  CHECK(openai::prepare_reference_image(big).size() == QSize(3840, 960));
   QString missing_error;
   CHECK(openai::load_reference_image_file(patchy::ui::to_qstring(directory / "missing.png"), &missing_error).isNull());
   CHECK(!missing_error.isEmpty());
@@ -908,6 +917,9 @@ void run_openai_dialog_steps(patchy::ui::MainWindow& window, FakeApi& api, const
   CHECK(generate->text() == QStringLiteral("Create") && generate->icon().isNull());
   CHECK(*stored_key == QStringLiteral("sk-test-key"));
   CHECK(api.requests.size() == 1);
+  auto* lastTask = dialog->findChild<QLabel*>("aiLastTaskSummary");
+  CHECK(lastTask && lastTask->text().contains("Completed") && lastTask->text().contains("1/1"));
+  CHECK(lastTask->text().contains("Returned 32x16"));
   const auto& first = api.requests.front();
   CHECK(first.method == "POST" && first.path == "/v1/images/generations");
   CHECK(first.headers.toLower().contains("authorization: bearer sk-test-key"));
@@ -1021,6 +1033,20 @@ void run_openai_dialog_steps(patchy::ui::MainWindow& window, FakeApi& api, const
   auto* canvas = patchy::ui::MainWindowTestAccess::canvas(window);
   patchy::PixelBuffer selection(10, 8, patchy::PixelFormat::gray8());
   std::fill(selection.data().begin(), selection.data().end(), std::uint8_t{255});
+  selection.row(3)[4] = 0;
+  canvas->set_selection_from_coverage(QRect(20, 16, 10, 8), selection);
+  QImage selectedImage, selectedMask;
+  QRect selectedArea;
+  QString sourceError;
+  std::int64_t sourceSession;
+  CHECK(window.openai_masked_source(&sourceSession, &selectedArea, &selectedImage, &selectedMask, &sourceError, true));
+  CHECK(selectedArea == QRect(20,16,10,8));
+  CHECK(selectedImage.pixel(4,3) == 0 && selectedImage.pixelColor(2,2).alpha() == 255);
+  CHECK(openai::inward_edge_coverage(selectedMask,4,.97).pixelColor(4,3).red()==0);
+  auto* surroundings = dialog->findChild<QCheckBox*>("aiIncludeSurroundings");
+  CHECK(surroundings && !surroundings->isChecked());
+  surroundings->setChecked(true);
+  selection.row(3)[4] = 255;
   canvas->set_selection_from_coverage(QRect(20, 16, 10, 8), selection);
   api.reply_body = images_response(1);
   const auto layers_before_fill = std::as_const(patchy::ui::MainWindowTestAccess::document(window)).layers().size();
@@ -1490,6 +1516,45 @@ void run_openai_dialog_steps(patchy::ui::MainWindow& window, FakeApi& api, const
   // Unticking Remember forgets the stored key.
   remember->setChecked(false);
   CHECK(stored_key->isEmpty());
+  CHECK(lastTask->text().contains("Failed"));
+  const auto savedSummary = lastTask->text();
+  auto* provider = dialog->findChild<QComboBox*>("imageServiceProvider");
+  auto* endpoint = dialog->findChild<QLineEdit*>("imageServiceBaseUrl");
+  auto* serviceModel = dialog->findChild<QLineEdit*>("imageServiceModel");
+  CHECK(provider && endpoint && serviceModel);
+  provider->setCurrentIndex(1);
+  CHECK(endpoint->isReadOnly() && serviceModel->text() == openai::kSeedreamModel);
+  CHECK(!tabs->isTabEnabled(patchy::ui::OpenAiImagesDialog::DescribeTab));
+  auto& client = dialog->client();
+  client.set_base_url(api.base_url());
+  client.set_api_key("ark-test");
+  openai::GenerateRequest ark;
+  ark.model = openai::kSeedreamModel;
+  ark.prompt = "test";
+  ark.references.push_back(half_transparent_image());
+  ark.size = {1024,1024};
+  ark.count = 2;
+  api.status = 200;
+  api.reply_body = images_response(1);
+  int received = -1;
+  const auto beforeArk = api.requests.size();
+  client.generate(ark, [&](auto r) { received = int(r.images.size()); }, [&](QString) { received = 0; });
+  CHECK(wait_until([&]{ return received >= 0; }) && received == 2 && api.requests.size() == beforeArk + 2);
+  const auto arkBody = QJsonDocument::fromJson(api.requests.back().body).object();
+  CHECK(arkBody.value("model").toString() == openai::kSeedreamModel && arkBody.value("image").toString().startsWith("data:image/png;base64,"));
+  CHECK(api.requests.back().headers.contains("Bearer ark-test") && !arkBody.contains("quality"));
+  provider->setCurrentIndex(2);
+  endpoint->setText(api.base_url().toString());
+  serviceModel->setText("my-model");
+  key_edit->setText("compat-test");
+  dialog->show_operation(patchy::ui::OpenAiImagesDialog::CreateTab);
+  prompt->setPlainText("another test");
+  generate->click();
+  CHECK(wait_until([&]{ return !dialog->busy(); }));
+  CHECK(api.requests.back().headers.contains("Bearer compat-test") && api.requests.back().body.contains("my-model"));
+  endpoint->setText("https://example.invalid/v1");
+  CHECK(key_edit->text().isEmpty());
+  CHECK(savedSummary.contains("Failed") && lastTask->text().contains("Completed"));
   dialog->reject();
 }
 
@@ -1528,7 +1593,7 @@ void ui_openai_images_dialog_adds_generated_layers() {
   if (companions != nullptr) {
     emit companions->menu()->aboutToShow();
     CHECK(!companions->menu()->actions().isEmpty() && companions->menu()->actions().front() == action);
-    CHECK(action->text() == QStringLiteral("OpenAI Image Tools via API Key (built-in)..."));
+    CHECK(action->text() == QStringLiteral("AI Image Tools"));
   }
   // A model saved by an older build, which the dialog no longer offers.
   patchy::ui::app_settings().setValue(QStringLiteral("openAiImages/model"), QStringLiteral("gpt-image-2"));

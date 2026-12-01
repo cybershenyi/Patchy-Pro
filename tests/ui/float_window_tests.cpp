@@ -541,15 +541,13 @@ void ui_float_window_activation_switches_panels() {
   QApplication::processEvents();
   CHECK(layer_list->count() == first_document_rows);
   CHECK(require_action_by_text(window, QStringLiteral("Undo"))->isEnabled());
-  CHECK(!window.windowTitle().contains(QStringLiteral("Solo layer")));
+  CHECK(window.windowTitle() == QStringLiteral("再也不用傻鸟Photoshop啦"));
 
   patchy::ui::MainWindowTestAccess::activate_canvas(window, float_canvas);
   QApplication::processEvents();
   CHECK(layer_list->count() == 1);
   CHECK(!require_action_by_text(window, QStringLiteral("Undo"))->isEnabled());
-  auto float_window_title = window.windowTitle();
-  float_window_title.remove(QStringLiteral("[*]"));
-  CHECK(float_window_title.contains(QStringLiteral("Solo layer")));
+  CHECK(window.windowTitle() == QStringLiteral("再也不用傻鸟Photoshop啦"));
 }
 
 void ui_float_activation_survives_main_window_refocus() {

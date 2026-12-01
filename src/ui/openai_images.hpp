@@ -39,10 +39,9 @@ inline constexpr int kRequestSizeStep = 16;
 inline constexpr int kMaxRequestEdge = 3840;
 inline constexpr std::int64_t kMaxRequestPixels = 3840LL * 2160LL;
 inline constexpr std::int64_t kMinRequestPixels = 1024LL * 640LL;
-// What a "Match canvas" request aims for: about one megapixel, up to 1536x1024's area, so a
-// request costs what a standard size costs. The result is scaled to the canvas.
+// Economy placement uses the original standard-size budget. Native canvas placement uses the API ceiling.
 inline constexpr std::int64_t kMatchCanvasMinPixels = 1024LL * 1024LL;
-inline constexpr std::int64_t kMatchCanvasMaxPixels = 1536LL * 1024LL;
+inline constexpr std::int64_t kEconomyMaxPixels = 1536LL * 1024LL;
 // Masked edits (Edit, Remove, Expand) go out at the region's own resolution, up to the
 // largest non-experimental size (2560x1440's area), so the edited area is not softened by a
 // down-and-up scale.
@@ -54,6 +53,10 @@ inline constexpr char kModeration[] = "low";
 
 [[nodiscard]] QString default_model();
 [[nodiscard]] QUrl default_base_url();
+
+enum class Provider { OpenAI, Seedream, Compatible };
+inline constexpr char kSeedreamModel[] = "doubao-seedream-5-5-261028";
+inline constexpr char kArkBaseUrl[] = "https://ark.cn-beijing.volces.com/api/v3";
 
 struct GenerateRequest {
   QString model;
@@ -76,6 +79,7 @@ struct GenerateRequest {
   QString complexity;
   // Animate: GIF output. frame_count 2 to 16, frame_duration_ms 20 to 2000 (rounded to 10 ms
   // by the API). A GIF request carries no mask.
+  bool compatible_fields{false};
   bool animated_gif{false};
   int frame_count{9};
   int frame_duration_ms{200};
@@ -87,6 +91,7 @@ struct GenerateResult {
   std::int64_t input_tokens{0};
   std::int64_t output_tokens{0};
   std::int64_t total_tokens{0};
+  QString partial_error;
 };
 
 // Edit and Remove (docs/openai-images.md#edit-and-remove). The fixed instructions: constant
@@ -148,7 +153,7 @@ struct ExpandFrame {
   QImage context;
   QImage coverage;
 };
-[[nodiscard]] ExpandFrame expand_frame(const QImage& visible, QMargins margins);
+[[nodiscard]] ExpandFrame expand_frame(const QImage& visible, QMargins margins, bool high_detail = false);
 
 // The area sent for Edit and Remove, grown along the short side toward the API's 1:3..3:1
 // range and the whole canvas whenever it would cover half of it.
@@ -174,7 +179,8 @@ struct MaskedEditImages {
 // `edge_pad` > 0 (Edit's markup) adds that many transparent pixels on each side where the
 // selection reaches the context's edge, so the red ring around the selection lies off the
 // picture there and whatever red the model leaves in that padding is cut away with it.
-[[nodiscard]] MaskedEditImages masked_edit_images(const QImage& context, const QImage& coverage, int edge_pad = 0);
+[[nodiscard]] MaskedEditImages masked_edit_images(const QImage& context, const QImage& coverage, int edge_pad = 0,
+                                                  bool high_detail = false, bool align_pixels = false);
 // The padding Edit uses: 2% of the context's longer side, at least 8 px (the ring is about
 // 0.6% of the request's longer side, gap included).
 [[nodiscard]] int markup_edge_pad(QSize context);
@@ -230,6 +236,7 @@ struct MaskedEditImages {
 // Edge blend (0 to 1, the dialog's 0 to 100%): the result's mask is the selection dilated by
 // up to two bands with a feather of up to one band. 0 is the selection as it is, with no feather.
 [[nodiscard]] QImage edge_coverage(const QImage& selection, int band, double amount);
+[[nodiscard]] QImage inward_edge_coverage(const QImage& selection, int band, double amount);
 [[nodiscard]] double edge_feather(int band, double amount);
 // The ring match_tone reads for a selection `coverage` and band: just outside the area the
 // request let the model change.
@@ -303,7 +310,7 @@ struct SheetLayout {
 // Create's placement of a returned image on a `canvas`-sized document: scaled to fit it when
 // `fit_to_canvas`, centered (floor division, as Paste centers). *origin gets the top-left.
 [[nodiscard]] QImage placed_image(const QImage& image, QSize canvas, bool fit_to_canvas, QPoint* origin);
-// A reference image scaled down, if needed, so its long edge is at most 2048 px: the API
+// A reference image scaled down, if needed, so its long edge is at most 3840 px: the API
 // accepts 50 MB per image, but there is no gain in uploading more than it renders from.
 [[nodiscard]] QImage prepare_reference_image(const QImage& image);
 // A reference image read from a file Qt can decode (PNG, JPEG, WebP, BMP, GIF, TIFF),
@@ -357,6 +364,8 @@ class Client final {
   Client(const Client&) = delete;
   Client& operator=(const Client&) = delete;
 
+  void set_provider(Provider provider) { provider_ = provider; }
+  [[nodiscard]] Provider provider() const { return provider_; }
   void set_base_url(const QUrl& url) { base_url_ = url; }
   [[nodiscard]] QUrl base_url() const { return base_url_; }
   void set_api_key(const QString& key) { api_key_ = key.trimmed(); }
@@ -383,6 +392,9 @@ class Client final {
                      std::function<void(const QByteArray&)> done, std::function<void(QString)> failed);
   void watch(QNetworkReply* reply, std::function<void(const QByteArray&)> done, std::function<void(QString)> failed);
 
+  void generate_seedream(QByteArray body, int remaining, GenerateResult collected,
+                         std::function<void(GenerateResult)> done, std::function<void(QString)> failed);
+  Provider provider_{Provider::OpenAI};
   QObject* owner_;
   QNetworkAccessManager* manager_;
   QPointer<QNetworkReply> reply_;

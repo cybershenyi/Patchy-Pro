@@ -36330,10 +36330,6 @@ Locked: %1</source>
         <translation>作用中圖層的像素已鎖定；請選擇「新增圖層」作為目標。</translation>
     </message>
     <message>
-        <source>OpenAI Image Tools via API Key (built-in)...</source>
-        <translation>透過 API 金鑰使用 OpenAI 影像工具 (內建)...</translation>
-    </message>
-    <message>
         <source>OpenAI Image Tools</source>
         <translation>OpenAI 影像工具</translation>
     </message>
@@ -37482,6 +37478,18 @@ Locked: %1</source>
         <source>Alternative results</source>
         <translation>備選結果</translation>
     </message>
+    <message>
+        <source>Drag to move</source>
+        <translation>拖曳以移動</translation>
+    </message>
+    <message>
+        <source>Pin position</source>
+        <translation>固定位置</translation>
+    </message>
+    <message>
+        <source>AI Image Tools</source>
+        <translation>AI 影像工具</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -38362,6 +38370,94 @@ Locked: %1</source>
     <message>
         <source>Each generated result is billed separately</source>
         <translation>每個生成結果分別計費</translation>
+    </message>
+    <message>
+        <source>Seedream accepts up to 10 input images.</source>
+        <translation>Seedream 最多接受 10 張輸入影像。</translation>
+    </message>
+    <message>
+        <source>Image service</source>
+        <translation>影像服務</translation>
+    </message>
+    <message>
+        <source>Volcengine · Seedream</source>
+        <translation>火山方舟 · 豆包 Seedream</translation>
+    </message>
+    <message>
+        <source>Custom · OpenAI Images API</source>
+        <translation>自訂 · OpenAI 影像相容介面</translation>
+    </message>
+    <message>
+        <source>Base URL</source>
+        <translation>介面網址</translation>
+    </message>
+    <message>
+        <source>API key for this service</source>
+        <translation>此服務的 API 金鑰</translation>
+    </message>
+    <message>
+        <source>This service key is kept for this session.</source>
+        <translation>此服務的金鑰僅保留於本次工作階段。</translation>
+    </message>
+    <message>
+        <source>Images and prompts go to %1. Generation is billed by that service.</source>
+        <translation>影像與提示詞將傳送至 %1，生成費用由該服務收取。</translation>
+    </message>
+    <message>
+        <source>Enter a valid HTTPS base URL and model ID.</source>
+        <translation>請輸入有效的 HTTPS 網址與模型 ID。</translation>
+    </message>
+    <message>
+        <source>Match canvas (economy)</source>
+        <translation>符合畫布（節省用量）</translation>
+    </message>
+    <message>
+        <source>Current selection</source>
+        <translation>目前選取範圍</translation>
+    </message>
+    <message>
+        <source>Very high</source>
+        <translation>非常高</translation>
+    </message>
+    <message>
+        <source>Maximum</source>
+        <translation>最高</translation>
+    </message>
+    <message>
+        <source>Completed</source>
+        <translation>已完成</translation>
+    </message>
+    <message>
+        <source>Partially completed</source>
+        <translation>部分完成</translation>
+    </message>
+    <message>
+        <source>Failed</source>
+        <translation>失敗</translation>
+    </message>
+    <message>
+        <source>Stopped</source>
+        <translation>已停止</translation>
+    </message>
+    <message>
+        <source>Last task: %1 · %2 · %3/%4 · %5 s</source>
+        <translation>上次工作：%1 · %2 · %3/%4 · %5 秒</translation>
+    </message>
+    <message>
+        <source>Requested %1</source>
+        <translation>要求 %1</translation>
+    </message>
+    <message>
+        <source>Returned %1</source>
+        <translation>傳回 %1</translation>
+    </message>
+    <message>
+        <source>Include surrounding pixels</source>
+        <translation>參考選取範圍周圍像素</translation>
+    </message>
+    <message>
+        <source>Remember key</source>
+        <translation>記住金鑰</translation>
     </message>
 </context>
 <context>

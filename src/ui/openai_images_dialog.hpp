@@ -82,6 +82,8 @@ class OpenAiImagesDialog final : public QDialog {
   // then have nowhere to go.
   explicit OpenAiImagesDialog(MainWindow* window, QWidget* parent = nullptr, bool docked = false);
   void show_operation(Tab tab);
+  bool wants_selection_preview() const;
+  void set_selection_preview(const QImage& image);
   void selected_result_changed(std::int64_t session_id, std::uint64_t layer_id, int index, std::uint64_t revision);
   ~OpenAiImagesDialog() override;
 
@@ -125,6 +127,7 @@ class OpenAiImagesDialog final : public QDialog {
   void generate();
   void start_request();  // the current tab's request, after the click's feedback
   [[nodiscard]] QString busy_button_text() const;
+  bool high_detail() const;
   void generate_masked(bool remove);
   void generate_expand();
   void generate_animation();
@@ -150,13 +153,14 @@ class OpenAiImagesDialog final : public QDialog {
     // Edit and Remove: the selection over the region and the seam band, for Edge blend.
     QImage selection;
     int band{0};
+    bool selection_only{false};
     bool edge_adjustable{false};
     bool expand_adjustable{false};  // Expand: the Blend slider re-prepares the pixels
   };
   bool embed_results(const ResultSet& results);
   void present_results(ResultSet results);
   void clear_results();
-  void report_added(int added, std::int64_t tokens);
+  void report_added(int added, std::int64_t tokens, const QString& partialError, int count);
   // Edge blend: the slider's amount (0 to 1), and its application to the current result.
   [[nodiscard]] double edge_amount() const;
   void apply_edge_blend();
@@ -195,9 +199,30 @@ class OpenAiImagesDialog final : public QDialog {
   QString stored_key_;
   std::int64_t target_session_id_{-1};
   QElapsedTimer elapsed_;
+  QElapsedTimer task_timer_;
+  enum class TaskOutcome { Completed, Partial, Failed, Stopped };
+  bool task_sent_{false};
+  int task_operation_{0};
+  int task_requested_{0};
+  QString task_model_;
+  QString task_quality_;
+  QString task_dimensions_;
+  QSize task_returned_;
+  void remember_request(const openai::GenerateRequest& request);
+  void finish_task(TaskOutcome outcome, int completed = 0);
+  void refresh_last_task();
+  QLabel* last_task_label_{nullptr};
+  QLabel* selection_caption_{nullptr};
+  QLabel* selection_preview_{nullptr};
 
+  QComboBox* provider_combo_{nullptr};
+  QLineEdit* endpoint_edit_{nullptr};
+  QLineEdit* service_model_{nullptr};
+  QString service_keys_[3];
+  QUrl openai_url_;
   QLineEdit* key_edit_{nullptr};
   QCheckBox* remember_check_{nullptr};
+  QCheckBox* include_surroundings_{nullptr};
   QPushButton* check_button_{nullptr};
   QPlainTextEdit* prompt_edit_{nullptr};
   QPlainTextEdit* edit_prompt_edit_{nullptr};

@@ -36330,10 +36330,6 @@ Locked: %1</source>
         <translation>アクティブなレイヤーのピクセルはロックされています。出力先に「新規レイヤー」を選んでください。</translation>
     </message>
     <message>
-        <source>OpenAI Image Tools via API Key (built-in)...</source>
-        <translation>API キーで OpenAI 画像ツール (内蔵)...</translation>
-    </message>
-    <message>
         <source>OpenAI Image Tools</source>
         <translation>OpenAI 画像ツール</translation>
     </message>
@@ -37482,6 +37478,18 @@ Locked: %1</source>
         <source>Alternative results</source>
         <translation>生成結果の候補</translation>
     </message>
+    <message>
+        <source>Drag to move</source>
+        <translation>ドラッグして移動</translation>
+    </message>
+    <message>
+        <source>Pin position</source>
+        <translation>位置を固定</translation>
+    </message>
+    <message>
+        <source>AI Image Tools</source>
+        <translation>AI 画像ツール</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -38362,6 +38370,94 @@ Locked: %1</source>
     <message>
         <source>Each generated result is billed separately</source>
         <translation>生成結果ごとに個別に課金されます</translation>
+    </message>
+    <message>
+        <source>Seedream accepts up to 10 input images.</source>
+        <translation>Seedream に入力できる画像は 10 枚までです。</translation>
+    </message>
+    <message>
+        <source>Image service</source>
+        <translation>画像サービス</translation>
+    </message>
+    <message>
+        <source>Volcengine · Seedream</source>
+        <translation>Volcengine · Seedream</translation>
+    </message>
+    <message>
+        <source>Custom · OpenAI Images API</source>
+        <translation>カスタム · OpenAI Images API</translation>
+    </message>
+    <message>
+        <source>Base URL</source>
+        <translation>ベース URL</translation>
+    </message>
+    <message>
+        <source>API key for this service</source>
+        <translation>サービスの API キー</translation>
+    </message>
+    <message>
+        <source>This service key is kept for this session.</source>
+        <translation>キーはこのセッション中のみ保持します。</translation>
+    </message>
+    <message>
+        <source>Images and prompts go to %1. Generation is billed by that service.</source>
+        <translation>画像と指示は %1 に送信され、生成料金は同サービスから請求されます。</translation>
+    </message>
+    <message>
+        <source>Enter a valid HTTPS base URL and model ID.</source>
+        <translation>有効な HTTPS のベース URL とモデル ID を入力してください。</translation>
+    </message>
+    <message>
+        <source>Match canvas (economy)</source>
+        <translation>キャンバスに合わせる（節約）</translation>
+    </message>
+    <message>
+        <source>Current selection</source>
+        <translation>現在の選択範囲</translation>
+    </message>
+    <message>
+        <source>Very high</source>
+        <translation>非常に高い</translation>
+    </message>
+    <message>
+        <source>Maximum</source>
+        <translation>最高</translation>
+    </message>
+    <message>
+        <source>Completed</source>
+        <translation>完了</translation>
+    </message>
+    <message>
+        <source>Partially completed</source>
+        <translation>一部完了</translation>
+    </message>
+    <message>
+        <source>Failed</source>
+        <translation>失敗</translation>
+    </message>
+    <message>
+        <source>Stopped</source>
+        <translation>停止</translation>
+    </message>
+    <message>
+        <source>Last task: %1 · %2 · %3/%4 · %5 s</source>
+        <translation>前回の処理：%1 · %2 · %3/%4 · %5 秒</translation>
+    </message>
+    <message>
+        <source>Requested %1</source>
+        <translation>要求 %1</translation>
+    </message>
+    <message>
+        <source>Returned %1</source>
+        <translation>受信 %1</translation>
+    </message>
+    <message>
+        <source>Include surrounding pixels</source>
+        <translation>選択範囲の周囲も参照</translation>
+    </message>
+    <message>
+        <source>Remember key</source>
+        <translation>キーを記憶</translation>
     </message>
 </context>
 <context>

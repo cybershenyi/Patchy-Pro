@@ -45,7 +45,7 @@ namespace {
 // Messages here are shown in the dialog, so they use its translation context, spelled as a
 // literal at each call so lupdate extracts them (docs/localization.md).
 
-constexpr int kReferenceMaxEdge = 2048;
+constexpr int kReferenceMaxEdge = kMaxRequestEdge;
 constexpr int kTransferTimeoutMs = 6 * 60 * 1000;  // high quality at large sizes can take minutes
 
 std::function<std::unique_ptr<KeyStore>()>& key_store_factory() {
@@ -186,7 +186,7 @@ QString default_model() { return QStringLiteral("gpt-image-2.6-sunburst"); }
 
 QUrl default_base_url() { return QUrl(QStringLiteral("https://api.openai.com/v1")); }
 
-QSize fit_request_size(QSize canvas) { return fit_request_size(canvas, kMatchCanvasMinPixels, kMatchCanvasMaxPixels); }
+QSize fit_request_size(QSize canvas) { return fit_request_size(canvas, kMatchCanvasMinPixels, kMaxRequestPixels); }
 
 QSize fit_request_size(QSize canvas, std::int64_t min_pixels, std::int64_t max_pixels) {
   if (canvas.width() <= 0 || canvas.height() <= 0) {
@@ -200,8 +200,14 @@ QSize fit_request_size(QSize canvas, std::int64_t min_pixels, std::int64_t max_p
     return std::max(kRequestSizeStep, static_cast<int>(std::lround(value / kRequestSizeStep)) * kRequestSizeStep);
   };
   const double height = std::sqrt(area / aspect);
-  int width_px = std::min(snap(height * aspect), kMaxRequestEdge);
-  int height_px = std::min(snap(height), kMaxRequestEdge);
+  const double scale = std::min(1.0, kMaxRequestEdge / (height * std::max(1.0, aspect)));
+  int width_px = snap(height * aspect * scale);
+  int height_px = snap(height * scale);
+  // Quantizing both edges can push an otherwise legal request above its area limit.
+  while (static_cast<std::int64_t>(width_px) * height_px > max_pixels) {
+    if (width_px / static_cast<double>(height_px) >= aspect) width_px -= kRequestSizeStep;
+    else height_px -= kRequestSizeStep;
+  }
   // Rounding must not leave the 1:3..3:1 range.
   while (width_px > 3 * height_px) {
     width_px -= kRequestSizeStep;
@@ -312,6 +318,20 @@ QImage edge_coverage(const QImage& selection, int band, double amount) {
 }
 
 double edge_feather(int band, double amount) { return band * std::clamp(amount, 0.0, 1.0); }
+
+QImage inward_edge_coverage(const QImage& selection, int band, double amount) {
+  const auto sigma = edge_feather(band, amount);
+  if (selection.isNull() || sigma <= 0) return selection;
+  const int pad = static_cast<int>(std::ceil(3 * sigma));
+  const auto padded = selection.copy(selection.rect().adjusted(-pad, -pad, pad, pad));
+  auto mask = feather_coverage(padded, sigma).copy(QRect(QPoint(pad, pad), selection.size()));
+  for (int y = 0; y < mask.height(); ++y) {
+    auto* out = mask.scanLine(y);
+    const auto* in = selection.constScanLine(y);
+    for (int x = 0; x < mask.width(); ++x) out[x] = std::min(out[x], in[x]);
+  }
+  return mask;
+}
 
 QImage tone_ring(const QImage& coverage, int band) {
   const auto inner = dilate_coverage(coverage, 3 * band);
@@ -636,14 +656,14 @@ QRect context_region(QRect selection_bounds, QSize canvas, bool tight) {
   return region;
 }
 
-ExpandFrame expand_frame(const QImage& visible, QMargins margins) {
+ExpandFrame expand_frame(const QImage& visible, QMargins margins, bool high_detail) {
   ExpandFrame frame;
   if (visible.isNull() || margins.left() < 0 || margins.top() < 0 || margins.right() < 0 || margins.bottom() < 0) {
     return frame;
   }
   const double grown_width = visible.width() + margins.left() + margins.right();
   const double grown_height = visible.height() + margins.top() + margins.bottom();
-  const double scale = std::min(1.0, std::sqrt(static_cast<double>(kExpandFramePixels) / (grown_width * grown_height)));
+  const double scale = std::min(1.0, std::sqrt(static_cast<double>(high_detail ? kMaxRequestPixels : kExpandFramePixels) / (grown_width * grown_height)));
   const QSize size(std::max(1, static_cast<int>(std::lround(grown_width * scale))),
                    std::max(1, static_cast<int>(std::lround(grown_height * scale))));
   // The original's place in the scaled frame, rounded inward so the new area is never
@@ -690,7 +710,7 @@ bool coverage_is_full(const QImage& coverage) {
   return true;
 }
 
-MaskedEditImages masked_edit_images(const QImage& context, const QImage& coverage, int edge_pad) {
+MaskedEditImages masked_edit_images(const QImage& context, const QImage& coverage, int edge_pad, bool high_detail, bool align_pixels) {
   MaskedEditImages sent;
   const int width = context.width();
   const int height = context.height();
@@ -717,8 +737,11 @@ MaskedEditImages masked_edit_images(const QImage& context, const QImage& coverag
   }
   const int inner_width = width + pad.left() + pad.right();
   const int inner_height = height + pad.top() + pad.bottom();
-  const int padded_width = std::max(inner_width, (inner_height + 2) / 3);
-  const int padded_height = std::max(inner_height, (inner_width + 2) / 3);
+  auto align_edge = [align_pixels](int n) {
+    return align_pixels ? ((n + kRequestSizeStep - 1) / kRequestSizeStep) * kRequestSizeStep : n;
+  };
+  const int padded_width = align_edge(std::max(inner_width, (inner_height + 2) / 3));
+  const int padded_height = align_edge(std::max(inner_height, (inner_width + 2) / 3));
   sent.padded_size = QSize(padded_width, padded_height);
   sent.content_rect = QRect((padded_width - inner_width) / 2 + pad.left(), (padded_height - inner_height) / 2 + pad.top(),
                             width, height);
@@ -739,10 +762,23 @@ MaskedEditImages masked_edit_images(const QImage& context, const QImage& coverag
       }
     }
   }
-  const auto request = fit_request_size(sent.padded_size, kMatchCanvasMinPixels, kMaskedMaxPixels);
-  sent.image = padded.convertToFormat(QImage::Format_RGBA8888_Premultiplied)
-                   .scaled(request, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
-                   .convertToFormat(QImage::Format_RGBA8888);
+  const auto max_pixels = high_detail ? kMaxRequestPixels : kMaskedMaxPixels;
+  auto request = fit_request_size(sent.padded_size, kMatchCanvasMinPixels, max_pixels);
+  bool integer_scale = false;
+  if (align_pixels) {
+    const auto pixels = static_cast<std::int64_t>(padded_width) * padded_height;
+    const int factor = std::max(1, static_cast<int>(std::ceil(std::sqrt(double(kMatchCanvasMinPixels) / pixels))));
+    if (pixels * factor * factor <= max_pixels && std::max(padded_width, padded_height) * factor <= kMaxRequestEdge) {
+      // Replicate native pixels exactly. Resizing the reply back then has no
+      // fractional offset, and an unmodified input survives this round trip.
+      request = QSize(padded_width * factor, padded_height * factor);
+      integer_scale = true;
+    }
+  }
+  sent.image = integer_scale ? padded.scaled(request, Qt::IgnoreAspectRatio, Qt::FastTransformation)
+                             : padded.convertToFormat(QImage::Format_RGBA8888_Premultiplied)
+                                   .scaled(request, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                                   .convertToFormat(QImage::Format_RGBA8888);
   // Smooth scaling softens the mask's edge; any pixel the selection reaches stays editable.
   auto scaled_mask = mask.scaled(request, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
                          .convertToFormat(QImage::Format_RGBA8888);
@@ -901,10 +937,14 @@ QByteArray edits_multipart_body(const GenerateRequest& request, const QByteArray
   body += form_field(boundary, "prompt", request.prompt.toUtf8());
   body += form_field(boundary, "n", QByteArray::number(std::clamp(request.count, 1, kMaxImagesPerRequest)));
   body += form_field(boundary, "size", size_parameter(request.size).toUtf8());
-  body += form_field(boundary, "quality", request.quality.toUtf8());
+  if (!request.compatible_fields) {
+    body += form_field(boundary, "quality", request.quality.toUtf8());
   body += form_field(boundary, "background", request.background.toUtf8());
   body += form_field(boundary, "moderation", QByteArray(kModeration));
-  if (!request.complexity.isEmpty()) {
+  } else {
+    body += form_field(boundary, "response_format", QByteArrayLiteral("b64_json"));
+  }
+  if (!request.compatible_fields && !request.complexity.isEmpty()) {
     body += form_field(boundary, "complexity", request.complexity.toUtf8());
   }
   if (request.animated_gif) {
@@ -915,7 +955,7 @@ QByteArray edits_multipart_body(const GenerateRequest& request, const QByteArray
                        QByteArray::number(std::clamp(request.frame_count, kMinGifFrames, kMaxGifFrames)));
     body += form_field(boundary, "frame_duration_ms",
                        QByteArray::number(std::clamp(request.frame_duration_ms, kMinGifFrameMs, kMaxGifFrameMs)));
-  } else {
+  } else if (!request.compatible_fields) {
     body += form_field(boundary, "output_format", QByteArrayLiteral("png"));
   }
   if (!request.edit_image.isNull() && !request.animated_gif) {
@@ -1231,7 +1271,7 @@ QNetworkRequest Client::make_request(const QString& path) const {
   url.setPath(base_path + path);
   QNetworkRequest request(url);
   request.setRawHeader("Authorization", "Bearer " + api_key_.toUtf8());
-  request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+  request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::SameOriginRedirectPolicy);
   request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
   request.setTransferTimeout(kTransferTimeoutMs);
   return request;
@@ -1255,8 +1295,15 @@ void Client::watch(QNetworkReply* reply, std::function<void(const QByteArray&)> 
                      if (status >= 200 && status < 300 && reply->error() == QNetworkReply::NoError) {
                        done(body);
                      } else if (status > 0) {
+                       if (provider_ != Provider::OpenAI) {
+                         const auto message = QJsonDocument::fromJson(body).object()["error"].toObject()["message"].toString();
+                         failed(QStringLiteral("HTTP %1 · %2").arg(status).arg(message.isEmpty() ? reply->errorString() : message));
+                         return;
+                       }
                        last_help_ = api_error_help(body, status);
                        failed(api_error_message(body, status));
+                     } else if (provider_ != Provider::OpenAI) {
+                       failed(reply->errorString());
                      } else if (reply->error() == QNetworkReply::OperationCanceledError) {
                        failed(QCoreApplication::translate("patchy::ui::OpenAiImagesDialog", "OpenAI did not answer in time."));
                      } else {
@@ -1308,11 +1355,55 @@ void Client::list_models(std::function<void(QStringList)> done, std::function<vo
 
 void Client::generate(const GenerateRequest& request, std::function<void(GenerateResult)> done,
                       std::function<void(QString)> failed) {
+  if (provider_ == Provider::Seedream) {
+    if (request.references.size() + !request.edit_image.isNull() > 10) {
+      failed(QCoreApplication::translate("patchy::ui::OpenAiImagesDialog", "Seedream accepts up to 10 input images."));
+      return;
+    }
+    cancel();
+    preparing_ = true;
+    const auto generation = generation_;
+    auto bytes = std::make_shared<QByteArray>();
+    auto* worker = QThread::create([request, bytes] {
+      auto size = request.size;
+      QString dimensions = QStringLiteral("2K");
+      if (size.isValid() && !size.isEmpty()) {
+        const auto pixels = double(size.width()) * size.height();
+        const auto factor = std::sqrt(std::clamp(pixels, 1024.*1024., 2880.*2880.) / pixels);
+        dimensions = QStringLiteral("%1x%2").arg(qRound(size.width()*factor)).arg(qRound(size.height()*factor));
+      }
+      QJsonObject object{{"model", request.model}, {"prompt", request.prompt}, {"size", dimensions},
+                         {"response_format", "b64_json"}, {"output_format", "png"}};
+      if (request.background == "transparent") object.insert("background", "transparent");
+      QJsonArray images;
+      auto append = [&images](const QImage& image) {
+        images.append(QStringLiteral("data:image/png;base64,") + QString::fromLatin1(png_bytes(image).toBase64()));
+      };
+      if (!request.edit_image.isNull()) append(request.edit_image);
+      for (const auto& ref : request.references) append(ref);
+      if (!images.isEmpty()) object.insert("image", images.size()==1 ? images.at(0) : QJsonValue(images));
+      *bytes = QJsonDocument(object).toJson(QJsonDocument::Compact);
+    });
+    QObject::connect(worker, &QThread::finished, worker, &QObject::deleteLater);
+    QObject::connect(worker, &QThread::finished, owner_, [this, bytes, generation, count=request.count, done, failed] {
+      if (generation != generation_) return;
+      preparing_ = false;
+      generate_seedream(*bytes, std::clamp(count, 1, kMaxImagesPerRequest), {}, done, failed);
+    });
+    worker->start();
+    return;
+  }
   const bool json = request.references.empty() && request.edit_image.isNull();
   const auto boundary = "patchy-" + QUuid::createUuid().toByteArray(QUuid::Id128);
   post_prepared(json ? QStringLiteral("/images/generations") : QStringLiteral("/images/edits"),
                 json ? QByteArrayLiteral("application/json") : "multipart/form-data; boundary=" + boundary,
                 [request, boundary, json] {
+                  if (json && request.compatible_fields) {
+                    QJsonObject object{{"model", request.model}, {"prompt", request.prompt}, {"n", request.count},
+                                       {"response_format", "b64_json"}};
+                    if (request.size.isValid()) object.insert("size",size_parameter(request.size));
+                    return QJsonDocument(object).toJson(QJsonDocument::Compact);
+                  }
                   return json ? QJsonDocument(generation_request_json(request)).toJson(QJsonDocument::Compact)
                               : edits_multipart_body(request, boundary);
                 },
@@ -1326,6 +1417,27 @@ void Client::generate(const GenerateRequest& request, std::function<void(Generat
           done(std::move(result));
         },
         failed);
+}
+
+void Client::generate_seedream(QByteArray body, int remaining, GenerateResult collected,
+                               std::function<void(GenerateResult)> done, std::function<void(QString)> failed) {
+  last_path_ = QStringLiteral("/images/generations");
+  auto network = make_request(last_path_);
+  network.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+  auto fail = [collected, done, failed](const QString& error) mutable {
+    if (collected.images.empty()) { failed(error); return; }
+    collected.partial_error = error;
+    done(std::move(collected));
+  };
+  watch(manager_->post(network, body), [this, body, remaining, collected, done, failed, fail](const QByteArray& reply) mutable {
+    QString error;
+    auto result = parse_images_response(reply, &error);
+    if (result.images.empty()) { fail(error); return; }
+    collected.images.push_back(std::move(result.images.front()));
+    collected.total_tokens += result.total_tokens;
+    if (remaining > 1) generate_seedream(body, remaining - 1, std::move(collected), done, failed);
+    else done(std::move(collected));
+  }, fail);
 }
 
 void Client::describe(const QImage& image, std::function<void(DescribeResult)> done,

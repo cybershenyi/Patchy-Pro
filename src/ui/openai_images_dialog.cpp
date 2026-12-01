@@ -466,9 +466,13 @@ OpenAiImagesDialog::OpenAiImagesDialog(MainWindow* window, QWidget* parent, bool
   setWindowTitle(tr("OpenAI Image Tools via API Key"));
   build_ui();
   load_settings();
+  refresh_last_task();
 }
 
-OpenAiImagesDialog::~OpenAiImagesDialog() { client_->cancel(); }
+OpenAiImagesDialog::~OpenAiImagesDialog() {
+  finish_task(TaskOutcome::Stopped);
+  client_->cancel();
+}
 
 void OpenAiImagesDialog::build_ui() {
   auto* root = new QVBoxLayout(this);
@@ -477,14 +481,36 @@ void OpenAiImagesDialog::build_ui() {
   if (docked_) {
     setWindowFlags(Qt::Widget);
     root->setContentsMargins(6, 6, 6, 6);
+    root->setAlignment(Qt::AlignTop);
+    root->setSpacing(6);
   }
 
   // Config (the last tab): the user's own key, billed by OpenAI, and the image model and
   // quality every image tab uses (Seth, 2026-11-06).
+  provider_combo_ = new QComboBox(this);
+  provider_combo_->setObjectName("imageServiceProvider");
+  provider_combo_->setAccessibleName(tr("Image service"));
+  provider_combo_->addItem(QStringLiteral("OpenAI"));
+  provider_combo_->addItem(tr("Volcengine · Seedream"));
+  provider_combo_->addItem(tr("Custom · OpenAI Images API"));
+  content->addWidget(provider_combo_);
+  openai_url_ = client_->base_url();
   auto* config_page = new QWidget(this);
   config_page->setObjectName(QStringLiteral("openAiImagesConfigPage"));
   auto* config_layout = new QVBoxLayout(config_page);
   config_layout->setContentsMargins(0, 8, 0, 0);
+  auto* service_form = new QFormLayout();
+  service_form->setRowWrapPolicy(QFormLayout::WrapAllRows);
+  endpoint_edit_ = new QLineEdit(config_page);
+  endpoint_edit_->setObjectName("imageServiceBaseUrl");
+  endpoint_edit_->setPlaceholderText(QStringLiteral("https://…/v1"));
+  service_model_ = new QLineEdit(config_page);
+  service_model_->setObjectName("imageServiceModel");
+  service_form->addRow(tr("Base URL"), endpoint_edit_);
+  service_form->addRow(tr("Model:"), service_model_);
+  service_form->setRowVisible(endpoint_edit_, false);
+  service_form->setRowVisible(service_model_, false);
+  config_layout->addLayout(service_form);
   auto* key_row = new QHBoxLayout();
   auto* key_label = new QLabel(tr("API key:"), this);
   key_edit_ = new QLineEdit(this);
@@ -498,11 +524,13 @@ void OpenAiImagesDialog::build_ui() {
   key_row->addWidget(key_label);
   key_row->addWidget(key_edit_, 1);
   key_row->addWidget(check_button_);
+  if (docked_) key_row->setDirection(QBoxLayout::TopToBottom);
   config_layout->addLayout(key_row);
 
   auto* remember_row = new QHBoxLayout();
   remember_row->setSpacing(4);
-  remember_check_ = new QCheckBox(tr("Remember the key on this computer"), this);
+  remember_check_ = new QCheckBox(docked_ ? tr("Remember key") : tr("Remember the key on this computer"), this);
+  remember_check_->setToolTip(tr("Remember the key on this computer"));
   remember_check_->setObjectName(QStringLiteral("openAiImagesRememberCheck"));
   remember_check_->setEnabled(key_store_->available());
   // The info mark (Clone Source's) explains where this platform keeps the key.
@@ -543,8 +571,9 @@ void OpenAiImagesDialog::build_ui() {
   remember_row->addWidget(remember_check_);
   remember_row->addWidget(storage_info, 0, Qt::AlignVCenter);
   remember_row->addStretch(1);
-  remember_row->addWidget(key_link);
+  if (!docked_) remember_row->addWidget(key_link);
   config_layout->addLayout(remember_row);
+  if (docked_) config_layout->addWidget(key_link);
 
   // One tab per operation, so each is easy to find. Create is built; the others are planned
   // and wait on their design re-checks (docs/legal-constraints.md, "Prompt-driven image
@@ -667,6 +696,7 @@ void OpenAiImagesDialog::build_ui() {
   size_combo_ = new QComboBox(create_page);
   size_combo_->setObjectName(QStringLiteral("openAiImagesSizeCombo"));
   size_combo_->addItem(tr("Match the canvas"), QString::fromLatin1(kSizeCanvas));
+  size_combo_->addItem(tr("Match canvas (economy)"), QStringLiteral("canvasEconomy"));
   size_combo_->addItem(tr("Square (1024 x 1024)"), QStringLiteral("1024x1024"));
   size_combo_->addItem(tr("Landscape (1536 x 1024)"), QStringLiteral("1536x1024"));
   size_combo_->addItem(tr("Portrait (1024 x 1536)"), QStringLiteral("1024x1536"));
@@ -774,6 +804,7 @@ void OpenAiImagesDialog::build_ui() {
     spin->setRange(0, 10000);
     spin->setSuffix(tr(" px"));
     caption->setBuddy(spin);
+    if (docked_) { row = row * 2 + column; column = 0; }
     sides->addWidget(caption, row, column * 2);
     sides->addWidget(spin, row, column * 2 + 1);
     connect(spin, &QSpinBox::valueChanged, this, &OpenAiImagesDialog::update_expand_readout);
@@ -783,14 +814,15 @@ void OpenAiImagesDialog::build_ui() {
   expand_right_ = make_side(tr("Right:"), "openAiImagesExpandRight", 0, 1);
   expand_top_ = make_side(tr("Top:"), "openAiImagesExpandTop", 1, 0);
   expand_bottom_ = make_side(tr("Bottom:"), "openAiImagesExpandBottom", 1, 1);
-  sides->setColumnStretch(4, 1);
+  sides->setColumnStretch(docked_ ? 1 : 4, 1);
   expand_layout->addLayout(sides);
   expand_readout_ = new QLabel(expand_page);
   expand_readout_->setObjectName(QStringLiteral("openAiImagesExpandReadout"));
   // Blend, on the readout's row: how much of the original next to the new area the model's
   // version replaces before it fades into the original. It applies to the current result.
   auto* readout_row = new QHBoxLayout();
-  readout_row->addWidget(expand_readout_);
+  if (docked_) expand_layout->addWidget(expand_readout_);
+  else readout_row->addWidget(expand_readout_);
   readout_row->addStretch(1);
   auto* blend_label = new QLabel(tr("Blend:"), expand_page);
   expand_blend_slider_ = new QSlider(Qt::Horizontal, expand_page);
@@ -865,11 +897,12 @@ void OpenAiImagesDialog::build_ui() {
   auto* animate_options = new QGridLayout();
   animate_options->setHorizontalSpacing(8);
   animate_options->setColumnStretch(1, 1);
-  animate_options->setColumnStretch(3, 1);
-  const auto add_option = [&animate_options, animate_page](int row, int column, const QString& text, QWidget* field,
+  if (!docked_) animate_options->setColumnStretch(3, 1);
+  const auto add_option = [this, &animate_options, animate_page](int row, int column, const QString& text, QWidget* field,
                                                            int span = 1) {
     auto* label = new QLabel(text, animate_page);
     label->setBuddy(field);
+    if (docked_) { row = row * 2 + column / 2; column = 0; span = 1; }
     animate_options->addWidget(label, row, column);
     animate_options->addWidget(field, row, column + 1, 1, span);
   };
@@ -966,6 +999,7 @@ void OpenAiImagesDialog::build_ui() {
   describe_preview_->setObjectName(QStringLiteral("openAiImagesDescribePreview"));
   describe_preview_->setAlignment(Qt::AlignCenter);
   describe_preview_->setFixedHeight(130);
+  if (docked_) describe_preview_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
   describe_layout->addWidget(describe_preview_);
   describe_text_edit_ = new QPlainTextEdit(describe_page);
   describe_text_edit_->setObjectName(QStringLiteral("openAiImagesDescribeText"));
@@ -1001,14 +1035,25 @@ void OpenAiImagesDialog::build_ui() {
       button->setCheckable(true);
       button->setChecked(index == RemoveTab);
       button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-      grid->addWidget(button, index / 4, index % 4);
+      button->setMinimumWidth(0);
+      grid->addWidget(button, index / 3, index % 3, 1, index == ConfigTab ? 3 : 1);
       operations->addButton(button, index);
     }
     connect(operations, &QButtonGroup::idClicked, mode_tabs_, &QTabWidget::setCurrentIndex);
     connect(mode_tabs_, &QTabWidget::currentChanged, operations, [operations](int i) { operations->button(i)->setChecked(true); });
     content->addLayout(grid);
   }
-  content->addWidget(mode_tabs_, 1);
+  content->addWidget(mode_tabs_, docked_ ? 0 : 1);
+  selection_preview_ = new QLabel(this);
+  selection_preview_->setObjectName("aiSelectionPreview");
+  selection_caption_ = new QLabel(tr("Current selection"), this);
+  selection_caption_->hide();
+  content->addWidget(selection_caption_);
+  selection_preview_->setAccessibleName(tr("Current selection"));
+  selection_preview_->setToolTip(tr("Current selection"));
+  selection_preview_->setAlignment(Qt::AlignCenter);
+  selection_preview_->hide();
+  content->addWidget(selection_preview_);
   content->addWidget(references_box_);
 
   // Shared by every operation.
@@ -1030,6 +1075,8 @@ void OpenAiImagesDialog::build_ui() {
   quality_combo_->addItem(tr("Low"), QStringLiteral("low"));
   quality_combo_->addItem(tr("Medium"), QStringLiteral("medium"));
   quality_combo_->addItem(tr("High"), QStringLiteral("high"));
+  quality_combo_->addItem(tr("Very high"), QStringLiteral("xhigh"));
+  quality_combo_->addItem(tr("Maximum"), QStringLiteral("max"));
   auto* quality_label = new QLabel(tr("Quality:"), model_row);
   quality_label->setBuddy(quality_combo_);
   model_row_layout->addSpacing(8);
@@ -1057,6 +1104,7 @@ void OpenAiImagesDialog::build_ui() {
     button->setToolButtonStyle(Qt::ToolButtonTextOnly);
     button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     button->setFixedHeight(24);
+    if (docked_) button->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     button->setToolTip(tr("Each generated result is billed separately"));
     count_group_->addButton(button, count);
     count_row->addWidget(button);
@@ -1077,7 +1125,7 @@ void OpenAiImagesDialog::build_ui() {
     button->setObjectName(QStringLiteral("openAiImagesResult%1").arg(index + 1));
     button->setCheckable(true);
     button->setIconSize(QSize(44, 44));
-    button->setFixedSize(52, 52);
+    button->setFixedSize(docked_ ? 40 : 52, docked_ ? 40 : 52);
     button->setToolTip(tr("Show variation %1").arg(index + 1));
     results_group_->addButton(button, index);
     results_layout->addWidget(button);
@@ -1128,18 +1176,30 @@ void OpenAiImagesDialog::build_ui() {
   masked_row_layout->addWidget(edge_label);
   masked_row_layout->addWidget(edge_row_, 3);
   shared_options->addRow(target_label_, masked_row);
+  include_surroundings_ = new QCheckBox(tr("Include surrounding pixels"), this);
+  include_surroundings_->setObjectName("aiIncludeSurroundings");
+  shared_options->addRow(include_surroundings_);
   content->addLayout(shared_options);
   if (docked_) {
-    for (auto* form : {create_options, shared_options, config_options}) form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    for (auto* form : {create_options, shared_options, config_options, describe_options}) {
+      form->setRowWrapPolicy(QFormLayout::WrapAllRows);
+      form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+    }
     for (auto* row : {create_row_layout, model_row_layout, masked_row_layout}) row->setDirection(QBoxLayout::TopToBottom);
     references_label->setWordWrap(true);
     reference_buttons->removeWidget(references_label);
     references_layout->insertWidget(0, references_label);
+    for (auto* combo : findChildren<QComboBox*>()) {
+      combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+      combo->setMinimumContentsLength(4);
+      combo->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    }
     expand_blend_slider_->setMinimumWidth(60);
   }
   const auto sync_tab = [this, shared_options, count_row, masked_row] {
     const bool masked = mode_tabs_->currentIndex() == EditTab || mode_tabs_->currentIndex() == RemoveTab;
     shared_options->setRowVisible(masked_row, masked);
+    shared_options->setRowVisible(include_surroundings_, masked);
     // Variations apply to the image tabs; Describe uses a text model, Config sends nothing.
     const bool images = mode_tabs_->currentIndex() != DescribeTab && mode_tabs_->currentIndex() != ConfigTab;
     shared_options->setRowVisible(count_row, images);
@@ -1163,7 +1223,7 @@ void OpenAiImagesDialog::build_ui() {
       }
     }
   }
-  for (auto* label : option_labels) {
+  if (!docked_) for (auto* label : option_labels) {
     label->setMinimumWidth(label_width);
   }
 
@@ -1177,7 +1237,6 @@ void OpenAiImagesDialog::build_ui() {
   status_label_ = new QLabel(this);
   status_label_->setObjectName(QStringLiteral("openAiImagesStatusLabel"));
   status_label_->setWordWrap(true);
-  status_label_->setWordWrap(docked_);
   status_label_->setTextFormat(Qt::RichText);
   status_label_->setTextInteractionFlags(Qt::TextBrowserInteraction);
   status_label_->setOpenExternalLinks(true);
@@ -1185,6 +1244,12 @@ void OpenAiImagesDialog::build_ui() {
     QLabel[error="true"] { color: @status_error_text; }
   )"));
   content->addWidget(status_label_);
+  last_task_label_ = new QLabel(this);
+  last_task_label_->setObjectName("aiLastTaskSummary");
+  last_task_label_->setTextFormat(Qt::PlainText);
+  last_task_label_->setWordWrap(true);
+  last_task_label_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+  content->addWidget(last_task_label_);
 
   // The action button fills the row and is named after the operation.
   auto* buttons = new QHBoxLayout();
@@ -1206,6 +1271,7 @@ void OpenAiImagesDialog::build_ui() {
   if (docked_) close_button->hide();
   else buttons->addWidget(close_button);
   content->addLayout(buttons);
+  if (docked_) content->addStretch();
 
   spinner_timer_ = new QTimer(this);
   spinner_timer_->setInterval(70);
@@ -1223,6 +1289,63 @@ void OpenAiImagesDialog::build_ui() {
   // belongs to (Seth, 2026-11-06). QTabWidget's preferred size counts every page, so the
   // height comes from the minimum size, where hidden pages ask for nothing.
   fit_tabs_to_current_page();
+  connect(endpoint_edit_, &QLineEdit::textChanged, this, [this](const QString& url) {
+    if (client_->provider() != openai::Provider::Compatible) return;
+    key_edit_->clear();
+    service_keys_[2].clear();
+    client_->set_api_key({});
+    app_settings().setValue("imageServices/customUrl", url.trimmed());
+  });
+  connect(service_model_, &QLineEdit::textEdited, this, [this](const QString& model) {
+    app_settings().setValue(client_->provider()==openai::Provider::Seedream ? "imageServices/arkModel" : "imageServices/customModel", model.trimmed());
+  });
+  connect(provider_combo_, &QComboBox::currentIndexChanged, this, [=,this](int index) {
+    const auto old = client_->provider();
+    if (client_->busy()) {
+      QSignalBlocker guard(provider_combo_);
+      provider_combo_->setCurrentIndex(static_cast<int>(old));
+      return;
+    }
+    service_keys_[static_cast<int>(old)] = key_edit_->text();
+    const auto provider = static_cast<openai::Provider>(index);
+    client_->set_api_key({});
+    client_->set_provider(provider);
+    const bool original = provider == openai::Provider::OpenAI;
+    const bool ark = provider == openai::Provider::Seedream;
+    auto settings = app_settings();
+    if (!original) service_model_->setText(ark ? settings.value("imageServices/arkModel", openai::kSeedreamModel).toString()
+                                               : settings.value("imageServices/customModel").toString());
+    {
+      QSignalBlocker guard(endpoint_edit_);
+      endpoint_edit_->setText(ark ? QString::fromLatin1(openai::kArkBaseUrl) : settings.value("imageServices/customUrl").toString());
+    }
+    client_->set_base_url(original ? openai_url_ : QUrl(endpoint_edit_->text()));
+    key_edit_->setText(ark && service_keys_[index].isEmpty() ? qEnvironmentVariable("ARK_API_KEY") : service_keys_[index]);
+    key_edit_->setPlaceholderText(original ? QStringLiteral("sk-...") : tr("API key for this service"));
+    service_form->setRowVisible(endpoint_edit_, !original);
+    endpoint_edit_->setReadOnly(ark);
+    service_form->setRowVisible(service_model_, !original);
+    config_options->setRowVisible(model_row, original);
+    if (auto* hint=findChild<QLabel*>("openAiImagesConfigHint")) hint->setVisible(original);
+    for (auto* field : {static_cast<QWidget*>(remember_check_), static_cast<QWidget*>(storage_info),
+                        static_cast<QWidget*>(key_link), static_cast<QWidget*>(check_button_)}) field->setVisible(original);
+    auto* alt_note = config_page->findChild<QLabel*>("imageServiceKeyNote");
+    if (!alt_note) {
+      alt_note = new QLabel(tr("This service key is kept for this session."), config_page);
+      alt_note->setObjectName("imageServiceKeyNote");
+      alt_note->setWordWrap(true);
+      config_layout->insertWidget(2, alt_note);
+    }
+    alt_note->setVisible(!original);
+    for (int tab : {AnimateTab, DescribeTab}) {
+      mode_tabs_->setTabEnabled(tab, original);
+      if (auto* button=findChild<QToolButton*>(QStringLiteral("openAiOperation%1").arg(tab))) button->setEnabled(original);
+    }
+    if (!original && (mode_tabs_->currentIndex()==AnimateTab || mode_tabs_->currentIndex()==DescribeTab)) mode_tabs_->setCurrentIndex(RemoveTab);
+    notice->setText(tr("Images and prompts go to %1. Generation is billed by that service.").arg(provider_combo_->currentText()));
+    show_status({});
+    settings.setValue("imageServices/provider", index);
+  });
   if (!docked_) resize(760, std::max(minimumSizeHint().height(), kDialogFloorHeight));
 }
 
@@ -1274,6 +1397,7 @@ void OpenAiImagesDialog::load_settings() {
     key_edit_->setText(environment_key);
     show_status(tr("Using the key from the OPENAI_API_KEY environment variable."));
   }
+  provider_combo_->setCurrentIndex(std::clamp(settings.value("imageServices/provider", 0).toInt(), 0, 2));
 }
 
 void OpenAiImagesDialog::save_settings() const {
@@ -1289,14 +1413,26 @@ void OpenAiImagesDialog::save_settings() const {
 }
 
 QString OpenAiImagesDialog::take_api_key() {
+  const bool alternate = client_->provider() != openai::Provider::OpenAI;
+  if (alternate) {
+    const auto url = QUrl(endpoint_edit_->text().trimmed(), QUrl::StrictMode);
+    const bool local = url.scheme()=="http" && (url.host()=="localhost" || url.host()=="127.0.0.1" || url.host()=="::1");
+    if (!url.isValid() || url.host().isEmpty() || (!local && url.scheme()!="https") ||
+        !url.userInfo().isEmpty() || url.hasQuery() || url.hasFragment() || service_model_->text().trimmed().isEmpty()) {
+      mode_tabs_->setCurrentIndex(ConfigTab);
+      show_status(tr("Enter a valid HTTPS base URL and model ID."), true);
+      return {};
+    }
+    client_->set_base_url(url);
+  }
   const auto key = key_edit_->text().trimmed();
   if (key.isEmpty()) {
     mode_tabs_->setCurrentIndex(ConfigTab);  // the key lives on the Config tab
-    show_status(tr("Enter your OpenAI API key first."), true);
+    show_status(alternate ? tr("API key for this service") : tr("Enter your OpenAI API key first."), true);
     key_edit_->setFocus();
     return {};
   }
-  if (remember_check_->isChecked() && key_store_->available() && key != stored_key_) {
+  if (!alternate && remember_check_->isChecked() && key_store_->available() && key != stored_key_) {
     if (key_store_->save(key)) {
       stored_key_ = key;
     } else {
@@ -1332,15 +1468,19 @@ void OpenAiImagesDialog::check_key() {
 
 openai::GenerateRequest OpenAiImagesDialog::build_request(bool* fit_to_canvas) const {
   openai::GenerateRequest request;
-  request.model = model_combo_->currentData().toString();
+  request.model = client_->provider() == openai::Provider::OpenAI ? model_combo_->currentData().toString() : service_model_->text().trimmed();
+  request.compatible_fields = client_->provider() == openai::Provider::Compatible;
   request.prompt = prompt_edit_->toPlainText().trimmed();
   request.quality = quality_combo_->currentData().toString();
   request.background = background_combo_->currentData().toString();
   request.count = image_count();
   const auto size_token = size_combo_->currentData().toString();
-  *fit_to_canvas = size_token == QLatin1String(kSizeCanvas);
+  const bool economy = size_token == QLatin1String("canvasEconomy");
+  *fit_to_canvas = economy || size_token == QLatin1String(kSizeCanvas);
   if (*fit_to_canvas) {
-    request.size = openai::fit_request_size(window_ != nullptr ? window_->openai_canvas_size() : QSize());
+    const auto canvas = window_ != nullptr ? window_->openai_canvas_size() : QSize();
+    request.size = economy ? openai::fit_request_size(canvas, openai::kMatchCanvasMinPixels, openai::kEconomyMaxPixels)
+                           : openai::fit_request_size(canvas);
   } else if (size_token != QLatin1String(kSizeAuto)) {
     const auto parts = size_token.split(QLatin1Char('x'));
     if (parts.size() == 2) {
@@ -1436,10 +1576,11 @@ void OpenAiImagesDialog::generate_expand() {
     return;
   }
   save_settings();
-  const auto frame = openai::expand_frame(visible, margins);
-  const auto sent = openai::masked_edit_images(frame.context, frame.coverage);
+  const auto frame = openai::expand_frame(visible, margins, high_detail());
+  const auto sent = openai::masked_edit_images(frame.context, frame.coverage, 0, high_detail());
   openai::GenerateRequest request;
-  request.model = model_combo_->currentData().toString();
+  request.model = client_->provider() == openai::Provider::OpenAI ? model_combo_->currentData().toString() : service_model_->text().trimmed();
+  request.compatible_fields = client_->provider() == openai::Provider::Compatible;
   request.quality = quality_combo_->currentData().toString();
   request.count = image_count();
   request.background = QStringLiteral("opaque");
@@ -1450,13 +1591,16 @@ void OpenAiImagesDialog::generate_expand() {
   const auto typed = expand_prompt_edit_->toPlainText().trimmed();
   request.prompt = typed.isEmpty() ? QString::fromLatin1(openai::kExpandPromptWhenEmpty)
                                    : typed + QStringLiteral("\n\n") + QString::fromLatin1(openai::kExpandKeepInstructions);
-  const auto name = tr("OpenAI Expand");
+  const auto name = client_->provider() == openai::Provider::OpenAI ? tr("OpenAI Expand") : service_model_->text() + " · " + tr("Expand");
   set_busy(true, tr("Expanding..."), tr("Expanding..."));
+  remember_request(request);
   client_->generate(
       request,
       [this, session_id, canvas, margins, sent, name, visible](openai::GenerateResult result) {
+        if (!result.images.empty()) task_returned_ = result.images.front().size();
         set_busy(false);
         if (window_ == nullptr || result.images.empty()) {
+          show_status(tr("The images arrived, but could not be added to a document."), true);
           return;
         }
         ResultSet set;
@@ -1489,7 +1633,7 @@ void OpenAiImagesDialog::generate_expand() {
         }
         update_action_button();  // a fresh thumbnail of the grown canvas
         present_results(std::move(set));
-        report_added(added, result.total_tokens);
+        report_added(added, result.total_tokens, result.partial_error, static_cast<int>(result.images.size()));
       },
       [this](const QString& message) {
         set_busy(false);
@@ -1520,7 +1664,8 @@ void OpenAiImagesDialog::refresh_describe_preview() {
   }
   describe_preview_->setText(QString());
   // Before the tab is laid out the label has no width yet: fit the dialog's content width.
-  const int width = describe_preview_->width() > 50 ? describe_preview_->width() : 560;
+  const int width = docked_ ? std::clamp(describe_preview_->width(), 64, 192)
+                            : describe_preview_->width() > 50 ? describe_preview_->width() : 560;
   describe_preview_->setPixmap(QPixmap::fromImage(
       image.scaled(QSize(width, describe_preview_->height()), Qt::KeepAspectRatio, Qt::SmoothTransformation)));
 }
@@ -1543,6 +1688,7 @@ void OpenAiImagesDialog::generate_description() {
       [this](openai::DescribeResult result) {
         set_busy(false);
         describe_text_edit_->setPlainText(result.text);
+        finish_task(TaskOutcome::Completed, 1);
         auto message = tr("Described the image.");
         if (result.total_tokens > 0) {
           message += QLatin1Char(' ') +
@@ -1586,7 +1732,8 @@ void OpenAiImagesDialog::generate_animation() {
     return;
   }
   save_settings();
-  request.model = model_combo_->currentData().toString();
+  request.model = client_->provider() == openai::Provider::OpenAI ? model_combo_->currentData().toString() : service_model_->text().trimmed();
+  request.compatible_fields = client_->provider() == openai::Provider::Compatible;
   request.quality = quality_combo_->currentData().toString();
   request.count = image_count();
   request.background = animate_background_combo_->currentData().toString();
@@ -1608,11 +1755,14 @@ void OpenAiImagesDialog::generate_animation() {
     request.frame_duration_ms = delay_ms;
   }
   set_busy(true, tr("Building the animation..."), tr("Building animation..."));
+  remember_request(request);
   client_->generate(
       request,
       [this, sheet, layout, delay_ms, edge](openai::GenerateResult result) {
+        if (!result.images.empty()) task_returned_ = result.images.front().size();
         set_busy(false);
         if (window_ == nullptr) {
+          finish_task(TaskOutcome::Failed);
           return;
         }
         int added = 0;
@@ -1629,6 +1779,7 @@ void OpenAiImagesDialog::generate_animation() {
           show_status(tr("OpenAI's reply held no animation."), true);
           return;
         }
+        finish_task(added == task_requested_ ? TaskOutcome::Completed : TaskOutcome::Partial, added);
         auto message = tr("Opened %n animation(s).", nullptr, added);
         if (sheet && layout.frames() != animate_frames_spin_->value()) {
           message += QLatin1Char(' ') + tr("Full color drew %1 frames, to fill a %2 x %3 sheet.")
@@ -1654,8 +1805,9 @@ void OpenAiImagesDialog::generate_masked(bool remove) {
   QRect region;
   QImage context;
   QImage coverage;
+  const bool selection_only = !include_surroundings_->isChecked();
   if (window_ == nullptr ||
-      !window_->openai_masked_source(&session_id, &region, &context, &coverage, &error, /*whole_when_none=*/!remove)) {
+      !window_->openai_masked_source(&session_id, &region, &context, &coverage, &error, /*whole_when_none=*/!remove, !selection_only)) {
     show_status(error.isEmpty() ? tr("Open a document first.") : error, true);
     return;
   }
@@ -1695,11 +1847,12 @@ void OpenAiImagesDialog::generate_masked(bool remove) {
   save_settings();
   // Edit marks the selection with a red outline (markup) and says what to change; Remove sends
   // a mask, since the whole area is to be redrawn (docs/openai-images.md#edit-and-remove).
-  const auto sent = remove  ? openai::masked_edit_images(context, request_cover)
-                    : whole ? openai::masked_edit_images(context, coverage)
-                            : openai::masked_edit_images(context, coverage, openai::markup_edge_pad(context.size()));
+  const bool needs_outline = !whole && (selection_only || !remove || client_->provider() == openai::Provider::Seedream);
+  const int padding = needs_outline ? openai::markup_edge_pad(context.size()) : 0;
+  const auto sent = openai::masked_edit_images(context, remove && !selection_only ? request_cover : coverage, padding, high_detail(), selection_only && !whole);
   openai::GenerateRequest request;
-  request.model = model_combo_->currentData().toString();
+  request.model = client_->provider() == openai::Provider::OpenAI ? model_combo_->currentData().toString() : service_model_->text().trimmed();
+  request.compatible_fields = client_->provider() == openai::Provider::Compatible;
   request.quality = quality_combo_->currentData().toString();
   request.count = image_count();
   // Opaque: a selection-masked request never asks for a transparent background
@@ -1723,6 +1876,17 @@ void OpenAiImagesDialog::generate_masked(bool remove) {
                    : typed.isEmpty()
                        ? QString::fromLatin1(openai::kEditPromptWhenEmpty)
                        : typed + QStringLiteral("\n\n") + QString::fromLatin1(openai::kEditOutlineInstructions);
+  if (client_->provider() != openai::Provider::OpenAI && !whole &&
+      (!remove || client_->provider() == openai::Provider::Seedream)) {
+    // These APIs do not accept OpenAI's separate markup part. Send a marked
+    // reference and keep the output clipped by the original selection in Patchy.
+    QPainter painter(&request.edit_image);
+    painter.drawImage(0, 0, openai::markup_overlay(coverage, sent));
+    painter.end();
+    request.edit_markup = {};
+    request.edit_mask = {};
+    if (remove) request.prompt = QStringLiteral("Remove the object inside the red outline. Reconstruct the surrounding background naturally, remove the outline and preserve everything outside it.");
+  }
   if (!request.references.empty()) {
     request.prompt += QStringLiteral("\n\n") + QString::fromLatin1(openai::kEditReferencesNote);
   }
@@ -1730,14 +1894,20 @@ void OpenAiImagesDialog::generate_masked(bool remove) {
   if (words.size() > 48) {
     words = words.left(48).trimmed() + QStringLiteral("...");
   }
-  const auto name = remove ? tr("OpenAI Remove") : (words.isEmpty() ? tr("OpenAI Edit") : tr("OpenAI Edit: %1").arg(words));
+  const auto name = client_->provider() == openai::Provider::OpenAI
+      ? (remove ? tr("OpenAI Remove") : (words.isEmpty() ? tr("OpenAI Edit") : tr("OpenAI Edit: %1").arg(words)))
+      : service_model_->text() + QStringLiteral(" · ") + (remove ? tr("Remove") : tr("Edit")) +
+        (remove || words.isEmpty() ? QString() : QStringLiteral(": ") + words);
   set_busy(true, remove ? tr("Removing...") : tr("Editing..."), remove ? tr("Removing...") : tr("Editing..."));
+  remember_request(request);
   client_->generate(
       request,
       [this, session_id, context, coverage, ring, band, keep, layer_region, sent, name, into_active, whole,
-       active_session, active_layer, active_revision, original](openai::GenerateResult result) {
+       active_session, active_layer, active_revision, original, selection_only](openai::GenerateResult result) {
+        if (!result.images.empty()) task_returned_ = result.images.front().size();
         set_busy(false);
         if (window_ == nullptr || result.images.empty()) {
+          show_status(tr("The images arrived, but could not be added to a document."), true);
           return;
         }
         ResultSet set;
@@ -1747,14 +1917,17 @@ void OpenAiImagesDialog::generate_masked(bool remove) {
         const auto selection = coverage.copy(keep);
         set.selection = selection;
         set.band = band;
+        set.selection_only = selection_only;
         set.edge_adjustable = !whole;  // the whole picture has no edge to blend
         if (into_active) {
           // Composed at the Edge blend amount current when it is written (also by the slider).
-          set.prepare = [this, original, selection, band, whole](const QImage& image) {
+          set.prepare = [this, original, selection, band, whole, selection_only](const QImage& image) {
             if (whole) {
               return openai::blend_with_weight(original, image, selection);
             }
             const double amount = edge_amount();
+            if (selection_only)
+              return openai::blend_with_weight(original, image, openai::inward_edge_coverage(selection, band, amount));
             const auto weight = openai::feather_coverage(openai::edge_coverage(selection, band, amount),
                                                          openai::edge_feather(band, amount));
             return openai::blend_with_weight(original, image, weight);
@@ -1772,7 +1945,7 @@ void OpenAiImagesDialog::generate_masked(bool remove) {
           set.into_active_layer = true;
           set.region = layer_region;
           present_results(std::move(set));
-          report_added(0, result.total_tokens);
+          report_added(0, result.total_tokens, result.partial_error, static_cast<int>(result.images.size()));
           return;
         }
         // A layer over the region whose mask is the selection grown and feathered as Edge blend
@@ -1784,8 +1957,9 @@ void OpenAiImagesDialog::generate_masked(bool remove) {
         const double amount = edge_amount();
         const auto added = window_->add_openai_masked_layers(
             session_id, {set.images.front()}, layer_region,
-            whole ? QImage() : openai::edge_coverage(selection, band, amount), name,
-            whole ? 0.0 : openai::edge_feather(band, amount), &layer_id);
+            whole ? QImage() : selection_only ? openai::inward_edge_coverage(selection, band, amount)
+                                              : openai::edge_coverage(selection, band, amount), name,
+            whole || selection_only ? 0.0 : openai::edge_feather(band, amount), &layer_id);
         if (added <= 0) {
           show_status(tr("The images arrived, but the document they were made for is closed."), true);
           return;
@@ -1793,7 +1967,7 @@ void OpenAiImagesDialog::generate_masked(bool remove) {
         set.session_id = session_id;
         set.layer_id = layer_id;
         present_results(std::move(set));
-        report_added(added, result.total_tokens);
+        report_added(added, result.total_tokens, result.partial_error, static_cast<int>(result.images.size()));
       },
       [this](const QString& message) {
         set_busy(false);
@@ -1805,6 +1979,13 @@ void OpenAiImagesDialog::generate() {
   if (client_->busy()) {
     return;
   }
+  task_returned_ = {};
+  task_model_.clear();
+  task_quality_.clear();
+  task_dimensions_.clear();
+  task_operation_ = mode_tabs_->currentIndex();
+  task_requested_ = task_operation_ == DescribeTab ? 1 : image_count();
+  task_timer_.start();
   // Release the previous request's live blend state. Embedded results belong to the document.
   clear_results();
   // Feedback at the click, painted now: capturing the document and preparing the images take a
@@ -1817,6 +1998,7 @@ void OpenAiImagesDialog::generate() {
   status_label_->repaint();
   start_request();
   if (!client_->busy()) {
+    task_timer_.invalidate();
     set_busy(false);  // stopped before sending (no selection, no key): the button as it was
   }
 }
@@ -1868,16 +2050,20 @@ void OpenAiImagesDialog::start_request() {
   const auto request = build_request(&fit_to_canvas);
   target_session_id_ = window_ != nullptr ? window_->openai_target_session_id() : -1;
   set_busy(true, tr("Generating %n image(s)...", nullptr, request.count), tr("Creating..."));
+  remember_request(request);
   client_->generate(
       request,
       [this, prompt = request.prompt, fit_to_canvas](openai::GenerateResult result) {
+        if (!result.images.empty()) task_returned_ = result.images.front().size();
         set_busy(false);
         if (window_ == nullptr || result.images.empty()) {
+          show_status(tr("The images arrived, but could not be added to a document."), true);
           return;
         }
         LayerId layer_id = 0;
         const auto added =
-            window_->add_openai_generated_layers(target_session_id_, {result.images.front()}, prompt, fit_to_canvas, &layer_id);
+            window_->add_openai_generated_layers(target_session_id_, {result.images.front()}, prompt, fit_to_canvas, &layer_id,
+                                                  client_->provider() == openai::Provider::OpenAI ? QString() : service_model_->text().trimmed());
         if (added <= 0) {
           show_status(tr("The images arrived, but could not be added to a document."), true);
           return;
@@ -1893,7 +2079,7 @@ void OpenAiImagesDialog::start_request() {
           return openai::placed_image(image, canvas, fit_to_canvas, &origin);
         };
         present_results(std::move(set));
-        report_added(added, result.total_tokens);
+        report_added(added, result.total_tokens, result.partial_error, static_cast<int>(result.images.size()));
       },
       [this](const QString& error) {
         set_busy(false);
@@ -1905,16 +2091,21 @@ void OpenAiImagesDialog::cancel_request() {
   if (!client_->busy()) {
     return;
   }
+  finish_task(TaskOutcome::Stopped);
   client_->cancel();
   set_busy(false);
   show_status(tr("Stopped. OpenAI may still bill a request it had already started."));
 }
 
 void OpenAiImagesDialog::set_busy(bool busy, const QString& message, const QString& button_text) {
+  provider_combo_->setEnabled(!busy);
+  endpoint_edit_->setEnabled(!busy);
+  service_model_->setEnabled(!busy);
   generate_button_->setProperty("busy", busy);
   check_button_->setEnabled(!busy);
   stop_button_->setEnabled(busy);
   if (busy) {
+    task_sent_ = task_timer_.isValid();
     busy_message_ = message;
     elapsed_.start();
     show_status(message);
@@ -1931,6 +2122,76 @@ void OpenAiImagesDialog::set_busy(bool busy, const QString& message, const QStri
     generate_button_->setIcon(QIcon());
     update_action_button();
   }
+}
+
+void OpenAiImagesDialog::remember_request(const openai::GenerateRequest& request) {
+  task_model_ = request.model;
+  if (client_->provider() == openai::Provider::OpenAI) {
+    task_quality_ = request.quality;
+    task_dimensions_ = openai::size_parameter(request.size);
+  }
+}
+
+void OpenAiImagesDialog::finish_task(TaskOutcome outcome, int completed) {
+  if (!task_sent_ || !task_timer_.isValid()) return;
+  const auto milliseconds = task_timer_.elapsed();
+  task_sent_ = false;
+  task_timer_.invalidate();
+  const QVariantMap record{{"operation", task_operation_}, {"outcome", static_cast<int>(outcome)},
+                           {"requested", task_requested_}, {"completed", completed}, {"ms", milliseconds},
+                           {"model", task_model_}, {"quality", task_quality_}, {"size", task_dimensions_},
+                           {"returned", task_returned_}};
+  app_settings().setValue("imageServices/lastTask", record);
+  refresh_last_task();
+}
+
+void OpenAiImagesDialog::refresh_last_task() {
+  const auto record = app_settings().value("imageServices/lastTask").toMap();
+  const int operation = record.value("operation", -1).toInt();
+  if (operation < RemoveTab || operation > DescribeTab) {
+    last_task_label_->hide();
+    return;
+  }
+  QString state;
+  switch (static_cast<TaskOutcome>(record.value("outcome").toInt())) {
+    case TaskOutcome::Completed: state = tr("Completed"); break;
+    case TaskOutcome::Partial: state = tr("Partially completed"); break;
+    case TaskOutcome::Failed: state = tr("Failed"); break;
+    case TaskOutcome::Stopped: state = tr("Stopped"); break;
+  }
+  const double seconds = record.value("ms").toLongLong() / 1000.0;
+  auto summary = tr("Last task: %1 · %2 · %3/%4 · %5 s")
+      .arg(mode_tabs_->tabText(operation), state, record.value("completed").toString(),
+           record.value("requested").toString(), QLocale().toString(seconds, 'f', 1));
+  const QString model = record.value("model").toString();
+  if (!model.isEmpty()) {
+    summary += QStringLiteral("\n") + model;
+    const auto quality = record.value("quality").toString();
+    if (!quality.isEmpty()) summary += QStringLiteral(" · ") + quality;
+    const auto requested = record.value("size").toString();
+    if (!requested.isEmpty()) summary += QStringLiteral("\n") + tr("Requested %1").arg(requested);
+    const auto returned = record.value("returned").toSize();
+    if (!returned.isEmpty()) summary += QStringLiteral(" · ") + tr("Returned %1").arg(openai::size_parameter(returned));
+  }
+  last_task_label_->setText(summary);
+  last_task_label_->show();
+}
+
+bool OpenAiImagesDialog::high_detail() const {
+  if (client_->provider() != openai::Provider::OpenAI) return false;
+  const auto quality = quality_combo_->currentData().toString();
+  return quality == "high" || quality == "xhigh" || quality == "max";
+}
+
+bool OpenAiImagesDialog::wants_selection_preview() const {
+  const auto tab = mode_tabs_->currentIndex();
+  return isVisible() && (tab == EditTab || tab == RemoveTab);
+}
+
+void OpenAiImagesDialog::set_selection_preview(const QImage& image) {
+  selection_preview_->setPixmap(QPixmap::fromImage(image));
+  selection_preview_->setVisible(!image.isNull());
+  selection_caption_->setVisible(!image.isNull());
 }
 
 void OpenAiImagesDialog::advance_spinner() {
@@ -1969,6 +2230,7 @@ void OpenAiImagesDialog::show_error(const QString& message, const openai::ErrorH
 }
 
 void OpenAiImagesDialog::show_status(const QString& message, bool error) {
+  if (error && task_sent_ && !generate_button_->property("busy").toBool()) finish_task(TaskOutcome::Failed);
   set_themed_label_text(*status_label_, message.toHtmlEscaped());
   if (status_label_->property("error").toBool() != error) {
     status_label_->setProperty("error", error);
@@ -2000,8 +2262,9 @@ void OpenAiImagesDialog::apply_edge_blend() {
                                              false, &revision)
           : window_->openai_set_layer_mask(results_->session_id, results_->layer_id, results_->revision,
                                            results_->region,
-                                           openai::edge_coverage(results_->selection, results_->band, amount),
-                                           openai::edge_feather(results_->band, amount), &revision);
+                                           results_->selection_only ? openai::inward_edge_coverage(results_->selection, results_->band, amount)
+                                                                    : openai::edge_coverage(results_->selection, results_->band, amount),
+                                           results_->selection_only ? 0.0 : openai::edge_feather(results_->band, amount), &revision);
   if (!written) {
     clear_results();
     show_status(tr("The result layer changed since, so its other variations were cleared."), true);
@@ -2041,7 +2304,8 @@ int OpenAiImagesDialog::result_count() const { return results_.has_value() ? sta
 
 int OpenAiImagesDialog::shown_variation() const { return results_.has_value() ? results_->shown : -1; }
 
-void OpenAiImagesDialog::report_added(int added, std::int64_t tokens) {
+void OpenAiImagesDialog::report_added(int added, std::int64_t tokens, const QString& partialError, int count) {
+  finish_task(partialError.isEmpty() && count == task_requested_ ? TaskOutcome::Completed : TaskOutcome::Partial, count);
   auto message = added > 0 ? tr("Added %n layer(s).", nullptr, added) : tr("Wrote the result into the active layer.");
   if (result_count() > 1) {
     message += QLatin1Char(' ') + tr("Click a result to see another variation.");
@@ -2049,7 +2313,8 @@ void OpenAiImagesDialog::report_added(int added, std::int64_t tokens) {
   if (tokens > 0) {
     message += QLatin1Char(' ') + tr("%1 tokens used.").arg(QLocale().toString(static_cast<qlonglong>(tokens)));
   }
-  show_status(message);
+  if (!partialError.isEmpty()) message += QStringLiteral("\n") + partialError;
+  show_status(message, !partialError.isEmpty());
 }
 
 bool OpenAiImagesDialog::embed_results(const ResultSet& results) {
@@ -2419,6 +2684,7 @@ void OpenAiImagesDialog::done(int result) {
     return;
   }
   // A standalone dialog cancels an outstanding request on close.
+  finish_task(TaskOutcome::Stopped);
   client_->cancel();
   clear_results();
   set_busy(false);

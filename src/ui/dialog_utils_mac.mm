@@ -20,6 +20,8 @@
 
 #import <AppKit/AppKit.h>
 #include "ui/localization.hpp"
+#include "ui/theme_manager.hpp"
+#include "ui/theme_palette.hpp"
 
 @interface PatchyLocaleButton : NSButton
 - (void)refreshLanguage;
@@ -124,6 +126,17 @@ void install_title_language_button(QWidget* owner) {
   owner->winId();
   NSWindow* window = ns_window_for_widget(owner);
   if (!window) return;
+  const auto style_title = [owner] {
+    auto* native = ns_window_for_widget(owner);
+    if (!native) return;
+    const auto color = theme().panel_bg;
+    native.titlebarAppearsTransparent = YES;
+    native.backgroundColor = [NSColor colorWithSRGBRed:color.redF() green:color.greenF() blue:color.blueF() alpha:1];
+    native.appearance = [NSAppearance appearanceNamed:active_color_scheme() == ColorScheme::Dark
+                                                          ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+  };
+  style_title();
+  QObject::connect(&ThemeManager::instance(), &ThemeManager::color_scheme_changed, owner, style_title);
   auto* accessory = [[NSTitlebarAccessoryViewController alloc] init];
   auto* button = [[PatchyLocaleButton alloc] initWithFrame:NSMakeRect(0,0,88,24)];
   button.target = button;

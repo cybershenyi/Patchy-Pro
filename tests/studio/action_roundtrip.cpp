@@ -20,6 +20,8 @@
 #include <QInputDialog>
 #include <QKeySequenceEdit>
 #include <QLineEdit>
+#include <QLabel>
+#include <QToolBar>
 #include <QMenuBar>
 #include <QMouseEvent>
 #include <QPushButton>
@@ -71,7 +73,22 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
+      const auto studioTitle = QStringLiteral("再也不用傻鸟Photoshop啦");
+      require(w.windowTitle() == studioTitle, "welcome window title");
+      makeDoc(w, 100, "Title check");
       makeDoc(w, 160, "First");
+      auto* tabs = w.document_tabs_;
+      const int first = tabs->currentIndex();
+      const int other = first - 1;
+      require(other >= 0 && tabs->tabText(first) == "First" && tabs->tabText(other) == "Title check",
+              "document names stay on the tabs");
+      w.mark_session_modified(w.session());
+      require(tabs->tabText(first) == "First*" && w.windowTitle() == studioTitle, "editing keeps the window title");
+      tabs->setCurrentIndex(other);
+      require(w.session().title == "Title check" && w.windowTitle() == studioTitle, "switching keeps the window title");
+      tabs->setCurrentIndex(first);
+      w.set_session_saved(w.session());
+      require(tabs->tabText(first) == "First" && w.windowTitle() == studioTitle, "saving keeps the window title");
       auto *dock = w.findChild<QDockWidget *>("customActionsDock");
       require(dock, "action dock");
       QApplication::processEvents();
@@ -274,9 +291,19 @@ public:
       QApplication::sendEvent(canvas,&e);
       QApplication::processEvents();
     };
+    const auto sampledPixel = [&] {
+      const auto pos = canvas->widget_position_for_document_point({42,30});
+      return canvas->grab(QRect(pos, QSize(1,1))).toImage().pixelColor(0,0);
+    };
+    const auto cleanPixel = sampledPixel();
+    const auto cleanComposite = canvas->current_composite().pixelColor(42,30);
     mouse(QEvent::MouseButtonPress,{20,30},Qt::LeftButton,Qt::LeftButton);
     mouse(QEvent::MouseMove,{70,30},Qt::NoButton,Qt::LeftButton);
     mouse(QEvent::MouseButtonRelease,{70,30},Qt::LeftButton,Qt::NoButton);
+    const auto paintedPixel = sampledPixel();
+    require(paintedPixel != cleanPixel && paintedPixel.blue() >= paintedPixel.green() &&
+            canvas->current_composite().pixelColor(42,30) == cleanComposite,
+            "lavender canvas overlay leaves composite untouched");
     auto region=canvas->selected_document_region();
     require(region.contains({42,30}) && !region.contains({42,45}), "painted footprint");
     auto* bar = canvas->findChild<QWidget*>("openAiSelectionBar");
@@ -294,7 +321,48 @@ public:
     require(tabs->currentIndex()==OpenAiImagesDialog::RemoveTab && tabs->currentIndex()==0 &&
             tabs->widget(2)->objectName()=="openAiImagesCreatePage", "remove opens first operation");
     auto* scroll = toolsDock->findChild<QScrollArea*>();
-    require(scroll && scroll->horizontalScrollBar()->maximum()==0, "remove controls fit dock width");
+    require(scroll, "AI tools scroll area");
+    auto settle = [](int ms) { QEventLoop loop; QTimer::singleShot(ms, &loop, &QEventLoop::quit); loop.exec(); };
+    auto* thumb = toolsDock->findChild<QLabel*>("aiSelectionPreview");
+    settle(360);
+    require(thumb && !thumb->isHidden() && !thumb->pixmap().isNull(), "bitmap selection thumbnail");
+    scroll->setFixedWidth(254);
+    for (int i = 0; i < tabs->count(); ++i) {
+      tabs->setCurrentIndex(i);
+      settle(30);
+      if (scroll->horizontalScrollBar()->maximum() != 0) {
+        std::cerr << "tab " << i << " viewport " << scroll->viewport()->width()
+                  << " content " << scroll->widget()->width() << std::endl;
+        for (auto* child : scroll->widget()->findChildren<QWidget*>())
+          if (child->isVisible() && child->minimumSizeHint().width() >= 210)
+            std::cerr << child->metaObject()->className() << " " << child->objectName().toStdString()
+                      << " " << child->minimumSizeHint().width() << std::endl;
+      }
+      require(scroll->horizontalScrollBar()->maximum()==0, "narrow AI operation fits");
+    }
+    settle(200);
+    require(thumb->isHidden(), "config hides selection thumbnail");
+    scroll->setMinimumWidth(0);
+    scroll->setMaximumWidth(QWIDGETSIZE_MAX);
+    auto* grip = bar->findChild<QToolButton*>("selectionBarHandle");
+    auto* pin = bar->findChild<QToolButton*>("selectionBarPin");
+    require(grip && pin && pin->isCheckable(), "drag and pin controls");
+    const QPoint start = grip->mapToGlobal(grip->rect().center());
+    const auto barStart = bar->pos();
+    for (auto type : {QEvent::MouseButtonPress, QEvent::MouseMove, QEvent::MouseButtonRelease}) {
+      const QPoint pos = type == QEvent::MouseButtonPress ? start : start + QPoint(14,30);
+      QMouseEvent event(type, grip->mapFromGlobal(pos), pos,
+                        type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                        type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
+      QApplication::sendEvent(grip, &event);
+    }
+    require(barStart != bar->pos(), "handle moves selection bar");
+    pin->click();
+    require(app_settings().value("studio/selectionBarPinned").toBool() &&
+            app_settings().value("studio/selectionBarPosition").toPoint()==bar->pos(), "pin keeps canvas location");
+    pin->click();
+    require(!app_settings().value("studio/selectionBarPinned").toBool(), "release pin");
+    require(w.findChild<QToolBar*>("Options") && w.findChild<QToolBar*>("Options")->isVisible(), "tool options visible");
     toolsDock->hide();
     w.open_openai_images_dialog();
     require(toolsDock->isVisible() && tabs->currentIndex()==0, "reopen tool dock");

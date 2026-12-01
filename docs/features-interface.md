@@ -61,4 +61,5 @@ and press Play on another document. Playback uses the active layer or selection.
 Saved files use the current document name and a numbered suffix if needed.
 Recorded actions can receive shortcuts in Preferences. Actions live in the Studio
 settings folder. Character is a dock with font and size controls. On macOS the
-title-bar language button switches between Simplified Chinese and English.
+title-bar language button switches between Simplified Chinese and English. The Studio main window
+displays “再也不用傻鸟Photoshop啦”. Each document tab shows its file name and an asterisk for unsaved edits.

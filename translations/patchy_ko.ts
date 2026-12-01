@@ -36330,10 +36330,6 @@ Locked: %1</source>
         <translation>활성 레이어의 픽셀이 잠겨 있습니다. 대상으로 &apos;새 레이어&apos;를 선택하세요.</translation>
     </message>
     <message>
-        <source>OpenAI Image Tools via API Key (built-in)...</source>
-        <translation>API 키로 OpenAI 이미지 도구 (내장)...</translation>
-    </message>
-    <message>
         <source>OpenAI Image Tools</source>
         <translation>OpenAI 이미지 도구</translation>
     </message>
@@ -37482,6 +37478,18 @@ Locked: %1</source>
         <source>Alternative results</source>
         <translation>대체 결과</translation>
     </message>
+    <message>
+        <source>Drag to move</source>
+        <translation>드래그하여 이동</translation>
+    </message>
+    <message>
+        <source>Pin position</source>
+        <translation>위치 고정</translation>
+    </message>
+    <message>
+        <source>AI Image Tools</source>
+        <translation>AI 이미지 도구</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -38362,6 +38370,94 @@ Locked: %1</source>
     <message>
         <source>Each generated result is billed separately</source>
         <translation>생성 결과마다 별도로 요금이 부과됩니다</translation>
+    </message>
+    <message>
+        <source>Seedream accepts up to 10 input images.</source>
+        <translation>Seedream은 입력 이미지를 최대 10장까지 지원합니다.</translation>
+    </message>
+    <message>
+        <source>Image service</source>
+        <translation>이미지 서비스</translation>
+    </message>
+    <message>
+        <source>Volcengine · Seedream</source>
+        <translation>Volcengine · Seedream</translation>
+    </message>
+    <message>
+        <source>Custom · OpenAI Images API</source>
+        <translation>사용자 지정 · OpenAI 이미지 API</translation>
+    </message>
+    <message>
+        <source>Base URL</source>
+        <translation>기본 URL</translation>
+    </message>
+    <message>
+        <source>API key for this service</source>
+        <translation>서비스 API 키</translation>
+    </message>
+    <message>
+        <source>This service key is kept for this session.</source>
+        <translation>이 키는 현재 세션에서만 보관됩니다.</translation>
+    </message>
+    <message>
+        <source>Images and prompts go to %1. Generation is billed by that service.</source>
+        <translation>이미지와 프롬프트를 %1에 보냅니다. 생성 비용은 해당 서비스에서 청구합니다.</translation>
+    </message>
+    <message>
+        <source>Enter a valid HTTPS base URL and model ID.</source>
+        <translation>올바른 HTTPS 기본 URL과 모델 ID를 입력하세요.</translation>
+    </message>
+    <message>
+        <source>Match canvas (economy)</source>
+        <translation>캔버스에 맞춤(절약)</translation>
+    </message>
+    <message>
+        <source>Current selection</source>
+        <translation>현재 선택 영역</translation>
+    </message>
+    <message>
+        <source>Very high</source>
+        <translation>매우 높음</translation>
+    </message>
+    <message>
+        <source>Maximum</source>
+        <translation>최고</translation>
+    </message>
+    <message>
+        <source>Completed</source>
+        <translation>완료</translation>
+    </message>
+    <message>
+        <source>Partially completed</source>
+        <translation>일부 완료</translation>
+    </message>
+    <message>
+        <source>Failed</source>
+        <translation>실패</translation>
+    </message>
+    <message>
+        <source>Stopped</source>
+        <translation>중지됨</translation>
+    </message>
+    <message>
+        <source>Last task: %1 · %2 · %3/%4 · %5 s</source>
+        <translation>지난 작업: %1 · %2 · %3/%4 · %5초</translation>
+    </message>
+    <message>
+        <source>Requested %1</source>
+        <translation>요청 %1</translation>
+    </message>
+    <message>
+        <source>Returned %1</source>
+        <translation>반환 %1</translation>
+    </message>
+    <message>
+        <source>Include surrounding pixels</source>
+        <translation>주변 픽셀 포함</translation>
+    </message>
+    <message>
+        <source>Remember key</source>
+        <translation>키 기억</translation>
     </message>
 </context>
 <context>

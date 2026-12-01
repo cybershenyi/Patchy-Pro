@@ -1656,31 +1656,13 @@ void MainWindow::refresh_document_tab_titles() {
 
 void MainWindow::refresh_document_window_title() {
   refresh_revert_action();
-  if (!has_active_document()) {
 #ifdef Q_OS_MACOS
-    setWindowFilePath(QString());
-    setWindowModified(false);
+  // Keep Finder's document proxy and the native unsaved indicator tied to the active tab.
+  const auto* active = active_session();
+  setWindowFilePath(active ? active->path : QString());
+  setWindowModified(active && session_is_modified(*active));
 #endif
-    setWindowTitle(QStringLiteral("Patchy"));
-    return;
-  }
-
-  const auto& active_session = session();
-  auto title = active_session.title.isEmpty() ? tr("Untitled") : active_session.title;
-  const bool modified = session_is_modified(active_session);
-#ifdef Q_OS_MACOS
-  // macOS titlebar conventions: windowFilePath drives the document proxy icon and
-  // Cmd-click path menu (empty for never-saved documents), windowModified draws the
-  // dirty dot in the close button, and Qt substitutes the [*] placeholder per-platform.
-  setWindowFilePath(active_session.path);
-  setWindowTitle(title + QStringLiteral("[*]"));
-  setWindowModified(modified);
-#else
-  if (modified) {
-    title.append(QStringLiteral("*"));
-  }
-  setWindowTitle(title);
-#endif
+  setWindowTitle(QStringLiteral("再也不用傻鸟Photoshop啦"));
 }
 
 void MainWindow::set_session_saved(DocumentSession& target_session) {

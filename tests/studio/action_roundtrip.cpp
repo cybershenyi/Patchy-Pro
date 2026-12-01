@@ -34,6 +34,7 @@
 #include <iostream>
 
 namespace patchy::ui {
+void verify_native_studio_window(const QString& temp);
 static void require(bool ok, const char *why) {
   if (!ok)
     throw std::runtime_error(why);
@@ -522,13 +523,15 @@ public:
 };
 } // namespace patchy::ui
 int main(int argc, char **argv) {
-  qputenv("QT_QPA_PLATFORM", "offscreen");
+  const bool native = argc > 1 && QByteArray(argv[1]) == "--check-native-window";
+  qputenv("QT_QPA_PLATFORM", native ? "cocoa" : "offscreen");
   QApplication app(argc, argv);
   QTemporaryDir tmp;
   patchy::ui::set_app_settings_root(tmp.path());
   patchy::ui::LocalizationManager::instance().set_language(qEnvironmentVariable("PATCHY_TEST_LANGUAGE", QStringLiteral("en")), false);
   try {
-    patchy::ui::StudioActionTest::run(tmp.path());
+    if (native) patchy::ui::verify_native_studio_window(tmp.path());
+    else patchy::ui::StudioActionTest::run(tmp.path());
   } catch (const std::exception &e) {
     std::cerr << e.what() << std::endl;
     return 1;

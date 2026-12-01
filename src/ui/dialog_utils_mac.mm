@@ -23,20 +23,22 @@
 #include "ui/theme_manager.hpp"
 #include "ui/theme_palette.hpp"
 
+// The traffic lights can live in a frame view as large as the entire window.
+// Give the tint its own title-height frame and clip every fill to the chrome.
 @interface PatchyTitleBackground : NSView
 @end
 @implementation PatchyTitleBackground
 - (NSView*)hitTest:(NSPoint)point { return nil; }
 - (void)drawRect:(NSRect)dirty {
-  const auto fill = [](const QColor& c) {
-    [[NSColor colorWithSRGBRed:c.redF() green:c.greenF() blue:c.blueF() alpha:1] setFill];
-  };
-  fill(patchy::ui::theme().toolbar_bg);
-  NSRectFill(dirty);
-  fill(patchy::ui::theme().dock_separator_bg);
-  NSRect bounds = self.bounds;
-  const CGFloat line = 1.0 / self.window.backingScaleFactor;
-  NSRectFill(NSMakeRect(0, self.isFlipped ? NSMaxY(bounds)-line : 0, bounds.size.width, line));
+  const NSRect frame = [self convertRect:self.bounds toView:nil];
+  const CGFloat contentTop = NSMaxY(self.window.contentLayoutRect);
+  const CGFloat bottom = MAX(NSMinY(frame), contentTop);
+  if (NSMaxY(frame) <= bottom) return;
+  const NSRect band = NSMakeRect(NSMinX(frame), bottom, NSWidth(frame), NSMaxY(frame) - bottom);
+  const NSRect paint = NSIntersectionRect(dirty, [self convertRect:band fromView:nil]);
+  const auto& color = patchy::ui::theme().toolbar_bg;
+  [[NSColor colorWithSRGBRed:color.redF() green:color.greenF() blue:color.blueF() alpha:1] setFill];
+  NSRectFill(NSIntersectionRect(self.bounds, paint));
 }
 @end
 
@@ -156,15 +158,22 @@ void install_title_language_button(QWidget* owner) {
       const auto color = theme().toolbar_bg;
       window.backgroundColor = [NSColor colorWithSRGBRed:color.redF() green:color.greenF() blue:color.blueF() alpha:1];
       window.titlebarAppearsTransparent = YES;
-      NSView* host = [window standardWindowButton:NSWindowCloseButton].superview;
+      NSButton* close = [window standardWindowButton:NSWindowCloseButton];
+      NSView* host = close.superview;
       if (host) {
         PatchyTitleBackground* background = nil;
         for (NSView* view in host.subviews)
           if ([view isKindOfClass:[PatchyTitleBackground class]]) background = (PatchyTitleBackground*)view;
         if (!background) {
-          background = [[[PatchyTitleBackground alloc] initWithFrame:host.bounds] autorelease];
-          background.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+          background = [[[PatchyTitleBackground alloc] initWithFrame:NSZeroRect] autorelease];
+          background.translatesAutoresizingMaskIntoConstraints = NO;
           [host addSubview:background positioned:NSWindowBelow relativeTo:nil];
+          [NSLayoutConstraint activateConstraints:@[
+            [background.leadingAnchor constraintEqualToAnchor:host.leadingAnchor],
+            [background.trailingAnchor constraintEqualToAnchor:host.trailingAnchor],
+            [background.centerYAnchor constraintEqualToAnchor:close.centerYAnchor],
+            [background.heightAnchor constraintEqualToAnchor:close.heightAnchor multiplier:2]
+          ]];
         }
         [background setNeedsDisplay:YES];
       }

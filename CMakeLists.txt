@@ -2024,7 +2024,8 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
     # main_window.cpp exceeds the default COFF section limit under MSVC.
     target_compile_options(patchy_ui PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/bigobj>)
     if(APPLE)
-      add_executable(patchy_studio_action_test EXCLUDE_FROM_ALL tests/studio/action_roundtrip.cpp)
+      add_executable(patchy_studio_action_test EXCLUDE_FROM_ALL tests/studio/action_roundtrip.cpp
+                     tests/studio/native_window_mac.mm)
       target_link_libraries(patchy_studio_action_test PRIVATE patchy_ui)
       patchy_configure_target(patchy_studio_action_test)
       find_package(Qt6 REQUIRED COMPONENTS BundledFreetype FreetypePrivate)

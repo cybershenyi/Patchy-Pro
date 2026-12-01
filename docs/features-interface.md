@@ -64,4 +64,4 @@ settings folder. Character is a dock with font and size controls. On macOS the
 title-bar language button switches between Simplified Chinese and English. The Studio main window
 displays “再也不用傻鸟Photoshop啦”. Each document tab shows its file name and an asterisk for unsaved edits.
 
-The right dock columns resize independently. AI Image Tools wraps prompts in a narrow dock and shows provider pricing under Config. On macOS the title bar follows the tool options bar color.
+The right dock columns resize independently. AI Image Tools wraps prompts in a narrow dock and shows provider pricing under Config. On macOS the native title strip follows the tool options bar color above the welcome screen and document workspace.

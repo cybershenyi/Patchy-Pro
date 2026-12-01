@@ -2,6 +2,8 @@
 
 Split from [testing.md](testing.md) (suite organization, filtering, offscreen fonts and traps). Read before capturing Patchy windows, driving the app from the command line, or scripting screenshots. The automation permissions are in `AGENTS.md`.
 
+On macOS, run `patchy_studio_action_test --check-native-window` in a logged-in GUI session to verify the Studio welcome screen and document canvas through window resizing and closing the last document. This check captures the test window by its WindowServer ID so native title-bar views are included.
+
 ## Permissions and task-owned instances
 
 The permission rule is in AGENTS.md: automation confined to Patchy and its hosted

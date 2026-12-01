@@ -15,6 +15,7 @@
 #include <QMenuBar>
 #include <QMouseEvent>
 #include <QPushButton>
+#include <QSpinBox>
 #include <QTemporaryDir>
 #include <QTextEdit>
 #include <QTimer>
@@ -179,6 +180,25 @@ public:
     require(smaller->action->shortcuts().contains(QKeySequence("X")) &&
                 larger->action->shortcuts().contains(QKeySequence("C")),
             "Qiu brush keys");
+    props->setFloating(false);
+    w.activateWindow();
+    canvas->setFocus();
+    QApplication::processEvents();
+    const auto key = [canvas](Qt::Key value) {
+      for (auto type : {QEvent::KeyPress, QEvent::KeyRelease}) {
+        QKeyEvent event(type, value, Qt::NoModifier, QChar(value));
+        QApplication::sendEvent(canvas, &event);
+      }
+      QApplication::processEvents();
+    };
+    auto *selectionSize = w.findChild<QSpinBox *>("quickSelectSizeSpin");
+    selectionSize->setValue(30);
+    key(Qt::Key_X);
+    require(canvas->quick_select_size() < 30, "X shrinks selection brush");
+    const auto smallSize = canvas->quick_select_size();
+    key(Qt::Key_C);
+    require(canvas->quick_select_size() > smallSize,
+            "C enlarges selection brush");
     auto sample = psd::DocumentIo::read_file(
         std::filesystem::path(__FILE__)
             .parent_path()

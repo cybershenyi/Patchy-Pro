@@ -4508,7 +4508,8 @@ private:
   // Paragraph panel (alignment, indents, spacing), exempt from the focus-loss auto-commit
   // like the Character panel.
   QPushButton* text_paragraph_button_{nullptr};
-  QPointer<QDialog> text_paragraph_dialog_;
+  QPointer<QWidget> text_paragraph_dialog_;
+  QDockWidget* paragraph_dock_{};
   QLabel* text_paragraph_hint_label_{nullptr};
   QComboBox* text_paragraph_align_combo_{nullptr};
   // The panel's mirror of the options bar's Vertical toggle; text_direction_combo_ lives in the

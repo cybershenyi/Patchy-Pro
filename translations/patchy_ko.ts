@@ -25785,6 +25785,10 @@ Do you want to replace it?</source>
         <translation>자동 선택</translation>
     </message>
     <message>
+        <source>Selection Brush</source>
+        <translation>Selection Brush</translation>
+    </message>
+    <message>
         <source>Quick Select</source>
         <translation>빠른 선택</translation>
     </message>

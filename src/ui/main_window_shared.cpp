@@ -853,6 +853,8 @@ const char* tool_action_source(CanvasTool tool) {
       return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Magnetic Lasso");
     case CanvasTool::MagicWand:
       return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Magic Wand");
+    case CanvasTool::SelectionBrush:
+      return "Selection Brush";
     case CanvasTool::QuickSelect:
       return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Quick Select");
     case CanvasTool::ObjectSelect:

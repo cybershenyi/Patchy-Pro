@@ -1,3 +1,4 @@
+#include <QCoreApplication>
 // CanvasWidget's selection engines, split out of canvas_widget.cpp: the Magic
 // Wand flood select with its tolerance/contiguous/sample-all-layers/sample-size options,
 // the Quick Select stroke lifecycle (seed stamping during the drag, the
@@ -341,6 +342,21 @@ void CanvasWidget::finish_quick_select_stroke() {
   if (document_ == nullptr || quick_select_seed_mask_.isNull()) {
     drop_stroke_state();
     clear_before_edit();
+    return;
+  }
+
+  if (tool_ == CanvasTool::SelectionBrush) {
+    const auto bounds = quick_select_seed_bounds_.intersected(quick_select_seed_mask_.rect());
+    if (!bounds.isEmpty()) {
+      combine_selection_from_mask(bounds, quick_select_seed_mask_.copy(bounds));
+      record_selection_history(QCoreApplication::translate("patchy::ui::MainWindow", "Selection Brush"), selection_snapshot_before_edit());
+      if (selection_operation_ == SelectionMode::Replace && !selection_.isEmpty())
+        set_selection_mode(SelectionMode::Add);
+    }
+    drop_stroke_state();
+    clear_before_edit();
+    refresh_info_display();
+    update();
     return;
   }
 

@@ -1111,6 +1111,7 @@ QPoint clamped_document_point(const Document& document, QPoint point) {
 bool tool_supports_brush_adjust_drag(CanvasTool tool) noexcept {
   switch (tool) {
     case CanvasTool::Brush:
+    case CanvasTool::SelectionBrush:
     case CanvasTool::QuickSelect:
     case CanvasTool::MixerBrush:
     case CanvasTool::PatternStamp:

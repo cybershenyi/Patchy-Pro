@@ -24931,6 +24931,10 @@ Either way Patchy writes a copy; the open document keeps its layers and unsaved 
         <translation>幅: %1 px | コントラスト: %2% | 頻度: %3</translation>
     </message>
     <message>
+        <source>Selection Brush</source>
+        <translation>Selection Brush</translation>
+    </message>
+    <message>
         <source>Quick Select</source>
         <translation>クイック選択</translation>
     </message>

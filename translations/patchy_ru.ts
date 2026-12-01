@@ -25919,6 +25919,10 @@ Do you want to replace it?</source>
         <translation>Волшебная палочка</translation>
     </message>
     <message>
+        <source>Selection Brush</source>
+        <translation>Selection Brush</translation>
+    </message>
+    <message>
         <source>Quick Select</source>
         <translation>Быстрое выделение</translation>
     </message>

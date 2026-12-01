@@ -1581,19 +1581,19 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   auto* selection_new = add_option_action(
       simple_icon(QStringLiteral("N")), QT_TR_NOOP("New Selection"),
       {CanvasTool::Marquee, CanvasTool::EllipticalMarquee, CanvasTool::Lasso, CanvasTool::PolygonLasso,
-       CanvasTool::MagneticLasso, CanvasTool::MagicWand, CanvasTool::QuickSelect, CanvasTool::PatchTool,
+       CanvasTool::MagneticLasso, CanvasTool::MagicWand, CanvasTool::SelectionBrush, CanvasTool::QuickSelect, CanvasTool::PatchTool,
        CanvasTool::ContentAwareMove, CanvasTool::ObjectSelect});
   selection_new->setObjectName(QStringLiteral("selectionNewModeAction"));
   auto* selection_add = add_option_action(
       simple_icon(QStringLiteral("+")), QT_TR_NOOP("Add to Selection"),
       {CanvasTool::Marquee, CanvasTool::EllipticalMarquee, CanvasTool::Lasso, CanvasTool::PolygonLasso,
-       CanvasTool::MagneticLasso, CanvasTool::MagicWand, CanvasTool::QuickSelect, CanvasTool::PatchTool,
+       CanvasTool::MagneticLasso, CanvasTool::MagicWand, CanvasTool::SelectionBrush, CanvasTool::QuickSelect, CanvasTool::PatchTool,
        CanvasTool::ContentAwareMove, CanvasTool::ObjectSelect});
   selection_add->setObjectName(QStringLiteral("selectionAddModeAction"));
   auto* selection_subtract = add_option_action(
       simple_icon(QStringLiteral("-")), QT_TR_NOOP("Subtract from Selection"),
       {CanvasTool::Marquee, CanvasTool::EllipticalMarquee, CanvasTool::Lasso, CanvasTool::PolygonLasso,
-       CanvasTool::MagneticLasso, CanvasTool::MagicWand, CanvasTool::QuickSelect, CanvasTool::PatchTool,
+       CanvasTool::MagneticLasso, CanvasTool::MagicWand, CanvasTool::SelectionBrush, CanvasTool::QuickSelect, CanvasTool::PatchTool,
        CanvasTool::ContentAwareMove, CanvasTool::ObjectSelect});
   selection_subtract->setObjectName(QStringLiteral("selectionSubtractModeAction"));
   auto* selection_intersect = add_option_action(simple_icon(QStringLiteral("Ix")), QT_TR_NOOP("Intersect Selection"),
@@ -1756,20 +1756,20 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   add_option_separator({CanvasTool::MagicWand});
 
   // Quick Select leads with its brush Size, set apart from Feather (GitHub issue 291).
-  add_option_label(QT_TR_NOOP("Size:"), {CanvasTool::QuickSelect});
+  add_option_label(QT_TR_NOOP("Size:"), {CanvasTool::SelectionBrush, CanvasTool::QuickSelect});
   auto* quick_select_size = new QSpinBox(toolbar);
   quick_select_size->setObjectName(QStringLiteral("quickSelectSizeSpin"));
   quick_select_size->setRange(1, 512);
   quick_select_size->setValue(canvas_defaults->quick_select_size());
   configure_toolbar_spinbox(quick_select_size, 46);
-  add_option_widget(quick_select_size, {CanvasTool::QuickSelect});
+  add_option_widget(quick_select_size, {CanvasTool::SelectionBrush, CanvasTool::QuickSelect});
   auto* quick_select_size_slider = new QSlider(Qt::Horizontal, toolbar);
   quick_select_size_slider->setObjectName(QStringLiteral("quickSelectSizeSlider"));
   quick_select_size_slider->setProperty(kOptionsBarCollapsibleProperty, true);
   bind_curved_slider(*quick_select_size_slider, *quick_select_size);
   quick_select_size_slider->setFixedWidth(150);
   bind_tooltip(quick_select_size_slider, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Quick Select brush size: press [ or ]"));
-  add_option_widget(quick_select_size_slider, {CanvasTool::QuickSelect});
+  add_option_widget(quick_select_size_slider, {CanvasTool::SelectionBrush, CanvasTool::QuickSelect});
   connect(quick_select_size, &QSpinBox::valueChanged, this, [this](int value) {
     if (canvas_ != nullptr) {
       canvas_->set_quick_select_size(value);
@@ -4433,7 +4433,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
       }
       return;
     }
-    const bool quick_select = current_tool_ == CanvasTool::QuickSelect;
+    const bool quick_select = uses_selection_brush_cursor(current_tool_);
     const bool magnetic = current_tool_ == CanvasTool::MagneticLasso;
     auto* spin = quick_select ? quick_select_size : magnetic ? magnetic_width : brush_size;
     const int cap = quick_select ? 512 : magnetic ? 256 : kMaxBrushSize;

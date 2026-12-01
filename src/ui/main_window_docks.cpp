@@ -1,3 +1,5 @@
+#include <QFontComboBox>
+#include <QFormLayout>
 // MainWindow's right-hand panels, split out of main_window.cpp: create_docks builds
 // the Layers, Channels, Paths, History, Properties, Info, Color and Palette panels
 // and hands them to the PanelColumn (panel_column.hpp) beside the document tabs; the
@@ -698,6 +700,7 @@ void MainWindow::set_right_dock_stack_width(int width) {
 }
 
 void MainWindow::handle_right_column_moved() {
+  if (panel_column_ && panel_column_->property("studioFolded").toBool()) return;
   if (panel_column_ == nullptr) {
     return;
   }
@@ -2935,6 +2938,121 @@ void MainWindow::create_docks() {
   connect(properties_edit_appearance_button_, &QPushButton::clicked, this,
           [this] { edit_active_shape_appearance(); });
   active_tool_info_label_ = add_properties_label(QStringLiteral("activeToolInfoLabel"));
+  auto *style = new QComboBox(properties_panel);
+  style->setObjectName("studioInspectorStyle");
+  style->addItems({"Photoshop","Figma"});
+  properties_layout->insertWidget(0,style);
+  struct InspectorSection { QPushButton* header; QWidget* body; QVBoxLayout* layout; };
+  const auto section = [&](const char* en, const char* zh, QList<QWidget*> controls) {
+    auto *header = new QPushButton(properties_panel);
+    header->setCheckable(true);
+    header->setChecked(true);
+    properties_layout->addWidget(header);
+    auto *content = new QWidget(properties_panel);
+    auto *rows = new QVBoxLayout(content);
+    rows->setContentsMargins(4,2,4,2);
+    properties_layout->addWidget(content);
+    for (auto *control : controls) {
+      const bool hidden = control->testAttribute(Qt::WA_WState_ExplicitShowHide) && control->isHidden();
+      rows->addWidget(control);
+      control->setVisible(!hidden);
+    }
+    connect(header,&QPushButton::toggled,content,&QWidget::setVisible);
+    register_retranslation([header,en,zh] {
+      header->setText(LocalizationManager::instance().current_language()=="zh_CN" ? QString::fromUtf8(zh) : QString::fromLatin1(en));
+    });
+    return InspectorSection{header,content,rows};
+  };
+  const auto geometry = section("Transform","变换", {active_layer_geometry_label_,properties_layer_size_panel_,properties_shape_size_panel_,properties_live_shape_panel_,properties_artboard_panel_});
+  geometry.body->installEventFilter(this);
+  const auto appearance = section("Appearance","外观",{properties_edit_appearance_button_,active_layer_mask_label_,active_layer_adjustment_label_,active_layer_shape_label_});
+  auto *opacity = new QSpinBox(appearance.body);
+  opacity->setRange(0,100); opacity->setSuffix("%"); opacity->setValue(opacity_spin_->value());
+  opacity->setObjectName("studioInspectorOpacity");
+  opacity->setKeyboardTracking(false);
+  auto *appearanceForm = new QFormLayout;
+  appearance.layout->insertLayout(0,appearanceForm);
+  auto *opacityLabel = new QLabel;
+  appearanceForm->addRow(opacityLabel,opacity);
+  bind_widget_text(opacityLabel,QT_TR_NOOP("Opacity:"));
+  connect(opacity,&QSpinBox::valueChanged,opacity_spin_,&QSpinBox::setValue);
+  connect(opacity_spin_,&QSpinBox::valueChanged,opacity,[opacity](int v){QSignalBlocker block(opacity); opacity->setValue(v);});
+  const auto typography = section("Typography","文字排版",{active_layer_text_label_});
+  auto *family = new QFontComboBox(typography.body);
+  family->setObjectName("studioInspectorFont");
+  auto *size = new QDoubleSpinBox(typography.body);
+  size->setObjectName("studioInspectorSize");
+  size->setRange(text_size_spin_->minimum(),text_size_spin_->maximum());
+  size->setSuffix(" pt"); size->setKeyboardTracking(false);
+  auto *typeForm = new QFormLayout;
+  typography.layout->insertLayout(0,typeForm);
+  typeForm->addRow(family);
+  auto *sizeLabel = new QLabel;
+  typeForm->addRow(sizeLabel,size);
+  bind_widget_text(sizeLabel,QT_TR_NOOP("Size:"));
+  connect(family,&QFontComboBox::currentFontChanged,text_font_combo_,&QFontComboBox::setCurrentFont);
+  connect(size,&QDoubleSpinBox::valueChanged,text_size_spin_,&QDoubleSpinBox::setValue);
+  auto *tracking = new QSpinBox;
+  tracking->setRange(-1000,1000);
+  tracking->setObjectName("studioTracking");
+  tracking->setKeyboardTracking(false);
+  auto *leading = new QDoubleSpinBox;
+  leading->setRange(0.01,10000); leading->setSuffix(" pt");
+  leading->setObjectName("studioLeading"); leading->setKeyboardTracking(false);
+  auto *autoLeading = new QCheckBox;
+  autoLeading->setObjectName("studioAutoLeading");
+  bind_widget_text(autoLeading,QT_TR_NOOP("Auto leading"));
+  auto *trackingLabel = new QLabel;
+  auto *leadingLabel = new QLabel;
+  bind_widget_text(trackingLabel,QT_TR_NOOP("Tracking:"));
+  bind_widget_text(leadingLabel,QT_TR_NOOP("Leading:"));
+  typeForm->addRow(leadingLabel,leading);
+  typeForm->addRow(autoLeading);
+  typeForm->addRow(trackingLabel,tracking);
+  connect(leading,&QDoubleSpinBox::valueChanged,this,[this](double v){
+    if (text_character_leading_spin_) text_character_leading_spin_->setValue(v);
+  });
+  connect(autoLeading,&QCheckBox::clicked,this,[this](bool value){
+    if (text_character_auto_leading_) text_character_auto_leading_->setChecked(value);
+  });
+  connect(tracking,&QSpinBox::valueChanged,this,[this](int v){
+    if (text_character_tracking_spin_) text_character_tracking_spin_->setValue(v);
+  });
+  auto *fill = new QPushButton;
+  fill->setObjectName("studioTextFill");
+  auto *fillLabel = new QLabel;
+  bind_widget_text(fillLabel,QT_TR_NOOP("Text color"));
+  typeForm->addRow(fillLabel,fill);
+  connect(fill,&QPushButton::clicked,this,&MainWindow::choose_text_color);
+  auto *typeButtons = new QHBoxLayout;
+  typography.layout->addLayout(typeButtons);
+  auto *character = new QPushButton;
+  auto *paragraph = new QPushButton;
+  typeButtons->addWidget(character); typeButtons->addWidget(paragraph);
+  bind_widget_text(character,QT_TR_NOOP("Character")); bind_widget_text(paragraph,QT_TR_NOOP("Paragraph"));
+  connect(character,&QPushButton::clicked,this,&MainWindow::open_text_character_dialog);
+  connect(paragraph,&QPushButton::clicked,this,&MainWindow::open_text_paragraph_dialog);
+  const auto documentSection = section("Document","文档",{document_info_label_,document_path_label_,active_layer_info_label_,active_tool_info_label_});
+  const auto arrange = [=](int index) {
+    const bool design = index==1;
+    const QList<InspectorSection> sections = design ? QList<InspectorSection>{geometry,appearance,typography,documentSection}
+                                                    : QList<InspectorSection>{geometry,typography,appearance,documentSection};
+    int row=1;
+    for (const auto &group : sections) {
+      properties_layout->insertWidget(row++,group.header);
+      properties_layout->insertWidget(row++,group.body);
+      group.layout->setSpacing(design ? 7 : 2);
+      group.header->setStyleSheet(design ? "QPushButton {text-align:left; font-weight:bold; border:0; border-top:1px solid palette(mid); padding:8px 4px;}"
+                                        : "QPushButton {text-align:left; font-weight:bold; background:palette(midlight); padding:2px 4px;}");
+      group.header->setChecked(design || group.body != documentSection.body);
+    }
+    properties_layout->setSpacing(design ? 5 : 2);
+  };
+  style->setCurrentIndex(app_settings().value("studio/inspectorStyle").toInt()==1 ? 1 : 0);
+  arrange(style->currentIndex());
+  connect(style,&QComboBox::currentIndexChanged,this,[arrange](int index){
+    arrange(index); app_settings().setValue("studio/inspectorStyle",index);
+  });
   properties_layout->addStretch(0);
   properties_scroll->setWidget(properties_panel);
   properties_panel->installEventFilter(this);  // its Show syncs the layer rows
@@ -3024,6 +3142,29 @@ void MainWindow::create_docks() {
 
   // Beside the document tabs: the tabs take every width change, the column keeps its
   // width, and the splitter handle is the column's draggable edge.
+  auto *fold = new QToolButton(panel_column_);
+  fold->setObjectName("studioFoldProperties");
+  fold->setCheckable(true);
+  fold->setText(QStringLiteral("»"));
+  auto *columnLayout = qobject_cast<QVBoxLayout*>(panel_column_->layout());
+  columnLayout->insertWidget(0,fold,0,Qt::AlignRight);
+  auto *stack = panel_column_->findChild<QSplitter*>("panelColumnSplitter");
+  connect(fold,&QToolButton::toggled,this,[=,this](bool folded) {
+    panel_column_->setProperty("studioFolded",folded);
+    if (folded) panel_column_->setProperty("expandedWidth",panel_column_->width());
+    stack->setVisible(!folded);
+    fold->setText(folded ? QStringLiteral("«") : QStringLiteral("»"));
+    if (folded) panel_column_->setFixedWidth(28);
+    else {
+      panel_column_->setMaximumWidth(QWIDGETSIZE_MAX);
+      panel_column_->setMinimumWidth(kRightDockFloorWidth);
+      apply_right_column_width(std::max(kRightDockFloorWidth,panel_column_->property("expandedWidth").toInt()));
+      update_right_dock_minimum_width();
+    }
+    app_settings().setValue("studio/foldProperties",folded);
+  });
+  if (app_settings().value("studio/foldProperties").toBool())
+    QTimer::singleShot(0,fold,[fold]{fold->setChecked(true);});
   workspace_splitter_->addWidget(panel_column_);
   workspace_splitter_->setStretchFactor(0, 1);
   workspace_splitter_->setStretchFactor(1, 0);

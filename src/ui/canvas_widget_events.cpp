@@ -160,6 +160,7 @@ bool tool_sets_layer_opacity_with_digit_keys(CanvasTool tool) noexcept {
     case CanvasTool::PolygonLasso:
     case CanvasTool::MagneticLasso:
     case CanvasTool::MagicWand:
+    case CanvasTool::SelectionBrush:
     case CanvasTool::QuickSelect:
     case CanvasTool::ObjectSelect:
     case CanvasTool::Eyedropper:
@@ -905,7 +906,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
       return;
     }
     if (selection_sampling_callback_ &&
-        (tool_ == CanvasTool::MagicWand || tool_ == CanvasTool::QuickSelect ||
+        (tool_ == CanvasTool::MagicWand || uses_selection_brush_cursor(tool_) ||
          tool_ == CanvasTool::MagneticLasso || tool_ == CanvasTool::ObjectSelect)) {
       auto callback = selection_sampling_callback_;
       callback();
@@ -1086,7 +1087,8 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
       case CanvasTool::PolygonLasso:
       case CanvasTool::MagneticLasso:
       case CanvasTool::MagicWand:
-      case CanvasTool::QuickSelect:
+      case CanvasTool::SelectionBrush:
+    case CanvasTool::QuickSelect:
       case CanvasTool::ObjectSelect:
       case CanvasTool::Clone:
       case CanvasTool::PatternStamp:
@@ -1217,7 +1219,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                                          tool_ == CanvasTool::Lasso ||
                                          tool_ == CanvasTool::PolygonLasso ||
                                          tool_ == CanvasTool::MagneticLasso ||
-                                         tool_ == CanvasTool::QuickSelect ||
+                                         uses_selection_brush_cursor(tool_) ||
                                          tool_ == CanvasTool::ObjectSelect ||
                                          uses_patch_drag(tool_) ||
                                          tool_ == CanvasTool::Crop ||
@@ -1861,7 +1863,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
     return;
   }
 
-  if (tool_ == CanvasTool::QuickSelect) {
+  if (uses_selection_brush_cursor(tool_)) {
     if (document_ == nullptr) {
       return;
     }
@@ -4411,7 +4413,7 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
       (tool_ == CanvasTool::Move || tool_ == CanvasTool::Marquee ||
        tool_ == CanvasTool::EllipticalMarquee || tool_ == CanvasTool::Lasso ||
        tool_ == CanvasTool::PolygonLasso || tool_ == CanvasTool::MagneticLasso || tool_ == CanvasTool::MagicWand ||
-       tool_ == CanvasTool::QuickSelect || tool_ == CanvasTool::ObjectSelect || tool_ == CanvasTool::Clone ||
+       uses_selection_brush_cursor(tool_) || tool_ == CanvasTool::ObjectSelect || tool_ == CanvasTool::Clone ||
        tool_ == CanvasTool::Healing ||
        tool_ == CanvasTool::Smudge || is_local_adjustment_tool(tool_) || is_type_tool(tool_))) {
     report_status_error(tr("This tool is unavailable in Quick Mask mode"));
@@ -4422,7 +4424,7 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
       (tool_ == CanvasTool::Move || tool_ == CanvasTool::Marquee ||
        tool_ == CanvasTool::EllipticalMarquee || tool_ == CanvasTool::Lasso ||
        tool_ == CanvasTool::PolygonLasso || tool_ == CanvasTool::MagneticLasso || tool_ == CanvasTool::MagicWand ||
-       tool_ == CanvasTool::QuickSelect || tool_ == CanvasTool::ObjectSelect || tool_ == CanvasTool::Clone ||
+       uses_selection_brush_cursor(tool_) || tool_ == CanvasTool::ObjectSelect || tool_ == CanvasTool::Clone ||
        tool_ == CanvasTool::Healing ||
        tool_ == CanvasTool::Smudge || is_local_adjustment_tool(tool_) || is_type_tool(tool_))) {
     report_status_error(tr("This tool is unavailable while editing a Smart Filter mask"));

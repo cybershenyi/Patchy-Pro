@@ -25369,6 +25369,10 @@ Do you want to replace it?</source>
         <translation>魔術棒</translation>
     </message>
     <message>
+        <source>Selection Brush</source>
+        <translation>選區筆刷工具</translation>
+    </message>
+    <message>
         <source>Quick Select</source>
         <translation>快速選取</translation>
     </message>

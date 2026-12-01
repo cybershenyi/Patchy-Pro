@@ -7010,6 +7010,7 @@ void MainWindow::closeEvent(QCloseEvent* event) {
   // geometry is saved): the layout record counts the bars it hid as shown.
   set_panels_hidden(false);
   restore_standard_screen_chrome();
+  app_settings().setValue("studio/dockLayout", saveState());
   save_window_geometry();
   save_panel_layout();
   // An asset being written in the background is listed before the window goes.
@@ -10140,11 +10141,28 @@ void MainWindow::sync_text_character_dialog_from_editor() {
   const auto* layer = session_open ? nullptr : text_character_target_layer();
   const auto inputs = layer != nullptr ? text_render_inputs_from_layer(*layer) : std::nullopt;
   const bool enabled = !preview_dialog_edit_locked() && (session_open || inputs.has_value());
+  if (auto* family = findChild<QFontComboBox*>("studioInspectorFont")) {
+    QSignalBlocker guard(family); family->setCurrentFont(text_font_combo_->currentFont()); family->setEnabled(enabled);
+  }
+  if (auto* size = findChild<QDoubleSpinBox*>("studioInspectorSize")) {
+    QSignalBlocker guard(size); size->setValue(text_size_spin_->value()); size->setEnabled(enabled);
+  }
   if (auto* family=text_character_dialog_->findChild<QFontComboBox*>("dockCharacterFamily")) {
     QSignalBlocker guard(family); family->setCurrentFont(text_font_combo_->currentFont());
   }
   if (auto* size=text_character_dialog_->findChild<QDoubleSpinBox*>("dockCharacterSize")) {
     QSignalBlocker guard(size); size->setValue(text_size_spin_->value());
+  }
+  const auto trackingField = findChild<QSpinBox*>("studioTracking");
+  const auto leadingField = findChild<QDoubleSpinBox*>("studioLeading");
+  const auto autoField = findChild<QCheckBox*>("studioAutoLeading");
+  if (trackingField) trackingField->setEnabled(enabled);
+  if (leadingField) leadingField->setEnabled(enabled);
+  if (autoField) autoField->setEnabled(enabled);
+  if (auto* fill = findChild<QPushButton*>("studioTextFill")) {
+    fill->setEnabled(enabled);
+    fill->setText(current_text_color().name().toUpper());
+    fill->setIcon(text_color_button_->icon());
   }
   text_character_hint_label_->setVisible(!enabled);
   text_character_auto_leading_->setEnabled(enabled);
@@ -10247,6 +10265,9 @@ void MainWindow::sync_text_character_dialog_from_editor() {
                             : 0.0;
   text_character_tracking_spin_->setValue(
       std::clamp(static_cast<int>(std::lround(std::isfinite(tracking) ? tracking : 0.0)), -1000, 1000));
+  if (trackingField) { QSignalBlocker guard(trackingField); trackingField->setValue(text_character_tracking_spin_->value()); }
+  if (leadingField) { QSignalBlocker guard(leadingField); leadingField->setValue(text_character_leading_spin_->value()); }
+  if (autoField) { QSignalBlocker guard(autoField); autoField->setChecked(auto_leading); }
   text_character_h_scale_spin_->setValue(std::clamp(
       static_cast<int>(std::lround(character_format_scale_property(format, kTextHorizontalScaleFormatProperty) * 100.0)),
       1, 1000));
@@ -10333,14 +10354,18 @@ void MainWindow::apply_text_character_glyph_scales_to_active_editor() {
 
 void MainWindow::open_text_paragraph_dialog() {
   if (text_paragraph_dialog_ != nullptr) {
-    text_paragraph_dialog_->show();
-    text_paragraph_dialog_->raise();
-    text_paragraph_dialog_->activateWindow();
+    paragraph_dock_->show();
+    paragraph_dock_->raise();
     sync_text_paragraph_dialog_from_editor();
     return;
   }
-  auto* dialog = new QDialog(this);
-  dialog->setAttribute(Qt::WA_DeleteOnClose);
+  if (!paragraph_dock_) {
+    paragraph_dock_ = new QDockWidget(tr("Paragraph"), this);
+    paragraph_dock_->setObjectName("studioParagraphDock");
+    addDockWidget(Qt::RightDockWidgetArea, paragraph_dock_);
+  }
+  auto* dialog = new QWidget(paragraph_dock_);
+  paragraph_dock_->setWidget(dialog);
   dialog->setObjectName(QStringLiteral("textParagraphDialog"));
   dialog->setWindowTitle(tr("Paragraph"));
   text_paragraph_dialog_ = dialog;
@@ -10432,17 +10457,7 @@ void MainWindow::open_text_paragraph_dialog() {
   sync_text_paragraph_dialog_from_editor();
   sync_text_orientation_controls_from_editor();
   return_keyboard_after_text_panel_edits(*dialog);
-  run_non_modal_dialog(*dialog);
-  // WA_DeleteOnClose destroyed the dialog when the nested loop unwound.
-  text_paragraph_hint_label_ = nullptr;
-  text_paragraph_align_combo_ = nullptr;
-  text_direction_combo_ = nullptr;
-  text_paragraph_vertical_check_ = nullptr;
-  text_paragraph_first_line_indent_spin_ = nullptr;
-  text_paragraph_start_indent_spin_ = nullptr;
-  text_paragraph_end_indent_spin_ = nullptr;
-  text_paragraph_space_before_spin_ = nullptr;
-  text_paragraph_space_after_spin_ = nullptr;
+  paragraph_dock_->show();
 }
 
 void MainWindow::sync_text_paragraph_dialog_from_editor() {
@@ -15152,6 +15167,7 @@ bool tool_passes_preview_selection_lock(CanvasTool tool) noexcept {
     case CanvasTool::PolygonLasso:
     case CanvasTool::MagneticLasso:
     case CanvasTool::MagicWand:
+    case CanvasTool::SelectionBrush:
     case CanvasTool::QuickSelect:
     case CanvasTool::ObjectSelect:
       return true;

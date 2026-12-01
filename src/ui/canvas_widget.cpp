@@ -824,6 +824,7 @@ bool CanvasWidget::selection_tool_passes_edit_lock() const noexcept {
     case CanvasTool::PolygonLasso:
     case CanvasTool::MagneticLasso:
     case CanvasTool::MagicWand:
+    case CanvasTool::SelectionBrush:
     case CanvasTool::QuickSelect:
     case CanvasTool::ObjectSelect:
       return true;

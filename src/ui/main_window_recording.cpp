@@ -1,3 +1,11 @@
+#include <QCheckBox>
+#include <QComboBox>
+#include <QFormLayout>
+#include <QKeySequenceEdit>
+#include <QDialogButtonBox>
+#include <QHeaderView>
+#include <QToolBar>
+#include <QToolButton>
 #include "psd/psd_document_io.hpp"
 #include "ui/app_settings.hpp"
 #include "ui/canvas_widget.hpp"
@@ -169,6 +177,10 @@ void MainWindow::create_action_panel() {
   auto *body = new QWidget(dock);
   auto *column = new QVBoxLayout(body);
   action_tree_ = new QTreeWidget(body);
+  action_tree_->setColumnCount(2);
+  action_tree_->header()->setStretchLastSection(false);
+  action_tree_->header()->setSectionResizeMode(0, QHeaderView::Stretch);
+  action_tree_->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
   action_tree_->setHeaderHidden(true);
   column->addWidget(action_tree_);
   auto *row = new QHBoxLayout;
@@ -181,6 +193,8 @@ void MainWindow::create_action_panel() {
   auto *record = button(caption("Record", "录制"));
   auto *stop = button(caption("Stop", "停止"));
   auto *play = button(caption("Play", "播放"));
+  auto *options = button(caption("Options", "选项"));
+  options->setObjectName("actionOptionsButton");
   auto *remove = button(caption("Delete", "删除"));
   record->setObjectName("actionRecordButton");
   stop->setObjectName("actionStopButton");
@@ -199,6 +213,7 @@ void MainWindow::create_action_panel() {
     stop->setEnabled(active);
     play->setEnabled(!active);
     remove->setEnabled(!active);
+    options->setEnabled(!active);
   };
   connect(record, &QPushButton::clicked, this, [=, this] {
     if (!has_active_document()) {
@@ -244,6 +259,12 @@ void MainWindow::create_action_panel() {
       if (action)
         action->deleteLater();
     }
+    auto overrides = hotkey_registry_.overrides();
+    overrides.remove(id);
+    hotkey_registry_.apply_overrides(overrides);
+    auto colors = app_settings().value("customActions/colors").toMap();
+    colors.remove(item->text(0));
+    app_settings().setValue("customActions/colors", colors);
     recorded_actions_.remove(item->text(0));
     delete item;
     app_settings().setValue("customActions/library", recorded_actions_);
@@ -281,7 +302,17 @@ void MainWindow::create_action_panel() {
     });
     register_hotkey(command, "recorded." + name, QKeySequence{},
                     QStringLiteral("Actions"));
+    auto refresh = [this, name, command] {
+      auto items = action_tree_->findItems(name, Qt::MatchExactly);
+      if (!items.isEmpty()) items.front()->setText(1, command->shortcut().toString(QKeySequence::NativeText));
+    };
+    connect(command, &QAction::changed, this, refresh);
     hotkey_registry_.apply_to_actions();
+    refresh();
+    const QColor color(app_settings().value("customActions/colors").toMap().value(name).toString());
+    if (color.isValid()) {
+      QPixmap chip(12, 12); chip.fill(color); item->setIcon(0, QIcon(chip));
+    }
   };
   for (int i = 0; i < action_tree_->topLevelItemCount(); ++i)
     bindShortcut(action_tree_->topLevelItem(i));
@@ -291,6 +322,116 @@ void MainWindow::create_action_panel() {
       if (!hotkey_registry_.find_command("recorded." + item->text(0)))
         bindShortcut(item);
     }
+  });
+  connect(options, &QPushButton::clicked, this, [=, this] {
+    auto *item = selected();
+    if (!item || playing_action_ || !recording_name_.isEmpty()) return;
+    const auto old = item->text(0);
+    const auto oldId = "recorded." + old;
+    const auto *cmd = hotkey_registry_.find_command(oldId);
+    if (!cmd || !cmd->action) return;
+    const auto keys = cmd->action->shortcuts();
+    QDialog dialog(this);
+    dialog.setWindowTitle(caption("Action options", "动作选项"));
+    QFormLayout form(&dialog);
+    QLineEdit name(old);
+    name.selectAll();
+    form.addRow(caption("Name", "名称"), &name);
+    QKeySequenceEdit shortcut(cmd->action->shortcut());
+    shortcut.setMaximumSequenceLength(1);
+    shortcut.setClearButtonEnabled(true);
+    form.addRow(caption("Shortcut", "快捷键"), &shortcut);
+    QWidget functionRow;
+    QHBoxLayout functionLayout(&functionRow);
+    functionLayout.setContentsMargins(0,0,0,0);
+    QComboBox functionKey;
+    functionKey.addItem(QStringLiteral("—"));
+    for (int f=1;f<=19;++f) functionKey.addItem(QStringLiteral("F%1").arg(f));
+    QCheckBox shift(QStringLiteral("Shift"));
+#ifdef Q_OS_MACOS
+    QCheckBox command(QStringLiteral("Command"));
+#else
+    QCheckBox command(QStringLiteral("Ctrl"));
+#endif
+    functionLayout.addWidget(&functionKey); functionLayout.addWidget(&shift); functionLayout.addWidget(&command);
+    const auto updateFunction = [&] {
+      auto seq = shortcut.keySequence();
+      const QKeyCombination key = seq.isEmpty() ? QKeyCombination{} : seq[0];
+      QSignalBlocker blockKey(functionKey), blockShift(shift), blockCmd(command);
+      functionKey.setCurrentIndex(key.key()>=Qt::Key_F1 && key.key()<=Qt::Key_F19 ? key.key()-Qt::Key_F1+1 : 0);
+      shift.setChecked(key.keyboardModifiers().testFlag(Qt::ShiftModifier));
+      command.setChecked(key.keyboardModifiers().testFlag(Qt::ControlModifier));
+    };
+    auto applyFunction = [&] {
+      Qt::KeyboardModifiers mods;
+      if (shift.isChecked()) mods |= Qt::ShiftModifier;
+      if (command.isChecked()) mods |= Qt::ControlModifier;
+      auto index = functionKey.currentIndex();
+      shortcut.setKeySequence(index ? QKeySequence(QKeyCombination(mods,static_cast<Qt::Key>(Qt::Key_F1+index-1))) : QKeySequence{});
+    };
+    connect(&shortcut,&QKeySequenceEdit::keySequenceChanged,&dialog,updateFunction);
+    connect(&functionKey,&QComboBox::currentIndexChanged,&dialog,applyFunction);
+    connect(&shift,&QCheckBox::clicked,&dialog,applyFunction);
+    connect(&command,&QCheckBox::clicked,&dialog,applyFunction);
+    updateFunction();
+    form.addRow(caption("Function key","功能键"),&functionRow);
+    QComboBox color;
+    color.setObjectName("actionColor");
+    color.addItem(caption("None", "无"), QString());
+    for (auto [label, hex] : QList<QPair<QString,QString>>{
+        {caption("Red","红色"),"#e54848"}, {caption("Orange","橙色"),"#f59636"},
+        {caption("Yellow","黄色"),"#ecd951"}, {caption("Green","绿色"),"#5aae68"},
+        {caption("Blue","蓝色"),"#469beb"}, {caption("Violet","紫色"),"#a575cf"},
+        {caption("Gray","灰色"),"#909090"}}) {
+      QPixmap chip(14, 14); chip.fill(QColor(hex)); color.addItem(QIcon(chip),label,hex);
+    }
+    auto colors = app_settings().value("customActions/colors").toMap();
+    color.setCurrentIndex(std::max(0,color.findData(colors.value(old))));
+    form.addRow(caption("Color","颜色"), &color);
+    QDialogButtonBox buttons(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    form.addRow(&buttons);
+    connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    connect(&buttons,&QDialogButtonBox::accepted,&dialog,[&] {
+      const auto next = name.text().trimmed();
+      if (next.isEmpty() || (next != old && recorded_actions_.contains(next))) {
+        QMessageBox::information(&dialog, dialog.windowTitle(), caption("Choose a unique name","请输入一个未使用的动作名称"));
+        return;
+      }
+      dialog.accept();
+    });
+    if (dialog.exec() != QDialog::Accepted) return;
+    const auto next = name.text().trimmed();
+    auto overrides = hotkey_registry_.overrides();
+    auto binding = overrides.take(oldId);
+    const auto chosen = shortcut.keySequence();
+    if (chosen != keys.value(0)) {
+      binding.clear();
+      if (!chosen.isEmpty()) {
+        for (const auto &other : hotkey_registry_.commands()) {
+          if (other.id == oldId || !other.action || !other.action->shortcuts().contains(chosen)) continue;
+          if (QMessageBox::question(this, dialog.windowTitle(),
+              caption("Reassign the shortcut from %1?", "将「%1」的快捷键改给这个动作？").arg(clean_action_text(other.action))) != QMessageBox::Yes) return;
+          if (overrides.contains(other.id)) overrides[other.id].removeAll(chosen);
+        }
+        binding.append(chosen);
+      }
+    }
+    colors.remove(old);
+    if (color.currentIndex() > 0) colors.insert(next,color.currentData());
+    app_settings().setValue("customActions/colors", colors);
+    auto action = cmd->action;
+    hotkey_registry_.unregister_command(oldId);
+    removeAction(action); action->deleteLater();
+    const auto steps = recorded_actions_.take(old);
+    recorded_actions_.insert(next, steps);
+    app_settings().setValue("customActions/library",recorded_actions_);
+    item->setText(0,next); item->setIcon(0,{});
+    bindShortcut(item);
+    if (!binding.isEmpty()) overrides.insert("recorded."+next,binding);
+    hotkey_registry_.apply_overrides(overrides);
+  });
+  connect(action_tree_, &QTreeWidget::itemDoubleClicked,this,[options](QTreeWidgetItem* item,int) {
+    if (!item->parent()) options->click();
   });
   for (const auto &id :
        {"select.all", "select.deselect", "select.inverse", "layer.merge_down",
@@ -308,6 +449,7 @@ void MainWindow::create_action_panel() {
       });
   }
   register_retranslation([=, this] {
+    options->setText(caption("Options","选项"));
     dock->setWindowTitle(caption("Actions", "动作"));
     record->setText(caption("Record", "录制"));
     stop->setText(caption("Stop", "停止"));
@@ -324,6 +466,17 @@ void MainWindow::create_action_panel() {
         character_dock_->setProperty("panelLanguage", language);
       }
     }
+    if (paragraph_dock_) {
+      paragraph_dock_->setWindowTitle(tr("Paragraph"));
+      const auto lang = LocalizationManager::instance().current_language();
+      if (paragraph_dock_->property("panelLanguage").toString() != lang) {
+        const bool hidden = paragraph_dock_->isHidden();
+        delete text_paragraph_dialog_.data();
+        open_text_paragraph_dialog();
+        paragraph_dock_->setVisible(!hidden);
+        paragraph_dock_->setProperty("panelLanguage", lang);
+      }
+    }
     for (int i = 0; i < action_tree_->topLevelItemCount(); ++i) {
       auto *item = action_tree_->topLevelItem(i);
       const auto steps = recorded_actions_.value(item->text(0)).toList();
@@ -333,11 +486,52 @@ void MainWindow::create_action_panel() {
   });
   dock->setWidget(body);
   addDockWidget(Qt::RightDockWidgetArea, dock);
-  if (auto *menu = menuBar()->findChild<QMenu *>("windowMenu"))
-    menu->addAction(dock->toggleViewAction());
   open_text_character_dialog();
+  open_text_paragraph_dialog();
+  const QList<QDockWidget*> docks{dock, character_dock_, paragraph_dock_};
+  for (auto *panel : docks) {
+    panel->setProperty("panelLanguage", LocalizationManager::instance().current_language());
+    if (auto *menu = menuBar()->findChild<QMenu *>("windowMenu"))
+      menu->addAction(panel->toggleViewAction());
+  }
+  tabifyDockWidget(character_dock_, paragraph_dock_);
   tabifyDockWidget(character_dock_, dock);
   dock->raise();
+  auto *rail = new QToolBar(this);
+  rail->setObjectName("studioDockRail");
+  rail->setMovable(false);
+  rail->setFloatable(false);
+  addToolBar(Qt::RightToolBarArea,rail);
+  auto *fold = new QToolButton(rail);
+  fold->setObjectName("studioFoldTools");
+  fold->setFixedWidth(23);
+  rail->addWidget(fold);
+  const auto updateRail = [=] {
+    bool any = false;
+    for (auto *panel : docks) any |= !panel->isHidden() && !panel->isFloating();
+    fold->setText(any ? QStringLiteral("»") : QStringLiteral("«"));
+    fold->setToolTip(any ? caption("Collapse panels","收起面板列") : caption("Expand panels","展开面板列"));
+  };
+  connect(fold,&QToolButton::clicked,this,[=,this] {
+    QStringList open;
+    for (auto *panel : docks)
+      if (!panel->isHidden() && !panel->isFloating()) open.append(panel->objectName());
+    if (open.isEmpty()) {
+      const auto names = app_settings().value("studio/foldedTools", QStringList{dock->objectName()}).toStringList();
+      for (auto *panel : docks) if (names.contains(panel->objectName()) && !panel->isFloating()) panel->show();
+      if (auto *front = findChild<QDockWidget*>(app_settings().value("studio/frontTool").toString()); front && !front->isHidden()) front->raise();
+    } else {
+      app_settings().setValue("studio/foldedTools",open);
+      for (auto *panel : docks) if (open.contains(panel->objectName()) && !panel->visibleRegion().isEmpty()) app_settings().setValue("studio/frontTool",panel->objectName());
+      for (auto *panel : docks) if (open.contains(panel->objectName())) panel->hide();
+    }
+    updateRail();
+  });
+  for (auto *panel : docks) connect(panel,&QDockWidget::visibilityChanged,fold,updateRail);
+  const auto state = app_settings().value("studio/dockLayout").toByteArray();
+  if (!state.isEmpty()) restoreState(state);
+  register_retranslation(updateRail);
+  updateRail();
 #ifdef Q_OS_MACOS
   QTimer::singleShot(0, this, [this] { install_title_language_button(this); });
 #endif

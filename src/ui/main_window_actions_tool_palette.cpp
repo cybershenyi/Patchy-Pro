@@ -113,6 +113,8 @@ QString tool_hotkey_id(CanvasTool tool) {
       return QStringLiteral("tools.magnetic_lasso");
     case CanvasTool::MagicWand:
       return QStringLiteral("tools.magic_wand");
+    case CanvasTool::SelectionBrush:
+      return QStringLiteral("tools.selection_brush");
     case CanvasTool::QuickSelect:
       return QStringLiteral("tools.quick_select");
     case CanvasTool::ObjectSelect:
@@ -1363,6 +1365,7 @@ QIcon tool_icon(CanvasTool tool) {
     case CanvasTool::MagicWand:
       name = "tool-wand";
       break;
+    case CanvasTool::SelectionBrush:
     case CanvasTool::QuickSelect:
       name = "tool-quick-select";
       break;
@@ -1545,6 +1548,17 @@ void MainWindow::build_tool_palette(ActionBuildContext& ctx) {
   if (ctx.window_menu != nullptr && window_panels_separator_ != nullptr) {
     ctx.window_menu->insertAction(window_panels_separator_, customize_tool_palette_action_);
   }
+  auto* columns = new QToolButton(tool_palette);
+  columns->setObjectName("studioPaletteColumns");
+  columns->setText(tool_palette_customization_.two_columns ? QStringLiteral("«") : QStringLiteral("»"));
+  columns->setAccessibleName(tr("Customize Tool Palette..."));
+  columns->setFocusPolicy(Qt::NoFocus);
+  tool_palette->addWidget(columns);
+  connect(columns, &QToolButton::clicked, this, [this] {
+    auto updated = tool_palette_customization_;
+    updated.two_columns = !updated.two_columns;
+    apply_tool_palette_customization(updated);
+  });
   auto* palette_stash = new QWidget(this);
   palette_stash->setObjectName(QStringLiteral("toolPaletteStash"));
   palette_stash->hide();
@@ -1739,10 +1753,11 @@ void MainWindow::build_tool_palette(ActionBuildContext& ctx) {
       create_flyout_tool_action(lasso_menu, tr("Polygonal Lasso"), CanvasTool::PolygonLasso, QKeySequence());
   auto* magnetic_lasso_action = create_flyout_tool_action(lasso_menu, tr("Magnetic Lasso"), CanvasTool::MagneticLasso,
                                                           QKeySequence());
+  auto* selection_brush_action = create_flyout_tool_action(lasso_menu, tr("Selection Brush"), CanvasTool::SelectionBrush, QKeySequence());
   auto* lasso_tool_button = new QToolButton(tool_palette);
   lasso_tool_button->setObjectName(QStringLiteral("lassoToolButton"));
   configure_tool_flyout(tool_palette, lasso_menu, lasso_tool_button, lasso_action,
-                        {lasso_action, polygon_lasso_action, magnetic_lasso_action},
+                        {lasso_action, selection_brush_action, polygon_lasso_action, magnetic_lasso_action},
                         QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Cycle Lasso Tools"),
                         "toolCycleLassoAction", "tools.cycle.lasso", QKeySequence(Qt::SHIFT | Qt::Key_L));
   auto* wand_menu = new ToolFlyoutMenu(tr("Wand Tools"), tool_palette);
@@ -2486,6 +2501,8 @@ void MainWindow::show_tool_palette_customization(ToolPaletteCustomizeTab tab, QW
 void MainWindow::apply_tool_palette_customization(const ToolPaletteCustomization& customization) {
   tool_palette_customization_ = normalized_tool_palette_customization(customization);
   set_stored_tool_palette_customization(tool_palette_customization_);
+  if (auto* button = findChild<QToolButton*>("studioPaletteColumns"))
+    button->setText(tool_palette_customization_.two_columns ? QStringLiteral("«") : QStringLiteral("»"));
   if (tool_palette_layout_ != nullptr) {
     tool_palette_layout_->apply(tool_palette_customization_);
   }

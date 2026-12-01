@@ -25436,6 +25436,10 @@ Do you want to replace it?</source>
         <translation>Varita mágica</translation>
     </message>
     <message>
+        <source>Selection Brush</source>
+        <translation>Selection Brush</translation>
+    </message>
+    <message>
         <source>Quick Select</source>
         <translation>Selección rápida</translation>
     </message>

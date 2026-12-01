@@ -25852,6 +25852,10 @@ Deseja substituí-lo?</translation>
         <translation>Varinha mágica</translation>
     </message>
     <message>
+        <source>Selection Brush</source>
+        <translation>Selection Brush</translation>
+    </message>
+    <message>
         <source>Quick Select</source>
         <translation>Seleção rápida</translation>
     </message>

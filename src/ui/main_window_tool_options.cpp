@@ -5215,7 +5215,7 @@ void MainWindow::apply_selection_modes_to_canvas(CanvasWidget* canvas) {
   const std::array<CanvasTool, CanvasWidget::kSelectionToolCount> tools{
       CanvasTool::Marquee, CanvasTool::EllipticalMarquee, CanvasTool::Lasso, CanvasTool::MagneticLasso,
       CanvasTool::MagicWand, CanvasTool::QuickSelect, CanvasTool::PatchTool, CanvasTool::ObjectSelect,
-      CanvasTool::PolygonLasso, CanvasTool::ContentAwareMove};
+      CanvasTool::PolygonLasso, CanvasTool::ContentAwareMove, CanvasTool::SelectionBrush};
   for (const auto tool : tools) {
     if (const auto index = CanvasWidget::selection_tool_index(tool); index >= 0) {
       canvas->set_selection_mode_for_tool(tool, selection_modes_[static_cast<std::size_t>(index)]);

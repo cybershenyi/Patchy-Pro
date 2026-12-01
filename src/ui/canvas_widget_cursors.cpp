@@ -311,6 +311,7 @@ bool CanvasWidget::apply_selection_cursor_for_mode(SelectionMode mode) {
       // No Intersect mode (like Quick Select): Shift+Alt shows the Add badge.
       setCursor(selection_tool_cursor(mode == SelectionMode::Intersect ? SelectionMode::Add : mode));
       return true;
+    case CanvasTool::SelectionBrush:
     case CanvasTool::QuickSelect:
       if (brush_outline_uses_overlay()) {
         // Too big for an OS cursor: the circle follows the pointer as a canvas overlay and

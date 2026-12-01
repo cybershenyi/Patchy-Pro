@@ -49,6 +49,7 @@ bool is_selection_tool(CanvasTool tool) noexcept {
     case CanvasTool::PolygonLasso:
     case CanvasTool::MagneticLasso:
     case CanvasTool::MagicWand:
+    case CanvasTool::SelectionBrush:
     case CanvasTool::QuickSelect:
     case CanvasTool::ObjectSelect:
     case CanvasTool::PatchTool:

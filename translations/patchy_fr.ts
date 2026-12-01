@@ -25436,6 +25436,10 @@ Voulez-vous le remplacer ?</translation>
         <translation>Baguette magique</translation>
     </message>
     <message>
+        <source>Selection Brush</source>
+        <translation>Selection Brush</translation>
+    </message>
+    <message>
         <source>Quick Select</source>
         <translation>Sélection rapide</translation>
     </message>

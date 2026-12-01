@@ -186,7 +186,7 @@ QString app_settings_file_path() {
   if (root.isEmpty()) {
 #ifdef Q_OS_MACOS
     // Qt's ini root on macOS is ~/.config; a Mac app keeps its files in Application Support.
-    root = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+    root = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/Patchy Studio");
 #else
     // Qt's user-scope ini root (%APPDATA% on Windows, ~/.config on Linux).
     const QSettings probe(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("RTsoft"),

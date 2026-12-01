@@ -6792,6 +6792,7 @@ bool MainWindow::save_document_to_path(QString path, std::optional<ImageSaveOpti
     if (!saved.has_value()) {
       return false;
     }
+    record_file_step(path, effective_image_options, policy.export_copy);
     const auto export_notes_suffix = export_notes_suffix_for(saved->notices);
     const bool saved_flattened_copy = saved->flattened_copy;
     if (saved_flattened_copy || policy.export_copy) {
@@ -6830,6 +6831,33 @@ bool MainWindow::save_document_to_path(QString path, std::optional<ImageSaveOpti
     }
   }
   return false;
+}
+
+QString MainWindow::write_recorded_flat_export(const QString& path,const QString& extension,const ImageSaveOptions& effective_image_options) {
+    const bool svg_export = extension == QStringLiteral("svg");
+    QString export_notes_suffix;
+    if (is_photoshop_document_extension(extension)) {
+      psd::DocumentIo::write_flat_rgb8_file(document(), to_filesystem_path(path));
+    } else if (svg_export) {
+      // The same structure-preserving writer as Save As: shape layers export
+      // as real vectors even from the "flat" export flow.
+      std::vector<std::string> svg_notices;
+      std::optional<Document> narrowed;
+      svg::DocumentIo::write_file(document_for_8bit_writer(document(), narrowed), to_filesystem_path(path),
+                                  &svg_notices);
+      export_notes_suffix = export_notes_suffix_for(svg_notices);
+    } else {
+      std::vector<std::string> writer_notices;
+      // The Saving dialog, like Save: the export writes a snapshot on a worker.
+      const Document snapshot = std::as_const(document());
+      run_save_write(path, /*on_worker*/ true, /*show_progress*/ true,
+                     [&snapshot, &path, &extension, &effective_image_options, &writer_notices](SaveProgress& progress) {
+                       const ScopedSaveProgress scope(progress);
+                       write_flat_image_file(snapshot, path, extension, effective_image_options, &writer_notices);
+                     });
+      export_notes_suffix = export_notes_suffix_for(writer_notices);
+    }
+    return export_notes_suffix;
 }
 
 void MainWindow::export_flat_image() {
@@ -6886,32 +6914,12 @@ void MainWindow::export_flat_image() {
       }
     }
     const auto effective_image_options = image_options.value_or(image_save_defaults_for_document());
-    QString export_notes_suffix;
-    if (is_photoshop_document_extension(extension)) {
-      psd::DocumentIo::write_flat_rgb8_file(document(), to_filesystem_path(path));
-    } else if (svg_export) {
-      // The same structure-preserving writer as Save As: shape layers export
-      // as real vectors even from the "flat" export flow.
-      std::vector<std::string> svg_notices;
-      std::optional<Document> narrowed;
-      svg::DocumentIo::write_file(document_for_8bit_writer(document(), narrowed), to_filesystem_path(path),
-                                  &svg_notices);
-      export_notes_suffix = export_notes_suffix_for(svg_notices);
-    } else {
-      std::vector<std::string> writer_notices;
-      // The Saving dialog, like Save: the export writes a snapshot on a worker.
-      const Document snapshot = std::as_const(document());
-      run_save_write(path, /*on_worker*/ true, /*show_progress*/ true,
-                     [&snapshot, &path, &extension, &effective_image_options, &writer_notices](SaveProgress& progress) {
-                       const ScopedSaveProgress scope(progress);
-                       write_flat_image_file(snapshot, path, extension, effective_image_options, &writer_notices);
-                     });
-      export_notes_suffix = export_notes_suffix_for(writer_notices);
-    }
+    const auto export_notes_suffix = write_recorded_flat_export(path,extension,effective_image_options);
     offer_browser_download_for_saved_file(path);
     if (!is_photoshop_document_extension(extension) && image_save_options_apply_to_extension(extension)) {
       persist_image_save_defaults(effective_image_options);
     }
+    record_file_step(path, effective_image_options, true);
     remember_save_directory_for_path(path);
     finish_file_export(tr("Exported %1").arg(path) + export_notes_suffix,
                        effective_image_options.export_reveal_in_file_explorer, path, /*reveal_is_file*/ true);
@@ -6989,6 +6997,10 @@ void MainWindow::export_for_web(const WebExportOpening* opening) {
                        const auto result = WebExportPreviewEngine::encode(source, job, prepared);
                        write_encoded_image_file(path, *result.bytes);
                      });
+    }
+    if (!recording_name_.isEmpty()) {
+      const auto preset = make_web_export_preset("Action",choice->settings,QSize(snapshot->width(),snapshot->height()));
+      record_step("web",{{"dir",QFileInfo(path).absolutePath()},{"ext",extension},{"preset",encode_web_action_preset(preset)}});
     }
     // The play count stays with the document, as the Layers as Animated exports keep it.
     if (job.animate && has_active_document()) {

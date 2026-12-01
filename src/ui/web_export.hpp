@@ -160,6 +160,8 @@ struct WebExportPreset {
   // Width as a percent of the document's (Smooth), or the whole-pixel factor times 100 (Pixel art).
   double scale_percent{100.0};
 };
+QByteArray encode_web_action_preset(const WebExportPreset&);
+std::optional<WebExportPreset> decode_web_action_preset(const QByteArray&);
 [[nodiscard]] std::vector<WebExportPreset> web_export_builtin_presets();
 [[nodiscard]] std::vector<WebExportPreset> load_web_export_user_presets();
 void save_web_export_user_presets(const std::vector<WebExportPreset>& presets);

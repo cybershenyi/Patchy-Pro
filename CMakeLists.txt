@@ -1572,6 +1572,7 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       src/ui/spin_box_edit_field_fix.hpp
       src/ui/spin_box_edit_field_fix.cpp
       src/ui/main_window_history.cpp
+      src/ui/main_window_recording.cpp
       src/ui/main_window_layer_ops.cpp
       src/ui/selection_modify_dialogs.hpp
       src/ui/selection_modify_dialogs.cpp
@@ -2023,6 +2024,13 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
     # main_window.cpp exceeds the default COFF section limit under MSVC.
     target_compile_options(patchy_ui PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/bigobj>)
     if(APPLE)
+      add_executable(patchy_studio_action_test EXCLUDE_FROM_ALL tests/studio/action_roundtrip.cpp)
+      target_link_libraries(patchy_studio_action_test PRIVATE patchy_ui)
+      patchy_configure_target(patchy_studio_action_test)
+      find_package(Qt6 REQUIRED COMPONENTS BundledFreetype FreetypePrivate)
+      add_library(patchy_mono STATIC src/ui/simsun_mono_mac.cpp)
+      target_link_libraries(patchy_mono PRIVATE Qt6::Gui Qt6::FreetypePrivate Qt6::BundledFreetype "-framework CoreText")
+      target_link_libraries(patchy_ui PRIVATE patchy_mono)
       target_sources(patchy_ui PRIVATE
         src/ui/coalesced_pointer_input_mac.mm
         src/ui/dialog_utils_mac.mm
@@ -2417,8 +2425,8 @@ exec \"$(dirname \"$(readlink -f \"$0\")\")/patchy\" --mcp-connector \"$@\"
       set_target_properties(patchy PROPERTIES
         OUTPUT_NAME "Patchy"
         MACOSX_BUNDLE_INFO_PLIST "${PROJECT_SOURCE_DIR}/packaging/macos/Info.plist.in"
-        MACOSX_BUNDLE_BUNDLE_NAME "Patchy"
-        MACOSX_BUNDLE_GUI_IDENTIFIER "com.rtsoft.patchy"
+        MACOSX_BUNDLE_BUNDLE_NAME "Patchy Studio"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "local.patchy.studio"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
         MACOSX_BUNDLE_ICON_FILE "patchy.icns"

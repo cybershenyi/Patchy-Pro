@@ -1,3 +1,4 @@
+#include <QDockWidget>
 #include <QSplitter>
 #include <QWindow>
 #include "ui/main_window.hpp"
@@ -5703,6 +5704,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     clamp_window_to_available_screen();
   }
   restore_panel_layout();
+  create_action_panel();
   layout_phase.end();
   startup_trace::Scope stylesheet_phase("mw.stylesheet");
   setStyleSheet(photoshop_style(tool_palette_factor_));
@@ -9256,6 +9258,7 @@ void MainWindow::commit_text_editor(QTextEdit* editor, QPoint document_point, st
   if (layer_id.has_value()) {
     if (auto* layer = document().find_layer(*layer_id); layer != nullptr) {
       commit_into_layer(*layer, std::move(pixels));
+      record_layer_template("editText", *layer);
     }
   } else {
     // Reuse the provisional's id when one was just removed: the row the user has watched since
@@ -9293,6 +9296,7 @@ void MainWindow::commit_text_editor(QTextEdit* editor, QPoint document_point, st
       refresh_text_color_button();
       return;
     }
+    record_layer_template(QStringLiteral("text"), text_layer);
     document().add_layer(std::move(text_layer));
   }
   refresh_layer_list();
@@ -9750,19 +9754,39 @@ void configure_text_character_spin(Spin* spin) {
 
 void MainWindow::open_text_character_dialog() {
   if (text_character_dialog_ != nullptr) {
+    character_dock_->show();
+    character_dock_->raise();
     text_character_dialog_->show();
     text_character_dialog_->raise();
     text_character_dialog_->activateWindow();
     sync_text_character_dialog_from_editor();
     return;
   }
-  auto* dialog = new QDialog(this);
-  dialog->setAttribute(Qt::WA_DeleteOnClose);
+  if (!character_dock_) {
+    character_dock_ = new QDockWidget(tr("Character"), this);
+    character_dock_->setObjectName(QStringLiteral("customCharacterDock"));
+    addDockWidget(Qt::RightDockWidgetArea, character_dock_);
+  }
+  auto* dialog = new QWidget(character_dock_);
+  character_dock_->setWidget(dialog);
   dialog->setObjectName(QStringLiteral("textCharacterDialog"));
   dialog->setWindowTitle(tr("Character"));
   text_character_dialog_ = dialog;
   auto* layout = new QFormLayout(dialog);
 
+  auto* family = new FontPickerCombo(dialog);
+  family->setObjectName("dockCharacterFamily");
+  family->setCurrentFont(text_font_combo_->currentFont());
+  layout->addRow(tr("Font:"),family);
+  auto* size = new QDoubleSpinBox(dialog);
+  size->setObjectName("dockCharacterSize");
+  size->setRange(text_size_spin_->minimum(), text_size_spin_->maximum());
+  size->setSuffix(QStringLiteral(" pt"));
+  size->setKeyboardTracking(false);
+  size->setValue(text_size_spin_->value());
+  layout->addRow(tr("Size:"),size);
+  connect(family,&QFontComboBox::currentFontChanged,text_font_combo_,&QFontComboBox::setCurrentFont);
+  connect(size,&QDoubleSpinBox::valueChanged,text_size_spin_,&QDoubleSpinBox::setValue);
   text_character_hint_label_ = new QLabel(tr("Select a text layer or click in text with the Type tool to edit these settings."), dialog);
   text_character_hint_label_->setObjectName(QStringLiteral("textCharacterHint"));
   text_character_hint_label_->setWordWrap(true);
@@ -9950,19 +9974,7 @@ void MainWindow::open_text_character_dialog() {
   append_themed_style(*dialog, dialog_spinbox_button_style());
   sync_text_character_dialog_from_editor();
   return_keyboard_after_text_panel_edits(*dialog);
-  run_non_modal_dialog(*dialog);
-  // WA_DeleteOnClose destroyed the dialog when the nested loop unwound.
-  text_character_hint_label_ = nullptr;
-  text_character_auto_leading_ = nullptr;
-  text_character_leading_spin_ = nullptr;
-  text_character_tracking_spin_ = nullptr;
-  text_character_h_scale_spin_ = nullptr;
-  text_character_v_scale_spin_ = nullptr;
-  text_character_faux_bold_ = nullptr;
-  text_character_faux_italic_ = nullptr;
-  text_character_rotate_roman_ = nullptr;
-  text_character_anti_alias_combo_ = nullptr;
-  text_character_style_buttons_.fill(nullptr);
+  character_dock_->show();
 }
 
 std::vector<LayerId> MainWindow::text_character_target_layer_ids() const {
@@ -10128,6 +10140,12 @@ void MainWindow::sync_text_character_dialog_from_editor() {
   const auto* layer = session_open ? nullptr : text_character_target_layer();
   const auto inputs = layer != nullptr ? text_render_inputs_from_layer(*layer) : std::nullopt;
   const bool enabled = !preview_dialog_edit_locked() && (session_open || inputs.has_value());
+  if (auto* family=text_character_dialog_->findChild<QFontComboBox*>("dockCharacterFamily")) {
+    QSignalBlocker guard(family); family->setCurrentFont(text_font_combo_->currentFont());
+  }
+  if (auto* size=text_character_dialog_->findChild<QDoubleSpinBox*>("dockCharacterSize")) {
+    QSignalBlocker guard(size); size->setValue(text_size_spin_->value());
+  }
   text_character_hint_label_->setVisible(!enabled);
   text_character_auto_leading_->setEnabled(enabled);
   text_character_tracking_spin_->setEnabled(enabled);

@@ -131,7 +131,7 @@ QString legacy_app_data_directory() {
 }
 
 MigrationResult migrate_legacy_app_data() {
-#ifdef Q_OS_WASM
+#if defined(Q_OS_WASM) || defined(Q_OS_MACOS)
   return {};
 #else
   const auto legacy = legacy_app_data_directory();
@@ -154,7 +154,7 @@ QString legacy_settings_directory() {
 }
 
 MigrationResult migrate_legacy_settings() {
-#ifdef Q_OS_WASM
+#if defined(Q_OS_WASM) || defined(Q_OS_MACOS)
   return {};
 #else
   const auto legacy = legacy_settings_directory();

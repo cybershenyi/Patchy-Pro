@@ -885,6 +885,13 @@ namespace {
 
 }  // namespace
 
+QByteArray encode_web_action_preset(const WebExportPreset& preset) {
+  return QJsonDocument(web_export_preset_json(preset)).toJson(QJsonDocument::Compact);
+}
+std::optional<WebExportPreset> decode_web_action_preset(const QByteArray& bytes) {
+  return web_export_preset_from_json(QJsonDocument::fromJson(bytes).object());
+}
+
 std::vector<WebExportPreset> web_export_builtin_presets() {
   std::vector<WebExportPreset> presets;
   const auto add = [&presets](const QString& name, const std::function<void(WebExportSettings&)>& configure) {

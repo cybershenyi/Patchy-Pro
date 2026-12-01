@@ -1,0 +1,538 @@
+#include "psd/psd_document_io.hpp"
+#include "ui/app_settings.hpp"
+#include "ui/canvas_widget.hpp"
+#include "ui/image_document_io.hpp"
+#include "ui/localization.hpp"
+#include "ui/main_window.hpp"
+#include "ui/main_window_shared.hpp"
+#include "ui/new_layer_dialog.hpp"
+#include "ui/web_export.hpp"
+#include <QBoxLayout>
+#include <QDir>
+#include <QDockWidget>
+#include <QFileInfo>
+#include <QInputDialog>
+#include <QMenuBar>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QScopedValueRollback>
+#include <QStatusBar>
+#include <QTimer>
+#include <QTreeWidget>
+
+namespace patchy::ui {
+#ifdef Q_OS_MACOS
+void install_title_language_button(QWidget *);
+#endif
+namespace {
+QString caption(const char *en, const char *zh) {
+  return QString::fromUtf8(
+      LocalizationManager::instance().current_language() == "zh_CN" ? zh : en);
+}
+// The same field list drives recording and replay. Per-document availability
+// flags and DDS source geometry belong to the target document, not the action.
+template <typename Options, typename Visitor>
+void visit_save_choices(Options &options, Visitor visit) {
+  visit("metadata_policy", options.metadata_policy);
+  visit("jpeg_quality", options.jpeg_quality);
+  visit("jpeg_progressive", options.jpeg_progressive);
+  visit("jpeg_optimize", options.jpeg_optimize);
+  visit("jpeg_exif_thumbnail", options.jpeg_exif_thumbnail);
+  visit("jpeg_exif_thumbnail_without_metadata",
+        options.jpeg_exif_thumbnail_without_metadata);
+  visit("bmp_encoding", options.bmp_encoding);
+  visit("bmp_palette_mode", options.bmp_palette_mode);
+  visit("bmp_palette_path", options.bmp_palette_path);
+  visit("ico_resample", options.ico_resample);
+  visit("cur_hotspot_x", options.cur_hotspot_x);
+  visit("cur_hotspot_y", options.cur_hotspot_y);
+  visit("cur_preserve_layer_hotspots", options.cur_preserve_layer_hotspots);
+  visit("pdf_lossless", options.pdf_lossless);
+  visit("pdf_jpeg_quality", options.pdf_jpeg_quality);
+  visit("pdf_keep_original_images", options.pdf_keep_original_images);
+  visit("pdf_searchable_text", options.pdf_searchable_text);
+  visit("pdf_pages", options.pdf_pages);
+  visit("pdf_include_ungrouped_layers", options.pdf_include_ungrouped_layers);
+  visit("pdf_include_hidden_groups", options.pdf_include_hidden_groups);
+  visit("pdf_editable_layers", options.pdf_editable_layers);
+  visit("pdf_missing_fonts_as_images", options.pdf_missing_fonts_as_images);
+  visit("export_scale", options.export_scale);
+  visit("export_trim_transparent", options.export_trim_transparent);
+  visit("export_width", options.export_width);
+  visit("export_height", options.export_height);
+  visit("export_fill_transparent", options.export_fill_transparent);
+  visit("export_background_color", options.export_background_color);
+  visit("export_cmyk", options.export_cmyk);
+  visit("export_black_ink_only", options.export_black_ink_only);
+  visit("export_color_explicit", options.export_color_explicit);
+  visit("psd_cmyk_proof", options.psd_cmyk_proof);
+  visit("bake_unsupported_blend_modes", options.bake_unsupported_blend_modes);
+  visit("webp_quality", options.webp_quality);
+  visit("webp_lossless", options.webp_lossless);
+  visit("webp_animate", options.webp_animate);
+  visit("animation_frame_delay_ms", options.animation_frame_delay_ms);
+  visit("webp_loop_count", options.webp_loop_count);
+  visit("gif_animate", options.gif_animate);
+  visit("gif_frame_delay_cs", options.gif_frame_delay_cs);
+  visit("palette_colors", options.palette_colors);
+  visit("palette_dither", options.palette_dither);
+  visit("palette_dither_amount", options.palette_dither_amount);
+  visit("png_palette", options.png_palette);
+  visit("jxr_quality", options.jxr_quality);
+  visit("jxr_lossless", options.jxr_lossless);
+  visit("jxl_quality", options.jxl_quality);
+  visit("jxl_lossless", options.jxl_lossless);
+  visit("jxl_effort", options.jxl_effort);
+  visit("avif_quality", options.avif_quality);
+  visit("avif_lossless", options.avif_lossless);
+  visit("avif_speed", options.avif_speed);
+  visit("jxl_animate", options.jxl_animate);
+  visit("jxl_loop_count", options.jxl_loop_count);
+  visit("apng_animate", options.apng_animate);
+  visit("apng_loop_count", options.apng_loop_count);
+  visit("rttex_encoding", options.rttex_encoding);
+  visit("rttex_jpeg_quality", options.rttex_jpeg_quality);
+  visit("rttex_power_of_two", options.rttex_power_of_two);
+  visit("rttex_force_square", options.rttex_force_square);
+  visit("rttex_force_alpha", options.rttex_force_alpha);
+  visit("rttex_compress", options.rttex_compress);
+  visit("dds_compression", options.dds_compression);
+  visit("dds_mipmaps", options.dds_mipmaps);
+}
+
+QVariantMap save_choices(const ImageSaveOptions &options) {
+  QVariantMap fields;
+  visit_save_choices(options, [&](const char *key, const auto &value) {
+    if constexpr (std::is_enum_v<std::decay_t<decltype(value)>>)
+      fields.insert(key, int(value));
+    else
+      fields.insert(key, QVariant::fromValue(value));
+  });
+  QVariantList sizes;
+  for (int size : options.ico_sizes)
+    sizes.append(size);
+  fields.insert("ico_sizes", sizes);
+  if (options.tiff_layers)
+    fields.insert("tiff_layers", *options.tiff_layers);
+  return fields;
+}
+
+ImageSaveOptions restore_save_choices(const QVariantMap &fields) {
+  ImageSaveOptions options;
+  visit_save_choices(options, [&](const char *key, auto &value) {
+    const auto it = fields.constFind(key);
+    if (it == fields.cend())
+      return;
+    using T = std::decay_t<decltype(value)>;
+    if constexpr (std::is_enum_v<T>)
+      value = static_cast<T>(it->toInt());
+    else
+      value = it->template value<T>();
+  });
+  if (fields.contains("tiff_layers"))
+    options.tiff_layers = fields.value("tiff_layers").toBool();
+  if (fields.contains("ico_sizes")) {
+    options.ico_sizes.clear();
+    for (const auto &size : fields.value("ico_sizes").toList())
+      options.ico_sizes.push_back(size.toInt());
+  }
+  return options;
+}
+QString step_title(const QVariantMap &step) {
+  const auto kind = step.value("kind").toString();
+  if (kind == "command")
+    return step.value("label", step.value("id")).toString();
+  if (kind == "solid")
+    return caption("Solid color layer", "纯色填充图层");
+  if (kind == "editText")
+    return caption("Edit text layer", "编辑文本图层");
+  if (kind == "command")
+    return caption("Command", "命令");
+  if (kind == "text")
+    return caption("Create text layer", "添加文本图层");
+  if (kind == "style")
+    return caption("Apply layer style", "应用图层样式");
+  if (kind == "group")
+    return caption("Group selected layers", "将选中图层编组");
+  if (kind == "fill")
+    return caption("Fill", "填充");
+  if (kind == "save")
+    return caption("Save", "保存");
+  if (kind == "export" || kind == "web")
+    return caption("Export", "导出");
+  return caption("Add layer", "添加图层");
+}
+} // namespace
+void MainWindow::create_action_panel() {
+  auto *dock = new QDockWidget(caption("Actions", "动作"), this);
+  dock->setObjectName("customActionsDock");
+  auto *body = new QWidget(dock);
+  auto *column = new QVBoxLayout(body);
+  action_tree_ = new QTreeWidget(body);
+  action_tree_->setHeaderHidden(true);
+  column->addWidget(action_tree_);
+  auto *row = new QHBoxLayout;
+  column->addLayout(row);
+  auto button = [&](const QString &label) {
+    auto *b = new QPushButton(label, body);
+    row->addWidget(b);
+    return b;
+  };
+  auto *record = button(caption("Record", "录制"));
+  auto *stop = button(caption("Stop", "停止"));
+  auto *play = button(caption("Play", "播放"));
+  auto *remove = button(caption("Delete", "删除"));
+  record->setObjectName("actionRecordButton");
+  stop->setObjectName("actionStopButton");
+  play->setObjectName("actionPlayButton");
+  remove->setObjectName("actionDeleteButton");
+  stop->setEnabled(false);
+  recorded_actions_ = app_settings().value("customActions/library").toMap();
+  for (auto it = recorded_actions_.cbegin(); it != recorded_actions_.cend();
+       ++it) {
+    auto *item = new QTreeWidgetItem(action_tree_, {it.key()});
+    for (const auto &step : it.value().toList())
+      new QTreeWidgetItem(item, {step_title(step.toMap())});
+  }
+  auto recording_ui = [=](bool active) {
+    record->setEnabled(!active);
+    stop->setEnabled(active);
+    play->setEnabled(!active);
+    remove->setEnabled(!active);
+  };
+  connect(record, &QPushButton::clicked, this, [=, this] {
+    if (!has_active_document()) {
+      show_status_error(tr("No document"));
+      return;
+    }
+    bool ok = false;
+    auto name = QInputDialog::getText(this, dock->windowTitle(),
+                                      caption("Action name", "动作名称"),
+                                      QLineEdit::Normal, {}, &ok)
+                    .trimmed();
+    if (!ok || name.isEmpty())
+      return;
+    if (recorded_actions_.contains(name)) {
+      show_status_error(caption("Name already exists", "动作名称已存在"));
+      return;
+    }
+    recording_name_ = name;
+    recorded_actions_.insert(name, QVariantList{});
+    action_tree_->setCurrentItem(new QTreeWidgetItem(action_tree_, {name}));
+    recording_ui(true);
+  });
+  connect(stop, &QPushButton::clicked, this, [=, this] {
+    finish_active_text_editor();
+    recording_name_.clear();
+    recording_ui(false);
+  });
+  auto selected = [this]() {
+    auto *item = action_tree_->currentItem();
+    return item && item->parent() ? item->parent() : item;
+  };
+  connect(remove, &QPushButton::clicked, this, [=, this] {
+    auto *item = selected();
+    if (!item ||
+        QMessageBox::question(this, dock->windowTitle(),
+                              caption("Delete this action?",
+                                      "删除这个动作？")) != QMessageBox::Yes)
+      return;
+    const auto id = "recorded." + item->text(0);
+    if (const auto *cmd = hotkey_registry_.find_command(id)) {
+      auto action = cmd->action;
+      hotkey_registry_.unregister_command(id);
+      if (action)
+        action->deleteLater();
+    }
+    recorded_actions_.remove(item->text(0));
+    delete item;
+    app_settings().setValue("customActions/library", recorded_actions_);
+  });
+  connect(play, &QPushButton::clicked, this, [=, this] {
+    if (!selected() || !has_active_document() || playing_action_)
+      return;
+    finish_active_text_editor();
+    const auto steps = recorded_actions_.value(selected()->text(0)).toList();
+    const auto session_id = session().session_id;
+    QScopedValueRollback<bool> guard(playing_action_, true);
+    try {
+      for (qsizetype i = 0; i < steps.size(); ++i) {
+        if (!has_active_document() || session().session_id != session_id ||
+            !replay_step(steps[i].toMap())) {
+          show_status_error(
+              caption("Stopped at step %1", "已在第 %1 步停止").arg(i + 1));
+          return;
+        }
+      }
+    } catch (const std::exception &e) {
+      show_status_error(QString::fromUtf8(e.what()));
+    }
+  });
+  auto bindShortcut = [this, play](QTreeWidgetItem *item) {
+    const auto name = item->text(0);
+    auto *command = new QAction(name, this);
+    addAction(command);
+    connect(command, &QAction::triggered, this, [this, play, name] {
+      const auto items = action_tree_->findItems(name, Qt::MatchExactly);
+      if (!items.empty() && recording_name_.isEmpty()) {
+        action_tree_->setCurrentItem(items.first());
+        play->click();
+      }
+    });
+    register_hotkey(command, "recorded." + name, QKeySequence{},
+                    QStringLiteral("Actions"));
+    hotkey_registry_.apply_to_actions();
+  };
+  for (int i = 0; i < action_tree_->topLevelItemCount(); ++i)
+    bindShortcut(action_tree_->topLevelItem(i));
+  connect(stop, &QPushButton::clicked, this, [this, bindShortcut] {
+    for (int i = 0; i < action_tree_->topLevelItemCount(); ++i) {
+      auto *item = action_tree_->topLevelItem(i);
+      if (!hotkey_registry_.find_command("recorded." + item->text(0)))
+        bindShortcut(item);
+    }
+  });
+  for (const auto &id :
+       {"select.all", "select.deselect", "select.inverse", "layer.merge_down",
+        "layer.merge_visible", "layer.duplicate", "image.flip_horizontal",
+        "image.flip_vertical", "image.rotate_cw", "image.rotate_ccw",
+        "image.rotate_180"}) {
+    if (const auto *command = hotkey_registry_.find_command(id);
+        command && command->action)
+      connect(command->action, &QAction::triggered, this, [this, id] {
+        record_step(
+            "command",
+            {{"id", id},
+             {"label",
+              clean_action_text(hotkey_registry_.find_command(id)->action)}});
+      });
+  }
+  register_retranslation([=, this] {
+    dock->setWindowTitle(caption("Actions", "动作"));
+    record->setText(caption("Record", "录制"));
+    stop->setText(caption("Stop", "停止"));
+    play->setText(caption("Play", "播放"));
+    remove->setText(caption("Delete", "删除"));
+    if (character_dock_) {
+      character_dock_->setWindowTitle(tr("Character"));
+      const auto language = LocalizationManager::instance().current_language();
+      if (character_dock_->property("panelLanguage").toString() != language) {
+        const bool hidden = character_dock_->isHidden();
+        delete text_character_dialog_.data();
+        open_text_character_dialog();
+        character_dock_->setVisible(!hidden);
+        character_dock_->setProperty("panelLanguage", language);
+      }
+    }
+    for (int i = 0; i < action_tree_->topLevelItemCount(); ++i) {
+      auto *item = action_tree_->topLevelItem(i);
+      const auto steps = recorded_actions_.value(item->text(0)).toList();
+      for (int j = 0; j < item->childCount() && j < steps.size(); ++j)
+        item->child(j)->setText(0, step_title(steps[j].toMap()));
+    }
+  });
+  dock->setWidget(body);
+  addDockWidget(Qt::RightDockWidgetArea, dock);
+  if (auto *menu = menuBar()->findChild<QMenu *>("windowMenu"))
+    menu->addAction(dock->toggleViewAction());
+  open_text_character_dialog();
+  tabifyDockWidget(character_dock_, dock);
+  dock->raise();
+#ifdef Q_OS_MACOS
+  QTimer::singleShot(0, this, [this] { install_title_language_button(this); });
+#endif
+}
+void MainWindow::record_step(QString kind, QVariantMap values) {
+  if (recording_name_.isEmpty() || playing_action_)
+    return;
+  values.insert("kind", kind);
+  auto steps = recorded_actions_.value(recording_name_).toList();
+  steps.append(values);
+  recorded_actions_.insert(recording_name_, steps);
+  app_settings().setValue("customActions/library", recorded_actions_);
+  const auto items = action_tree_->findItems(recording_name_, Qt::MatchExactly);
+  if (!items.empty()) {
+    new QTreeWidgetItem(items.first(), {step_title(values)});
+    items.first()->setExpanded(true);
+  }
+}
+void MainWindow::record_layer_template(QString kind, const Layer &layer) {
+  if (recording_name_.isEmpty() || playing_action_)
+    return;
+  try {
+    Document sample(kind == "style" ? 1 : document().width(),
+                    kind == "style" ? 1 : document().height(),
+                    document().format());
+    sample.color_state() = std::as_const(document()).color_state();
+    if (kind == "style") {
+      Layer styled(sample.allocate_layer_id(), "Style",
+                   PixelBuffer(1, 1, PixelFormat::rgba8()));
+      styled.layer_style() = layer.layer_style();
+      sample.add_layer(std::move(styled));
+    } else
+      sample.add_layer(layer);
+    const auto bytes = psd::DocumentIo::write_layered_rgb8(sample);
+    record_step(
+        kind, {{"data", QByteArray(reinterpret_cast<const char *>(bytes.data()),
+                                   bytes.size())}});
+  } catch (const std::exception &e) {
+    show_status_error(QString::fromUtf8(e.what()));
+  }
+}
+void MainWindow::record_file_step(const QString &path,
+                                  const ImageSaveOptions &o, bool exporting) {
+  if (recording_name_.isEmpty() || playing_action_)
+    return;
+  QFileInfo file(path);
+  record_step(exporting ? "export" : "save", {{"ext", file.suffix()},
+                                              {"dir", file.absolutePath()},
+                                              {"options", save_choices(o)}});
+}
+bool MainWindow::replay_step(const QVariantMap &s) {
+  const auto kind = s.value("kind").toString();
+  if (kind == "layer") {
+    NewLayerSettings n;
+    n.name = s.value("name").toString();
+    n.opacity = s.value("opacity", 1).toFloat();
+    n.blend_mode = BlendMode(s.value("mode").toInt());
+    n.color_label = s.value("label").toUInt();
+    n.clip_to_previous = s.value("clip").toBool();
+    if (s.contains("color"))
+      n.fill_color = s.value("color").value<QColor>();
+    if (s.contains("neutral"))
+      n.neutral_fill = NeutralFillColor(s.value("neutral").toInt());
+    add_layer(s.contains("name") ? &n : nullptr, s.value("below").toBool());
+  } else if (kind == "command") {
+    const auto *command =
+        hotkey_registry_.find_command(s.value("id").toString());
+    if (!command || !command->action || !command->action->isEnabled())
+      return false;
+    command->action->trigger();
+  } else if (kind == "solid") {
+    const auto color = s.value("color").value<QColor>();
+    VectorFill fill;
+    fill.kind = VectorFillKind::Solid;
+    fill.color = {uint8_t(color.red()), uint8_t(color.green()),
+                  uint8_t(color.blue())};
+    create_fill_layer(fill, s.value("name").toString(), tr("New fill layer"),
+                      s.value("opacity", 1).toFloat());
+  } else if (kind == "group") {
+    auto before = document().active_layer_id();
+    std::vector<LayerId> members;
+    for (const auto &value : s.value("members").toList()) {
+      const auto entry = value.toMap();
+      if (entry.value("active").toBool()) {
+        if (!before)
+          return false;
+        members.push_back(*before);
+      } else {
+        const auto name = entry.value("name").toString().toStdString();
+        std::vector<LayerId> matches;
+        const auto find_named = [&](auto &&self,
+                                    const std::vector<Layer> &layers) -> void {
+          for (const auto &layer : layers) {
+            if (layer.name() == name)
+              matches.push_back(layer.id());
+            self(self, layer.children());
+          }
+        };
+        find_named(find_named, std::as_const(document()).layers());
+        if (matches.size() != 1)
+          return false;
+        members.push_back(matches.front());
+      }
+    }
+    create_layer_folder_from_layers(std::move(members));
+    return before != document().active_layer_id();
+  } else if (kind == "fill") {
+    FillCommandBlend b;
+    b.opacity = s.value("opacity").toInt();
+    b.mode.kind = PaintModeKind(s.value("kindMode").toInt());
+    b.mode.blend = BlendMode(s.value("mode").toInt());
+    b.preserve_transparency = s.value("preserve").toBool();
+    fill_active_layer_with_color(s.value("color").value<QColor>(), tr("Fill"),
+                                 b, s.value("intensity").toDouble());
+  } else if (kind == "style" || kind == "text" || kind == "editText") {
+    const auto data = s.value("data").toByteArray();
+    const auto sample = psd::DocumentIo::read(
+        {reinterpret_cast<const uint8_t *>(data.constData()),
+         size_t(data.size())});
+    if (sample.layers().empty())
+      return false;
+    const auto &layer = sample.layers().back();
+    if (kind == "style") {
+      const auto id = document().active_layer_id();
+      if (!id)
+        return false;
+      auto *target = document().find_layer(*id);
+      if (!target)
+        return false;
+      push_undo_snapshot(tr("Layer style"));
+      target = document().find_layer(*id);
+      clear_layer_psd_style_source(*target);
+      target->layer_style() = layer.layer_style();
+    } else if (kind == "editText") {
+      const auto id = document().active_layer_id();
+      if (!id)
+        return false;
+      const auto *current = std::as_const(document()).find_layer(*id);
+      if (!current || !layer_is_text(*current))
+        return false;
+      push_undo_snapshot(tr("Type"));
+      auto *target = document().find_layer(*id);
+      target->set_pixels(layer.pixels());
+      target->set_bounds(layer.bounds());
+      target->metadata() = layer.metadata();
+      target->set_name(layer.name());
+    } else {
+      auto copy = clone_layer_tree_with_document_ids(document(), layer);
+      if (!copy)
+        return false;
+      auto id = copy->id();
+      push_undo_snapshot(tr("Type"));
+      insert_layer_after_anchor(document(), std::move(*copy),
+                                document().active_layer_id());
+      document().set_active_layer(id);
+    }
+    refresh_layer_list();
+    refresh_layer_controls();
+    canvas_->document_changed();
+  } else if (kind == "save" || kind == "export" || kind == "web") {
+    const auto ext = s.value("ext").toString();
+    const auto base = QFileInfo(session().title).completeBaseName();
+    QDir dir(s.value("dir").toString());
+    const QString stem = base.isEmpty() ? QStringLiteral("Untitled") : base;
+    QString path = dir.filePath(stem + "." + ext);
+    for (int n = 1; QFileInfo::exists(path); ++n)
+      path = dir.filePath(stem + "-" + QString::number(n) + "." + ext);
+    if (kind == "web") {
+      const auto preset =
+          decode_web_action_preset(s.value("preset").toByteArray());
+      if (!preset)
+        return false;
+      const QSize size(document().width(), document().height());
+      const auto settings = apply_web_export_preset(*preset, {}, size);
+      const auto job = web_export_job(settings, settings.format, size);
+      std::optional<Document> narrowed;
+      const auto &source = document_for_8bit_writer(document(), narrowed);
+      const auto prepared =
+          job.animate ? nullptr
+                      : WebExportPreviewEngine::prepare(
+                            source, job.geometry, job.convert_to_srgb, nullptr);
+      const auto result = WebExportPreviewEngine::encode(source, job, prepared);
+      if (!result.bytes)
+        return false;
+      write_encoded_image_file(path, *result.bytes);
+      return true;
+    }
+    const auto o = restore_save_choices(s.value("options").toMap());
+    if (kind == "export") {
+      write_recorded_flat_export(path, ext.toLower(), o);
+      return true;
+    }
+    return save_document_to_path(path, o, {false, true, kind == "export"});
+  } else
+    return false;
+  return true;
+}
+} // namespace patchy::ui

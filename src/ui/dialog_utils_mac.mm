@@ -19,6 +19,23 @@
 #include <QWindow>
 
 #import <AppKit/AppKit.h>
+#include "ui/localization.hpp"
+
+@interface PatchyLocaleButton : NSButton
+- (void)refreshLanguage;
+@end
+@implementation PatchyLocaleButton
+- (void)refreshLanguage {
+  bool chinese = patchy::ui::LocalizationManager::instance().current_language() == "zh_CN";
+  self.title = chinese ? @"🇨🇳 简中" : @"🇺🇸 EN";
+  self.toolTip = chinese ? @"切换到 English" : @"Switch to 简体中文";
+}
+- (void)toggleLocale:(id)sender {
+  auto& locale = patchy::ui::LocalizationManager::instance();
+  locale.set_language(locale.current_language() == "zh_CN" ? "en" : "zh_CN");
+  [self refreshLanguage];
+}
+@end
 
 namespace patchy::ui {
 
@@ -101,6 +118,24 @@ private:
 };
 
 }  // namespace
+
+void install_title_language_button(QWidget* owner) {
+  if (!platform_is_cocoa()) return;
+  owner->winId();
+  NSWindow* window = ns_window_for_widget(owner);
+  if (!window) return;
+  auto* accessory = [[NSTitlebarAccessoryViewController alloc] init];
+  auto* button = [[PatchyLocaleButton alloc] initWithFrame:NSMakeRect(0,0,88,24)];
+  button.target = button;
+  button.action = @selector(toggleLocale:);
+  button.bezelStyle = NSBezelStyleRounded;
+  [button refreshLanguage];
+  accessory.view = button;
+  accessory.layoutAttribute = NSLayoutAttributeRight;
+  [window addTitlebarAccessoryViewController:accessory];
+  [button release];
+  [accessory release];
+}
 
 void keep_dialog_above_parent_window(QDialog& dialog) {
   if (!platform_is_cocoa() || dialog.property(kDialogAnchorInstalledProperty).toBool()) {

@@ -39,6 +39,9 @@
 #include <utility>
 
 namespace patchy::ui {
+#ifdef Q_OS_MACOS
+bool draw_simsun_mono(QPainter&,const QRawFont&,quint32,QPointF,QColor);
+#endif
 bool document_has_faux_italic(const QTextDocument& document);
 QTransform faux_italic_shear(double baseline_y);
 double dominant_text_run_size(const TextToolSettings& settings, const QString& rich_text_runs);
@@ -831,6 +834,8 @@ void draw_document_glyph_run(QPainter& painter, const QPointF& origin, const QGl
   painter.save();
   painter.setRenderHint(QPainter::Antialiasing, painter.testRenderHint(QPainter::TextAntialiasing));
   for (qsizetype index = 0; index < indexes.size() && index < positions.size(); ++index) {
+    if (!painter.testRenderHint(QPainter::TextAntialiasing) &&
+        draw_simsun_mono(painter,raw_font,indexes[index],origin+positions[index],color)) continue;
     auto path = raw_font.pathForGlyph(indexes[index]);
     if (path.isEmpty()) {
       image_indexes.push_back(indexes[index]);

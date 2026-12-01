@@ -50,3 +50,15 @@ For editing tools, files and formats, see the [full feature list](features.md).
 - GIMP-style and Krita-style shortcut sets also move the canvas tool modifiers those programs put on Ctrl: Ctrl zooms out with the Zoom tool, picks colors with the painting tools and sets the Clone and Healing source (GIMP-style also: Ctrl+wheel zooms, Ctrl swaps Dodge and Burn or Blur and Sharpen, Ctrl subtracts from a selection); Patchy default and Photoshop-style keep Alt for all of these
 - Localized in twelve languages: English, German, Spanish, French, Italian, Brazilian Portuguese, Russian, Polish, Japanese, Korean, Chinese (Simplified and Traditional), following the system or Preferences, which also set the interface scale and a separate text size (80% to 125%); on Windows a Chinese, Japanese or Korean interface uses the font Windows itself uses for that language (Microsoft JhengHei UI for Traditional Chinese, Microsoft YaHei UI, Yu Gothic UI, Malgun Gothic)
 - UI themes: Dark, Light, eight bundled themes (Darkest, Medium Gray, Solarized Dark, Nord, Dracula, Gruvbox Dark, High Contrast, Dink Smallwood), or your own: a `.patchytheme` color file or a theme package (folder or .zip) adding SVG, PNG, BMP icons (icon-set files that say `currentColor` take the theme's icon color), a tiled backdrop, event sounds and effects (fireworks, confetti, sprites), and sandboxed scripts for a theme menu, cursors and a splash. Preferences > Colors and Themes previews each theme, its startup sound, version, author and description, lists what a theme's files got wrong under Problems found, warns if it needs a newer Patchy, keeps script trust per theme, imports and exports, and its How to Make a Theme button opens the guide: [Making a Patchy theme](making-themes.md). Start from [themes/example-package](../themes/example-package/theme.json)
+
+
+## Local Studio edition
+
+The Actions dock records new pixel layers, text layers and their edits, grouping,
+solid color fills, layer styles, selected editing commands, saves and exports.
+Choose Record, name the action, work on a document, then choose Stop. Select it
+and press Play on another document. Playback uses the active layer or selection.
+Saved files use the current document name and a numbered suffix if needed.
+Recorded actions can receive shortcuts in Preferences. Actions live in the Studio
+settings folder. Character is a dock with font and size controls. On macOS the
+title-bar language button switches between Simplified Chinese and English.

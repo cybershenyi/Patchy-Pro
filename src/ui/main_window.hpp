@@ -40,7 +40,9 @@
 #include "ui/unit_spin_box.hpp"
 #include "ui/update_installer.hpp"
 
+#include <QVariant>
 #include <QBrush>
+class QTreeWidget;
 #include <QByteArray>
 #include <QColor>
 #include <QElapsedTimer>
@@ -719,6 +721,7 @@ private:
   };
 
   friend class MainWindowTestAccess;
+  friend class StudioActionTest;
   // Layer dialogs (Shape Appearance, Layer Style, adjustment settings) refuse
   // to open while a Free Transform, Warp, or path transform session is
   // pending: their edits would land under the session's baked preview and
@@ -841,6 +844,17 @@ private:
   void resize_window_from_global_point(QPoint global_position);
   void set_window_screen_size(QSize physical_size);
   void create_docks();
+  void create_action_panel();
+  void record_step(QString kind, QVariantMap values = {});
+  void record_layer_template(QString kind, const Layer& layer);
+  QString write_recorded_flat_export(const QString&,const QString&,const ImageSaveOptions&);
+  void record_file_step(const QString& path, const ImageSaveOptions& options, bool exporting);
+  bool replay_step(const QVariantMap& step);
+  QTreeWidget* action_tree_{};
+  QString recording_name_;
+  bool playing_action_{};
+  QVariantMap recorded_actions_;
+  QDockWidget* character_dock_{};
   // Window menu toggles for the side panels and the two toolbars, sorted by their current
   // text each time the menu opens (GitHub issue 163). Runs once, after create_docks.
   void install_window_panel_entries();
@@ -4473,7 +4487,7 @@ private:
   // the dialog and its controls are exempt from the focus-loss auto-commit via
   // is_text_option_widget, unlike Warp which commits first.
   QPushButton* text_character_button_{nullptr};
-  QPointer<QDialog> text_character_dialog_;
+  QPointer<QWidget> text_character_dialog_;
   QLabel* text_character_hint_label_{nullptr};
   QLabel* path_point_count_chip_{nullptr};
   QDoubleSpinBox* hdr_exposure_spin_{nullptr};

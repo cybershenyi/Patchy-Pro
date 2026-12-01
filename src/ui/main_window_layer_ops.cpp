@@ -1974,6 +1974,17 @@ void MainWindow::add_layer(const NewLayerSettings* settings, bool below) {
     }
   }
   doc.set_active_layer(layer_id);
+  QVariantMap fields{{"below", below}};
+  if (settings) {
+    fields.insert("name", settings->name);
+    fields.insert("opacity", settings->opacity);
+    fields.insert("mode", int(settings->blend_mode));
+    fields.insert("label", settings->color_label);
+    fields.insert("clip", settings->clip_to_previous);
+    if (settings->fill_color) fields.insert("color", *settings->fill_color);
+    if (settings->neutral_fill) fields.insert("neutral", int(*settings->neutral_fill));
+  }
+  record_step("layer", fields);
   refresh_layer_list();
   refresh_layer_controls();
   canvas_->document_changed();
@@ -2040,6 +2051,13 @@ void MainWindow::create_layer_folder_from_layers(std::vector<LayerId> ids) {
     show_status_error(tr("The Background layer cannot go inside a folder"));
     return;
   }
+  QVariantList members;
+  if (!recording_name_.isEmpty()) {
+    for (const auto id : grouped_ids) {
+      const auto* member = std::as_const(doc).find_layer(id);
+      if (member) members.append(QVariantMap{{"active",doc.active_layer_id()==id},{"name",QString::fromStdString(member->name())}});
+    }
+  }
   const auto destination = common_sibling_grouping_destination(doc.layers(), grouped_ids);
 
   push_undo_snapshot(tr("New folder"));
@@ -2068,6 +2086,7 @@ void MainWindow::create_layer_folder_from_layers(std::vector<LayerId> ids) {
   refresh_layer_controls();
   refresh_document_info();
   canvas_->document_changed();
+  record_step("group", {{"members",members}});
   statusBar()->showMessage(tr("Created folder"));
 }
 
@@ -3691,6 +3710,7 @@ void MainWindow::edit_active_layer_style(std::optional<LayerStyleEffect> start_e
     canvas_->document_changed();
     refresh_layer_list();
     select_layers_in_layer_list(selected, active.value_or(ids.front()));
+    if (auto* styled = std::as_const(doc).find_layer(active.value_or(ids.front()))) record_layer_template("style", *styled);
     statusBar()->showMessage(tr("Updated layer style"));
   } else if (took_library_patterns) {
     canvas_->document_changed();
@@ -6062,6 +6082,10 @@ void MainWindow::fill_active_layer_with_color(QColor color, QString label, std::
     affected = unite_rect(affected, patchy::fill_rect(doc, id, target, options));
   }
   if (!affected.empty()) {
+    if (!blend || blend->pattern_tile.empty())
+      record_step("fill", {{"color",color},{"intensity",intensity_stops},{"opacity",blend ? blend->opacity : 100},
+        {"mode",int(options.fill_paint_mode.blend)},{"kindMode",int(options.fill_paint_mode.kind)},
+        {"preserve",blend && blend->preserve_transparency}});
     canvas_->document_changed(to_qrect(affected));
   }
 }

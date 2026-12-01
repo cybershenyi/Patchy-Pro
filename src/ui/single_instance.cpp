@@ -92,7 +92,7 @@ QString single_instance_server_name() {
   if (user.isEmpty()) {
     user = qEnvironmentVariable("USER");
   }
-  const auto name = QStringLiteral("Patchy-SingleInstance-") + user;
+  const auto name = QStringLiteral("Patchy-Studio-SingleInstance-") + user;
 #ifdef Q_OS_LINUX
   // Inside Flatpak, QLocalServer's default socket location is the per-sandbox /tmp, so a
   // second `flatpak run` would never find the first instance's socket. $XDG_RUNTIME_DIR/

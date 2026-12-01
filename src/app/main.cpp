@@ -488,7 +488,11 @@ int main(int argc, char* argv[]) {
   app.setStyle(new patchy::ui::AppStyle);
   // Qt 6.11.3 collapses the text field of a styled spin box without buttons to 1 px.
   patchy::ui::install_spin_box_edit_field_fix();
+#ifdef Q_OS_MACOS
+  app.setApplicationName(QStringLiteral("Patchy Studio"));
+#else
   app.setApplicationName(QStringLiteral("Patchy"));
+#endif
   app.setApplicationVersion(QStringLiteral(PATCHY_VERSION));
   // Keep the internal app identity for settings without letting Qt append " - Patchy" to every native window title.
   app.setApplicationDisplayName(QString());

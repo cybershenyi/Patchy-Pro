@@ -1681,6 +1681,8 @@ void MainWindow::create_fill_layer(const VectorFill& fill, const QString& name, 
   const auto layer_id = layer.id();
   insert_layer_after_anchor(doc, std::move(layer), anchor_id);
   doc.set_active_layer(layer_id);
+  if (fill.kind == VectorFillKind::Solid)
+    record_step("solid", {{"color",QColor(fill.color.red,fill.color.green,fill.color.blue)},{"name",name},{"opacity",opacity}});
   refresh_layer_list();
   refresh_layer_controls();
   canvas_->document_changed();

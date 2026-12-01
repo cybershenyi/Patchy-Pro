@@ -260,10 +260,17 @@ void ThemeManager::clear_custom_theme(bool persist) {
 
 void ThemeManager::load_saved_preference() {
   auto settings = app_settings();
+  // Earlier Studio releases saved "system" during setup. Adopt the new
+  // workspace once, then keep the scheme the user picks in Preferences.
+  if (!settings.contains("studio/workspaceTheme5")) {
+    if (settings.value(color_scheme_key()).toString() == QStringLiteral("system"))
+      settings.setValue(color_scheme_key(), QStringLiteral("dark"));
+    settings.setValue("studio/workspaceTheme5", true);
+  }
   const auto token =
       settings
           .value(color_scheme_key(),
-                 color_scheme_preference_to_token(ColorSchemePreference::FollowSystem))
+                 color_scheme_preference_to_token(ColorSchemePreference::Dark))
           .toString();
   set_preference(color_scheme_preference_from_token(token), /*persist=*/false);
 

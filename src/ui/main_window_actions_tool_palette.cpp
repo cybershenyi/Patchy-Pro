@@ -1696,7 +1696,7 @@ void MainWindow::build_tool_palette(ActionBuildContext& ctx) {
       return true;
     };
     QObject::connect(cycle, &QAction::triggered, button, [step_group] { step_group(ToolGroupStep::Cycle); });
-    if (!cycle_shortcut.isEmpty()) {
+    if (!cycle_shortcut.isEmpty() && default_action->data().toInt() != static_cast<int>(CanvasTool::SelectionBrush)) {
       new ToolGroupLetterFilter(
           default_action, QKeySequence(cycle_shortcut[0].key()), [this, step_group, default_action] {
             if (!use_shift_for_tool_switch_) {
@@ -1748,16 +1748,16 @@ void MainWindow::build_tool_palette(ActionBuildContext& ctx) {
   auto* lasso_menu = new ToolFlyoutMenu(tr("Lasso Tools"), tool_palette);
   lasso_menu->setObjectName(QStringLiteral("lassoToolMenu"));
   bind_widget_text(lasso_menu, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Lasso Tools"));
-  auto* lasso_action = create_flyout_tool_action(lasso_menu, tr("Lasso"), CanvasTool::Lasso, QKeySequence(Qt::Key_L));
+  auto* selection_brush_action = create_flyout_tool_action(lasso_menu, tr("Selection Brush"), CanvasTool::SelectionBrush, QKeySequence(Qt::Key_L));
+  auto* lasso_action = create_flyout_tool_action(lasso_menu, tr("Lasso"), CanvasTool::Lasso, QKeySequence());
   auto* polygon_lasso_action =
       create_flyout_tool_action(lasso_menu, tr("Polygonal Lasso"), CanvasTool::PolygonLasso, QKeySequence());
   auto* magnetic_lasso_action = create_flyout_tool_action(lasso_menu, tr("Magnetic Lasso"), CanvasTool::MagneticLasso,
                                                           QKeySequence());
-  auto* selection_brush_action = create_flyout_tool_action(lasso_menu, tr("Selection Brush"), CanvasTool::SelectionBrush, QKeySequence());
   auto* lasso_tool_button = new QToolButton(tool_palette);
   lasso_tool_button->setObjectName(QStringLiteral("lassoToolButton"));
-  configure_tool_flyout(tool_palette, lasso_menu, lasso_tool_button, lasso_action,
-                        {lasso_action, selection_brush_action, polygon_lasso_action, magnetic_lasso_action},
+  configure_tool_flyout(tool_palette, lasso_menu, lasso_tool_button, selection_brush_action,
+                        {selection_brush_action, lasso_action, polygon_lasso_action, magnetic_lasso_action},
                         QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Cycle Lasso Tools"),
                         "toolCycleLassoAction", "tools.cycle.lasso", QKeySequence(Qt::SHIFT | Qt::Key_L));
   auto* wand_menu = new ToolFlyoutMenu(tr("Wand Tools"), tool_palette);

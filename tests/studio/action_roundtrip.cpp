@@ -5,10 +5,12 @@
 #include "ui/localization.hpp"
 #include "ui/main_window.hpp"
 #include "ui/new_layer_dialog.hpp"
+#include "ui/theme_manager.hpp"
 #include <QApplication>
 #include <QComboBox>
 #include <QDockWidget>
 #include <QFileInfo>
+#include <QEventLoop>
 #include <QInputDialog>
 #include <QKeySequenceEdit>
 #include <QLineEdit>
@@ -31,6 +33,15 @@ static void require(bool ok, const char *why) {
 class StudioActionTest {
 public:
   static void run(QString dir) {
+    require(stored_gui_scale_percent() == 135, "default UI scale");
+    auto& theme = ThemeManager::instance();
+    app_settings().setValue("preferences/colorScheme", "system");
+    theme.load_saved_preference();
+    require(theme.preference() == ColorSchemePreference::Dark, "Studio starts with dark panels");
+    theme.set_preference(ColorSchemePreference::FollowSystem, true);
+    theme.load_saved_preference();
+    require(theme.preference() == ColorSchemePreference::FollowSystem, "later theme choice persists");
+    theme.set_preference(ColorSchemePreference::Dark, true);
     auto makeDoc = [](MainWindow &w, int width, const char *name) {
       Document d(width, 80, PixelFormat::rgba8());
       d.add_pixel_layer("Base", PixelBuffer(width, 80, PixelFormat::rgba8()));
@@ -45,6 +56,10 @@ public:
       makeDoc(w, 160, "First");
       auto *dock = w.findChild<QDockWidget *>("customActionsDock");
       require(dock, "action dock");
+      QApplication::processEvents();
+      auto* visibleLayers = w.findChild<QDockWidget*>("studio.layersDock");
+      require(w.character_dock_->x() >= 0 && visibleLayers->x() == w.character_dock_->x() &&
+              visibleLayers->y() > w.character_dock_->y(), "first document opens on Character and Layers");
 
       QTimer::singleShot(0, [&] {
         auto *d =
@@ -138,21 +153,68 @@ public:
             "character dock");
     auto* menu = w.menuBar()->findChild<QMenu*>("windowMenu");
     require(menu && menu->actions().contains(w.paragraph_dock_->toggleViewAction()) && menu->actions().contains(w.character_dock_->toggleViewAction()), "Window panel actions");
-    auto* toolsFold = w.findChild<QToolButton*>("studioFoldTools");
-    auto* propertiesFold = w.findChild<QToolButton*>("studioFoldProperties");
-    toolsFold->click();
-    require(dock->isHidden() && w.character_dock_->isHidden() && w.paragraph_dock_->isHidden(), "outer column collapsed");
-    propertiesFold->click();
+    auto* layersDock=w.findChild<QDockWidget*>("studio.layersDock");
+    auto* propDock=w.findChild<QDockWidget*>("studio.propertiesDock");
+    w.resize(1500,900);
     QApplication::processEvents();
-    require(w.findChild<QWidget*>("panelColumn")->width()<=30, "inner column collapsed");
-    toolsFold->click();
-    require(!dock->isHidden() && propertiesFold->isChecked(), "independent columns");
-    propertiesFold->click();
+    QApplication::processEvents();
+    require(w.findChild<QWidget*>("panelColumn")->isHidden(),"no empty workspace column");
+    require(w.character_dock_->maximumHeight()<600 && w.paragraph_dock_->maximumHeight()<500,"text dock height limits");
+    auto* channels = w.findChild<QDockWidget*>("studio.channelsDock");
+    require(w.tabifiedDockWidgets(layersDock).contains(channels) &&
+            w.tabifiedDockWidgets(w.character_dock_).contains(w.paragraph_dock_), "Photoshop tab groups");
+    require(std::abs(layersDock->width()-propDock->width()) <= 8, "balanced default columns");
+    require(w.character_dock_->x() >= 0 && layersDock->x() == w.character_dock_->x() &&
+            layersDock->y() > w.character_dock_->y() && propDock->x() > layersDock->x() &&
+            dock->x() == propDock->x() && dock->y() > propDock->y(), "Photoshop workspace positions");
+    require(dock->height() > propDock->height() && propDock->height() > dock->height()/3,
+            "actions get the larger share of the right column");
+    auto* leftFold=w.character_dock_->findChild<QToolButton*>("studioColumnFold");
+    auto* rightFold=propDock->findChild<QToolButton*>("studioColumnFold");
+    require(leftFold && leftFold->isVisible() && rightFold && rightFold->isVisible(),"headers on both columns");
+    leftFold->click(); QApplication::processEvents();
+    require(layersDock->isHidden() && !dock->isHidden() && w.character_dock_->width()<=35,"left column independent");
+    rightFold->click(); QApplication::processEvents();
+    require(dock->isHidden(),"right column folds");
+    leftFold->click(); rightFold->click();
+    QApplication::processEvents();
+    require(!layersDock->isHidden() && !dock->isHidden(),"restore columns");
+    w.addDockWidget(Qt::BottomDockWidgetArea,layersDock);
+    w.addDockWidget(Qt::RightDockWidgetArea,layersDock);
+    QApplication::processEvents();
+    require(layersDock->width()>=235,"redocked layer width");
+    w.reset_panels();
+    QEventLoop settled;
+    QTimer::singleShot(350, &settled, &QEventLoop::quit);
+    settled.exec();
+    QApplication::processEvents();
+    require(w.tabifiedDockWidgets(layersDock).contains(channels) && layersDock->x() >= 0 &&
+            w.character_dock_->x() == layersDock->x() && propDock->x() == dock->x() &&
+            std::abs(propDock->width()-layersDock->width()) <= 8 &&
+            dock->height()>propDock->height(), "reset returns to the default workspace");
     makeDoc(w,160,"Brush");
     const auto* brush = w.hotkey_registry_.find_command("tools.selection_brush");
     require(brush && brush->action, "selection brush in palette");
-    brush->action->trigger();
+    auto* lassoGroup=w.findChild<QToolButton*>("lassoToolButton");
+    require(lassoGroup && lassoGroup->defaultAction()==brush->action,"selection brush is flyout default");
+    require(lassoGroup->menu()->actions().first()==brush->action,"selection brush first in flyout");
+    lassoGroup->click();
     auto* canvas = w.canvas_;
+#ifdef Q_OS_MACOS
+    canvas->set_wheel_zooms(false);
+    const QPointF cursor=canvas->widget_position_f({70,34});
+    const auto before=canvas->document_point_for_widget_position(cursor);
+    auto sendWheel=[&](int delta){
+      QWheelEvent wheel(cursor,canvas->mapToGlobal(cursor),{},QPoint(0,delta),Qt::NoButton,Qt::ControlModifier,Qt::NoScrollPhase,false);
+      QApplication::sendEvent(canvas,&wheel);
+    };
+    const double z=canvas->zoom();
+    sendWheel(120);
+    require(canvas->zoom()>z,"Command wheel zoom in");
+    require(QLineF(before,canvas->document_point_for_widget_position(cursor)).length()<1.5,"zoom anchor");
+    auto enlarged=canvas->zoom(); sendWheel(-120);
+    require(canvas->zoom()<enlarged,"Command wheel zoom out");
+#endif
     canvas->set_quick_select_size(9);
     QApplication::processEvents();
     auto mouse = [&](QEvent::Type type, QPoint docPoint,Qt::MouseButton button, Qt::MouseButtons buttons){
@@ -193,6 +255,9 @@ public:
     };
     auto *selectionSize = w.findChild<QSpinBox *>("quickSelectSizeSpin");
     selectionSize->setValue(30);
+    w.hotkey_registry_.find_command("tools.lasso")->action->trigger();
+    key(Qt::Key_L);
+    require(w.current_tool_==CanvasTool::SelectionBrush,"L picks selection brush after lasso");
     key(Qt::Key_X);
     require(canvas->quick_select_size() < 30, "X shrinks selection brush");
     const auto smallSize = canvas->quick_select_size();

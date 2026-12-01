@@ -1653,9 +1653,15 @@ void MainWindow::reset_panels() {
   // until a document opens.
   const bool home_chrome = home_screen_chrome_hidden_;
   set_home_screen_chrome_hidden(false);
+  for(auto* dock:findChildren<QDockWidget*>(QString(),Qt::FindDirectChildrenOnly)) {
+    if(!dock->property("foldMembers").toStringList().isEmpty())
+      if(auto* button=dock->findChild<QToolButton*>("studioColumnFold")) button->click();
+  }
   const auto state = property("studioDefaultDockLayout").toByteArray();
-  if (!state.isEmpty())
+  if (!state.isEmpty()) {
     restoreState(state);
+    size_default_studio_workspace();
+  }
   // The titles first, so the heights below are measured with the rows in place.
   set_panel_titles_visible(true);
   for (const auto& id : panel_column_->panel_ids()) {
@@ -3070,14 +3076,6 @@ void MainWindow::create_docks() {
   bind_widget_text(fillLabel,QT_TR_NOOP("Text color"));
   typeForm->addRow(fillLabel,fill);
   connect(fill,&QPushButton::clicked,this,&MainWindow::choose_text_color);
-  auto *typeButtons = new QHBoxLayout;
-  typography.layout->addLayout(typeButtons);
-  auto *character = new QPushButton;
-  auto *paragraph = new QPushButton;
-  typeButtons->addWidget(character); typeButtons->addWidget(paragraph);
-  bind_widget_text(character,QT_TR_NOOP("Character")); bind_widget_text(paragraph,QT_TR_NOOP("Paragraph"));
-  connect(character,&QPushButton::clicked,this,&MainWindow::open_text_character_dialog);
-  connect(paragraph,&QPushButton::clicked,this,&MainWindow::open_text_paragraph_dialog);
   const auto documentSection = section("Document","文档",{document_info_label_,document_path_label_,active_layer_info_label_,active_tool_info_label_});
   const auto arrange = [=](int index) {
     const bool design = index==1;
@@ -3189,7 +3187,7 @@ void MainWindow::create_docks() {
   // Beside the document tabs: the tabs take every width change, the column keeps its
   // width, and the splitter handle is the column's draggable edge.
   setDockNestingEnabled(true);
-  QList<QDockWidget *> studioPanels;
+
   auto makeDock = [&](const PanelSpec &spec) {
     auto *native = new QDockWidget(spec.title, this);
     native->setObjectName("studio." + spec.id);
@@ -3218,42 +3216,19 @@ void MainWindow::create_docks() {
         register_retranslation(
             [native, title] { native->setWindowTitle(tr(title)); });
       }
-    studioPanels.append(native);
+
     native->setVisible(spec.id == "layersDock" || spec.id == "propertiesDock");
   };
   for (const auto &spec : tab_specs)
     makeDock(spec);
   for (const auto &spec : panel_specs)
     makeDock(spec);
-  auto *fold = new QToolButton(panel_column_);
-  fold->setObjectName("studioFoldProperties");
-  fold->setCheckable(true);
-  fold->setText(QStringLiteral("»"));
-  auto *columnLayout = qobject_cast<QVBoxLayout*>(panel_column_->layout());
-  columnLayout->insertWidget(0,fold,0,Qt::AlignRight);
-  auto *stack = panel_column_->findChild<QSplitter*>("panelColumnSplitter");
-  stack->hide();
-  panel_column_->setFixedWidth(28);
-  connect(fold, &QToolButton::toggled, this, [=](bool folded) {
-    for (auto *d : studioPanels) {
-      if (d->isFloating())
-        continue;
-      if (folded) {
-        d->setProperty("beforeFold", !d->isHidden());
-        d->hide();
-      } else if (d->property("beforeFold").toBool())
-        d->show();
-    }
-    fold->setText(folded ? QStringLiteral("«") : QStringLiteral("»"));
-  });
-  workspace_splitter_->addWidget(panel_column_);
+  // The native docks own the contents. Keep the legacy layout model out
+  // of the workspace splitter so it can never reserve canvas width.
+  panel_column_->setParent(this);
+  panel_column_->hide();
   workspace_splitter_->setStretchFactor(0, 1);
-  workspace_splitter_->setStretchFactor(1, 0);
   workspace_splitter_->setCollapsible(0, false);
-  workspace_splitter_->setCollapsible(1, false);
-  workspace_splitter_->handle(1)->setObjectName(QStringLiteral("rightDockResizeHandle"));
-  connect(workspace_splitter_, &QSplitter::splitterMoved, this, [this] { handle_right_column_moved(); });
-  update_right_dock_minimum_width();
   // Re-measure once the first event-loop pass has shown and styled the column: only
   // then can the real chrome be read.
   QTimer::singleShot(0, this, [this] { update_right_dock_minimum_width(); });

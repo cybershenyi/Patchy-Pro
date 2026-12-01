@@ -1,3 +1,4 @@
+#include "ui/studio_dock_columns.hpp"
 #include "psd/psd_document_io.hpp"
 #include "ui/app_settings.hpp"
 #include "ui/canvas_widget.hpp"
@@ -25,6 +26,7 @@
 #include <QPushButton>
 #include <QScopedValueRollback>
 #include <QStatusBar>
+#include <QStyle>
 #include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
@@ -178,6 +180,8 @@ void MainWindow::create_action_panel() {
   dock->setObjectName("customActionsDock");
   auto *body = new QWidget(dock);
   auto *column = new QVBoxLayout(body);
+  column->setContentsMargins(4, 3, 4, 3);
+  column->setSpacing(2);
   action_tree_ = new QTreeWidget(body);
   action_tree_->setExpandsOnDoubleClick(false);
   action_tree_->setColumnCount(2);
@@ -185,24 +189,36 @@ void MainWindow::create_action_panel() {
   action_tree_->header()->setSectionResizeMode(0, QHeaderView::Stretch);
   action_tree_->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
   action_tree_->setHeaderHidden(true);
-  auto *foldAction = new QToolButton(body);
-  foldAction->setText(QStringLiteral("»"));
-  foldAction->setObjectName("studioFoldAction");
-  column->addWidget(foldAction, 0, Qt::AlignRight);
   column->addWidget(action_tree_);
   auto *row = new QHBoxLayout;
   column->addLayout(row);
-  auto button = [&](const QString &label) {
-    auto *b = new QPushButton(label, body);
+  row->addStretch();
+  auto button = [&](const QString& glyph) {
+    auto* b = new QPushButton(glyph, body);
+    b->setFlat(true);
+    b->setFixedSize(28, 24);
     row->addWidget(b);
     return b;
   };
-  auto *record = button(caption("Record", "录制"));
-  auto *stop = button(caption("Stop", "停止"));
-  auto *play = button(caption("Play", "播放"));
-  auto *options = button(caption("Options", "选项"));
+  auto* record = button(QStringLiteral("●"));
+  auto* stop = button(QStringLiteral("■"));
+  auto* play = button(QStringLiteral("▶"));
+  auto* options = button(QStringLiteral("⋯"));
   options->setObjectName("actionOptionsButton");
-  auto *remove = button(caption("Delete", "删除"));
+  auto* remove = button({});
+  remove->setIcon(style()->standardIcon(QStyle::SP_TrashIcon));
+  auto translateButtons = [=] {
+    const auto label = [](QPushButton* b, const QString& text) {
+      b->setToolTip(text);
+      b->setAccessibleName(text);
+    };
+    label(record, caption("Record", "录制"));
+    label(stop, caption("Stop", "停止"));
+    label(play, caption("Play", "播放"));
+    label(options, caption("Options", "选项"));
+    label(remove, caption("Delete", "删除"));
+  };
+  translateButtons();
   record->setObjectName("actionRecordButton");
   stop->setObjectName("actionStopButton");
   play->setObjectName("actionPlayButton");
@@ -484,12 +500,8 @@ void MainWindow::create_action_panel() {
       });
   }
   register_retranslation([=, this] {
-    options->setText(caption("Options","选项"));
+    translateButtons();
     dock->setWindowTitle(caption("Actions", "动作"));
-    record->setText(caption("Record", "录制"));
-    stop->setText(caption("Stop", "停止"));
-    play->setText(caption("Play", "播放"));
-    remove->setText(caption("Delete", "删除"));
     if (character_dock_) {
       character_dock_->setWindowTitle(tr("Character"));
       const auto language = LocalizationManager::instance().current_language();
@@ -529,52 +541,59 @@ void MainWindow::create_action_panel() {
     if (auto *menu = menuBar()->findChild<QMenu *>("windowMenu"))
       menu->addAction(panel->toggleViewAction());
   }
-  if (auto *layers = findChild<QDockWidget *>("studio.layersDock"))
-    splitDockWidget(layers, character_dock_, Qt::Horizontal);
+  setTabPosition(Qt::AllDockWidgetAreas, QTabWidget::North);
+  auto* layers = findChild<QDockWidget*>("studio.layersDock");
+  auto* channels = findChild<QDockWidget*>("studio.channelsDock");
+  auto* properties = findChild<QDockWidget*>("studio.propertiesDock");
+  const QList<QDockWidget*> workspace{character_dock_, paragraph_dock_, layers, channels, properties, dock};
+  for (auto* panel : workspace)
+    removeDockWidget(panel);
+  addDockWidget(Qt::RightDockWidgetArea, character_dock_);
+  splitDockWidget(character_dock_, properties, Qt::Horizontal);
+  splitDockWidget(character_dock_, layers, Qt::Vertical);
+  splitDockWidget(properties, dock, Qt::Vertical);
   tabifyDockWidget(character_dock_, paragraph_dock_);
-  tabifyDockWidget(character_dock_, dock);
-  dock->raise();
-  auto *rail = new QToolBar(this);
-  rail->setObjectName("studioDockRail");
-  rail->setMovable(false);
-  rail->setFloatable(false);
-  addToolBar(Qt::RightToolBarArea,rail);
-  auto *fold = new QToolButton(rail);
-  fold->setObjectName("studioFoldTools");
-  fold->setFixedWidth(23);
-  rail->addWidget(fold);
-  connect(foldAction, &QToolButton::clicked, fold, &QToolButton::click);
-  const auto updateRail = [=] {
-    bool any = false;
-    for (auto *panel : docks) any |= !panel->isHidden() && !panel->isFloating();
-    fold->setText(any ? QStringLiteral("»") : QStringLiteral("«"));
-    fold->setToolTip(any ? caption("Collapse panels","收起面板列") : caption("Expand panels","展开面板列"));
-  };
-  connect(fold,&QToolButton::clicked,this,[=,this] {
-    QStringList open;
-    for (auto *panel : docks)
-      if (!panel->isHidden() && !panel->isFloating()) open.append(panel->objectName());
-    if (open.isEmpty()) {
-      const auto names = app_settings().value("studio/foldedTools", QStringList{dock->objectName()}).toStringList();
-      for (auto *panel : docks) if (names.contains(panel->objectName()) && !panel->isFloating()) panel->show();
-      if (auto *front = findChild<QDockWidget*>(app_settings().value("studio/frontTool").toString()); front && !front->isHidden()) front->raise();
-    } else {
-      app_settings().setValue("studio/foldedTools",open);
-      for (auto *panel : docks) if (open.contains(panel->objectName()) && !panel->visibleRegion().isEmpty()) app_settings().setValue("studio/frontTool",panel->objectName());
-      for (auto *panel : docks) if (open.contains(panel->objectName())) panel->hide();
-    }
-    updateRail();
-  });
-  for (auto *panel : docks) connect(panel,&QDockWidget::visibilityChanged,fold,updateRail);
-  const auto state = app_settings().value("studio/dockLayout3").toByteArray();
+  tabifyDockWidget(layers, channels);
+  for (auto* panel : workspace)
+    panel->show();
+  auto* columns = new StudioDockColumns(this, character_dock_, paragraph_dock_);
+  size_default_studio_workspace();
   setProperty("studioDefaultDockLayout", saveState());
-  if (!state.isEmpty()) restoreState(state);
-  register_retranslation(updateRail);
-  updateRail();
+  const auto state = app_settings().value("studio/dockLayout5").toByteArray();
+  if (!state.isEmpty() && restoreState(state)) {
+    columns->restoreCollapsed();
+  } else {
+    setProperty("studioSizeOnDocumentOpen", true);
+  }
 #ifdef Q_OS_MACOS
   QTimer::singleShot(0, this, [this] { install_title_language_button(this); });
 #endif
 }
+void MainWindow::size_default_studio_workspace() {
+  auto* layers = findChild<QDockWidget*>("studio.layersDock");
+  auto* properties = findChild<QDockWidget*>("studio.propertiesDock");
+  auto* actions = findChild<QDockWidget*>("customActionsDock");
+  character_dock_->raise();
+  layers->raise();
+  const int available = std::max(400, height() - 80);
+  const int typeHeight = std::min(available / 3, character_dock_->widget()->sizeHint().height() + 24);
+  // Size the whole tab stacks together. Qt otherwise gives hidden tab pages
+  // their old widths when they are raised or restored from the welcome screen.
+  const QList<QDockWidget*> panels{character_dock_, paragraph_dock_, layers,
+                                   findChild<QDockWidget*>("studio.channelsDock"), properties, actions};
+  for (auto* panel : panels)
+    panel->setFixedWidth(280);
+  layout()->activate();
+  resizeDocks({character_dock_, properties}, {280, 280}, Qt::Horizontal);
+  resizeDocks({character_dock_, layers}, {typeHeight, available - typeHeight}, Qt::Vertical);
+  resizeDocks({properties, actions}, {available * 2 / 5, available * 3 / 5}, Qt::Vertical);
+  layout()->activate();
+  for (auto* panel : panels) {
+    panel->setMaximumWidth(QWIDGETSIZE_MAX);
+    panel->setMinimumWidth(280);
+  }
+}
+
 void MainWindow::record_step(QString kind, QVariantMap values) {
   if (recording_name_.isEmpty() || playing_action_)
     return;

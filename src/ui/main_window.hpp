@@ -4799,6 +4799,7 @@ private:
   std::vector<QPointer<QWidget>> home_screen_hidden_chrome_;
   int home_screen_hidden_column_width_{0};
   void set_home_screen_chrome_hidden(bool hidden);
+  void size_default_studio_workspace();
   // The toolbars and the status bar of the Home Screen's hiding (the column is separate).
   void hide_home_screen_bars();
   bool home_screen_bars_pending_{false};

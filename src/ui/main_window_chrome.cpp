@@ -1507,7 +1507,7 @@ void MainWindow::apply_screen_mode_chrome(ScreenMode mode) {
   if (panel_column_ != nullptr) {
     const bool column = shown(chrome.panel_column);
     const bool was_hidden = panel_column_->isHidden();
-    panel_column_->setVisible(column);
+    panel_column_->hide();
     if (column && was_hidden && workspace_splitter_ != nullptr && chrome.panel_column_width > 0) {
       // The splitter hands a re-shown column whatever width it computes; give it back its
       // own (its stretch factor is 0, so the window's resize afterwards keeps it).
@@ -1638,8 +1638,14 @@ void MainWindow::set_home_screen_chrome_hidden(bool hidden) {
     // Whatever shows now, the menu bar and the document tab area excepted: the toolbars (the
     // tool palette and the options bar, docked or floating), the panel column and the status
     // bar. A bar Hide Panels, a screen mode or the user hid is not ours to show later.
-    if (property("studioDefaultDockLayout").isValid())
-      app_settings().setValue("studio/dockLayout3", saveState());
+    if (property("studioDefaultDockLayout").isValid() && !property("studioSizeOnDocumentOpen").toBool())
+      app_settings().setValue("studio/dockLayout5", saveState());
+    QStringList activeTabs;
+    for (auto* dock : findChildren<QDockWidget*>(QString(), Qt::FindDirectChildrenOnly)) {
+      if (!dock->isHidden() && dock->geometry().intersects(rect()) && !tabifiedDockWidgets(dock).isEmpty())
+        activeTabs.append(dock->objectName());
+    }
+    setProperty("studioHomeActiveTabs", activeTabs);
     home_screen_hidden_chrome_.clear();
     for (auto *dock :
          findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
@@ -1691,6 +1697,13 @@ void MainWindow::set_home_screen_chrome_hidden(bool hidden) {
       }
     }
     home_screen_hidden_chrome_.clear();
+    for (const auto& name : property("studioHomeActiveTabs").toStringList())
+      if (auto* dock = findChild<QDockWidget*>(name))
+        dock->raise();
+    if (property("studioSizeOnDocumentOpen").toBool()) {
+      size_default_studio_workspace();
+      setProperty("studioSizeOnDocumentOpen", false);
+    }
     if (isVisible()) {
       // A document is about to be added: lay the window out now, at its own size, with the bars
       // and the column back and the column at its fitted width, so the canvas is fitted to the

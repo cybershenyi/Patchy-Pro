@@ -230,7 +230,7 @@ QSettings recent_history_settings() {
 
 int stored_gui_scale_percent() {
   return normalize_gui_scale_percent(
-      app_settings().value(gui_scale_key(), 125).toInt());
+      app_settings().value(gui_scale_key(), 135).toInt());
 }
 
 void set_stored_gui_scale_percent(int percent) {

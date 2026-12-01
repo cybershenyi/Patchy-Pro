@@ -601,6 +601,12 @@ void CanvasWidget::wheelEvent(QWheelEvent* event) {
     wheel_modifiers.setFlag(Qt::AltModifier, ctrl);
   }
 
+#ifdef Q_OS_MACOS
+  // Qt maps the physical Command key to ControlModifier on macOS.
+  if (event->modifiers() == Qt::ControlModifier)
+    wheel_modifiers |= Qt::AltModifier;
+#endif
+
   if (wheel_event_is_continuous_scroll(*event)) {
     // Two-finger scrolling pans freely on both axes at finger speed, whatever the
     // wheel-zoom preference says (pinch is the trackpad's zoom); Alt zooms.

@@ -7011,7 +7011,7 @@ void MainWindow::closeEvent(QCloseEvent* event) {
   set_panels_hidden(false);
   restore_standard_screen_chrome();
   if (!home_screen_chrome_hidden_)
-    app_settings().setValue("studio/dockLayout3", saveState());
+    app_settings().setValue("studio/dockLayout5", saveState());
   save_window_geometry();
   save_panel_layout();
   // An asset being written in the background is listed before the window goes.
@@ -9775,9 +9775,13 @@ void MainWindow::open_text_character_dialog() {
   dialog->setWindowTitle(tr("Character"));
   text_character_dialog_ = dialog;
   auto* layout = new QFormLayout(dialog);
+  layout->setContentsMargins(5, 4, 5, 4);
+  layout->setVerticalSpacing(2);
+  layout->setRowWrapPolicy(QFormLayout::WrapLongRows);
 
   auto* family = new FontPickerCombo(dialog);
   family->setObjectName("dockCharacterFamily");
+  family->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
   family->setCurrentFont(text_font_combo_->currentFont());
   layout->addRow(tr("Font:"),family);
   auto *size = new UnitSpinBox(SpinUnit::Points, dialog);
@@ -9817,7 +9821,7 @@ void MainWindow::open_text_character_dialog() {
       button->setFocusPolicy(Qt::NoFocus);
       button->setIcon(text_character_style_icon(icon));
       button->setIconSize(QSize(20, 20));
-      button->setFixedSize(30, 26);
+      button->setFixedSize(25, 24);
       button->setToolTip(detail.isEmpty() ? name : name + QLatin1Char('\n') + detail);
       button->setAccessibleName(name);
       return button;
@@ -9946,7 +9950,7 @@ void MainWindow::open_text_character_dialog() {
   text_character_rotate_roman_->setObjectName(QStringLiteral("textCharacterRotateRoman"));
   text_character_rotate_roman_->setToolTip(
       tr("Lay Latin letters on their side along the column instead of upright (Photoshop's Standard Vertical Roman Alignment)"));
-  layout->addRow(QString(), text_character_rotate_roman_);
+  layout->addRow(text_character_rotate_roman_);
 
   // Anti-aliasing (GitHub issue 673: off the options bar, so the panel carries it next to Type >
   // Anti-Alias). Like the menu it also sets what the next new layer takes, so it stays enabled
@@ -10389,6 +10393,9 @@ void MainWindow::open_text_paragraph_dialog() {
   dialog->setWindowTitle(tr("Paragraph"));
   text_paragraph_dialog_ = dialog;
   auto* layout = new QFormLayout(dialog);
+  layout->setContentsMargins(5, 4, 5, 4);
+  layout->setVerticalSpacing(2);
+  layout->setRowWrapPolicy(QFormLayout::WrapLongRows);
 
   text_paragraph_hint_label_ =
       new QLabel(tr("Select a text layer or click in text with the Type tool to edit these settings."), dialog);
@@ -10438,6 +10445,9 @@ void MainWindow::open_text_paragraph_dialog() {
     spin->setToolTip(tooltip);
     configure_dialog_spinbox(spin);
     configure_text_character_spin(spin);
+    spin->setProperty("studioTypeUnit", true);
+    spin->set_display_unit(app_settings().value("studio/typePoints", false).toBool()
+                               ? SpinUnit::Points : SpinUnit::Pixels);
     layout->addRow(label, spin);
     return spin;
   };

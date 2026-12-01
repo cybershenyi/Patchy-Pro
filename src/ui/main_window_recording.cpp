@@ -183,6 +183,8 @@ void MainWindow::create_action_panel() {
   column->setContentsMargins(4, 3, 4, 3);
   column->setSpacing(2);
   action_tree_ = new QTreeWidget(body);
+  action_tree_->setObjectName("studioActionList");
+  action_tree_->setIndentation(12);
   action_tree_->setExpandsOnDoubleClick(false);
   action_tree_->setColumnCount(2);
   action_tree_->header()->setStretchLastSection(false);

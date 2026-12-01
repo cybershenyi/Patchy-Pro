@@ -764,7 +764,8 @@ void PanelColumn::apply_section_state(Section& section) {
                                              : QT_TRANSLATE_NOOP("QObject", "Expand panel"),
                             "QObject");
     apply_bound_translation(member->toggle);
-    member->body->setVisible(section.expanded);
+    if (member->body->parentWidget() == member->widget)
+      member->body->setVisible(section.expanded);
     member->header->setVisible(shows_title_row(section));
   }
   place_header_widgets(section);

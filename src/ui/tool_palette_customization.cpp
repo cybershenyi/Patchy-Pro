@@ -616,7 +616,7 @@ ToolPaletteCustomization stored_tool_palette_customization() {
   const auto settings = app_settings();
   ToolPaletteCustomization value;
   value.hidden_tools = settings.value(hidden_tools_key()).toStringList();
-  value.two_columns = settings.value(layout_key()).toString() == QLatin1String(kTwoColumnsToken);
+  value.two_columns = settings.value(layout_key(), QString::fromLatin1(kTwoColumnsToken)).toString() == QLatin1String(kTwoColumnsToken);
   value.wheel_scroll = settings.value(wheel_scroll_key(), true).toBool();
   value.ungroup_tools = settings.value(ungroup_tools_key(), false).toBool();
   value.show_separators = !settings.value(hide_separators_key(), false).toBool();
@@ -667,7 +667,7 @@ void set_stored_tool_palette_customization(const ToolPaletteCustomization& value
   if (normalized.two_columns) {
     settings.setValue(layout_key(), QString::fromLatin1(kTwoColumnsToken));
   } else {
-    settings.remove(layout_key());
+    settings.setValue(layout_key(), QStringLiteral("one_column"));
   }
   if (normalized.wheel_scroll) {
     settings.remove(wheel_scroll_key());

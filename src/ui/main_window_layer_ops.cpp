@@ -1566,7 +1566,8 @@ void MainWindow::sync_layer_size_fields() {
   // The frame reads each layer's alpha bounds: cached per pixel revision, a scan of the
   // layer after every edit to it. A collapsed or closed Properties panel (how it starts)
   // pays none of that; its Show event syncs (handle_right_dock_resize_event).
-  if (const auto* body = properties_layer_size_panel_->parentWidget(); body != nullptr && !body->isVisible()) {
+  auto* design = findChild<QWidget*>("studioDesignPanel");
+  if (const auto* body = properties_layer_size_panel_->parentWidget(); body != nullptr && !body->isVisible() && !(design && design->isVisible())) {
     return;
   }
   std::optional<CanvasWidget::LayerFrameState> state;
@@ -1588,6 +1589,11 @@ void MainWindow::sync_layer_size_fields() {
   show_value(properties_layer_height_spin_, shown ? frame.height() : 0.0);
   show_value(properties_layer_x_spin_, frame.left());
   show_value(properties_layer_y_spin_, frame.top());
+  if (design && design->isVisible() && !vector_shape_size_controls_live()) {
+    const std::array<double,4> values{frame.x(), frame.y(), frame.width(), frame.height()};
+    for (int n = 0; n < 4; ++n)
+      show_value(design->findChild<UnitSpinBox*>(QStringLiteral("figmaAxis") + QString::number(n)), values[n]);
+  }
   if (properties_layer_link_size_button_ != nullptr) {
     properties_layer_link_size_button_->setEnabled(editable);
   }
@@ -1613,7 +1619,8 @@ void MainWindow::handle_layer_size_value_changed(bool width_changed, double valu
 void MainWindow::schedule_layer_size_apply(bool size_edit) {
   // Only fields the user can see hold the selection's values (sync_layer_size_fields).
   if (properties_layer_size_panel_ == nullptr || !properties_layer_size_panel_->isEnabled() ||
-      !properties_layer_size_panel_->isVisible()) {
+      (!properties_layer_size_panel_->isVisible() &&
+       !(findChild<QWidget*>("studioDesignPanel") && findChild<QWidget*>("studioDesignPanel")->isVisible()))) {
     return;
   }
   if (layer_size_apply_timer_ == nullptr) {

@@ -4317,6 +4317,16 @@ void MainWindow::sync_vector_shape_size_spins() {
     properties_shape_size_panel_->setVisible(live);
     properties_shape_size_panel_->setEnabled(live);
   }
+  if (auto* design = findChild<QWidget*>("studioDesignPanel"); live && design && design->isVisible()) {
+    const std::array<double,4> values{bounds->left, bounds->top, width, height};
+    for (int n=0; n<4; ++n) {
+      if (auto* field = design->findChild<UnitSpinBox*>(QStringLiteral("figmaAxis")+QString::number(n))) {
+        QSignalBlocker guard(field);
+        field->setValue(values[n]);
+        field->setEnabled(!preview_dialog_edit_locked());
+      }
+    }
+  }
   vector_shape_size_ratio_ = live && height > 1e-9 ? width / height : 1.0;
   refresh_properties_live_shape_panel();
 }

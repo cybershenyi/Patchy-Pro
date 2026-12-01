@@ -10,6 +10,7 @@
 #include <QComboBox>
 #include <QDockWidget>
 #include <QFileInfo>
+#include <QFontComboBox>
 #include <QEventLoop>
 #include <QInputDialog>
 #include <QKeySequenceEdit>
@@ -46,6 +47,18 @@ public:
       Document d(width, 80, PixelFormat::rgba8());
       d.add_pixel_layer("Base", PixelBuffer(width, 80, PixelFormat::rgba8()));
       w.add_document_session(std::move(d), name);
+    };
+    auto selectSampleText = [](MainWindow& window) {
+      for (const auto& group : std::as_const(window).document().layers()) {
+        for (const auto& child : group.children()) {
+          if (layer_is_text(child)) {
+            const auto id = child.id();
+            window.select_layers_in_layer_list({id}, id);
+            return;
+          }
+        }
+      }
+      throw std::runtime_error("sample text layer missing");
     };
     {
       MainWindow w;
@@ -116,10 +129,38 @@ public:
       dock->findChild<QPushButton*>("actionOptionsButton")->click();
       require(w.recorded_actions_.value("Workflow").toList() == steps, "rename preserves steps");
       auto* columns = w.findChild<QToolButton*>("studioPaletteColumns");
+      require(w.tool_palette_customization_.two_columns, "two column toolbar default");
       columns->click();
-      require(w.tool_palette_customization_.two_columns, "two column toolbar");
-      auto* inspector = w.findChild<QComboBox*>("studioInspectorStyle");
-      inspector->setCurrentIndex(1);
+      require(!w.tool_palette_customization_.two_columns, "single column toolbar");
+      columns->click();
+      auto* design = w.findChild<QDockWidget*>("studio.figmaPropertiesDock");
+      auto* ps = w.findChild<QDockWidget*>("studio.propertiesDock");
+      require(design && ps && design->isHidden() && ps->windowTitle().contains("Photoshop"), "two named inspectors");
+      require(w.menuBar()->findChild<QMenu*>("windowMenu")->actions().contains(design->toggleViewAction()), "Figma in Window menu");
+      design->toggleViewAction()->trigger();
+      design->setFloating(true);
+      design->resize(300,560);
+      QApplication::processEvents();
+      require(design->isFloating() && design->isVisible() && ps->isVisible(), "both inspectors open");
+      selectSampleText(w);
+      QApplication::processEvents();
+      require(design->findChild<QFontComboBox*>("studioInspectorFont")->isEnabled(), "Figma edits selected type");
+      ps->hide();
+      w.sync_layer_size_fields();
+      auto* x = design->findChild<QDoubleSpinBox*>("figmaAxis0");
+      require(x && x->isEnabled(), "Figma-only position editor");
+      const auto newX = x->value() + 3;
+      x->setValue(newX);
+      require(w.apply_layer_size_fields(), "Figma-only edit applies to the layer");
+      w.sync_layer_size_fields();
+      require(std::abs(x->value() - newX) < 1.0, "Figma position synced");
+      ps->show();
+      auto* opacity = design->findChild<QSpinBox*>("studioInspectorOpacity");
+      opacity->setValue(75);
+      require(ps->findChild<QSpinBox*>("studioInspectorOpacity")->value()==75, "both edit same opacity");
+      if (const auto out = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR"); !out.isEmpty())
+        design->grab().save(out + "/figma.png");
+      design->close();
     }
     MainWindow w;
     w.show();
@@ -128,7 +169,7 @@ public:
     w.action_tree_->setCurrentItem(
         w.action_tree_->findItems("Workflow", Qt::MatchExactly).value(0));
     require(w.tool_palette_customization_.two_columns, "persisted toolbar");
-    require(w.findChild<QComboBox*>("studioInspectorStyle")->currentIndex()==1, "persisted inspector style");
+
     auto* item = w.action_tree_->currentItem();
     require(item && item->text(0)=="Workflow" && !item->icon(0).isNull(), "persisted name and color");
     const auto* cmd = w.hotkey_registry_.find_command("recorded.Workflow");
@@ -163,12 +204,17 @@ public:
     auto* channels = w.findChild<QDockWidget*>("studio.channelsDock");
     require(w.tabifiedDockWidgets(layersDock).contains(channels) &&
             w.tabifiedDockWidgets(w.character_dock_).contains(w.paragraph_dock_), "Photoshop tab groups");
+    require(propDock->findChild<QWidget*>("propertiesPanel")->isVisible(), "Photoshop inspector body visible");
     require(std::abs(layersDock->width()-propDock->width()) <= 8, "balanced default columns");
     require(w.character_dock_->x() >= 0 && layersDock->x() == w.character_dock_->x() &&
             layersDock->y() > w.character_dock_->y() && propDock->x() > layersDock->x() &&
             dock->x() == propDock->x() && dock->y() > propDock->y(), "Photoshop workspace positions");
     require(dock->height() > propDock->height() && propDock->height() > dock->height()/3,
             "actions get the larger share of the right column");
+    selectSampleText(w);
+    QApplication::processEvents();
+    if (const auto out = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR"); !out.isEmpty())
+      w.grab().save(out + "/workspace.png");
     auto* leftFold=w.character_dock_->findChild<QToolButton*>("studioColumnFold");
     auto* rightFold=propDock->findChild<QToolButton*>("studioColumnFold");
     require(leftFold && leftFold->isVisible() && rightFold && rightFold->isVisible(),"headers on both columns");
@@ -317,7 +363,7 @@ int main(int argc, char **argv) {
   QApplication app(argc, argv);
   QTemporaryDir tmp;
   patchy::ui::set_app_settings_root(tmp.path());
-  patchy::ui::LocalizationManager::instance().set_language("en", false);
+  patchy::ui::LocalizationManager::instance().set_language(qEnvironmentVariable("PATCHY_TEST_LANGUAGE", QStringLiteral("en")), false);
   try {
     patchy::ui::StudioActionTest::run(tmp.path());
   } catch (const std::exception &e) {

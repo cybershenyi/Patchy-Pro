@@ -46,6 +46,36 @@ QString photoshop_style_template() {
       background: @dock_separator_bg;
       border: 1px solid @window_border;
     }
+    QWidget#studioPanelTitle, QWidget#studioTitleTabs {
+      background: @panel_title_bg;
+      border: none;
+    }
+    QWidget#studioPanelTitle { border-bottom: 1px solid @panel_border_strong; }
+    QLabel#studioPanelName, QToolButton#studioTitleTab {
+      font-size: 11px; font-weight: normal; padding: 0px 6px;
+      background: @panel_title_bg; color: @text_secondary;
+      border: 0; border-right: 1px solid @panel_border_strong;
+      min-height: 20px;
+    }
+    QLabel#studioPanelName, QToolButton#studioTitleTab:checked {
+      background: @window_bg; color: @text_bright;
+    }
+    QWidget#studioPanelTitle QToolButton::menu-indicator { width: 0px; }
+    QWidget#propertiesPanel QPushButton#studioSection, QWidget#propertiesPanel QPushButton#studioSection:checked {
+      text-align:left; color:@text_bright; background:@window_bg; border:0;
+      border-top:1px solid @panel_border_strong; padding:4px 2px;
+    }
+    QToolBar#toolPalette QToolButton:checked {
+      background:@field_bg; color:@text_bright; border:1px solid @panel_border_strong;
+    }
+    QTreeWidget#studioActionList, QListWidget#layerList {
+      background: @layer_row_bg; border:0;
+    }
+    QTreeWidget#studioActionList::item { min-height:17px; border-bottom:1px solid @layer_row_border; }
+    QTreeWidget#studioActionList::item:selected { background:@layer_row_selected_bg; color:@text_bright; }
+    QDockWidget QWidget { font-size: 11px; font-weight: normal; }
+    QWidget#studioPanelTitle QToolButton { padding: 0px 3px; }
+    QMainWindow::separator { width: 2px; height: 2px; background: @dock_separator_bg; }
     /* The panel column's dividers: its edge beside the document tabs
        (rightDockResizeHandle) and the strips between its sections. Styled
        through ::handle so the platform style draws no grip dots on them. */

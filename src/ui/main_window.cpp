@@ -9774,16 +9774,36 @@ void MainWindow::open_text_character_dialog() {
   dialog->setObjectName(QStringLiteral("textCharacterDialog"));
   dialog->setWindowTitle(tr("Character"));
   text_character_dialog_ = dialog;
-  auto* layout = new QFormLayout(dialog);
+  auto* layout = new QGridLayout(dialog);
   layout->setContentsMargins(5, 4, 5, 4);
   layout->setVerticalSpacing(2);
-  layout->setRowWrapPolicy(QFormLayout::WrapLongRows);
+  layout->setHorizontalSpacing(3);
+  layout->setAlignment(Qt::AlignTop);
+  layout->setColumnStretch(1, 1);
+  layout->setColumnStretch(3, 1);
+  auto field = [&](int row, int col, QString glyph, QString name, QWidget* control) {
+    auto* label = new QLabel(glyph, dialog);
+    label->setBuddy(control);
+    label->setToolTip(name);
+    control->setAccessibleName(name);
+    control->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    layout->addWidget(label, row, col);
+    layout->addWidget(control, row, col+1);
+  };
 
   auto* family = new FontPickerCombo(dialog);
   family->setObjectName("dockCharacterFamily");
   family->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
   family->setCurrentFont(text_font_combo_->currentFont());
-  layout->addRow(tr("Font:"),family);
+  layout->addWidget(family, 0, 0, 1, 2);
+  auto* face = new QComboBox(dialog);
+  face->setObjectName("studioCharacterFace");
+  face->setModel(text_style_combo_->model());
+  face->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+  face->setCurrentIndex(text_style_combo_->currentIndex());
+  connect(face, &QComboBox::activated, text_style_combo_, &QComboBox::setCurrentIndex);
+  connect(text_style_combo_, &QComboBox::currentIndexChanged, face, &QComboBox::setCurrentIndex);
+  layout->addWidget(face, 0, 2, 1, 2);
   auto *size = new UnitSpinBox(SpinUnit::Points, dialog);
   size->setObjectName("dockCharacterSize");
   size->setRange(text_size_spin_->minimum(), text_size_spin_->maximum());
@@ -9799,14 +9819,15 @@ void MainWindow::open_text_character_dialog() {
       app_settings().value("studio/typePoints", false).toBool()
           ? SpinUnit::Points
           : SpinUnit::Pixels);
-  layout->addRow(tr("Size:"),size);
+  field(1,0,QStringLiteral("T↕"),tr("Size:"),size);
   connect(family,&QFontComboBox::currentFontChanged,text_font_combo_,&QFontComboBox::setCurrentFont);
   connect(size,&QDoubleSpinBox::valueChanged,text_size_spin_,&QDoubleSpinBox::setValue);
   text_character_hint_label_ = new QLabel(tr("Select a text layer or click in text with the Type tool to edit these settings."), dialog);
   text_character_hint_label_->setObjectName(QStringLiteral("textCharacterHint"));
   text_character_hint_label_->setWordWrap(true);
   set_themed_style(*text_character_hint_label_, QStringLiteral("color: @hint_text;"));
-  layout->addRow(text_character_hint_label_);
+  text_character_hint_label_->hide();
+  dialog->setToolTip(text_character_hint_label_->text());
 
   // Character styles first (GitHub issue 346): two centred rows of eight toggles, each split in
   // fours by a gap, so the buttons never widen the dialog's fields. The first row holds faux
@@ -9820,8 +9841,8 @@ void MainWindow::open_text_character_dialog() {
       button->setCheckable(true);
       button->setFocusPolicy(Qt::NoFocus);
       button->setIcon(text_character_style_icon(icon));
-      button->setIconSize(QSize(20, 20));
-      button->setFixedSize(25, 24);
+      button->setIconSize(QSize(15, 15));
+      button->setFixedSize(22, 20);
       button->setToolTip(detail.isEmpty() ? name : name + QLatin1Char('\n') + detail);
       button->setAccessibleName(name);
       return button;
@@ -9869,7 +9890,7 @@ void MainWindow::open_text_character_dialog() {
       auto* row_layout = new QHBoxLayout(row);
       row_layout->setContentsMargins(0, 0, 0, 0);
       row_layout->setSpacing(2);
-      row_layout->addStretch(1);
+
       for (std::size_t slot = 0; slot < kRows[r].size(); ++slot) {
         if (slot == 4) {
           row_layout->addSpacing(8);
@@ -9892,7 +9913,7 @@ void MainWindow::open_text_character_dialog() {
       row_layout->addStretch(1);
       rows_layout->addWidget(row);
     }
-    layout->addRow(rows);
+    layout->addWidget(rows, 5, 0, 1, 4);
   }
 
   text_character_leading_spin_ = new UnitSpinBox(SpinUnit::Points, dialog);
@@ -9915,11 +9936,11 @@ void MainWindow::open_text_character_dialog() {
       app_settings().value("studio/typePoints", false).toBool()
           ? SpinUnit::Points
           : SpinUnit::Pixels);
-  layout->addRow(tr("Leading:"), text_character_leading_spin_);
+  field(1,2,QStringLiteral("A↕"), tr("Leading:"), text_character_leading_spin_);
   // Auto leading sits directly under the field it governs.
   text_character_auto_leading_ = new QCheckBox(tr("Auto leading"), dialog);
   text_character_auto_leading_->setObjectName(QStringLiteral("textCharacterAutoLeading"));
-  layout->addRow(QString(), text_character_auto_leading_);
+  layout->addWidget(text_character_auto_leading_, 2, 2, 1, 2);
 
   text_character_tracking_spin_ = new QSpinBox(dialog);
   text_character_tracking_spin_->setObjectName(QStringLiteral("textCharacterTrackingSpin"));
@@ -9928,7 +9949,7 @@ void MainWindow::open_text_character_dialog() {
   text_character_tracking_spin_->setToolTip(tr("Space between characters, in 1/1000 em (Photoshop tracking)"));
   configure_dialog_spinbox(text_character_tracking_spin_);
   configure_text_character_spin(text_character_tracking_spin_);
-  layout->addRow(tr("Tracking:"), text_character_tracking_spin_);
+  field(2,0,QStringLiteral("VA"), tr("Tracking:"), text_character_tracking_spin_);
 
   text_character_h_scale_spin_ = new QSpinBox(dialog);
   text_character_h_scale_spin_->setObjectName(QStringLiteral("textCharacterHScaleSpin"));
@@ -9936,7 +9957,7 @@ void MainWindow::open_text_character_dialog() {
   text_character_h_scale_spin_->setSuffix(tr(" %"));
   configure_dialog_spinbox(text_character_h_scale_spin_);
   configure_text_character_spin(text_character_h_scale_spin_);
-  layout->addRow(tr("Horizontal scale:"), text_character_h_scale_spin_);
+  field(3,0,QStringLiteral("T↔"), tr("Horizontal scale:"), text_character_h_scale_spin_);
 
   text_character_v_scale_spin_ = new QSpinBox(dialog);
   text_character_v_scale_spin_->setObjectName(QStringLiteral("textCharacterVScaleSpin"));
@@ -9944,13 +9965,13 @@ void MainWindow::open_text_character_dialog() {
   text_character_v_scale_spin_->setSuffix(tr(" %"));
   configure_dialog_spinbox(text_character_v_scale_spin_);
   configure_text_character_spin(text_character_v_scale_spin_);
-  layout->addRow(tr("Vertical scale:"), text_character_v_scale_spin_);
+  field(3,2,QStringLiteral("↕T"), tr("Vertical scale:"), text_character_v_scale_spin_);
 
   text_character_rotate_roman_ = new QCheckBox(tr("Rotate Latin (vertical text)"), dialog);
   text_character_rotate_roman_->setObjectName(QStringLiteral("textCharacterRotateRoman"));
   text_character_rotate_roman_->setToolTip(
       tr("Lay Latin letters on their side along the column instead of upright (Photoshop's Standard Vertical Roman Alignment)"));
-  layout->addRow(text_character_rotate_roman_);
+  layout->addWidget(text_character_rotate_roman_, 6, 0, 1, 4);
 
   // Anti-aliasing (GitHub issue 673: off the options bar, so the panel carries it next to Type >
   // Anti-Alias). Like the menu it also sets what the next new layer takes, so it stays enabled
@@ -9966,7 +9987,13 @@ void MainWindow::open_text_character_dialog() {
   text_character_anti_alias_combo_->addItem(tr("Windows LCD"), kTextAntiAliasWindowsLcd);
   text_character_anti_alias_combo_->addItem(tr("Windows"), kTextAntiAliasWindows);
   set_text_smoothing_combo_value(text_character_anti_alias_combo_, text_anti_alias_);
-  layout->addRow(tr("Anti-alias:"), text_character_anti_alias_combo_);
+  field(4,0,QStringLiteral("aa"), tr("Anti-alias:"), text_character_anti_alias_combo_);
+  auto* color = new QPushButton(dialog);
+  color->setObjectName("studioCharacterColor");
+  color->setAccessibleName(tr("Text color"));
+  color->setFixedHeight(18);
+  layout->addWidget(color, 4, 2, 1, 2);
+  connect(color, &QPushButton::clicked, this, &MainWindow::choose_text_color);
   connect(text_character_anti_alias_combo_, QOverload<int>::of(&QComboBox::activated), this, [this](int) {
     choose_text_anti_alias(text_smoothing_combo_value(text_character_anti_alias_combo_));
   });
@@ -9996,6 +10023,13 @@ void MainWindow::open_text_character_dialog() {
 
   // Sub-control gotcha: the spin-button style must land AFTER all children exist.
   append_themed_style(*dialog, dialog_spinbox_button_style());
+  for (auto* spin : dialog->findChildren<QAbstractSpinBox*>()) {
+    spin->setButtonSymbols(QAbstractSpinBox::NoButtons);
+    spin->setMinimumWidth(0);
+    spin->setMinimumHeight(18);
+    spin->setMaximumHeight(21);
+    spin->setStyleSheet(QStringLiteral("QAbstractSpinBox {padding:0px 3px; border:1px solid palette(mid);}"));
+  }
   sync_text_character_dialog_from_editor();
   return_keyboard_after_text_panel_edits(*dialog);
   character_dock_->show();
@@ -10164,10 +10198,10 @@ void MainWindow::sync_text_character_dialog_from_editor() {
   const auto* layer = session_open ? nullptr : text_character_target_layer();
   const auto inputs = layer != nullptr ? text_render_inputs_from_layer(*layer) : std::nullopt;
   const bool enabled = !preview_dialog_edit_locked() && (session_open || inputs.has_value());
-  if (auto* family = findChild<QFontComboBox*>("studioInspectorFont")) {
+  for (auto* family : findChildren<QFontComboBox*>("studioInspectorFont")) {
     QSignalBlocker guard(family); family->setCurrentFont(text_font_combo_->currentFont()); family->setEnabled(enabled);
   }
-  if (auto* size = findChild<QDoubleSpinBox*>("studioInspectorSize")) {
+  for (auto* size : findChildren<QDoubleSpinBox*>("studioInspectorSize")) {
     QSignalBlocker guard(size); size->setValue(text_size_spin_->value()); size->setEnabled(enabled);
   }
   if (auto* family=text_character_dialog_->findChild<QFontComboBox*>("dockCharacterFamily")) {
@@ -10176,18 +10210,23 @@ void MainWindow::sync_text_character_dialog_from_editor() {
   if (auto* size=text_character_dialog_->findChild<QDoubleSpinBox*>("dockCharacterSize")) {
     QSignalBlocker guard(size); size->setValue(text_size_spin_->value());
   }
-  const auto trackingField = findChild<QSpinBox*>("studioTracking");
-  const auto leadingField = findChild<QDoubleSpinBox*>("studioLeading");
-  const auto autoField = findChild<QCheckBox*>("studioAutoLeading");
-  if (trackingField) trackingField->setEnabled(enabled);
-  if (leadingField) leadingField->setEnabled(enabled);
-  if (autoField) autoField->setEnabled(enabled);
-  if (auto* fill = findChild<QPushButton*>("studioTextFill")) {
+  const auto trackingFields = findChildren<QSpinBox*>("studioTracking");
+  const auto leadingFields = findChildren<QDoubleSpinBox*>("studioLeading");
+  const auto autoFields = findChildren<QCheckBox*>("studioAutoLeading");
+  for (auto* trackingField : trackingFields) trackingField->setEnabled(enabled);
+  for (auto* leadingField : leadingFields) leadingField->setEnabled(enabled);
+  for (auto* autoField : autoFields) autoField->setEnabled(enabled);
+  for (auto* fill : findChildren<QPushButton*>("studioTextFill")) {
     fill->setEnabled(enabled);
     fill->setText(current_text_color().name().toUpper());
     fill->setIcon(text_color_button_->icon());
   }
-  text_character_hint_label_->setVisible(!enabled);
+  if (auto* color = text_character_dialog_->findChild<QPushButton*>("studioCharacterColor"))
+    color->setStyleSheet(QStringLiteral("background:%1; border:1px solid palette(mid);").arg(current_text_color().name()));
+  if (auto* face = text_character_dialog_->findChild<QComboBox*>("studioCharacterFace")) {
+    QSignalBlocker guard(face);
+    face->setCurrentIndex(text_style_combo_->currentIndex());
+  }
   text_character_auto_leading_->setEnabled(enabled);
   text_character_tracking_spin_->setEnabled(enabled);
   text_character_h_scale_spin_->setEnabled(enabled);
@@ -10203,6 +10242,7 @@ void MainWindow::sync_text_character_dialog_from_editor() {
   const bool vertical_target =
       session_open ? text_editor_is_vertical(*editor) : (layer != nullptr && layer_text_is_vertical(*layer));
   if (text_character_rotate_roman_ != nullptr) {
+    text_character_rotate_roman_->setVisible(vertical_target);
     text_character_rotate_roman_->setEnabled(enabled && vertical_target);
   }
   if (!enabled) {
@@ -10288,9 +10328,9 @@ void MainWindow::sync_text_character_dialog_from_editor() {
                             : 0.0;
   text_character_tracking_spin_->setValue(
       std::clamp(static_cast<int>(std::lround(std::isfinite(tracking) ? tracking : 0.0)), -1000, 1000));
-  if (trackingField) { QSignalBlocker guard(trackingField); trackingField->setValue(text_character_tracking_spin_->value()); }
-  if (leadingField) { QSignalBlocker guard(leadingField); leadingField->setValue(text_character_leading_spin_->value()); }
-  if (autoField) { QSignalBlocker guard(autoField); autoField->setChecked(auto_leading); }
+  for (auto* trackingField : trackingFields) { QSignalBlocker guard(trackingField); trackingField->setValue(text_character_tracking_spin_->value()); }
+  for (auto* leadingField : leadingFields) { QSignalBlocker guard(leadingField); leadingField->setValue(text_character_leading_spin_->value()); }
+  for (auto* autoField : autoFields) { QSignalBlocker guard(autoField); autoField->setChecked(auto_leading); }
   text_character_h_scale_spin_->setValue(std::clamp(
       static_cast<int>(std::lround(character_format_scale_property(format, kTextHorizontalScaleFormatProperty) * 100.0)),
       1, 1000));
@@ -10402,7 +10442,8 @@ void MainWindow::open_text_paragraph_dialog() {
   text_paragraph_hint_label_->setObjectName(QStringLiteral("textParagraphHint"));
   text_paragraph_hint_label_->setWordWrap(true);
   set_themed_style(*text_paragraph_hint_label_, QStringLiteral("color: @hint_text;"));
-  layout->addRow(text_paragraph_hint_label_);
+  dialog->setToolTip(text_paragraph_hint_label_->text());
+  text_paragraph_hint_label_->hide();
 
   text_paragraph_align_combo_ = new QComboBox(dialog);
   text_paragraph_align_combo_->setObjectName(QStringLiteral("textParagraphAlignCombo"));
@@ -10432,7 +10473,13 @@ void MainWindow::open_text_paragraph_dialog() {
   text_paragraph_vertical_check_->setToolTip(tr("Vertical text: columns read top to bottom, right to left"));
   layout->addRow(QString(), text_paragraph_vertical_check_);
 
-  const auto make_metric_spin = [this, dialog, layout](const char* object_name, const QString& label,
+  auto* metrics = new QGridLayout;
+  metrics->setSpacing(3);
+  metrics->setColumnStretch(1, 1);
+  metrics->setColumnStretch(3, 1);
+  layout->addRow(metrics);
+  int metricCount = 0;
+  const auto make_metric_spin = [this, dialog, metrics, &metricCount](const char* object_name, const QString& label,
                                                         const QString& tooltip) {
     auto* spin = new UnitSpinBox(SpinUnit::Points, dialog);
     spin->setObjectName(QString::fromLatin1(object_name));
@@ -10448,7 +10495,18 @@ void MainWindow::open_text_paragraph_dialog() {
     spin->setProperty("studioTypeUnit", true);
     spin->set_display_unit(app_settings().value("studio/typePoints", false).toBool()
                                ? SpinUnit::Points : SpinUnit::Pixels);
-    layout->addRow(label, spin);
+    spin->setButtonSymbols(QAbstractSpinBox::NoButtons);
+    spin->setMinimumSize(0,18);
+    spin->setMaximumHeight(22);
+    spin->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    spin->setAccessibleName(label);
+    const QStringList glyphs{QStringLiteral("↳"), QStringLiteral("⇥"), QStringLiteral("⇤"), QStringLiteral("↥"), QStringLiteral("↧")};
+    auto* mark = new QLabel(glyphs.at(metricCount), dialog);
+    mark->setBuddy(spin);
+    mark->setToolTip(label);
+    metrics->addWidget(mark, metricCount/2, (metricCount%2)*2);
+    metrics->addWidget(spin, metricCount/2, (metricCount%2)*2+1);
+    ++metricCount;
     return spin;
   };
   text_paragraph_first_line_indent_spin_ = make_metric_spin(
@@ -10502,8 +10560,10 @@ void MainWindow::sync_text_paragraph_dialog_from_editor() {
   const auto* layer = session_open ? nullptr : text_character_target_layer();
   const auto inputs = layer != nullptr ? text_render_inputs_from_layer(*layer) : std::nullopt;
   const bool enabled = !preview_dialog_edit_locked() && (session_open || inputs.has_value());
-  text_paragraph_hint_label_->setVisible(!enabled);
+  text_paragraph_hint_label_->hide();
   text_paragraph_align_combo_->setEnabled(enabled);
+  const auto inspectorAlignment = findChildren<QToolButton*>("studioParagraphAlign");
+  for (auto* button : inspectorAlignment) button->setEnabled(enabled);
   for (QWidget* control : {static_cast<QWidget*>(text_direction_combo_),
                            static_cast<QWidget*>(text_paragraph_vertical_check_)}) {
     if (control != nullptr) {
@@ -10548,6 +10608,8 @@ void MainWindow::sync_text_paragraph_dialog_from_editor() {
     return editor_px / zoom * display_scale * 72.0 / text_size_ppi(document());
   };
   const QSignalBlocker block_align(text_paragraph_align_combo_);
+  for (auto* button : inspectorAlignment)
+    button->setChecked(button->property("alignment").toString() == alignment_name);
   const auto align_index = text_paragraph_align_combo_->findData(alignment_name);
   text_paragraph_align_combo_->setCurrentIndex(std::max(0, align_index));
   if (auto* model = qobject_cast<QStandardItemModel*>(text_paragraph_align_combo_->model()); model != nullptr) {

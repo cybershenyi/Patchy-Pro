@@ -1793,66 +1793,18 @@ void MainWindow::build_tool_palette(ActionBuildContext& ctx) {
                         "toolCycleCropAction", "tools.cycle.crop", QKeySequence(Qt::SHIFT | Qt::Key_C));
   ++cluster;
 
-  // Brush and Color Replacement share a slot (GitHub issue 720; docs/color-replacement.md). The
-  // group button keeps the Brush tool's brushToolButton name.
-  auto* brush_tools_menu = new ToolFlyoutMenu(tr("Brush Tools"), tool_palette);
-  brush_tools_menu->setObjectName(QStringLiteral("brushToolMenu"));
-  bind_widget_text(brush_tools_menu, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Brush Tools"));
-  auto* brush_tool_action =
-      create_flyout_tool_action(brush_tools_menu, tr("Brush"), CanvasTool::Brush, QKeySequence(Qt::Key_B));
-  auto* color_replace_action = create_flyout_tool_action(brush_tools_menu, tr("Color Replacement"),
-                                                         CanvasTool::ColorReplace, QKeySequence());
-  auto* brush_tool_button = new QToolButton(tool_palette);
-  brush_tool_button->setObjectName(QStringLiteral("brushToolButton"));
-  configure_tool_flyout(tool_palette, brush_tools_menu, brush_tool_button, brush_tool_action,
-                        {brush_tool_action, color_replace_action},
-                        QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Cycle Brush Tools"),
-                        "toolCycleBrushAction", "tools.cycle.brush", QKeySequence(Qt::SHIFT | Qt::Key_B));
-  brush_tool_action->setChecked(true);
-  // Eraser, Background Eraser and Magic Eraser share a slot (GitHub issue 727;
-  // docs/eraser-tools.md). The group button keeps the Eraser tool's eraserToolButton name.
-  auto* eraser_tools_menu = new ToolFlyoutMenu(tr("Eraser Tools"), tool_palette);
-  eraser_tools_menu->setObjectName(QStringLiteral("eraserToolMenu"));
-  bind_widget_text(eraser_tools_menu, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Eraser Tools"));
-  auto* eraser_tool_action =
-      create_flyout_tool_action(eraser_tools_menu, tr("Eraser"), CanvasTool::Eraser, QKeySequence(Qt::Key_E));
-  auto* background_eraser_action = create_flyout_tool_action(eraser_tools_menu, tr("Background Eraser"),
-                                                             CanvasTool::BackgroundEraser, QKeySequence());
-  auto* magic_eraser_action =
-      create_flyout_tool_action(eraser_tools_menu, tr("Magic Eraser"), CanvasTool::MagicEraser, QKeySequence());
-  auto* eraser_tool_button = new QToolButton(tool_palette);
-  eraser_tool_button->setObjectName(QStringLiteral("eraserToolButton"));
-  configure_tool_flyout(tool_palette, eraser_tools_menu, eraser_tool_button, eraser_tool_action,
-                        {eraser_tool_action, background_eraser_action, magic_eraser_action},
-                        QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Cycle Eraser Tools"),
-                        "toolCycleEraserAction", "tools.cycle.eraser", QKeySequence(Qt::SHIFT | Qt::Key_E));
-  auto* gradient_menu = new ToolFlyoutMenu(tr("Fill Tools"), tool_palette);
-  gradient_menu->setObjectName(QStringLiteral("gradientToolMenu"));
-  bind_widget_text(gradient_menu, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Fill Tools"));
-  auto* gradient_action =
-      create_flyout_tool_action(gradient_menu, tr("Gradient"), CanvasTool::Gradient, QKeySequence(Qt::Key_G));
-  auto* fill_action =
-      create_flyout_tool_action(gradient_menu, tr("Fill"), CanvasTool::Fill, QKeySequence());
-  auto* gradient_tool_button = new QToolButton(tool_palette);
-  gradient_tool_button->setObjectName(QStringLiteral("gradientToolButton"));
-  configure_tool_flyout(tool_palette, gradient_menu, gradient_tool_button, gradient_action,
-                        {gradient_action, fill_action},
-                        QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Cycle Fill Tools"),
-                        "toolCycleFillAction", "tools.cycle.gradient", QKeySequence(Qt::SHIFT | Qt::Key_G));
-  ++cluster;
+  // Pick and Ruler share a slot, as in Photoshop (docs/pick-tool.md, GitHub issue 331).
+  auto* pick_menu = new ToolFlyoutMenu(tr("Pick Tools"), tool_palette);
+  pick_menu->setObjectName(QStringLiteral("pickToolMenu"));
+  bind_widget_text(pick_menu, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Pick Tools"));
+  auto* pick_action = create_flyout_tool_action(pick_menu, tr("Pick"), CanvasTool::Eyedropper, QKeySequence(Qt::Key_I));
+  auto* ruler_action = create_flyout_tool_action(pick_menu, tr("Ruler"), CanvasTool::Ruler, QKeySequence());
+  auto* pick_tool_button = new QToolButton(tool_palette);
+  pick_tool_button->setObjectName(QStringLiteral("pickToolButton"));
+  configure_tool_flyout(tool_palette, pick_menu, pick_tool_button, pick_action, {pick_action, ruler_action},
+                        QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Cycle Pick Tools"),
+                        "toolCyclePickAction", "tools.cycle.pick", QKeySequence(Qt::SHIFT | Qt::Key_I));
 
-  auto* stamp_menu = new ToolFlyoutMenu(tr("Stamp Tools"), tool_palette);
-  stamp_menu->setObjectName(QStringLiteral("stampToolMenu"));
-  bind_widget_text(stamp_menu, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Stamp Tools"));
-  auto* clone_action = create_flyout_tool_action(stamp_menu, tr("Clone"), CanvasTool::Clone, QKeySequence(Qt::Key_S));
-  auto* pattern_stamp_action = create_flyout_tool_action(stamp_menu, tr("Pattern Stamp"), CanvasTool::PatternStamp,
-                                                         QKeySequence());
-  auto* stamp_tool_button = new QToolButton(tool_palette);
-  stamp_tool_button->setObjectName(QStringLiteral("stampToolButton"));
-  configure_tool_flyout(tool_palette, stamp_menu, stamp_tool_button, clone_action,
-                        {clone_action, pattern_stamp_action},
-                        QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Cycle Stamp Tools"),
-                        "toolCycleStampAction", "tools.cycle.stamp", QKeySequence(Qt::SHIFT | Qt::Key_S));
   auto* healing_menu = new ToolFlyoutMenu(tr("Healing Tools"), tool_palette);
   healing_menu->setObjectName(QStringLiteral("healingToolMenu"));
   bind_widget_text(healing_menu, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Healing Tools"));
@@ -1873,6 +1825,68 @@ void MainWindow::build_tool_palette(ActionBuildContext& ctx) {
                          red_eye_action},
                         QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Cycle Healing Tools"),
                         "toolCycleHealingAction", "tools.cycle.healing", QKeySequence(Qt::SHIFT | Qt::Key_J));
+
+  // Brush and Color Replacement share a slot (GitHub issue 720; docs/color-replacement.md). The
+  // group button keeps the Brush tool's brushToolButton name.
+  auto* brush_tools_menu = new ToolFlyoutMenu(tr("Brush Tools"), tool_palette);
+  brush_tools_menu->setObjectName(QStringLiteral("brushToolMenu"));
+  bind_widget_text(brush_tools_menu, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Brush Tools"));
+  auto* brush_tool_action =
+      create_flyout_tool_action(brush_tools_menu, tr("Brush"), CanvasTool::Brush, QKeySequence(Qt::Key_B));
+  auto* color_replace_action = create_flyout_tool_action(brush_tools_menu, tr("Color Replacement"),
+                                                         CanvasTool::ColorReplace, QKeySequence());
+  auto* brush_tool_button = new QToolButton(tool_palette);
+  brush_tool_button->setObjectName(QStringLiteral("brushToolButton"));
+  configure_tool_flyout(tool_palette, brush_tools_menu, brush_tool_button, brush_tool_action,
+                        {brush_tool_action, color_replace_action},
+                        QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Cycle Brush Tools"),
+                        "toolCycleBrushAction", "tools.cycle.brush", QKeySequence(Qt::SHIFT | Qt::Key_B));
+  brush_tool_action->setChecked(true);
+
+  auto* stamp_menu = new ToolFlyoutMenu(tr("Stamp Tools"), tool_palette);
+  stamp_menu->setObjectName(QStringLiteral("stampToolMenu"));
+  bind_widget_text(stamp_menu, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Stamp Tools"));
+  auto* clone_action = create_flyout_tool_action(stamp_menu, tr("Clone"), CanvasTool::Clone, QKeySequence(Qt::Key_S));
+  auto* pattern_stamp_action = create_flyout_tool_action(stamp_menu, tr("Pattern Stamp"), CanvasTool::PatternStamp,
+                                                         QKeySequence());
+  auto* stamp_tool_button = new QToolButton(tool_palette);
+  stamp_tool_button->setObjectName(QStringLiteral("stampToolButton"));
+  configure_tool_flyout(tool_palette, stamp_menu, stamp_tool_button, clone_action,
+                        {clone_action, pattern_stamp_action},
+                        QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Cycle Stamp Tools"),
+                        "toolCycleStampAction", "tools.cycle.stamp", QKeySequence(Qt::SHIFT | Qt::Key_S));
+
+  // Eraser, Background Eraser and Magic Eraser share a slot (GitHub issue 727;
+  // docs/eraser-tools.md). The group button keeps the Eraser tool's eraserToolButton name.
+  auto* eraser_tools_menu = new ToolFlyoutMenu(tr("Eraser Tools"), tool_palette);
+  eraser_tools_menu->setObjectName(QStringLiteral("eraserToolMenu"));
+  bind_widget_text(eraser_tools_menu, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Eraser Tools"));
+  auto* eraser_tool_action =
+      create_flyout_tool_action(eraser_tools_menu, tr("Eraser"), CanvasTool::Eraser, QKeySequence(Qt::Key_E));
+  auto* background_eraser_action = create_flyout_tool_action(eraser_tools_menu, tr("Background Eraser"),
+                                                             CanvasTool::BackgroundEraser, QKeySequence());
+  auto* magic_eraser_action =
+      create_flyout_tool_action(eraser_tools_menu, tr("Magic Eraser"), CanvasTool::MagicEraser, QKeySequence());
+  auto* eraser_tool_button = new QToolButton(tool_palette);
+  eraser_tool_button->setObjectName(QStringLiteral("eraserToolButton"));
+  configure_tool_flyout(tool_palette, eraser_tools_menu, eraser_tool_button, eraser_tool_action,
+                        {eraser_tool_action, background_eraser_action, magic_eraser_action},
+                        QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Cycle Eraser Tools"),
+                        "toolCycleEraserAction", "tools.cycle.eraser", QKeySequence(Qt::SHIFT | Qt::Key_E));
+
+  auto* gradient_menu = new ToolFlyoutMenu(tr("Fill Tools"), tool_palette);
+  gradient_menu->setObjectName(QStringLiteral("gradientToolMenu"));
+  bind_widget_text(gradient_menu, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Fill Tools"));
+  auto* gradient_action =
+      create_flyout_tool_action(gradient_menu, tr("Gradient"), CanvasTool::Gradient, QKeySequence(Qt::Key_G));
+  auto* fill_action =
+      create_flyout_tool_action(gradient_menu, tr("Fill"), CanvasTool::Fill, QKeySequence());
+  auto* gradient_tool_button = new QToolButton(tool_palette);
+  gradient_tool_button->setObjectName(QStringLiteral("gradientToolButton"));
+  configure_tool_flyout(tool_palette, gradient_menu, gradient_tool_button, gradient_action,
+                        {gradient_action, fill_action},
+                        QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Cycle Fill Tools"),
+                        "toolCycleFillAction", "tools.cycle.gradient", QKeySequence(Qt::SHIFT | Qt::Key_G));
 
   auto* detail_menu = new ToolFlyoutMenu(tr("Detail Tools"), tool_palette);
   detail_menu->setObjectName(QStringLiteral("detailToolMenu"));
@@ -1905,6 +1919,7 @@ void MainWindow::build_tool_palette(ActionBuildContext& ctx) {
                         {dodge_action, burn_action, sponge_action},
                         QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Cycle Toning Tools"),
                         "toolCycleToningAction", "tools.cycle.tone", QKeySequence(Qt::SHIFT | Qt::Key_O));
+
   ++cluster;
 
   // The Pen Tools flyout: the Pen (default, and what P re-selects) plus the
@@ -1926,6 +1941,22 @@ void MainWindow::build_tool_palette(ActionBuildContext& ctx) {
                         {pen_action, add_anchor_action, delete_anchor_action, convert_point_action},
                         QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Cycle Pen Tools"),
                         "toolCyclePenAction", "tools.cycle.pen", QKeySequence(Qt::SHIFT | Qt::Key_P));
+
+  // Type and Type Mask share a slot (GitHub issue 670; docs/type-mask.md). The group button
+  // keeps the Type tool's typeToolButton name; type_tool_action_ stays the Type tool's.
+  auto* type_tools_menu = new ToolFlyoutMenu(tr("Type Tools"), tool_palette);
+  type_tools_menu->setObjectName(QStringLiteral("typeToolMenu"));
+  bind_widget_text(type_tools_menu, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Type Tools"));
+  type_tool_action_ = create_flyout_tool_action(type_tools_menu, tr("Type"), CanvasTool::Text, QKeySequence(Qt::Key_T));
+  auto* type_mask_action =
+      create_flyout_tool_action(type_tools_menu, tr("Type Mask"), CanvasTool::TypeMask, QKeySequence());
+  auto* type_tool_button = new QToolButton(tool_palette);
+  type_tool_button->setObjectName(QStringLiteral("typeToolButton"));
+  configure_tool_flyout(tool_palette, type_tools_menu, type_tool_button, type_tool_action_,
+                        {type_tool_action_, type_mask_action},
+                        QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Cycle Type Tools"),
+                        "toolCycleTypeAction", "tools.cycle.type", QKeySequence(Qt::SHIFT | Qt::Key_T));
+
   // The Path Tools flyout sits directly after the Pen: drawing and adjusting
   // paths alternate constantly, so the two slots stay adjacent.
   auto* path_select_menu = new ToolFlyoutMenu(tr("Path Tools"), tool_palette);
@@ -1941,6 +1972,7 @@ void MainWindow::build_tool_palette(ActionBuildContext& ctx) {
                         {path_select_action, direct_select_action},
                         QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Cycle Path Tools"),
                         "toolCyclePathAction", "tools.cycle.path_select", QKeySequence(Qt::SHIFT | Qt::Key_A));
+
   auto* shape_menu = new ToolFlyoutMenu(tr("Shape Tools"), tool_palette);
   shape_menu->setObjectName(QStringLiteral("shapeToolMenu"));
   bind_widget_text(shape_menu, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Shape Tools"));
@@ -1961,33 +1993,9 @@ void MainWindow::build_tool_palette(ActionBuildContext& ctx) {
                          line_tool_action, custom_shape_tool_action},
                         QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Cycle Shape Tools"),
                         "toolCycleShapeAction", "tools.cycle.shape", QKeySequence(Qt::SHIFT | Qt::Key_U));
-  // Type and Type Mask share a slot (GitHub issue 670; docs/type-mask.md). The group button
-  // keeps the Type tool's typeToolButton name; type_tool_action_ stays the Type tool's.
-  auto* type_tools_menu = new ToolFlyoutMenu(tr("Type Tools"), tool_palette);
-  type_tools_menu->setObjectName(QStringLiteral("typeToolMenu"));
-  bind_widget_text(type_tools_menu, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Type Tools"));
-  type_tool_action_ = create_flyout_tool_action(type_tools_menu, tr("Type"), CanvasTool::Text, QKeySequence(Qt::Key_T));
-  auto* type_mask_action =
-      create_flyout_tool_action(type_tools_menu, tr("Type Mask"), CanvasTool::TypeMask, QKeySequence());
-  auto* type_tool_button = new QToolButton(tool_palette);
-  type_tool_button->setObjectName(QStringLiteral("typeToolButton"));
-  configure_tool_flyout(tool_palette, type_tools_menu, type_tool_button, type_tool_action_,
-                        {type_tool_action_, type_mask_action},
-                        QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Cycle Type Tools"),
-                        "toolCycleTypeAction", "tools.cycle.type", QKeySequence(Qt::SHIFT | Qt::Key_T));
+
   ++cluster;
 
-  // Pick and Ruler share a slot, as in Photoshop (docs/pick-tool.md, GitHub issue 331).
-  auto* pick_menu = new ToolFlyoutMenu(tr("Pick Tools"), tool_palette);
-  pick_menu->setObjectName(QStringLiteral("pickToolMenu"));
-  bind_widget_text(pick_menu, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Pick Tools"));
-  auto* pick_action = create_flyout_tool_action(pick_menu, tr("Pick"), CanvasTool::Eyedropper, QKeySequence(Qt::Key_I));
-  auto* ruler_action = create_flyout_tool_action(pick_menu, tr("Ruler"), CanvasTool::Ruler, QKeySequence());
-  auto* pick_tool_button = new QToolButton(tool_palette);
-  pick_tool_button->setObjectName(QStringLiteral("pickToolButton"));
-  configure_tool_flyout(tool_palette, pick_menu, pick_tool_button, pick_action, {pick_action, ruler_action},
-                        QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Cycle Pick Tools"),
-                        "toolCyclePickAction", "tools.cycle.pick", QKeySequence(Qt::SHIFT | Qt::Key_I));
   // Hand and Rotate View share a slot, as in Photoshop (docs/view-navigation-rotation.md).
   // The group button keeps the Hand's handToolButton name.
   auto* hand_menu = new ToolFlyoutMenu(tr("Hand Tools"), tool_palette);

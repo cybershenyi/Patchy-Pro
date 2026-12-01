@@ -7,6 +7,8 @@
 #include <QLabel>
 #include <QMainWindow>
 #include <QTimer>
+#include <QTabBar>
+#include <QMenu>
 #include <QToolButton>
 #include <algorithm>
 
@@ -29,13 +31,22 @@ public:
         continue;
       panels_.append(d);
       auto *title = new QWidget(d);
+      title->setObjectName("studioPanelTitle");
       auto *row = new QHBoxLayout(title);
       row->setContentsMargins(3, 0, 3, 0);
-      row->setSpacing(2);
+      row->setSpacing(0);
+      auto* tabs = new QWidget(title);
+      tabs->setObjectName("studioTitleTabs");
+      auto* tabRow = new QHBoxLayout(tabs);
+      tabRow->setContentsMargins(0, 0, 0, 0);
+      tabRow->setSpacing(0);
+      row->addWidget(tabs);
       auto *name = new QLabel(d->windowTitle(), title);
+      name->setObjectName("studioPanelName");
       name->setAttribute(Qt::WA_TransparentForMouseEvents);
       connect(d, &QWidget::windowTitleChanged, name, &QLabel::setText);
-      row->addWidget(name, 1);
+      row->addWidget(name);
+      row->addStretch(1);
       auto button = [&](QString text) {
         auto *b = new QToolButton(title);
         b->setText(text);
@@ -45,16 +56,19 @@ public:
         row->addWidget(b);
         return b;
       };
-      auto *detach = button(QStringLiteral("▣"));
-      auto *close = button(QStringLiteral("×"));
+      auto* options = button(QStringLiteral("≡"));
+      auto* menu = new QMenu(options);
+      auto* detach = menu->addAction(QStringLiteral("浮动／停靠"));
+      auto* close = menu->addAction(QStringLiteral("关闭面板"));
+      options->setMenu(menu);
+      options->setPopupMode(QToolButton::InstantPopup);
       auto *fold = button(QStringLiteral("»"));
-      detach->setAccessibleName(QStringLiteral("浮动或停靠"));
-      close->setAccessibleName(QStringLiteral("关闭"));
+      options->setAccessibleName(QStringLiteral("面板菜单"));
       fold->setAccessibleName(QStringLiteral("收起或展开这一列"));
       fold->setObjectName("studioColumnFold");
-      connect(detach, &QToolButton::clicked, d,
+      connect(detach, &QAction::triggered, d,
               [d] { d->setFloating(!d->isFloating()); });
-      connect(close, &QToolButton::clicked, d, &QWidget::close);
+      connect(close, &QAction::triggered, d, &QWidget::close);
       connect(fold, &QToolButton::clicked, this, [this, d] { toggle(d); });
       d->setTitleBarWidget(title);
       d->setMinimumWidth(minWidth);
@@ -116,9 +130,14 @@ private:
   static bool collapsed(QDockWidget *d) {
     return !d->property("foldMembers").toStringList().isEmpty();
   }
-  static void capHeight(QDockWidget *d) {
-    if (d->widget())
-      d->setMaximumHeight(d->widget()->sizeHint().height() + 28);
+  void capHeight(QDockWidget* dock) {
+    if (!dock->widget()) return;
+    int height = dock->widget()->sizeHint().height();
+    for (auto* tab : window_->tabifiedDockWidgets(dock)) {
+      if ((tab == character_ || tab == paragraph_) && tab->widget() && !tab->isHidden())
+        height = std::max(height, tab->widget()->sizeHint().height());
+    }
+    dock->setMaximumHeight(height + 28);
   }
   bool onScreen(QDockWidget *d) const {
     return d->isVisible() && !d->isFloating() &&
@@ -129,7 +148,60 @@ private:
            std::abs(a->x() - b->x()) < 5 &&
            std::abs(a->width() - b->width()) < 5;
   }
+  void syncTabs(QDockWidget* dock) {
+    auto* title = dock->titleBarWidget();
+    auto* tabs = title->findChild<QWidget*>("studioTitleTabs");
+    auto* label = title->findChild<QLabel*>("studioPanelName");
+    if (collapsed(dock))
+      return;
+    QList<QDockWidget*> members = window_->tabifiedDockWidgets(dock);
+    members.removeIf([](auto* member) { return member->isHidden(); });
+    if (!members.isEmpty() && !dock->isFloating()) {
+      members.append(dock);
+      std::sort(members.begin(), members.end(), [this](auto* a, auto* b) {
+        // Registration order is stable, including Character / Paragraph.
+        return panels_.indexOf(a) < panels_.indexOf(b);
+      });
+    } else {
+      members.clear();
+    }
+    QStringList ids;
+    for (auto* member : members)
+      ids.append(member->objectName());
+    if (tabs->property("members").toStringList() != ids) {
+      tabs->setProperty("members", ids);
+      auto* layout = tabs->layout();
+      while (auto* item = layout->takeAt(0)) {
+        delete item->widget();
+        delete item;
+      }
+      for (auto* member : members) {
+        auto* tab = new QToolButton(tabs);
+        tab->setObjectName("studioTitleTab");
+        tab->setText(member->windowTitle());
+        tab->setCheckable(true);
+        tab->setChecked(member == dock);
+        tab->setFocusPolicy(Qt::NoFocus);
+        // Drag the active title like an ungrouped dock. Clicking a neighbour raises it.
+        tab->setAttribute(Qt::WA_TransparentForMouseEvents, member == dock);
+        connect(member, &QWidget::windowTitleChanged, tab, &QToolButton::setText);
+        connect(tab, &QToolButton::clicked, member, &QWidget::raise);
+        layout->addWidget(tab);
+      }
+    }
+    tabs->setVisible(!ids.isEmpty());
+    label->setVisible(ids.isEmpty());
+
+  }
   void refreshHeaders() {
+    // QMainWindow creates these tab bars lazily. The visible switchers share
+    // the draggable title row with the column controls.
+    for (auto* bar : window_->findChildren<QTabBar*>(QString(), Qt::FindDirectChildrenOnly))
+      if (bar->maximumHeight() != 0) {
+        bar->setStyleSheet("QTabBar::tab {min-height:0; max-height:0; height:0; border:0; padding:0; margin:0;}");
+        bar->setFixedHeight(0);
+        bar->setFocusPolicy(Qt::NoFocus);
+      }
     for (auto *d : panels_) {
       if (!d->isVisible())
         continue;
@@ -137,6 +209,7 @@ private:
         capHeight(d);
       auto *fold =
           d->titleBarWidget()->findChild<QToolButton *>("studioColumnFold");
+      syncTabs(d);
       bool top = onScreen(d);
       for (auto *other : panels_)
         if (onScreen(other) && sameColumn(d, other) && other->y() < d->y() - 3)

@@ -33,7 +33,7 @@ std::optional<ThemePalette> g_custom_palette;
 const ThemePalette& dark_palette() {
   static const ThemePalette palette{
       // Base surfaces, text, and window frame.
-      .window_bg = rgb(0x262626),
+      .window_bg = rgb(0x535353),
       .window_border = rgb(0x1f1f1f),
       // Above the lightest chrome on the window's edges (tool palette 535353, title bar
       // 4f4f4f), so a black desktop shows a frame, not the panels running out.
@@ -57,12 +57,12 @@ const ThemePalette& dark_palette() {
 
       .text_secondary = rgb(0xe1e1e1),
       .text_bright = rgb(0xf0f0f0),
-      .text_disabled = rgb(0x737373),
+      .text_disabled = rgb(0xa5a5a5),
       .text_on_accent = rgb(0xffffff),
       .text_on_raised = rgb(0xffffff),
       .splitter_bg = rgb(0x1e2022),
       .splitter_hover_bg = rgb(0x4e6f95),
-      .dock_separator_bg = rgb(0x36383b),
+      .dock_separator_bg = rgb(0x383838),
 
       // The 34px chrome bar.
       .title_bar_bg = rgb(0x4f4f4f),
@@ -77,7 +77,7 @@ const ThemePalette& dark_palette() {
       .menu_separator = rgb(0x555555),
 
       // Generic toolbars and tool buttons.
-      .toolbar_bg = rgb(0x3b3b3b),
+      .toolbar_bg = rgb(0x535353),
       .toolbar_border = rgb(0x292929),
       .button_hover_bg = rgb(0x4a4a4a),
       .button_hover_border = rgb(0x696969),
@@ -98,14 +98,14 @@ const ThemePalette& dark_palette() {
       .tool_palette_separator = rgb(0x969696),
 
       // Options bar.
-      .options_bar_bg = rgb(0x3d3d3d),
+      .options_bar_bg = rgb(0x535353),
       .options_bar_top_edge = rgb(0x5a5a5a),
       .option_separator = rgb(0x565656),
-      .option_chip_bg = rgb(0x262626),
-      .field_bg = rgb(0x292929),
+      .option_chip_bg = rgb(0x424242),
+      .field_bg = rgb(0x424242),
       .field_inset_border = rgb(0x171717),
       .field_bevel_top = rgb(0x5d5d5d),
-      .options_button_bg = rgb(0x303030),
+      .options_button_bg = rgb(0x494949),
       .accent_checked_bg = rgb(0x1667b7),
       .accent_checked_border = rgb(0x63adff),
 
@@ -123,33 +123,33 @@ const ThemePalette& dark_palette() {
       .slider_handle_border = rgb(0x101010),
 
       // Dialog spin boxes.
-      .spinbox_disabled_bg = rgb(0x2c2c2c),
-      .spinbox_disabled_text = rgb(0x767676),
-      .spin_button_disabled_bg = rgb(0x2e2e2e),
+      .spinbox_disabled_bg = rgb(0x505050),
+      .spinbox_disabled_text = rgb(0xaaaaaa),
+      .spin_button_disabled_bg = rgb(0x505050),
       .spin_button_disabled_bevel = rgb(0x444444),
 
       // Docks and panels.
-      .dock_title_bg = rgb(0x323232),
-      .panel_border_strong = rgb(0x202020),
-      .panel_title_bg = rgb(0x2f3032),
+      .dock_title_bg = rgb(0x454545),
+      .panel_border_strong = rgb(0x383838),
+      .panel_title_bg = rgb(0x454545),
       .panel_title_bevel_top = rgb(0x45474b),
       .panel_title_border_bottom = rgb(0x1b1c1e),
       .dock_collapse_text = rgb(0xcfd3d8),
       .dock_collapse_hover_bg = rgb(0x3b3d40),
       .dock_collapse_hover_border = rgb(0x5b5e63),
-      .panel_bg = rgb(0x28292b),
-      .panel_inset_bg = rgb(0x24272b),
-      .panel_inset_border = rgb(0x3e454d),
+      .panel_bg = rgb(0x535353),
+      .panel_inset_bg = rgb(0x4d4d4d),
+      .panel_inset_border = rgb(0x454545),
       .info_text = rgb(0xd7dde6),
 
       // Text entry and list widgets.
-      .field_bg_large = rgb(0x2b2b2b),
-      .field_border = rgb(0x5a5a5a),
-      .field_bg_disabled = rgb(0x242527),
-      .field_text_disabled = rgb(0x6d7075),
-      .field_border_disabled = rgb(0x3d3f42),
-      .list_selection_bg = rgb(0x3a414a),
-      .list_item_border = rgb(0x202225),
+      .field_bg_large = rgb(0x424242),
+      .field_border = rgb(0x686868),
+      .field_bg_disabled = rgb(0x505050),
+      .field_text_disabled = rgb(0xaaaaaa),
+      .field_border_disabled = rgb(0x626262),
+      .list_selection_bg = rgb(0x696969),
+      .list_item_border = rgb(0x454545),
       .list_selection_text = rgb(0xf4f6f8),
       .list_selection_border = rgb(0x67717d),
       .category_list_item_border = rgb(0x3b3b3b),
@@ -158,18 +158,18 @@ const ThemePalette& dark_palette() {
       .history_future_text = rgb(0x737373),
 
       // Layer rows and the layers panel.
-      .layer_row_bg = rgb(0x242628),
-      .layer_row_border = rgb(0x303338),
-      .layer_row_group_bg = rgb(0x292d31),
-      .layer_row_selected_bg = rgb(0x2d4c6d),
-      .layer_row_selected_border = rgb(0x4f91ca),
-      .layer_row_name_text = rgb(0xf0f3f8),
-      .layer_row_details_text = rgb(0xaeb6c2),
+      .layer_row_bg = rgb(0x4d4d4d),
+      .layer_row_border = rgb(0x454545),
+      .layer_row_group_bg = rgb(0x4d4d4d),
+      .layer_row_selected_bg = rgb(0x696969),
+      .layer_row_selected_border = rgb(0x707070),
+      .layer_row_name_text = rgb(0xededed),
+      .layer_row_details_text = rgb(0xcecece),
       .layer_glyph_text = rgb(0xd9e0ea),
       .layer_visibility_text = rgb(0xf2f6fb),
       .layer_button_hover_bg = rgb(0x30343a),
       .layer_button_hover_border = rgb(0x59636f),
-      .layer_lock_border = rgb(0x46505b),
+      .layer_lock_border = rgb(0x555555),
       .layer_lock_hover_border = rgb(0x687481),
       .layer_lock_checked_bg = rgb(0x3b3420),
       .layer_lock_checked_border = rgb(0xc9a944),
@@ -281,10 +281,10 @@ const ThemePalette& dark_palette() {
       .channel_thumbnail_border = rgb(0x5c6066),
 
       // Tabs.
-      .tab_bg = rgb(0x2b2b2b),
-      .tab_hover_bg = rgb(0x353535),
-      .tab_selected_bg = rgb(0x3f3f3f),
-      .tab_pane_border = rgb(0x5c5c5c),
+      .tab_bg = rgb(0x454545),
+      .tab_hover_bg = rgb(0x505050),
+      .tab_selected_bg = rgb(0x535353),
+      .tab_pane_border = rgb(0x383838),
 
       // The color picker's tab bar.
       .picker_tab_bg = rgb(0x343434),
@@ -466,7 +466,7 @@ const ThemePalette& dark_palette() {
       .start_panel_row_remove_hover_bg = rgb(0x4a4a4a),
 
       // Icon ink.
-      .icon_ink = rgb(0xdce2eb),
+      .icon_ink = rgb(0xdddddd),
       .icon_accent = rgb(0x74c0ff),
       .icon_accent_soft = rgb(0xb8dcff),
       .icon_accent_tint = rgb(0xacd8ff),

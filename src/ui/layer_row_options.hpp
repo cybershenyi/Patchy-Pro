@@ -23,7 +23,7 @@ inline constexpr const char* kLayerShowFillSettingsKey = "layersPanel/showFill";
 
 struct LayerRowOptions {
   // Hides the blend mode and opacity line under the layer name; the main row gets shorter.
-  bool compact{false};
+  bool compact{true};
   // The row's tooltip (name, opacity, locks); badge and control tooltips stay.
   bool tooltips{true};
   LayerRowColorStyle color_style{LayerRowColorStyle::Strip};
@@ -46,7 +46,7 @@ struct LayerRowOptions {
 [[nodiscard]] inline LayerRowOptions stored_layer_row_options() {
   const auto settings = app_settings();
   LayerRowOptions options;
-  options.compact = settings.value(QLatin1String(kLayerCompactRowsSettingsKey), false).toBool();
+  options.compact = settings.value(QLatin1String(kLayerCompactRowsSettingsKey), true).toBool();
   options.tooltips = settings.value(QLatin1String(kLayerRowTooltipsSettingsKey), true).toBool();
   options.color_style =
       layer_row_color_style_from_token(settings.value(QLatin1String(kLayerRowColorSettingsKey)).toString());
@@ -56,11 +56,7 @@ struct LayerRowOptions {
 
 inline void set_stored_layer_row_options(const LayerRowOptions& options) {
   auto settings = app_settings();
-  if (options.compact) {
-    settings.setValue(QLatin1String(kLayerCompactRowsSettingsKey), true);
-  } else {
-    settings.remove(QLatin1String(kLayerCompactRowsSettingsKey));
-  }
+  settings.setValue(QLatin1String(kLayerCompactRowsSettingsKey), options.compact);
   if (options.tooltips) {
     settings.remove(QLatin1String(kLayerRowTooltipsSettingsKey));
   } else {

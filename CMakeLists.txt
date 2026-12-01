@@ -2060,6 +2060,7 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       target_sources(patchy_ui PRIVATE
         src/ui/openai_images.hpp
         src/ui/openai_images.cpp
+        src/ui/openai_edit_alignment.cpp
         src/ui/openai_images_dialog.hpp
         src/ui/openai_images_dialog.cpp
         src/ui/main_window_openai_images.cpp)

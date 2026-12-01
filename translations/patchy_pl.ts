@@ -38709,6 +38709,42 @@ Zablokowano: %1</translation>
         <source>Remember key</source>
         <translation>Zapamiętaj klucz</translation>
     </message>
+    <message>
+        <source>Drop reference images here</source>
+        <translation>Upuść tutaj obrazy referencyjne</translation>
+    </message>
+    <message>
+        <source>Standard API, USD per million tokens. Text input %1, image input %2, image output %3.</source>
+        <translation>Standardowe API, USD za milion tokenów. Tekst wejściowy %1, obraz wejściowy %2, obraz wyjściowy %3.</translation>
+    </message>
+    <message>
+        <source>Input %1 per image. Output per image by total pixels: up to 2.61 MP %2, up to 4.63 MP %3, up to 8.30 MP %4.</source>
+        <translation>Wejście %1 za obraz. Wyjście za obraz według liczby pikseli: do 2,61 MP %2, do 4,63 MP %3, do 8,30 MP %4.</translation>
+    </message>
+    <message>
+        <source>See your provider for this model’s rates.</source>
+        <translation>Sprawdź stawkę tego modelu u dostawcy.</translation>
+    </message>
+    <message>
+        <source>Official pricing</source>
+        <translation>Oficjalny cennik</translation>
+    </message>
+    <message>
+        <source>Leave off for small text. Enable when the model needs the nearby background.</source>
+        <translation>Wyłącz przy drobnym tekście. Włącz, gdy model potrzebuje otaczającego tła.</translation>
+    </message>
+    <message>
+        <source>Start at 0% for text. Increase to 10–30% if the join is visible.</source>
+        <translation>Dla tekstu zacznij od 0%. Jeśli widać łączenie, spróbuj 10–30%.</translation>
+    </message>
+    <message>
+        <source>References</source>
+        <translation>Obrazy referencyjne</translation>
+    </message>
+    <message>
+        <source>One output up to 2.61 MP: text only %1, editing one input image %2.</source>
+        <translation>Jeden obraz do 2,61 MP: sam tekst %1, edycja jednego obrazu wejściowego %2.</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

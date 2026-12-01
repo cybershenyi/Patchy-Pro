@@ -233,6 +233,21 @@ public:
             dock->x() == propDock->x() && dock->y() > propDock->y(), "Photoshop workspace positions");
     require(dock->height() > propDock->height() && propDock->height() > dock->height()/3,
             "actions get the larger share of the right column");
+    auto dragDivider = [&w](QDockWidget* column, int dx) {
+      const QPoint start(column->x() - 1, column->y() + 36);
+      for (auto type : {QEvent::MouseButtonPress, QEvent::MouseMove, QEvent::MouseButtonRelease}) {
+        auto pos = type == QEvent::MouseButtonPress ? start : start + QPoint(dx,0);
+        QMouseEvent mouse(type, pos, w.mapToGlobal(pos), type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                          type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(&w, &mouse);
+        QApplication::processEvents();
+      }
+    };
+    int leftWidth=layersDock->width(), rightWidth=propDock->width();
+    dragDivider(layersDock,-48);
+    require(layersDock->width()==leftWidth+48 && propDock->width()==rightWidth,"resize left dock independently");
+    dragDivider(propDock,-26);
+    require(layersDock->width()==leftWidth+48 && propDock->width()==rightWidth+26,"resize right dock independently");
     selectSampleText(w);
     QApplication::processEvents();
     if (const auto out = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR"); !out.isEmpty())
@@ -247,6 +262,11 @@ public:
     leftFold->click(); rightFold->click();
     QApplication::processEvents();
     require(!layersDock->isHidden() && !dock->isHidden(),"restore columns");
+    if (std::abs(layersDock->width()-leftWidth-48)>1 || std::abs(propDock->width()-rightWidth-26)>1)
+      std::cerr << "fold restore " << layersDock->width() << "/" << propDock->width()
+                << " expected " << leftWidth+48 << "/" << rightWidth+26 << std::endl;
+    require(std::abs(layersDock->width()-leftWidth-48)<=1 && std::abs(propDock->width()-rightWidth-26)<=1,
+            "restored columns keep their separate widths");
     w.addDockWidget(Qt::BottomDockWidgetArea,layersDock);
     w.addDockWidget(Qt::RightDockWidgetArea,layersDock);
     QApplication::processEvents();
@@ -340,6 +360,19 @@ public:
       }
       require(scroll->horizontalScrollBar()->maximum()==0, "narrow AI operation fits");
     }
+    auto* price = toolsDock->findChild<QLabel*>("imageServicePricing");
+    auto* provider = toolsDock->findChild<QComboBox*>("imageServiceProvider");
+    auto* serviceModel = toolsDock->findChild<QLineEdit*>("imageServiceModel");
+    require(price && price->text().contains("$30") && price->text().contains("2026-12-02"),"OpenAI reference rates");
+    provider->setCurrentIndex(1);
+    require(price->text().contains("0.52") && price->text().contains("0.05") && price->text().contains("0.18") && price->text().contains("volcengine"),
+            "Ark rates follow provider");
+    serviceModel->setText("ep-custom");
+    require(!price->text().contains("0.52"),"no Seedream quote for an unverified endpoint");
+    serviceModel->setText(openai::kSeedreamModel);
+    provider->setCurrentIndex(2);
+    require(!price->text().contains("0.52") && !price->text().contains("$30"), "custom provider has independent rates");
+    provider->setCurrentIndex(0);
     settle(200);
     require(thumb->isHidden(), "config hides selection thumbnail");
     scroll->setMinimumWidth(0);

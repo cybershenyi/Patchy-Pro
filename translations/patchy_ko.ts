@@ -38459,6 +38459,42 @@ Locked: %1</source>
         <source>Remember key</source>
         <translation>키 기억</translation>
     </message>
+    <message>
+        <source>Drop reference images here</source>
+        <translation>여기에 참조 이미지 놓기</translation>
+    </message>
+    <message>
+        <source>Standard API, USD per million tokens. Text input %1, image input %2, image output %3.</source>
+        <translation>표준 API의 토큰 100만 개당 미화 요금입니다. 텍스트 입력 %1, 이미지 입력 %2, 이미지 출력 %3.</translation>
+    </message>
+    <message>
+        <source>Input %1 per image. Output per image by total pixels: up to 2.61 MP %2, up to 4.63 MP %3, up to 8.30 MP %4.</source>
+        <translation>입력 이미지당 %1. 출력 이미지당 총 화소 수 기준으로 261만 이하 %2, 463만 이하 %3, 830만 이하 %4.</translation>
+    </message>
+    <message>
+        <source>See your provider for this model’s rates.</source>
+        <translation>이 모델 요금은 서비스 제공업체에 문의하세요.</translation>
+    </message>
+    <message>
+        <source>Official pricing</source>
+        <translation>공식 요금</translation>
+    </message>
+    <message>
+        <source>Leave off for small text. Enable when the model needs the nearby background.</source>
+        <translation>작은 글자에는 끄세요. 주변 배경이 필요할 때 켜세요.</translation>
+    </message>
+    <message>
+        <source>Start at 0% for text. Increase to 10–30% if the join is visible.</source>
+        <translation>텍스트는 0%로 시작하고 경계가 보이면 10~30%를 시도하세요.</translation>
+    </message>
+    <message>
+        <source>References</source>
+        <translation>참조 이미지</translation>
+    </message>
+    <message>
+        <source>One output up to 2.61 MP: text only %1, editing one input image %2.</source>
+        <translation>261만 화소 이하 한 장 출력 시 텍스트만 입력하면 %1, 한 장을 입력해 편집하면 총 %2입니다.</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

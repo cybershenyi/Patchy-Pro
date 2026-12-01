@@ -8,6 +8,7 @@
 #include "ui/theme_palette.hpp"
 #include "ui/theme_qss.hpp"
 
+#include <QAbstractTextDocumentLayout>
 #include <QApplication>
 #include <QButtonGroup>
 #include <QCheckBox>
@@ -121,10 +122,14 @@ void size_prompt_edit(QPlainTextEdit& edit, int lines = kPromptLines) {
 // browser) are added like Paste adds them; while empty it says it takes drops.
 class ReferenceList final : public QListWidget {
  public:
-  ReferenceList(QWidget* parent, std::function<void(const QMimeData*)> dropped)
-      : QListWidget(parent), dropped_(std::move(dropped)) {
+  ReferenceList(QWidget* parent, bool compact, std::function<void(const QMimeData*)> dropped)
+      : QListWidget(parent), compact_(compact), dropped_(std::move(dropped)) {
     setAcceptDrops(true);
     setDragDropMode(QAbstractItemView::DropOnly);
+  }
+
+  void fit_row() {
+    setFixedHeight(compact_ && count() == 0 ? fontMetrics().height() + 12 : kReferenceListHeight);
   }
 
  protected:
@@ -146,7 +151,7 @@ class ReferenceList final : public QListWidget {
   bool event(QEvent* event) override {
     const bool handled = QListWidget::event(event);
     if (event->type() == QEvent::Polish || event->type() == QEvent::StyleChange) {
-      setFixedHeight(kReferenceListHeight);
+      fit_row();
     }
     return handled;
   }
@@ -158,8 +163,8 @@ class ReferenceList final : public QListWidget {
     QPainter painter(viewport());
     painter.setPen(theme().text_secondary);
     painter.drawText(viewport()->rect().adjusted(8, 4, -8, -4), Qt::AlignCenter | Qt::TextWordWrap,
-                     QCoreApplication::translate("patchy::ui::OpenAiImagesDialog",
-                                                 "Drop image files here, or use Add or Paste"));
+                     compact_ ? QCoreApplication::translate("patchy::ui::OpenAiImagesDialog", "Drop reference images here")
+                              : QCoreApplication::translate("patchy::ui::OpenAiImagesDialog", "Drop image files here, or use Add or Paste"));
   }
 
  private:
@@ -171,6 +176,7 @@ class ReferenceList final : public QListWidget {
       event->ignore();
     }
   }
+  bool compact_;
   std::function<void(const QMimeData*)> dropped_;
 };
 
@@ -237,15 +243,34 @@ class ReferenceDelegate final : public QStyledItemDelegate {
 // controls on screen, Seth, 2026-11-06).
 class CurrentPageTabWidget final : public QTabWidget {
  public:
-  using QTabWidget::QTabWidget;
+  CurrentPageTabWidget(QWidget* parent, bool docked) : QTabWidget(parent), docked_(docked) {}
+
+  QSize minimumSizeHint() const override {
+    if (!docked_ || !currentWidget()) return QTabWidget::minimumSizeHint();
+    return currentWidget()->minimumSizeHint() + QSize(2 * frameWidth(), 2 * frameWidth());
+  }
+  int frameWidth() const { return style()->pixelMetric(QStyle::PM_DefaultFrameWidth, nullptr, this); }
   [[nodiscard]] QSize sizeHint() const override {
+    if (docked_ && currentWidget()) {
+      const auto hint = currentWidget()->sizeHint();
+      return {hint.width() + 2 * frameWidth(), heightForWidth(width())};
+    }
     auto size = QTabWidget::sizeHint();
     if (const auto* page = currentWidget(); page != nullptr) {
       size.setHeight(tabBar()->sizeHint().height() + page->sizeHint().height());
     }
     return size;
   }
-  [[nodiscard]] bool hasHeightForWidth() const override { return false; }
+  bool hasHeightForWidth() const override { return docked_; }
+  int heightForWidth(int width) const override {
+    if (!docked_ || !currentWidget()) return QTabWidget::heightForWidth(width);
+    const int frame = 2 * frameWidth();
+    auto* page = currentWidget();
+    const auto h = page->layout()->totalHeightForWidth(std::max(1, width - frame));
+    return (h >= 0 ? h : page->sizeHint().height()) + frame;
+  }
+ private:
+  bool docked_;
 };
 
 bool clipboard_offers_reference() {
@@ -257,15 +282,30 @@ bool clipboard_offers_reference() {
 // the reference images instead of doing nothing.
 class PromptEdit final : public QPlainTextEdit {
  public:
-  PromptEdit(QWidget* parent, std::function<void()> paste_images)
-      : QPlainTextEdit(parent), paste_images_(std::move(paste_images)) {}
+  PromptEdit(QWidget* parent, bool compact, std::function<void()> paste_images = {})
+      : QPlainTextEdit(parent), paste_images_(std::move(paste_images)), compact_(compact) {
+    if (!compact_) return;
+    setLineWrapMode(QPlainTextEdit::WidgetWidth);
+    setWordWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+    setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    connect(document()->documentLayout(), &QAbstractTextDocumentLayout::documentSizeChanged, this,
+            [this] { fit_lines(); });
+  }
+
+  void fit_lines() {
+    if (!compact_) return;
+    const int lines = std::clamp(qCeil(document()->documentLayout()->documentSize().height()), 2, 7);
+    const int height = lines * fontMetrics().lineSpacing() + 2 * frameWidth() +
+                       qCeil(2 * document()->documentMargin()) + 3;
+    if (minimumHeight() != height) setFixedHeight(height);
+  }
 
  protected:
   bool canInsertFromMimeData(const QMimeData* source) const override {
-    return QPlainTextEdit::canInsertFromMimeData(source) || (!source->hasText() && mime_offers_reference(source));
+    return QPlainTextEdit::canInsertFromMimeData(source) || (paste_images_ && !source->hasText() && mime_offers_reference(source));
   }
   void insertFromMimeData(const QMimeData* source) override {
-    if (!source->hasText() && mime_offers_reference(source)) {
+    if (paste_images_ && !source->hasText() && mime_offers_reference(source)) {
       paste_images_();
       return;
     }
@@ -274,6 +314,7 @@ class PromptEdit final : public QPlainTextEdit {
 
  private:
   std::function<void()> paste_images_;
+  bool compact_;
 };
 
 void select_data(QComboBox& combo, const QString& value) {
@@ -481,8 +522,7 @@ void OpenAiImagesDialog::build_ui() {
   if (docked_) {
     setWindowFlags(Qt::Widget);
     root->setContentsMargins(6, 6, 6, 6);
-    root->setAlignment(Qt::AlignTop);
-    root->setSpacing(6);
+    root->setSpacing(4);
   }
 
   // Config (the last tab): the user's own key, billed by OpenAI, and the image model and
@@ -493,7 +533,9 @@ void OpenAiImagesDialog::build_ui() {
   provider_combo_->addItem(QStringLiteral("OpenAI"));
   provider_combo_->addItem(tr("Volcengine · Seedream"));
   provider_combo_->addItem(tr("Custom · OpenAI Images API"));
-  content->addWidget(provider_combo_);
+  auto* service_row = new QHBoxLayout();
+  service_row->addWidget(provider_combo_, 1);
+  content->addLayout(service_row);
   openai_url_ = client_->base_url();
   auto* config_page = new QWidget(this);
   config_page->setObjectName(QStringLiteral("openAiImagesConfigPage"));
@@ -578,7 +620,7 @@ void OpenAiImagesDialog::build_ui() {
   // One tab per operation, so each is easy to find. Create is built; the others are planned
   // and wait on their design re-checks (docs/legal-constraints.md, "Prompt-driven image
   // generation"), so they show disabled.
-  mode_tabs_ = new CurrentPageTabWidget(this);
+  mode_tabs_ = new CurrentPageTabWidget(this, docked_);
   mode_tabs_->setObjectName(QStringLiteral("openAiImagesModeTabs"));
   mode_tabs_->setDocumentMode(true);
   // No base line beside the tabs (the panel tab group's reason, main_window_theme.cpp), and the
@@ -594,7 +636,7 @@ void OpenAiImagesDialog::build_ui() {
   create_page->setObjectName(QStringLiteral("openAiImagesCreatePage"));
   auto* create_layout = new QVBoxLayout(create_page);
   create_layout->setContentsMargins(0, 8, 0, 0);
-  prompt_edit_ = new PromptEdit(create_page, [this] { (void)paste_references_from_clipboard(); });
+  prompt_edit_ = new PromptEdit(create_page, docked_, [this] { (void)paste_references_from_clipboard(); });
   prompt_edit_->setObjectName(QStringLiteral("openAiImagesPromptEdit"));
   prompt_edit_->setPlaceholderText(
       tr("Describe the image to create. With reference images, refer to them by their numbers, for example: the cat "
@@ -611,7 +653,8 @@ void OpenAiImagesDialog::build_ui() {
       selection-color: @text_on_accent;
     }
   )"));
-  size_prompt_edit(*prompt_edit_);
+  if (docked_) static_cast<PromptEdit*>(prompt_edit_)->fit_lines();
+  else size_prompt_edit(*prompt_edit_);
   create_layout->addWidget(prompt_edit_);
 
   // Reference images: one list below the tabs, shown on Create, Edit and Animate.
@@ -626,7 +669,7 @@ void OpenAiImagesDialog::build_ui() {
   reference_buttons->addWidget(references_label);
   reference_buttons->addStretch(1);
   references_layout->addLayout(reference_buttons);
-  references_list_ = new ReferenceList(references_box_, [this](const QMimeData* mime) {
+  references_list_ = new ReferenceList(references_box_, docked_, [this](const QMimeData* mime) {
     if (!add_references_from_mime(mime)) {
       show_status(tr("Patchy could not read an image from what was dropped."), true);
     }
@@ -641,7 +684,7 @@ void OpenAiImagesDialog::build_ui() {
   // Drags arrive at the viewport, and Qt delivers them only to a widget that accepts drops;
   // setMovement(Static) above turned that off, so it is set after it.
   references_list_->viewport()->setAcceptDrops(true);
-  references_list_->setFixedHeight(kReferenceListHeight);
+  static_cast<ReferenceList*>(references_list_)->fit_row();
   references_list_->setItemDelegate(new ReferenceDelegate(references_list_, [this](int row) {
     // Queued: the click is still being delivered to the item it removes.
     QTimer::singleShot(0, this, [this, row] { remove_reference(row); });
@@ -739,7 +782,7 @@ void OpenAiImagesDialog::build_ui() {
               "picture. The result goes on a new layer, masked to the selection; Edge blend sets how softly it meets "
               "the rest. The picture is sent as image 1, so reference images start at image 2."),
            "openAiImagesEditHint");
-  edit_prompt_edit_ = new QPlainTextEdit(edit_page);
+  edit_prompt_edit_ = new PromptEdit(edit_page, docked_);
   edit_prompt_edit_->setObjectName(QStringLiteral("openAiImagesEditPromptEdit"));
   edit_prompt_edit_->setPlaceholderText(
       tr("Describe what the selection should become, or leave it empty to continue the surroundings"));
@@ -754,7 +797,8 @@ void OpenAiImagesDialog::build_ui() {
       selection-color: @text_on_accent;
     }
   )"));
-  size_prompt_edit(*edit_prompt_edit_);
+  if (docked_) static_cast<PromptEdit*>(edit_prompt_edit_)->fit_lines();
+  else size_prompt_edit(*edit_prompt_edit_);
   edit_layout->addWidget(edit_prompt_edit_);
   edit_layout->addStretch(1);
 
@@ -849,7 +893,7 @@ void OpenAiImagesDialog::build_ui() {
     expand_blend_label_->setText(tr("%1%").arg(value));
     expand_blend_timer_->start();  // coalesce a drag's steps
   });
-  expand_prompt_edit_ = new QPlainTextEdit(expand_page);
+  expand_prompt_edit_ = new PromptEdit(expand_page, docked_);
   expand_prompt_edit_->setObjectName(QStringLiteral("openAiImagesExpandPromptEdit"));
   expand_prompt_edit_->setPlaceholderText(tr("Optional: describe what the new area shows"));
   expand_prompt_edit_->setAccessibleName(tr("Prompt"));
@@ -863,7 +907,8 @@ void OpenAiImagesDialog::build_ui() {
       selection-color: @text_on_accent;
     }
   )"));
-  expand_prompt_edit_->setMaximumHeight(70);
+  if (docked_) static_cast<PromptEdit*>(expand_prompt_edit_)->fit_lines();
+  else expand_prompt_edit_->setMaximumHeight(70);
   expand_layout->addWidget(expand_prompt_edit_);
   mode_tabs_->addTab(expand_page, tr("Expand"));
 
@@ -877,7 +922,7 @@ void OpenAiImagesDialog::build_ui() {
            tr("Make a short animation. It opens as a new document with one layer per frame, frame 1 on top, ready "
               "for File > Export > Layers as Animated GIF."),
            "openAiImagesAnimateHint");
-  animate_prompt_edit_ = new QPlainTextEdit(animate_page);
+  animate_prompt_edit_ = new PromptEdit(animate_page, docked_);
   animate_prompt_edit_->setObjectName(QStringLiteral("openAiImagesAnimatePromptEdit"));
   animate_prompt_edit_->setPlaceholderText(tr("Describe the motion, for example: the flag waves in the wind"));
   animate_prompt_edit_->setAccessibleName(tr("Prompt"));
@@ -891,7 +936,8 @@ void OpenAiImagesDialog::build_ui() {
       selection-color: @text_on_accent;
     }
   )"));
-  size_prompt_edit(*animate_prompt_edit_);
+  if (docked_) static_cast<PromptEdit*>(animate_prompt_edit_)->fit_lines();
+  else size_prompt_edit(*animate_prompt_edit_);
   animate_layout->addWidget(animate_prompt_edit_);
   // Two columns of options, to keep the dialog short.
   auto* animate_options = new QGridLayout();
@@ -1036,7 +1082,9 @@ void OpenAiImagesDialog::build_ui() {
       button->setChecked(index == RemoveTab);
       button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
       button->setMinimumWidth(0);
-      grid->addWidget(button, index / 3, index % 3, 1, index == ConfigTab ? 3 : 1);
+      set_themed_style(*button, QStringLiteral("QToolButton { min-width: 0; min-height: 18px; padding: 1px 3px; }"));
+      if (index == ConfigTab) service_row->addWidget(button);
+      else grid->addWidget(button, index / 3, index % 3);
       operations->addButton(button, index);
     }
     connect(operations, &QButtonGroup::idClicked, mode_tabs_, &QTabWidget::setCurrentIndex);
@@ -1085,6 +1133,37 @@ void OpenAiImagesDialog::build_ui() {
   auto* config_options = new QFormLayout();
   config_options->addRow(tr("Model:"), model_row);
   config_layout->addLayout(config_options);
+  auto* pricing = new QLabel(config_page);
+  pricing->setObjectName("imageServicePricing");
+  pricing->setWordWrap(true);
+  pricing->setTextFormat(Qt::RichText);
+  pricing->setOpenExternalLinks(true);
+  const auto refresh_pricing = [this, pricing] {
+    const auto service = client_->provider();
+    const auto model = service_model_->text().trimmed();
+    QString rates, url;
+    if (service == openai::Provider::OpenAI) {
+      rates = tr("Standard API, USD per million tokens. Text input %1, image input %2, image output %3.")
+                  .arg("$5", "$8", "$30");
+      url = QStringLiteral("https://developers.openai.com/api/docs/models/") + model_combo_->currentData().toString();
+    } else if (service == openai::Provider::Seedream &&
+               (model == QString::fromLatin1(openai::kSeedreamModel) || model == QStringLiteral("doubao-seedream-5-5"))) {
+      rates = tr("Input %1 per image. Output per image by total pixels: up to 2.61 MP %2, up to 4.63 MP %3, up to 8.30 MP %4.")
+                  .arg("¥0.05", "¥0.13", "¥0.23", "¥0.52");
+      rates += QLatin1Char(' ') + tr("One output up to 2.61 MP: text only %1, editing one input image %2.")
+                                      .arg("¥0.13", "¥0.18");
+      url = QStringLiteral("https://docs.volcengine.com/docs/ark/model-pricing?lang=zh");
+    } else {
+      pricing->setText(tr("See your provider for this model’s rates."));
+      return;
+    }
+    pricing->setText(rates.toHtmlEscaped() + QStringLiteral("<br><a href=\"%1\">%2</a> · %3")
+        .arg(url.toHtmlEscaped(), tr("Official pricing").toHtmlEscaped(), QStringLiteral("2026-12-02")));
+  };
+  config_layout->addWidget(pricing);
+  connect(model_combo_, &QComboBox::currentIndexChanged, pricing, refresh_pricing);
+  connect(service_model_, &QLineEdit::textChanged, pricing, refresh_pricing);
+  refresh_pricing();
   add_hint(config_page, config_layout,
            tr("The model and quality apply to every image tab. Describe always uses %1.")
                .arg(QString::fromLatin1(openai::kDescribeModel)),
@@ -1178,6 +1257,9 @@ void OpenAiImagesDialog::build_ui() {
   shared_options->addRow(target_label_, masked_row);
   include_surroundings_ = new QCheckBox(tr("Include surrounding pixels"), this);
   include_surroundings_->setObjectName("aiIncludeSurroundings");
+  include_surroundings_->setToolTip(tr("Leave off for small text. Enable when the model needs the nearby background."));
+  edge_slider_->setToolTip(tr("Start at 0% for text. Increase to 10–30% if the join is visible."));
+  edge_value_label_->setToolTip(edge_slider_->toolTip());
   shared_options->addRow(include_surroundings_);
   content->addLayout(shared_options);
   if (docked_) {
@@ -1186,9 +1268,21 @@ void OpenAiImagesDialog::build_ui() {
       form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     }
     for (auto* row : {create_row_layout, model_row_layout, masked_row_layout}) row->setDirection(QBoxLayout::TopToBottom);
-    references_label->setWordWrap(true);
-    reference_buttons->removeWidget(references_label);
-    references_layout->insertWidget(0, references_label);
+    references_label->setToolTip(references_label->text());
+    references_label->setText(tr("References"));
+    references_layout->setContentsMargins(0, 0, 0, 0);
+    references_layout->setSpacing(2);
+    shared_options->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    shared_options->setVerticalSpacing(3);
+    set_themed_style(*add_button, QStringLiteral("QToolButton { min-height: 18px; min-width: 0; padding: 1px 4px; }"));
+    if (auto* hint = edit_page->findChild<QLabel*>("openAiImagesEditHint")) {
+      edit_prompt_edit_->setToolTip(hint->text());
+      hint->hide();
+    }
+    for (auto* page : {create_layout, edit_layout, remove_layout, animate_layout, config_layout, describe_layout}) {
+      page->setContentsMargins(0, 2, 0, 0);
+      page->setSpacing(3);
+    }
     for (auto* combo : findChildren<QComboBox*>()) {
       combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
       combo->setMinimumContentsLength(4);
@@ -1244,6 +1338,7 @@ void OpenAiImagesDialog::build_ui() {
     QLabel[error="true"] { color: @status_error_text; }
   )"));
   content->addWidget(status_label_);
+  if (docked_) status_label_->hide();
   last_task_label_ = new QLabel(this);
   last_task_label_->setObjectName("aiLastTaskSummary");
   last_task_label_->setTextFormat(Qt::PlainText);
@@ -1342,6 +1437,7 @@ void OpenAiImagesDialog::build_ui() {
       if (auto* button=findChild<QToolButton*>(QStringLiteral("openAiOperation%1").arg(tab))) button->setEnabled(original);
     }
     if (!original && (mode_tabs_->currentIndex()==AnimateTab || mode_tabs_->currentIndex()==DescribeTab)) mode_tabs_->setCurrentIndex(RemoveTab);
+    refresh_pricing();
     notice->setText(tr("Images and prompts go to %1. Generation is billed by that service.").arg(provider_combo_->currentText()));
     show_status({});
     settings.setValue("imageServices/provider", index);
@@ -1912,7 +2008,8 @@ void OpenAiImagesDialog::generate_masked(bool remove) {
         }
         ResultSet set;
         for (const auto& image : result.images) {
-          set.images.push_back(openai::match_tone(openai::result_for_region(image, sent), context, ring).copy(keep));
+          auto placed = whole ? openai::result_for_region(image, sent) : openai::aligned_edit_result(image, sent, context);
+          set.images.push_back(openai::match_tone(placed, context, ring).copy(keep));
         }
         const auto selection = coverage.copy(keep);
         set.selection = selection;
@@ -2231,6 +2328,7 @@ void OpenAiImagesDialog::show_error(const QString& message, const openai::ErrorH
 
 void OpenAiImagesDialog::show_status(const QString& message, bool error) {
   if (error && task_sent_ && !generate_button_->property("busy").toBool()) finish_task(TaskOutcome::Failed);
+  if (docked_) status_label_->setVisible(!message.isEmpty());
   set_themed_label_text(*status_label_, message.toHtmlEscaped());
   if (status_label_->property("error").toBool() != error) {
     status_label_->setProperty("error", error);
@@ -2668,12 +2766,14 @@ void OpenAiImagesDialog::select_available_models(const QStringList& available) {
 void OpenAiImagesDialog::update_reference_buttons() {
   // Documents open and close while this non-modal dialog stays up, so the layer and visible
   // buttons stay enabled and report a missing document when used.
+  static_cast<ReferenceList*>(references_list_)->fit_row();
   const bool room = references_list_->count() < openai::kMaxReferenceImages;
   add_layer_button_->setEnabled(window_ != nullptr && room);
   add_visible_button_->setEnabled(window_ != nullptr && room);
   add_file_button_->setEnabled(room);
   paste_reference_button_->setEnabled(room && clipboard_offers_reference());
   remove_reference_button_->setEnabled(!references_list_->selectedItems().isEmpty());
+  if (docked_) remove_reference_button_->setVisible(!references_list_->selectedItems().isEmpty());
 }
 
 void OpenAiImagesDialog::done(int result) {

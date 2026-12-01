@@ -23,6 +23,23 @@
 #include "ui/theme_manager.hpp"
 #include "ui/theme_palette.hpp"
 
+@interface PatchyTitleBackground : NSView
+@end
+@implementation PatchyTitleBackground
+- (NSView*)hitTest:(NSPoint)point { return nil; }
+- (void)drawRect:(NSRect)dirty {
+  const auto fill = [](const QColor& c) {
+    [[NSColor colorWithSRGBRed:c.redF() green:c.greenF() blue:c.blueF() alpha:1] setFill];
+  };
+  fill(patchy::ui::theme().toolbar_bg);
+  NSRectFill(dirty);
+  fill(patchy::ui::theme().dock_separator_bg);
+  NSRect bounds = self.bounds;
+  const CGFloat line = 1.0 / self.window.backingScaleFactor;
+  NSRectFill(NSMakeRect(0, self.isFlipped ? NSMaxY(bounds)-line : 0, bounds.size.width, line));
+}
+@end
+
 @interface PatchyLocaleButton : NSButton
 - (void)refreshLanguage;
 @end
@@ -123,31 +140,57 @@ private:
 
 void install_title_language_button(QWidget* owner) {
   if (!platform_is_cocoa()) return;
-  owner->winId();
-  NSWindow* window = ns_window_for_widget(owner);
-  if (!window) return;
-  const auto style_title = [owner] {
-    auto* native = ns_window_for_widget(owner);
-    if (!native) return;
-    const auto color = theme().panel_bg;
-    native.titlebarAppearsTransparent = YES;
-    native.backgroundColor = [NSColor colorWithSRGBRed:color.redF() green:color.greenF() blue:color.blueF() alpha:1];
-    native.appearance = [NSAppearance appearanceNamed:active_color_scheme() == ColorScheme::Dark
-                                                          ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+  // Cocoa may replace Qt's NSWindow as the welcome screen becomes a document.
+  // Reattach to the current window after it is mapped and after fullscreen transitions.
+  class TitleStyle final : public QObject {
+  public:
+    explicit TitleStyle(QWidget* owner) : QObject(owner), owner_(owner) {
+      owner->installEventFilter(this);
+      connect(&ThemeManager::instance(), &ThemeManager::color_scheme_changed, this, [this] { apply(); });
+    }
+    void apply() {
+      auto* window = ns_window_for_widget(owner_);
+      if (!window) return;
+      window.appearance = [NSAppearance appearanceNamed:active_color_scheme() == ColorScheme::Dark
+                                                        ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+      const auto color = theme().toolbar_bg;
+      window.backgroundColor = [NSColor colorWithSRGBRed:color.redF() green:color.greenF() blue:color.blueF() alpha:1];
+      window.titlebarAppearsTransparent = YES;
+      NSView* host = [window standardWindowButton:NSWindowCloseButton].superview;
+      if (host) {
+        PatchyTitleBackground* background = nil;
+        for (NSView* view in host.subviews)
+          if ([view isKindOfClass:[PatchyTitleBackground class]]) background = (PatchyTitleBackground*)view;
+        if (!background) {
+          background = [[[PatchyTitleBackground alloc] initWithFrame:host.bounds] autorelease];
+          background.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+          [host addSubview:background positioned:NSWindowBelow relativeTo:nil];
+        }
+        [background setNeedsDisplay:YES];
+      }
+      for (NSTitlebarAccessoryViewController* accessory in window.titlebarAccessoryViewControllers)
+        if ([accessory.view isKindOfClass:[PatchyLocaleButton class]]) return;
+      auto* accessory = [[[NSTitlebarAccessoryViewController alloc] init] autorelease];
+      auto* button = [[[PatchyLocaleButton alloc] initWithFrame:NSMakeRect(0,0,88,24)] autorelease];
+      button.target = button;
+      button.action = @selector(toggleLocale:);
+      button.bezelStyle = NSBezelStyleRounded;
+      [button refreshLanguage];
+      accessory.view = button;
+      accessory.layoutAttribute = NSLayoutAttributeRight;
+      [window addTitlebarAccessoryViewController:accessory];
+    }
+  protected:
+    bool eventFilter(QObject*, QEvent* e) override {
+      if (e->type() == QEvent::Show || e->type() == QEvent::WinIdChange ||
+          e->type() == QEvent::WindowStateChange || e->type() == QEvent::WindowActivate)
+        QTimer::singleShot(0, this, [this] { apply(); });
+      return false;
+    }
+  private:
+    QWidget* owner_;
   };
-  style_title();
-  QObject::connect(&ThemeManager::instance(), &ThemeManager::color_scheme_changed, owner, style_title);
-  auto* accessory = [[NSTitlebarAccessoryViewController alloc] init];
-  auto* button = [[PatchyLocaleButton alloc] initWithFrame:NSMakeRect(0,0,88,24)];
-  button.target = button;
-  button.action = @selector(toggleLocale:);
-  button.bezelStyle = NSBezelStyleRounded;
-  [button refreshLanguage];
-  accessory.view = button;
-  accessory.layoutAttribute = NSLayoutAttributeRight;
-  [window addTitlebarAccessoryViewController:accessory];
-  [button release];
-  [accessory release];
+  (new TitleStyle(owner))->apply();
 }
 
 void keep_dialog_above_parent_window(QDialog& dialog) {

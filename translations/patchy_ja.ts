@@ -38459,6 +38459,42 @@ Locked: %1</source>
         <source>Remember key</source>
         <translation>キーを記憶</translation>
     </message>
+    <message>
+        <source>Drop reference images here</source>
+        <translation>参照画像をここにドロップ</translation>
+    </message>
+    <message>
+        <source>Standard API, USD per million tokens. Text input %1, image input %2, image output %3.</source>
+        <translation>標準 API の 100 万トークンあたりの料金（米ドル）：テキスト入力 %1、画像入力 %2、画像出力 %3。</translation>
+    </message>
+    <message>
+        <source>Input %1 per image. Output per image by total pixels: up to 2.61 MP %2, up to 4.63 MP %3, up to 8.30 MP %4.</source>
+        <translation>入力画像は 1 枚 %1。出力画像は総画素数で課金：261 万画素以下 %2、463 万画素以下 %3、830 万画素以下 %4。</translation>
+    </message>
+    <message>
+        <source>See your provider for this model’s rates.</source>
+        <translation>このモデルの料金は提供元でご確認ください。</translation>
+    </message>
+    <message>
+        <source>Official pricing</source>
+        <translation>公式料金</translation>
+    </message>
+    <message>
+        <source>Leave off for small text. Enable when the model needs the nearby background.</source>
+        <translation>小さい文字にはオフを推奨。周辺の背景を参照する場合にオンにします。</translation>
+    </message>
+    <message>
+        <source>Start at 0% for text. Increase to 10–30% if the join is visible.</source>
+        <translation>文字は 0% から始め、境目が目立つ場合は 10～30% を試してください。</translation>
+    </message>
+    <message>
+        <source>References</source>
+        <translation>参照画像</translation>
+    </message>
+    <message>
+        <source>One output up to 2.61 MP: text only %1, editing one input image %2.</source>
+        <translation>261 万画素以下を 1 枚出力する例：テキストのみ %1、入力画像 1 枚を編集すると計 %2。</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

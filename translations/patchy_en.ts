@@ -38500,6 +38500,42 @@ Locked: %1</source>
         <source>Remember key</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Drop reference images here</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Standard API, USD per million tokens. Text input %1, image input %2, image output %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Input %1 per image. Output per image by total pixels: up to 2.61 MP %2, up to 4.63 MP %3, up to 8.30 MP %4.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>See your provider for this model’s rates.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Official pricing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Leave off for small text. Enable when the model needs the nearby background.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Start at 0% for text. Increase to 10–30% if the join is visible.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>References</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>One output up to 2.61 MP: text only %1, editing one input image %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

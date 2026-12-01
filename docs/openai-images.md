@@ -14,6 +14,10 @@ Edit and Remove preview the current bitmap selection, including holes, over a lo
 
 Last task records the operation, outcome, applied result count and elapsed seconds, from the click to placing the result. The model, OpenAI request size and quality, and the first returned image’s dimensions appear below it. This summary is stored locally and survives restart.
 
+The dock wraps long prompts at the available width and grows the editor up to seven lines. The reference tray expands when images are added. Config shows each supported model’s standard API rates, the date checked and an official pricing link. Custom model IDs use the provider’s tariff.
+
+For fine text edits, start with surrounding pixels off and edge blend at 0%. Enable surrounding pixels when the background helps reconstruct an object. Try 10–30% blend for a visible seam. After an Edit or Remove response, Patchy compares unchanged image details across the crop. When enough of them agree on the same translation and scale, it registers each result before tone matching and masking. It preserves the usual placement for whole-image edits or when evidence is insufficient.
+
 ## Dialog
 
 - **Config tab** (`ConfigTab`, the last tab, Seth's layout, 2026-11-06): the API key, Model and Quality, with a note that they apply to every image tab and that Describe always uses its own model. It has no action button; an action started with no key switches to it and says so (`take_api_key`).

@@ -38709,6 +38709,42 @@ Locked: %1</source>
         <source>Remember key</source>
         <translation>Запомнить ключ</translation>
     </message>
+    <message>
+        <source>Drop reference images here</source>
+        <translation>Перетащите сюда образцы</translation>
+    </message>
+    <message>
+        <source>Standard API, USD per million tokens. Text input %1, image input %2, image output %3.</source>
+        <translation>Стандартный API, доллары США за миллион токенов. Ввод текста %1, ввод изображения %2, вывод изображения %3.</translation>
+    </message>
+    <message>
+        <source>Input %1 per image. Output per image by total pixels: up to 2.61 MP %2, up to 4.63 MP %3, up to 8.30 MP %4.</source>
+        <translation>Ввод %1 за изображение. Вывод за изображение по числу пикселей: до 2,61 Мп %2, до 4,63 Мп %3, до 8,30 Мп %4.</translation>
+    </message>
+    <message>
+        <source>See your provider for this model’s rates.</source>
+        <translation>Уточните цену этой модели у поставщика.</translation>
+    </message>
+    <message>
+        <source>Official pricing</source>
+        <translation>Официальные цены</translation>
+    </message>
+    <message>
+        <source>Leave off for small text. Enable when the model needs the nearby background.</source>
+        <translation>Отключите для мелкого текста. Включите, если модели нужен окружающий фон.</translation>
+    </message>
+    <message>
+        <source>Start at 0% for text. Increase to 10–30% if the join is visible.</source>
+        <translation>Для текста начните с 0%. Если виден стык, попробуйте 10–30%.</translation>
+    </message>
+    <message>
+        <source>References</source>
+        <translation>Образцы</translation>
+    </message>
+    <message>
+        <source>One output up to 2.61 MP: text only %1, editing one input image %2.</source>
+        <translation>Одно изображение до 2,61 Мп: только по тексту %1, с одним исходным изображением %2.</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

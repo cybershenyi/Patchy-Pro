@@ -509,6 +509,30 @@ void ui_openai_masked_edit_images_follow_the_selection() {
   const auto markup_body = openai::edits_multipart_body(request, "b");
   CHECK(markup_body.count("name=\"markup\"") == 1);
   CHECK(!markup_body.contains("name=\"mask\""));
+  // A generated, translated patch with one deliberate edit should regain its original landmarks.
+  QImage reference(230,190,QImage::Format_RGBA8888);
+  reference.fill(Qt::white);
+  {
+    QPainter brush(&reference);
+    for (int dot=1; dot<=220; ++dot)
+      brush.fillRect((dot*37+dot*dot)%220,(dot*71+dot*dot/5)%180,2+dot%7,3+dot%9,Qt::black);
+  }
+  QImage shifted(reference.size(),reference.format());
+  shifted.fill(Qt::white);
+  {
+    QPainter brush(&shifted);
+    brush.drawImage(5,-4,reference);
+    brush.fillRect(96,70,18,21,Qt::red);
+  }
+  openai::MaskedEditImages geometry;
+  geometry.padded_size=reference.size();
+  geometry.content_rect=reference.rect();
+  const auto registered=openai::aligned_edit_result(shifted,geometry,reference);
+  CHECK(registered.copy(14,14,65,140)==reference.copy(14,14,65,140));
+  CHECK(registered.pixelColor(96,80)==QColor(Qt::red));
+  CHECK(openai::aligned_edit_result(reference,geometry,reference)==reference);
+  QImage flat=reference; flat.fill(Qt::gray);
+  CHECK(openai::aligned_edit_result(shifted,geometry,flat)==shifted);
 }
 
 // Describe: the request carries the fixed instruction and the image scaled down to the cap

@@ -38584,6 +38584,42 @@ Verrouillé : %1</translation>
         <source>Remember key</source>
         <translation>Mémoriser la clé</translation>
     </message>
+    <message>
+        <source>Drop reference images here</source>
+        <translation>Déposez ici les images de référence</translation>
+    </message>
+    <message>
+        <source>Standard API, USD per million tokens. Text input %1, image input %2, image output %3.</source>
+        <translation>API standard, en USD par million de jetons. Texte en entrée %1, image en entrée %2, image en sortie %3.</translation>
+    </message>
+    <message>
+        <source>Input %1 per image. Output per image by total pixels: up to 2.61 MP %2, up to 4.63 MP %3, up to 8.30 MP %4.</source>
+        <translation>Entrée %1 par image. Sortie par image selon le nombre de pixels : jusqu’à 2,61 Mpx %2, 4,63 Mpx %3, 8,30 Mpx %4.</translation>
+    </message>
+    <message>
+        <source>See your provider for this model’s rates.</source>
+        <translation>Consultez le tarif de ce modèle auprès du fournisseur.</translation>
+    </message>
+    <message>
+        <source>Official pricing</source>
+        <translation>Tarifs officiels</translation>
+    </message>
+    <message>
+        <source>Leave off for small text. Enable when the model needs the nearby background.</source>
+        <translation>Désactiver pour les petits caractères. Activer si le modèle a besoin du fond environnant.</translation>
+    </message>
+    <message>
+        <source>Start at 0% for text. Increase to 10–30% if the join is visible.</source>
+        <translation>Pour du texte, commencer à 0 %. Si le raccord est visible, essayer 10 à 30 %.</translation>
+    </message>
+    <message>
+        <source>References</source>
+        <translation>Références</translation>
+    </message>
+    <message>
+        <source>One output up to 2.61 MP: text only %1, editing one input image %2.</source>
+        <translation>Pour une image de 2,61 Mpx maximum : texte seul %1, retouche d’une image fournie %2.</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

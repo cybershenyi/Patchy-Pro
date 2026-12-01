@@ -192,6 +192,7 @@ struct MaskedEditImages {
 [[nodiscard]] QImage markup_overlay(const QImage& coverage, const MaskedEditImages& sent);
 // A returned image back at the region's size: scaled to the padded frame, padding cut away.
 [[nodiscard]] QImage result_for_region(const QImage& result, const MaskedEditImages& sent);
+[[nodiscard]] QImage aligned_edit_result(const QImage& raw, const MaskedEditImages& sent, const QImage& original);
 
 // The request size nearest the canvas's aspect (clamped to 1:3..3:1) with both edges a
 // multiple of 16 and the area inside the "Match canvas" range and the API's limits.

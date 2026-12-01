@@ -38459,6 +38459,42 @@ Locked: %1</source>
         <source>Remember key</source>
         <translation>記住金鑰</translation>
     </message>
+    <message>
+        <source>Drop reference images here</source>
+        <translation>拖入參考圖</translation>
+    </message>
+    <message>
+        <source>Standard API, USD per million tokens. Text input %1, image input %2, image output %3.</source>
+        <translation>標準 API，每百萬 Token 的美元單價為文字輸入 %1、圖片輸入 %2、圖片輸出 %3。</translation>
+    </message>
+    <message>
+        <source>Input %1 per image. Output per image by total pixels: up to 2.61 MP %2, up to 4.63 MP %3, up to 8.30 MP %4.</source>
+        <translation>輸入圖每張 %1。輸出依總像素計費：≤261 萬 %2，&gt;261 萬至 463 萬 %3，&gt;463 萬至 830 萬 %4。</translation>
+    </message>
+    <message>
+        <source>See your provider for this model’s rates.</source>
+        <translation>此模型請參閱服務商報價。</translation>
+    </message>
+    <message>
+        <source>Official pricing</source>
+        <translation>官方參考價</translation>
+    </message>
+    <message>
+        <source>Leave off for small text. Enable when the model needs the nearby background.</source>
+        <translation>修改小字時建議關閉。需要參考附近背景時開啟。</translation>
+    </message>
+    <message>
+        <source>Start at 0% for text. Increase to 10–30% if the join is visible.</source>
+        <translation>小字從 0% 開始，有接縫時可試 10–30%。</translation>
+    </message>
+    <message>
+        <source>References</source>
+        <translation>參考圖</translation>
+    </message>
+    <message>
+        <source>One output up to 2.61 MP: text only %1, editing one input image %2.</source>
+        <translation>以生成 1 張不超過 261 萬畫素的圖為例：純文字生圖 %1，編輯 1 張輸入圖共 %2。</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

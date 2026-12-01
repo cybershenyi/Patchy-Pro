@@ -332,7 +332,18 @@ void MainWindow::install_openai_docks() {
   if (actions) tabifyDockWidget(actions, results);
   connect(tools, &QDockWidget::visibilityChanged, this, [this, tools](bool visible) {
     if (!visible || openai_images_dialog_) return;
-    auto* scroll = new QScrollArea(tools);
+    // Redraw the viewport after scrolling at fractional display scales. Moving
+    // the backing-store pixels directly can leave a single stale device column.
+    class ImageToolsScrollArea final : public QScrollArea {
+    public:
+      using QScrollArea::QScrollArea;
+    protected:
+      void scrollContentsBy(int dx, int dy) override {
+        QScrollArea::scrollContentsBy(dx,dy);
+        viewport()->update();
+      }
+    };
+    auto* scroll = new ImageToolsScrollArea(tools);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     auto* dialog = new OpenAiImagesDialog(this, scroll, true);

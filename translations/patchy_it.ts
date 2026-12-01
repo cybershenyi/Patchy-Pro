@@ -38584,6 +38584,42 @@ Bloccato: %1</translation>
         <source>Remember key</source>
         <translation>Ricorda la chiave</translation>
     </message>
+    <message>
+        <source>Drop reference images here</source>
+        <translation>Trascina qui le immagini di riferimento</translation>
+    </message>
+    <message>
+        <source>Standard API, USD per million tokens. Text input %1, image input %2, image output %3.</source>
+        <translation>API standard, USD per milione di token. Testo in ingresso %1, immagini in ingresso %2, immagini in uscita %3.</translation>
+    </message>
+    <message>
+        <source>Input %1 per image. Output per image by total pixels: up to 2.61 MP %2, up to 4.63 MP %3, up to 8.30 MP %4.</source>
+        <translation>Ingresso %1 per immagine. Uscita per immagine in base ai pixel: fino a 2,61 MP %2, fino a 4,63 MP %3, fino a 8,30 MP %4.</translation>
+    </message>
+    <message>
+        <source>See your provider for this model’s rates.</source>
+        <translation>Consulta il fornitore per la tariffa di questo modello.</translation>
+    </message>
+    <message>
+        <source>Official pricing</source>
+        <translation>Prezzi ufficiali</translation>
+    </message>
+    <message>
+        <source>Leave off for small text. Enable when the model needs the nearby background.</source>
+        <translation>Disattiva per il testo piccolo. Attiva se serve lo sfondo circostante.</translation>
+    </message>
+    <message>
+        <source>Start at 0% for text. Increase to 10–30% if the join is visible.</source>
+        <translation>Per il testo inizia da 0%. Se il bordo è visibile, prova 10–30%.</translation>
+    </message>
+    <message>
+        <source>References</source>
+        <translation>Riferimenti</translation>
+    </message>
+    <message>
+        <source>One output up to 2.61 MP: text only %1, editing one input image %2.</source>
+        <translation>Per una sola immagine fino a 2,61 MP: solo testo %1, modifica di un’immagine in ingresso %2.</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

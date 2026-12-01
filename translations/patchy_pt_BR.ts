@@ -38584,6 +38584,42 @@ Bloqueado: %1</translation>
         <source>Remember key</source>
         <translation>Lembrar chave</translation>
     </message>
+    <message>
+        <source>Drop reference images here</source>
+        <translation>Solte aqui as imagens de referência</translation>
+    </message>
+    <message>
+        <source>Standard API, USD per million tokens. Text input %1, image input %2, image output %3.</source>
+        <translation>API padrão, USD por milhão de tokens. Entrada de texto %1, entrada de imagem %2, saída de imagem %3.</translation>
+    </message>
+    <message>
+        <source>Input %1 per image. Output per image by total pixels: up to 2.61 MP %2, up to 4.63 MP %3, up to 8.30 MP %4.</source>
+        <translation>Entrada %1 por imagem. Saída por imagem conforme os pixels: até 2,61 MP %2, até 4,63 MP %3, até 8,30 MP %4.</translation>
+    </message>
+    <message>
+        <source>See your provider for this model’s rates.</source>
+        <translation>Consulte o provedor sobre a tarifa deste modelo.</translation>
+    </message>
+    <message>
+        <source>Official pricing</source>
+        <translation>Preços oficiais</translation>
+    </message>
+    <message>
+        <source>Leave off for small text. Enable when the model needs the nearby background.</source>
+        <translation>Desative para texto pequeno. Ative se o modelo precisar do fundo ao redor.</translation>
+    </message>
+    <message>
+        <source>Start at 0% for text. Increase to 10–30% if the join is visible.</source>
+        <translation>Para texto, comece em 0%. Se a emenda ficar visível, tente 10–30%.</translation>
+    </message>
+    <message>
+        <source>References</source>
+        <translation>Referências</translation>
+    </message>
+    <message>
+        <source>One output up to 2.61 MP: text only %1, editing one input image %2.</source>
+        <translation>Uma saída de até 2,61 MP: só texto %1, edição de uma imagem de entrada %2.</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

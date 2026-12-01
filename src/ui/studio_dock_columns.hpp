@@ -9,6 +9,8 @@
 #include <QTimer>
 #include <QTabBar>
 #include <QMenu>
+#include <QMouseEvent>
+#include <QStyle>
 #include <QToolButton>
 #include <algorithm>
 
@@ -95,6 +97,7 @@ public:
       });
       d->installEventFilter(this);
     }
+    window_->installEventFilter(this);
     refresh_.start(0);
   }
   void restoreCollapsed() {
@@ -106,7 +109,8 @@ public:
   }
 
 protected:
-  bool eventFilter(QObject *, QEvent *e) override {
+  bool eventFilter(QObject *watched, QEvent *e) override {
+    if (watched == window_ && handleDivider(e)) return true;
     switch (e->type()) {
     case QEvent::Move:
     case QEvent::Resize:
@@ -147,6 +151,79 @@ private:
     return window_->dockWidgetArea(a) == window_->dockWidgetArea(b) &&
            std::abs(a->x() - b->x()) < 5 &&
            std::abs(a->width() - b->width()) < 5;
+  }
+  struct ColumnWidth {
+    QDockWidget* dock;
+    int initial, minimum, maximum;
+    bool resizing;
+  };
+  QList<ColumnWidth> drag_;
+  int pressX_ = 0, minimumDelta_ = 0, maximumDelta_ = 0;
+
+  bool handleDivider(QEvent* event) {
+    if (event->type() == QEvent::MouseButtonPress) {
+      auto* mouse = static_cast<QMouseEvent*>(event);
+      if (mouse->button() != Qt::LeftButton || !drag_.isEmpty()) return false;
+      const QPoint pos = mouse->position().toPoint();
+      if (window_->childAt(pos)) return false;
+      const int gap = window_->style()->pixelMetric(QStyle::PM_DockWidgetSeparatorExtent, nullptr, window_);
+      QDockWidget* target = nullptr;
+      for (auto* dock : panels_) {
+        if (!onScreen(dock) || collapsed(dock) || window_->dockWidgetArea(dock) != Qt::RightDockWidgetArea) continue;
+        const auto r = dock->geometry();
+        if (pos.x() >= r.left()-gap && pos.x() < r.left() && pos.y() >= r.top() && pos.y() <= r.bottom()) {
+          target = dock;
+          break;
+        }
+      }
+      if (!target || !window_->centralWidget()) return false;
+      pressX_ = mouse->globalPosition().toPoint().x();
+      minimumDelta_ = -target->width();
+      auto* canvas = window_->centralWidget();
+      maximumDelta_ = std::max(0, canvas->width() - std::max(canvas->minimumWidth(), canvas->minimumSizeHint().width()));
+      // Constrain all visible stacks for this gesture. Only the target column
+      // takes space from the central canvas, even with nested or tabbed docks.
+      for (auto* dock : panels_) {
+        if (!onScreen(dock) || window_->dockWidgetArea(dock) != Qt::RightDockWidgetArea) continue;
+        const bool resizing = sameColumn(target, dock);
+        drag_.append({dock, dock->width(), dock->minimumWidth(), dock->maximumWidth(), resizing});
+        if (resizing) {
+          const int floor = std::max(dock->minimumWidth(), dock->minimumSizeHint().width());
+          minimumDelta_ = std::max(minimumDelta_, std::min(0, floor-dock->width()));
+          maximumDelta_ = std::min(maximumDelta_, dock->maximumWidth()-dock->width());
+        }
+      }
+      return true;
+    }
+    if (drag_.isEmpty()) return false;
+    if (event->type() == QEvent::MouseMove || event->type() == QEvent::MouseButtonRelease) {
+      auto* mouse = static_cast<QMouseEvent*>(event);
+      const int dx = std::clamp(pressX_ - mouse->globalPosition().toPoint().x(), minimumDelta_, maximumDelta_);
+      for (const auto& item : drag_)
+        item.dock->setFixedWidth(item.initial + (item.resizing ? dx : 0));
+      window_->layout()->activate();
+      if (event->type() == QEvent::MouseMove) return true;
+      finishDivider();
+      return true;
+    }
+    if (event->type() == QEvent::WindowDeactivate || event->type() == QEvent::UngrabMouse || event->type() == QEvent::Hide)
+      finishDivider();
+    return false;
+  }
+  void finishDivider() {
+    QList<QDockWidget*> columns;
+    QList<int> widths;
+    for (const auto& item : drag_) {
+      if (std::none_of(columns.begin(), columns.end(), [&](auto* d) { return sameColumn(d, item.dock); })) {
+        columns.append(item.dock);
+        widths.append(item.dock->width());
+      }
+      item.dock->setProperty("dividerWidth",item.dock->width());
+      item.dock->setMinimumWidth(item.minimum);
+      item.dock->setMaximumWidth(item.maximum);
+    }
+    drag_.clear();
+    window_->resizeDocks(columns, widths, Qt::Horizontal);
   }
   void syncTabs(QDockWidget* dock) {
     auto* title = dock->titleBarWidget();
@@ -234,6 +311,16 @@ private:
   }
   void toggle(QDockWidget *d) {
     auto members = d->property("foldMembers").toStringList();
+    QList<ColumnWidth> held;
+    auto hold = [&held](QDockWidget* panel, int width) {
+      held.append({panel, panel->width(), panel->minimumWidth(), panel->maximumWidth(), false});
+      panel->setFixedWidth(width);
+    };
+    // Qt redistributes a vacated column across its neighbours. Keep their
+    // widths for the layout pass so the canvas receives the released space.
+    for (auto* panel : panels_)
+      if (onScreen(panel) && window_->dockWidgetArea(panel)==window_->dockWidgetArea(d) && !sameColumn(panel,d))
+        hold(panel,panel->width());
     if (members.isEmpty()) {
       QStringList active;
       for (auto *p : panels_) {
@@ -246,15 +333,22 @@ private:
             members.append(tab->objectName());
       }
       members.removeDuplicates();
-      if (members.isEmpty())
-        return;
-      d->setProperty("expandedWidth", d->width());
+      if (members.isEmpty()) members.append(d->objectName());
+      // A folded neighbour removes its separator. Qt may add that strip
+      // to this column. Store the dragged width without accumulating strips.
+      const int lastWidth=d->property("dividerWidth").toInt();
+      const int separator=window_->style()->pixelMetric(QStyle::PM_DockWidgetSeparatorExtent,nullptr,window_);
+      const int width=lastWidth>0 && std::abs(lastWidth-d->width())<=separator ? lastWidth : d->width();
+      d->setProperty("expandedWidth", width);
+      d->setProperty("expandedMaximum",d->maximumWidth());
       app_settings().setValue(key(d), members);
+      app_settings().setValue(key(d) + "/width", width);
       app_settings().setValue(key(d) + "/active", active);
       setCollapsed(d, members);
     } else {
       const auto active =
           app_settings().value(key(d) + "/active").toStringList();
+      int expandedWidth = app_settings().value(key(d) + "/width", d->property("expandedWidth")).toInt();
       app_settings().remove(key(d));
       d->setProperty("foldMembers", QStringList{});
       d->setMaximumWidth(QWIDGETSIZE_MAX);
@@ -273,10 +367,30 @@ private:
         if (active.contains(p->objectName()))
           p->raise();
       d->raise();
-      window_->resizeDocks(
-          {d}, {std::max(preferredWidth, d->property("expandedWidth").toInt())},
-          Qt::Horizontal);
+      // The collapsed title alone has a small maximum size hint. Restore
+      // the cap after the dock's full body and its tab stack are visible.
+      d->setMaximumWidth(d->property("expandedMaximum").isValid()
+                             ? d->property("expandedMaximum").toInt() : QWIDGETSIZE_MAX);
+      for (auto* panel : panels_)
+        if (members.contains(panel->objectName()))
+          hold(panel,std::max(preferredWidth,expandedWidth));
+      window_->resizeDocks({d}, {std::max(preferredWidth, expandedWidth)}, Qt::Horizontal);
     }
+    // A hide/show rebuilds the nested tab layout through posted LayoutRequests.
+    // Let that pass see the desired widths before restoring the panel constraints.
+    QCoreApplication::sendPostedEvents(nullptr,QEvent::LayoutRequest);
+    window_->layout()->activate();
+    QList<QDockWidget*> columns{d};
+    QList<int> widths{d->width()};
+    for (const auto& item : held) {
+      if (onScreen(item.dock) && std::none_of(columns.begin(), columns.end(), [&](auto* p) { return sameColumn(p,item.dock); })) {
+        columns.append(item.dock);
+        widths.append(item.dock->width());
+      }
+      item.dock->setMinimumWidth(item.minimum);
+      item.dock->setMaximumWidth(item.maximum);
+    }
+    window_->resizeDocks(columns,widths,Qt::Horizontal);
     refreshHeaders();
   }
   QMainWindow *window_;

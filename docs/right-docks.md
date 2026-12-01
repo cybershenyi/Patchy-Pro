@@ -97,3 +97,5 @@ Window > Reset Panels (`reset_panels`) does the following:
 - returns the column to the content-fit width.
 
 The window keeps its size and place. Floors a short screen lowered stay lowered: restoring them would ask for more height than the window has (`ui_reset_panels_restores_first_launch_layout`, `ui_reset_panels_keeps_the_window_geometry`).
+
+Dragging the canvas-side divider resizes the first right dock column. Dragging the divider between columns resizes the outer column. The canvas supplies or receives the width change. Folding a column remembers its expanded width.

@@ -441,15 +441,15 @@ void MainWindow::build_menu_bar_actions(ActionBuildContext& ctx) {
   file_menu->addSeparator();
   auto* save_action = file_menu->addAction(tr("&Save"));
   auto* save_as_action = file_menu->addAction(tr("Save &As..."));
-  // GitHub issue 584: reload the document from its file (F12). Since issue 619's second
+  // GitHub issue 584: reload the document from its file. Since issue 619's second
   // follow-up it has no File menu row: the document tab's context menu holds it, and the
-  // window keeps the action so F12 and Search Commands reach it. Its enabled state follows
+  // window keeps the action so Search Commands can reach it. Its enabled state follows
   // the active document's file (refresh_revert_action), not just having a document.
   revert_action_ = new QAction(this);
   bind_action_text(revert_action_, QT_TR_NOOP("Re&vert"));
   revert_action_->setObjectName(QStringLiteral("fileRevertAction"));
   revert_action_->setMenuRole(QAction::NoRole);
-  register_hotkey(revert_action_, "file.revert", QKeySequence(Qt::Key_F12));
+  register_hotkey(revert_action_, "file.revert");
   connect(revert_action_, &QAction::triggered, this, [this] { revert_active_document(); });
   revert_action_->setEnabled(false);
   addAction(revert_action_);

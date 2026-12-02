@@ -2,9 +2,9 @@
 
 Patchy Studio 是基于开源图像编辑器 Patchy 的中文定制版，支持 PSD 编辑、动作录制、中文段落排版和 AI 局部修图。当前提供 Apple 芯片 Mac 公开测试版。
 
-**[下载 Apple 芯片 Mac 安装包（143.51 MB）](https://github.com/ikun2027/Patchy/releases/download/studio-v1.44.20/Patchy-Studio-1.44-local.20-arm64.dmg)** · [公开测试说明与校验值](https://github.com/ikun2027/Patchy/releases/tag/studio-v1.44.20)
+**[下载 Apple 芯片 Mac 安装包（144.28 MB）](https://github.com/ikun2027/Patchy/releases/download/studio-v1.44.21/Patchy-Studio-1.44-local.21-arm64.dmg)** · [公开测试说明与校验值](https://github.com/ikun2027/Patchy/releases/tag/studio-v1.44.21)
 
-打开 DMG，把 **Patchy Studio 20** 拖进「应用程序」。本次提供 macOS arm64 安装包，使用本地签名，尚未经过 Apple 公证。
+打开 DMG，把 **Patchy Studio 21** 拖进「应用程序」。本次提供 macOS arm64 安装包，使用本地签名，尚未经过 Apple 公证。
 
 ## 从这几个地方试起
 
@@ -44,7 +44,7 @@ Patchy Studio 是基于开源图像编辑器 Patchy 的中文定制版，支持 
 - 渐变和填充共用的工具组默认显示油漆桶。
 - **L** 默认选中选区画笔，已刷范围用淡紫色显示。使用定制快捷键时，**X / C** 分别缩小、放大笔刷。调好的画笔可以存为预设。
 - 裁切默认保留框外像素，工具栏可选是否删除及如何填充。移动工具可显示变换控件，锁定比例后，拖四边中点也能等比缩放。
-- 图层面板底部默认前两项为 **fx** 和**添加图层蒙版**。右上角的导出按钮带有独立边框。可以「快速导出源格式」「导出前预览」，也可以一键「保存 PSD、导出并关闭」。预览中可记住默认导出文件夹。
+- 图层面板底部默认前两项为 **fx** 和**添加图层蒙版**。右上角的导出按钮带有独立边框。**F12 快速导出源格式**按源图格式输出到预览中设置的目录，PNG 导出 PNG，JPG 导出 JPG；直接打开的 PSD 和新建文档默认导出 PNG。**F10 保存 PSD、导出并关闭**按当天日期将 PSD 归档到桌面 `YYYY-MM/YYYY.MM.DD/`，并将图片导出到桌面 `Patchy/`。同名文件自动编号，两份文件都写成功后关闭当前文档。
 
 ### 创建 JPEG 压缩副本
 

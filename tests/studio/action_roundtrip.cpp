@@ -22,6 +22,9 @@
 #include <QFontDatabase>
 #include <QDockWidget>
 #include <QFileInfo>
+#include <QStandardPaths>
+#include <QUuid>
+#include <QScopeGuard>
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QClipboard>
@@ -862,11 +865,48 @@ public:
     require(w.document().find_layer(original)->name() == "Original title" &&
             w.document().find_layer(copies.front())->name() == "检查日期", "copy name follows new text");
     app_settings().setValue("studio/exportDirectory", dir);
-    w.studio_quick_export(false);
+    const auto* quick = w.hotkey_registry_.find_command("file.quick_export_source");
+    const auto* archive = w.hotkey_registry_.find_command("file.archive_export_close");
+    require(quick && quick->action->shortcut()==QKeySequence(Qt::Key_F12) &&
+            archive && archive->action->shortcut()==QKeySequence(Qt::Key_F10), "export shortcuts");
+    for (auto* cmd : {quick, archive}) {
+      bool labeled = false;
+      for (auto* button : w.findChildren<QToolButton*>())
+        if (button->defaultAction() == cmd->action) labeled |= button->text().startsWith(cmd->action->shortcut().toString());
+      require(labeled,"shortcut printed on export button");
+    }
+    quick->action->trigger();
     require(QFileInfo::exists(dir + "/Text QA.png"), "quick export to configured folder");
-    w.studio_quick_export(true);
-    require(QFileInfo::exists(dir + "/Text QA.psd") && QFileInfo::exists(dir + "/Text QA (2).png")
-            && w.session().title != "Text QA.psd", "save, export a unique copy, then close");
+    const auto stem = QStringLiteral("Patchy-QA-") + QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const auto jpeg = dir + "/" + stem + ".jpg";
+    QImage fixture(40,30,QImage::Format_RGB32);
+    fixture.fill(Qt::red);
+    require(fixture.save(jpeg), "write JPEG fixture");
+    w.open_document_path(jpeg);
+    require(w.session().path == jpeg, "open original JPEG");
+    const auto workfile = dir + "/" + stem + ".psd";
+    require(w.save_document_to_path(workfile), "save JPEG project as PSD");
+    quick->action->trigger();
+    require(!QImage(dir + "/" + stem + " (2).jpg").isNull(), "JPEG export after saving as PSD");
+    const auto today = QDate::currentDate();
+    const QDir desktop(QStandardPaths::writableLocation(QStandardPaths::DesktopLocation));
+    const auto dateDir = desktop.filePath(today.toString("yyyy-MM/yyyy.MM.dd"));
+    const auto exportDir = desktop.filePath("Patchy");
+    const auto archived = dateDir + "/" + stem + ".psd";
+    const auto first = exportDir + "/" + stem + ".jpg";
+    const auto second = exportDir + "/" + stem + " (2).jpg";
+    auto cleanup = qScopeGuard([&]{ QFile::remove(archived); QFile::remove(first); QFile::remove(second); });
+    require(QDir().mkpath(exportDir), "prepare collision fixture");
+    QFile occupied(first);
+    require(occupied.open(QIODevice::WriteOnly | QIODevice::NewOnly) && occupied.write("keep")==4, "reserve original export");
+    occupied.close();
+    archive->action->trigger();
+    require(QFileInfo(archived).size()>0 && !QImage(second).isNull() && occupied.open(QIODevice::ReadOnly) &&
+            occupied.readAll()=="keep" && w.session().path != workfile, "archive PSD, preserve collision and close");
+    w.open_document_path(archived);
+    require(w.session().path == archived, "reopen dated PSD");
+    quick->action->trigger();
+    require(!QImage(dir + "/" + stem + ".png").isNull(), "native PSD exports a PNG image");
     std::cout << "PASS record, persist, restart, replay on second document, "
                  "PSD/PNG, character dock"
               << std::endl;

@@ -140,6 +140,7 @@
 #include <QScrollBar>
 #include <QRect>
 #include <QSaveFile>
+#include <QStandardPaths>
 #include <QScopeGuard>
 #include <QSet>
 #include <QSettings>
@@ -4165,7 +4166,7 @@ void MainWindow::refresh_revert_action() {
   }
 }
 
-// Revert (GitHub issue 584; F12 and the document tab's menu since issue 619). The file is loaded as a new session first, so a file
+// Revert (GitHub issue 584; document tab menu since issue 619). The file is loaded as a new session first, so a file
 // that no longer opens leaves the document as it was; then the old session closes without
 // a save prompt and the new tab takes its place. The file on disk is only read.
 void MainWindow::revert_active_document() {
@@ -6933,39 +6934,65 @@ void MainWindow::export_flat_image() {
 // snapshot and hands back the bytes it encoded at the chosen settings; this asks for the
 // file name and writes them, encoding here only when the dialog had no current result.
 void MainWindow::studio_quick_export(bool save_psd_and_close) {
-  if (!has_active_document()) return;
+  if (!has_active_document() || preview_dialog_edit_locked()) return;
   QPointer<CanvasWidget> target(canvas_);
   finish_active_text_editor();
-  auto folder = app_settings().value("studio/exportDirectory").toString();
-  if (folder.isEmpty() || !QDir(folder).exists()) {
-    folder = get_existing_directory(this, tr("Default export folder"), folder);
-    if (folder.isEmpty() || !target || target != canvas_) return;
-    app_settings().setValue("studio/exportDirectory", folder);
-  }
   const QFileInfo source(session().path);
-  const auto base = source.completeBaseName().isEmpty()
-      ? QFileInfo(session().title).completeBaseName() : source.completeBaseName();
-  auto extension = source.suffix().toLower();
-  bool supported = false;
-  for (const auto& entry : file_format_entries()) {
-    if (entry.save_extensions.contains(extension) && (entry.in_export_dialog ||
-        (!save_psd_and_close && (extension == "psd" || extension == "psb")))) supported = true;
-  }
-  if (!supported || (save_psd_and_close && (extension == "psd" || extension == "psb"))) extension = "png";
-  const auto available = [&](const QString& suffix) {
-    const auto stem = base.isEmpty() ? tr("Untitled") : base;
-    auto path = QDir(folder).filePath(stem + "." + suffix);
-    for (int i = 2; QFileInfo::exists(path); ++i)
-      path = QDir(folder).filePath(stem + QStringLiteral(" (%1).").arg(i) + suffix);
-    return path;
-  };
+  auto stem = source.completeBaseName();
+  if (stem.isEmpty()) stem = QFileInfo(session().title).completeBaseName();
+  if (stem.isEmpty()) stem = tr("Untitled");
+
+  // Save As may have changed the session path since the image was opened.
+  auto extension = QString::fromStdString(std::as_const(document()).file_info().source_format).toLower();
+  if (extension.isEmpty()) extension = source.suffix().toLower();
+  if (extension == "jpeg") extension = source.suffix().compare("jpeg", Qt::CaseInsensitive) == 0 ? "jpeg" : "jpg";
+  if (extension == "tiff" && source.suffix().compare("tif", Qt::CaseInsensitive) == 0) extension = "tif";
+  const bool exportable = std::ranges::any_of(file_format_entries(), [&](const FileFormatEntry& entry) {
+    return entry.in_export_dialog && entry.save_extensions.contains(extension);
+  });
+  if (!exportable || is_photoshop_document_extension(extension)) extension = "png";
+
+  QString folder, archive;
   if (save_psd_and_close) {
-    const auto psd = source.suffix().compare("psd", Qt::CaseInsensitive) == 0
-                      ? source.absoluteFilePath() : available("psd");
-    if (!save_document_to_path(psd) || !target || target != canvas_) return;
+    const auto desktop = QStandardPaths::writableLocation(QStandardPaths::DesktopLocation);
+    const auto today = QDate::currentDate();
+    archive = QDir(desktop).filePath(today.toString("yyyy-MM/yyyy.MM.dd"));
+    folder = QDir(desktop).filePath("Patchy");
+    for (const auto& path : {archive, folder}) {
+      if (desktop.isEmpty() || !QDir().mkpath(path)) {
+        show_status_error(QCoreApplication::translate("ThemeFile", "Could not create the folder \"%1\".").arg(path));
+        return;
+      }
+    }
+  } else {
+    folder = app_settings().value("studio/exportDirectory").toString();
+    if (folder.isEmpty() || !QDir(folder).exists()) {
+      folder = get_existing_directory(this, tr("Default export folder"), folder);
+      if (folder.isEmpty() || !target || target != canvas_) return;
+      app_settings().setValue("studio/exportDirectory", folder);
+    }
   }
-  const auto path = available(extension);
-  if (!save_document_to_path(path, std::nullopt, SaveToPathPolicy{true, true, true})) return;
+
+  // Reserve each new name exclusively so concurrent exports cannot replace an earlier file.
+  const auto save_unique = [&](const QString& directory, const QString& suffix, bool copy) {
+    for (int n = 1; ; ++n) {
+      const auto name = n == 1 ? stem : stem + QStringLiteral(" (%1)").arg(n);
+      QFile file(QDir(directory).filePath(name + "." + suffix));
+      if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
+        const QFileInfo info(file.fileName());
+        if (info.exists() || info.isSymLink()) continue;
+        show_status_error(file.fileName() + ": " + file.errorString());
+        return false;
+      }
+      file.close();
+      const auto policy = copy ? SaveToPathPolicy{true, true, true} : SaveToPathPolicy{};
+      if (save_document_to_path(file.fileName(), std::nullopt, policy)) return true;
+      if (file.size() == 0) file.remove();
+      return false;
+    }
+  };
+  if (save_psd_and_close && !save_unique(archive, "psd", false)) return;
+  if (!target || target != canvas_ || !save_unique(folder, extension, true)) return;
   if (save_psd_and_close && target && target == canvas_) close_active_document();
 }
 

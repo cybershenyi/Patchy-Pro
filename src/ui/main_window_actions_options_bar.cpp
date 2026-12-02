@@ -953,22 +953,33 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   options_flow->set_center_rows(true);
   options_content->setLayout(options_flow);
   toolbar->addWidget(options_content);
-  const auto export_button = [&](const char* label, auto callback) {
+  const auto export_button = [&](const char* label, auto callback, const char* command = nullptr, QKeySequence shortcut = {}) {
     auto* button = new QToolButton(toolbar);
     button->setAutoRaise(false);
     button->setStyleSheet(QStringLiteral("QToolButton {background:palette(button);color:palette(button-text);"
       "border:1px solid palette(mid);border-radius:4px;padding:3px 8px;margin:0 2px;}"
       "QToolButton:hover {border-color:palette(highlight);} QToolButton:pressed {background:palette(mid);}"));
-    register_retranslation([button, label] {
-      button->setText(tr(label));
-      button->setToolTip(tr(label));
-    });
+    auto* action = new QAction(this);
+    bind_action_text(action, label);
+    addAction(action);
+    register_document_action(action);
+    if (command) register_hotkey(action, command, shortcut);
+    button->setDefaultAction(action);
+    button->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    const auto refresh = [action, button] {
+      const auto key = action->shortcut().toString(QKeySequence::NativeText);
+      button->setText(key.isEmpty() ? action->text() : key + " " + action->text());
+    };
+    connect(action, &QAction::changed, button, refresh);
+    refresh();
     toolbar->addWidget(button);
-    connect(button, &QToolButton::clicked, this, callback);
+    connect(action, &QAction::triggered, this, callback);
   };
-  export_button(QT_TR_NOOP("Save PSD, export and close"), [this] { studio_quick_export(true); });
+  export_button(QT_TR_NOOP("Save PSD, export and close"), [this] { studio_quick_export(true); },
+                "file.archive_export_close", QKeySequence(Qt::Key_F10));
   export_button(QT_TR_NOOP("Export preview"), [this] { export_for_web(); });
-  export_button(QT_TR_NOOP("Quick export source format"), [this] { studio_quick_export(false); });
+  export_button(QT_TR_NOOP("Quick export source format"), [this] { studio_quick_export(false); },
+                "file.quick_export_source", QKeySequence(Qt::Key_F12));
   options_flow_container_ = options_content;
   // A resize across the slider-collapse width re-runs the visibility pass.
   options_content->set_collapse_changed_callback([this] { refresh_options_bar(); });

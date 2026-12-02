@@ -1004,7 +1004,7 @@ void ui_issue_619_file_menu_groups_and_submenus() {
                  {"fileStripMetadataAction", "Strip All Metadata...", "file.strip_metadata"}});
   auto* revert = require_action(window, "fileRevertAction");
   CHECK(revert->text() == QStringLiteral("Re&vert"));
-  CHECK(revert->shortcut() == QKeySequence(Qt::Key_F12));
+  CHECK(revert->shortcut().isEmpty());
   const auto* revert_command = window.hotkey_registry().find_command(QStringLiteral("file.revert"));
   CHECK(revert_command != nullptr && revert_command->action == revert);
 }
@@ -1262,11 +1262,11 @@ void ui_issue_619_preferences_in_edit_and_revert_in_tab_menu() {
   CHECK(preferences->text() == QStringLiteral("&Preferences..."));
   const auto* preferences_command = window.hotkey_registry().find_command(QStringLiteral("file.preferences"));
   CHECK(preferences_command != nullptr && preferences_command->action == preferences);
-  // Revert has no menu-bar row: the window carries it, so F12 and Search Commands reach it.
+  // Revert has no menu-bar row: the window carries it, so Search Commands can reach it.
   CHECK(window.actions().contains(revert));
   const auto* revert_command = window.hotkey_registry().find_command(QStringLiteral("file.revert"));
   CHECK(revert_command != nullptr && revert_command->action == revert);
-  CHECK(revert->shortcut() == QKeySequence(Qt::Key_F12));
+  CHECK(revert->shortcut().isEmpty());
 
   auto* tabs = window.findChild<QTabWidget*>(QStringLiteral("documentTabs"));
   auto* tab_bar = tabs != nullptr ? tabs->findChild<QTabBar*>() : nullptr;
@@ -1337,12 +1337,12 @@ void ui_issue_619_preferences_in_edit_and_revert_in_tab_menu() {
   // An untitled document has no file to go back to.
   auto seen = open_tab_menu(untitled_index, false, nullptr);
   CHECK(seen.found && !seen.enabled);
-  // The saved file's tab: on, right below Reopen Document, showing F12, though another
+  // The saved file's tab: on, right below Reopen Document, though another
   // document is the active one.
   seen = open_tab_menu(file_index, false, "issue_619_document_tab_menu");
   CHECK(seen.found && seen.enabled);
   CHECK(seen.row == seen.reopen_row + 1);
-  CHECK(seen.shortcut == QKeySequence(Qt::Key_F12));
+  CHECK(seen.shortcut.isEmpty());
 
   // Choosing it reverts that document (after one question when it has changes).
   tabs->setCurrentWidget(file_canvas);

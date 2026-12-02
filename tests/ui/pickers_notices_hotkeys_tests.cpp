@@ -4860,7 +4860,7 @@ void ui_hotkey_editor_filter_shortcut_keys_search() {
     const auto cycle_shape = QStringLiteral("tools.cycle.shape");    // Shift+U
     const auto undo = QStringLiteral("edit.undo");                   // Ctrl+Z
     const auto help = QStringLiteral("help.patchy_help");            // F1
-    const auto revert = QStringLiteral("file.revert");               // F12
+    const auto quickExport = QStringLiteral("file.quick_export_source"); // F12
     const auto search_commands = QStringLiteral("Search commands or shortcuts...");
     CHECK(hotkey_search_placeholder(dialog) == search_commands);
     hotkey_set_search(dialog, QStringLiteral("u"));
@@ -4905,9 +4905,9 @@ void ui_hotkey_editor_filter_shortcut_keys_search() {
     }
     hotkey_set_search(dialog, QStringLiteral("f1"));
     CHECK(hotkey_row_shown(dialog, help));
-    CHECK(!hotkey_row_shown(dialog, revert));
+    CHECK(!hotkey_row_shown(dialog, quickExport));
     hotkey_set_search(dialog, QStringLiteral("F12"));
-    CHECK(hotkey_row_shown(dialog, revert));
+    CHECK(hotkey_row_shown(dialog, quickExport));
     CHECK(!hotkey_row_shown(dialog, help));
     hotkey_set_search(dialog, QStringLiteral("shift+up"));
     CHECK(hotkey_built_in_keys_shown(dialog));

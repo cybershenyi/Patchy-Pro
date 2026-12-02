@@ -378,6 +378,16 @@ void MainWindow::create_action_panel() {
     app_settings().setValue("hotkeySets/active", "qiu");
     app_settings().setValue("studio/qiuKeysInitialized", true);
   }
+  // Reassign the two Studio export keys once, including shortcuts imported with actions.
+  if (!app_settings().value("studio/exportKeysAssigned").toBool()) {
+    auto keys = hotkey_registry_.overrides();
+    for (auto it = keys.begin(); it != keys.end(); ++it) {
+      if (it.key() != "file.archive_export_close") it.value().removeAll(QKeySequence(Qt::Key_F10));
+      if (it.key() != "file.quick_export_source") it.value().removeAll(QKeySequence(Qt::Key_F12));
+    }
+    hotkey_registry_.apply_overrides(keys);
+    app_settings().setValue("studio/exportKeysAssigned", true);
+  }
   connect(stop, &QPushButton::clicked, this, [this, bindShortcut] {
     for (int i = 0; i < action_tree_->topLevelItemCount(); ++i) {
       auto *item = action_tree_->topLevelItem(i);

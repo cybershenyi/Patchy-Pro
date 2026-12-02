@@ -1338,7 +1338,7 @@ void MainWindow::show_document_tab_context_menu(const QPoint& position) {
   auto* float_action = menu.addAction(tr("Float in Window"));
   menu.addSeparator();
   auto* reopen_action = menu.addAction(tr("Reopen Document"));
-  // Revert (F12) left the File menu for this menu (GitHub issue 619): the window's action
+  // Revert left the File menu for this menu (GitHub issue 619): the window's action
   // for the clicked document, with its key shown.
   auto* revert_action = menu.addAction(tr("Revert"));
 #if defined(Q_OS_WIN)

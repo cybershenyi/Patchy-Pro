@@ -713,12 +713,9 @@ void OpenAiImagesDialog::build_ui() {
   references_layout->addWidget(references_list_);
 
   // Add: one menu button for the three sources, so the buttons share the label's row.
-  auto* add_button = new QToolButton(references_box_);
+  auto* add_button = new QPushButton(references_box_);
   add_button->setObjectName(QStringLiteral("openAiImagesAddReferenceButton"));
   add_button->setText(tr("Add") + QStringLiteral(" ▾"));
-  set_themed_style(*add_button, QStringLiteral("QToolButton::menu-indicator { width: 0px; height: 0px; image: none; }"));
-  add_button->setPopupMode(QToolButton::InstantPopup);
-  add_button->setToolButtonStyle(Qt::ToolButtonTextOnly);
   auto* add_menu = new QMenu(add_button);
   add_layer_button_ = add_menu->addAction(tr("Add Layer"));
   add_layer_button_->setObjectName(QStringLiteral("openAiImagesAddLayerAction"));
@@ -731,7 +728,10 @@ void OpenAiImagesDialog::build_ui() {
   add_file_button_ = add_menu->addAction(tr("Add File..."));
   add_file_button_->setObjectName(QStringLiteral("openAiImagesAddFileAction"));
   connect(add_file_button_, &QAction::triggered, this, &OpenAiImagesDialog::add_reference_from_file);
-  add_button->setMenu(add_menu);
+  // An explicit popup keeps the theme from adding another, independently sized arrow.
+  connect(add_button, &QPushButton::clicked, add_menu, [add_button, add_menu] {
+    add_menu->popup(add_button->mapToGlobal(QPoint(0, add_button->height())));
+  });
   paste_reference_button_ = new QPushButton(tr("Paste"), references_box_);
   paste_reference_button_->setObjectName(QStringLiteral("openAiImagesPasteReferenceButton"));
   paste_reference_button_->setToolTip(tr("Add the image on the clipboard as a reference image"));
@@ -1294,7 +1294,7 @@ void OpenAiImagesDialog::build_ui() {
     references_layout->setSpacing(2);
     shared_options->setRowWrapPolicy(QFormLayout::WrapLongRows);
     shared_options->setVerticalSpacing(3);
-    set_themed_style(*add_button, QStringLiteral("QToolButton { min-height: 18px; min-width: 0; padding: 1px 4px; }"));
+    set_themed_style(*add_button, QStringLiteral("QPushButton { min-height: 18px; padding: 1px 5px; }"));
     if (auto* hint = edit_page->findChild<QLabel*>("openAiImagesEditHint")) {
       edit_prompt_edit_->setToolTip(hint->text());
       hint->hide();

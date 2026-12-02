@@ -17,6 +17,9 @@
 #include <QFileInfo>
 #include <QFontComboBox>
 #include <QEventLoop>
+#include <QDropEvent>
+#include <QMimeData>
+#include <QListWidget>
 #include <QInputDialog>
 #include <QKeySequenceEdit>
 #include <QLineEdit>
@@ -178,6 +181,7 @@ public:
       selectSampleText(w);
       QApplication::processEvents();
       require(design->findChild<QFontComboBox*>("studioInspectorFont")->isEnabled(), "Figma edits selected type");
+      const int initial_width = std::max(16, w.text_character_target_layer()->bounds().width);
       for (int mode : {1, 2, 0}) {
         const auto buttons = design->findChildren<QPushButton*>("studioTextResizing");
         require(buttons.size() == 3 && buttons[mode]->isEnabled(), "text resizing controls");
@@ -186,6 +190,9 @@ public:
         const auto* layer = w.text_character_target_layer();
         require(layer && layer->metadata().at(kLayerMetadataTextFlow) == (mode ? "box" : "point") &&
                 layer->metadata().contains(kLayerMetadataTextAutoHeight) == (mode == 1), "text resize mode applied");
+        if (mode != 0)
+          require(std::stoi(layer->metadata().at(kLayerMetadataTextBoxWidth)) == initial_width,
+                  "auto height and fixed size retain the current point text width");
         if (mode == 1) {
           auto reopened = psd::DocumentIo::read(psd::DocumentIo::write_layered_rgb8(std::as_const(w).document()));
           bool found = false;
@@ -382,6 +389,28 @@ public:
     auto* toolsDock = w.findChild<QDockWidget*>("studio.openAiToolsDock");
     auto* tabs = toolsDock->findChild<QTabWidget*>("openAiImagesModeTabs");
     require(toolsDock->isVisible() && tabs && tabs->currentIndex() == OpenAiImagesDialog::EditTab, "fill opens docked Edit");
+    auto* addReference = toolsDock->findChild<QPushButton*>("openAiImagesAddReferenceButton");
+    require(addReference && !addReference->menu(), "reference button shows only its inline arrow");
+    auto* refs = toolsDock->findChild<QListWidget*>("openAiImagesReferenceList");
+    require(refs, "reference drop zone");
+    QMimeData mime;
+    mime.setUrls({QUrl::fromLocalFile(dir + "/reference.png")});
+    QImage referenceImage(24, 24, QImage::Format_RGB32);
+    referenceImage.fill(Qt::blue);
+    require(referenceImage.save(dir + "/reference.png"), "reference PNG fixture");
+    QDragEnterEvent enter({8, 8}, Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(refs->viewport(), &enter);
+    QDropEvent drop(QPointF(8, 8), Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(refs->viewport(), &drop);
+    require(drop.isAccepted() && refs->count() == 1, "file drag adds reference");
+    refs->selectAll();
+    QApplication::processEvents();
+    require(addReference->width() >= addReference->fontMetrics().horizontalAdvance(addReference->text()),
+            "entire arrow and label fit after dropping and selecting a reference");
+    addReference->click();
+    auto* sources = addReference->findChild<QMenu*>();
+    require(sources && sources->isVisible() && sources->actions().size() == 3, "reference sources popup");
+    sources->close();
     remove->click();
     require(tabs->currentIndex()==OpenAiImagesDialog::RemoveTab && tabs->currentIndex()==0 &&
             tabs->widget(2)->objectName()=="openAiImagesCreatePage", "remove opens first operation");

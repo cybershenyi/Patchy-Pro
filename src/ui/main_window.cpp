@@ -10214,6 +10214,25 @@ QWidget* MainWindow::make_text_resizing_row(QWidget* parent) {
     connect(button, &QPushButton::clicked, this, [this, mode] {
       apply_text_character_edit([this, mode](QTextEdit& editor) {
         if (text_editor_has_contour(editor) || editor.property(kTextEditorOrientationProperty).toString() == kTextOrientationVertical) return false;
+        const bool was_box = text_flow_is_box(editor.property("patchy.documentTextFlow").toString());
+        if (!was_box && mode != 0) {
+          // Freeze the current type bounds. The inline editor also contains spare room
+          // for clicking and typing, which is not part of the text frame.
+          auto layout = build_text_editor_document_space_layout(editor);
+          layout->setTextWidth(-1);
+          QSize extent = layout->size().toSize();
+          extent.setWidth(static_cast<int>(std::ceil(layout->idealWidth())));
+          const auto transform = text_editor_transform_override(editor);
+          const auto id = editor.property("patchy.editingLayerId");
+          if (id.isValid() && !editor.property(kTextEditorChangedProperty).toBool() &&
+              (!transform || qtransform_from_affine(*transform).type() <= QTransform::TxTranslate)) {
+            if (const auto* layer = document().find_layer(static_cast<LayerId>(id.toULongLong()))) {
+              extent = QSize(layer->bounds().width, layer->bounds().height);
+            }
+          }
+          editor.setProperty("patchy.documentTextWidth", std::max(kMinimumTextBoxDocumentSize, extent.width()));
+          editor.setProperty("patchy.documentTextHeight", std::max(kMinimumTextBoxDocumentSize, extent.height()));
+        }
         editor.setProperty("patchy.documentTextFlow", text_flow_metadata_value(mode != 0));
         editor.setProperty("patchy.autoTextHeight", mode == 1);
         relayout_text_editor(&editor, true);

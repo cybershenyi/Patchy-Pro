@@ -25696,10 +25696,6 @@ Möchten Sie die Datei ersetzen?</translation>
         <translation>Farbton/Sättigung</translation>
     </message>
     <message>
-        <source>Cancelled Hue/Saturation</source>
-        <translation>Farbton/Sättigung abgebrochen</translation>
-    </message>
-    <message>
         <source>Color Balance</source>
         <translation>Farbbalance</translation>
     </message>
@@ -25730,10 +25726,6 @@ Möchten Sie die Datei ersetzen?</translation>
     <message>
         <source>Brightness/Contrast</source>
         <translation>Helligkeit/Kontrast</translation>
-    </message>
-    <message>
-        <source>Cancelled Brightness/Contrast</source>
-        <translation>Helligkeit/Kontrast abgebrochen</translation>
     </message>
     <message>
         <source>%1 adjustment layer</source>
@@ -33093,10 +33085,6 @@ Patchy kann das Update herunterladen, dieses AppImage ersetzen und neu starten. 
     <message>
         <source>&amp;Vibrance...</source>
         <translation>&amp;Dynamik...</translation>
-    </message>
-    <message>
-        <source>Cancelled Vibrance</source>
-        <translation>Dynamik abgebrochen</translation>
     </message>
     <message>
         <source>Switch to the Artboard tool to add, resize or duplicate artboards</source>

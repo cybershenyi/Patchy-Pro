@@ -26093,10 +26093,6 @@ Do you want to replace it?</source>
         <translation>색조/채도</translation>
     </message>
     <message>
-        <source>Cancelled Hue/Saturation</source>
-        <translation>취소된 색조/채도</translation>
-    </message>
-    <message>
         <source>Color Balance</source>
         <translation>색상 균형</translation>
     </message>
@@ -26127,10 +26123,6 @@ Do you want to replace it?</source>
     <message>
         <source>Brightness/Contrast</source>
         <translation>밝기/대비</translation>
-    </message>
-    <message>
-        <source>Cancelled Brightness/Contrast</source>
-        <translation>취소된 밝기/대비</translation>
     </message>
     <message>
         <source>%1 adjustment layer</source>
@@ -32991,10 +32983,6 @@ Patchy가 업데이트를 다운로드하고 이 AppImage를 교체한 다음 �
     <message>
         <source>&amp;Vibrance...</source>
         <translation>활기(&amp;V)...</translation>
-    </message>
-    <message>
-        <source>Cancelled Vibrance</source>
-        <translation>활기를 취소했습니다</translation>
     </message>
     <message>
         <source>Switch to the Artboard tool to add, resize or duplicate artboards</source>

@@ -26160,10 +26160,6 @@ Deseja substituí-lo?</translation>
         <translation>Matiz/Saturação</translation>
     </message>
     <message>
-        <source>Cancelled Hue/Saturation</source>
-        <translation>Matiz/Saturação cancelada</translation>
-    </message>
-    <message>
         <source>Color Balance</source>
         <translation>Equilíbrio de cores</translation>
     </message>
@@ -26194,10 +26190,6 @@ Deseja substituí-lo?</translation>
     <message>
         <source>Brightness/Contrast</source>
         <translation>Brilho/Contraste</translation>
-    </message>
-    <message>
-        <source>Cancelled Brightness/Contrast</source>
-        <translation>Brilho/contraste cancelado</translation>
     </message>
     <message>
         <source>%1 adjustment layer</source>
@@ -33093,10 +33085,6 @@ O Patchy pode baixar a atualização, substituir este AppImage e iniciar novamen
     <message>
         <source>&amp;Vibrance...</source>
         <translation>&amp;Vibratilidade...</translation>
-    </message>
-    <message>
-        <source>Cancelled Vibrance</source>
-        <translation>Vibratilidade cancelada</translation>
     </message>
     <message>
         <source>Switch to the Artboard tool to add, resize or duplicate artboards</source>

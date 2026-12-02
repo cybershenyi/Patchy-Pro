@@ -524,11 +524,9 @@ ExportSectionWidgets add_export_options_section(QVBoxLayout* content, QDialog& d
     add_export_metadata_choices(*metadata_combo);
     metadata_combo->setToolTip(
         QObject::tr("File Info metadata to include. The color profile and resolution are always kept."));
-    const auto stored = settings.value(QStringLiteral("saveOptions/exportMetadata"),
-                                       metadata_policy_key(metadata::MetadataPolicy::None))
-                            .toString();
-    metadata_combo->setCurrentIndex(std::max(0, metadata_combo->findData(stored)));
+    metadata_combo->setCurrentIndex(metadata_combo->findData(metadata_policy_key(default_export_metadata_policy())));
     metadata_layout->addWidget(metadata_combo);
+    metadata_layout->addWidget(export_metadata_default_button(*metadata_combo));
     metadata_layout->addStretch(1);
     content->addWidget(metadata_row);
     widgets.metadata_combo = metadata_combo;
@@ -714,6 +712,26 @@ std::optional<ExportSectionWidgets> finish_options_dialog(QVBoxLayout* content, 
 }
 
 }  // namespace
+
+metadata::MetadataPolicy default_export_metadata_policy() {
+  return metadata_policy_from_key(app_settings().value("studio/defaultExportMetadata").toString())
+      .value_or(metadata::MetadataPolicy::None);
+}
+
+QPushButton* export_metadata_default_button(QComboBox& combo) {
+  auto* button = new QPushButton(QObject::tr("Save as Default"), combo.parentWidget());
+  button->setObjectName("studioDefaultMetadata");
+  const auto sync = [button, &combo] {
+    button->setEnabled(combo.currentData().toString() != metadata_policy_key(default_export_metadata_policy()));
+  };
+  QObject::connect(&combo, &QComboBox::currentIndexChanged, button, sync);
+  QObject::connect(button, &QPushButton::clicked, button, [&combo, sync] {
+    app_settings().setValue("studio/defaultExportMetadata", combo.currentData());
+    sync();
+  });
+  sync();
+  return button;
+}
 
 void add_export_metadata_choices(QComboBox& combo) {
   const auto add = [&combo](const QString& label, metadata::MetadataPolicy policy, const QString& tip) {

@@ -24759,10 +24759,6 @@ Either way Patchy writes a copy; the open document keeps its layers and unsaved 
         <translation>明るさ・コントラスト</translation>
     </message>
     <message>
-        <source>Cancelled Brightness/Contrast</source>
-        <translation>明るさ・コントラストをキャンセルしました</translation>
-    </message>
-    <message>
         <source>&amp;Levels...</source>
         <translation>レベル補正(&amp;L)...</translation>
     </message>
@@ -26150,10 +26146,6 @@ To update, paste this into a terminal:
     <message>
         <source>Hue/Saturation</source>
         <translation>色相・彩度</translation>
-    </message>
-    <message>
-        <source>Cancelled Hue/Saturation</source>
-        <translation>色相・彩度をキャンセルしました</translation>
     </message>
     <message>
         <source>Color Balance</source>
@@ -32991,10 +32983,6 @@ Patchy はアップデートをダウンロードし、この AppImage を置き
     <message>
         <source>&amp;Vibrance...</source>
         <translation>自然な彩度(&amp;V)...</translation>
-    </message>
-    <message>
-        <source>Cancelled Vibrance</source>
-        <translation>自然な彩度をキャンセルしました</translation>
     </message>
     <message>
         <source>Switch to the Artboard tool to add, resize or duplicate artboards</source>

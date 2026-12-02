@@ -26227,10 +26227,6 @@ Do you want to replace it?</source>
         <translation>Цветовой тон/Насыщенность</translation>
     </message>
     <message>
-        <source>Cancelled Hue/Saturation</source>
-        <translation>Отменён оттенок/насыщенность</translation>
-    </message>
-    <message>
         <source>Color Balance</source>
         <translation>Цветовой баланс</translation>
     </message>
@@ -26261,10 +26257,6 @@ Do you want to replace it?</source>
     <message>
         <source>Brightness/Contrast</source>
         <translation>Яркость/Контрастность</translation>
-    </message>
-    <message>
-        <source>Cancelled Brightness/Contrast</source>
-        <translation>Отменено Яркость/Контрастность</translation>
     </message>
     <message>
         <source>%1 adjustment layer</source>
@@ -33195,10 +33187,6 @@ Patchy может скачать обновление, заменить этот
     <message>
         <source>&amp;Vibrance...</source>
         <translation>&amp;Сочность...</translation>
-    </message>
-    <message>
-        <source>Cancelled Vibrance</source>
-        <translation>Сочность отменена</translation>
     </message>
     <message>
         <source>Switch to the Artboard tool to add, resize or duplicate artboards</source>

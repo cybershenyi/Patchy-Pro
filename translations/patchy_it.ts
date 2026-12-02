@@ -25696,10 +25696,6 @@ Sostituirlo?</translation>
         <translation>Tonalità/saturazione</translation>
     </message>
     <message>
-        <source>Cancelled Hue/Saturation</source>
-        <translation>Annullato: Tonalità/saturazione</translation>
-    </message>
-    <message>
         <source>Color Balance</source>
         <translation>Bilanciamento colore</translation>
     </message>
@@ -25730,10 +25726,6 @@ Sostituirlo?</translation>
     <message>
         <source>Brightness/Contrast</source>
         <translation>Luminosità/contrasto</translation>
-    </message>
-    <message>
-        <source>Cancelled Brightness/Contrast</source>
-        <translation>Annullato: Luminosità/contrasto</translation>
     </message>
     <message>
         <source>%1 adjustment layer</source>
@@ -33093,10 +33085,6 @@ Patchy può scaricare l&apos;aggiornamento, sostituire questo AppImage e riavvia
     <message>
         <source>&amp;Vibrance...</source>
         <translation>&amp;Vividezza...</translation>
-    </message>
-    <message>
-        <source>Cancelled Vibrance</source>
-        <translation>Vividezza annullata</translation>
     </message>
     <message>
         <source>Switch to the Artboard tool to add, resize or duplicate artboards</source>

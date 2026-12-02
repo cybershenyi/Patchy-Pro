@@ -1,3 +1,4 @@
+#include "ui/icon_theme.hpp"
 #include <QDockWidget>
 #include <QPainter>
 #include <QFontComboBox>
@@ -2257,21 +2258,21 @@ void MainWindow::create_docks() {
   rasterize_button->setObjectName(QStringLiteral("layerRasterizeButton"));
   animation_button->setObjectName(QStringLiteral("layerAnimationButton"));
   delete_button->setObjectName(QStringLiteral("layerDeleteButton"));
-  add_button->setIcon(simple_icon(QStringLiteral("new")));
-  add_folder_button->setIcon(simple_icon(QStringLiteral("dir"), QColor(245, 205, 105)));
-  adjustment_button->setIcon(simple_icon(QStringLiteral("ADJ"), QColor(190, 220, 255)));
+  add_button->setIcon(themed_svg_icon(QStringLiteral("studio-footer-add")));
+  add_folder_button->setIcon(themed_svg_icon(QStringLiteral("studio-footer-add-folder")));
+  adjustment_button->setIcon(themed_svg_icon(QStringLiteral("studio-footer-adjustment")));
   // The same fx art as the layer-row badge, so the button and the badge read as one feature.
-  styles_button->setIcon(simple_icon(QStringLiteral("badge-fx")));
-  add_mask_button->setIcon(simple_icon(QStringLiteral("mask"), QColor(210, 220, 230)));
-  duplicate_button->setIcon(simple_icon(QStringLiteral("dup")));
+  styles_button->setIcon(themed_svg_icon(QStringLiteral("studio-footer-styles")));
+  add_mask_button->setIcon(themed_svg_icon(QStringLiteral("studio-footer-add-mask")));
+  duplicate_button->setIcon(themed_svg_icon(QStringLiteral("studio-footer-duplicate")));
   link_button->setIcon(simple_icon(QStringLiteral("link")));
   move_up_button->setIcon(simple_icon(QStringLiteral("layer-up")));
   move_down_button->setIcon(simple_icon(QStringLiteral("layer-down")));
   merge_down_button->setIcon(simple_icon(QStringLiteral("merge-down")));
   merge_visible_button->setIcon(simple_icon(QStringLiteral("merge-visible")));
   rasterize_button->setIcon(simple_icon(QStringLiteral("rasterize")));
-  animation_button->setIcon(simple_icon(QStringLiteral("film")));
-  delete_button->setIcon(simple_icon(QStringLiteral("trash")));
+  animation_button->setIcon(themed_svg_icon(QStringLiteral("studio-footer-animation")));
+  delete_button->setIcon(themed_svg_icon(QStringLiteral("studio-footer-delete")));
   const auto apply_new_layer_tooltip = [add_button] {
     add_button->setToolTip(tr("New Layer") + QLatin1Char('\n') +
                            resolve_modifier_names(tr("%ALT%-click to open the New Layer dialog")) +
@@ -3019,6 +3020,8 @@ void MainWindow::create_docks() {
     title();
     return InspectorSection{header,content,rows};
   };
+  properties_layout->insertWidget(0, build_color_properties());
+  designLayout->insertWidget(0, build_color_properties());
   const auto geometry = section(properties_layout, "Transform","变换", {properties_layer_size_panel_,properties_shape_size_panel_,properties_live_shape_panel_,properties_artboard_panel_});
   geometry.body->installEventFilter(this);
   auto position = section(designLayout, "Position and size", "位置与尺寸");

@@ -25678,10 +25678,6 @@ Do you want to replace it?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cancelled Hue/Saturation</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Color Balance</source>
         <translation type="unfinished"></translation>
     </message>
@@ -25711,10 +25707,6 @@ Do you want to replace it?</source>
     </message>
     <message>
         <source>Brightness/Contrast</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Cancelled Brightness/Contrast</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -33020,10 +33012,6 @@ Patchy can download the update, replace this AppImage, and start again. You will
     </message>
     <message>
         <source>&amp;Vibrance...</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Cancelled Vibrance</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

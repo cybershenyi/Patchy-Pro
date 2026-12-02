@@ -25645,10 +25645,6 @@ Do you want to replace it?</source>
         <translation>色相/饱和度</translation>
     </message>
     <message>
-        <source>Cancelled Hue/Saturation</source>
-        <translation>已取消色相/饱和度</translation>
-    </message>
-    <message>
         <source>Color Balance</source>
         <translation>色彩平衡</translation>
     </message>
@@ -25679,10 +25675,6 @@ Do you want to replace it?</source>
     <message>
         <source>Brightness/Contrast</source>
         <translation>亮度/对比度</translation>
-    </message>
-    <message>
-        <source>Cancelled Brightness/Contrast</source>
-        <translation>已取消亮度/对比度</translation>
     </message>
     <message>
         <source>%1 adjustment layer</source>
@@ -33007,10 +32999,6 @@ Patchy 可以下载更新、替换此 AppImage 并重新启动。在此之前会
     <message>
         <source>&amp;Vibrance...</source>
         <translation>自然饱和度(&amp;V)...</translation>
-    </message>
-    <message>
-        <source>Cancelled Vibrance</source>
-        <translation>已取消自然饱和度</translation>
     </message>
     <message>
         <source>Switch to the Artboard tool to add, resize or duplicate artboards</source>

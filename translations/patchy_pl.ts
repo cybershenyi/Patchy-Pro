@@ -26227,10 +26227,6 @@ Czy chcesz go zastąpić?</translation>
         <translation>Barwa/Nasycenie</translation>
     </message>
     <message>
-        <source>Cancelled Hue/Saturation</source>
-        <translation>Anulowano Barwę/Nasycenie</translation>
-    </message>
-    <message>
         <source>Color Balance</source>
         <translation>Balans kolorów</translation>
     </message>
@@ -26261,10 +26257,6 @@ Czy chcesz go zastąpić?</translation>
     <message>
         <source>Brightness/Contrast</source>
         <translation>Jasność/kontrast</translation>
-    </message>
-    <message>
-        <source>Cancelled Brightness/Contrast</source>
-        <translation>Anulowano Jasność/Kontrast</translation>
     </message>
     <message>
         <source>%1 adjustment layer</source>
@@ -33195,10 +33187,6 @@ Patchy może pobrać aktualizację, zastąpić ten plik AppImage i uruchomić si
     <message>
         <source>&amp;Vibrance...</source>
         <translation>&amp;Jaskrawość...</translation>
-    </message>
-    <message>
-        <source>Cancelled Vibrance</source>
-        <translation>Anulowano jaskrawość</translation>
     </message>
     <message>
         <source>Switch to the Artboard tool to add, resize or duplicate artboards</source>

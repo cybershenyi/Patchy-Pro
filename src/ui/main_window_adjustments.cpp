@@ -11,6 +11,7 @@
 #include "core/pixel_buffer.hpp"
 #include "ui/main_window.hpp"
 #include <QStatusBar>
+#include <QPushButton>
 #include "ui/canvas_widget.hpp"
 #include "ui/main_window_shared.hpp"
 
@@ -22,6 +23,14 @@
 #include "ui/dialog_utils.hpp"
 #include "ui/qt_geometry.hpp"
 
+#include "ui/localization.hpp"
+#include <QDockWidget>
+#include <QGroupBox>
+#include <QLabel>
+#include <QSlider>
+#include <QSpinBox>
+#include <QSignalBlocker>
+#include <QVBoxLayout>
 #include <QAction>
 #include <QColor>
 #include <QMenu>
@@ -120,6 +129,21 @@ QColor curves_sample_before_layer(const Document& document, LayerId layer_id, QP
   return image.isNull() ? QColor{} : image.pixelColor(0, 0);
 }
 
+QString studio_color_label(const char* en, const char* zh) {
+  return LocalizationManager::instance().current_language().startsWith("zh") ? QString::fromUtf8(zh)
+                                                                             : QString::fromLatin1(en);
+}
+
+constexpr char color_group_key[] = "patchy.studio.colorGroup";
+
+bool is_color_group(const Layer& layer) {
+  if (layer.kind() != LayerKind::Group) return false;
+  if (layer.metadata().count(color_group_key)) return true;
+  // Other PSD editors may discard private metadata but retain the named native group.
+  return layer.name() == "调色大师" || layer.name() == "Color Master" ||
+         layer.name() == "颜色和自然饱和度" || layer.name() == "Color and Vibrance";
+}
+
 }  // namespace
 
 void MainWindow::populate_new_adjustment_layer_menu(QMenu* menu, const QString& object_name_prefix) {
@@ -173,6 +197,188 @@ void MainWindow::populate_new_adjustment_layer_menu(QMenu* menu, const QString& 
                  [this] { new_color_lookup_adjustment_layer(); });
   add_adjustment(QT_TR_NOOP("&Selective Color..."), QStringLiteral("SelectiveColorAdjustment"), QStringLiteral("SC"),
                  [this] { new_selective_color_adjustment_layer(); });
+  const auto add_group = [&](bool master) {
+    auto* action = menu->addAction(QString());
+    const auto key = master ? "ColorMasterAction" : "ColorAndVibranceAction";
+    action->setObjectName(object_name_prefix + key);
+    register_retranslation([action = QPointer<QAction>(action), master] {
+      if (action) action->setText(master ? studio_color_label("Color Master", "调色大师")
+                                        : studio_color_label("Color and Vibrance", "颜色和自然饱和度"));
+    });
+    connect(action, &QAction::triggered, this, [this, master] { new_color_adjustment_group(master); });
+    action->setText(master ? studio_color_label("Color Master", "调色大师")
+                           : studio_color_label("Color and Vibrance", "颜色和自然饱和度"));
+  };
+  add_group(false);
+  menu->addSeparator();
+  add_group(true);
+}
+
+void MainWindow::new_color_adjustment_group(bool master) {
+  if (!has_active_document() || !canvas_) return;
+  const QString name = master ? studio_color_label("Color Master", "调色大师")
+                              : studio_color_label("Color and Vibrance", "颜色和自然饱和度");
+  auto& doc = document();
+  Layer group(doc.allocate_layer_id(), name.toStdString(), LayerKind::Group);
+  group.set_blend_mode(BlendMode::PassThrough);
+  group.metadata()[color_group_key] = master ? "master" : "vibrance";
+  const auto add = [&](AdjustmentKind kind, QString title) {
+    AdjustmentSettings settings;
+    settings.kind = kind;
+    group.children().push_back(build_adjustment_layer(title, settings));
+  };
+  add(AdjustmentKind::ColorBalance, studio_color_label("White balance", "白平衡"));
+  add(AdjustmentKind::Vibrance, tr("Vibrance"));
+  if (master) {
+    add(AdjustmentKind::HueSaturation, tr("Hue/Saturation"));
+    add(AdjustmentKind::BrightnessContrast, tr("Brightness/Contrast"));
+  }
+  const auto id = group.id();
+  const auto selected = selected_or_active_layer_ids();
+  push_undo_snapshot(name);
+  insert_layer_after_anchor(doc, std::move(group), selected.empty() ? std::nullopt : std::optional(selected.front()));
+  doc.set_active_layer(id);
+  refresh_layer_list();
+  refresh_layer_controls();
+  refresh_document_info();
+  canvas_->document_changed();
+  reveal_color_properties();
+}
+
+void MainWindow::reveal_color_properties() {
+  auto* dock = findChild<QDockWidget*>("studio.figmaPropertiesDock");
+  if (!dock || !dock->isVisible()) dock = findChild<QDockWidget*>("studio.propertiesDock");
+  if (dock) { dock->show(); dock->raise(); }
+}
+
+QWidget* MainWindow::build_color_properties() {
+  auto* panel = new QWidget;
+  auto* layout = new QVBoxLayout(panel);
+  layout->setContentsMargins(0, 0, 0, 0);
+  layout->setSpacing(3);
+  auto* title = new QLabel;
+  layout->addWidget(title);
+  const auto selected = [this]() -> Layer* {
+    if (!has_active_document()) return nullptr;
+    auto& doc = document();
+    auto id = doc.active_layer_id();
+    return id ? doc.find_layer(*id) : nullptr;
+  };
+  color_properties_sync_.push_back([panel, title, selected] {
+    auto* layer = selected();
+    auto settings = layer && layer->kind() == LayerKind::Adjustment ? adjustment_settings_from_layer(*layer) : std::nullopt;
+    bool visible = layer && (is_color_group(*layer) || (settings && (settings->kind == AdjustmentKind::Vibrance ||
+      settings->kind == AdjustmentKind::BrightnessContrast || settings->kind == AdjustmentKind::HueSaturation)));
+    panel->setVisible(visible);
+    if (visible) title->setText(QString::fromStdString(layer->name()));
+  });
+  const auto section = [&](AdjustmentKind kind, auto label) {
+    auto* box = new QGroupBox;
+    register_retranslation([box, label] { box->setTitle(label()); });
+    layout->addWidget(box);
+    auto* rows = new QVBoxLayout(box);
+    rows->setContentsMargins(5, 3, 5, 5);
+    rows->setSpacing(2);
+    const auto target = [this, selected, kind]() -> Layer* {
+      auto* root = selected();
+      if (!root) return nullptr;
+      const auto matches = [kind](const Layer& layer) {
+        if (layer.kind() != LayerKind::Adjustment) return false;
+        const auto settings = adjustment_settings_from_layer(layer);
+        return settings && settings->kind == kind;
+      };
+      if (is_color_group(*root)) {
+        for (const auto& child : std::as_const(*root).children())
+          if (matches(child)) return document().find_layer(child.id());
+      } else if (kind != AdjustmentKind::ColorBalance && matches(*root)) return root;
+      return nullptr;
+    };
+    color_properties_sync_.push_back([this, target, box] {
+      auto* layer = target();
+      box->setVisible(layer != nullptr);
+      box->setEnabled(layer && !layer_id_locks_image_pixels(layer->id()));
+    });
+    return [this, rows, target](auto name, int lo, int hi, auto read, auto write) {
+      auto* line = new QHBoxLayout;
+      auto* slider = new QSlider(Qt::Horizontal);
+      auto* field = new QSpinBox;
+      slider->setRange(lo, hi);
+      field->setRange(lo, hi);
+      field->setKeyboardTracking(false);
+      auto* caption = new QLabel;
+      register_retranslation([caption, field, slider, name] {
+        caption->setText(name());
+        field->setAccessibleName(name());
+        slider->setAccessibleName(name());
+      });
+      line->addWidget(caption);
+      line->addWidget(slider, 1);
+      line->addWidget(field);
+      rows->addLayout(line);
+      color_properties_sync_.push_back([target, slider, field, read] {
+        if (auto* layer = target()) {
+          const auto settings = adjustment_settings_from_layer(*layer);
+          const QSignalBlocker blockSlider(slider), blockField(field);
+          slider->setValue(read(*settings));
+          field->setValue(read(*settings));
+        }
+      });
+      connect(slider, &QSlider::valueChanged, field, &QSpinBox::setValue);
+      connect(field, &QSpinBox::valueChanged, this, [this, target, slider, name, read, write](int value) {
+        auto* layer = target();
+        if (!layer || layer_id_locks_image_pixels(layer->id())) return;
+        auto settings = adjustment_settings_from_layer(*layer);
+        if (!settings || read(*settings) == value) return;
+        if (!slider->isSliderDown() || !slider->property("colorDragUndo").toBool()) {
+          push_undo_snapshot(name());
+          slider->setProperty("colorDragUndo", slider->isSliderDown());
+        }
+        write(*settings, value);
+        configure_adjustment_layer(*layer, *settings);
+        canvas_->document_changed();
+        for (const auto& sync : color_properties_sync_) sync();
+        refresh_layer_thumbnails();
+      });
+      connect(slider, &QSlider::sliderReleased, slider, [slider] { slider->setProperty("colorDragUndo", false); });
+    };
+  };
+  auto balance = section(AdjustmentKind::ColorBalance, [] { return studio_color_label("White balance", "白平衡"); });
+  balance([] { return studio_color_label("Temperature","色温"); }, -100, 100,
+    [](const auto& s){return s.color_balance.cyan_red;},
+    [](auto& s,int v){s.color_balance.cyan_red=v; s.color_balance.yellow_blue=-v;});
+  balance([] { return studio_color_label("Tint","色调"); }, -100, 100, [](const auto& s){return -s.color_balance.magenta_green;},
+    [](auto& s,int v){s.color_balance.magenta_green=-v;});
+  auto vibrance = section(AdjustmentKind::Vibrance, [] { return tr("Vibrance"); });
+  auto hue = section(AdjustmentKind::HueSaturation, [] { return tr("Hue/Saturation"); });
+  auto brightness = section(AdjustmentKind::BrightnessContrast, [] { return tr("Brightness/Contrast"); });
+  vibrance([] { return studio_color_label("Vibrance","自然饱和度"); }, -100, 100, [](const auto& s){return s.vibrance.vibrance;},
+      [](auto& s,int v){s.vibrance.vibrance=v;});
+  vibrance([] { return studio_color_label("Saturation","饱和度"); }, -100, 100, [](const auto& s){return s.vibrance.saturation;},
+      [](auto& s,int v){s.vibrance.saturation=v;});
+  hue([] { return studio_color_label("Hue","色相"); }, -180, 180, [](const auto& s){return s.hue_saturation.hue_shift;},
+      [](auto& s,int v){s.hue_saturation.hue_shift=v;});
+  hue([] { return studio_color_label("Saturation","饱和度"); }, -100, 100, [](const auto& s){return s.hue_saturation.saturation_delta;},
+      [](auto& s,int v){s.hue_saturation.saturation_delta=v;});
+  hue([] { return studio_color_label("Lightness","明度"); }, -100, 100, [](const auto& s){return s.hue_saturation.lightness_delta;},
+      [](auto& s,int v){s.hue_saturation.lightness_delta=v;});
+  brightness([] { return studio_color_label("Brightness","亮度"); }, -150, 150, [](const auto& s){return s.brightness_contrast.brightness;},
+      [](auto& s,int v){s.brightness_contrast.brightness=v;});
+  brightness([] { return studio_color_label("Contrast","对比度"); }, -100, 100, [](const auto& s){return s.brightness_contrast.contrast;},
+      [](auto& s,int v){s.brightness_contrast.contrast=v;});
+  auto* detail = new QPushButton;
+  layout->addWidget(detail);
+  register_retranslation([detail] { detail->setText(studio_color_label("Advanced settings…", "高级参数…")); });
+  color_properties_sync_.push_back([detail, selected] {
+    const auto* layer = selected();
+    detail->setVisible(layer && layer->kind() == LayerKind::Adjustment);
+  });
+  connect(detail, &QPushButton::clicked, this, [this] {
+    setProperty("studioDetailedColorEdit", true);
+    edit_active_adjustment_layer();
+    setProperty("studioDetailedColorEdit", false);
+  });
+  panel->hide();
+  return panel;
 }
 
 void MainWindow::new_levels_adjustment_layer() {
@@ -265,25 +471,10 @@ void MainWindow::apply_curves_adjustment(const CurvesAdjustment& curves, bool al
 }
 
 void MainWindow::new_hue_saturation_adjustment_layer() {
-  std::optional<LayerId> preview_id;
-  const auto restore_active_layer = document().active_layer_id();
-  const auto preview_changed = [this, &preview_id, restore_active_layer](
-                                   bool enabled, const HueSaturationSettings& hue_saturation) {
-    AdjustmentSettings settings;
-    settings.kind = AdjustmentKind::HueSaturation;
-    settings.hue_saturation = to_hue_saturation_adjustment(hue_saturation);
-    update_adjustment_layer_preview(tr("Hue/Saturation"), settings, enabled, preview_id, restore_active_layer);
-  };
-
-  auto preview_edit_lock = lock_preview_dialog_edits();
-  const auto settings = request_hue_saturation_settings(this, preview_changed);
-  remove_adjustment_layer_preview(preview_id, restore_active_layer);
-  preview_edit_lock.release();
-  if (!settings.has_value()) {
-    statusBar()->showMessage(tr("Cancelled Hue/Saturation"));
-    return;
-  }
-  apply_hue_saturation_adjustment(*settings, true);
+  AdjustmentSettings settings;
+  settings.kind = AdjustmentKind::HueSaturation;
+  create_adjustment_layer(tr("Hue/Saturation"), settings);
+  reveal_color_properties();
 }
 
 void MainWindow::apply_hue_saturation_adjustment(const HueSaturationSettings& hue_saturation, bool allow_identity) {
@@ -542,28 +733,10 @@ void MainWindow::new_selective_color_adjustment_layer() {
 }
 
 void MainWindow::new_vibrance_adjustment_layer() {
-  std::optional<LayerId> preview_id;
-  const auto restore_active_layer = document().active_layer_id();
-  const auto preview_changed = [this, &preview_id, restore_active_layer](bool enabled,
-                                                                         const VibranceSettings& vibrance) {
-    AdjustmentSettings settings;
-    settings.kind = AdjustmentKind::Vibrance;
-    settings.vibrance = vibrance;
-    update_adjustment_layer_preview(tr("Vibrance"), settings, enabled, preview_id, restore_active_layer);
-  };
-
-  auto preview_edit_lock = lock_preview_dialog_edits();
-  const auto settings = request_vibrance_settings(this, preview_changed);
-  remove_adjustment_layer_preview(preview_id, restore_active_layer);
-  preview_edit_lock.release();
-  if (!settings.has_value()) {
-    statusBar()->showMessage(tr("Cancelled Vibrance"));
-    return;
-  }
-  AdjustmentSettings adjustment;
-  adjustment.kind = AdjustmentKind::Vibrance;
-  adjustment.vibrance = *settings;
-  create_adjustment_layer(tr("Vibrance"), adjustment);
+  AdjustmentSettings settings;
+  settings.kind = AdjustmentKind::Vibrance;
+  create_adjustment_layer(tr("Vibrance"), settings);
+  reveal_color_properties();
 }
 
 void MainWindow::new_color_lookup_adjustment_layer() {
@@ -619,26 +792,10 @@ void MainWindow::new_black_white_adjustment_layer() {
 }
 
 void MainWindow::new_brightness_contrast_adjustment_layer() {
-  std::optional<LayerId> preview_id;
-  const auto restore_active_layer = document().active_layer_id();
-  const auto preview_changed = [this, &preview_id, restore_active_layer](
-                                   bool enabled, const BrightnessContrastSettings& brightness_contrast) {
-    AdjustmentSettings settings;
-    settings.kind = AdjustmentKind::BrightnessContrast;
-    settings.brightness_contrast = clamp_brightness_contrast(brightness_contrast);
-    update_adjustment_layer_preview(tr("Brightness/Contrast"), settings, enabled, preview_id,
-                                    restore_active_layer);
-  };
-
-  auto preview_edit_lock = lock_preview_dialog_edits();
-  const auto settings = request_brightness_contrast_settings(this, preview_changed);
-  remove_adjustment_layer_preview(preview_id, restore_active_layer);
-  preview_edit_lock.release();
-  if (!settings.has_value()) {
-    statusBar()->showMessage(tr("Cancelled Brightness/Contrast"));
-    return;
-  }
-  apply_brightness_contrast_adjustment(*settings, true);
+  AdjustmentSettings settings;
+  settings.kind = AdjustmentKind::BrightnessContrast;
+  create_adjustment_layer(tr("Brightness/Contrast"), settings);
+  reveal_color_properties();
 }
 
 void MainWindow::apply_brightness_contrast_adjustment(const BrightnessContrastSettings& brightness_contrast,
@@ -772,6 +929,12 @@ void MainWindow::edit_active_adjustment_layer() {
   const auto original_settings = adjustment_settings_from_layer(*layer);
   if (!original_settings.has_value()) {
     show_status_error(tr("This adjustment layer has no editable settings"));
+    return;
+  }
+  if ((original_settings->kind == AdjustmentKind::Vibrance ||
+       original_settings->kind == AdjustmentKind::BrightnessContrast ||
+       original_settings->kind == AdjustmentKind::HueSaturation) && !property("studioDetailedColorEdit").toBool()) {
+    reveal_color_properties();
     return;
   }
   if (original_settings->kind == AdjustmentKind::Invert) {

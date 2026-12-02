@@ -1783,6 +1783,7 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
   const bool non_srgb = web_export_has_non_srgb_profile(*document);
 
   auto settings = load_web_export_settings();
+  settings.metadata = default_export_metadata_policy();
   settings.width = document_size.width();
   settings.height = document_size.height();
   settings.pixel_scale = 1;
@@ -2275,7 +2276,10 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
   metadata_combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
   metadata_combo->setMinimumContentsLength(10);
   fit_combo_popup_to_entries(*metadata_combo);
-  metadata_form->addRow(QObject::tr("Metadata:"), metadata_combo);
+  auto* metadata_row = new QHBoxLayout;
+  metadata_row->addWidget(metadata_combo, 1);
+  metadata_row->addWidget(export_metadata_default_button(*metadata_combo));
+  metadata_form->addRow(QObject::tr("Metadata:"), metadata_row);
   auto* thumbnail_check = new QCheckBox(QObject::tr("Include thumbnail"), metadata_group);
   thumbnail_check->setObjectName(QStringLiteral("webExportThumbnailCheck"));
   thumbnail_check->setToolTip(QObject::tr(

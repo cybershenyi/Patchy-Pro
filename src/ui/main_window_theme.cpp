@@ -1122,6 +1122,7 @@ QString photoshop_style_template() {
       background: transparent;
       border: 1px solid transparent;
     }
+    QToolButton[layerActionButton="true"]::menu-indicator { width: 0px; height: 0px; }
     QPushButton[layerActionButton="true"]:hover {
       background: @button_hover_bg;
       border-color: @button_hover_border;

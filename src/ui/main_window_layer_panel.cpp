@@ -5636,6 +5636,7 @@ void MainWindow::refresh_layer_controls() {
     return;
   }
   const UiProfileScope profile_scope("refresh_layer_controls");
+  for (const auto& sync : color_properties_sync_) sync();
 #ifndef Q_OS_WASM
   refresh_openai_variations();
 #endif

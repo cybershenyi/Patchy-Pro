@@ -1,4 +1,5 @@
 <RCC>
+  <qresource prefix="/patchy/sounds"><file alias="export-complete.wav">sounds/export-complete.wav</file></qresource>
   <qresource prefix="/patchy/licenses/adobe-spectrum">
     <file alias="COPYRIGHT">icons/adobe-spectrum/COPYRIGHT</file>
     <file alias="LICENSE">icons/adobe-spectrum/LICENSE</file>
@@ -8,6 +9,14 @@
     <file alias="rtsoft-mark.png">../../packaging/branding/rtsoft-mark.png</file>
   </qresource>
   <qresource prefix="/patchy/icons">
+    <file alias="studio-footer-delete.svg">icons/studio-footer-delete.svg</file>
+    <file alias="studio-footer-animation.svg">icons/studio-footer-animation.svg</file>
+    <file alias="studio-footer-duplicate.svg">icons/studio-footer-duplicate.svg</file>
+    <file alias="studio-footer-add-mask.svg">icons/studio-footer-add-mask.svg</file>
+    <file alias="studio-footer-styles.svg">icons/studio-footer-styles.svg</file>
+    <file alias="studio-footer-adjustment.svg">icons/studio-footer-adjustment.svg</file>
+    <file alias="studio-footer-add-folder.svg">icons/studio-footer-add-folder.svg</file>
+    <file alias="studio-footer-add.svg">icons/studio-footer-add.svg</file>
     <file alias="new.svg">icons/new.svg</file>
     <file alias="dir.svg">icons/dir.svg</file>
     <file alias="dup.svg">icons/dup.svg</file>

@@ -13,6 +13,7 @@
 #include <QProgressDialog>
 #include <QSettings>
 #include <QTimer>
+#include <QFile>
 
 #include <array>
 
@@ -181,9 +182,11 @@ void prepare_theme_startup_sound() {
 
 bool play_theme_sound(ThemeSoundEvent event) {
   auto wav = theme_sound_for_event(active_theme_assets(), event);
-  if (wav.isEmpty() || !theme_sounds_enabled()) {
-    return false;
+  if (wav.isEmpty() && event == ThemeSoundEvent::ExportDone && theme_sounds_enabled()) {
+    QFile sound(":/patchy/sounds/export-complete.wav");
+    if (sound.open(QIODevice::ReadOnly)) wav = sound.readAll();
   }
+  if (wav.isEmpty() || !theme_sounds_enabled()) return false;
   if (auto& clock = startup_wake_clock(); event == ThemeSoundEvent::Startup && clock.isValid()) {
     const auto wait = kStartupSoundWakeMs - clock.elapsed();
     clock.invalidate();  // only the launch's own startup sound waits

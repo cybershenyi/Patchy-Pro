@@ -11,6 +11,8 @@
 #include <QScrollBar>
 #include "psd/psd_document_io.hpp"
 #include "ui/app_settings.hpp"
+#include "ui/image_save_options_dialog.hpp"
+#include "ui/image_save_option_keys.hpp"
 #include "ui/canvas_widget.hpp"
 #include "ui/localization.hpp"
 #include "ui/main_window.hpp"
@@ -141,7 +143,7 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
-      const auto studioTitle = QStringLiteral("Patchy 专业无敌屌炸天Pro版");
+      const auto studioTitle = QStringLiteral("Patchy 专业无敌屌炸天Pro版 · 1.44.22 Beta");
       require(w.windowTitle() == studioTitle, "welcome window title");
       makeDoc(w, 100, "Title check");
       makeDoc(w, 160, "First");
@@ -907,6 +909,44 @@ public:
     require(w.session().path == archived, "reopen dated PSD");
     quick->action->trigger();
     require(!QImage(dir + "/" + stem + ".png").isNull(), "native PSD exports a PNG image");
+    require(w.findChild<QFrame*>("studioExportReceipt"), "successful export receipt");
+    {
+      QComboBox choices;
+      add_export_metadata_choices(choices);
+      std::unique_ptr<QPushButton> saveDefault(export_metadata_default_button(choices));
+      require(default_export_metadata_policy()==metadata::MetadataPolicy::None, "fresh metadata default is none");
+      for (int i : {1,2,3,0}) {
+        choices.setCurrentIndex(i);
+        saveDefault->click();
+        require(metadata_policy_key(default_export_metadata_policy())==choices.currentData(), "persist each policy");
+      }
+      auto* menu = w.findChild<QMenu*>("layerNewAdjustmentButtonMenu");
+      require(menu && menu->actions().last()->objectName()=="ColorMasterAction", "Color Master at bottom");
+      const QImage beforeGrade = qimage_from_document(w.document(), true);
+      menu->actions().last()->trigger();
+      auto* group = w.document().find_layer(*w.document().active_layer_id());
+      require(group && group->kind()==LayerKind::Group && group->children().size()==4, "editable native adjustment stack");
+      auto* inspector = w.findChild<QDockWidget*>("studio.propertiesDock");
+      bool changed = false;
+      for (auto* spin : inspector->findChildren<QSpinBox*>()) {
+        if (spin->accessibleName()!="Temperature") continue;
+        spin->setValue(24);
+        changed = adjustment_settings_from_layer(group->children().front())->color_balance.cyan_red==24;
+      }
+      for (auto* spin : inspector->findChildren<QSpinBox*>())
+        if (spin->accessibleName()=="Hue") spin->setValue(120);
+      const auto graded = qimage_from_document(w.document(), true);
+      require(graded.pixelColor(10,10).green() > beforeGrade.pixelColor(10,10).green()+100,
+              "pass-through adjustments visibly grade the underlying image");
+      require(changed, "temperature field updates backing PSD adjustment");
+      const QString colorDoc = dir + "/color-master.psd";
+      require(w.save_document_to_path(colorDoc), "save color master PSD");
+      auto reopened = psd::DocumentIo::read_file(colorDoc.toStdString());
+      require(qimage_from_document(reopened,true).pixelColor(10,10)==graded.pixelColor(10,10), "reopened PSD renders same grade");
+      const auto& savedGroup = reopened.layers().back();
+      require(savedGroup.kind()==LayerKind::Group && savedGroup.children().size()==4 &&
+              adjustment_settings_from_layer(savedGroup.children().front())->color_balance.cyan_red==24, "PSD round-trip of color master");
+    }
     std::cout << "PASS record, persist, restart, replay on second document, "
                  "PSD/PNG, character dock"
               << std::endl;

@@ -101,6 +101,11 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDesktopServices>
+#include <QFrame>
+#include <QGraphicsOpacityEffect>
+#include <QPropertyAnimation>
+#include <QSequentialAnimationGroup>
+#include "ui/localization.hpp"
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -6810,13 +6815,13 @@ bool MainWindow::save_document_to_path(QString path, std::optional<ImageSaveOpti
                                     : tr("Saved flattened copy %1"))
                                    .arg(path) +
                                export_notes_suffix);
-      fire_theme_event(ThemeSoundEvent::SaveDone);
+      if (!property("studioExportSaving").toBool()) fire_theme_event(ThemeSoundEvent::SaveDone);
       return true;
     }
     statusBar()->showMessage(
         (effective_image_options.export_cmyk || cmyk_psd ? tr("Saved %1 in CMYK") : tr("Saved %1")).arg(path) +
         export_notes_suffix);
-    fire_theme_event(ThemeSoundEvent::SaveDone);
+    if (!property("studioExportSaving").toBool()) fire_theme_event(ThemeSoundEvent::SaveDone);
     if (linked_external_child) {
       if (auto* saved_session = session_with_id(saving_session_id)) {
         refresh_external_smart_object_after_save(*saved_session);
@@ -6933,6 +6938,51 @@ void MainWindow::export_flat_image() {
 // File > Export for Web (docs/web-export.md): the dialog previews every web format on a
 // snapshot and hands back the bytes it encoded at the chosen settings; this asks for the
 // file name and writes them, encoding here only when the dialog had no current result.
+static void show_export_receipt(QWidget* window, const QStringList& folders) {
+  if (auto* previous = window->findChild<QFrame*>("studioExportReceipt", Qt::FindDirectChildrenOnly))
+    delete previous;
+  auto* toast = new QFrame(window);
+  toast->setObjectName("studioExportReceipt");
+  toast->setFrameShape(QFrame::StyledPanel);
+  toast->setAutoFillBackground(true);
+  auto* layout = new QVBoxLayout(toast);
+  const bool chinese = LocalizationManager::instance().current_language().startsWith("zh");
+  layout->addWidget(new QLabel(chinese ? QStringLiteral("导出成功") : QStringLiteral("Export complete")));
+  for (const auto& folder : folders) {
+    auto* link = new QPushButton;
+    const auto display = QDir::toNativeSeparators(folder);
+    link->setText(link->fontMetrics().elidedText(display, Qt::ElideMiddle, std::max(120, window->width()/2)));
+    link->setToolTip(display);
+    link->setAccessibleName(display);
+    link->setFlat(true);
+    link->setCursor(Qt::PointingHandCursor);
+    auto font = link->font();
+    font.setUnderline(true);
+    link->setFont(font);
+    layout->addWidget(link);
+    QObject::connect(link, &QPushButton::clicked, toast, [folder] { QDesktopServices::openUrl(QUrl::fromLocalFile(folder)); });
+  }
+  toast->adjustSize();
+  toast->move(std::max(0,window->width()-toast->width()-18), std::max(0,window->height()-toast->height()-32));
+  auto* opacity = new QGraphicsOpacityEffect(toast);
+  toast->setGraphicsEffect(opacity);
+  auto* animation = new QSequentialAnimationGroup(toast);
+  const auto fade = [&](double from, double to, int duration) {
+    auto* step = new QPropertyAnimation(opacity, "opacity");
+    step->setStartValue(from);
+    step->setEndValue(to);
+    step->setDuration(duration);
+    animation->addAnimation(step);
+  };
+  fade(0,1,150);
+  animation->addPause(5000);
+  fade(1,0,270);
+  QObject::connect(animation, &QSequentialAnimationGroup::finished, toast, &QObject::deleteLater);
+  toast->show();
+  toast->raise();
+  animation->start();
+}
+
 void MainWindow::studio_quick_export(bool save_psd_and_close) {
   if (!has_active_document() || preview_dialog_edit_locked()) return;
   QPointer<CanvasWidget> target(canvas_);
@@ -6986,14 +7036,24 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
       }
       file.close();
       const auto policy = copy ? SaveToPathPolicy{true, true, true} : SaveToPathPolicy{};
-      if (save_document_to_path(file.fileName(), std::nullopt, policy)) return true;
+      std::optional<ImageSaveOptions> options;
+      if (copy) {
+        options = image_save_defaults_for_document();
+        options->metadata_policy = default_export_metadata_policy();
+        options->jpeg_exif_thumbnail_without_metadata = false;
+      }
+      if (save_document_to_path(file.fileName(), options, policy)) return true;
       if (file.size() == 0) file.remove();
       return false;
     }
   };
+  setProperty("studioExportSaving", true);
+  const auto reset = qScopeGuard([this] { setProperty("studioExportSaving", false); });
   if (save_psd_and_close && !save_unique(archive, "psd", false)) return;
   if (!target || target != canvas_ || !save_unique(folder, extension, true)) return;
   if (save_psd_and_close && target && target == canvas_) close_active_document();
+  show_export_receipt(this, save_psd_and_close ? QStringList{folder, archive} : QStringList{folder});
+  fire_theme_event(ThemeSoundEvent::ExportDone);
 }
 
 void MainWindow::export_for_web() {
@@ -7083,6 +7143,7 @@ void MainWindow::export_for_web(const WebExportOpening* opening) {
     remember_save_directory_for_path(path);
     finish_file_export(tr("Exported %1").arg(path) + export_notes_suffix_for(notices),
                        choice->settings.reveal_when_done, path, /*reveal_is_file*/ true);
+    show_export_receipt(this, {QFileInfo(path).absolutePath()});
   } catch (const std::exception& error) {
     show_critical_message(this, tr("Export failed"), translated_file_message(error.what()),
                           QStringLiteral("exportFailedMessageBox"));

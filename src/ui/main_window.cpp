@@ -8388,6 +8388,10 @@ void MainWindow::add_text_at(QPoint document_point, QRect requested_text_box, bo
   editor->setProperty("patchy.documentTextSize", document_text_size);
   editor->setProperty("patchy.documentTextWidth", document_editor_width);
   editor->setProperty("patchy.documentTextHeight", document_editor_height);
+  if (editing_layer) {
+    const auto* source = document().find_layer(*editing_layer);
+    editor->setProperty("patchy.autoTextHeight", source && source->metadata().contains(kLayerMetadataTextAutoHeight));
+  }
   editor->setProperty("patchy.documentTextFlow", text_flow_metadata_value(boxed_text));
   if (area_text) {
     editor->setProperty(kTextEditorAreaProperty, QString::fromStdString(serialize_vector_path(*area_text)));
@@ -9178,6 +9182,8 @@ void MainWindow::commit_text_editor(QTextEdit* editor, QPoint document_point, st
     layer.set_visible(restore_existing_visibility);
     store_patchy_text_metadata(layer, settings, text_color, rich_text_runs, paragraph_runs, stored_box_width,
                                boxed_text ? stored_box_height : local_text_height);
+    if (editor->property("patchy.autoTextHeight").toBool()) layer.metadata()[kLayerMetadataTextAutoHeight] = "true";
+    else layer.metadata().erase(kLayerMetadataTextAutoHeight);
     store_text_layout_metrics(layer, rendered.metrics);
     if (settings.photoshop_layout) {
       // Imported layers keep their marker through store (it never clears the key); a native
@@ -9283,6 +9289,8 @@ void MainWindow::commit_text_editor(QTextEdit* editor, QPoint document_point, st
         Rect{committed_bounds.x, committed_bounds.y, text_layer.pixels().width(), text_layer.pixels().height()});
     store_patchy_text_metadata(text_layer, settings, text_color, rich_text_runs, paragraph_runs, text_width,
                                boxed_text ? text_height : text_layer.pixels().height());
+    if (editor->property("patchy.autoTextHeight").toBool()) text_layer.metadata()[kLayerMetadataTextAutoHeight] = "true";
+    else text_layer.metadata().erase(kLayerMetadataTextAutoHeight);
     store_text_layout_metrics(text_layer, rendered.metrics);
     if (settings.photoshop_layout) {
       text_layer.metadata()[kLayerMetadataTextLayoutMode] = kTextLayoutModePhotoshop;
@@ -9849,8 +9857,8 @@ void MainWindow::open_text_character_dialog() {
       button->setCheckable(true);
       button->setFocusPolicy(Qt::NoFocus);
       button->setIcon(text_character_style_icon(icon));
-      button->setIconSize(QSize(15, 15));
-      button->setFixedSize(22, 20);
+      button->setIconSize(QSize(21, 21));
+      button->setFixedSize(28, 26);
       button->setToolTip(detail.isEmpty() ? name : name + QLatin1Char('\n') + detail);
       button->setAccessibleName(name);
       return button;
@@ -9921,6 +9929,7 @@ void MainWindow::open_text_character_dialog() {
       row_layout->addStretch(1);
       rows_layout->addWidget(row);
     }
+    rows_layout->addWidget(make_text_resizing_row(rows));
     layout->addWidget(rows, 5, 0, 1, 4);
   }
 
@@ -10188,11 +10197,54 @@ void MainWindow::apply_text_character_edit(const std::function<bool(QTextEdit&)>
   }
 }
 
+QWidget* MainWindow::make_text_resizing_row(QWidget* parent) {
+  auto* row = new QWidget(parent);
+  auto* layout = new QHBoxLayout(row);
+  layout->setContentsMargins(0, 0, 0, 0);
+  layout->setSpacing(2);
+  const char* names[] = {QT_TR_NOOP("Auto width"), QT_TR_NOOP("Auto height"), QT_TR_NOOP("Fixed size")};
+  for (int mode = 0; mode < 3; ++mode) {
+    auto* button = new QPushButton(row);
+    button->setObjectName("studioTextResizing");
+    button->setProperty("mode", mode);
+    button->setCheckable(true);
+    button->setFocusPolicy(Qt::NoFocus);
+    bind_widget_text(button, names[mode]);
+    layout->addWidget(button);
+    connect(button, &QPushButton::clicked, this, [this, mode] {
+      apply_text_character_edit([this, mode](QTextEdit& editor) {
+        if (text_editor_has_contour(editor) || editor.property(kTextEditorOrientationProperty).toString() == kTextOrientationVertical) return false;
+        editor.setProperty("patchy.documentTextFlow", text_flow_metadata_value(mode != 0));
+        editor.setProperty("patchy.autoTextHeight", mode == 1);
+        relayout_text_editor(&editor, true);
+        return true;
+      });
+    });
+  }
+  return row;
+}
+
 void MainWindow::sync_text_character_dialog_from_editor() {
   // The Paragraph panel and the options bar's style toggles mirror the same session-or-layer
   // state at every one of these sites.
   sync_text_paragraph_dialog_from_editor();
   sync_text_options_bar_toggles();
+  auto* editor =
+      canvas_ != nullptr ? canvas_->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor")) : nullptr;
+  const bool session_open = editor != nullptr && !editor->property(kTextEditorFinishedProperty).toBool();
+  const auto* layer = session_open ? nullptr : text_character_target_layer();
+  const auto inputs = layer != nullptr ? text_render_inputs_from_layer(*layer) : std::nullopt;
+  const bool enabled = !preview_dialog_edit_locked() && (session_open || inputs.has_value());
+  const bool box = session_open ? text_flow_is_box(editor->property("patchy.documentTextFlow").toString())
+                                : inputs && inputs->settings.boxed;
+  const bool automatic = session_open ? editor->property("patchy.autoTextHeight").toBool()
+                                      : layer && layer->metadata().contains(kLayerMetadataTextAutoHeight);
+  for (auto* button : findChildren<QPushButton*>("studioTextResizing")) {
+    button->setEnabled(enabled && (session_open ? !text_editor_has_contour(*editor) &&
+        editor->property(kTextEditorOrientationProperty).toString() != kTextOrientationVertical
+        : inputs && !inputs->settings.vertical && !text_path_frame_for_layer(*layer) && !text_area_for_layer(*layer)));
+    button->setChecked(enabled && button->property("mode").toInt() == (box ? (automatic ? 1 : 2) : 0));
+  }
   if (text_character_dialog_ == nullptr || text_character_auto_leading_ == nullptr ||
       text_character_leading_spin_ == nullptr || text_character_tracking_spin_ == nullptr ||
       text_character_h_scale_spin_ == nullptr || text_character_v_scale_spin_ == nullptr ||
@@ -10200,12 +10252,6 @@ void MainWindow::sync_text_character_dialog_from_editor() {
       text_character_hint_label_ == nullptr) {
     return;
   }
-  auto* editor =
-      canvas_ != nullptr ? canvas_->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor")) : nullptr;
-  const bool session_open = editor != nullptr && !editor->property(kTextEditorFinishedProperty).toBool();
-  const auto* layer = session_open ? nullptr : text_character_target_layer();
-  const auto inputs = layer != nullptr ? text_render_inputs_from_layer(*layer) : std::nullopt;
-  const bool enabled = !preview_dialog_edit_locked() && (session_open || inputs.has_value());
   for (auto* family : findChildren<QFontComboBox*>("studioInspectorFont")) {
     QSignalBlocker guard(family); family->setCurrentFont(text_font_combo_->currentFont()); family->setEnabled(enabled);
   }
@@ -12992,6 +13038,11 @@ void MainWindow::relayout_text_editor(QTextEdit* editor, bool allow_point_auto_e
     }
   } else if (boxed) {
     editor->document()->setTextWidth(width);
+    if (editor->property("patchy.autoTextHeight").toBool()) {
+      height = std::max(1, static_cast<int>(std::ceil(editor->document()->size().height())) + 2);
+      editor->setProperty("patchy.documentTextHeight", std::max(kMinimumTextBoxDocumentSize,
+                          static_cast<int>(std::ceil(height / zoom))));
+    }
   } else {
     editor->document()->setTextWidth(-1);
     // The floors are document sizes at or below 100% (text_editor_screen_floor), so the box

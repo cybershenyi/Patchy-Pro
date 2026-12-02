@@ -2180,6 +2180,8 @@ Document read_document(std::span<const std::uint8_t> bytes, ReadOptions options)
   if (const auto long_shadows = find_image_resource_payload(image_resources, kImageResourcePatchyLongShadows)) {
     apply_long_shadow_resource(document, *long_shadows);
   }
+  if (const auto heights = find_image_resource_payload(image_resources, kImageResourcePatchyAutoHeight))
+    apply_auto_height_resource(document, *heights);
   if (const auto recognized = find_image_resource_payload(image_resources, kImageResourcePatchyRecognizedText)) {
     apply_recognized_text_resource(document, *recognized);
   }

@@ -37616,6 +37616,18 @@ Bloccato: %1</translation>
         <source>Home</source>
         <translation>Home</translation>
     </message>
+    <message>
+        <source>Auto width</source>
+        <translation>Larghezza auto</translation>
+    </message>
+    <message>
+        <source>Auto height</source>
+        <translation>Altezza auto</translation>
+    </message>
+    <message>
+        <source>Fixed size</source>
+        <translation>Misura fissa</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

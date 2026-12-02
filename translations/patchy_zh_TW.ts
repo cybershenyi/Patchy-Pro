@@ -37494,6 +37494,18 @@ Locked: %1</source>
         <source>Home</source>
         <translation>首頁</translation>
     </message>
+    <message>
+        <source>Auto width</source>
+        <translation>自動寬度</translation>
+    </message>
+    <message>
+        <source>Auto height</source>
+        <translation>自動高度</translation>
+    </message>
+    <message>
+        <source>Fixed size</source>
+        <translation>固定尺寸</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

@@ -27,6 +27,7 @@ inline constexpr const char* kLayerMetadataText = "patchy.text";
 inline constexpr const char* kLayerMetadataTextHtml = "patchy.text.html";
 inline constexpr const char* kLayerMetadataTextRuns = "patchy.text.runs";
 inline constexpr const char* kLayerMetadataTextParagraphRuns = "patchy.text.paragraph_runs";
+inline constexpr const char* kLayerMetadataTextAutoHeight = "patchy.text.autoHeight";
 inline constexpr const char* kLayerMetadataTextFlow = "patchy.text.flow";
 // Area text keeps flow="box" for the existing frame/transform machinery.
 inline constexpr const char* kLayerMetadataTextArea = "patchy.text.area";

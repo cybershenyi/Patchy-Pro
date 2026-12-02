@@ -37738,6 +37738,18 @@ Zablokowano: %1</translation>
         <source>Home</source>
         <translation>Strona główna</translation>
     </message>
+    <message>
+        <source>Auto width</source>
+        <translation>Auto szerokość</translation>
+    </message>
+    <message>
+        <source>Auto height</source>
+        <translation>Auto wysokość</translation>
+    </message>
+    <message>
+        <source>Fixed size</source>
+        <translation>Stały rozmiar</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

@@ -178,6 +178,40 @@ public:
       selectSampleText(w);
       QApplication::processEvents();
       require(design->findChild<QFontComboBox*>("studioInspectorFont")->isEnabled(), "Figma edits selected type");
+      for (int mode : {1, 2, 0}) {
+        const auto buttons = design->findChildren<QPushButton*>("studioTextResizing");
+        require(buttons.size() == 3 && buttons[mode]->isEnabled(), "text resizing controls");
+        buttons[mode]->click();
+        QApplication::processEvents();
+        const auto* layer = w.text_character_target_layer();
+        require(layer && layer->metadata().at(kLayerMetadataTextFlow) == (mode ? "box" : "point") &&
+                layer->metadata().contains(kLayerMetadataTextAutoHeight) == (mode == 1), "text resize mode applied");
+        if (mode == 1) {
+          auto reopened = psd::DocumentIo::read(psd::DocumentIo::write_layered_rgb8(std::as_const(w).document()));
+          bool found = false;
+          const auto scan = [&](const auto& self, const std::vector<Layer>& layers) -> void {
+            for (const auto& item : layers) {
+              found |= item.metadata().contains(kLayerMetadataTextAutoHeight);
+              self(self, item.children());
+            }
+          };
+          scan(scan, reopened.layers());
+          require(found, "auto height survives a PSD round trip");
+          const auto id = layer->id();
+          w.edit_text_layer(id);
+          auto* editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+          require(editor, "inline text sizing editor");
+          const auto width = editor->property("patchy.documentTextWidth").toInt();
+          editor->setPlainText("a\nb\nc\nd\ne\nf");
+          const auto tall = editor->property("patchy.documentTextHeight").toInt();
+          editor->setPlainText("a");
+          require(tall > editor->property("patchy.documentTextHeight").toInt() &&
+                  width == editor->property("patchy.documentTextWidth").toInt(), "auto height follows lines at fixed width");
+          w.cancel_text_editor(editor, id);
+        }
+        for (auto* peer : w.findChildren<QPushButton*>("studioTextResizing"))
+          require(peer->isChecked() == (peer->property("mode").toInt() == mode), "text sizing synchronized");
+      }
       ps->hide();
       w.sync_layer_size_fields();
       auto* x = design->findChild<QDoubleSpinBox*>("figmaAxis0");

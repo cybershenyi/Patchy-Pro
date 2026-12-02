@@ -715,7 +715,8 @@ void OpenAiImagesDialog::build_ui() {
   // Add: one menu button for the three sources, so the buttons share the label's row.
   auto* add_button = new QToolButton(references_box_);
   add_button->setObjectName(QStringLiteral("openAiImagesAddReferenceButton"));
-  add_button->setText(tr("Add"));
+  add_button->setText(tr("Add") + QStringLiteral(" ▾"));
+  set_themed_style(*add_button, QStringLiteral("QToolButton::menu-indicator { width: 0px; height: 0px; image: none; }"));
   add_button->setPopupMode(QToolButton::InstantPopup);
   add_button->setToolButtonStyle(Qt::ToolButtonTextOnly);
   auto* add_menu = new QMenu(add_button);

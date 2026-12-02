@@ -37494,6 +37494,18 @@ Locked: %1</source>
         <source>Home</source>
         <translation>홈</translation>
     </message>
+    <message>
+        <source>Auto width</source>
+        <translation>자동 너비</translation>
+    </message>
+    <message>
+        <source>Auto height</source>
+        <translation>자동 높이</translation>
+    </message>
+    <message>
+        <source>Fixed size</source>
+        <translation>고정 크기</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

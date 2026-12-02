@@ -3078,6 +3078,7 @@ void MainWindow::create_docks() {
           : SpinUnit::Pixels);
   const bool ps = typography.body == fillSection.body;
   auto *typeForm = new QGridLayout;
+  typography.layout->addWidget(make_text_resizing_row(typography.body));
   typography.layout->insertLayout(0,typeForm);
   typeForm->setContentsMargins(0,0,0,0);
   typeForm->setColumnStretch(1,1);

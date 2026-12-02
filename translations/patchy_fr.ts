@@ -37616,6 +37616,18 @@ Verrouillé : %1</translation>
         <source>Home</source>
         <translation>Accueil</translation>
     </message>
+    <message>
+        <source>Auto width</source>
+        <translation>Largeur auto</translation>
+    </message>
+    <message>
+        <source>Auto height</source>
+        <translation>Hauteur auto</translation>
+    </message>
+    <message>
+        <source>Fixed size</source>
+        <translation>Taille fixe</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

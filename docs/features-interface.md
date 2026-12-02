@@ -1,5 +1,8 @@
 # Platforms, privacy, and interface
 
+Character and both Properties inspectors offer Auto width, Auto height and Fixed size for horizontal text. Auto height keeps the line width and fits the frame to the wrapped text.
+
+
 The Home button at the left of Tool Options opens the welcome screen. Return to editor resumes the current document with its unsaved edits and open tabs.
 
 For editing tools, files and formats, see the [full feature list](features.md).

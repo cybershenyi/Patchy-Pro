@@ -37738,6 +37738,18 @@ Locked: %1</source>
         <source>Home</source>
         <translation>Главная</translation>
     </message>
+    <message>
+        <source>Auto width</source>
+        <translation>Автоширина</translation>
+    </message>
+    <message>
+        <source>Auto height</source>
+        <translation>Автовысота</translation>
+    </message>
+    <message>
+        <source>Fixed size</source>
+        <translation>Фикс. размер</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

@@ -37616,6 +37616,18 @@ Fixiert: %1</translation>
         <source>Home</source>
         <translation>Startseite</translation>
     </message>
+    <message>
+        <source>Auto width</source>
+        <translation>Auto-Breite</translation>
+    </message>
+    <message>
+        <source>Auto height</source>
+        <translation>Auto-Höhe</translation>
+    </message>
+    <message>
+        <source>Fixed size</source>
+        <translation>Feste Größe</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

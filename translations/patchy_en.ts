@@ -37532,6 +37532,18 @@ Locked: %1</source>
         <source>Home</source>
         <translation>Home</translation>
     </message>
+    <message>
+        <source>Auto width</source>
+        <translation>Auto width</translation>
+    </message>
+    <message>
+        <source>Auto height</source>
+        <translation>Auto height</translation>
+    </message>
+    <message>
+        <source>Fixed size</source>
+        <translation>Fixed size</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

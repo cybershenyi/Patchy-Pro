@@ -6,6 +6,7 @@
 #include <functional>
 #include <vector>
 
+class QComboBox;
 class QBoxLayout;
 class QHBoxLayout;
 class QLabel;
@@ -31,6 +32,7 @@ class StartPanel final : public QWidget {
 
  public:
   explicit StartPanel(QWidget* parent = nullptr);
+  void pin_folders(const QStringList& paths);
 
   // Replaces the recent list with the first files from paths (capped; the caller
   // has already dropped missing ones, and this never touches the disk). The
@@ -121,6 +123,7 @@ class StartPanel final : public QWidget {
   // Every existing recent file, filter or no filter; the list widget holds only
   // the rows the filter currently keeps.
   std::vector<std::function<void()>> retranslation_callbacks_;
+  QComboBox* pinned_folders_{nullptr};
   QStringList recent_paths_;
   QLabel* recent_label_{nullptr};
   QLineEdit* recent_filter_edit_{nullptr};

@@ -23,6 +23,8 @@
 #include <QIcon>
 #include <QImageReader>
 #include <QLabel>
+#include <QInputMethodEvent>
+#include "ui/localization.hpp"
 #include <QLineEdit>
 #include <QListWidget>
 #include <QLocale>
@@ -299,6 +301,11 @@ bool clipboard_offers_reference() {
 
 // The prompt field pastes text as usual; a clipboard holding an image and no text goes to
 // the reference images instead of doing nothing.
+QString panel_text(const char* en, const char* zh) {
+  return LocalizationManager::instance().current_language().startsWith("zh") ? QString::fromUtf8(zh)
+                                                                              : QString::fromLatin1(en);
+}
+
 class PromptEdit final : public QPlainTextEdit {
  public:
   PromptEdit(QWidget* parent, bool compact, std::function<void()> paste_images = {})
@@ -320,6 +327,19 @@ class PromptEdit final : public QPlainTextEdit {
   }
 
  protected:
+  void inputMethodEvent(QInputMethodEvent* event) override {
+    if (!event->preeditString().isEmpty() && !placeholderText().isEmpty()) {
+      composing_hint_ = placeholderText();
+      setPlaceholderText({});
+    }
+    QPlainTextEdit::inputMethodEvent(event);
+    if (event->preeditString().isEmpty() && !composing_hint_.isEmpty())
+      setPlaceholderText(std::exchange(composing_hint_, QString{}));
+  }
+  void focusOutEvent(QFocusEvent* event) override {
+    QPlainTextEdit::focusOutEvent(event);
+    if (!composing_hint_.isEmpty()) setPlaceholderText(std::exchange(composing_hint_, QString{}));
+  }
   bool canInsertFromMimeData(const QMimeData* source) const override {
     return QPlainTextEdit::canInsertFromMimeData(source) || (paste_images_ && !source->hasText() && mime_offers_reference(source));
   }
@@ -332,6 +352,7 @@ class PromptEdit final : public QPlainTextEdit {
   }
 
  private:
+  QString composing_hint_;
   std::function<void()> paste_images_;
   bool compact_;
 };
@@ -593,6 +614,12 @@ void OpenAiImagesDialog::build_ui() {
   key_row->addWidget(check_button_);
   if (docked_) key_row->setDirection(QBoxLayout::TopToBottom);
   config_layout->addLayout(key_row);
+  key_state_ = new QLabel(config_page);
+  key_state_->setObjectName("aiKeyState");
+  key_state_->setWordWrap(true);
+  config_layout->addWidget(key_state_);
+  connect(key_edit_, &QLineEdit::textChanged, this, [this] { refresh_key_state(); });
+  refresh_key_state();
 
   auto* remember_row = new QHBoxLayout();
   remember_row->setSpacing(4);
@@ -1181,17 +1208,33 @@ void OpenAiImagesDialog::build_ui() {
                (model == QString::fromLatin1(openai::kSeedreamModel) || model == QStringLiteral("doubao-seedream-5-5"))) {
       rates = tr("Input %1 per image. Output per image by total pixels: up to 2.61 MP %2, up to 4.63 MP %3, up to 8.30 MP %4.")
                   .arg("¥0.05", "¥0.13", "¥0.23", "¥0.52");
-      rates += QLatin1Char(' ') + tr("One output up to 2.61 MP: text only %1, editing one input image %2.")
+      rates += QLatin1Char('\n') + tr("One output up to 2.61 MP: text only %1, editing one input image %2.")
                                       .arg("¥0.13", "¥0.18");
       url = QStringLiteral("https://docs.volcengine.com/docs/ark/model-pricing?lang=zh");
     } else {
       pricing->setText(tr("See your provider for this model’s rates."));
       return;
     }
-    pricing->setText(rates.toHtmlEscaped() + QStringLiteral("<br><a href=\"%1\">%2</a> · %3")
+    pricing->setText(rates.toHtmlEscaped().replace(QLatin1Char('\n'), QStringLiteral("<br>")) + QStringLiteral("<br><a href=\"%1\">%2</a> · %3")
         .arg(url.toHtmlEscaped(), tr("Official pricing").toHtmlEscaped(), QStringLiteral("2026-12-02")));
   };
+  auto* pricing_toggle = new QToolButton(config_page);
+  pricing_toggle->setObjectName("aiPricingToggle");
+  pricing_toggle->setText(panel_text("Reference prices", "参考价格"));
+  pricing_toggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  pricing_toggle->setCheckable(true);
+  pricing_toggle->setChecked(!docked_);
+  pricing_toggle->setArrowType(docked_ ? Qt::RightArrow : Qt::DownArrow);
+  config_layout->addWidget(pricing_toggle, 0, Qt::AlignLeft);
+  pricing->setContentsMargins(8, 2, 4, 4);
   config_layout->addWidget(pricing);
+  pricing->setVisible(!docked_);
+  connect(pricing_toggle, &QToolButton::toggled, pricing, [this, pricing_toggle, pricing](bool expanded) {
+    pricing_toggle->setArrowType(expanded ? Qt::DownArrow : Qt::RightArrow);
+    pricing->setVisible(expanded);
+    fit_tabs_to_current_page();
+    fit_height_to_current_tab();
+  });
   connect(model_combo_, &QComboBox::currentIndexChanged, pricing, refresh_pricing);
   connect(service_model_, &QLineEdit::textChanged, pricing, refresh_pricing);
   refresh_pricing();
@@ -1314,6 +1357,8 @@ void OpenAiImagesDialog::build_ui() {
       page->setContentsMargins(0, 2, 0, 0);
       page->setSpacing(3);
     }
+    config_layout->setSpacing(6);
+    service_form->setVerticalSpacing(4);
     for (auto* combo : findChildren<QComboBox*>()) {
       combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
       combo->setMinimumContentsLength(4);
@@ -1375,6 +1420,7 @@ void OpenAiImagesDialog::build_ui() {
   last_task_label_->setTextFormat(Qt::PlainText);
   last_task_label_->setWordWrap(true);
   last_task_label_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+  set_themed_style(*last_task_label_, QStringLiteral("QLabel { background: palette(alternate-base); color: palette(text); border: 1px solid palette(mid); border-radius: 4px; padding: 5px; }"));
   content->addWidget(last_task_label_);
 
   // The action button fills the row and is named after the operation.
@@ -1461,12 +1507,13 @@ void OpenAiImagesDialog::build_ui() {
     if (auto* hint=findChild<QLabel*>("openAiImagesConfigHint")) hint->setVisible(original);
     for (auto* field : {static_cast<QWidget*>(remember_check_), static_cast<QWidget*>(storage_info),
                         static_cast<QWidget*>(key_link), static_cast<QWidget*>(check_button_)}) field->setVisible(original);
+    refresh_key_state();
     auto* alt_note = config_page->findChild<QLabel*>("imageServiceKeyNote");
     if (!alt_note) {
       alt_note = new QLabel(tr("This service key is kept for this session."), config_page);
       alt_note->setObjectName("imageServiceKeyNote");
       alt_note->setWordWrap(true);
-      config_layout->insertWidget(2, alt_note);
+      config_layout->insertWidget(config_layout->indexOf(key_state_) + 1, alt_note);
     }
     alt_note->setVisible(!original);
     for (int tab : {AnimateTab, DescribeTab}) {
@@ -1576,6 +1623,15 @@ QString OpenAiImagesDialog::take_api_key() {
   return key;
 }
 
+void OpenAiImagesDialog::refresh_key_state() {
+  if (key_edit_->text().trimmed().isEmpty())
+    key_state_->setText(panel_text("Enter an API key", "等待填写密钥"));
+  else if (client_->provider() == openai::Provider::OpenAI)
+    key_state_->setText(panel_text("Key entered · ready to check", "已填写密钥 · 可点击「检查密钥」验证"));
+  else
+    key_state_->setText(panel_text("Key entered · verified on first request", "已填写密钥 · 首次请求时验证"));
+}
+
 void OpenAiImagesDialog::check_key() {
   if (client_->busy() || take_api_key().isEmpty()) {
     return;
@@ -1584,6 +1640,7 @@ void OpenAiImagesDialog::check_key() {
   client_->list_models(
       [this](QStringList models) {
         set_busy(false);
+        key_state_->setText(panel_text("Key verified", "密钥已验证"));
         select_available_models(models);
         const bool any = std::any_of(std::begin(kModelIds), std::end(kModelIds),
                                      [&](const char* id) { return models.contains(QString::fromLatin1(id)); });
@@ -1595,6 +1652,7 @@ void OpenAiImagesDialog::check_key() {
       },
       [this](const QString& error) {
         set_busy(false);
+        key_state_->setText(panel_text("Check failed · see details below", "验证未完成 · 请查看下方原因"));
         show_error(error, client_->last_error_help());
       });
 }
@@ -1632,6 +1690,7 @@ void OpenAiImagesDialog::update_action_button() {
   }
   // Config has nothing to send: no action button there.
   generate_button_->setVisible(mode_tabs_->currentIndex() != ConfigTab);
+  stop_button_->setVisible(mode_tabs_->currentIndex() != ConfigTab);
   switch (mode_tabs_->currentIndex()) {
     case EditTab:
       generate_button_->setText(tr("Edit"));
@@ -2248,12 +2307,14 @@ void OpenAiImagesDialog::cancel_request() {
 }
 
 void OpenAiImagesDialog::set_busy(bool busy, const QString& message, const QString& button_text) {
+  key_edit_->setEnabled(!busy);
   provider_combo_->setEnabled(!busy);
   endpoint_edit_->setEnabled(!busy);
   service_model_->setEnabled(!busy);
   generate_button_->setProperty("busy", busy);
   check_button_->setEnabled(!busy);
   stop_button_->setEnabled(busy);
+  stop_button_->setVisible(busy || mode_tabs_->currentIndex() != ConfigTab);
   if (busy) {
     task_sent_ = task_timer_.isValid();
     busy_message_ = message;
@@ -2312,6 +2373,8 @@ void OpenAiImagesDialog::remember_image_cost(const openai::GenerateResult& r) {
 
 void OpenAiImagesDialog::finish_task(TaskOutcome outcome, int completed) {
   if (!task_sent_ || !task_timer_.isValid()) return;
+  if ((outcome == TaskOutcome::Completed || outcome == TaskOutcome::Partial) && completed > 0)
+    key_state_->setText(panel_text("Key verified", "密钥已验证"));
   const auto milliseconds = task_timer_.elapsed();
   task_sent_ = false;
   task_timer_.invalidate();

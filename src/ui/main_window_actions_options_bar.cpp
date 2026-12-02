@@ -48,6 +48,7 @@
 #include "ui/layer_style_dialog.hpp"
 #include "ui/layer_list_widget.hpp"
 #include "ui/localization.hpp"
+#include "ui/icon_theme.hpp"
 #include "ui/measurement_units.hpp"
 #include "ui/pattern_library.hpp"
 #include "ui/pattern_manager_dialog.hpp"
@@ -476,6 +477,21 @@ void open_options_bar_lists_below(QToolBar& toolbar) {
 // A combo box of fixed width whose entries can be longer than the box (the Crop bar's Preset
 // list: "1080 x 1350 px (Portrait Post)", a saved preset's name): the closed box ends a long
 // entry in an ellipsis instead of cutting it mid-letter. The open list shows entries whole.
+class ExportToolButton final : public QToolButton {
+ public:
+  using QToolButton::QToolButton;
+  QSize sizeHint() const override { return layout() ? layout()->sizeHint() : QToolButton::sizeHint(); }
+ protected:
+  void paintEvent(QPaintEvent*) override {
+    QStyleOptionToolButton option;
+    initStyleOption(&option);
+    option.text.clear();
+    option.icon = {};
+    QStylePainter painter(this);
+    painter.drawComplexControl(QStyle::CC_ToolButton, option);
+  }
+};
+
 class ElidingComboBox final : public QComboBox {
  public:
   using QComboBox::QComboBox;
@@ -953,8 +969,8 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   options_flow->set_center_rows(true);
   options_content->setLayout(options_flow);
   toolbar->addWidget(options_content);
-  const auto export_button = [&](const char* label, auto callback, const char* command = nullptr, QKeySequence shortcut = {}) {
-    auto* button = new QToolButton(toolbar);
+  const auto export_button = [&](const char* label, const char* glyph, auto callback, const char* command = nullptr, QKeySequence shortcut = {}) {
+    auto* button = new ExportToolButton(toolbar);
     button->setAutoRaise(false);
     button->setStyleSheet(QStringLiteral("QToolButton {background:palette(button);color:palette(button-text);"
       "border:1px solid palette(mid);border-radius:4px;padding:3px 8px;margin:0 2px;}"
@@ -964,21 +980,38 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     addAction(action);
     register_document_action(action);
     if (command) register_hotkey(action, command, shortcut);
+    auto* row = new QHBoxLayout(button);
+    row->setContentsMargins(9, 4, 9, 4);
+    row->setSpacing(5);
+    auto* icon = new QLabel(button);
+    auto* title = new QLabel(button);
+    auto* badge = new QLabel(button);
+    badge->setObjectName("studioExportShortcut");
+    badge->setStyleSheet("border:1px solid palette(mid); border-radius:3px; padding:0 3px;");
+    for (auto* child : {icon, title, badge}) {
+      child->setAttribute(Qt::WA_TransparentForMouseEvents);
+      row->addWidget(child);
+    }
     button->setDefaultAction(action);
-    button->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    const auto refresh = [action, button] {
+    const auto refresh = [=] {
       const auto key = action->shortcut().toString(QKeySequence::NativeText);
-      button->setText(key.isEmpty() ? action->text() : key + " " + action->text());
+      title->setText(action->text());
+      badge->setText(key);
+      badge->setVisible(!key.isEmpty());
+      icon->setPixmap(themed_svg_icon(QString::fromLatin1(glyph)).pixmap(QSize(16,16), button->devicePixelRatioF()));
+      button->setAccessibleName(action->text());
+      button->setToolTip(key.isEmpty() ? action->text() : action->text() + " · " + key);
+      button->updateGeometry();
     };
     connect(action, &QAction::changed, button, refresh);
     refresh();
     toolbar->addWidget(button);
     connect(action, &QAction::triggered, this, callback);
   };
-  export_button(QT_TR_NOOP("Save PSD, export and close"), [this] { studio_quick_export(true); },
+  export_button(QT_TR_NOOP("Save PSD, export and close"), "studio-export-archive", [this] { studio_quick_export(true); },
                 "file.archive_export_close", QKeySequence(Qt::Key_F10));
-  export_button(QT_TR_NOOP("Export preview"), [this] { export_for_web(); });
-  export_button(QT_TR_NOOP("Quick export source format"), [this] { studio_quick_export(false); },
+  export_button(QT_TR_NOOP("Export preview"), "studio-export-preview", [this] { export_for_web(); });
+  export_button(QT_TR_NOOP("Quick export source format"), "studio-export-quick", [this] { studio_quick_export(false); },
                 "file.quick_export_source", QKeySequence(Qt::Key_F12));
   options_flow_container_ = options_content;
   // A resize across the slider-collapse width re-runs the visibility pass.

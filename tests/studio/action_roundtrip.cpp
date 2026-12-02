@@ -19,6 +19,9 @@
 #include "ui/new_layer_dialog.hpp"
 #include "ui/theme_manager.hpp"
 #include <QApplication>
+#include <QInputMethodEvent>
+#include <QFileSystemModel>
+#include "ui/start_panel.hpp"
 #include <QComboBox>
 #include <QCompleter>
 #include <QFontDatabase>
@@ -143,8 +146,29 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
-      const auto studioTitle = QStringLiteral("Patchy 专业无敌屌炸天Pro版 · 1.44.22 Beta");
+      const auto studioTitle = QStringLiteral("Patchy 专业无敌屌炸天Pro版 · 1.44.23 Beta");
       require(w.windowTitle() == studioTitle, "welcome window title");
+      {
+        const QString folder = dir + "/Templates";
+        require(QDir().mkpath(folder), "create template folder");
+        QImage templateImage(8,8,QImage::Format_RGB32);
+        templateImage.fill(Qt::red);
+        require(templateImage.save(folder + "/Sample.png"), "save template image");
+        QMimeData data;
+        data.setUrls({QUrl::fromLocalFile(folder)});
+        for (int i=0;i<2;++i) {
+          QDropEvent drop(QPointF(10,10),Qt::CopyAction,&data,Qt::LeftButton,Qt::NoModifier);
+          require(w.open_dropped_files(&drop), "accept folder drop on Home");
+          QApplication::processEvents();
+        }
+        auto* folders = w.findChild<QComboBox*>("studioPinnedFolders");
+        require(folders && folders->count()==1 && !w.has_active_document(), "pin once without opening documents");
+        StartPanel restored;
+        auto* list = restored.findChild<QListView*>("studioPinnedFiles");
+        auto* model = qobject_cast<QFileSystemModel*>(list->model());
+        require(model && model->rootPath()==QFileInfo(folder).canonicalFilePath(), "reopen pinned folder");
+        require(model->index(folder + "/Sample.png").isValid(), "template is browsable");
+      }
       makeDoc(w, 100, "Title check");
       makeDoc(w, 160, "First");
       auto* tabs = w.document_tabs_;
@@ -579,6 +603,15 @@ public:
     settle(50);
     auto* prompt = tabs->currentWidget()->findChild<QPlainTextEdit*>();
     require(prompt, "docked edit prompt");
+    const auto placeholder = prompt->placeholderText();
+    QInputMethodEvent pinyin("pin", {});
+    QApplication::sendEvent(prompt, &pinyin);
+    require(!placeholder.isEmpty() && prompt->placeholderText().isEmpty(), "hide placeholder during Chinese preedit");
+    QInputMethodEvent commit;
+    commit.setCommitString(QStringLiteral("拼"));
+    QApplication::sendEvent(prompt, &commit);
+    require(prompt->toPlainText()==QStringLiteral("拼") && prompt->placeholderText()==placeholder, "IME commit retains text and restores hint");
+    prompt->clear();
     const int belowPrompt = tabs->mapToGlobal(QPoint(0,tabs->height())).y()
                             - prompt->mapToGlobal(QPoint(0,prompt->height())).y();
     require(belowPrompt>=0 && belowPrompt<16, "no empty band after prompt in tall dock");
@@ -605,6 +638,12 @@ public:
     provider->setCurrentIndex(1);
     require(price->text().contains("0.52") && price->text().contains("0.05") && price->text().contains("0.18") && price->text().contains("volcengine"),
             "Ark rates follow provider");
+    auto* keyField = toolsDock->findChild<QLineEdit*>("openAiImagesKeyEdit");
+    auto* state = toolsDock->findChild<QLabel*>("aiKeyState");
+    keyField->setText("test-key");
+    require(state->text().contains("entered"), "key entry acknowledged before verification");
+    keyField->clear();
+    require(state->text().contains("Enter"), "empty key resets feedback");
     serviceModel->setText("ep-custom");
     require(!price->text().contains("0.52"),"no Seedream quote for an unverified endpoint");
     serviceModel->setText(openai::kSeedreamModel);
@@ -874,7 +913,7 @@ public:
     for (auto* cmd : {quick, archive}) {
       bool labeled = false;
       for (auto* button : w.findChildren<QToolButton*>())
-        if (button->defaultAction() == cmd->action) labeled |= button->text().startsWith(cmd->action->shortcut().toString());
+        if (button->defaultAction() == cmd->action) { auto* badge = button->findChild<QLabel*>("studioExportShortcut"); labeled |= badge && badge->text() == cmd->action->shortcut().toString(); }
       require(labeled,"shortcut printed on export button");
     }
     quick->action->trigger();

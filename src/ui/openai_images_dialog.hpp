@@ -225,6 +225,8 @@ class OpenAiImagesDialog final : public QDialog {
   QString service_keys_[3];
   QUrl openai_url_;
   QLineEdit* key_edit_{nullptr};
+  QLabel* key_state_{nullptr};
+  void refresh_key_state();
   QCheckBox* remember_check_{nullptr};
   QCheckBox* include_surroundings_{nullptr};
   QPushButton* check_button_{nullptr};

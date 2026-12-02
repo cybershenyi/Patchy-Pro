@@ -21,6 +21,10 @@
 #include <QStyleOption>
 
 #include <QDir>
+#include <QComboBox>
+#include <QFileSystemModel>
+#include <QListView>
+#include "ui/localization.hpp"
 #include <QDesktopServices>
 #include <QFileInfo>
 #include <QFont>
@@ -260,7 +264,11 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   const int row_gap = content_layout->spacing();
   content_layout->setSpacing(0);
 #endif
+#ifdef Q_OS_WASM
   content_layout->addStretch(3);
+#else
+  content_layout->addSpacing(ui_text_length(12));
+#endif
   auto* center_row = new QHBoxLayout();
   center_row->addStretch(1);
   center_row->addWidget(column);
@@ -577,6 +585,81 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   // update status line while that shows), scrolling the rest.
   // Nothing jumps between the two: the box is the only item that gives way.
   // Across, the section takes the row's width up to its cap and is centered in what is left.
+  auto* library = new QWidget(this);
+  library->setMaximumWidth(ui_text_length(kColumnMaxWidth));
+  auto* folders_layout = new QVBoxLayout(library);
+  folders_layout->setContentsMargins(0, 6, 0, 8);
+  auto* folder_bar = new QHBoxLayout;
+  auto* heading = new QLabel;
+  QFont heading_font = heading->font();
+  heading_font.setBold(true);
+  heading->setFont(heading_font);
+  folder_bar->addWidget(heading);
+  pinned_folders_ = new QComboBox;
+  pinned_folders_->setObjectName("studioPinnedFolders");
+  pinned_folders_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+  folder_bar->addWidget(pinned_folders_, 1);
+  auto* add = new QPushButton;
+  auto* remove = new QPushButton;
+  folder_bar->addWidget(add);
+  folder_bar->addWidget(remove);
+  folders_layout->addLayout(folder_bar);
+  auto* hint = new QLabel;
+  hint->setWordWrap(true);
+  folders_layout->addWidget(hint);
+  auto* files = new QListView;
+  files->setObjectName("studioPinnedFiles");
+  files->setMinimumHeight(ui_text_length(54));
+  files->setMaximumHeight(ui_text_length(132));
+  files->setEditTriggers(QAbstractItemView::NoEditTriggers);
+  auto* model = new QFileSystemModel(files);
+  model->setReadOnly(true);
+  model->setFilter(QDir::Files | QDir::NoDotAndDotDot);
+  model->setNameFilters({"*.psd","*.psb","*.png","*.jpg","*.jpeg","*.webp","*.tif","*.tiff","*.gif","*.bmp","*.svg","*.ora","*.avif","*.heic","*.jxl"});
+  model->setNameFilterDisables(false);
+  files->setModel(model);
+  folders_layout->addWidget(files);
+  auto* library_row = new QHBoxLayout;
+  library_row->addStretch();
+  library_row->addWidget(library, 1000);
+  library_row->addStretch();
+  content_layout->addLayout(library_row);
+  const auto refresh = [=,this] {
+    const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+    heading->setText(zh ? QStringLiteral("常用文件夹") : QStringLiteral("Pinned folders"));
+    add->setText(zh ? QStringLiteral("添加…") : QStringLiteral("Add…"));
+    remove->setText(zh ? QStringLiteral("取消固定") : QStringLiteral("Unpin"));
+    const auto path = pinned_folders_->currentData().toString();
+    const bool present = !path.isEmpty() && QDir(path).exists();
+    pinned_folders_->setToolTip(QDir::toNativeSeparators(path));
+    pinned_folders_->setVisible(!path.isEmpty());
+    remove->setVisible(!path.isEmpty());
+    hint->setText(path.isEmpty() ? (zh ? QStringLiteral("把模板文件夹拖到这里，下次打开 Patchy 还能找到。") : QStringLiteral("Drop a folder here to keep its templates on Home."))
+                         : (zh ? QStringLiteral("文件夹暂时不可用，请检查原位置。") : QStringLiteral("Folder unavailable. Check its original location.")));
+    hint->setVisible(!present);
+    files->setVisible(present);
+    if (present) files->setRootIndex(model->setRootPath(path));
+  };
+  connect(pinned_folders_, &QComboBox::currentIndexChanged, this, refresh);
+  connect(files, &QListView::activated, this, [this, model](const QModelIndex& index) {
+    const auto file = model->fileInfo(index);
+    if (file.isFile()) emit recent_file_requested(file.absoluteFilePath());
+  });
+  connect(add, &QPushButton::clicked, this, [=,this] {
+    const QString folder = get_existing_directory(this, heading->text(), pinned_folders_->currentData().toString());
+    if (!folder.isEmpty()) pin_folders({folder});
+  });
+  connect(remove, &QPushButton::clicked, this, [this] {
+    const int index = pinned_folders_->currentIndex();
+    if (index < 0) return;
+    pinned_folders_->removeItem(index);
+    QStringList paths;
+    for (int i=0;i<pinned_folders_->count();++i) paths.append(pinned_folders_->itemData(i).toString());
+    app_settings().setValue("studio/pinnedFolders", paths);
+  });
+  for (const auto& path : app_settings().value("studio/pinnedFolders").toStringList())
+    pinned_folders_->addItem(QFileInfo(path).fileName().isEmpty() ? path : QFileInfo(path).fileName(),path);
+  retranslation_callbacks_.push_back(refresh);
   auto* recent_row = new QHBoxLayout();
   recent_row->addStretch(1);
   recent_row->addWidget(recent_section_, 1000);
@@ -1113,6 +1196,21 @@ void StartPanel::paintEvent(QPaintEvent* event) {
   option.initFrom(this);
   style()->drawPrimitive(QStyle::PE_Widget, &option, &painter, this);
   paint_theme_backdrop(painter, event != nullptr ? event->rect() : rect(), *this, theme().canvas_backdrop);
+}
+
+void StartPanel::pin_folders(const QStringList& folders) {
+  if (!pinned_folders_) return;
+  for (const auto& folder : folders) {
+    const QFileInfo info(folder);
+    const QString path = info.canonicalFilePath();
+    if (!info.isDir() || path.isEmpty()) continue;
+    if (pinned_folders_->findData(path) < 0)
+      pinned_folders_->addItem(info.fileName().isEmpty() ? path : info.fileName(), path);
+    pinned_folders_->setCurrentIndex(pinned_folders_->findData(path));
+  }
+  QStringList paths;
+  for (int i=0;i<pinned_folders_->count();++i) paths.append(pinned_folders_->itemData(i).toString());
+  app_settings().setValue("studio/pinnedFolders", paths);
 }
 
 void StartPanel::showEvent(QShowEvent* event) {

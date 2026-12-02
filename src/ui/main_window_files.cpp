@@ -3581,7 +3581,8 @@ bool MainWindow::open_dropped_files(QDropEvent* event, std::optional<std::int64_
   // Windows Explorer waits for its OLE drop call to return, including any nested
   // RAW/PDF/import dialog loop entered here. Own the paths, never the event or
   // its source-owned mime data, and cancel delivery if this window is destroyed.
-  QTimer::singleShot(0, this, [this, paths, font_paths, directories, place_target_session_id] {
+  const bool pin_on_home = !place_target_session_id && start_panel_ && start_panel_->isVisible();
+  QTimer::singleShot(0, this, [this, paths, font_paths, directories, place_target_session_id, pin_on_home] {
     if (shutting_down_ || !isVisible()) {
       return;
     }
@@ -3589,6 +3590,7 @@ bool MainWindow::open_dropped_files(QDropEvent* event, std::optional<std::int64_
       show_preview_dialog_edit_lock_message();
       return;
     }
+    if (pin_on_home && !directories.isEmpty()) start_panel_->pin_folders(directories);
     if (!font_paths.isEmpty()) {
       show_user_font_drop_result(user_fonts::add_user_fonts(font_paths));
     }
@@ -3601,7 +3603,7 @@ bool MainWindow::open_dropped_files(QDropEvent* event, std::optional<std::int64_
     if (shutting_down_ || !isVisible()) {
       return;  // the Place failed box ran an event loop
     }
-    if (open_paths.isEmpty() && directories.isEmpty()) {
+    if (open_paths.isEmpty() && (pin_on_home || directories.isEmpty())) {
       return;
     }
     begin_open_batch();
@@ -3610,6 +3612,7 @@ bool MainWindow::open_dropped_files(QDropEvent* event, std::optional<std::int64_
       open_document_path(path);
     }
     // A dropped folder opens like File > Open Folder: its images as tabs.
+    if (pin_on_home) return;
     for (const auto& directory : directories) {
       open_folder_path(directory);
     }

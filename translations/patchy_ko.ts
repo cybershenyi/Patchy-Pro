@@ -22714,6 +22714,10 @@ Do you want to replace it?</source>
         <source>Apply a saved or imported layer style</source>
         <translation>저장하거나 가져온 레이어 스타일 적용</translation>
     </message>
+    <message>
+        <source>Compress visible layers and mask the copy to the selection</source>
+        <translation>표시 레이어를 압축하고 선택 영역으로 복사본을 마스킹합니다</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::CompanionMenu</name>
@@ -37505,6 +37509,18 @@ Locked: %1</source>
     <message>
         <source>Fixed size</source>
         <translation>고정 크기</translation>
+    </message>
+    <message>
+        <source>Percentage Quality Copy...</source>
+        <translation>화질을 지정하여 복사…</translation>
+    </message>
+    <message>
+        <source>JPEG quality:</source>
+        <translation>JPEG 품질:</translation>
+    </message>
+    <message>
+        <source>%1 quality copy</source>
+        <translation>화질 %1 복사본</translation>
     </message>
 </context>
 <context>

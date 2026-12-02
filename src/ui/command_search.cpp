@@ -433,6 +433,7 @@ constexpr CommandDescription kCommandDescriptions[] = {
     {"select.add_layer_above", QT_TRANSLATE_NOOP("patchy::ui::CommandSearch", "Add the next layer up to the selected layers")},
     {"select.object_in_selection", QT_TRANSLATE_NOOP("patchy::ui::CommandSearch", "Select the object inside the selection")},
     // Filter
+    {"filter.quality_copy", QT_TRANSLATE_NOOP("patchy::ui::CommandSearch", "Compress visible layers and mask the copy to the selection")},
     {"filter.last", QT_TRANSLATE_NOOP("patchy::ui::CommandSearch", "Repeat the last filter")},
     // The web build's one row for GEGL (a desktop-only command there; docs/wasm.md).
     {"filterGeglFiltersAction",

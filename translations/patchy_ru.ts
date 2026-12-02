@@ -22844,6 +22844,10 @@ Do you want to replace it?</source>
         <source>Apply a saved or imported layer style</source>
         <translation>Применить сохранённый или импортированный стиль слоя</translation>
     </message>
+    <message>
+        <source>Compress visible layers and mask the copy to the selection</source>
+        <translation>Сжать видимые слои и создать маску копии по выделению</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::CompanionMenu</name>
@@ -37749,6 +37753,18 @@ Locked: %1</source>
     <message>
         <source>Fixed size</source>
         <translation>Фикс. размер</translation>
+    </message>
+    <message>
+        <source>Percentage Quality Copy...</source>
+        <translation>Копия с заданным качеством…</translation>
+    </message>
+    <message>
+        <source>JPEG quality:</source>
+        <translation>Качество JPEG:</translation>
+    </message>
+    <message>
+        <source>%1 quality copy</source>
+        <translation>Копия с качеством %1</translation>
     </message>
 </context>
 <context>

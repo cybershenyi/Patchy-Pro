@@ -22761,6 +22761,10 @@ Do you want to replace it?</source>
         <source>Apply a saved or imported layer style</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Compress visible layers and mask the copy to the selection</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::CompanionMenu</name>
@@ -37543,6 +37547,18 @@ Locked: %1</source>
     <message>
         <source>Fixed size</source>
         <translation>Fixed size</translation>
+    </message>
+    <message>
+        <source>Percentage Quality Copy...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>JPEG quality:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 quality copy</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

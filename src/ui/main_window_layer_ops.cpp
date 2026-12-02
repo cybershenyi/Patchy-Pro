@@ -106,6 +106,8 @@
 #include "formats/svg_document_io.hpp"
 #include "ui/action_icons.hpp"
 #include "ui/app_settings.hpp"
+#include <QBuffer>
+#include <QInputDialog>
 #include "ui/selection_modify_dialogs.hpp"
 #include "core/selection_modify.hpp"
 #include "ui/brush_dynamics_popup.hpp"
@@ -5492,6 +5494,59 @@ void MainWindow::show_background_context_menu(QPoint global_position) {
     merge_visible_layers();
   } else if (chosen == merge_visible_action) {
     merge_visible_to_new_layer();
+  }
+}
+
+void MainWindow::create_jpeg_quality_copy() {
+  if (!has_active_document() || preview_dialog_edit_locked()) return;
+  canvas_->finish_free_transform();
+  finish_active_text_editor();
+  const auto session_id = session().session_id;
+  const auto selection = canvas_->selected_document_region().boundingRect().intersected(
+      QRect(0, 0, document().width(), document().height()));
+  if (selection.isEmpty()) {
+    show_status_error(tr("Make a selection first"));
+    return;
+  }
+  const QStringList choices{"60%", "40%", "30%", "10%"};
+  const auto key = QStringLiteral("studio/jpegCopyQuality");
+  const int index = std::max(0, static_cast<int>(choices.indexOf(app_settings().value(key, choices.first()).toString())));
+  bool accepted = false;
+  const auto choice = QInputDialog::getItem(this, tr("Percentage Quality Copy..."), tr("JPEG quality:"),
+                                             choices, index, false, &accepted);
+  if (!accepted || !has_active_document() || session().session_id != session_id) return;
+  const auto name = tr("%1 quality copy").arg(choice);
+  try {
+    // Encode the whole composite so JPEG blocks line up with a full-size export.
+    // Keep the original alpha: JPEG itself only has RGB channels.
+    const ScopedDocumentDepthRender depth_render;
+    const auto source = qimage_from_document(std::as_const(document()), true).convertToFormat(QImage::Format_ARGB32);
+    QBuffer encoded;
+    encoded.open(QIODevice::WriteOnly);
+    if (!source.convertToFormat(QImage::Format_RGB32).save(&encoded, "JPEG", choice.chopped(1).toInt()))
+      throw std::runtime_error("JPEG encode failed");
+    auto decoded = QImage::fromData(encoded.data(), "JPEG").convertToFormat(QImage::Format_ARGB32);
+    if (decoded.isNull() || decoded.size() != source.size()) throw std::runtime_error("JPEG decode failed");
+    for (int y = 0; y < decoded.height(); ++y) {
+      auto* row = reinterpret_cast<QRgb*>(decoded.scanLine(y));
+      const auto* original = reinterpret_cast<const QRgb*>(source.constScanLine(y));
+      for (int x = 0; x < decoded.width(); ++x) row[x] = (row[x] & 0x00ffffff) | (original[x] & 0xff000000);
+    }
+    auto prepared = std::as_const(document());
+    auto& copy = prepared.add_pixel_layer(name.toStdString(), pixels_from_image_at_depth(decoded, prepared.color_state().bit_depth));
+    copy.set_mask(LayerMask{to_core_rect(selection), coverage_at_document_depth(prepared, selection_mask_pixels(*canvas_, selection)), 0, false});
+    const auto id = copy.id();
+    push_undo_snapshot(name);
+    document() = std::move(prepared);
+    canvas_->set_selected_layer_ids({id});
+    canvas_->set_layer_edit_target(CanvasWidget::LayerEditTarget::Content);
+    canvas_->document_changed();
+    refresh_layer_list();
+    refresh_layer_controls();
+    refresh_document_info();
+    app_settings().setValue(key, choice);
+  } catch (const std::exception&) {
+    show_status_error(tr("Could not copy the visible layers. The original layers are unchanged."));
   }
 }
 

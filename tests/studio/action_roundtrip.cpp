@@ -1,4 +1,5 @@
 #include "core/smart_filter.hpp"
+#include "core/layer_render_utils.hpp"
 #include "core/smart_object.hpp"
 #include "ui/openai_images_dialog.hpp"
 #include <QTabWidget>
@@ -181,8 +182,14 @@ public:
       selectSampleText(w);
       QApplication::processEvents();
       require(design->findChild<QFontComboBox*>("studioInspectorFont")->isEnabled(), "Figma edits selected type");
+      const auto inkPosition = [](const Layer& layer) {
+        const auto ink = visible_alpha_local_bounds(layer);
+        require(ink.has_value(), "type has visible ink");
+        return QPoint(layer.bounds().x + ink->x, layer.bounds().y + ink->y);
+      };
+      const auto originalInk = inkPosition(*w.text_character_target_layer());
       const int initial_width = std::max(16, w.text_character_target_layer()->bounds().width);
-      for (int mode : {1, 2, 0}) {
+      for (int mode : {1, 2, 0, 1, 0}) {
         const auto buttons = design->findChildren<QPushButton*>("studioTextResizing");
         require(buttons.size() == 3 && buttons[mode]->isEnabled(), "text resizing controls");
         buttons[mode]->click();
@@ -190,6 +197,7 @@ public:
         const auto* layer = w.text_character_target_layer();
         require(layer && layer->metadata().at(kLayerMetadataTextFlow) == (mode ? "box" : "point") &&
                 layer->metadata().contains(kLayerMetadataTextAutoHeight) == (mode == 1), "text resize mode applied");
+        require(inkPosition(*layer) == originalInk, "switching text resizing modes keeps ink anchored");
         if (mode != 0)
           require(std::stoi(layer->metadata().at(kLayerMetadataTextBoxWidth)) == initial_width,
                   "auto height and fixed size retain the current point text width");
@@ -219,6 +227,18 @@ public:
         for (auto* peer : w.findChildren<QPushButton*>("studioTextResizing"))
           require(peer->isChecked() == (peer->property("mode").toInt() == mode), "text sizing synchronized");
       }
+      const auto typeId = w.text_character_target_layer()->id();
+      w.edit_text_layer(typeId);
+      auto* live = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+      require(live, "active text session for mode switching");
+      const auto modeButtons = design->findChildren<QPushButton*>("studioTextResizing");
+      for (auto mode : {1, 0}) {
+        modeButtons.at(mode)->click();
+        const auto* preview = std::as_const(w).document().find_layer(live->property("patchy.textPreviewLayerId").toULongLong());
+        require(preview && inkPosition(*preview) == originalInk, "inline resizing preview stays in place");
+      }
+      w.commit_active_text_editor();
+      require(inkPosition(*std::as_const(w).document().find_layer(typeId)) == originalInk, "inline commit stays in place");
       ps->hide();
       w.sync_layer_size_fields();
       auto* x = design->findChild<QDoubleSpinBox*>("figmaAxis0");
@@ -553,6 +573,44 @@ public:
     w.commit_crop_rect(QRect(-10, -10, 80, 80), 0);
     require(w.document().find_layer(base)->pixels().row(2)[2 * 4] == 255,
             "restored off-canvas pixel");
+    {
+      Document photo(64, 48, PixelFormat::rgba8());
+      PixelBuffer pattern(64, 48, PixelFormat::rgba8());
+      for (int y = 0; y < 48; ++y) {
+        auto row = pattern.row(y);
+        for (int x = 0; x < 64; ++x) {
+          row[x*4] = (x % 2) * 255; row[x*4+1] = ((x+y) % 3) * 120;
+          row[x*4+2] = (y % 2) * 255; row[x*4+3] = 255;
+        }
+      }
+      photo.add_pixel_layer("Photo", std::move(pattern));
+      w.add_document_session(std::move(photo), "JPEG quality");
+      QImage mask(13, 11, QImage::Format_Grayscale8);
+      mask.fill(255);
+      mask.scanLine(4)[4] = 0;
+      mask.scanLine(4)[5] = 128;
+      w.canvas_->apply_selection_mask(QRect(9, 7, 13, 11), mask, SelectionMode::Replace, "test");
+      auto* action = w.findChild<QAction*>("filterQualityCopyAction");
+      require(action && action->shortcut() == QKeySequence(Qt::SHIFT | Qt::Key_F11), "quality copy shortcut");
+      for (int quality : {60, 40, 30, 10}) {
+        QTimer::singleShot(0, [quality] {
+          auto* dialog = qobject_cast<QInputDialog*>(QApplication::activeModalWidget());
+          require(dialog, "JPEG preset dialog");
+          dialog->setTextValue(QString::number(quality) + "%");
+          dialog->accept();
+        });
+        action->trigger();
+        const auto& stack = std::as_const(w).document().layers();
+        require(stack.size() == 2 && stack.back().bounds() == Rect{0,0,64,48}, "aligned top stamp");
+        const auto& coverage = stack.back().mask().value();
+        require(coverage.default_color == 0 && coverage.bounds == Rect{9,7,13,11} &&
+                coverage.pixels.row(4)[4] == 0 && coverage.pixels.row(4)[5] == 128, "editable selection coverage");
+        require(stack.back().pixels().row(8)[0] != stack.front().pixels().row(8)[0] ||
+                stack.back().pixels().row(8)[4] != stack.front().pixels().row(8)[4], "JPEG compression applied");
+        w.undo();
+        require(std::as_const(w).document().layers().size() == 1, "single undo removes quality copy");
+      }
+    }
     makeDoc(w, 80, "Offline AI alternatives");
     const auto sessionId = w.openai_target_session_id();
     QImage red(16, 20, QImage::Format_RGBA8888), blue(red.size(), red.format()), mask(red.size(), QImage::Format_Grayscale8);

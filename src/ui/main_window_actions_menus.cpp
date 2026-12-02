@@ -2628,6 +2628,14 @@ void MainWindow::build_menu_bar_actions(ActionBuildContext& ctx) {
   update_last_filter_action();
   filter_menu->addSeparator();
 
+  auto* quality_copy = filter_menu->addAction(tr("Percentage Quality Copy..."));
+  quality_copy->setObjectName(QStringLiteral("filterQualityCopyAction"));
+  quality_copy->setProperty("patchy.channelViewBlocked", true);
+  bind_action_text(quality_copy, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Percentage Quality Copy..."));
+  register_hotkey(quality_copy, "filter.quality_copy", QKeySequence(Qt::SHIFT | Qt::Key_F11));
+  register_document_action(quality_copy);
+  connect(quality_copy, &QAction::triggered, this, &MainWindow::create_jpeg_quality_copy);
+
   filter_convert_smart_filters_action_ =
       filter_menu->addAction(tr("Convert for Smart Filters"));
   filter_convert_smart_filters_action_->setObjectName(

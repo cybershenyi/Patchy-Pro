@@ -22779,6 +22779,10 @@ Möchten Sie die Datei ersetzen?</translation>
         <source>Apply a saved or imported layer style</source>
         <translation>Einen gespeicherten oder importierten Ebenenstil anwenden</translation>
     </message>
+    <message>
+        <source>Compress visible layers and mask the copy to the selection</source>
+        <translation>Sichtbare Ebenen komprimieren und die Kopie auf die Auswahl maskieren</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::CompanionMenu</name>
@@ -37627,6 +37631,18 @@ Fixiert: %1</translation>
     <message>
         <source>Fixed size</source>
         <translation>Feste Größe</translation>
+    </message>
+    <message>
+        <source>Percentage Quality Copy...</source>
+        <translation>Kopie mit Prozentqualität…</translation>
+    </message>
+    <message>
+        <source>JPEG quality:</source>
+        <translation>JPEG-Qualität:</translation>
+    </message>
+    <message>
+        <source>%1 quality copy</source>
+        <translation>Kopie mit %1 Qualität</translation>
     </message>
 </context>
 <context>

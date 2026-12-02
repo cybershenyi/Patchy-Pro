@@ -3031,6 +3031,7 @@ private:
   // floated, or a document tab): accepts it as a copy and defers the copy.
   bool handle_cross_document_layer_drag_event(QObject* watched, QEvent* event);
   void merge_visible_to_new_layer();
+  void create_jpeg_quality_copy();
   // Merge Selected to New Layer (Copy) (GitHub issue 475, docs/layer-merging.md): what the
   // selected layers draw, as one new pixel layer above the topmost selected one; the
   // originals stay. One undo step.

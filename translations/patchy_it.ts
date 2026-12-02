@@ -22779,6 +22779,10 @@ Sostituirlo?</translation>
         <source>Apply a saved or imported layer style</source>
         <translation>Applica uno stile livello salvato o importato</translation>
     </message>
+    <message>
+        <source>Compress visible layers and mask the copy to the selection</source>
+        <translation>Comprimi i livelli visibili e applica alla copia una maschera dalla selezione</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::CompanionMenu</name>
@@ -37627,6 +37631,18 @@ Bloccato: %1</translation>
     <message>
         <source>Fixed size</source>
         <translation>Misura fissa</translation>
+    </message>
+    <message>
+        <source>Percentage Quality Copy...</source>
+        <translation>Copia con qualità percentuale…</translation>
+    </message>
+    <message>
+        <source>JPEG quality:</source>
+        <translation>Qualità JPEG:</translation>
+    </message>
+    <message>
+        <source>%1 quality copy</source>
+        <translation>Copia con qualità %1</translation>
     </message>
 </context>
 <context>

@@ -4156,6 +4156,20 @@ std::optional<QPointF> layer_source_visible_anchor(const Layer& layer) {
   return std::nullopt;
 }
 
+// A frame and a point have different local text origins. Measure the offset
+// once on conversion, then use the same translation while the user types.
+QPoint resize_mode_ink_offset(QTextEdit& editor, const Rect& bounds, const PixelBuffer& pixels) {
+  const auto target = editor.property("patchy.resizeModeInkAnchor");
+  if (target.isValid()) {
+    if (const auto ink = visible_alpha_local_bounds(pixels)) {
+      const auto delta = target.toPoint() - QPoint(bounds.x + ink->x, bounds.y + ink->y);
+      editor.setProperty("patchy.resizeModeInkOffset", delta);
+      editor.setProperty("patchy.resizeModeInkAnchor", QVariant());
+    }
+  }
+  return editor.property("patchy.resizeModeInkOffset").toPoint();
+}
+
 std::optional<QRectF> psd_point_text_source_visible_rect(const Layer& layer) {
   if (const auto visible_bounds = visible_alpha_local_bounds(layer.pixels()); visible_bounds.has_value()) {
     return QRectF(static_cast<double>(layer.bounds().x + visible_bounds->x),
@@ -9116,6 +9130,17 @@ void MainWindow::commit_text_editor(QTextEdit* editor, QPoint document_point, st
     }
   }
 
+  const auto resize_offset = resize_mode_ink_offset(*editor, committed_bounds, pixels);
+  if (!resize_offset.isNull()) {
+    committed_bounds.x += resize_offset.x();
+    committed_bounds.y += resize_offset.y();
+    document_point += resize_offset;
+    if (text_affine_transform) {
+      (*text_affine_transform)[4] += resize_offset.x();
+      (*text_affine_transform)[5] += resize_offset.y();
+    }
+    committed_warp_transform *= QTransform::fromTranslate(resize_offset.x(), resize_offset.y());
+  }
   if (layer_id.has_value() && layer_id_locks_image_pixels(*layer_id)) {
     restore_hidden_text_layer();
     refresh_text_color_button();
@@ -10212,9 +10237,31 @@ QWidget* MainWindow::make_text_resizing_row(QWidget* parent) {
     bind_widget_text(button, names[mode]);
     layout->addWidget(button);
     connect(button, &QPushButton::clicked, this, [this, mode] {
+      // Hidden sessions temporarily replace the layer with an editor. Present the
+      // completed conversion as one frame, including an active editor's preview.
+      if (!canvas_) return;
+      const bool updates = canvas_->updatesEnabled();
+      canvas_->setUpdatesEnabled(false);
+      const auto repaint = qScopeGuard([this, updates] { canvas_->setUpdatesEnabled(updates); });
       apply_text_character_edit([this, mode](QTextEdit& editor) {
         if (text_editor_has_contour(editor) || editor.property(kTextEditorOrientationProperty).toString() == kTextOrientationVertical) return false;
         const bool was_box = text_flow_is_box(editor.property("patchy.documentTextFlow").toString());
+        if (was_box != (mode != 0)) {
+          if (editor.property(kTextEditorChangedProperty).toBool() && !applying_text_options_to_layers_) {
+            editor.setProperty(kTextEditorForceBakedPreviewProperty, true);
+            update_text_editor_preview(&editor);
+          }
+          const auto preview = editor.property("patchy.textPreviewLayerId");
+          const auto id = preview.isValid() ? preview : editor.property("patchy.editingLayerId");
+          if (id.isValid()) {
+            if (const auto* source = std::as_const(document()).find_layer(id.toULongLong())) {
+              if (const auto ink = layer_source_visible_anchor(*source)) {
+                editor.setProperty("patchy.resizeModeInkAnchor", ink->toPoint());
+                editor.setProperty(kTextEditorForceBakedPreviewProperty, true);
+              }
+            }
+          }
+        }
         if (!was_box && mode != 0) {
           // Freeze the current type bounds. The inline editor also contains spare room
           // for clicking and typing, which is not part of the text frame.
@@ -10238,6 +10285,8 @@ QWidget* MainWindow::make_text_resizing_row(QWidget* parent) {
         relayout_text_editor(&editor, true);
         return true;
       });
+      if (auto* active = canvas_->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor")))
+        update_text_editor_preview(active);
     });
   }
   return row;
@@ -14273,6 +14322,9 @@ void MainWindow::update_text_editor_preview(QTextEdit* editor) {
     restore_active_layer = static_cast<LayerId>(editor->property("patchy.restoreActiveLayerId").toULongLong());
   }
 
+  const auto resize_offset = resize_mode_ink_offset(*editor, preview_bounds, pixels);
+  preview_bounds.x += resize_offset.x();
+  preview_bounds.y += resize_offset.y();
   QRect dirty = to_qrect(preview_bounds);
   if (settings.area || settings.path) {
     pixels = convert_pixel_buffer_depth(pixels, doc.color_state().bit_depth, SampleKind::Color);

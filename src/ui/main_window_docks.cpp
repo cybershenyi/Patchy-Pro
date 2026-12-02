@@ -3225,6 +3225,8 @@ void MainWindow::create_docks() {
       });
     }
   }
+  psParagraph.layout->addWidget(make_cjk_paragraph_controls(psParagraph.body));
+  designType.layout->addWidget(make_cjk_paragraph_controls(designType.body));
   properties_layout->addWidget(appearance.header);
   properties_layout->addWidget(appearance.body);
   designLayout->addStretch();

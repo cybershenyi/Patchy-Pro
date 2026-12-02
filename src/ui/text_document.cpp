@@ -1694,6 +1694,142 @@ bool text_format_has_render_features(const QTextCharFormat& format) {
          !format.property(kTextRenderLanguageFamiliesFormatProperty).toStringList().isEmpty();
 }
 
+namespace {
+const QString cjk_open = QStringLiteral("（［｛《〈【〔「『“‘");
+const QString cjk_close = QStringLiteral("，。、；：！？）］｝》〉】〕」』”’");
+const QString strict_followers = QStringLiteral("…—％‰℃°");
+
+psd::PsdTextParagraphRun cjk_options(const QTextBlock& block) {
+  psd::PsdTextParagraphRun run;
+  psd::parse_paragraph_run_settings(block.blockFormat().property(kTextBlockPhotoshopSettingsProperty)
+                                        .toString().toStdString(), run);
+  return run;
+}
+
+// Only the shaped copy receives advance adjustments. The editor, clipboard and PSD
+// character offsets keep the original Unicode string and the original tracking.
+void apply_cjk_advances(QTextDocument& document) {
+  QTextCursor edit(&document);
+  edit.beginEditBlock();
+  for (auto block = document.begin(); block.isValid(); block = block.next()) {
+    const auto run = cjk_options(block);
+    if (!run.mixed_spacing_percent && !run.punctuation_compression) continue;
+    const auto characters = block.text().toUcs4();
+    int pos = block.position();
+    for (qsizetype i = 0; i < characters.size(); ++i) {
+      const char32_t cp = characters[i];
+      const auto next = characters.value(i + 1);
+      const int length = cp > 0xffff ? 2 : 1;
+      const auto is_latin = [](char32_t c) {
+        return (QChar::script(c) == QChar::Script_Latin && QChar::isLetter(c)) || (c >= U'0' && c <= U'9');
+      };
+      const auto is_punctuation = [](char32_t c) {
+        return c < 65536 && (cjk_open.contains(QChar(static_cast<char16_t>(c))) || cjk_close.contains(QChar(static_cast<char16_t>(c))));
+      };
+      double em_fraction = 0.0;
+      if ((QChar::script(cp) == QChar::Script_Han && is_latin(next)) ||
+          (is_latin(cp) && QChar::script(next) == QChar::Script_Han))
+        em_fraction = run.mixed_spacing_percent / 100.0;
+      // Closing marks carry spare advance on their right; opening marks on their left.
+      // Remove that space at the boundary without scaling or overlapping their ink.
+      const bool compress = run.punctuation_compression == 2 ||
+                            (run.punctuation_compression == 1 && is_punctuation(cp) && is_punctuation(next));
+      const bool trailing = cp <= 0xffff && cjk_close.contains(QChar(static_cast<char16_t>(cp)));
+      const bool leading = next <= 0xffff && cjk_open.contains(QChar(static_cast<char16_t>(next)));
+      if (compress && (trailing || leading)) em_fraction = -0.25;
+      if (em_fraction != 0.0) {
+        edit.setPosition(pos);
+        edit.setPosition(pos + length,QTextCursor::KeepAnchor);
+        const auto font = edit.charFormat().font().resolve(document.defaultFont());
+        const QFontMetricsF fm(font);
+        const qreal old = font.letterSpacingType() == QFont::AbsoluteSpacing ? font.letterSpacing() :
+              (font.letterSpacing() > 0 ? fm.horizontalAdvance(QString::fromUcs4(&cp,1)) * (1.0 - 100.0 / font.letterSpacing()) : 0);
+        QTextCharFormat format;
+        format.setFontLetterSpacingType(QFont::AbsoluteSpacing);
+        qreal adjustment = em_fraction * QFontInfo(font).pixelSize();
+        if (adjustment < 0) {
+          const QString glyph = QString::fromUcs4(&cp,1);
+          const qreal right = trailing ? fm.horizontalAdvance(glyph)-fm.tightBoundingRect(glyph).right() : 0;
+          const qreal left = leading ? fm.tightBoundingRect(QString(QChar(static_cast<char16_t>(next)))).left() : 0;
+          adjustment = std::max(adjustment,-std::max<qreal>(0,right+left));
+        }
+        format.setFontLetterSpacing(old + adjustment);
+        edit.mergeCharFormat(format);
+      }
+      pos += length;
+    }
+  }
+  edit.endEditBlock();
+}
+
+// Qt supplies shaping, Unicode break opportunities, tabs and paragraph indents.
+// Reconsider only the line boundary, keeping UTF-16 offsets intact for hit testing.
+void compose_cjk_lines(QTextDocument& document) {
+  (void)document.documentLayout()->documentSize();
+  qreal vertical_offset = 0;
+  qreal hanging_bleed = 0;
+  for (auto block = document.begin(); block.isValid(); block = block.next()) {
+    const auto options = cjk_options(block);
+    auto* layout = block.layout();
+    if (!layout || layout->lineCount() == 0) continue;
+    const auto text = block.text();
+    if ((!options.kinsoku && !options.hanging_punctuation) || text.isEmpty() || block.textDirection() == Qt::RightToLeft) {
+      if (!qFuzzyIsNull(vertical_offset))
+        for (int i = 0; i < layout->lineCount(); ++i) {
+          auto line = layout->lineAt(i);
+          line.setPosition(line.position() + QPointF(0,vertical_offset));
+        }
+      continue;
+    }
+
+    const auto first = layout->lineAt(0);
+    const QPointF start = first.position();
+    const qreal first_width = first.width();
+    const qreal indent = block.blockFormat().textIndent();
+    const qreal other_width = layout->lineCount()>1 ? layout->lineAt(1).width() : first_width + indent;
+    const qreal other_x = layout->lineCount()>1 ? layout->lineAt(1).x() : start.x() - indent;
+    const qreal old_bottom = layout->lineAt(layout->lineCount()-1).rect().bottom();
+    const qreal gap = layout->lineCount()>1 ? layout->lineAt(1).y() - start.y() - first.height() : 0;
+    qreal y = start.y() + vertical_offset;
+    layout->beginLayout();
+    for (int index=0;; ++index) {
+      auto line = layout->createLine();
+      if (!line.isValid()) break;
+      const auto width = std::max<qreal>(1,index == 0 ? first_width : other_width);
+      line.setLineWidth(width);
+      const int begin = line.textStart();
+      int end = begin + line.textLength();
+      if (options.hanging_punctuation && end < text.size()) {
+        const qreal em = line.ascent()+line.descent();
+        line.setLineWidth(width + em * (options.hanging_punctuation == 1 ? 0.5 : 1.0));
+        const int extended = begin + line.textLength();
+        if (extended <= end || !cjk_close.contains(text[extended-1]) ||
+            std::abs(line.cursorToX(extended-1)-line.cursorToX(begin)) > width + 0.5)
+          line.setLineWidth(width);
+        else {
+          line.setLineWidth(std::max(width,line.naturalTextWidth()));
+          hanging_bleed = std::max(hanging_bleed, line.naturalTextWidth()-width);
+        }
+        end = begin + line.textLength();
+      }
+      if (options.kinsoku && end > begin+1 && end < text.size()) {
+        const bool illegal = cjk_open.contains(text[end-1]) || cjk_close.contains(text[end]) ||
+                             (options.kinsoku == 2 && strict_followers.contains(text[end]));
+        if (illegal) {
+          const qreal previous = std::abs(line.cursorToX(end-1)-line.cursorToX(begin));
+          line.setLineWidth(std::max<qreal>(1,std::min(width-0.5,previous)));
+        }
+      }
+      line.setPosition(QPointF(index == 0 ? start.x() : other_x,y));
+      y += line.height() + gap;
+    }
+    layout->endLayout();
+    vertical_offset = y-gap-old_bottom;
+  }
+  document.setProperty("studioCjkHangingBleed",hanging_bleed);
+}
+} // namespace
+
 // Build the QTextDocument a text layer is rasterized from.  The caret/selection layout is built
 // through this same function (build_text_editor_document_space_layout), so the painted glyphs and
 // the caret geometry always come from one identical document -- any divergence in construction
@@ -1787,6 +1923,8 @@ TextRenderDocument build_text_render_document(const TextToolSettings& settings, 
                         : settings.boxed && !settings.vertical ? static_cast<qreal>(result.text_width) : -1.0);
   if (!paragraph_runs.trimmed().isEmpty()) {
     apply_paragraph_runs_to_document(document, paragraph_runs, layout_scale);
+    if (!settings.vertical && (paragraph_runs.contains("mixedgap:") || paragraph_runs.contains("compression:")))
+      apply_cjk_advances(document);
   }
   if (settings.boxed && !settings.area.has_value() && !settings.vertical) {
     // Before the forced flag below: this relays the document out once more.
@@ -1805,6 +1943,9 @@ TextRenderDocument build_text_render_document(const TextToolSettings& settings, 
     // glyph-snug bounds the -1 form was chosen for while letting alignment position the lines.
     document.setTextWidth(document.idealWidth());
   }
+  if (settings.boxed && !settings.vertical && !settings.area && !on_path &&
+      (paragraph_runs.contains("kinsoku:") || paragraph_runs.contains("hanging:")))
+    compose_cjk_lines(document);
   return result;
 }
 

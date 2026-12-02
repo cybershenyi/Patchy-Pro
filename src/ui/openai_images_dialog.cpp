@@ -1386,7 +1386,13 @@ void OpenAiImagesDialog::build_ui() {
   if (docked_) close_button->hide();
   else buttons->addWidget(close_button);
   content->addLayout(buttons);
-  if (docked_) content->addStretch();
+  if (docked_) {
+    mode_tabs_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    references_box_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    selection_preview_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    selection_caption_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    content->addStretch(1);
+  }
 
   spinner_timer_ = new QTimer(this);
   spinner_timer_->setInterval(70);

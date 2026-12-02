@@ -202,6 +202,10 @@ struct PsdTextParagraphRun {
   // the Every-line composer keeps it through an edit and a save. A new layer has it off, as
   // Photoshop 2026 writes one. Paragraph runs v6 column 11 token `everyline`.
   bool every_line_composer{false};
+  int kinsoku{0};
+  int punctuation_compression{0};
+  int hanging_punctuation{0};
+  int mixed_spacing_percent{0};
 };
 
 // Paragraph runs v6 column 11: the paragraph's kept Photoshop settings as a comma-separated token

@@ -564,7 +564,7 @@ BoxTextRenderPlan boxed_text_render_plan(const QTextDocument& document, const QF
   const auto top_bleed = 2.0;
   const auto bottom_bleed =
       std::max<qreal>(2.0, std::ceil(std::max<qreal>(metrics.descent(), metrics.leading())) + 2.0);
-  constexpr qreal kHorizontalBleed = 2.0;
+  const qreal kHorizontalBleed = 2.0 + document.property("studioCjkHangingBleed").toDouble();
 
   // The requested rect (a re-edit's old raster) only widens the buffer and the top gate: lines
   // are kept by the FRAME, or an overflow line baked into an older raster would keep itself.

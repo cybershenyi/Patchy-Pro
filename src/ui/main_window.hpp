@@ -3627,6 +3627,8 @@ private:
   // the warp/transform/raster-status metadata. Returns false when the layer's text
   // cannot be rendered.
   bool apply_text_warp_to_layer(Layer& layer, const patchy::TextWarp& warp);
+  bool set_text_resize_mode(QTextEdit& editor, int mode);
+  QWidget* make_cjk_paragraph_controls(QWidget* parent);
   QWidget* make_text_resizing_row(QWidget* parent);
   void relayout_text_editor(QTextEdit* editor, bool allow_point_auto_expand);
   void update_text_editor_handles(QTextEdit* editor);

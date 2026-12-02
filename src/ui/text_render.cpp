@@ -671,7 +671,7 @@ TextRenderPlan build_text_render_plan(const TextToolSettings& settings, QColor c
       const qreal top_bleed = 2.0;
       const qreal bottom_bleed =
           std::max<qreal>(2.0, std::ceil(std::max<qreal>(metrics.descent(), metrics.leading())) + 2.0);
-      constexpr qreal kHorizontalBleed = 2.0;
+      const qreal kHorizontalBleed = 2.0 + document.property("studioCjkHangingBleed").toDouble();
       constexpr qreal kLineGateTolerance = 0.01;
       auto united_rect = gate_rect;
       const auto frame_bottom =
@@ -711,6 +711,7 @@ TextRenderPlan build_text_render_plan(const TextToolSettings& settings, QColor c
       line_render_items = std::move(plan.lines);
       result.hidden_lines = plan.hidden_lines;
       local_rect.setBottom(std::max(local_rect.bottom(), plan.local_rect.bottom()));
+      if (document.property("studioCjkHangingBleed").toDouble() > 0) local_rect.setRight(plan.local_rect.right());
     }
   } else if (photoshop_plan.valid) {
     // Point text under the Photoshop leading model: width still comes from the document's

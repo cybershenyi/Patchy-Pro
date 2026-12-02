@@ -1618,7 +1618,12 @@ std::string engine_paragraph_properties(const PsdTextParagraphRun& run) {
   // The line composer is the file's own: Patchy breaks lines one at a time, and writing
   // "false" here turned Adobe Every-line Composer off in Photoshop for every paragraph Patchy
   // rewrote. A new layer has it off, as Photoshop 2026 writes one.
-  properties += " /Burasagari false /KinsokuOrder 0 /EveryLineComposer ";
+  if (run.kinsoku) properties += " /PatchyKinsoku " + std::to_string(run.kinsoku);
+  if (run.punctuation_compression) properties += " /PatchyCompression " + std::to_string(run.punctuation_compression);
+  if (run.hanging_punctuation) properties += " /PatchyHanging " + std::to_string(run.hanging_punctuation);
+  if (run.mixed_spacing_percent) properties += " /PatchyMixedGap " + std::to_string(run.mixed_spacing_percent);
+  properties += run.hanging_punctuation ? " /Burasagari true" : " /Burasagari false";
+  properties += " /KinsokuOrder 0 /EveryLineComposer ";
   properties += run.every_line_composer ? "true" : "false";
   if (run.direction == "ltr" || run.direction == "rtl") {
     // Photoshop's Middle Eastern composer key; the Latin composer ignores it. Written only for

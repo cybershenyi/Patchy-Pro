@@ -5509,9 +5509,9 @@ void MainWindow::create_jpeg_quality_copy() {
     show_status_error(tr("Make a selection first"));
     return;
   }
-  const QStringList choices{"60%", "40%", "30%", "10%"};
+  const QStringList choices{"80%", "60%", "40%", "30%", "10%"};
   const auto key = QStringLiteral("studio/jpegCopyQuality");
-  const int index = std::max(0, static_cast<int>(choices.indexOf(app_settings().value(key, choices.first()).toString())));
+  const int index = std::max(0, static_cast<int>(choices.indexOf(app_settings().value(key, QStringLiteral("60%")).toString())));
   bool accepted = false;
   const auto choice = QInputDialog::getItem(this, tr("Percentage Quality Copy..."), tr("JPEG quality:"),
                                              choices, index, false, &accepted);

@@ -62,7 +62,7 @@ struct ToolPaletteCustomization {
 
 // The footer buttons' permanent ids, in footer order.
 inline constexpr const char* kLayerFooterButtonIds[] = {
-    "new_layer", "new_folder", "new_adjustment", "layer_styles", "add_mask", "duplicate", "link", "move_up",
+    "layer_styles", "add_mask", "new_layer", "new_folder", "new_adjustment", "duplicate", "link", "move_up",
     "move_down", "merge_down", "merge_visible", "rasterize", "animation", "delete"};
 // The optional buttons (GitHub issue 470): hidden until the user shows them, so the footer
 // keeps its one row. Shown ones are stored under their own key (layersPanel/shownFooterButtons),

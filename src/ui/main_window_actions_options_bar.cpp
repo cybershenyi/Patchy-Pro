@@ -955,6 +955,10 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   toolbar->addWidget(options_content);
   const auto export_button = [&](const char* label, auto callback) {
     auto* button = new QToolButton(toolbar);
+    button->setAutoRaise(false);
+    button->setStyleSheet(QStringLiteral("QToolButton {background:palette(button);color:palette(button-text);"
+      "border:1px solid palette(mid);border-radius:4px;padding:3px 8px;margin:0 2px;}"
+      "QToolButton:hover {border-color:palette(highlight);} QToolButton:pressed {background:palette(mid);}"));
     register_retranslation([button, label] {
       button->setText(tr(label));
       button->setToolTip(tr(label));

@@ -1,4 +1,7 @@
 #include "ui/studio_workspace_backup.hpp"
+#include "ui/text_document.hpp"
+#include <QTextBlock>
+#include <QTextLayout>
 #include "core/smart_filter.hpp"
 #include "core/layer_render_utils.hpp"
 #include "core/smart_object.hpp"
@@ -38,6 +41,7 @@
 #include <QSpinBox>
 #include <QTemporaryDir>
 #include <QTextEdit>
+#include <QPlainTextEdit>
 #include <QTimer>
 #include <QToolButton>
 #include <QTreeWidget>
@@ -52,6 +56,44 @@ static void require(bool ok, const char *why) {
 class StudioActionTest {
 public:
   static void run(QString dir) {
+    {
+      TextToolSettings type;
+      type.text = QStringLiteral("版本V2更新");
+      type.family = "PingFang SC";
+      type.size = 40;
+      const auto shape = [&](const QString& options) {
+        const auto runs = QStringLiteral("v6\n0\t%1\tleft\t0\t0\t0\t0\t0\t1.2\tauto\t1\t%2")
+                            .arg(type.text.size()).arg(options);
+        return build_text_render_document(type,Qt::black,200,runs,{},1);
+      };
+      auto normal = shape("-");
+      auto spaced = shape("mixedgap:25");
+      require(spaced.document->toPlainText()==type.text, "mixed spacing preserves original text");
+      const auto delta = spaced.document->idealWidth()-normal.document->idealWidth();
+      require(delta>17 && delta<23, "quarter-em spacing at both Han/Latin boundaries");
+      type.text = QStringLiteral("一二三四，五六七八。九十");
+      type.boxed = true;
+      type.box_height = 400;
+      type.box_width = 155;
+      auto composed = shape("kinsoku:2,hanging:2,compression:1");
+      bool hangingChangedBreak = false;
+      for (int width=100; width<=180 && !hangingChangedBreak; width+=3) {
+        type.box_width=width;
+        auto baseline = shape("-");
+        auto hanging = shape("hanging:2");
+        hangingChangedBreak = hanging.document->begin().layout()->lineAt(0).textLength() >
+                              baseline.document->begin().layout()->lineAt(0).textLength();
+      }
+      type.boxed=false;
+      type.text=QStringLiteral("测试。”再排（中文）");
+      auto loose=shape("-");
+      auto tight=shape("compression:2");
+      require(tight.document->idealWidth()<loose.document->idealWidth(),"punctuation spacing reduces advance");
+      type.boxed=true;
+      require(hangingChangedBreak,"hanging punctuation takes punctuation past the normal line end");
+      require(composed.document->begin().layout()->lineCount()>1, "East Asian paragraph wraps");
+      require(paragraph_runs_from_document(*composed.document).contains("kinsoku:2"), "East Asian settings retained");
+    }
     const QByteArray binary("abc\0x", 5);
     const QVariantMap step{{"kind","fill"},{"color",QColor(12,34,56,78)},{"data",binary}};
     const QVariantMap backup{{"studio/dockLayout5",binary},{"customActions/colors",QVariantMap{}},
@@ -239,6 +281,31 @@ public:
       selectSampleText(w);
       QApplication::processEvents();
       require(design->findChild<QFontComboBox*>("studioInspectorFont")->isEnabled(), "Figma edits selected type");
+      const auto modes = design->findChildren<QPushButton*>("studioTextResizing");
+      modes[0]->click();
+      const auto widthBefore = w.text_character_target_layer()->bounds().width;
+      auto* justify = design->findChildren<QToolButton*>("studioParagraphAlign").at(3);
+      require(justify->isEnabled(), "auto width permits justify");
+      justify->click();
+      require(modes[2]->isChecked() && justify->isChecked(), "justify freezes point text in one edit");
+      auto* gap = design->findChild<QSpinBox*>("studioMixedGap");
+      gap->setValue(25);
+      require(ps->findChild<QSpinBox*>("studioMixedGap")->value()==25 &&
+              w.paragraph_dock_->findChild<QSpinBox*>("studioMixedGap")->value()==25, "gap synced across panels");
+      const auto reopened = psd::DocumentIo::read(psd::DocumentIo::write_layered_rgb8(std::as_const(w).document()));
+      bool retainedGap = false;
+      for (const auto& root : reopened.layers()) {
+        for (const auto& child : root.children()) {
+          const auto runs = child.metadata().find(kLayerMetadataTextParagraphRuns);
+          if (runs != child.metadata().end() && runs->second.find("mixedgap:25") != std::string::npos)
+            retainedGap = true;
+        }
+      }
+      require(retainedGap, "mixed spacing survives PSD write and read");
+      w.undo();
+      w.undo();
+      require(modes[0]->isChecked() && w.text_character_target_layer()->bounds().width==widthBefore,
+              "undo reverses justify and frame conversion together");
       const auto inkPosition = [](const Layer& layer) {
         const auto ink = visible_alpha_local_bounds(layer);
         require(ink.has_value(), "type has visible ink");
@@ -502,6 +569,16 @@ public:
     auto* thumb = toolsDock->findChild<QLabel*>("aiSelectionPreview");
     settle(360);
     require(thumb && !thumb->isHidden() && !thumb->pixmap().isNull(), "bitmap selection thumbnail");
+    tabs->setCurrentIndex(OpenAiImagesDialog::EditTab);
+    scroll->setFixedHeight(1000);
+    settle(50);
+    auto* prompt = tabs->currentWidget()->findChild<QPlainTextEdit*>();
+    require(prompt, "docked edit prompt");
+    const int belowPrompt = tabs->mapToGlobal(QPoint(0,tabs->height())).y()
+                            - prompt->mapToGlobal(QPoint(0,prompt->height())).y();
+    require(belowPrompt>=0 && belowPrompt<16, "no empty band after prompt in tall dock");
+    scroll->setMinimumHeight(0);
+    scroll->setMaximumHeight(QWIDGETSIZE_MAX);
     scroll->setFixedWidth(254);
     for (int i = 0; i < tabs->count(); ++i) {
       tabs->setCurrentIndex(i);
@@ -654,7 +731,7 @@ public:
       w.canvas_->apply_selection_mask(QRect(9, 7, 13, 11), mask, SelectionMode::Replace, "test");
       auto* action = w.findChild<QAction*>("filterQualityCopyAction");
       require(action && action->shortcut() == QKeySequence(Qt::SHIFT | Qt::Key_F11), "quality copy shortcut");
-      for (int quality : {60, 40, 30, 10}) {
+      for (int quality : {80, 60, 40, 30, 10}) {
         QTimer::singleShot(0, [quality] {
           auto* dialog = qobject_cast<QInputDialog*>(QApplication::activeModalWidget());
           require(dialog, "JPEG preset dialog");

@@ -30,6 +30,7 @@
 #include "ui/document_recovery_coordinator.hpp"
 #include "ui/text_font_service.hpp"
 #include "ui/text_document.hpp"
+#include "psd/psd_text_runs.hpp"
 #include "ui/text_paragraph_metrics.hpp"
 #include "ui/text_render.hpp"
 
@@ -10297,6 +10298,49 @@ void MainWindow::apply_text_character_edit(const std::function<bool(QTextEdit&)>
   }
 }
 
+bool MainWindow::set_text_resize_mode(QTextEdit& editor, int mode) {
+  if (text_editor_has_contour(editor) || editor.property(kTextEditorOrientationProperty).toString() == kTextOrientationVertical) return false;
+  const bool was_box = text_flow_is_box(editor.property("patchy.documentTextFlow").toString());
+  if (was_box != (mode != 0)) {
+    if (editor.property(kTextEditorChangedProperty).toBool() && !applying_text_options_to_layers_) {
+      editor.setProperty(kTextEditorForceBakedPreviewProperty, true);
+      update_text_editor_preview(&editor);
+    }
+    const auto preview = editor.property("patchy.textPreviewLayerId");
+    const auto id = preview.isValid() ? preview : editor.property("patchy.editingLayerId");
+    if (id.isValid()) {
+      if (const auto* source = std::as_const(document()).find_layer(id.toULongLong())) {
+        if (const auto ink = layer_source_visible_anchor(*source)) {
+          editor.setProperty("patchy.resizeModeInkAnchor", ink->toPoint());
+          editor.setProperty(kTextEditorForceBakedPreviewProperty, true);
+        }
+      }
+    }
+  }
+  if (!was_box && mode != 0) {
+    // Freeze the current type bounds. The inline editor also contains spare room
+    // for clicking and typing, which is not part of the text frame.
+    auto layout = build_text_editor_document_space_layout(editor);
+    layout->setTextWidth(-1);
+    QSize extent = layout->size().toSize();
+    extent.setWidth(static_cast<int>(std::ceil(layout->idealWidth())));
+    const auto transform = text_editor_transform_override(editor);
+    const auto id = editor.property("patchy.editingLayerId");
+    if (id.isValid() && !editor.property(kTextEditorChangedProperty).toBool() &&
+        (!transform || qtransform_from_affine(*transform).type() <= QTransform::TxTranslate)) {
+      if (const auto* layer = document().find_layer(static_cast<LayerId>(id.toULongLong()))) {
+        extent = QSize(layer->bounds().width, layer->bounds().height);
+      }
+    }
+    editor.setProperty("patchy.documentTextWidth", std::max(kMinimumTextBoxDocumentSize, extent.width()));
+    editor.setProperty("patchy.documentTextHeight", std::max(kMinimumTextBoxDocumentSize, extent.height()));
+  }
+  editor.setProperty("patchy.documentTextFlow", text_flow_metadata_value(mode != 0));
+  editor.setProperty("patchy.autoTextHeight", mode == 1);
+  relayout_text_editor(&editor, true);
+  return true;
+}
+
 QWidget* MainWindow::make_text_resizing_row(QWidget* parent) {
   auto* row = new QWidget(parent);
   auto* layout = new QHBoxLayout(row);
@@ -10319,46 +10363,7 @@ QWidget* MainWindow::make_text_resizing_row(QWidget* parent) {
       canvas_->setUpdatesEnabled(false);
       const auto repaint = qScopeGuard([this, updates] { canvas_->setUpdatesEnabled(updates); });
       apply_text_character_edit([this, mode](QTextEdit& editor) {
-        if (text_editor_has_contour(editor) || editor.property(kTextEditorOrientationProperty).toString() == kTextOrientationVertical) return false;
-        const bool was_box = text_flow_is_box(editor.property("patchy.documentTextFlow").toString());
-        if (was_box != (mode != 0)) {
-          if (editor.property(kTextEditorChangedProperty).toBool() && !applying_text_options_to_layers_) {
-            editor.setProperty(kTextEditorForceBakedPreviewProperty, true);
-            update_text_editor_preview(&editor);
-          }
-          const auto preview = editor.property("patchy.textPreviewLayerId");
-          const auto id = preview.isValid() ? preview : editor.property("patchy.editingLayerId");
-          if (id.isValid()) {
-            if (const auto* source = std::as_const(document()).find_layer(id.toULongLong())) {
-              if (const auto ink = layer_source_visible_anchor(*source)) {
-                editor.setProperty("patchy.resizeModeInkAnchor", ink->toPoint());
-                editor.setProperty(kTextEditorForceBakedPreviewProperty, true);
-              }
-            }
-          }
-        }
-        if (!was_box && mode != 0) {
-          // Freeze the current type bounds. The inline editor also contains spare room
-          // for clicking and typing, which is not part of the text frame.
-          auto layout = build_text_editor_document_space_layout(editor);
-          layout->setTextWidth(-1);
-          QSize extent = layout->size().toSize();
-          extent.setWidth(static_cast<int>(std::ceil(layout->idealWidth())));
-          const auto transform = text_editor_transform_override(editor);
-          const auto id = editor.property("patchy.editingLayerId");
-          if (id.isValid() && !editor.property(kTextEditorChangedProperty).toBool() &&
-              (!transform || qtransform_from_affine(*transform).type() <= QTransform::TxTranslate)) {
-            if (const auto* layer = document().find_layer(static_cast<LayerId>(id.toULongLong()))) {
-              extent = QSize(layer->bounds().width, layer->bounds().height);
-            }
-          }
-          editor.setProperty("patchy.documentTextWidth", std::max(kMinimumTextBoxDocumentSize, extent.width()));
-          editor.setProperty("patchy.documentTextHeight", std::max(kMinimumTextBoxDocumentSize, extent.height()));
-        }
-        editor.setProperty("patchy.documentTextFlow", text_flow_metadata_value(mode != 0));
-        editor.setProperty("patchy.autoTextHeight", mode == 1);
-        relayout_text_editor(&editor, true);
-        return true;
+        return set_text_resize_mode(editor, mode);
       });
       if (auto* active = canvas_->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor")))
         update_text_editor_preview(active);
@@ -10621,6 +10626,78 @@ void MainWindow::apply_text_character_glyph_scales_to_active_editor() {
   });
 }
 
+QWidget* MainWindow::make_cjk_paragraph_controls(QWidget* parent) {
+  auto* panel = new QWidget(parent);
+  auto* form = new QFormLayout(panel);
+  form->setContentsMargins(0, 0, 0, 0);
+  form->setVerticalSpacing(2);
+  using Run = psd::PsdTextParagraphRun;
+  const auto apply = [this](int Run::*field, int value) {
+    apply_text_character_edit([this,field,value](QTextEdit& editor) {
+      auto selection = editor.textCursor();
+      if (applying_text_options_to_layers_) selection.select(QTextCursor::Document);
+      for (auto block = editor.document()->findBlock(selection.selectionStart());
+           block.isValid() && block.position() <= selection.selectionEnd(); block = block.next()) {
+        Run run;
+        psd::parse_paragraph_run_settings(block.blockFormat().property(kTextBlockPhotoshopSettingsProperty)
+                                             .toString().toStdString(), run);
+        run.*field = value;
+        QTextBlockFormat update;
+        update.setProperty(kTextBlockPhotoshopSettingsProperty,
+                           QString::fromStdString(psd::serialize_paragraph_run_settings(run)));
+        QTextCursor(block).mergeBlockFormat(update);
+      }
+      return true;
+    });
+  };
+  const auto combo = [&](const char* id, int Run::*field) {
+    auto* input = new QComboBox;
+    input->setObjectName(id);
+    input->addItems({QString(),QString(),QString()});
+    form->addRow(new QLabel,input);
+    connect(input,&QComboBox::activated,this,[apply,field](int i) { apply(field,i); });
+    return input;
+  };
+  auto* rules = combo("studioKinsoku",&Run::kinsoku);
+  auto* compression = combo("studioCompression",&Run::punctuation_compression);
+  auto* hanging = combo("studioHanging",&Run::hanging_punctuation);
+  auto* gap = new QSpinBox;
+  gap->setRange(0,100);
+  gap->setSuffix("%");
+  gap->setSingleStep(5);
+  gap->setKeyboardTracking(false);
+  gap->setObjectName("studioMixedGap");
+  form->addRow(new QLabel,gap);
+  auto* hint = new QLabel;
+  hint->setWordWrap(true);
+  hint->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+  form->addRow(hint);
+  auto translate = [=,guard=QPointer<QWidget>(panel)] {
+    if (!guard) return;
+    const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+    const auto label = [&](QWidget* field, const QString& title) {
+      static_cast<QLabel*>(form->labelForField(field))->setText(title);
+    };
+    label(rules,zh ? "避头尾法则" : "Line break rules");
+    label(compression,zh ? "标点挤压" : "Punctuation spacing");
+    label(hanging,zh ? "中文标点溢出" : "Hanging punctuation");
+    label(gap,zh ? "中西文间距" : "Han–Latin spacing");
+    const auto choices = [](QComboBox* box, const QStringList& names) {
+      for (int i=0; i<names.size(); ++i) box->setItemText(i,names[i]);
+    };
+    choices(rules,zh ? QStringList{"默认","基本禁则","严格禁则"} : QStringList{"Default","Basic","Strict"});
+    choices(compression,zh ? QStringList{"无","相邻标点","紧凑"} : QStringList{"None","Adjacent marks","Compact"});
+    choices(hanging,zh ? QStringList{"无","常规","强制"} : QStringList{"None","Regular","Force"});
+    hint->setText(zh ? "如「版本V2更新」，25% 会在汉字与英文、数字之间留出四分之一字宽。"
+                     : "In 版本V2更新, 25% adds a quarter em between Chinese and Latin letters or digits.");
+  };
+  if (parent == text_paragraph_dialog_) translate(); // Recreated on language changes.
+  else register_retranslation(translate);
+  connect(gap,&QSpinBox::valueChanged,this,[apply](int value){ apply(&Run::mixed_spacing_percent,value); });
+  panel->setObjectName("studioCjkParagraph");
+  return panel;
+}
+
 void MainWindow::open_text_paragraph_dialog() {
   if (text_paragraph_dialog_ != nullptr) {
     paragraph_dock_->show();
@@ -10745,6 +10822,7 @@ void MainWindow::open_text_paragraph_dialog() {
     connect(spin, &QDoubleSpinBox::valueChanged, this, [this](double) { apply_text_paragraph_metrics_to_active_editor(); });
   }
 
+  layout->addRow(make_cjk_paragraph_controls(dialog));
   // Sub-control gotcha: the spin-button style must land AFTER all children exist.
   append_themed_style(*dialog, dialog_spinbox_button_style());
   sync_text_paragraph_dialog_from_editor();
@@ -10768,6 +10846,8 @@ void MainWindow::sync_text_paragraph_dialog_from_editor() {
   const bool enabled = !preview_dialog_edit_locked() && (session_open || inputs.has_value());
   text_paragraph_hint_label_->hide();
   text_paragraph_align_combo_->setEnabled(enabled);
+  const auto cjkPanels = findChildren<QWidget*>("studioCjkParagraph");
+  for (auto* panel : cjkPanels) panel->setEnabled(enabled);
   const auto inspectorAlignment = findChildren<QToolButton*>("studioParagraphAlign");
   const auto inspectorMetrics = findChildren<QDoubleSpinBox*>("studioParagraphMetric");
   for (auto* field : inspectorMetrics) field->setEnabled(enabled);
@@ -10796,7 +10876,8 @@ void MainWindow::sync_text_paragraph_dialog_from_editor() {
     // The caret's paragraph, the one a bare-caret edit changes.
     format = editor->textCursor().blockFormat();
     alignment_name = text_editor_shown_alignment_name(*editor);
-    justify_available = text_editor_alignment_flow(*editor) == TextAlignmentFlow::Box;
+    justify_available = text_editor_alignment_flow(*editor) == TextAlignmentFlow::Box ||
+        (text_editor_alignment_flow(*editor) == TextAlignmentFlow::Point && !text_editor_is_vertical(*editor));
     zoom = std::max(0.0001, canvas_->zoom());
     display_scale = text_editor_size_display_scale(*editor);
   } else {
@@ -10804,7 +10885,8 @@ void MainWindow::sync_text_paragraph_dialog_from_editor() {
                                                   inputs->paragraph_runs, inputs->rich_text_runs, 1.0);
     format = built.document->begin().blockFormat();
     alignment_name = layer_shown_alignment_name(*layer);
-    justify_available = layer_text_alignment_flow(*layer) == TextAlignmentFlow::Box;
+    justify_available = layer_text_alignment_flow(*layer) == TextAlignmentFlow::Box ||
+        (layer_text_alignment_flow(*layer) == TextAlignmentFlow::Point && !layer_text_is_vertical(*layer));
     if (const auto affine = canonical_text_affine_transform_for_layer(*layer); affine.has_value()) {
       const auto scale = std::hypot((*affine)[2], (*affine)[3]);
       if (std::isfinite(scale) && scale > 0.01) {
@@ -10815,6 +10897,16 @@ void MainWindow::sync_text_paragraph_dialog_from_editor() {
   const auto to_display_pt = [this, zoom, display_scale](double editor_px) {
     return editor_px / zoom * display_scale * 72.0 / text_size_ppi(document());
   };
+  psd::PsdTextParagraphRun cjk;
+  psd::parse_paragraph_run_settings(format.property(kTextBlockPhotoshopSettingsProperty).toString().toStdString(),cjk);
+  for (auto* panel : cjkPanels) {
+    panel->findChild<QComboBox*>("studioKinsoku")->setCurrentIndex(cjk.kinsoku);
+    panel->findChild<QComboBox*>("studioCompression")->setCurrentIndex(cjk.punctuation_compression);
+    panel->findChild<QComboBox*>("studioHanging")->setCurrentIndex(cjk.hanging_punctuation);
+    auto* gap = panel->findChild<QSpinBox*>("studioMixedGap");
+    QSignalBlocker guard(gap);
+    gap->setValue(cjk.mixed_spacing_percent);
+  }
   const QSignalBlocker block_align(text_paragraph_align_combo_);
   for (auto* button : inspectorAlignment) {
     const auto mode = button->property("alignment").toString();
@@ -14614,6 +14706,8 @@ void MainWindow::apply_text_alignment_to_active_editor(const QString& alignment)
 }
 
 void MainWindow::apply_shown_text_alignment_to_editor(QTextEdit& editor, const QString& alignment) {
+  if (alignment.startsWith("justify") && text_editor_alignment_flow(editor) == TextAlignmentFlow::Point &&
+      !text_editor_is_vertical(editor)) set_text_resize_mode(editor, 2);
   if (text_editor_is_vertical(editor)) {
     apply_text_alignment_to_editor(editor, alignment);
     return;
@@ -15225,10 +15319,12 @@ bool MainWindow::current_text_justify_available() const {
   const auto* editor =
       canvas_ != nullptr ? canvas_->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor")) : nullptr;
   if (editor != nullptr) {
-    return text_editor_alignment_flow(*editor) == TextAlignmentFlow::Box;
+    return text_editor_alignment_flow(*editor) == TextAlignmentFlow::Box ||
+        (text_editor_alignment_flow(*editor) == TextAlignmentFlow::Point && !text_editor_is_vertical(*editor));
   }
   if (const auto* layer = text_character_target_layer(); layer != nullptr) {
-    return layer_text_alignment_flow(*layer) == TextAlignmentFlow::Box;
+    return layer_text_alignment_flow(*layer) == TextAlignmentFlow::Box ||
+        (layer_text_alignment_flow(*layer) == TextAlignmentFlow::Point && !layer_text_is_vertical(*layer));
   }
   return true;
 }

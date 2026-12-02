@@ -1904,6 +1904,14 @@ std::optional<std::vector<PsdTextParagraphRun>> extract_engine_paragraph_runs(st
     run.first_line_indent = engine_number_after_key(dictionaries[index], "/FirstLineIndent").value_or(0.0);
     run.start_indent = engine_number_after_key(dictionaries[index], "/StartIndent").value_or(0.0);
     run.end_indent = engine_number_after_key(dictionaries[index], "/EndIndent").value_or(0.0);
+    const auto studio_value = [&](std::string_view key, int maximum, int fallback = 0) {
+      const auto value = engine_number_after_key(dictionaries[index], key).value_or(fallback);
+      return std::isfinite(value) ? static_cast<int>(std::clamp(value, 0.0, static_cast<double>(maximum))) : fallback;
+    };
+    run.kinsoku = studio_value("/PatchyKinsoku", 2);
+    run.punctuation_compression = studio_value("/PatchyCompression", 2);
+    run.hanging_punctuation = studio_value("/PatchyHanging", 2, engine_bool_after_key(dictionaries[index], "/Burasagari", false));
+    run.mixed_spacing_percent = studio_value("/PatchyMixedGap", 100);
     run.space_before = engine_number_after_key(dictionaries[index], "/SpaceBefore").value_or(0.0);
     run.space_after = engine_number_after_key(dictionaries[index], "/SpaceAfter").value_or(0.0);
     run.auto_leading_fraction = default_auto_leading_fraction;
@@ -2466,6 +2474,10 @@ std::string serialize_paragraph_run_settings(const PsdTextParagraphRun& run) {
   }
   if (run.kashida_width != 2) add("kashida:" + std::to_string(run.kashida_width));
   if (run.every_line_composer) add("everyline");
+  if (run.kinsoku) add("kinsoku:" + std::to_string(run.kinsoku));
+  if (run.punctuation_compression) add("compression:" + std::to_string(run.punctuation_compression));
+  if (run.hanging_punctuation) add("hanging:" + std::to_string(run.hanging_punctuation));
+  if (run.mixed_spacing_percent) add("mixedgap:" + std::to_string(run.mixed_spacing_percent));
   return tokens.empty() ? std::string("-") : tokens;
 }
 
@@ -2479,6 +2491,10 @@ void copy_paragraph_run_settings(const PsdTextParagraphRun& from, PsdTextParagra
   to.hyphenate_capitalized = from.hyphenate_capitalized;
   to.kashida_width = from.kashida_width;
   to.every_line_composer = from.every_line_composer;
+  to.kinsoku = from.kinsoku;
+  to.punctuation_compression = from.punctuation_compression;
+  to.hanging_punctuation = from.hanging_punctuation;
+  to.mixed_spacing_percent = from.mixed_spacing_percent;
 }
 
 void parse_paragraph_run_settings(std::string_view field, PsdTextParagraphRun& run) {
@@ -2522,6 +2538,15 @@ void parse_paragraph_run_settings(std::string_view field, PsdTextParagraphRun& r
     } else if (token.starts_with("kashida:")) {
       if (const auto value = number(token.substr(8)); value && *value <= 4.0) {
         run.kashida_width = static_cast<int>(std::lround(*value));
+      }
+    } else if (const auto split = token.find(':'); split != std::string_view::npos) {
+      const auto key = token.substr(0, split);
+      if (auto value = number(token.substr(split + 1)); value && std::floor(*value) == *value) {
+        const int n = static_cast<int>(*value);
+        if (key == "kinsoku" && n <= 2) run.kinsoku = n;
+        if (key == "compression" && n <= 2) run.punctuation_compression = n;
+        if (key == "hanging" && n <= 2) run.hanging_punctuation = n;
+        if (key == "mixedgap" && n <= 100) run.mixed_spacing_percent = n;
       }
     } else if (token == "everyline") {
       run.every_line_composer = true;

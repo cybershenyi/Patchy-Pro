@@ -183,6 +183,7 @@ void install_title_language_button(QWidget* owner) {
       auto* button = [[[PatchyLocaleButton alloc] initWithFrame:NSMakeRect(0,0,88,24)] autorelease];
       button.target = button;
       button.action = @selector(toggleLocale:);
+      button.bordered = YES;
       button.bezelStyle = NSBezelStyleRounded;
       [button refreshLanguage];
       accessory.view = button;

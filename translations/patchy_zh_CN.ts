@@ -37532,7 +37532,7 @@ Locked: %1</source>
     </message>
     <message>
         <source>Percentage Quality Copy...</source>
-        <translation>百分之多少的副本…</translation>
+        <translation>创建 JPEG 压缩副本…</translation>
     </message>
     <message>
         <source>JPEG quality:</source>
@@ -37540,7 +37540,7 @@ Locked: %1</source>
     </message>
     <message>
         <source>%1 quality copy</source>
-        <translation>%1 画质副本</translation>
+        <translation>JPEG 压缩副本（%1）</translation>
     </message>
 </context>
 <context>

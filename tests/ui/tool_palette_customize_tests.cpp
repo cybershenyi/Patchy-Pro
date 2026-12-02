@@ -2906,16 +2906,16 @@ QStringList default_footer_order() {
 void ui_layer_footer_order_resolves_unknown_and_missing_ids() {
   CustomizationSettingsGuard settings_guard;
   using patchy::ui::resolved_layer_footer_order;
-  const auto moved_delete = footer_ids({"delete", "new_layer", "new_folder", "new_adjustment", "layer_styles",
-                                        "add_mask", "duplicate", "link", "move_up", "move_down", "merge_down",
+  const auto moved_delete = footer_ids({"layer_styles", "add_mask", "delete", "new_layer", "new_folder", "new_adjustment",
+                                        "duplicate", "link", "move_up", "move_down", "merge_down",
                                         "merge_visible", "rasterize", "animation"});
   CHECK(resolved_layer_footer_order({}) == default_footer_order());
   CHECK(resolved_layer_footer_order(footer_ids({"delete", "future_button", "new_layer", "delete"})) == moved_delete);
   CHECK(resolved_layer_footer_order(footer_ids({"delete", "new_folder"})) ==
-        footer_ids({"new_layer", "delete", "new_folder", "new_adjustment", "layer_styles", "add_mask", "duplicate",
+        footer_ids({"layer_styles", "add_mask", "new_layer", "delete", "new_folder", "new_adjustment", "duplicate",
                     "link", "move_up", "move_down", "merge_down", "merge_visible", "rasterize", "animation"}));
   CHECK(resolved_layer_footer_order(footer_ids({"animation", "duplicate"})) ==
-        footer_ids({"new_layer", "new_folder", "new_adjustment", "layer_styles", "add_mask", "animation", "delete",
+        footer_ids({"layer_styles", "add_mask", "new_layer", "new_folder", "new_adjustment", "animation", "delete",
                     "duplicate", "link", "move_up", "move_down", "merge_down", "merge_visible", "rasterize"}));
 
   ToolPaletteCustomization value;
@@ -3035,8 +3035,8 @@ void ui_tool_palette_dialog_reorders_layer_buttons() {
     // Show Move Layer Up too, so the picture shows an optional button in its place.
     list->item(row_ids(*list).indexOf(QStringLiteral("move_up")))->setCheckState(Qt::Checked);
     QApplication::processEvents();
-    CHECK(row_ids(*list) == footer_ids({"delete", "new_layer", "new_folder", "new_adjustment", "layer_styles",
-                                        "duplicate", "add_mask", "link", "move_up", "move_down", "merge_down",
+    CHECK(row_ids(*list) == footer_ids({"delete", "layer_styles", "add_mask", "new_layer", "new_folder",
+                                        "duplicate", "new_adjustment", "link", "move_up", "move_down", "merge_down",
                                         "merge_visible", "rasterize", "animation"}));
     (void)capture_widget_artifact("ui_tool_palette_customize_layer_button_order", dialog);
     press_dialog_button(dialog, QDialogButtonBox::Ok);
@@ -3044,8 +3044,8 @@ void ui_tool_palette_dialog_reorders_layer_buttons() {
   window.show_tool_palette_customization(patchy::ui::ToolPaletteCustomizeTab::LayerButtons);
   CHECK(ran);
   settle();
-  const auto expected = footer_ids({"delete", "new_layer", "new_folder", "new_adjustment", "layer_styles", "duplicate",
-                                    "add_mask", "link", "move_up", "move_down", "merge_down",
+  const auto expected = footer_ids({"delete", "layer_styles", "add_mask", "new_layer", "new_folder", "duplicate",
+                                    "new_adjustment", "link", "move_up", "move_down", "merge_down",
                                     "merge_visible", "rasterize", "animation"});
   CHECK(window.tool_palette_customization().layer_button_order == expected);
   CHECK(!window.tool_palette_customization().hidden_layer_buttons.contains(QStringLiteral("move_up")));
@@ -3060,7 +3060,7 @@ void ui_tool_palette_dialog_reorders_layer_buttons() {
       move_up != nullptr) {
     const auto visual_index = [](QWidget* button) { return button->y() * 10000 + button->x(); };
     CHECK(visual_index(delete_button) < visual_index(new_button));
-    CHECK(visual_index(duplicate) < visual_index(add_mask));
+    CHECK(visual_index(add_mask) < visual_index(duplicate));
     CHECK(visual_index(add_mask) < visual_index(move_up));
     if (auto* layers_panel = duplicate->parentWidget(); layers_panel != nullptr) {
       (void)capture_widget_artifact("ui_layer_footer_reordered_from_dialog", *layers_panel);
@@ -3114,7 +3114,7 @@ QStringList preset_shown_buttons(patchy::ui::LayerFooterPreset preset) {
                          "layer_styles", "delete"});
   }
   return footer_ids(
-      {"new_layer", "new_folder", "new_adjustment", "layer_styles", "add_mask", "duplicate", "animation", "delete"});
+      {"layer_styles", "add_mask", "new_layer", "new_folder", "new_adjustment", "duplicate", "animation", "delete"});
 }
 
 // GitHub issue 471: a preset shows its buttons in its order and hides the rest after them;

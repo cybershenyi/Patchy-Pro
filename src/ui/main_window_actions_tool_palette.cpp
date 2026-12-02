@@ -1877,14 +1877,14 @@ void MainWindow::build_tool_palette(ActionBuildContext& ctx) {
   auto* gradient_menu = new ToolFlyoutMenu(tr("Fill Tools"), tool_palette);
   gradient_menu->setObjectName(QStringLiteral("gradientToolMenu"));
   bind_widget_text(gradient_menu, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Fill Tools"));
-  auto* gradient_action =
-      create_flyout_tool_action(gradient_menu, tr("Gradient"), CanvasTool::Gradient, QKeySequence(Qt::Key_G));
   auto* fill_action =
-      create_flyout_tool_action(gradient_menu, tr("Fill"), CanvasTool::Fill, QKeySequence());
+      create_flyout_tool_action(gradient_menu, tr("Fill"), CanvasTool::Fill, QKeySequence(Qt::Key_G));
+  auto* gradient_action =
+      create_flyout_tool_action(gradient_menu, tr("Gradient"), CanvasTool::Gradient, QKeySequence());
   auto* gradient_tool_button = new QToolButton(tool_palette);
   gradient_tool_button->setObjectName(QStringLiteral("gradientToolButton"));
-  configure_tool_flyout(tool_palette, gradient_menu, gradient_tool_button, gradient_action,
-                        {gradient_action, fill_action},
+  configure_tool_flyout(tool_palette, gradient_menu, gradient_tool_button, fill_action,
+                        {fill_action, gradient_action},
                         QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Cycle Fill Tools"),
                         "toolCycleFillAction", "tools.cycle.gradient", QKeySequence(Qt::SHIFT | Qt::Key_G));
 

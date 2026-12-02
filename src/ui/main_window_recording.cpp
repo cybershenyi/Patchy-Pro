@@ -1,4 +1,6 @@
 #include "ui/studio_dock_columns.hpp"
+#include "ui/studio_workspace_backup.hpp"
+#include <QSaveFile>
 #include "psd/psd_document_io.hpp"
 #include "ui/app_settings.hpp"
 #include "ui/canvas_widget.hpp"
@@ -207,6 +209,14 @@ void MainWindow::create_action_panel() {
   auto* play = button(QStringLiteral("▶"));
   auto* options = button(QStringLiteral("⋯"));
   options->setObjectName("actionOptionsButton");
+  auto* backup = button(QStringLiteral("⚙"));
+  backup->setObjectName("studioWorkspaceSettings");
+  auto* backupMenu = new QMenu(backup);
+  auto* exportWorkspace = backupMenu->addAction(QString());
+  auto* importWorkspace = backupMenu->addAction(QString());
+  connect(backup, &QPushButton::clicked, this, [backup,backupMenu] {
+    backupMenu->popup(backup->mapToGlobal(QPoint(0, backup->height())));
+  });
   auto* remove = button({});
   remove->setIcon(style()->standardIcon(QStyle::SP_TrashIcon));
   auto translateButtons = [=] {
@@ -218,6 +228,9 @@ void MainWindow::create_action_panel() {
     label(stop, caption("Stop", "停止"));
     label(play, caption("Play", "播放"));
     label(options, caption("Options", "选项"));
+    label(backup, caption("Workspace settings", "工作区设置"));
+    exportWorkspace->setText(caption("Export workspace backup…", "导出工作区备份…"));
+    importWorkspace->setText(caption("Restore workspace backup…", "恢复工作区备份…"));
     label(remove, caption("Delete", "删除"));
   };
   translateButtons();
@@ -248,6 +261,7 @@ void MainWindow::create_action_panel() {
     play->setEnabled(!active);
     remove->setEnabled(!active);
     options->setEnabled(!active);
+    backup->setEnabled(!active);
   };
   connect(record, &QPushButton::clicked, this, [=, this] {
     if (!has_active_document()) {
@@ -564,6 +578,75 @@ void MainWindow::create_action_panel() {
   auto* toolOptions = findChild<QToolBar*>("Options");
   if (toolOptions) toolOptions->show();
   auto* columns = new StudioDockColumns(this, character_dock_, paragraph_dock_);
+  const QString backupFilter = QStringLiteral("Patchy Studio (*.patchyworkspace)");
+  connect(exportWorkspace, &QAction::triggered, this, [this,backupFilter,exportWorkspace] {
+    const auto path = get_save_file_name(this, exportWorkspace->text(), "Patchy Studio.patchyworkspace", backupFilter);
+    if (path.isEmpty()) return;
+    write_panel_layout();
+    auto settings = app_settings();
+    QVariantMap values;
+    for (const auto& key : settings.allKeys())
+      if (workspace_backup_key(key)) values.insert(key, settings.value(key));
+    values.insert("studio/dockLayout5", saveState());
+    values.insert("customActions/library", recorded_actions_);
+    values.insert("customActions/colors", settings.value("customActions/colors").toMap());
+    const auto bytes = encode_workspace_backup(values);
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit())
+      show_status_error(file.errorString());
+    else statusBar()->showMessage(caption("Workspace backup saved", "工作区备份已保存"), 4000);
+  });
+  connect(importWorkspace, &QAction::triggered, this, [this,columns,bindShortcut,backupFilter,importWorkspace] {
+    if (playing_action_ || !recording_name_.isEmpty()) return;
+    const auto path = get_open_file_name(this, importWorkspace->text(), {}, backupFilter);
+    if (path.isEmpty()) return;
+    QFile file(path);
+    QVariantMap values;
+    if (!file.open(QIODevice::ReadOnly)) { show_status_error(file.errorString()); return; }
+    if (!decode_workspace_backup(file.readAll(), values)) {
+      show_status_error(caption("Invalid workspace backup", "无法读取这份工作区备份"));
+      return;
+    }
+    if (QMessageBox::question(this, importWorkspace->text(),
+        caption("Replace this computer’s panel layout, shortcuts and actions?",
+                "用备份替换本机的面板布局、快捷键和全部动作？")) != QMessageBox::Yes) return;
+    const auto layout = values.value("studio/dockLayout5").toByteArray();
+    const auto previous = saveState();
+    if (!restoreState(layout)) {
+      restoreState(previous);
+      show_status_error(caption("Invalid panel layout", "备份中的面板布局无效"));
+      return;
+    }
+    columns->expandCollapsed();
+    auto settings = app_settings();
+    for (const auto& key : settings.allKeys())
+      if (workspace_backup_key(key)) settings.remove(key);
+    for (auto it = values.cbegin(); it != values.cend(); ++it) settings.setValue(it.key(), it.value());
+    for (const auto& name : recorded_actions_.keys()) {
+      const auto id = "recorded." + name;
+      if (const auto* command = hotkey_registry_.find_command(id)) {
+        auto old = command->action;
+        hotkey_registry_.unregister_command(id);
+        if (old) { removeAction(old); old->setShortcuts({}); old->deleteLater(); }
+      }
+    }
+    recorded_actions_ = values.value("customActions/library").toMap();
+    action_tree_->clear();
+    for (auto it = recorded_actions_.cbegin(); it != recorded_actions_.cend(); ++it) {
+      auto* item = new QTreeWidgetItem(action_tree_, {it.key()});
+      for (const auto& step : it.value().toList()) new QTreeWidgetItem(item, {step_title(step.toMap())});
+      bindShortcut(item);
+    }
+    HotkeyOverrideMap keys;
+    for (auto it = values.cbegin(); it != values.cend(); ++it)
+      if (it.key().startsWith("hotkeys/")) keys.insert(it.key().mid(8), hotkey_shortcuts_from_storage(it.value().toString()));
+    hotkey_registry_.apply_overrides(keys);
+    read_panel_layout();
+    restoreState(layout);
+    columns->restoreCollapsed();
+    settings.sync();
+    statusBar()->showMessage(caption("Workspace restored", "工作区、快捷键和动作已恢复"), 4000);
+  });
   size_default_studio_workspace();
   setProperty("studioDefaultDockLayout", saveState());
   const auto state = app_settings().value("studio/dockLayout5").toByteArray();

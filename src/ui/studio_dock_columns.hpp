@@ -100,6 +100,10 @@ public:
     window_->installEventFilter(this);
     refresh_.start(0);
   }
+  void expandCollapsed() {
+    for (auto* dock : panels_)
+      if (collapsed(dock)) toggle(dock);
+  }
   void restoreCollapsed() {
     for (auto *d : panels_) {
       auto saved = app_settings().value(key(d)).toStringList();

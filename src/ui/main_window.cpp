@@ -10419,8 +10419,13 @@ void MainWindow::sync_text_character_dialog_from_editor() {
   for (auto* autoField : autoFields) autoField->setEnabled(enabled);
   for (auto* fill : findChildren<QPushButton*>("studioTextFill")) {
     fill->setEnabled(enabled);
-    fill->setText(current_text_color().name().toUpper());
+
     fill->setIcon(text_color_button_->icon());
+  }
+  for (auto* hex : findChildren<QLineEdit*>("studioTextHex")) {
+    const QString value = current_text_color().name().toUpper();
+    if (hex->text() != value) hex->setText(value);
+    hex->setEnabled(enabled);
   }
   if (auto* color = text_character_dialog_->findChild<QPushButton*>("studioCharacterColor"))
     color->setStyleSheet(QStringLiteral("background:%1; border:1px solid palette(mid);").arg(current_text_color().name()));
@@ -10764,6 +10769,8 @@ void MainWindow::sync_text_paragraph_dialog_from_editor() {
   text_paragraph_hint_label_->hide();
   text_paragraph_align_combo_->setEnabled(enabled);
   const auto inspectorAlignment = findChildren<QToolButton*>("studioParagraphAlign");
+  const auto inspectorMetrics = findChildren<QDoubleSpinBox*>("studioParagraphMetric");
+  for (auto* field : inspectorMetrics) field->setEnabled(enabled);
   for (auto* button : inspectorAlignment) button->setEnabled(enabled);
   for (QWidget* control : {static_cast<QWidget*>(text_direction_combo_),
                            static_cast<QWidget*>(text_paragraph_vertical_check_)}) {
@@ -10809,8 +10816,11 @@ void MainWindow::sync_text_paragraph_dialog_from_editor() {
     return editor_px / zoom * display_scale * 72.0 / text_size_ppi(document());
   };
   const QSignalBlocker block_align(text_paragraph_align_combo_);
-  for (auto* button : inspectorAlignment)
-    button->setChecked(button->property("alignment").toString() == alignment_name);
+  for (auto* button : inspectorAlignment) {
+    const auto mode = button->property("alignment").toString();
+    button->setEnabled(justify_available || !mode.startsWith("justify"));
+    button->setChecked(mode == alignment_name);
+  }
   const auto align_index = text_paragraph_align_combo_->findData(alignment_name);
   text_paragraph_align_combo_->setCurrentIndex(std::max(0, align_index));
   if (auto* model = qobject_cast<QStandardItemModel*>(text_paragraph_align_combo_->model()); model != nullptr) {
@@ -10831,6 +10841,13 @@ void MainWindow::sync_text_paragraph_dialog_from_editor() {
   set_metric(text_paragraph_end_indent_spin_, format.rightMargin());
   set_metric(text_paragraph_space_before_spin_, format.topMargin());
   set_metric(text_paragraph_space_after_spin_, format.bottomMargin());
+  UnitSpinBox* sources[]{text_paragraph_first_line_indent_spin_,text_paragraph_start_indent_spin_,
+                         text_paragraph_end_indent_spin_,text_paragraph_space_before_spin_,
+                         text_paragraph_space_after_spin_};
+  for (auto* field : inspectorMetrics) {
+    const QSignalBlocker guard(field);
+    field->setValue(sources[field->property("metricIndex").toInt()]->value());
+  }
 }
 
 void MainWindow::apply_text_paragraph_alignment_from_dialog() {

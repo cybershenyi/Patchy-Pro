@@ -5426,6 +5426,7 @@ QAction* MainWindow::add_layer_context_export_menu(QMenu* menu, bool group_targe
   // Export (#462): the selected layers as files, plus Duplicate Layer to Document..., which
   // also sends the layer somewhere else. The row menu and the Background's menu (#657) share it.
   menu->addSeparator();
+  if (auto* copy = findChild<QAction*>("editCopySvgAction")) menu->addAction(copy);
   auto* export_menu = menu->addMenu(tr("Export"));
   export_menu->setObjectName(QStringLiteral("layerContextExportMenu"));
   add_layer_export_actions(export_menu);

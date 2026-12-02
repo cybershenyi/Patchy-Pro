@@ -3043,21 +3043,6 @@ void MainWindow::create_docks() {
   }
   designPanel->installEventFilter(this);
   const auto appearance = section(properties_layout, "Appearance","外观",{properties_edit_appearance_button_,active_layer_mask_label_,active_layer_adjustment_label_,active_layer_shape_label_});
-  auto addOpacity = [&](const InspectorSection& appearance) {
-  auto *opacity = new QSpinBox(appearance.body);
-  opacity->setRange(0,100); opacity->setSuffix("%"); opacity->setValue(opacity_spin_->value());
-  opacity->setObjectName("studioInspectorOpacity");
-  opacity->setKeyboardTracking(false);
-  auto *appearanceForm = new QFormLayout;
-  appearance.layout->insertLayout(0,appearanceForm);
-  auto *opacityLabel = new QLabel;
-  appearanceForm->addRow(opacityLabel,opacity);
-  bind_widget_text(opacityLabel,QT_TR_NOOP("Opacity:"));
-  connect(opacity,&QSpinBox::valueChanged,opacity_spin_,&QSpinBox::setValue);
-  connect(opacity_spin_,&QSpinBox::valueChanged,opacity,[opacity](int v){QSignalBlocker block(opacity); opacity->setValue(v);});
-  };
-  addOpacity(appearance);
-  addOpacity(section(designLayout, "Appearance", "外观"));
   auto addTypography = [&](const InspectorSection& typography, const InspectorSection& fillSection) {
   auto *family = new QFontComboBox(typography.body);
   family->setObjectName("studioInspectorFont");
@@ -3137,7 +3122,14 @@ void MainWindow::create_docks() {
   bind_widget_text(fillLabel,QT_TR_NOOP("Text color"));
   auto* fillForm = new QFormLayout;
   fillSection.layout->addLayout(fillForm);
-  fillForm->addRow(fillLabel,fill);
+  auto* colorRow = new QHBoxLayout;
+  fill->setFixedWidth(36);
+  auto* hex = new QLineEdit;
+  hex->setReadOnly(true);
+  hex->setObjectName("studioTextHex");
+  colorRow->addWidget(fill);
+  colorRow->addWidget(hex, 1);
+  fillForm->addRow(fillLabel, colorRow);
   connect(fill,&QPushButton::clicked,this,&MainWindow::choose_text_color);
   };
   const auto psType = section(properties_layout, "Character", "字符");
@@ -3176,8 +3168,62 @@ void MainWindow::create_docks() {
       row->addWidget(button);
       connect(button, &QToolButton::clicked, source, &QPushButton::click);
     }
+    const QStringList justifyModes{"justify", "justifyCenter", "justifyRight", "justifyAll"};
+    const char* justifyLabels[]{"Justify (last line left)", "Justify (last line centered)",
+                                "Justify (last line right)", "Justify all"};
+    for (int i = 0; i < justifyModes.size(); ++i) {
+      auto* button = new QToolButton;
+      QPixmap glyph(32, 32);
+      glyph.fill(Qt::transparent);
+      QPainter painter(&glyph);
+      painter.setPen(QPen(stack == designType.layout ? QColor(58,58,58) : palette().color(QPalette::WindowText), 2));
+      for (int y : {5,12,19}) painter.drawLine(3,y,29,y);
+      const int start = i == 1 ? 9 : i == 2 ? 15 : 3;
+      painter.drawLine(start,26,i == 3 ? 29 : start+14,26);
+      painter.end();
+      glyph.setDevicePixelRatio(2);
+      button->setIcon(QIcon(glyph));
+      register_retranslation([button,label=justifyLabels[i]] {
+        button->setToolTip(tr(label));
+        button->setAccessibleName(tr(label));
+      });
+      button->setProperty("alignment", justifyModes[i]);
+      button->setObjectName("studioParagraphAlign");
+      button->setCheckable(true);
+      button->setFocusPolicy(Qt::NoFocus);
+      button->setFixedSize(24,21);
+      row->addWidget(button);
+      connect(button, &QToolButton::clicked, this, [this, mode=justifyModes[i]] {
+        apply_text_alignment_to_active_editor(mode);
+      });
+    }
     row->addStretch();
     stack->addLayout(row);
+    auto* metrics = new QFormLayout;
+    stack->addLayout(metrics);
+    const char* labels[]{"First line indent:", "Left indent:", "Right indent:", "Space before:", "Space after:"};
+    for (int i = 0; i < 5; ++i) {
+      auto* field = new UnitSpinBox(SpinUnit::Points);
+      field->setRange(-10000,10000);
+      field->setKeyboardTracking(false);
+      field->setProperty("studioTypeUnit", true);
+      field->setObjectName("studioParagraphMetric");
+      field->setProperty("metricIndex", i);
+      field->set_context_provider([this] {
+        return UnitConversionContext{has_active_document() ? text_size_ppi(document()) : 300.0, 0};
+      });
+      field->set_display_unit(app_settings().value("studio/typePoints",false).toBool()
+                                  ? SpinUnit::Points : SpinUnit::Pixels);
+      auto* label = new QLabel;
+      bind_widget_text(label,labels[i]);
+      metrics->addRow(label,field);
+      connect(field, &QDoubleSpinBox::valueChanged, this, [this,i](double value) {
+        UnitSpinBox* sources[]{text_paragraph_first_line_indent_spin_,text_paragraph_start_indent_spin_,
+                              text_paragraph_end_indent_spin_,text_paragraph_space_before_spin_,
+                              text_paragraph_space_after_spin_};
+        if (sources[i]) sources[i]->setValue(value);
+      });
+    }
   }
   properties_layout->addWidget(appearance.header);
   properties_layout->addWidget(appearance.body);

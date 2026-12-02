@@ -1,3 +1,4 @@
+#include "ui/studio_workspace_backup.hpp"
 #include "core/smart_filter.hpp"
 #include "core/layer_render_utils.hpp"
 #include "core/smart_object.hpp"
@@ -18,6 +19,9 @@
 #include <QFontDatabase>
 #include <QDockWidget>
 #include <QFileInfo>
+#include <QFileDialog>
+#include <QMessageBox>
+#include <QClipboard>
 #include <QFontComboBox>
 #include <QEventLoop>
 #include <QDropEvent>
@@ -48,6 +52,18 @@ static void require(bool ok, const char *why) {
 class StudioActionTest {
 public:
   static void run(QString dir) {
+    const QByteArray binary("abc\0x", 5);
+    const QVariantMap step{{"kind","fill"},{"color",QColor(12,34,56,78)},{"data",binary}};
+    const QVariantMap backup{{"studio/dockLayout5",binary},{"customActions/colors",QVariantMap{}},
+                             {"customActions/library", QVariantMap{{"example", QVariantList{step}}}},
+                             {"hotkeys/recorded.example","Shift+F1"}};
+    QVariantMap restored;
+    require(decode_workspace_backup(encode_workspace_backup(backup), restored), "read workspace backup");
+    const auto copied = restored.value("customActions/library").toMap().value("example").toList().first().toMap();
+    require(copied.value("color").value<QColor>() == step.value("color").value<QColor>()
+            && copied.value("data").toByteArray() == binary, "action color and binary template round-trip");
+    require(!workspace_backup_key("plugins/openai/apiKey") && !decode_workspace_backup("broken", restored),
+            "workspace keys and format restricted");
     require(stored_gui_scale_percent() == 135, "default UI scale");
     auto& theme = ThemeManager::instance();
     app_settings().setValue("preferences/colorScheme", "system");
@@ -167,6 +183,45 @@ public:
       });
       dock->findChild<QPushButton*>("actionOptionsButton")->click();
       require(w.recorded_actions_.value("Workflow").toList() == steps, "rename preserves steps");
+      const auto workspacePath = dir + "/studio.patchyworkspace";
+      auto pickWorkspace = [workspacePath] {
+        QTimer::singleShot(0, [workspacePath] {
+          auto* dialog = qobject_cast<QFileDialog*>(QApplication::activeModalWidget());
+          require(dialog, "workspace file dialog");
+          dialog->selectFile(workspacePath);
+          static_cast<QDialog*>(dialog)->accept();
+        });
+      };
+      auto* settingsMenu = dock->findChild<QPushButton*>("studioWorkspaceSettings")->findChild<QMenu*>();
+      pickWorkspace();
+      settingsMenu->actions().first()->trigger();
+      require(QFileInfo(workspacePath).size() > 0, "export workspace through action settings");
+      const auto area = w.dockWidgetArea(dock);
+      w.addDockWidget(Qt::LeftDockWidgetArea, dock);
+      w.recorded_actions_["temporary"] = QVariantList{};
+      auto keysBefore = w.hotkey_registry_.overrides();
+      w.hotkey_registry_.apply_overrides({});
+      pickWorkspace();
+      QTimer confirm;
+      QObject::connect(&confirm, &QTimer::timeout, [&confirm] {
+        if (auto* prompt = qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
+          confirm.stop();
+          prompt->button(QMessageBox::Yes)->click();
+        }
+      });
+      confirm.start(10);
+      settingsMenu->actions().last()->trigger();
+      require(!w.recorded_actions_.contains("temporary") && w.recorded_actions_.contains("Workflow"),
+              "restore replaces library");
+      require(w.dockWidgetArea(dock) == area, "restore dock placement");
+      require(w.hotkey_registry_.overrides()==keysBefore, "restore all shortcuts");
+      QMenu layerMenu;
+      w.add_layer_context_export_menu(&layerMenu,false);
+      auto* copySvg = w.findChild<QAction*>("editCopySvgAction");
+      require(copySvg && layerMenu.actions().contains(copySvg), "copy SVG in layer context menu");
+      copySvg->trigger();
+      require(QApplication::clipboard()->mimeData()->hasFormat("image/svg+xml") &&
+              QApplication::clipboard()->text().contains("<svg"), "SVG clipboard for Figma");
       auto* columns = w.findChild<QToolButton*>("studioPaletteColumns");
       require(w.tool_palette_customization_.two_columns, "two column toolbar default");
       columns->click();
@@ -251,13 +306,18 @@ public:
       w.sync_layer_size_fields();
       require(std::abs(x->value() - newX) < 1.0, "Figma position synced");
       ps->show();
-      auto* opacity = design->findChild<QSpinBox*>("studioInspectorOpacity");
-      opacity->setValue(75);
-      require(ps->findChild<QSpinBox*>("studioInspectorOpacity")->value()==75, "both edit same opacity");
+      for (auto* inspector : {ps,design}) {
+        require(!inspector->findChild<QSpinBox*>("studioInspectorOpacity"), "inspector opacity removed");
+        require(inspector->findChildren<QToolButton*>("studioParagraphAlign").size()==7, "seven paragraph alignments");
+        require(inspector->findChildren<QDoubleSpinBox*>("studioParagraphMetric").size()==5, "five paragraph metrics");
+        require(inspector->findChild<QLineEdit*>("studioTextHex")->isReadOnly(), "copyable hex");
+      }
       if (const auto out = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR"); !out.isEmpty())
         design->grab().save(out + "/figma.png");
       design->close();
     }
+    // The next scenario checks the default layout in a fresh window.
+    app_settings().remove("studio/dockLayout5");
     MainWindow w;
     w.show();
     makeDoc(w, 100, "Second");

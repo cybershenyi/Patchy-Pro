@@ -1,3 +1,14 @@
+#include <QInputDialog>
+#include <QElapsedTimer>
+#include <ctime>
+#ifdef Q_OS_MACOS
+#include <mach/mach.h>
+#elif defined(Q_OS_WIN)
+#include <windows.h>
+#include <psapi.h>
+#elif defined(Q_OS_LINUX)
+#include <unistd.h>
+#endif
 #include <QDockWidget>
 #include <QSplitter>
 #include <QCompleter>
@@ -5526,6 +5537,22 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     tab_bar->setAcceptDrops(true);
     // Clicking the already-current tab emits no currentChanged, but it must
     // still activate that document when a float window holds the active one.
+    connect(tab_bar, &QTabBar::tabBarDoubleClicked, this, [this](int index) {
+      auto* tab = session_for_canvas(dynamic_cast<CanvasWidget*>(document_tabs_->widget(index)));
+      if (!tab) return;
+      if (!tab->path.isEmpty()) {
+        rename_document_file(tab->session_id);
+        return;
+      }
+      const auto id = tab->session_id;
+      bool ok = false;
+      const auto name =
+          QInputDialog::getText(this, tr("Rename"), tr("Name"), QLineEdit::Normal, tab->title, &ok).trimmed();
+      if (auto* current = session_with_id(id); current && ok && !name.isEmpty()) {
+        current->title = name;
+        refresh_document_tab_titles();
+      }
+    });
     connect(tab_bar, &QTabBar::tabBarClicked, this, [this](int index) {
       if (document_tabs_ == nullptr || index < 0 || index != document_tabs_->currentIndex()) {
         return;
@@ -5791,6 +5818,48 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     canvas_->document_changed();
   });
   statusBar()->addPermanentWidget(hdr_exposure_spin_);
+  auto* resources = new QLabel(this);
+  resources->setObjectName("studioProcessUsage");
+  resources->setToolTip(QStringLiteral("Patchy · CPU / RAM"));
+  statusBar()->addPermanentWidget(resources);
+  auto* sampler = new QTimer(resources);
+  QElapsedTimer elapsed;
+  elapsed.start();
+  const auto process_seconds = []() -> double {
+#ifdef Q_OS_WIN
+    FILETIME created{}, exited{}, kernel{}, user{};
+    if (!GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user)) return 0;
+    const auto ticks = [](FILETIME t) { return (quint64(t.dwHighDateTime) << 32) | t.dwLowDateTime; };
+    return double(ticks(kernel) + ticks(user)) / 10000000.0;
+#else
+    return double(std::clock()) / CLOCKS_PER_SEC;
+#endif
+  };
+  connect(sampler, &QTimer::timeout, resources,
+          [resources, elapsed, process_seconds, previous = process_seconds()]() mutable {
+            const auto current = process_seconds();
+            const auto ms = elapsed.restart();
+            const double cpu = ms > 0 ? 100000.0 * (current - previous) / ms : 0;
+            previous = current;
+            quint64 bytes = 0;
+#ifdef Q_OS_MACOS
+            mach_task_basic_info_data_t info{};
+            mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
+            if (task_info(mach_task_self(), MACH_TASK_BASIC_INFO, reinterpret_cast<task_info_t>(&info),
+                          &count) == KERN_SUCCESS)
+              bytes = info.resident_size;
+#elif defined(Q_OS_WIN)
+    PROCESS_MEMORY_COUNTERS info{};
+    if (GetProcessMemoryInfo(GetCurrentProcess(), &info, sizeof(info))) bytes = info.WorkingSetSize;
+#elif defined(Q_OS_LINUX)
+    QFile stat("/proc/self/statm");
+    if (stat.open(QIODevice::ReadOnly)) bytes = stat.readLine().simplified().split(' ').value(1).toULongLong() * sysconf(_SC_PAGESIZE);
+#endif
+            if (bytes)
+              resources->setText(QStringLiteral("CPU %1%   %2 MB").arg(cpu, 0, 'f', 1).arg(bytes / 1048576));
+          });
+  sampler->start(2000);
+
   hdr_exposure_spin_->hide();
   register_retranslation([this] { refresh_hdr_exposure_control(); });
   palette_compliance_timer_ = new QTimer(this);
@@ -7244,7 +7313,7 @@ void MainWindow::configure_canvas(CanvasWidget* canvas) {
     }
     if (current_tool_ == CanvasTool::Eyedropper) {
       if (canvas == canvas_ && canvas->layer_edit_target() == CanvasWidget::LayerEditTarget::Content &&
-          !text_character_target_layer_ids().empty()) *sampled_text_color = color;
+          document().active_layer_id().has_value()) *sampled_text_color = color;
     } else {
       apply_picked_color_to_selected_shapes(color);
     }
@@ -7266,6 +7335,14 @@ void MainWindow::configure_canvas(CanvasWidget* canvas) {
     const QColor color = std::exchange(*sampled_text_color, QColor{});
     finish_color_panel_drag();
     if (canvas != canvas_ || !color.isValid() || current_tool_ != CanvasTool::Eyedropper) return;
+    const auto id = document().active_layer_id();
+    const auto* layer = id ? std::as_const(document()).find_layer(*id) : nullptr;
+    if (layer && layer->vector_shape() && !layer_is_fill_layer(*layer)) {
+      studio_pick_shape_color(
+          *id, studio_pick_stroke_ || QApplication::keyboardModifiers().testFlag(Qt::ShiftModifier), color);
+      return;
+    }
+    if (text_character_target_layer_ids().empty()) return;
     apply_text_character_edit([this, color](QTextEdit& target) {
       target.setProperty("patchy.documentTextColor", color);
       apply_text_color_to_editor(target, color);

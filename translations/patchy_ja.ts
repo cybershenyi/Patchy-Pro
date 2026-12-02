@@ -968,6 +968,161 @@
     </message>
 </context>
 <context>
+    <name>PatchyStudio</name>
+    <message>
+        <source>Reset adjustments</source>
+        <translation>調整をリセット</translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation>塗りつぶし</translation>
+    </message>
+    <message>
+        <source>Add fill</source>
+        <translation>塗りを追加</translation>
+    </message>
+    <message>
+        <source>Remove fill</source>
+        <translation>塗りを削除</translation>
+    </message>
+    <message>
+        <source>Visible</source>
+        <translation>表示画像</translation>
+    </message>
+    <message>
+        <source>Stroke</source>
+        <translation>線</translation>
+    </message>
+    <message>
+        <source>Inside</source>
+        <translation>内側</translation>
+    </message>
+    <message>
+        <source>Center</source>
+        <translation>中央</translation>
+    </message>
+    <message>
+        <source>Outside</source>
+        <translation>外側</translation>
+    </message>
+    <message>
+        <source>Weight</source>
+        <translation>太さ</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>位置</translation>
+    </message>
+    <message>
+        <source>Stroke settings…</source>
+        <translation>線の設定…</translation>
+    </message>
+    <message>
+        <source>Miter</source>
+        <translation>マイター</translation>
+    </message>
+    <message>
+        <source>Round</source>
+        <translation>丸形</translation>
+    </message>
+    <message>
+        <source>Bevel</source>
+        <translation>ベベル</translation>
+    </message>
+    <message>
+        <source>Solid</source>
+        <translation>ソリッド</translation>
+    </message>
+    <message>
+        <source>Dashed</source>
+        <translation>破線</translation>
+    </message>
+    <message>
+        <source>Join</source>
+        <translation>角の形状</translation>
+    </message>
+    <message>
+        <source>Miter limit</source>
+        <translation>マイター制限</translation>
+    </message>
+    <message>
+        <source>Style</source>
+        <translation>スタイル</translation>
+    </message>
+    <message>
+        <source>Dash / gap</source>
+        <translation>線分 / 間隔</translation>
+    </message>
+    <message>
+        <source>Corner radius</source>
+        <translation>角の半径</translation>
+    </message>
+    <message>
+        <source>Individual corners</source>
+        <translation>角ごとに設定</translation>
+    </message>
+    <message>
+        <source>All corners</source>
+        <translation>すべての角</translation>
+    </message>
+    <message>
+        <source>Top left</source>
+        <translation>左上</translation>
+    </message>
+    <message>
+        <source>Top right</source>
+        <translation>右上</translation>
+    </message>
+    <message>
+        <source>Bottom right</source>
+        <translation>右下</translation>
+    </message>
+    <message>
+        <source>Bottom left</source>
+        <translation>左下</translation>
+    </message>
+    <message>
+        <source>Fill </source>
+        <translation>塗りつぶし </translation>
+    </message>
+    <message>
+        <source>Change color…</source>
+        <translation>色を変更…</translation>
+    </message>
+    <message>
+        <source>Today&apos;s PSDs</source>
+        <translation>今日の PSD</translation>
+    </message>
+    <message>
+        <source>Pinned folder</source>
+        <translation>固定フォルダー</translation>
+    </message>
+    <message>
+        <source>＋ Add folder</source>
+        <translation>＋ フォルダーを追加</translation>
+    </message>
+    <message>
+        <source>Filter files…</source>
+        <translation>ファイルを絞り込む…</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation>リスト</translation>
+    </message>
+    <message>
+        <source>Grid</source>
+        <translation>グリッド</translation>
+    </message>
+    <message>
+        <source>Unpin</source>
+        <translation>固定を解除</translation>
+    </message>
+    <message>
+        <source>No matching files</source>
+        <translation>一致するファイルはありません</translation>
+    </message>
+</context>
+<context>
     <name>QObject</name>
     <message>
         <source>Rotate Canvas</source>

@@ -58,6 +58,53 @@
 }
 @end
 
+// Keeping the buttons in one accessory gives them a stable order across fullscreen changes.
+@interface PatchyTitleControls : NSView
+- (void)refresh;
+@end
+@implementation PatchyTitleControls
+- (instancetype)initWithFrame:(NSRect)frame {
+  self = [super initWithFrame:frame];
+  if (self) {
+    auto* themeButton = [[[NSButton alloc] initWithFrame:NSMakeRect(0, 0, 28, 24)] autorelease];
+    themeButton.identifier = @"patchy.title.theme";
+    themeButton.bezelStyle = NSBezelStyleRounded;
+    themeButton.imagePosition = NSImageOnly;
+    themeButton.image = [NSImage imageWithSystemSymbolName:@"circle.lefthalf.filled" accessibilityDescription:nil];
+    themeButton.target = self;
+    themeButton.action = @selector(toggleTheme:);
+    [self addSubview:themeButton];
+
+    auto* locale = [[[PatchyLocaleButton alloc] initWithFrame:NSMakeRect(30, 0, 88, 24)] autorelease];
+    locale.target = locale;
+    locale.action = @selector(toggleLocale:);
+    locale.bezelStyle = NSBezelStyleRounded;
+    [self addSubview:locale];
+    [self refresh];
+  }
+  return self;
+}
+- (void)refresh {
+  for (NSButton* button in self.subviews) {
+    if ([button isKindOfClass:[PatchyLocaleButton class]]) {
+      [(PatchyLocaleButton*)button refreshLanguage];
+    } else {
+      const bool dark = patchy::ui::active_color_scheme() == patchy::ui::ColorScheme::Dark;
+      const bool chinese = patchy::ui::LocalizationManager::instance().current_language().startsWith("zh");
+      button.toolTip = chinese ? (dark ? @"切换到浅色主题" : @"切换到深色主题")
+                               : (dark ? @"Switch to light theme" : @"Switch to dark theme");
+      [button setAccessibilityLabel:button.toolTip];
+    }
+  }
+}
+- (void)toggleTheme:(id)sender {
+  using namespace patchy::ui;
+  auto& themes = ThemeManager::instance();
+  themes.set_preference(active_color_scheme() == ColorScheme::Dark ? ColorSchemePreference::Light
+                                                                  : ColorSchemePreference::Dark, true);
+}
+@end
+
 namespace patchy::ui {
 
 namespace {
@@ -177,22 +224,20 @@ void install_title_language_button(QWidget* owner) {
         }
         [background setNeedsDisplay:YES];
       }
-      for (NSTitlebarAccessoryViewController* accessory in window.titlebarAccessoryViewControllers)
-        if ([accessory.view isKindOfClass:[PatchyLocaleButton class]]) return;
+      for (NSTitlebarAccessoryViewController* accessory in window.titlebarAccessoryViewControllers) {
+        if ([accessory.view isKindOfClass:[PatchyTitleControls class]]) {
+          [(PatchyTitleControls*)accessory.view refresh];
+          return;
+        }
+      }
       auto* accessory = [[[NSTitlebarAccessoryViewController alloc] init] autorelease];
-      auto* button = [[[PatchyLocaleButton alloc] initWithFrame:NSMakeRect(0,0,88,24)] autorelease];
-      button.target = button;
-      button.action = @selector(toggleLocale:);
-      button.bordered = YES;
-      button.bezelStyle = NSBezelStyleRounded;
-      [button refreshLanguage];
-      accessory.view = button;
+      accessory.view = [[[PatchyTitleControls alloc] initWithFrame:NSMakeRect(0, 0, 118, 24)] autorelease];
       accessory.layoutAttribute = NSLayoutAttributeRight;
       [window addTitlebarAccessoryViewController:accessory];
     }
   protected:
     bool eventFilter(QObject*, QEvent* e) override {
-      if (e->type() == QEvent::Show || e->type() == QEvent::WinIdChange ||
+      if (e->type() == QEvent::Show || e->type() == QEvent::WinIdChange || e->type() == QEvent::LanguageChange ||
           e->type() == QEvent::WindowStateChange || e->type() == QEvent::WindowActivate)
         QTimer::singleShot(0, this, [this] { apply(); });
       return false;

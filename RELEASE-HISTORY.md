@@ -1,7 +1,7 @@
 # Release History
 
 Older Patchy release notes are collected here. The most recent release
-remains in [README.md](README.md#whats-new).
+remains in [README.md](https://github.com/SethRobinson/Patchy#whats-new).
 
 ## 1.43 - November 27, 2026
 

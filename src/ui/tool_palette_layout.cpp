@@ -554,7 +554,7 @@ double ToolPaletteLayout::footer_center_x() const {
 }
 
 int ToolPaletteLayout::tools_bottom() const {
-  if (palette_ == nullptr || !customization_.two_columns || expanded() || scroll_offset_ > 0 ||
+  if (palette_ == nullptr || expanded() || scroll_offset_ > 0 ||
       bottom_reserve_ > 0 || (extension_ != nullptr && !extension_->isHidden())) {
     return -1;
   }

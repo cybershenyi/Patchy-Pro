@@ -1939,6 +1939,14 @@ void MainWindow::create_docks() {
       edit_active_adjustment_layer();
       return;
     }
+    if (layer && layer->vector_shape() && !layer_is_fill_layer(*layer)) {
+      const bool stroke = QApplication::keyboardModifiers().testFlag(Qt::ShiftModifier);
+      const auto session_id = session().session_id;
+      QTimer::singleShot(0, this, [this, layer_id, session_id, stroke] {
+        if (has_active_document() && session().session_id == session_id) studio_pick_shape_color(layer_id, stroke);
+      });
+      return;
+    }
     if (layer != nullptr && layer_is_text(*layer)) {
       // Editing can rebuild the rows. Leave the thumbnail's event first.
       const auto session_id = session().session_id;
@@ -2788,7 +2796,12 @@ void MainWindow::create_docks() {
   properties_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
   auto* properties_panel = new QWidget(properties_scroll);
   properties_panel->setObjectName(QStringLiteral("propertiesPanel"));
-  auto* properties_layout = new QVBoxLayout(properties_panel);
+  auto* psOuter = new QVBoxLayout(properties_panel);
+  psOuter->setAlignment(Qt::AlignTop);
+  psOuter->setContentsMargins(3,3,3,3);
+  auto* psBody = new QWidget;
+  psOuter->addWidget(psBody);
+  auto* properties_layout = new QVBoxLayout(psBody);
   properties_layout->setContentsMargins(6, 6, 6, 6);
   properties_layout->setSpacing(4);
   const auto add_properties_label = [properties_panel, properties_layout](const QString& object_name) {
@@ -2986,7 +2999,12 @@ void MainWindow::create_docks() {
   designScroll->setFrameShape(QFrame::NoFrame);
   auto* designPanel = new QWidget;
   designPanel->setObjectName("studioDesignPanel");
-  auto* designLayout = new QVBoxLayout(designPanel);
+  auto* designOuter = new QVBoxLayout(designPanel);
+  designOuter->setAlignment(Qt::AlignTop);
+  designOuter->setContentsMargins(3,3,3,3);
+  auto* designBody = new QWidget;
+  designOuter->addWidget(designBody);
+  auto* designLayout = new QVBoxLayout(designBody);
   designLayout->setContentsMargins(0, 0, 0, 0);
   designLayout->setSpacing(0);
   designScroll->setWidget(designPanel);
@@ -3001,7 +3019,7 @@ void MainWindow::create_docks() {
     stack->addWidget(header);
     auto* content = new QWidget(parent);
     auto* rows = new QVBoxLayout(content);
-    const bool design = parent == designPanel;
+    const bool design = parent == designBody;
     rows->setContentsMargins(design ? 12 : 4, 3, design ? 12 : 4, design ? 9 : 4);
     rows->setSpacing(design ? 6 : 2);
     stack->addWidget(content);
@@ -3020,8 +3038,20 @@ void MainWindow::create_docks() {
     title();
     return InspectorSection{header,content,rows};
   };
-  properties_layout->insertWidget(0, build_color_properties());
-  designLayout->insertWidget(0, build_color_properties());
+  {
+    auto* color = build_color_properties();
+    psOuter->insertWidget(0, color);
+    auto* shape = build_studio_shape_properties();
+    psOuter->insertWidget(0, shape);
+    color_properties_sync_.push_back([color,shape,psBody] { psBody->setVisible(color->isHidden() && shape->isHidden()); });
+  }
+  {
+    auto* color = build_color_properties();
+    designOuter->insertWidget(0, color);
+    auto* shape = build_studio_shape_properties();
+    designOuter->insertWidget(0, shape);
+    color_properties_sync_.push_back([color,shape,designBody] { designBody->setVisible(color->isHidden() && shape->isHidden()); });
+  }
   const auto geometry = section(properties_layout, "Transform","变换", {properties_layer_size_panel_,properties_shape_size_panel_,properties_live_shape_panel_,properties_artboard_panel_});
   geometry.body->installEventFilter(this);
   auto position = section(designLayout, "Position and size", "位置与尺寸");

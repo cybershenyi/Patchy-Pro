@@ -101,7 +101,7 @@ public:
   // Two columns (GitHub issue 499): the x, in palette coordinates, the footer centers on (the
   // middle of the two tool columns), or a negative value in one column.
   [[nodiscard]] double footer_center_x() const;
-  // Two columns with every tool showing (nothing overflows, scrolls or expands): the bottom
+  // A palette with every tool showing (nothing overflows, scrolls or expands): the bottom
   // of the last tool row, so the footer sits under the tools; -1 otherwise (it stays at the
   // bottom of the bar).
   [[nodiscard]] int tools_bottom() const;

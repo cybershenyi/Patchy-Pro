@@ -1,3 +1,5 @@
+#include "ui/recent_file_list.hpp"
+#include "core/vector_shape.hpp"
 #include "ui/studio_workspace_backup.hpp"
 #include "ui/text_document.hpp"
 #include <QTextBlock>
@@ -146,7 +148,7 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
-      const auto studioTitle = QStringLiteral("Patchy 专业无敌屌炸天Pro版 · 1.44.23 Beta");
+      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.24 Beta");
       require(w.windowTitle() == studioTitle, "welcome window title");
       {
         const QString folder = dir + "/Templates";
@@ -161,15 +163,37 @@ public:
           require(w.open_dropped_files(&drop), "accept folder drop on Home");
           QApplication::processEvents();
         }
-        auto* folders = w.findChild<QComboBox*>("studioPinnedFolders");
-        require(folders && folders->count()==1 && !w.has_active_document(), "pin once without opening documents");
+        require(app_settings().value("studio/pinnedFolders").toStringList().size()==1 && !w.has_active_document(), "pin folder once");
         StartPanel restored;
-        auto* list = restored.findChild<QListView*>("studioPinnedFiles");
-        auto* model = qobject_cast<QFileSystemModel*>(list->model());
-        require(model && model->rootPath()==QFileInfo(folder).canonicalFilePath(), "reopen pinned folder");
-        require(model->index(folder + "/Sample.png").isValid(), "template is browsable");
+        bool foundTemplate = false, foundToday = false;
+        for (auto* list : restored.findChildren<QListWidget*>("studioPinnedFiles")) {
+          if (list->property("folderPath").toString() == QFileInfo(folder).canonicalFilePath())
+            foundTemplate =
+                list->count() == 1 && list->item(0)->data(kRecentPathRole).toString().endsWith("Sample.png");
+          if (list->property("folderPath")
+                  .toString()
+                  .endsWith(QDate::currentDate().toString("yyyy-MM/yyyy.MM.dd")))
+            foundToday = true;
+        }
+        require(foundTemplate && foundToday, "today and template cards restored together");
       }
       makeDoc(w, 100, "Title check");
+      {
+        const auto original = w.tool_palette_customization();
+        auto single = original;
+        single.two_columns = false;
+        const QSize oldSize = w.size();
+        w.apply_tool_palette_customization(single);
+        w.resize(w.width(), 1800);
+        for (int i = 0; i < 8; ++i) QApplication::processEvents();
+        auto* zoom = w.findChild<QToolButton*>("zoomToolButton");
+        auto* footer = w.findChild<QWidget*>("toolPaletteFooter");
+        require(zoom && zoom->isVisible() && footer && footer->isVisible(), "single-column tools visible");
+        const int gap = footer->mapTo(&w, QPoint()).y() - zoom->mapTo(&w, QPoint(0, zoom->height())).y();
+        require(gap >= 0 && gap <= 12, "single-column footer immediately follows zoom");
+        w.apply_tool_palette_customization(original);
+        w.resize(oldSize);
+      }
       makeDoc(w, 160, "First");
       auto* tabs = w.document_tabs_;
       const int first = tabs->currentIndex();
@@ -916,9 +940,14 @@ public:
         if (button->defaultAction() == cmd->action) { auto* badge = button->findChild<QLabel*>("studioExportShortcut"); labeled |= badge && badge->text() == cmd->action->shortcut().toString(); }
       require(labeled,"shortcut printed on export button");
     }
-    quick->action->trigger();
-    require(QFileInfo::exists(dir + "/Text QA.png"), "quick export to configured folder");
     const auto stem = QStringLiteral("Patchy-QA-") + QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const QDir desktop(QStandardPaths::writableLocation(QStandardPaths::DesktopLocation));
+    const auto exportDir = desktop.filePath(QStringLiteral("PS导出"));
+    w.session().title = stem + "-text";
+    quick->action->trigger();
+    const auto textExport = exportDir + "/" + stem + "-text.png";
+    require(QFileInfo::exists(textExport), "quick export to shared desktop folder");
+    QFile::remove(textExport);
     const auto jpeg = dir + "/" + stem + ".jpg";
     QImage fixture(40,30,QImage::Format_RGB32);
     fixture.fill(Qt::red);
@@ -928,16 +957,16 @@ public:
     const auto workfile = dir + "/" + stem + ".psd";
     require(w.save_document_to_path(workfile), "save JPEG project as PSD");
     quick->action->trigger();
-    require(!QImage(dir + "/" + stem + " (2).jpg").isNull(), "JPEG export after saving as PSD");
+    require(!QImage(exportDir + "/" + stem + ".jpg").isNull(), "JPEG export after saving as PSD");
     const auto today = QDate::currentDate();
-    const QDir desktop(QStandardPaths::writableLocation(QStandardPaths::DesktopLocation));
     const auto dateDir = desktop.filePath(today.toString("yyyy-MM/yyyy.MM.dd"));
-    const auto exportDir = desktop.filePath("Patchy");
+
     const auto archived = dateDir + "/" + stem + ".psd";
     const auto first = exportDir + "/" + stem + ".jpg";
     const auto second = exportDir + "/" + stem + " (2).jpg";
     auto cleanup = qScopeGuard([&]{ QFile::remove(archived); QFile::remove(first); QFile::remove(second); });
     require(QDir().mkpath(exportDir), "prepare collision fixture");
+    require(QFile::remove(first),"remove test JPEG before collision fixture");
     QFile occupied(first);
     require(occupied.open(QIODevice::WriteOnly | QIODevice::NewOnly) && occupied.write("keep")==4, "reserve original export");
     occupied.close();
@@ -947,7 +976,8 @@ public:
     w.open_document_path(archived);
     require(w.session().path == archived, "reopen dated PSD");
     quick->action->trigger();
-    require(!QImage(dir + "/" + stem + ".png").isNull(), "native PSD exports a PNG image");
+    require(!QImage(exportDir + "/" + stem + ".png").isNull(), "native PSD exports a PNG image");
+    QFile::remove(exportDir + "/" + stem + ".png");
     require(w.findChild<QFrame*>("studioExportReceipt"), "successful export receipt");
     {
       QComboBox choices;
@@ -964,13 +994,13 @@ public:
       const QImage beforeGrade = qimage_from_document(w.document(), true);
       menu->actions().last()->trigger();
       auto* group = w.document().find_layer(*w.document().active_layer_id());
-      require(group && group->kind()==LayerKind::Group && group->children().size()==4, "editable native adjustment stack");
+      require(group && group->kind()==LayerKind::Adjustment && group->children().empty(), "single clip-able adjustment layer");
       auto* inspector = w.findChild<QDockWidget*>("studio.propertiesDock");
       bool changed = false;
       for (auto* spin : inspector->findChildren<QSpinBox*>()) {
         if (spin->accessibleName()!="Temperature") continue;
         spin->setValue(24);
-        changed = adjustment_settings_from_layer(group->children().front())->color_balance.cyan_red==24;
+        changed = adjustment_settings_from_layer(*group)->color_lookup.name.starts_with("Patchy.ColorMaster.v1:24,");
       }
       for (auto* spin : inspector->findChildren<QSpinBox*>())
         if (spin->accessibleName()=="Hue") spin->setValue(120);
@@ -978,13 +1008,50 @@ public:
       require(graded.pixelColor(10,10).green() > beforeGrade.pixelColor(10,10).green()+100,
               "pass-through adjustments visibly grade the underlying image");
       require(changed, "temperature field updates backing PSD adjustment");
+      w.toggle_active_layer_clipping();
+      require(w.document().find_layer(*w.document().active_layer_id())->clipped(),"clip master using layer command");
       const QString colorDoc = dir + "/color-master.psd";
       require(w.save_document_to_path(colorDoc), "save color master PSD");
       auto reopened = psd::DocumentIo::read_file(colorDoc.toStdString());
       require(qimage_from_document(reopened,true).pixelColor(10,10)==graded.pixelColor(10,10), "reopened PSD renders same grade");
       const auto& savedGroup = reopened.layers().back();
-      require(savedGroup.kind()==LayerKind::Group && savedGroup.children().size()==4 &&
-              adjustment_settings_from_layer(savedGroup.children().front())->color_balance.cyan_red==24, "PSD round-trip of color master");
+      require(savedGroup.kind() == LayerKind::Adjustment && savedGroup.clipped() &&
+                  adjustment_settings_from_layer(savedGroup)
+                      ->color_lookup.name.starts_with("Patchy.ColorMaster.v1:24,"),
+              "PSD round-trip of color master");
+    }
+    {
+      makeDoc(w, 96, "Shape QA");
+      LiveShapeParams p;
+      p.kind = LiveShapeKind::Rectangle;
+      p.left = 10;
+      p.top = 10;
+      p.right = 80;
+      p.bottom = 70;
+      w.commit_live_shape(p);
+      auto id = *w.document().active_layer_id();
+      auto content = [&] { return w.document().find_layer(id)->vector_shape(); };
+      require(content(), "create editable rectangle");
+      w.studio_pick_shape_color(id, false, QColor("#ce3860"));
+      w.studio_pick_shape_color(id, true, QColor("#235996"));
+      require(content()->stroke.enabled && content()->stroke.content.color.blue == 150,
+              "pick adds native stroke");
+      auto* dock = w.findChild<QDockWidget*>("studio.propertiesDock");
+      auto* inspector = dock->findChild<QWidget*>("studioShapeInspector");
+      require(inspector && !inspector->isHidden(), "shape shows dedicated inspector");
+      inspector->findChild<QDoubleSpinBox*>("studioRadius")->setValue(8);
+      require(content()->origination.front().corner_radii[3] == 8, "set live rectangle radii");
+      inspector->findChild<QToolButton*>("studioAddFill")->click();
+      inspector->findChild<QDoubleSpinBox*>("studioFillOpacity")->setValue(40);
+      const auto name = content()->fill.gradient.name;
+      require(name.starts_with("Patchy.Fills.v1:") && name.find(",40,1") != std::string::npos,
+              "second editable fill");
+      const auto shapeFile = dir + "/studio-shape.psd";
+      require(w.save_document_to_path(shapeFile), "save multilayer fill");
+      const auto restored = psd::DocumentIo::read_file(shapeFile.toStdString());
+      const auto* shape = restored.layers().back().vector_shape();
+      require(shape && shape->fill.gradient.name == name && shape->stroke.enabled,
+              "PSD restores fill stack and stroke");
     }
     std::cout << "PASS record, persist, restart, replay on second document, "
                  "PSD/PNG, character dock"

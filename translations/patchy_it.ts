@@ -969,6 +969,161 @@
     </message>
 </context>
 <context>
+    <name>PatchyStudio</name>
+    <message>
+        <source>Reset adjustments</source>
+        <translation>Ripristina regolazioni</translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation>Riempimento</translation>
+    </message>
+    <message>
+        <source>Add fill</source>
+        <translation>Aggiungi riempimento</translation>
+    </message>
+    <message>
+        <source>Remove fill</source>
+        <translation>Rimuovi riempimento</translation>
+    </message>
+    <message>
+        <source>Visible</source>
+        <translation>Visibile</translation>
+    </message>
+    <message>
+        <source>Stroke</source>
+        <translation>Traccia</translation>
+    </message>
+    <message>
+        <source>Inside</source>
+        <translation>Interno</translation>
+    </message>
+    <message>
+        <source>Center</source>
+        <translation>Centro</translation>
+    </message>
+    <message>
+        <source>Outside</source>
+        <translation>Esterno</translation>
+    </message>
+    <message>
+        <source>Weight</source>
+        <translation>Spessore</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>Posizione</translation>
+    </message>
+    <message>
+        <source>Stroke settings…</source>
+        <translation>Impostazioni traccia…</translation>
+    </message>
+    <message>
+        <source>Miter</source>
+        <translation>Angolare</translation>
+    </message>
+    <message>
+        <source>Round</source>
+        <translation>Rotondo</translation>
+    </message>
+    <message>
+        <source>Bevel</source>
+        <translation>Smusso</translation>
+    </message>
+    <message>
+        <source>Solid</source>
+        <translation>Uniforme</translation>
+    </message>
+    <message>
+        <source>Dashed</source>
+        <translation>Tratteggiata</translation>
+    </message>
+    <message>
+        <source>Join</source>
+        <translation>Giunzione</translation>
+    </message>
+    <message>
+        <source>Miter limit</source>
+        <translation>Limite di giunzione</translation>
+    </message>
+    <message>
+        <source>Style</source>
+        <translation>Stile</translation>
+    </message>
+    <message>
+        <source>Dash / gap</source>
+        <translation>Tratto / spazio</translation>
+    </message>
+    <message>
+        <source>Corner radius</source>
+        <translation>Raggio angolo</translation>
+    </message>
+    <message>
+        <source>Individual corners</source>
+        <translation>Angoli singoli</translation>
+    </message>
+    <message>
+        <source>All corners</source>
+        <translation>Tutti gli angoli</translation>
+    </message>
+    <message>
+        <source>Top left</source>
+        <translation>In alto a sinistra</translation>
+    </message>
+    <message>
+        <source>Top right</source>
+        <translation>In alto a destra</translation>
+    </message>
+    <message>
+        <source>Bottom right</source>
+        <translation>In basso a destra</translation>
+    </message>
+    <message>
+        <source>Bottom left</source>
+        <translation>In basso a sinistra</translation>
+    </message>
+    <message>
+        <source>Fill </source>
+        <translation>Riempimento </translation>
+    </message>
+    <message>
+        <source>Change color…</source>
+        <translation>Cambia colore…</translation>
+    </message>
+    <message>
+        <source>Today&apos;s PSDs</source>
+        <translation>PSD di oggi</translation>
+    </message>
+    <message>
+        <source>Pinned folder</source>
+        <translation>Cartella fissata</translation>
+    </message>
+    <message>
+        <source>＋ Add folder</source>
+        <translation>＋ Aggiungi cartella</translation>
+    </message>
+    <message>
+        <source>Filter files…</source>
+        <translation>Filtra file…</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation>Elenco</translation>
+    </message>
+    <message>
+        <source>Grid</source>
+        <translation>Griglia</translation>
+    </message>
+    <message>
+        <source>Unpin</source>
+        <translation>Rimuovi dai preferiti</translation>
+    </message>
+    <message>
+        <source>No matching files</source>
+        <translation>Nessun file corrispondente</translation>
+    </message>
+</context>
+<context>
     <name>QObject</name>
     <message>
         <source>Patchy raster image editor.</source>

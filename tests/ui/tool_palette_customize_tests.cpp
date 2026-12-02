@@ -3811,7 +3811,7 @@ void ui_tool_flyout_click_mode_hands_the_click_on() {
 
 // GitHub issue 499: in two columns the footer (color well, Quick Mask, screen mode) is
 // centered under the two tool columns and sits right under the last tool row; one column
-// keeps it at the bottom of the bar, at the column's left.
+// keeps the same vertical spacing and left-aligns the controls.
 void ui_tool_palette_two_column_footer_sits_centered_under_the_tools() {
   CustomizationSettingsGuard settings_guard;
   auto&& [window, canvas] = ShownWindowFixture{};
@@ -3824,7 +3824,17 @@ void ui_tool_palette_two_column_footer_sits_centered_under_the_tools() {
   window.resize(window.width(), 1200);
   settle();
   const auto bar_bottom = [&] { return palette->height() - palette->layout()->contentsMargins().top(); };
-  CHECK(footer->geometry().bottom() + 1 == bar_bottom());
+  const auto footer_gap = [&] {
+    int tools_bottom = 0;
+    for (auto* button : palette->findChildren<QToolButton*>()) {
+      if (on_palette(*palette, button) && !footer->isAncestorOf(button) && button->defaultAction() != nullptr &&
+          button->defaultAction()->property(patchy::ui::kToolPaletteToolIdProperty).isValid()) {
+        tools_bottom = std::max(tools_bottom, geometry_in_palette(*palette, *button).bottom() + 1);
+      }
+    }
+    return footer->geometry().top() - tools_bottom;
+  };
+  CHECK(footer_gap() >= 0 && footer_gap() <= 12);
   CHECK(footer->foreground()->x() == 4);
   const int one_column_quick_mask_x = footer->quick_mask_button()->x();
 
@@ -3849,14 +3859,7 @@ void ui_tool_palette_two_column_footer_sits_centered_under_the_tools() {
     const auto mode_rect = geometry_in_palette(*palette, *screen_mode);
     CHECK(std::abs((mode_rect.left() + mode_rect.right() + 1) / 2.0 - tools_center) <= 1.5);
   }
-  int tools_bottom = 0;
-  for (auto* button : palette->findChildren<QToolButton*>()) {
-    if (on_palette(*palette, button) && !footer->isAncestorOf(button) && button->defaultAction() != nullptr &&
-        button->defaultAction()->property(patchy::ui::kToolPaletteToolIdProperty).isValid()) {
-      tools_bottom = std::max(tools_bottom, geometry_in_palette(*palette, *button).bottom() + 1);
-    }
-  }
-  const int gap = footer->geometry().top() - tools_bottom;
+  const int gap = footer_gap();
   std::printf("[INFO] footer starts %d px under the last tool row\n", gap);
   CHECK(gap >= 0 && gap <= 12);
   CHECK(footer->geometry().bottom() + 1 < bar_bottom());
@@ -3865,7 +3868,7 @@ void ui_tool_palette_two_column_footer_sits_centered_under_the_tools() {
   window.apply_tool_palette_customization(ToolPaletteCustomization{});
   window.resize(window.width(), 1200);
   settle();
-  CHECK(footer->geometry().bottom() + 1 == bar_bottom());
+  CHECK(footer_gap() >= 0 && footer_gap() <= 12);
   CHECK(footer->foreground()->x() == 4);
   CHECK(footer->quick_mask_button()->x() == one_column_quick_mask_x);
 }

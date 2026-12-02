@@ -4408,7 +4408,8 @@ bool CanvasWidget::handle_path_transform_move(QMouseEvent* event, QPointF docume
       const bool moves_bottom = path_transform_drag_handle_ == TransformHandle::BottomLeft ||
                                 path_transform_drag_handle_ == TransformHandle::Bottom ||
                                 path_transform_drag_handle_ == TransformHandle::BottomRight;
-      if (transform_drag_keeps_aspect(event->modifiers()) && (moves_left || moves_right) &&
+      const bool proportional = transform_scale_linked_ != event->modifiers().testFlag(Qt::ShiftModifier);
+      if (proportional && (moves_left || moves_right) &&
           (moves_top || moves_bottom) && std::abs(path_transform_drag_start_rect_.width()) > 1e-9 &&
           std::abs(path_transform_drag_start_rect_.height()) > 1e-9) {
         // Aspect-locked corner: one shared magnitude from the per-axis scales
@@ -4438,6 +4439,18 @@ bool CanvasWidget::handle_path_transform_move(QMouseEvent* event, QPointF docume
       }
       if (moves_bottom) {
         rect.setBottom(rect.bottom() + local_delta.y());
+      }
+      const auto original = path_transform_drag_start_rect_;
+      if (proportional && original.width() > 0 && original.height() > 0) {
+        if (!moves_top && !moves_bottom) {
+          const auto height = original.height() * std::abs(rect.width() / original.width());
+          rect.setTop(original.center().y() - height/2);
+          rect.setBottom(original.center().y() + height/2);
+        } else if (!moves_left && !moves_right) {
+          const auto width = original.width() * std::abs(rect.height() / original.height());
+          rect.setLeft(original.center().x() - width/2);
+          rect.setRight(original.center().x() + width/2);
+        }
       }
       break;
     }

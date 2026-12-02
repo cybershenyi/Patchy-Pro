@@ -5577,7 +5577,8 @@ void CanvasWidget::update_free_transform_preview(QPointF document_point, Qt::Key
 
   const bool side_x = transform_drag_handle_ == TransformHandle::Left || transform_drag_handle_ == TransformHandle::Right;
   const bool side_y = transform_drag_handle_ == TransformHandle::Top || transform_drag_handle_ == TransformHandle::Bottom;
-  const bool link_side = transform_scale_linked_ && (side_x || side_y) && start_size.width() > 0 && start_size.height() > 0;
+  const bool proportional = transform_scale_linked_ != modifiers.testFlag(Qt::ShiftModifier);
+  const bool link_side = proportional && (side_x || side_y) && start_size.width() > 0 && start_size.height() > 0;
   if (link_side && side_x) {
     const auto height = start_size.height() * std::abs(local.width() / start_size.width());
     local.setTop(-height / 2);
@@ -5592,7 +5593,7 @@ void CanvasWidget::update_free_transform_preview(QPointF document_point, Qt::Key
                              transform_drag_handle_ == TransformHandle::TopRight ||
                              transform_drag_handle_ == TransformHandle::BottomRight ||
                              transform_drag_handle_ == TransformHandle::BottomLeft;
-  const bool keeps_aspect = corner_handle && transform_drag_keeps_aspect(modifiers) && start_size.height() > 0.0;
+  const bool keeps_aspect = corner_handle && proportional && start_size.height() > 0.0;
   if (keeps_aspect) {
     QPointF anchor;
     QPointF corner;

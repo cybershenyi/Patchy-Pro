@@ -970,6 +970,161 @@
     </message>
 </context>
 <context>
+    <name>PatchyStudio</name>
+    <message>
+        <source>Reset adjustments</source>
+        <translation>Zresetuj korekty</translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation>Wypełnienie</translation>
+    </message>
+    <message>
+        <source>Add fill</source>
+        <translation>Dodaj wypełnienie</translation>
+    </message>
+    <message>
+        <source>Remove fill</source>
+        <translation>Usuń wypełnienie</translation>
+    </message>
+    <message>
+        <source>Visible</source>
+        <translation>Widoczne</translation>
+    </message>
+    <message>
+        <source>Stroke</source>
+        <translation>Obrys</translation>
+    </message>
+    <message>
+        <source>Inside</source>
+        <translation>Wewnątrz</translation>
+    </message>
+    <message>
+        <source>Center</source>
+        <translation>Środek</translation>
+    </message>
+    <message>
+        <source>Outside</source>
+        <translation>Na zewnątrz</translation>
+    </message>
+    <message>
+        <source>Weight</source>
+        <translation>Grubość</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>Pozycja</translation>
+    </message>
+    <message>
+        <source>Stroke settings…</source>
+        <translation>Ustawienia obrysu…</translation>
+    </message>
+    <message>
+        <source>Miter</source>
+        <translation>Ostre</translation>
+    </message>
+    <message>
+        <source>Round</source>
+        <translation>Okrągły</translation>
+    </message>
+    <message>
+        <source>Bevel</source>
+        <translation>Faza</translation>
+    </message>
+    <message>
+        <source>Solid</source>
+        <translation>Jednolity</translation>
+    </message>
+    <message>
+        <source>Dashed</source>
+        <translation>Przerywana</translation>
+    </message>
+    <message>
+        <source>Join</source>
+        <translation>Łączenie</translation>
+    </message>
+    <message>
+        <source>Miter limit</source>
+        <translation>Limit ścięcia</translation>
+    </message>
+    <message>
+        <source>Style</source>
+        <translation>Styl</translation>
+    </message>
+    <message>
+        <source>Dash / gap</source>
+        <translation>Kreska / odstęp</translation>
+    </message>
+    <message>
+        <source>Corner radius</source>
+        <translation>Promień narożnika</translation>
+    </message>
+    <message>
+        <source>Individual corners</source>
+        <translation>Osobne narożniki</translation>
+    </message>
+    <message>
+        <source>All corners</source>
+        <translation>Wszystkie narożniki</translation>
+    </message>
+    <message>
+        <source>Top left</source>
+        <translation>Górny lewy</translation>
+    </message>
+    <message>
+        <source>Top right</source>
+        <translation>Prawy górny róg</translation>
+    </message>
+    <message>
+        <source>Bottom right</source>
+        <translation>Prawy dolny róg</translation>
+    </message>
+    <message>
+        <source>Bottom left</source>
+        <translation>Dolny lewy</translation>
+    </message>
+    <message>
+        <source>Fill </source>
+        <translation>Wypełnienie </translation>
+    </message>
+    <message>
+        <source>Change color…</source>
+        <translation>Zmień kolor…</translation>
+    </message>
+    <message>
+        <source>Today&apos;s PSDs</source>
+        <translation>Dzisiejsze pliki PSD</translation>
+    </message>
+    <message>
+        <source>Pinned folder</source>
+        <translation>Przypięty folder</translation>
+    </message>
+    <message>
+        <source>＋ Add folder</source>
+        <translation>＋ Dodaj folder</translation>
+    </message>
+    <message>
+        <source>Filter files…</source>
+        <translation>Filtruj pliki…</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation>Lista</translation>
+    </message>
+    <message>
+        <source>Grid</source>
+        <translation>Siatka</translation>
+    </message>
+    <message>
+        <source>Unpin</source>
+        <translation>Odepnij</translation>
+    </message>
+    <message>
+        <source>No matching files</source>
+        <translation>Brak pasujących plików</translation>
+    </message>
+</context>
+<context>
     <name>QObject</name>
     <message>
         <source>Patchy raster image editor.</source>

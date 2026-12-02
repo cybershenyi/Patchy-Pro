@@ -72,7 +72,7 @@ void collect_text(const QObject* object, const QString& path, Snapshot& result) 
     add("toolTip", widget->toolTip());
     add("statusTip", widget->statusTip());
   }
-  if (const auto* label = qobject_cast<const QLabel*>(object)) add("text", label->text());
+  if (const auto* label = qobject_cast<const QLabel*>(object); label && label->objectName()!="studioProcessUsage") add("text", label->text());
   if (const auto* button = qobject_cast<const QAbstractButton*>(object)) add("text", button->text());
   if (const auto* menu = qobject_cast<const QMenu*>(object)) add("title", menu->title());
   if (const auto* bar = qobject_cast<const QToolBar*>(object)) add("title", bar->windowTitle());

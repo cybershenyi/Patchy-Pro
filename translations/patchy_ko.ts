@@ -968,6 +968,161 @@
     </message>
 </context>
 <context>
+    <name>PatchyStudio</name>
+    <message>
+        <source>Reset adjustments</source>
+        <translation>조정 초기화</translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation>칠</translation>
+    </message>
+    <message>
+        <source>Add fill</source>
+        <translation>채우기 추가</translation>
+    </message>
+    <message>
+        <source>Remove fill</source>
+        <translation>채우기 제거</translation>
+    </message>
+    <message>
+        <source>Visible</source>
+        <translation>보이는 이미지</translation>
+    </message>
+    <message>
+        <source>Stroke</source>
+        <translation>획</translation>
+    </message>
+    <message>
+        <source>Inside</source>
+        <translation>안쪽</translation>
+    </message>
+    <message>
+        <source>Center</source>
+        <translation>중앙</translation>
+    </message>
+    <message>
+        <source>Outside</source>
+        <translation>바깥쪽</translation>
+    </message>
+    <message>
+        <source>Weight</source>
+        <translation>두께</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>위치</translation>
+    </message>
+    <message>
+        <source>Stroke settings…</source>
+        <translation>획 설정…</translation>
+    </message>
+    <message>
+        <source>Miter</source>
+        <translation>연귀</translation>
+    </message>
+    <message>
+        <source>Round</source>
+        <translation>원형</translation>
+    </message>
+    <message>
+        <source>Bevel</source>
+        <translation>베벨</translation>
+    </message>
+    <message>
+        <source>Solid</source>
+        <translation>단색</translation>
+    </message>
+    <message>
+        <source>Dashed</source>
+        <translation>파선</translation>
+    </message>
+    <message>
+        <source>Join</source>
+        <translation>연결</translation>
+    </message>
+    <message>
+        <source>Miter limit</source>
+        <translation>마이터 한계</translation>
+    </message>
+    <message>
+        <source>Style</source>
+        <translation>스타일</translation>
+    </message>
+    <message>
+        <source>Dash / gap</source>
+        <translation>대시 / 간격</translation>
+    </message>
+    <message>
+        <source>Corner radius</source>
+        <translation>모퉁이 반경</translation>
+    </message>
+    <message>
+        <source>Individual corners</source>
+        <translation>모퉁이별 설정</translation>
+    </message>
+    <message>
+        <source>All corners</source>
+        <translation>모든 모퉁이</translation>
+    </message>
+    <message>
+        <source>Top left</source>
+        <translation>왼쪽 위</translation>
+    </message>
+    <message>
+        <source>Top right</source>
+        <translation>오른쪽 상단</translation>
+    </message>
+    <message>
+        <source>Bottom right</source>
+        <translation>오른쪽 하단</translation>
+    </message>
+    <message>
+        <source>Bottom left</source>
+        <translation>왼쪽 하단</translation>
+    </message>
+    <message>
+        <source>Fill </source>
+        <translation>칠 </translation>
+    </message>
+    <message>
+        <source>Change color…</source>
+        <translation>색상 변경…</translation>
+    </message>
+    <message>
+        <source>Today&apos;s PSDs</source>
+        <translation>오늘의 PSD</translation>
+    </message>
+    <message>
+        <source>Pinned folder</source>
+        <translation>고정 폴더</translation>
+    </message>
+    <message>
+        <source>＋ Add folder</source>
+        <translation>＋ 폴더 추가</translation>
+    </message>
+    <message>
+        <source>Filter files…</source>
+        <translation>파일 필터링…</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation>목록</translation>
+    </message>
+    <message>
+        <source>Grid</source>
+        <translation>격자</translation>
+    </message>
+    <message>
+        <source>Unpin</source>
+        <translation>고정 해제</translation>
+    </message>
+    <message>
+        <source>No matching files</source>
+        <translation>일치하는 파일 없음</translation>
+    </message>
+</context>
+<context>
     <name>QObject</name>
     <message>
         <source>Patchy raster image editor.</source>

@@ -154,15 +154,17 @@ ToolPaletteOverflowSetup shrink_window_until_tool_palette_overflows(patchy::ui::
   process_events_for(60);
   CHECK(setup.quick_mask->isVisible());
   CHECK(!setup.extension->isVisible());
-  // The footer sits at the bottom of the bar, under the tools, never inside the
-  // toolbar layout.
+  // At this height all tools fit, so the footer follows the last one.
   auto* footer = setup.palette->findChild<QWidget*>(QStringLiteral("toolPaletteFooter"));
   CHECK(footer != nullptr);
   if (footer != nullptr) {
     CHECK(footer->isVisible());
-    CHECK(footer->geometry().bottom() >= setup.palette->height() - 6);
-    CHECK(footer->geometry().top() >
-          window.findChild<QToolButton*>(QStringLiteral("zoomToolButton"))->geometry().bottom());
+    auto* zoom = window.findChild<QToolButton*>(QStringLiteral("zoomToolButton"));
+    CHECK(zoom != nullptr);
+    if (zoom) {
+      const int gap = footer->geometry().top() - zoom->mapTo(setup.palette, QPoint(0, zoom->height())).y();
+      CHECK(gap >= 0 && gap <= 12);
+    }
   }
 
   const int short_height = fits_height - 40;

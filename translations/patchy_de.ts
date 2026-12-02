@@ -969,6 +969,161 @@
     </message>
 </context>
 <context>
+    <name>PatchyStudio</name>
+    <message>
+        <source>Reset adjustments</source>
+        <translation>Korrekturen zurücksetzen</translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation>Fläche</translation>
+    </message>
+    <message>
+        <source>Add fill</source>
+        <translation>Füllung hinzufügen</translation>
+    </message>
+    <message>
+        <source>Remove fill</source>
+        <translation>Füllung entfernen</translation>
+    </message>
+    <message>
+        <source>Visible</source>
+        <translation>Sichtbar</translation>
+    </message>
+    <message>
+        <source>Stroke</source>
+        <translation>Kontur</translation>
+    </message>
+    <message>
+        <source>Inside</source>
+        <translation>Innen</translation>
+    </message>
+    <message>
+        <source>Center</source>
+        <translation>Mitte</translation>
+    </message>
+    <message>
+        <source>Outside</source>
+        <translation>Außen</translation>
+    </message>
+    <message>
+        <source>Weight</source>
+        <translation>Stärke</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>Position</translation>
+    </message>
+    <message>
+        <source>Stroke settings…</source>
+        <translation>Kontureinstellungen…</translation>
+    </message>
+    <message>
+        <source>Miter</source>
+        <translation>Gehrung</translation>
+    </message>
+    <message>
+        <source>Round</source>
+        <translation>Rund</translation>
+    </message>
+    <message>
+        <source>Bevel</source>
+        <translation>Abgeflachte Kante</translation>
+    </message>
+    <message>
+        <source>Solid</source>
+        <translation>Einfarbig</translation>
+    </message>
+    <message>
+        <source>Dashed</source>
+        <translation>Gestrichelt</translation>
+    </message>
+    <message>
+        <source>Join</source>
+        <translation>Eckenverbindung</translation>
+    </message>
+    <message>
+        <source>Miter limit</source>
+        <translation>Gehrungsgrenze</translation>
+    </message>
+    <message>
+        <source>Style</source>
+        <translation>Art</translation>
+    </message>
+    <message>
+        <source>Dash / gap</source>
+        <translation>Strich / Lücke</translation>
+    </message>
+    <message>
+        <source>Corner radius</source>
+        <translation>Eckenradius</translation>
+    </message>
+    <message>
+        <source>Individual corners</source>
+        <translation>Einzelne Ecken</translation>
+    </message>
+    <message>
+        <source>All corners</source>
+        <translation>Alle Ecken</translation>
+    </message>
+    <message>
+        <source>Top left</source>
+        <translation>Oben links</translation>
+    </message>
+    <message>
+        <source>Top right</source>
+        <translation>Oben rechts</translation>
+    </message>
+    <message>
+        <source>Bottom right</source>
+        <translation>Unten rechts</translation>
+    </message>
+    <message>
+        <source>Bottom left</source>
+        <translation>Unten links</translation>
+    </message>
+    <message>
+        <source>Fill </source>
+        <translation>Fläche </translation>
+    </message>
+    <message>
+        <source>Change color…</source>
+        <translation>Farbe ändern…</translation>
+    </message>
+    <message>
+        <source>Today&apos;s PSDs</source>
+        <translation>Heutige PSD-Dateien</translation>
+    </message>
+    <message>
+        <source>Pinned folder</source>
+        <translation>Angehefteter Ordner</translation>
+    </message>
+    <message>
+        <source>＋ Add folder</source>
+        <translation>＋ Ordner hinzufügen</translation>
+    </message>
+    <message>
+        <source>Filter files…</source>
+        <translation>Dateien filtern…</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation>Liste</translation>
+    </message>
+    <message>
+        <source>Grid</source>
+        <translation>Raster</translation>
+    </message>
+    <message>
+        <source>Unpin</source>
+        <translation>Loslösen</translation>
+    </message>
+    <message>
+        <source>No matching files</source>
+        <translation>Keine passenden Dateien</translation>
+    </message>
+</context>
+<context>
     <name>QObject</name>
     <message>
         <source>Patchy raster image editor.</source>

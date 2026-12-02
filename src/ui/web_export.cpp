@@ -1,3 +1,6 @@
+#include <QDir>
+#include <QDesktopServices>
+#include <QStandardPaths>
 #include "ui/web_export.hpp"
 
 #include "color/rgb_profiles.hpp"
@@ -2431,17 +2434,13 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
   auto* reveal_check = new QCheckBox(export_reveal_check_label(), &dialog);
   reveal_check->setObjectName(QStringLiteral("webExportRevealCheck"));
   footer->addWidget(reveal_check);
-  auto* folder = new QPushButton(QObject::tr("Default export folder"), &dialog);
-  folder->setToolTip(app_settings().value("studio/exportDirectory").toString());
+  const QString sharedFolder = QDir(QStandardPaths::writableLocation(QStandardPaths::DesktopLocation)).filePath(QStringLiteral("PS导出"));
+  auto* folder = new QPushButton(QStringLiteral("PS导出 ↗"), &dialog);
+  folder->setToolTip(QObject::tr("Default export folder") + QStringLiteral(" · ") + sharedFolder);
   folder->setAutoDefault(false);
   footer->addWidget(folder);
-  QObject::connect(folder, &QPushButton::clicked, &dialog, [folder, &dialog] {
-    const auto selected = get_existing_directory(&dialog, QObject::tr("Default export folder"),
-                                                 app_settings().value("studio/exportDirectory").toString());
-    if (!selected.isEmpty()) {
-      app_settings().setValue("studio/exportDirectory", selected);
-      folder->setToolTip(selected);
-    }
+  QObject::connect(folder, &QPushButton::clicked, &dialog, [sharedFolder] {
+    if (QDir().mkpath(sharedFolder)) QDesktopServices::openUrl(QUrl::fromLocalFile(sharedFolder));
   });
   footer->addStretch(1);
   auto* reset_button = new QPushButton(QObject::tr("Reset"), &dialog);

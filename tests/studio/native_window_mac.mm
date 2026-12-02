@@ -83,6 +83,25 @@ void verify_native_studio_window(const QString& temp) {
   window.show();
   const auto shot = temp + "/window.png";
   check_display(window, shot, false);
+  auto* native = [reinterpret_cast<NSView*>(window.winId()) window];
+  NSButton* theme = nil;
+  NSButton* locale = nil;
+  for (NSTitlebarAccessoryViewController* accessory in native.titlebarAccessoryViewControllers) {
+    for (NSView* control in accessory.view.subviews) {
+      if (![control isKindOfClass:[NSButton class]]) continue;
+      NSButton* button = (NSButton*)control;
+      if ([button.identifier isEqualToString:@"patchy.title.theme"]) theme = button;
+      if (button.action == NSSelectorFromString(@"toggleLocale:")) locale = button;
+    }
+  }
+  if (!theme || !theme.image || !locale || NSMaxX(theme.frame) > NSMinX(locale.frame))
+    throw std::runtime_error("Theme button missing or not to the left of language");
+  [theme performClick:nil];
+  if (ThemeManager::instance().preference() != ColorSchemePreference::Light)
+    throw std::runtime_error("Title button did not select light theme");
+  [theme performClick:nil];
+  if (ThemeManager::instance().preference() != ColorSchemePreference::Dark)
+    throw std::runtime_error("Title button did not select dark theme");
   QImage fixture(640, 420, QImage::Format_RGB32);
   fixture.fill(QColor(20, 190, 200));
   const auto path = temp + "/canvas.png";

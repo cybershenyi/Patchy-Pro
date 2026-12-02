@@ -6941,7 +6941,7 @@ void MainWindow::export_flat_image() {
 // File > Export for Web (docs/web-export.md): the dialog previews every web format on a
 // snapshot and hands back the bytes it encoded at the chosen settings; this asks for the
 // file name and writes them, encoding here only when the dialog had no current result.
-static void show_export_receipt(QWidget* window, const QStringList& folders) {
+static void show_export_receipt(QWidget* window, const QStringList& paths) {
   if (auto* previous = window->findChild<QFrame*>("studioExportReceipt", Qt::FindDirectChildrenOnly))
     delete previous;
   auto* toast = new QFrame(window);
@@ -6951,11 +6951,16 @@ static void show_export_receipt(QWidget* window, const QStringList& folders) {
   auto* layout = new QVBoxLayout(toast);
   const bool chinese = LocalizationManager::instance().current_language().startsWith("zh");
   layout->addWidget(new QLabel(chinese ? QStringLiteral("导出成功") : QStringLiteral("Export complete")));
-  for (const auto& folder : folders) {
+  for (const auto& path : paths) {
+    const QFileInfo file(path);
+    const auto folder = file.absolutePath();
+    auto* filename = new QLabel(file.fileName());
+    filename->setTextFormat(Qt::PlainText);
+    layout->addWidget(filename);
     auto* link = new QPushButton;
     const auto display = QDir::toNativeSeparators(folder);
     link->setText(link->fontMetrics().elidedText(display, Qt::ElideMiddle, std::max(120, window->width()/2)));
-    link->setToolTip(display);
+    link->setToolTip(MainWindow::tr("Default export folder") + QStringLiteral(" · ") + display);
     link->setAccessibleName(display);
     link->setFlat(true);
     link->setCursor(Qt::PointingHandCursor);
@@ -6966,7 +6971,7 @@ static void show_export_receipt(QWidget* window, const QStringList& folders) {
     QObject::connect(link, &QPushButton::clicked, toast, [folder] { QDesktopServices::openUrl(QUrl::fromLocalFile(folder)); });
   }
   toast->adjustSize();
-  toast->move(std::max(0,window->width()-toast->width()-18), std::max(0,window->height()-toast->height()-32));
+  toast->move(std::max(0,(window->width()-toast->width())/2), 42);
   auto* opacity = new QGraphicsOpacityEffect(toast);
   toast->setGraphicsEffect(opacity);
   auto* animation = new QSequentialAnimationGroup(toast);
@@ -7005,27 +7010,14 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
   });
   if (!exportable || is_photoshop_document_extension(extension)) extension = "png";
 
-  QString folder, archive;
-  if (save_psd_and_close) {
-    const auto desktop = QStandardPaths::writableLocation(QStandardPaths::DesktopLocation);
-    const auto today = QDate::currentDate();
-    archive = QDir(desktop).filePath(today.toString("yyyy-MM/yyyy.MM.dd"));
-    folder = QDir(desktop).filePath("Patchy");
-    for (const auto& path : {archive, folder}) {
-      if (desktop.isEmpty() || !QDir().mkpath(path)) {
-        show_status_error(QCoreApplication::translate("ThemeFile", "Could not create the folder \"%1\".").arg(path));
-        return;
-      }
-    }
-  } else {
-    folder = app_settings().value("studio/exportDirectory").toString();
-    if (folder.isEmpty() || !QDir(folder).exists()) {
-      folder = get_existing_directory(this, tr("Default export folder"), folder);
-      if (folder.isEmpty() || !target || target != canvas_) return;
-      app_settings().setValue("studio/exportDirectory", folder);
-    }
+  const auto desktop = QStandardPaths::writableLocation(QStandardPaths::DesktopLocation);
+  const QString folder = QDir(desktop).filePath(QStringLiteral("PS导出"));
+  const QString archive = QDir(desktop).filePath(QDate::currentDate().toString("yyyy-MM/yyyy.MM.dd"));
+  if (desktop.isEmpty() || !QDir().mkpath(folder) || (save_psd_and_close && !QDir().mkpath(archive))) {
+    show_status_error(QCoreApplication::translate("ThemeFile", "Could not create the folder \"%1\".").arg(folder));
+    return;
   }
-
+  QStringList paths;
   // Reserve each new name exclusively so concurrent exports cannot replace an earlier file.
   const auto save_unique = [&](const QString& directory, const QString& suffix, bool copy) {
     for (int n = 1; ; ++n) {
@@ -7045,7 +7037,10 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
         options->metadata_policy = default_export_metadata_policy();
         options->jpeg_exif_thumbnail_without_metadata = false;
       }
-      if (save_document_to_path(file.fileName(), options, policy)) return true;
+      if (save_document_to_path(file.fileName(), options, policy)) {
+        paths.prepend(file.fileName());
+        return true;
+      }
       if (file.size() == 0) file.remove();
       return false;
     }
@@ -7055,7 +7050,7 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
   if (save_psd_and_close && !save_unique(archive, "psd", false)) return;
   if (!target || target != canvas_ || !save_unique(folder, extension, true)) return;
   if (save_psd_and_close && target && target == canvas_) close_active_document();
-  show_export_receipt(this, save_psd_and_close ? QStringList{folder, archive} : QStringList{folder});
+  show_export_receipt(this, paths);
   fire_theme_event(ThemeSoundEvent::ExportDone);
 }
 
@@ -7094,10 +7089,9 @@ void MainWindow::export_for_web(const WebExportOpening* opening) {
                           ? QStringLiteral("%1 (*.jpg *.jpeg)").arg(QCoreApplication::translate("QObject", filter_name))
                           : QStringLiteral("%1 (*.%2)").arg(QCoreApplication::translate("QObject", filter_name), extension);
   const auto base_name = QFileInfo(session().title.isEmpty() ? tr("Untitled") : session().title).completeBaseName();
-  auto path = get_save_file_name(this, tr("Export for Web"),
-                                 (app_settings().value("studio/exportDirectory").toString().isEmpty()
-                                      ? file_dialog_initial_path(QString(), base_name + '.' + extension)
-                                      : QDir(app_settings().value("studio/exportDirectory").toString()).filePath(base_name + '.' + extension)), filter,
+  const auto folder = QDir(QStandardPaths::writableLocation(QStandardPaths::DesktopLocation)).filePath(QStringLiteral("PS导出"));
+  if (!QDir().mkpath(folder)) { show_status_error(QCoreApplication::translate("ThemeFile", "Could not create the folder \"%1\".").arg(folder)); return; }
+  auto path = get_save_file_name(this, tr("Export for Web"), QDir(folder).filePath(base_name + '.' + extension), filter,
                                  nullptr, QStringLiteral("exportForWebFileDialog"));
   if (path.isEmpty()) {
     return;
@@ -7146,7 +7140,7 @@ void MainWindow::export_for_web(const WebExportOpening* opening) {
     remember_save_directory_for_path(path);
     finish_file_export(tr("Exported %1").arg(path) + export_notes_suffix_for(notices),
                        choice->settings.reveal_when_done, path, /*reveal_is_file*/ true);
-    show_export_receipt(this, {QFileInfo(path).absolutePath()});
+    show_export_receipt(this, {path});
   } catch (const std::exception& error) {
     show_critical_message(this, tr("Export failed"), translated_file_message(error.what()),
                           QStringLiteral("exportFailedMessageBox"));

@@ -1,3 +1,9 @@
+#include <QGroupBox>
+#include <QDate>
+#include <QFileSystemWatcher>
+#include <QStandardPaths>
+#include <QGridLayout>
+#include <QTimer>
 #include "ui/start_panel.hpp"
 
 #include "ui/app_settings.hpp"
@@ -84,14 +90,7 @@ constexpr int kColumnMaxWidth = 560;
 // lines when it folds.
 constexpr int kCreditLineGap = 14;
 constexpr int kCreditLineFoldGap = 2;
-// The Recent Files section is as wide as the panel, up to these caps (at the default text
-// size). The grid uses most of a wide window: nine cells of about 210 px at the cap, so cells
-// do not sprawl from edge to edge of an ultrawide screen. The list stops sooner: a row that
-// long shows the whole of nearly any path, and longer ones are hard to read across.
-// (The browser build keeps no recent files and leaves the section in the column.)
 #ifndef Q_OS_WASM
-constexpr int kRecentGridSectionMaxWidth = 1900;
-constexpr int kRecentListSectionMaxWidth = 900;
 // Space between the buttons and the section.
 constexpr int kRecentSectionTopGap = 28;
 #endif
@@ -228,7 +227,6 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   auto* outer = new QVBoxLayout(this);
   outer->setContentsMargins(kPanelMargin, kPanelMargin, kPanelMargin, kPanelMargin);
   auto* content_layout = outer;
-#ifdef Q_OS_WASM
   // Keep the card and browser actions reachable at 100% scale in short windows.
   // The footer stays outside the scrolling content, as on the desktop panel.
   auto* scroll = new QScrollArea(this);
@@ -242,7 +240,6 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   content_layout->setContentsMargins(0, 0, 0, 0);
   scroll->setWidget(scroll_content);
   outer->addWidget(scroll, 1);
-#endif
 
   auto* column = new QWidget(this);
   column_ = column;
@@ -576,95 +573,127 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   column_layout->addSpacing(2);
   column_layout->addWidget(wasm_note);
 #else
-  // How the panel uses its height (GitHub issue 750 follow-up): the compact block, then the
-  // section, between a stretch of 3 above and one of 4 below. The section's box asks for the
-  // height of all its entries and may shrink to one row. While everything fits, the two
-  // stretches share what is left and the block sits about in the middle, as it always did.
-  // Once the entries need more than the panel has, the stretches are empty: the header is at
-  // the top margin and the box takes all the height down to the bottom margin (or to the
-  // update status line while that shows), scrolling the rest.
-  // Nothing jumps between the two: the box is the only item that gives way.
-  // Across, the section takes the row's width up to its cap and is centered in what is left.
-  auto* library = new QWidget(this);
-  library->setMaximumWidth(ui_text_length(kColumnMaxWidth));
-  auto* folders_layout = new QVBoxLayout(library);
-  folders_layout->setContentsMargins(0, 6, 0, 8);
-  auto* folder_bar = new QHBoxLayout;
-  auto* heading = new QLabel;
-  QFont heading_font = heading->font();
-  heading_font.setBold(true);
-  heading->setFont(heading_font);
-  folder_bar->addWidget(heading);
-  pinned_folders_ = new QComboBox;
-  pinned_folders_->setObjectName("studioPinnedFolders");
-  pinned_folders_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-  folder_bar->addWidget(pinned_folders_, 1);
-  auto* add = new QPushButton;
-  auto* remove = new QPushButton;
-  folder_bar->addWidget(add);
-  folder_bar->addWidget(remove);
-  folders_layout->addLayout(folder_bar);
-  auto* hint = new QLabel;
-  hint->setWordWrap(true);
-  folders_layout->addWidget(hint);
-  auto* files = new QListView;
-  files->setObjectName("studioPinnedFiles");
-  files->setMinimumHeight(ui_text_length(54));
-  files->setMaximumHeight(ui_text_length(132));
-  files->setEditTriggers(QAbstractItemView::NoEditTriggers);
-  auto* model = new QFileSystemModel(files);
-  model->setReadOnly(true);
-  model->setFilter(QDir::Files | QDir::NoDotAndDotDot);
-  model->setNameFilters({"*.psd","*.psb","*.png","*.jpg","*.jpeg","*.webp","*.tif","*.tiff","*.gif","*.bmp","*.svg","*.ora","*.avif","*.heic","*.jxl"});
-  model->setNameFilterDisables(false);
-  files->setModel(model);
-  folders_layout->addWidget(files);
-  auto* library_row = new QHBoxLayout;
-  library_row->addStretch();
-  library_row->addWidget(library, 1000);
-  library_row->addStretch();
-  content_layout->addLayout(library_row);
-  const auto refresh = [=,this] {
-    const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
-    heading->setText(zh ? QStringLiteral("常用文件夹") : QStringLiteral("Pinned folders"));
-    add->setText(zh ? QStringLiteral("添加…") : QStringLiteral("Add…"));
-    remove->setText(zh ? QStringLiteral("取消固定") : QStringLiteral("Unpin"));
-    const auto path = pinned_folders_->currentData().toString();
-    const bool present = !path.isEmpty() && QDir(path).exists();
-    pinned_folders_->setToolTip(QDir::toNativeSeparators(path));
-    pinned_folders_->setVisible(!path.isEmpty());
-    remove->setVisible(!path.isEmpty());
-    hint->setText(path.isEmpty() ? (zh ? QStringLiteral("把模板文件夹拖到这里，下次打开 Patchy 还能找到。") : QStringLiteral("Drop a folder here to keep its templates on Home."))
-                         : (zh ? QStringLiteral("文件夹暂时不可用，请检查原位置。") : QStringLiteral("Folder unavailable. Check its original location.")));
-    hint->setVisible(!present);
-    files->setVisible(present);
-    if (present) files->setRootIndex(model->setRootPath(path));
+  content_layout->addWidget(recent_section_);
+  auto* library = new QWidget;
+  auto* cards = new QGridLayout(library);
+  cards->setContentsMargins(0, 10, 0, 0);
+  cards->setSpacing(10);
+  for (int column = 0; column < 2; ++column) cards->setColumnStretch(column, 1);
+  content_layout->addWidget(library);
+  rebuild_folder_cards_ = [this, cards, library] {
+    while (auto* entry = cards->takeAt(0)) {
+      if (auto* widget = entry->widget()) {
+        widget->hide();
+        widget->deleteLater();
+      }
+      delete entry;
+    }
+    const auto paths = app_settings().value("studio/pinnedFolders").toStringList();
+    folder_card_date_ = QDate::currentDate().toString("yyyy-MM/yyyy.MM.dd");
+    const auto today =
+        QDir(QStandardPaths::writableLocation(QStandardPaths::DesktopLocation)).filePath(folder_card_date_);
+    for (int i = 0; i < std::max(4, static_cast<int>(paths.size()) + 1); ++i) {
+      const bool daily = i == 0;
+      const auto path = daily ? today : paths.value(i - 1);
+      auto* card = new QGroupBox(library);
+      card->setMinimumWidth(0);
+      card->setTitle(daily            ? (QCoreApplication::translate("PatchyStudio", "Today's PSDs"))
+                     : path.isEmpty() ? (QCoreApplication::translate("PatchyStudio", "Pinned folder"))
+                                      : QFileInfo(path).fileName());
+      card->setToolTip(QDir::toNativeSeparators(path));
+      cards->addWidget(card, i / 2, i % 2);
+      auto* column = new QVBoxLayout(card);
+      if (path.isEmpty()) {
+        auto* add = new QPushButton(QCoreApplication::translate("PatchyStudio", "＋ Add folder"));
+        card->setMinimumHeight(ui_text_length(170));
+        column->addWidget(add, 0, Qt::AlignCenter);
+        add->setCursor(Qt::PointingHandCursor);
+        connect(add, &QPushButton::clicked, card, [this, card] {
+          auto path = get_existing_directory(this, card->title(), QString());
+          if (!path.isEmpty()) pin_folders({path});
+        });
+        continue;
+      }
+      auto* bar = new QHBoxLayout;
+      column->addLayout(bar);
+      auto* search = new QLineEdit;
+      search->setMinimumWidth(0);
+      search->setPlaceholderText(QCoreApplication::translate("PatchyStudio", "Filter files…"));
+      bar->addWidget(search, 1);
+      auto* views = new QComboBox;
+      views->addItems(QStringList{QCoreApplication::translate("PatchyStudio", "List"),
+                                  QCoreApplication::translate("PatchyStudio", "Grid")});
+      const QString key = "studio/folderViews/" +
+                          (daily ? QStringLiteral("today") : QString::fromLatin1(path.toUtf8().toHex()));
+      views->setCurrentIndex(app_settings().value(key, true).toBool() ? 1 : 0);
+      bar->addWidget(views);
+      if (!daily) {
+        auto* remove = new QToolButton;
+        remove->setText("×");
+        remove->setToolTip(QCoreApplication::translate("PatchyStudio", "Unpin"));
+        bar->addWidget(remove);
+        connect(remove, &QToolButton::clicked, card, [this, path] {
+          auto remaining = app_settings().value("studio/pinnedFolders").toStringList();
+          remaining.removeAll(path);
+          app_settings().setValue("studio/pinnedFolders", remaining);
+          rebuild_folder_cards_();
+        });
+      }
+      auto* list = new RecentFileList(card, 5);
+      list->setObjectName("studioPinnedFiles");
+      list->setProperty("folderPath", path);
+      list->setMinimumWidth(0);
+      list->setMinimumHeight(ui_text_length(155));
+      list->setMaximumHeight(ui_text_length(280));
+      column->addWidget(list);
+      auto* cache = recent_thumbnails_;
+      auto* watcher = new QFileSystemWatcher(card);
+      const auto files = std::make_shared<QStringList>();
+      const auto filter = [=] {
+        fill_recent_file_list(*list, *files, search->text(),
+                              QCoreApplication::translate("PatchyStudio", "No matching files"));
+        list->set_grid_view(views->currentIndex() == 1, cache, 2);
+      };
+      const auto refresh = [=] {
+        const QDir dir(path);
+        files->clear();
+        if (dir.exists()) {
+          if (!watcher->directories().contains(path)) watcher->addPath(path);
+          const QStringList filters =
+              daily ? QStringList{"*.psd", "*.psb"}
+                    : QStringList{"*.psd", "*.psb", "*.png", "*.jpg", "*.jpeg", "*.webp", "*.tif", "*.tiff",
+                                  "*.gif", "*.bmp", "*.svg", "*.ora", "*.avif", "*.heic", "*.jxl"};
+          for (const auto& name : dir.entryList(filters, QDir::Files, QDir::Time))
+            *files << dir.filePath(name);
+        } else if (daily) {
+          QDir parent(QFileInfo(path).absolutePath());
+          if (!parent.exists()) parent = QDir(QFileInfo(parent.path()).absolutePath());
+          if (parent.exists() && !watcher->directories().contains(parent.path()))
+            watcher->addPath(parent.path());
+        }
+        filter();
+      };
+      connect(watcher, &QFileSystemWatcher::directoryChanged, card, refresh);
+      connect(search, &QLineEdit::textChanged, card, filter);
+      connect(views, &QComboBox::currentIndexChanged, card, [=](int index) {
+        app_settings().setValue(key, index == 1);
+        filter();
+      });
+      connect(cache, &RecentThumbnailCache::thumbnail_changed, list,
+              [list](const QString& p) { list->update_path(p); });
+      connect(list, &QListWidget::itemClicked, card, [this](QListWidgetItem* item) {
+        const auto p = item->data(kRecentPathRole).toString();
+        if (!p.isEmpty()) emit recent_file_requested(p);
+      });
+      refresh();
+    }
   };
-  connect(pinned_folders_, &QComboBox::currentIndexChanged, this, refresh);
-  connect(files, &QListView::activated, this, [this, model](const QModelIndex& index) {
-    const auto file = model->fileInfo(index);
-    if (file.isFile()) emit recent_file_requested(file.absoluteFilePath());
+  retranslation_callbacks_.push_back(rebuild_folder_cards_);
+  auto* rollover = new QTimer(this);
+  connect(rollover, &QTimer::timeout, this, [this] {
+    if (isVisible() && folder_card_date_ != QDate::currentDate().toString("yyyy-MM/yyyy.MM.dd")) rebuild_folder_cards_();
   });
-  connect(add, &QPushButton::clicked, this, [=,this] {
-    const QString folder = get_existing_directory(this, heading->text(), pinned_folders_->currentData().toString());
-    if (!folder.isEmpty()) pin_folders({folder});
-  });
-  connect(remove, &QPushButton::clicked, this, [this] {
-    const int index = pinned_folders_->currentIndex();
-    if (index < 0) return;
-    pinned_folders_->removeItem(index);
-    QStringList paths;
-    for (int i=0;i<pinned_folders_->count();++i) paths.append(pinned_folders_->itemData(i).toString());
-    app_settings().setValue("studio/pinnedFolders", paths);
-  });
-  for (const auto& path : app_settings().value("studio/pinnedFolders").toStringList())
-    pinned_folders_->addItem(QFileInfo(path).fileName().isEmpty() ? path : QFileInfo(path).fileName(),path);
-  retranslation_callbacks_.push_back(refresh);
-  auto* recent_row = new QHBoxLayout();
-  recent_row->addStretch(1);
-  recent_row->addWidget(recent_section_, 1000);
-  recent_row->addStretch(1);
-  content_layout->addLayout(recent_row);
+  rollover->start(30000);
 #endif
 
   // The bottom of the panel holds one thing: the startup update-check status, hidden until the
@@ -1066,29 +1095,14 @@ void StartPanel::set_recent_grid_view(bool grid) {
 void StartPanel::apply_recent_view() {
   recent_list_view_button_->setChecked(!recent_grid_view_);
   recent_grid_view_button_->setChecked(recent_grid_view_);
-  recent_list_->set_grid_view(recent_grid_view_, recent_thumbnails_, kMaxRecentEntries);
+  recent_list_->set_grid_view(recent_grid_view_, recent_thumbnails_, 2);
   update_recent_section_width();
   recent_list_->updateGeometry();
 }
 
 void StartPanel::update_recent_section_width() {
 #ifndef Q_OS_WASM
-  int cap = ui_text_length(kRecentListSectionMaxWidth);
-  if (recent_grid_view_) {
-    // A few entries get a box of their own size, not a wide frame around three cells: the
-    // width at which they fill one row at the target cell width, but never narrower than the
-    // compact block above. From the unfiltered count, so the filter never resizes the box.
-    recent_list_->ensurePolished();
-    const int entries = std::max(1, static_cast<int>(recent_paths_.size()));
-    // The block is wider with the buttons beside its header: its cap then (set with the
-    // placement, so typing a filter never moves it).
-    const int block = buttons_beside_header_ ? column_->maximumWidth() : ui_text_length(kColumnMaxWidth);
-    cap = std::clamp(recent_list_->width_for_grid_columns(entries), std::min(block, kRecentGridSectionMaxWidth),
-                     kRecentGridSectionMaxWidth);
-  }
-  if (recent_section_->maximumWidth() != cap) {
-    recent_section_->setMaximumWidth(cap);
-  }
+  recent_section_->setMaximumWidth(QWIDGETSIZE_MAX);
 #endif
 }
 
@@ -1199,22 +1213,25 @@ void StartPanel::paintEvent(QPaintEvent* event) {
 }
 
 void StartPanel::pin_folders(const QStringList& folders) {
-  if (!pinned_folders_) return;
+  auto paths = app_settings().value("studio/pinnedFolders").toStringList();
+  bool changed = false;
   for (const auto& folder : folders) {
     const QFileInfo info(folder);
-    const QString path = info.canonicalFilePath();
-    if (!info.isDir() || path.isEmpty()) continue;
-    if (pinned_folders_->findData(path) < 0)
-      pinned_folders_->addItem(info.fileName().isEmpty() ? path : info.fileName(), path);
-    pinned_folders_->setCurrentIndex(pinned_folders_->findData(path));
+    const auto path = info.canonicalFilePath();
+    if (!info.isDir() || path.isEmpty() || paths.contains(path)) continue;
+    paths << path;
+    changed = true;
   }
-  QStringList paths;
-  for (int i=0;i<pinned_folders_->count();++i) paths.append(pinned_folders_->itemData(i).toString());
-  app_settings().setValue("studio/pinnedFolders", paths);
+  if (changed) {
+    app_settings().setValue("studio/pinnedFolders", paths);
+    if (rebuild_folder_cards_) rebuild_folder_cards_();
+  }
+
 }
 
 void StartPanel::showEvent(QShowEvent* event) {
   QWidget::showEvent(event);
+  if (rebuild_folder_cards_) rebuild_folder_cards_();
   // The panel comes back with a clean filter, focused, so the next file can be
   // found by typing its name without clicking first, and at the top of the list,
   // where the file just closed is.

@@ -1695,10 +1695,26 @@ void MainWindow::build_tool_palette(ActionBuildContext& ctx) {
       members[(current + 1) % members.size()]->trigger();
       return true;
     };
-    QObject::connect(cycle, &QAction::triggered, button, [step_group] { step_group(ToolGroupStep::Cycle); });
+    QObject::connect(cycle, &QAction::triggered, button, [this, step_group, default_action] {
+      if (default_action->data().toInt() == static_cast<int>(CanvasTool::Eyedropper) && has_active_document()) {
+        const auto id = document().active_layer_id();
+        const auto* layer = id ? std::as_const(document()).find_layer(*id) : nullptr;
+        if (layer && layer->vector_shape() && !layer_is_fill_layer(*layer)) {
+          default_action->trigger();
+          studio_pick_stroke_ = true;
+          return;
+        }
+      }
+      step_group(ToolGroupStep::Cycle);
+    });
     if (!cycle_shortcut.isEmpty() && default_action->data().toInt() != static_cast<int>(CanvasTool::SelectionBrush)) {
       new ToolGroupLetterFilter(
           default_action, QKeySequence(cycle_shortcut[0].key()), [this, step_group, default_action] {
+            if (default_action->data().toInt() == static_cast<int>(CanvasTool::Eyedropper) && has_active_document()) {
+              const auto id = document().active_layer_id();
+              const auto* layer = id ? std::as_const(document()).find_layer(*id) : nullptr;
+              if (layer && layer->vector_shape() && !layer_is_fill_layer(*layer)) { default_action->trigger(); return true; }
+            }
             if (!use_shift_for_tool_switch_) {
               return step_group(ToolGroupStep::Walk);
             }
@@ -1798,6 +1814,7 @@ void MainWindow::build_tool_palette(ActionBuildContext& ctx) {
   pick_menu->setObjectName(QStringLiteral("pickToolMenu"));
   bind_widget_text(pick_menu, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Pick Tools"));
   auto* pick_action = create_flyout_tool_action(pick_menu, tr("Pick"), CanvasTool::Eyedropper, QKeySequence(Qt::Key_I));
+  connect(pick_action, &QAction::triggered, this, [this] { studio_pick_stroke_ = false; });
   auto* ruler_action = create_flyout_tool_action(pick_menu, tr("Ruler"), CanvasTool::Ruler, QKeySequence());
   auto* pick_tool_button = new QToolButton(tool_palette);
   pick_tool_button->setObjectName(QStringLiteral("pickToolButton"));

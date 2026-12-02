@@ -2021,6 +2021,9 @@ private:
   void new_color_adjustment_group(bool master);
   void reveal_color_properties();
   QWidget* build_color_properties();
+  QWidget* build_studio_shape_properties();
+  void studio_pick_shape_color(LayerId id, bool stroke, QColor sampled = QColor{});
+  bool studio_pick_stroke_{false};
   std::vector<std::function<void()>> color_properties_sync_;
   void apply_threshold_adjustment(const ThresholdSettings& settings, bool allow_identity = false);
   void new_exposure_adjustment_layer();

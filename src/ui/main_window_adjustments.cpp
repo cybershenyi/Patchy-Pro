@@ -28,6 +28,7 @@
 #include <QGroupBox>
 #include <QLabel>
 #include <QSlider>
+#include <QWheelEvent>
 #include <QSpinBox>
 #include <QSignalBlocker>
 #include <QVBoxLayout>
@@ -144,6 +145,74 @@ bool is_color_group(const Layer& layer) {
          layer.name() == "颜色和自然饱和度" || layer.name() == "Color and Vibrance";
 }
 
+// Keep the controls with the native PSD lookup. The lookup itself remains usable
+// in other editors, including when the layer is clipped to its neighbour.
+constexpr std::string_view master_prefix = "Patchy.ColorMaster.v1:";
+constexpr std::string_view vibrance_prefix = "Patchy.ColorVibrance.v1:";
+bool studio_lookup(const AdjustmentSettings& s) {
+  return s.kind == AdjustmentKind::ColorLookup &&
+         (s.color_lookup.name.starts_with(master_prefix) || s.color_lookup.name.starts_with(vibrance_prefix));
+}
+AdjustmentSettings decode_master(AdjustmentSettings s) {
+  if (!studio_lookup(s)) return s;
+  const auto values =
+      QString::fromStdString(s.color_lookup.name.substr(s.color_lookup.name.find(':') + 1)).split(',');
+  if (values.size() != 9) return s;
+  auto& b = s.color_balance;
+  b.cyan_red = values[0].toInt();
+  b.yellow_blue = -b.cyan_red;
+  b.magenta_green = -values[1].toInt();
+  s.vibrance.vibrance = values[2].toInt();
+  s.vibrance.saturation = values[3].toInt();
+  s.hue_saturation.hue_shift = values[4].toInt();
+  s.hue_saturation.saturation_delta = values[5].toInt();
+  s.hue_saturation.lightness_delta = values[6].toInt();
+  s.brightness_contrast.brightness = values[7].toInt();
+  s.brightness_contrast.contrast = values[8].toInt();
+  return s;
+}
+AdjustmentSettings master_lookup(AdjustmentSettings s) {
+  const auto prefix = s.color_lookup.name.starts_with(vibrance_prefix) ? vibrance_prefix : master_prefix;
+  QStringList values;
+  for (int v :
+       {s.color_balance.cyan_red, -s.color_balance.magenta_green, s.vibrance.vibrance, s.vibrance.saturation,
+        s.hue_saturation.hue_shift, s.hue_saturation.saturation_delta, s.hue_saturation.lightness_delta,
+        s.brightness_contrast.brightness, s.brightness_contrast.contrast})
+    values << QString::number(v);
+  constexpr int size = 17;
+  std::vector<std::uint16_t> grid;
+  grid.reserve(size * size * size * 3);
+  const auto byte = [](int n) { return static_cast<std::uint8_t>((n * 255 + 8) / 16); };
+  for (int b = 0; b < size; ++b)
+    for (int g = 0; g < size; ++g)
+      for (int r = 0; r < size; ++r) {
+        const RgbColor input{byte(r), byte(g), byte(b)};
+        auto output = input;
+        for (auto kind : {AdjustmentKind::ColorBalance, AdjustmentKind::Vibrance,
+                          AdjustmentKind::HueSaturation, AdjustmentKind::BrightnessContrast}) {
+          s.kind = kind;
+          output = apply_adjustment_to_color(output, s);
+        }
+        const auto channel = [](int idx, int from, int to) {
+          return std::clamp((idx * 65535 + 8) / 16 + (to - from) * 257, 0, 65535);
+        };
+        grid.push_back(channel(r, input.red, output.red));
+        grid.push_back(channel(g, input.green, output.green));
+        grid.push_back(channel(b, input.blue, output.blue));
+      }
+  s.kind = AdjustmentKind::ColorLookup;
+  s.color_lookup.table = make_color_lookup_table(size, std::move(grid));
+  s.color_lookup.name = std::string(prefix) + values.join(',').toStdString();
+  return s;
+}
+template <class Control>
+class DragOnlyControl final : public Control {
+ public:
+  using Control::Control;
+
+ protected:
+  void wheelEvent(QWheelEvent* event) override { event->ignore(); }
+};
 }  // namespace
 
 void MainWindow::populate_new_adjustment_layer_menu(QMenu* menu, const QString& object_name_prefix) {
@@ -218,30 +287,9 @@ void MainWindow::new_color_adjustment_group(bool master) {
   if (!has_active_document() || !canvas_) return;
   const QString name = master ? studio_color_label("Color Master", "调色大师")
                               : studio_color_label("Color and Vibrance", "颜色和自然饱和度");
-  auto& doc = document();
-  Layer group(doc.allocate_layer_id(), name.toStdString(), LayerKind::Group);
-  group.set_blend_mode(BlendMode::PassThrough);
-  group.metadata()[color_group_key] = master ? "master" : "vibrance";
-  const auto add = [&](AdjustmentKind kind, QString title) {
-    AdjustmentSettings settings;
-    settings.kind = kind;
-    group.children().push_back(build_adjustment_layer(title, settings));
-  };
-  add(AdjustmentKind::ColorBalance, studio_color_label("White balance", "白平衡"));
-  add(AdjustmentKind::Vibrance, tr("Vibrance"));
-  if (master) {
-    add(AdjustmentKind::HueSaturation, tr("Hue/Saturation"));
-    add(AdjustmentKind::BrightnessContrast, tr("Brightness/Contrast"));
-  }
-  const auto id = group.id();
-  const auto selected = selected_or_active_layer_ids();
-  push_undo_snapshot(name);
-  insert_layer_after_anchor(doc, std::move(group), selected.empty() ? std::nullopt : std::optional(selected.front()));
-  doc.set_active_layer(id);
-  refresh_layer_list();
-  refresh_layer_controls();
-  refresh_document_info();
-  canvas_->document_changed();
+  AdjustmentSettings initial;
+  if (!master) initial.color_lookup.name = vibrance_prefix;
+  create_adjustment_layer(name, master_lookup(initial));
   reveal_color_properties();
 }
 
@@ -267,7 +315,7 @@ QWidget* MainWindow::build_color_properties() {
   color_properties_sync_.push_back([panel, title, selected] {
     auto* layer = selected();
     auto settings = layer && layer->kind() == LayerKind::Adjustment ? adjustment_settings_from_layer(*layer) : std::nullopt;
-    bool visible = layer && (is_color_group(*layer) || (settings && (settings->kind == AdjustmentKind::Vibrance ||
+    bool visible = layer && (is_color_group(*layer) || (settings && (studio_lookup(*settings) || settings->kind == AdjustmentKind::Vibrance ||
       settings->kind == AdjustmentKind::BrightnessContrast || settings->kind == AdjustmentKind::HueSaturation)));
     panel->setVisible(visible);
     if (visible) title->setText(QString::fromStdString(layer->name()));
@@ -287,6 +335,10 @@ QWidget* MainWindow::build_color_properties() {
         const auto settings = adjustment_settings_from_layer(layer);
         return settings && settings->kind == kind;
       };
+      if (auto s = adjustment_settings_from_layer(*root); s && studio_lookup(*s)) {
+        if (s->color_lookup.name.starts_with(master_prefix) || kind == AdjustmentKind::ColorBalance || kind == AdjustmentKind::Vibrance) return root;
+        return nullptr;
+      }
       if (is_color_group(*root)) {
         for (const auto& child : std::as_const(*root).children())
           if (matches(child)) return document().find_layer(child.id());
@@ -300,8 +352,11 @@ QWidget* MainWindow::build_color_properties() {
     });
     return [this, rows, target](auto name, int lo, int hi, auto read, auto write) {
       auto* line = new QHBoxLayout;
-      auto* slider = new QSlider(Qt::Horizontal);
-      auto* field = new QSpinBox;
+      auto* slider = new DragOnlyControl<QSlider>(Qt::Horizontal);
+      slider->setTracking(false);
+      slider->setStyleSheet("QSlider::groove:horizontal{height:4px;background:palette(mid);border-radius:2px}QSlider::sub-page:horizontal{background:palette(highlight);border-radius:2px}QSlider::handle:horizontal{width:12px;margin:-5px 0;border-radius:6px;background:palette(button);border:1px solid palette(dark)}");
+      auto* field = new DragOnlyControl<QSpinBox>;
+      field->setFixedWidth(field->fontMetrics().horizontalAdvance("−180") + 28);
       slider->setRange(lo, hi);
       field->setRange(lo, hi);
       field->setKeyboardTracking(false);
@@ -311,6 +366,7 @@ QWidget* MainWindow::build_color_properties() {
         field->setAccessibleName(name());
         slider->setAccessibleName(name());
       });
+      caption->setFixedWidth(caption->fontMetrics().horizontalAdvance(QStringLiteral("自然饱和度")) + 8);
       line->addWidget(caption);
       line->addWidget(slider, 1);
       line->addWidget(field);
@@ -319,8 +375,9 @@ QWidget* MainWindow::build_color_properties() {
         if (auto* layer = target()) {
           const auto settings = adjustment_settings_from_layer(*layer);
           const QSignalBlocker blockSlider(slider), blockField(field);
-          slider->setValue(read(*settings));
-          field->setValue(read(*settings));
+          auto controls = decode_master(*settings);
+          slider->setValue(read(controls));
+          field->setValue(read(controls));
         }
       });
       connect(slider, &QSlider::valueChanged, field, &QSpinBox::setValue);
@@ -328,12 +385,15 @@ QWidget* MainWindow::build_color_properties() {
         auto* layer = target();
         if (!layer || layer_id_locks_image_pixels(layer->id())) return;
         auto settings = adjustment_settings_from_layer(*layer);
-        if (!settings || read(*settings) == value) return;
+        if (!settings) return;
+        *settings = decode_master(*settings);
+        if (read(*settings) == value) return;
         if (!slider->isSliderDown() || !slider->property("colorDragUndo").toBool()) {
           push_undo_snapshot(name());
           slider->setProperty("colorDragUndo", slider->isSliderDown());
         }
         write(*settings, value);
+        if (studio_lookup(*settings)) *settings = master_lookup(*settings);
         configure_adjustment_layer(*layer, *settings);
         canvas_->document_changed();
         for (const auto& sync : color_properties_sync_) sync();
@@ -370,12 +430,38 @@ QWidget* MainWindow::build_color_properties() {
   register_retranslation([detail] { detail->setText(studio_color_label("Advanced settings…", "高级参数…")); });
   color_properties_sync_.push_back([detail, selected] {
     const auto* layer = selected();
-    detail->setVisible(layer && layer->kind() == LayerKind::Adjustment);
+    const auto s = layer ? adjustment_settings_from_layer(*layer) : std::nullopt;
+    detail->setVisible(s && !studio_lookup(*s));
   });
   connect(detail, &QPushButton::clicked, this, [this] {
     setProperty("studioDetailedColorEdit", true);
     edit_active_adjustment_layer();
     setProperty("studioDetailedColorEdit", false);
+  });
+  auto* reset = new QPushButton;
+  layout->addWidget(reset);
+  register_retranslation(
+      [reset] { reset->setText(QCoreApplication::translate("PatchyStudio", "Reset adjustments")); });
+  connect(reset, &QPushButton::clicked, this, [this, selected, reset] {
+    auto* layer = selected();
+    if (!layer || layer_id_locks_image_pixels(layer->id())) return;
+    push_undo_snapshot(reset->text());
+    const auto clear = [](Layer& part) {
+      if (auto old = adjustment_settings_from_layer(part)) {
+        AdjustmentSettings neutral;
+        neutral.kind = old->kind;
+        neutral.color_lookup.name = old->color_lookup.name;
+        configure_adjustment_layer(part, studio_lookup(*old) ? master_lookup(neutral) : neutral);
+      }
+    };
+    if (is_color_group(*layer)) {
+      for (auto& child : layer->children())
+        if (!layer_id_locks_image_pixels(child.id())) clear(child);
+    } else
+      clear(*layer);
+    canvas_->document_changed();
+    for (const auto& sync : color_properties_sync_) sync();
+    refresh_layer_thumbnails();
   });
   panel->hide();
   return panel;
@@ -931,7 +1017,7 @@ void MainWindow::edit_active_adjustment_layer() {
     show_status_error(tr("This adjustment layer has no editable settings"));
     return;
   }
-  if ((original_settings->kind == AdjustmentKind::Vibrance ||
+  if ((studio_lookup(*original_settings) || original_settings->kind == AdjustmentKind::Vibrance ||
        original_settings->kind == AdjustmentKind::BrightnessContrast ||
        original_settings->kind == AdjustmentKind::HueSaturation) && !property("studioDetailedColorEdit").toBool()) {
     reveal_color_properties();

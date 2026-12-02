@@ -1,10 +1,10 @@
 # Installing Patchy on Linux
 
-[Back to Patchy](../README.md#download)
+[Back to Patchy](https://github.com/SethRobinson/Patchy#download)
 
 Patchy for Linux comes as a Flatpak (x86_64 and ARM64) from Patchy's own repository, as a
 single-file Flatpak bundle, and as an AppImage (x86_64). The download links are in the
-[README's download table](../README.md#download).
+[README's download table](https://github.com/SethRobinson/Patchy#download).
 
 ## Flatpak
 

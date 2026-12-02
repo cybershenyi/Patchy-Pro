@@ -9,7 +9,7 @@ For editing tools, files and formats, see the [full feature list](features.md).
 
 ## Platforms, privacy and updates
 
-- Cross-platform: Windows (x64, and native ARM64 without PDF import) leads, with native macOS (Apple Silicon), Linux (x86_64 Flatpak and AppImage; ARM64 Flatpak for the Raspberry Pi 5 and other ARM64 Linux) and a browser build; see the [platform support table](../README.md#platform-support)
+- Cross-platform: Windows (x64, and native ARM64 without PDF import) leads, with native macOS (Apple Silicon), Linux (x86_64 Flatpak and AppImage; ARM64 Flatpak for the Raspberry Pi 5 and other ARM64 Linux) and a browser build; see the [platform support table](https://github.com/SethRobinson/Patchy#platform-support)
 - The browser build keeps the commands it cannot run (printing, scanner import, Open Folder, Files as Layers, Place Linked, folder and image-sequence export, G'MIC and GEGL filters, OpenAI Image Tools, float windows, AI control setup) in its menus: choosing one says it needs the desktop version and offers the download page
 - Native C++ and Qt with CPU rendering. Large documents, high bit depths and Object Selection need more memory and time
 - No telemetry or tracking, and no image uploads unless you use Plugins > Companions > OpenAI Image Tools via API Key, which sends your prompt and the images you choose (reference images, the area around your selection for Edit and Remove, the whole image for Expand, the starting image for Animate, or the image you describe) to OpenAI when you click Create, Edit, Remove, Expand, Animate or Describe Image. Optional update checks contact GitHub. Patchy downloads one-click updates on Windows and the Linux AppImage, and optional models for High Quality Object Selection, PP-OCR text recognition and TrustMark watermarks on request. Settings live in a plain local file; the installer leaves your file associations unchanged
@@ -67,8 +67,16 @@ Saved files use the current document name and a numbered suffix if needed.
 Recorded actions can receive shortcuts in Preferences. Actions live in the Studio
 settings folder. Character is a dock with font and size controls. On macOS the
 title-bar language button switches between Simplified Chinese and English. The Studio main window
-displays “Patchy 专业无敌屌炸天Pro版”. Each document tab shows its file name and an asterisk for unsaved edits.
+displays “Patchy Pro 2026”. Each document tab shows its file name and an asterisk for unsaved edits.
 
 The right dock columns resize independently. AI Image Tools wraps prompts in a narrow dock and shows provider pricing under Config. On macOS the native title strip follows the tool options bar color above the welcome screen and document workspace.
+
+The welcome screen shows the current day's archive first and supports pinned folder cards with thumbnails, filtering and separate list or grid choices. Double-click a document tab to rename it. The status bar reports process CPU and resident memory.
+
+Color Master is one clip-able adjustment layer. Properties shows white balance, vibrance, hue/saturation and brightness/contrast controls and a reset button. Patchy saves the combined RGB transform in a PSD Color Lookup adjustment and restores its editable controls when reopened.
+
+On a vector shape, Properties offers solid fill stacks, stroke opacity and alignment, dash and join settings, and separate live rectangle radii. Double-click its thumbnail to choose a fill color, or Shift-double-click for the stroke. I picks a fill from the canvas and Shift+I targets the stroke.
+
+F12 writes an image to the desktop’s PS导出 folder. F10 writes a dated PSD archive as well and closes the document after both files succeed. The receipt names each file and links to its folder.
 
 Filter > Percentage Quality Copy (Shift+F11) stamps the visible canvas into an aligned top layer at 60%, 40%, 30%, or 10% JPEG quality. Its editable mask comes from the current selection, including partial coverage. The dialog remembers the last successful quality.

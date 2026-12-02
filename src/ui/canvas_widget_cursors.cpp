@@ -12,6 +12,7 @@
 #include "ui/tool_modifier_style.hpp"
 #include "ui/theme_script_host.hpp"
 #include "ui/tool_cursors.hpp"
+#include "ui/icon_theme.hpp"
 
 #include <QApplication>
 #include <QColor>
@@ -710,6 +711,10 @@ void CanvasWidget::update_tool_cursor() {
     paint_brush_center_cross(painter, center);
     painter.end();
     cache_brush_cursor(false, diameter, extent, QCursor(pixmap, center.x(), center.y()));
+    return;
+  }
+  if (tool_ == CanvasTool::Fill) {
+    setCursor(QCursor(themed_svg_icon(QStringLiteral("tool-fill")).pixmap(24,24), 20, 20));
     return;
   }
   setCursor(Qt::CrossCursor);

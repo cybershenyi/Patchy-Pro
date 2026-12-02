@@ -123,7 +123,8 @@ class StartPanel final : public QWidget {
   // Every existing recent file, filter or no filter; the list widget holds only
   // the rows the filter currently keeps.
   std::vector<std::function<void()>> retranslation_callbacks_;
-  QComboBox* pinned_folders_{nullptr};
+  std::function<void()> rebuild_folder_cards_;
+  QString folder_card_date_;
   QStringList recent_paths_;
   QLabel* recent_label_{nullptr};
   QLineEdit* recent_filter_edit_{nullptr};

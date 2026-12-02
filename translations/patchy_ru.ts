@@ -970,6 +970,161 @@
     </message>
 </context>
 <context>
+    <name>PatchyStudio</name>
+    <message>
+        <source>Reset adjustments</source>
+        <translation>Сбросить коррекцию</translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation>Заливка</translation>
+    </message>
+    <message>
+        <source>Add fill</source>
+        <translation>Добавить заливку</translation>
+    </message>
+    <message>
+        <source>Remove fill</source>
+        <translation>Удалить заливку</translation>
+    </message>
+    <message>
+        <source>Visible</source>
+        <translation>Видимое</translation>
+    </message>
+    <message>
+        <source>Stroke</source>
+        <translation>Обводка</translation>
+    </message>
+    <message>
+        <source>Inside</source>
+        <translation>Внутри</translation>
+    </message>
+    <message>
+        <source>Center</source>
+        <translation>По центру</translation>
+    </message>
+    <message>
+        <source>Outside</source>
+        <translation>Снаружи</translation>
+    </message>
+    <message>
+        <source>Weight</source>
+        <translation>Толщина</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>Позиция</translation>
+    </message>
+    <message>
+        <source>Stroke settings…</source>
+        <translation>Параметры обводки…</translation>
+    </message>
+    <message>
+        <source>Miter</source>
+        <translation>Острые</translation>
+    </message>
+    <message>
+        <source>Round</source>
+        <translation>Круглый</translation>
+    </message>
+    <message>
+        <source>Bevel</source>
+        <translation>Фаска</translation>
+    </message>
+    <message>
+        <source>Solid</source>
+        <translation>Непрерывный</translation>
+    </message>
+    <message>
+        <source>Dashed</source>
+        <translation>Штриховая</translation>
+    </message>
+    <message>
+        <source>Join</source>
+        <translation>Соединение</translation>
+    </message>
+    <message>
+        <source>Miter limit</source>
+        <translation>Предел скоса</translation>
+    </message>
+    <message>
+        <source>Style</source>
+        <translation>Стиль</translation>
+    </message>
+    <message>
+        <source>Dash / gap</source>
+        <translation>Штрих / пробел</translation>
+    </message>
+    <message>
+        <source>Corner radius</source>
+        <translation>Радиус угла</translation>
+    </message>
+    <message>
+        <source>Individual corners</source>
+        <translation>Отдельные углы</translation>
+    </message>
+    <message>
+        <source>All corners</source>
+        <translation>Все углы</translation>
+    </message>
+    <message>
+        <source>Top left</source>
+        <translation>Вверху слева</translation>
+    </message>
+    <message>
+        <source>Top right</source>
+        <translation>Вверху справа</translation>
+    </message>
+    <message>
+        <source>Bottom right</source>
+        <translation>Внизу справа</translation>
+    </message>
+    <message>
+        <source>Bottom left</source>
+        <translation>Внизу слева</translation>
+    </message>
+    <message>
+        <source>Fill </source>
+        <translation>Заливка </translation>
+    </message>
+    <message>
+        <source>Change color…</source>
+        <translation>Изменить цвет…</translation>
+    </message>
+    <message>
+        <source>Today&apos;s PSDs</source>
+        <translation>Сегодняшние PSD</translation>
+    </message>
+    <message>
+        <source>Pinned folder</source>
+        <translation>Закреплённая папка</translation>
+    </message>
+    <message>
+        <source>＋ Add folder</source>
+        <translation>＋ Добавить папку</translation>
+    </message>
+    <message>
+        <source>Filter files…</source>
+        <translation>Фильтр файлов…</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation>Список</translation>
+    </message>
+    <message>
+        <source>Grid</source>
+        <translation>Сетка</translation>
+    </message>
+    <message>
+        <source>Unpin</source>
+        <translation>Открепить</translation>
+    </message>
+    <message>
+        <source>No matching files</source>
+        <translation>Нет подходящих файлов</translation>
+    </message>
+</context>
+<context>
     <name>QObject</name>
     <message>
         <source>Patchy raster image editor.</source>

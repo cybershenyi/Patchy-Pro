@@ -968,6 +968,161 @@
     </message>
 </context>
 <context>
+    <name>PatchyStudio</name>
+    <message>
+        <source>Reset adjustments</source>
+        <translation>重置调整</translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation>填充</translation>
+    </message>
+    <message>
+        <source>Add fill</source>
+        <translation>添加填充</translation>
+    </message>
+    <message>
+        <source>Remove fill</source>
+        <translation>移除填充</translation>
+    </message>
+    <message>
+        <source>Visible</source>
+        <translation>显示</translation>
+    </message>
+    <message>
+        <source>Stroke</source>
+        <translation>描边</translation>
+    </message>
+    <message>
+        <source>Inside</source>
+        <translation>靠内</translation>
+    </message>
+    <message>
+        <source>Center</source>
+        <translation>居中</translation>
+    </message>
+    <message>
+        <source>Outside</source>
+        <translation>靠外</translation>
+    </message>
+    <message>
+        <source>Weight</source>
+        <translation>宽度</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>位置</translation>
+    </message>
+    <message>
+        <source>Stroke settings…</source>
+        <translation>描边设置…</translation>
+    </message>
+    <message>
+        <source>Miter</source>
+        <translation>尖角</translation>
+    </message>
+    <message>
+        <source>Round</source>
+        <translation>圆角</translation>
+    </message>
+    <message>
+        <source>Bevel</source>
+        <translation>斜角</translation>
+    </message>
+    <message>
+        <source>Solid</source>
+        <translation>实线</translation>
+    </message>
+    <message>
+        <source>Dashed</source>
+        <translation>虚线</translation>
+    </message>
+    <message>
+        <source>Join</source>
+        <translation>连接</translation>
+    </message>
+    <message>
+        <source>Miter limit</source>
+        <translation>斜接限制</translation>
+    </message>
+    <message>
+        <source>Style</source>
+        <translation>样式</translation>
+    </message>
+    <message>
+        <source>Dash / gap</source>
+        <translation>线段 / 间隔</translation>
+    </message>
+    <message>
+        <source>Corner radius</source>
+        <translation>圆角</translation>
+    </message>
+    <message>
+        <source>Individual corners</source>
+        <translation>分别设置四角</translation>
+    </message>
+    <message>
+        <source>All corners</source>
+        <translation>统一圆角</translation>
+    </message>
+    <message>
+        <source>Top left</source>
+        <translation>左上</translation>
+    </message>
+    <message>
+        <source>Top right</source>
+        <translation>右上</translation>
+    </message>
+    <message>
+        <source>Bottom right</source>
+        <translation>右下</translation>
+    </message>
+    <message>
+        <source>Bottom left</source>
+        <translation>左下</translation>
+    </message>
+    <message>
+        <source>Fill </source>
+        <translation>填充 </translation>
+    </message>
+    <message>
+        <source>Change color…</source>
+        <translation>更换颜色…</translation>
+    </message>
+    <message>
+        <source>Today&apos;s PSDs</source>
+        <translation>今天的 PSD</translation>
+    </message>
+    <message>
+        <source>Pinned folder</source>
+        <translation>常驻文件夹</translation>
+    </message>
+    <message>
+        <source>＋ Add folder</source>
+        <translation>＋ 添加文件夹</translation>
+    </message>
+    <message>
+        <source>Filter files…</source>
+        <translation>筛选文件…</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation>列表</translation>
+    </message>
+    <message>
+        <source>Grid</source>
+        <translation>网格</translation>
+    </message>
+    <message>
+        <source>Unpin</source>
+        <translation>取消固定</translation>
+    </message>
+    <message>
+        <source>No matching files</source>
+        <translation>暂无匹配文件</translation>
+    </message>
+</context>
+<context>
     <name>QObject</name>
     <message>
         <source>Default export folder</source>

@@ -37906,6 +37906,22 @@ Locked: %1</source>
         </translation>
     </message>
     <message>
+        <source>Estimated US$%1 (standard rates before discounts)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Estimated ¥%1 (%2 input images, %3 output images)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>See provider bill for cost.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Usage not reported.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 tokens used.</source>
         <translation type="unfinished"></translation>
     </message>

@@ -534,6 +534,12 @@ OpenAiImagesDialog::~OpenAiImagesDialog() {
   client_->cancel();
 }
 
+static QString usd_range(double low, double high) {
+  const auto format = [](double value) { return QString::number(value / 1000000.0, 'f', 5); };
+  const auto a = format(low), b = format(high);
+  return a == b ? a : a + QStringLiteral("–") + b;
+}
+
 void OpenAiImagesDialog::build_ui() {
   auto* root = new QVBoxLayout(this);
   root->setContentsMargins(0, 0, 0, 0);
@@ -1719,6 +1725,7 @@ void OpenAiImagesDialog::generate_expand() {
   client_->generate(
       request,
       [this, session_id, canvas, margins, sent, name, visible](openai::GenerateResult result) {
+        remember_image_cost(result);
         if (!result.images.empty()) task_returned_ = result.images.front().size();
         set_busy(false);
         if (window_ == nullptr || result.images.empty()) {
@@ -1808,6 +1815,16 @@ void OpenAiImagesDialog::generate_description() {
   client_->describe(
       image,
       [this](openai::DescribeResult result) {
+        task_model_ = openai::kDescribeModel;
+        if (result.total_tokens > 0) {
+          QString cost = tr("See provider bill for cost.");
+          if (result.input >= 0 && result.output >= 0 && result.input + result.output == result.total_tokens) {
+            const double charge = (result.input > 272000 ? 4.0 : 2.0) * result.input +
+                                  (result.input > 272000 ? 15.0 : 10.0) * result.output;
+            cost = tr("Estimated US$%1 (standard rates before discounts)").arg(usd_range(charge, charge));
+          }
+          task_cost_ = QLocale().toString(qlonglong(result.total_tokens)) + QStringLiteral(" token · ") + cost;
+        }
         set_busy(false);
         describe_text_edit_->setPlainText(result.text);
         finish_task(TaskOutcome::Completed, 1);
@@ -1881,6 +1898,7 @@ void OpenAiImagesDialog::generate_animation() {
   client_->generate(
       request,
       [this, sheet, layout, delay_ms, edge](openai::GenerateResult result) {
+        remember_image_cost(result);
         if (!result.images.empty()) task_returned_ = result.images.front().size();
         set_busy(false);
         if (window_ == nullptr) {
@@ -2026,6 +2044,7 @@ void OpenAiImagesDialog::generate_masked(bool remove) {
       request,
       [this, session_id, context, coverage, ring, band, keep, layer_region, sent, name, into_active, whole,
        active_session, active_layer, active_revision, original, selection_only](openai::GenerateResult result) {
+        remember_image_cost(result);
         if (!result.images.empty()) task_returned_ = result.images.front().size();
         set_busy(false);
         if (window_ == nullptr || result.images.empty()) {
@@ -2104,6 +2123,8 @@ void OpenAiImagesDialog::generate() {
   }
   task_returned_ = {};
   task_model_.clear();
+  task_cost_.clear();
+  task_provider_ = client_->provider();
   task_quality_.clear();
   task_dimensions_.clear();
   task_operation_ = mode_tabs_->currentIndex();
@@ -2177,6 +2198,7 @@ void OpenAiImagesDialog::start_request() {
   client_->generate(
       request,
       [this, prompt = request.prompt, fit_to_canvas](openai::GenerateResult result) {
+        remember_image_cost(result);
         if (!result.images.empty()) task_returned_ = result.images.front().size();
         set_busy(false);
         if (window_ == nullptr || result.images.empty()) {
@@ -2249,10 +2271,38 @@ void OpenAiImagesDialog::set_busy(bool busy, const QString& message, const QStri
 
 void OpenAiImagesDialog::remember_request(const openai::GenerateRequest& request) {
   task_model_ = request.model;
+  task_input_images_ = static_cast<int>(request.references.size()) + !request.edit_image.isNull();
   if (client_->provider() == openai::Provider::OpenAI) {
     task_quality_ = request.quality;
     task_dimensions_ = openai::size_parameter(request.size);
   }
+}
+
+void OpenAiImagesDialog::remember_image_cost(const openai::GenerateResult& r) {
+  QString cost = tr("See provider bill for cost.");
+  if (task_provider_ == openai::Provider::Seedream &&
+      (task_model_ == openai::kSeedreamModel || task_model_ == "doubao-seedream-5-5")) {
+    int cents = 0;
+    for (const auto& image : r.images) {
+      const qint64 pixels = qint64(image.width()) * image.height();
+      if (pixels <= 0 || pixels > 8300000) { cents = 0; break; }
+      cents += 5 * task_input_images_ + (pixels <= 2610000 ? 13 : pixels <= 4630000 ? 23 : 52);
+    }
+    if (cents > 0) cost = tr("Estimated ¥%1 (%2 input images, %3 output images)")
+        .arg(QString::number(cents / 100.0, 'f', 2)).arg(task_input_images_ * r.images.size()).arg(r.images.size());
+  } else if (task_provider_ == openai::Provider::OpenAI && r.total_tokens > 0 &&
+             (task_model_ == kModelIds[0] || task_model_ == kModelIds[1])) {
+    double low = 5.0 * r.total_tokens, high = 30.0 * r.total_tokens;
+    if (r.input_tokens + r.output_tokens == r.total_tokens) {
+      low = 5.0 * r.input_tokens + 30.0 * r.output_tokens;
+      high = 8.0 * r.input_tokens + 30.0 * r.output_tokens;
+      if (r.text_input >= 0 && r.image_input >= 0 && r.text_input + r.image_input == r.input_tokens)
+        low = high = 5.0 * r.text_input + 8.0 * r.image_input + 30.0 * r.output_tokens;
+    }
+    cost = tr("Estimated US$%1 (standard rates before discounts)").arg(usd_range(low, high));
+  }
+  task_cost_ = (r.total_tokens > 0 ? QLocale().toString(qlonglong(r.total_tokens)) + QStringLiteral(" token")
+                                   : tr("Usage not reported.")) + QStringLiteral(" · ") + cost;
 }
 
 void OpenAiImagesDialog::finish_task(TaskOutcome outcome, int completed) {
@@ -2263,7 +2313,7 @@ void OpenAiImagesDialog::finish_task(TaskOutcome outcome, int completed) {
   const QVariantMap record{{"operation", task_operation_}, {"outcome", static_cast<int>(outcome)},
                            {"requested", task_requested_}, {"completed", completed}, {"ms", milliseconds},
                            {"model", task_model_}, {"quality", task_quality_}, {"size", task_dimensions_},
-                           {"returned", task_returned_}};
+                           {"returned", task_returned_}, {"costSummary", task_cost_}};
   app_settings().setValue("imageServices/lastTask", record);
   refresh_last_task();
 }
@@ -2296,6 +2346,8 @@ void OpenAiImagesDialog::refresh_last_task() {
     const auto returned = record.value("returned").toSize();
     if (!returned.isEmpty()) summary += QStringLiteral(" · ") + tr("Returned %1").arg(openai::size_parameter(returned));
   }
+  const auto cost = record.value("costSummary").toString();
+  if (!cost.isEmpty()) summary += QLatin1Char('\n') + cost;
   last_task_label_->setText(summary);
   last_task_label_->show();
 }

@@ -37990,6 +37990,22 @@ Bloccato: %1</translation>
         </translation>
     </message>
     <message>
+        <source>Estimated US$%1 (standard rates before discounts)</source>
+        <translation>Circa US$%1 (tariffa standard prima degli sconti)</translation>
+    </message>
+    <message>
+        <source>Estimated ¥%1 (%2 input images, %3 output images)</source>
+        <translation>Circa ¥%1 (%2 immagini in ingresso, %3 in uscita)</translation>
+    </message>
+    <message>
+        <source>See provider bill for cost.</source>
+        <translation>Consulta la fattura del fornitore.</translation>
+    </message>
+    <message>
+        <source>Usage not reported.</source>
+        <translation>Consumo non comunicato.</translation>
+    </message>
+    <message>
         <source>%1 tokens used.</source>
         <translation>%1 token usati.</translation>
     </message>

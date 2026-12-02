@@ -38114,6 +38114,22 @@ Zablokowano: %1</translation>
         </translation>
     </message>
     <message>
+        <source>Estimated US$%1 (standard rates before discounts)</source>
+        <translation>Około %1 USD (stawki standardowe przed rabatami)</translation>
+    </message>
+    <message>
+        <source>Estimated ¥%1 (%2 input images, %3 output images)</source>
+        <translation>Około %1 CNY (obrazy wejściowe: %2, wyjściowe: %3)</translation>
+    </message>
+    <message>
+        <source>See provider bill for cost.</source>
+        <translation>Koszt podano na fakturze dostawcy.</translation>
+    </message>
+    <message>
+        <source>Usage not reported.</source>
+        <translation>Brak danych o zużyciu.</translation>
+    </message>
+    <message>
         <source>%1 tokens used.</source>
         <translation>Użyto tokenów: %1.</translation>
     </message>

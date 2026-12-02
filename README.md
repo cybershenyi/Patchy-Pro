@@ -2,9 +2,9 @@
 
 Patchy Studio 是基于开源图像编辑器 Patchy 的中文定制版，支持 PSD 编辑、动作录制、中文段落排版和 AI 局部修图。当前提供 Apple 芯片 Mac 公开测试版。
 
-**[下载 Apple 芯片 Mac 安装包（143.43 MB）](https://github.com/ikun2027/Patchy/releases/download/studio-v1.44.18/Patchy-Studio-1.44-local.18-arm64.dmg)** · [公开测试说明与校验值](https://github.com/ikun2027/Patchy/releases/tag/studio-v1.44.18)
+**[下载 Apple 芯片 Mac 安装包（142.76 MB）](https://github.com/ikun2027/Patchy/releases/download/studio-v1.44.19/Patchy-Studio-1.44-local.19-arm64.dmg)** · [公开测试说明与校验值](https://github.com/ikun2027/Patchy/releases/tag/studio-v1.44.19)
 
-打开 DMG，把 **Patchy Studio 18** 拖进「应用程序」。本次提供 macOS arm64 安装包，使用本地签名，尚未经过 Apple 公证。
+打开 DMG，把 **Patchy Studio 19** 拖进「应用程序」。本次提供 macOS arm64 安装包，使用本地签名，尚未经过 Apple 公证。
 
 ## 从这几个地方试起
 
@@ -32,7 +32,7 @@ Patchy Studio 是基于开源图像编辑器 Patchy 的中文定制版，支持 
 
 编辑面板按当前内容紧凑排列，提示词框下方紧接选区预览。
 
-在位图图层上做选区，就能从浮条点「通过 AI 大模型填充」或「移去」。右侧面板显示选区缩略图，默认只取选区，可按需参考周围像素。生成结果按原位放回，有多张时可以从图层里重新切换。任务结束能看到耗时和返回尺寸。
+在位图图层上做选区，就能从浮条点「通过 AI 大模型填充」或「移去」。右侧面板显示选区缩略图，默认只取选区，可按需参考周围像素。生成结果按原位放回，有多张时可以从图层里重新切换。任务结束能看到耗时、返回尺寸、服务商返回的 token 用量和参考费用。OpenAI 按标准单价估算，只有总用量时显示费用范围。豆包 Seedream 5.5 按输入图片张数和实际输出像素分档估算。自定义接口请以服务商账单为准。
 
 支持 OpenAI、火山方舟豆包 Seedream 和自定义 OpenAI Images 兼容接口。使用者填写自己的服务密钥，产生的费用由所选服务商收取。
 

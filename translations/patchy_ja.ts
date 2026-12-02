@@ -37866,6 +37866,22 @@ Locked: %1</source>
         </translation>
     </message>
     <message>
+        <source>Estimated US$%1 (standard rates before discounts)</source>
+        <translation>概算 US$%1（割引前の標準料金）</translation>
+    </message>
+    <message>
+        <source>Estimated ¥%1 (%2 input images, %3 output images)</source>
+        <translation>概算 ¥%1（入力 %2 枚、出力 %3 枚）</translation>
+    </message>
+    <message>
+        <source>See provider bill for cost.</source>
+        <translation>料金は提供元の請求をご確認ください。</translation>
+    </message>
+    <message>
+        <source>Usage not reported.</source>
+        <translation>使用量の報告なし。</translation>
+    </message>
+    <message>
         <source>%1 tokens used.</source>
         <translation>%1 トークンを使用しました。</translation>
     </message>

@@ -37866,6 +37866,22 @@ Locked: %1</source>
         </translation>
     </message>
     <message>
+        <source>Estimated US$%1 (standard rates before discounts)</source>
+        <translation>예상 US$%1 (할인 전 표준 요금)</translation>
+    </message>
+    <message>
+        <source>Estimated ¥%1 (%2 input images, %3 output images)</source>
+        <translation>예상 ¥%1 (입력 이미지 %2장, 출력 이미지 %3장)</translation>
+    </message>
+    <message>
+        <source>See provider bill for cost.</source>
+        <translation>요금은 제공업체 청구서를 확인하세요.</translation>
+    </message>
+    <message>
+        <source>Usage not reported.</source>
+        <translation>사용량이 제공되지 않았습니다.</translation>
+    </message>
+    <message>
         <source>%1 tokens used.</source>
         <translation>토큰 %1개를 사용했습니다.</translation>
     </message>

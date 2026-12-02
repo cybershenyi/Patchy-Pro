@@ -37990,6 +37990,22 @@ Verrouillé : %1</translation>
         </translation>
     </message>
     <message>
+        <source>Estimated US$%1 (standard rates before discounts)</source>
+        <translation>Env. %1 $ US (tarif standard hors remises)</translation>
+    </message>
+    <message>
+        <source>Estimated ¥%1 (%2 input images, %3 output images)</source>
+        <translation>Env. %1 ¥ (%2 images en entrée, %3 en sortie)</translation>
+    </message>
+    <message>
+        <source>See provider bill for cost.</source>
+        <translation>Consultez la facture du fournisseur.</translation>
+    </message>
+    <message>
+        <source>Usage not reported.</source>
+        <translation>Consommation non communiquée.</translation>
+    </message>
+    <message>
         <source>%1 tokens used.</source>
         <translation>%1 jetons utilisés.</translation>
     </message>

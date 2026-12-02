@@ -205,6 +205,10 @@ class OpenAiImagesDialog final : public QDialog {
   int task_operation_{0};
   int task_requested_{0};
   QString task_model_;
+  openai::Provider task_provider_{openai::Provider::OpenAI};
+  int task_input_images_{0};
+  QString task_cost_;
+  void remember_image_cost(const openai::GenerateResult& result);
   QString task_quality_;
   QString task_dimensions_;
   QSize task_returned_;

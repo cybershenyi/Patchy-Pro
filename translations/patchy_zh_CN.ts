@@ -37866,8 +37866,24 @@ Locked: %1</source>
         </translation>
     </message>
     <message>
+        <source>Estimated US$%1 (standard rates before discounts)</source>
+        <translation>参考费用约 US$%1（标准价，折扣前）</translation>
+    </message>
+    <message>
+        <source>See provider bill for cost.</source>
+        <translation>费用请查看服务商账单。</translation>
+    </message>
+    <message>
+        <source>Usage not reported.</source>
+        <translation>服务商未返回用量。</translation>
+    </message>
+    <message>
+        <source>Estimated ¥%1 (%2 input images, %3 output images)</source>
+        <translation>参考费用约 ¥%1（累计输入 %2 张，输出 %3 张）</translation>
+    </message>
+    <message>
         <source>%1 tokens used.</source>
-        <translation>已使用 %1 个令牌。</translation>
+        <translation>已使用 %1 token。</translation>
     </message>
     <message>
         <source>Stopped. OpenAI may still bill a request it had already started.</source>
@@ -38517,7 +38533,7 @@ Locked: %1</source>
     </message>
     <message>
         <source>Standard API, USD per million tokens. Text input %1, image input %2, image output %3.</source>
-        <translation>标准 API，每百万 Token 的美元单价为文字输入 %1、图片输入 %2、图片输出 %3。</translation>
+        <translation>标准 API，每百万 token 的美元单价为文字输入 %1、图片输入 %2、图片输出 %3。</translation>
     </message>
     <message>
         <source>Input %1 per image. Output per image by total pixels: up to 2.61 MP %2, up to 4.63 MP %3, up to 8.30 MP %4.</source>

@@ -92,6 +92,8 @@ struct GenerateResult {
   std::int64_t output_tokens{0};
   std::int64_t total_tokens{0};
   QString partial_error;
+  qint64 text_input{-1};
+  qint64 image_input{-1};
 };
 
 // Edit and Remove (docs/openai-images.md#edit-and-remove). The fixed instructions: constant
@@ -354,6 +356,7 @@ void set_key_store_factory_for_testing(std::function<std::unique_ptr<KeyStore>()
 struct DescribeResult {
   QString text;
   std::int64_t total_tokens{0};
+  qint64 input{-1}, output{-1};
 };
 // The reply's output_text parts joined; a refusal or an empty reply sets `error`.
 [[nodiscard]] DescribeResult parse_describe_response(const QByteArray& body, QString* error);

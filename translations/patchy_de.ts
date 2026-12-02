@@ -37990,6 +37990,22 @@ Fixiert: %1</translation>
         </translation>
     </message>
     <message>
+        <source>Estimated US$%1 (standard rates before discounts)</source>
+        <translation>Ca. US$%1 (Standardtarif vor Rabatten)</translation>
+    </message>
+    <message>
+        <source>Estimated ¥%1 (%2 input images, %3 output images)</source>
+        <translation>Ca. ¥%1 (%2 Eingabebilder, %3 Ausgabebilder)</translation>
+    </message>
+    <message>
+        <source>See provider bill for cost.</source>
+        <translation>Kosten siehe Anbieterrechnung.</translation>
+    </message>
+    <message>
+        <source>Usage not reported.</source>
+        <translation>Keine Verbrauchsangabe.</translation>
+    </message>
+    <message>
         <source>%1 tokens used.</source>
         <translation>%1 Token verbraucht.</translation>
     </message>

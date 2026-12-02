@@ -37866,6 +37866,22 @@ Locked: %1</source>
         </translation>
     </message>
     <message>
+        <source>Estimated US$%1 (standard rates before discounts)</source>
+        <translation>參考費用約 US$%1（標準價，折扣前）</translation>
+    </message>
+    <message>
+        <source>Estimated ¥%1 (%2 input images, %3 output images)</source>
+        <translation>參考費用約 ¥%1（累計輸入 %2 張，輸出 %3 張）</translation>
+    </message>
+    <message>
+        <source>See provider bill for cost.</source>
+        <translation>費用請查看服務商帳單。</translation>
+    </message>
+    <message>
+        <source>Usage not reported.</source>
+        <translation>服務商未回報用量。</translation>
+    </message>
+    <message>
         <source>%1 tokens used.</source>
         <translation>已使用 %1 個權杖。</translation>
     </message>

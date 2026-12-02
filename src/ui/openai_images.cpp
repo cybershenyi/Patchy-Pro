@@ -901,7 +901,10 @@ DescribeResult parse_describe_response(const QByteArray& body, QString* error) {
     }
   }
   result.text = parts.join(QStringLiteral("\n\n")).trimmed();
-  result.total_tokens = root.value(QStringLiteral("usage")).toObject().value(QStringLiteral("total_tokens")).toInteger();
+  const auto usage = root.value("usage").toObject();
+  result.input = usage.value("input_tokens").toInteger(-1);
+  result.output = usage.value("output_tokens").toInteger(-1);
+  result.total_tokens = usage.value("total_tokens").toInteger(std::max<qint64>(0, result.input + result.output));
   if (result.text.isEmpty() && error != nullptr) {
     *error = refusal.isEmpty()
                  ? QCoreApplication::translate("patchy::ui::OpenAiImagesDialog", "OpenAI sent no description.")
@@ -1035,7 +1038,10 @@ GenerateResult parse_images_response(const QByteArray& body, QString* error) {
   const auto usage = root.value(QStringLiteral("usage")).toObject();
   result.input_tokens = usage.value(QStringLiteral("input_tokens")).toInteger();
   result.output_tokens = usage.value(QStringLiteral("output_tokens")).toInteger();
-  result.total_tokens = usage.value(QStringLiteral("total_tokens")).toInteger();
+  result.total_tokens = usage.value(QStringLiteral("total_tokens")).toInteger(result.input_tokens + result.output_tokens);
+  const auto details = usage.value("input_tokens_details").toObject();
+  result.text_input = details.value("text_tokens").toInteger(-1);
+  result.image_input = details.value("image_tokens").toInteger(-1);
   if (result.images.empty() && error != nullptr) {
     *error = QCoreApplication::translate("patchy::ui::OpenAiImagesDialog", "OpenAI's reply held no image.");
   }

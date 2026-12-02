@@ -38114,6 +38114,22 @@ Locked: %1</source>
         </translation>
     </message>
     <message>
+        <source>Estimated US$%1 (standard rates before discounts)</source>
+        <translation>Примерно %1 долл. США (стандартный тариф без скидок)</translation>
+    </message>
+    <message>
+        <source>Estimated ¥%1 (%2 input images, %3 output images)</source>
+        <translation>Примерно %1 юаня (изображений на входе: %2, на выходе: %3)</translation>
+    </message>
+    <message>
+        <source>See provider bill for cost.</source>
+        <translation>См. счёт поставщика.</translation>
+    </message>
+    <message>
+        <source>Usage not reported.</source>
+        <translation>Нет данных о расходе.</translation>
+    </message>
+    <message>
         <source>%1 tokens used.</source>
         <translation>Использовано токенов: %1.</translation>
     </message>

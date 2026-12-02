@@ -1602,6 +1602,7 @@ private:
   void export_flat_image();
   // File > Export for Web (docs/web-export.md): the live-preview dialog, then the file name.
   // `opening` (Layers as Animated GIF, WebP, PNG) presets the format and its animation.
+  void studio_quick_export(bool save_psd_and_close);
   void export_for_web();
   void export_for_web(const WebExportOpening* opening);
   void export_multipage_pdf();

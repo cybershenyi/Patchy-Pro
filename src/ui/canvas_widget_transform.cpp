@@ -5575,6 +5575,18 @@ void CanvasWidget::update_free_transform_preview(QPointF document_point, Qt::Key
       break;
   }
 
+  const bool side_x = transform_drag_handle_ == TransformHandle::Left || transform_drag_handle_ == TransformHandle::Right;
+  const bool side_y = transform_drag_handle_ == TransformHandle::Top || transform_drag_handle_ == TransformHandle::Bottom;
+  const bool link_side = transform_scale_linked_ && (side_x || side_y) && start_size.width() > 0 && start_size.height() > 0;
+  if (link_side && side_x) {
+    const auto height = start_size.height() * std::abs(local.width() / start_size.width());
+    local.setTop(-height / 2);
+    local.setBottom(height / 2);
+  } else if (link_side) {
+    const auto width = start_size.width() * std::abs(local.height() / start_size.height());
+    local.setLeft(-width / 2);
+    local.setRight(width / 2);
+  }
   auto raw_rect = local;
   const auto corner_handle = transform_drag_handle_ == TransformHandle::TopLeft ||
                              transform_drag_handle_ == TransformHandle::TopRight ||
@@ -5689,6 +5701,8 @@ void CanvasWidget::update_free_transform_preview(QPointF document_point, Qt::Key
     if (moves_y && std::abs(handle_start.y() - reference.y()) >= 1.0) {
       factor_y = (local_point.y() - reference.y()) / (handle_start.y() - reference.y());
     }
+    if (link_side && side_x && factor_x) factor_y = std::abs(*factor_x);
+    if (link_side && side_y && factor_y) factor_x = std::abs(*factor_y);
     if (keeps_aspect) {
       // One shared magnitude, the same projection rule as the plain corner
       // drag above (per-axis factors weighted by the squared reference-to-

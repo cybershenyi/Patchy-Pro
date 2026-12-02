@@ -191,6 +191,7 @@ void MainWindow::add_document_session(Document document, QString title, QString 
         move_auto_select_target_combo_->currentData().toString()));
   }
   if (move_show_transform_controls_check_ != nullptr) {
+    session->canvas->set_transform_scale_linked(!transform_link_scale_button_ || transform_link_scale_button_->isChecked());
     session->canvas->set_show_transform_controls(move_show_transform_controls_check_->isChecked());
   }
   if (clone_aligned_check_ != nullptr) {

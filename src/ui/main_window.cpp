@@ -1,5 +1,7 @@
 #include <QDockWidget>
 #include <QSplitter>
+#include <QCompleter>
+#include <QRegularExpression>
 #include <QWindow>
 #include "ui/main_window.hpp"
 
@@ -3206,16 +3208,6 @@ QString layer_shown_alignment_name(const Layer& layer) {
     return stored;
   }
   return shown_paragraph_alignment_name(stored, first.direction, layer_text_alignment_flow(layer));
-}
-
-bool text_document_has_non_left_alignment(const QTextDocument& document) {
-  for (auto block = document.begin(); block.isValid(); block = block.next()) {
-    const auto visual = QStyle::visualAlignment(resolved_block_direction(block), block.blockFormat().alignment());
-    if ((visual & (Qt::AlignHCenter | Qt::AlignRight | Qt::AlignJustify)) != 0) {
-      return true;
-    }
-  }
-  return false;
 }
 
 double text_editor_metric_scale(const QTextEdit& editor) {
@@ -9182,7 +9174,13 @@ void MainWindow::commit_text_editor(QTextEdit* editor, QPoint document_point, st
   const auto commit_into_layer = [&](Layer& layer, PixelBuffer committed_pixels) {
     // Follow the text content only for auto-derived names; a name the user (or the source PSD)
     // chose stays put.  No "Text: " prefix -- the layer list already shows a type badge.
-    if (text_layer_name_is_auto(layer)) {
+    const auto previous_text = layer.metadata().find(kLayerMetadataText);
+    static const QRegularExpression copy_suffix(QStringLiteral(R"((?:\s+(?:copy|副本|拷贝)(?:\s*\d+)?)+$)"),
+                                                 QRegularExpression::CaseInsensitiveOption);
+    const bool edited_copy = previous_text != layer.metadata().end() &&
+        QString::fromStdString(previous_text->second) != settings.text &&
+        copy_suffix.match(QString::fromStdString(layer.name())).hasMatch();
+    if (text_layer_name_is_auto(layer) || edited_copy) {
       layer.set_name(name.toStdString());
     }
     // Before the layer's file geometry is cleared: where its file anchored it, the alignment
@@ -9832,7 +9830,13 @@ void MainWindow::open_text_character_dialog() {
     layout->addWidget(control, row, col+1);
   };
 
-  auto* family = new FontPickerCombo(dialog);
+  auto* family = new QFontComboBox(dialog);
+  family->setEditable(true);
+  family->setInsertPolicy(QComboBox::NoInsert);
+  auto* search = new QCompleter(family->model(), family);
+  search->setCaseSensitivity(Qt::CaseInsensitive);
+  search->setFilterMode(Qt::MatchContains);
+  family->setCompleter(search);
   family->setObjectName("dockCharacterFamily");
   family->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
   family->setCurrentFont(text_font_combo_->currentFont());
@@ -9861,7 +9865,9 @@ void MainWindow::open_text_character_dialog() {
           ? SpinUnit::Points
           : SpinUnit::Pixels);
   field(1,0,QStringLiteral("T↕"),tr("Size:"),size);
-  connect(family,&QFontComboBox::currentFontChanged,text_font_combo_,&QFontComboBox::setCurrentFont);
+  connect(family, &QComboBox::activated, this, [this, family](int index) {
+    if (index >= 0) text_font_combo_->setCurrentFont(QFont(family->itemText(index)));
+  });
   connect(size,&QDoubleSpinBox::valueChanged,text_size_spin_,&QDoubleSpinBox::setValue);
   text_character_hint_label_ = new QLabel(tr("Select a text layer or click in text with the Type tool to edit these settings."), dialog);
   text_character_hint_label_->setObjectName(QStringLiteral("textCharacterHint"));
@@ -10035,7 +10041,13 @@ void MainWindow::open_text_character_dialog() {
   color->setAccessibleName(tr("Text color"));
   color->setFixedHeight(18);
   layout->addWidget(color, 4, 2, 1, 2);
-  connect(color, &QPushButton::clicked, this, &MainWindow::choose_text_color);
+  connect(color, &QPushButton::clicked, this, [this] {
+    choose_text_color();
+    if (color_dialog_) {
+      if (auto* pick = color_dialog_->findChild<QPushButton*>("patchyPickScreenColorButton"))
+        QTimer::singleShot(0, pick, &QPushButton::click);
+    }
+  });
   connect(text_character_anti_alias_combo_, QOverload<int>::of(&QComboBox::activated), this, [this](int) {
     choose_text_anti_alias(text_smoothing_combo_value(text_character_anti_alias_combo_));
   });
@@ -10326,7 +10338,7 @@ void MainWindow::sync_text_character_dialog_from_editor() {
   for (auto* size : findChildren<QDoubleSpinBox*>("studioInspectorSize")) {
     QSignalBlocker guard(size); size->setValue(text_size_spin_->value()); size->setEnabled(enabled);
   }
-  if (auto* family=text_character_dialog_->findChild<QFontComboBox*>("dockCharacterFamily")) {
+  if (auto* family=text_character_dialog_->findChild<QFontComboBox*>("dockCharacterFamily"); family && !family->hasFocus()) {
     QSignalBlocker guard(family); family->setCurrentFont(text_font_combo_->currentFont());
   }
   if (auto* size=text_character_dialog_->findChild<QDoubleSpinBox*>("dockCharacterSize")) {
@@ -12774,6 +12786,18 @@ QColor MainWindow::current_text_color() const {
         return color;
       }
     }
+    if (const auto* layer = text_character_target_layer()) {
+      if (const auto inputs = text_render_inputs_from_layer(*layer)) {
+        for (const auto& line : inputs->rich_text_runs.split(QLatin1Char('\n'))) {
+          const auto fields = line.split(QLatin1Char('\t'));
+          if (fields.size() >= 7 && fields[1].toInt() > 0) {
+            const QColor color(fields[5]);
+            if (color.isValid()) return color;
+          }
+        }
+        return inputs->color;
+      }
+    }
     return canvas_->primary_color();
   }
   return QColor(Qt::black);
@@ -13019,7 +13043,7 @@ void MainWindow::update_text_editor_transform_overlay(QTextEdit* editor) {
   }
 }
 
-void MainWindow::relayout_text_editor(QTextEdit* editor, bool allow_point_auto_expand) {
+void MainWindow::relayout_text_editor(QTextEdit* editor, bool /*allow_point_auto_expand*/) {
   if (canvas_ == nullptr || editor == nullptr) {
     return;
   }
@@ -13135,24 +13159,8 @@ void MainWindow::relayout_text_editor(QTextEdit* editor, bool allow_point_auto_e
         (floor_font_layout.has_value() ? static_cast<int>(std::ceil(floor_font_layout->right() * zoom))
                                        : static_cast<int>(std::ceil(editor->document()->idealWidth()))) +
         6;
-    if (text_document_has_non_left_alignment(*editor->document())) {
-      // QTextEdit lays aligned NoWrap text out against the viewport width, so any slack between
-      // the widget and the content shifts the editor's glyphs/caret away from the rendered layer
-      // pixels, which lay out against the tight ideal width.  Track the content exactly (shrink
-      // as well as grow) for centered/right point text; left text keeps the roomier behavior.
-      width = std::max(width_floor, content_width);
-      document_editor_width =
-          std::max(1, static_cast<int>(std::ceil(static_cast<double>(width) / zoom)));
-    } else {
-      // Only text that outgrows the box widens the session, never the screen floor or the
-      // rounding of the scaled width (that crept up a few pixels on every zoom step).
-      if (allow_point_auto_expand && content_width > width) {
-        width = content_width;
-        document_editor_width = std::max(document_editor_width,
-                                         static_cast<int>(std::ceil(static_cast<double>(content_width) / zoom)));
-      }
-      width = std::max(width_floor, width);
-    }
+    width = std::max(editor->toPlainText().isEmpty() ? width_floor : 1, content_width);
+    document_editor_width = std::max(1, static_cast<int>(std::ceil(width / zoom)));
     editor->setProperty("patchy.documentTextWidth", document_editor_width);
     editor->document()->setTextWidth(width);
     // Height comes from the layout the GLYPHS use, not from the editor document's own. They are

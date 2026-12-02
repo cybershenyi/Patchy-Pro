@@ -16552,6 +16552,10 @@ Deseja substituí-lo?</translation>
         <source>Do this with files dropped on a canvas from now on. Preferences &gt; Application can turn the question back on.</source>
         <translation>Fazer isto daqui em diante com arquivos soltos em uma tela. Preferências &gt; Aplicativo pode ativar a pergunta novamente.</translation>
     </message>
+    <message>
+        <source>Default export folder</source>
+        <translation>Pasta padrão de exportação</translation>
+    </message>
 </context>
 <context>
     <name>ScannerImport</name>
@@ -37643,6 +37647,22 @@ Bloqueado: %1</translation>
     <message>
         <source>%1 quality copy</source>
         <translation>Cópia com qualidade de %1</translation>
+    </message>
+    <message>
+        <source>Save PSD, export and close</source>
+        <translation>Salvar PSD, exportar e fechar</translation>
+    </message>
+    <message>
+        <source>Export preview</source>
+        <translation>Prévia da exportação</translation>
+    </message>
+    <message>
+        <source>Quick export source format</source>
+        <translation>Exportação rápida no formato original</translation>
+    </message>
+    <message>
+        <source>Default export folder</source>
+        <translation>Pasta padrão de exportação</translation>
     </message>
 </context>
 <context>

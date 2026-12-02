@@ -6932,6 +6932,43 @@ void MainWindow::export_flat_image() {
 // File > Export for Web (docs/web-export.md): the dialog previews every web format on a
 // snapshot and hands back the bytes it encoded at the chosen settings; this asks for the
 // file name and writes them, encoding here only when the dialog had no current result.
+void MainWindow::studio_quick_export(bool save_psd_and_close) {
+  if (!has_active_document()) return;
+  QPointer<CanvasWidget> target(canvas_);
+  finish_active_text_editor();
+  auto folder = app_settings().value("studio/exportDirectory").toString();
+  if (folder.isEmpty() || !QDir(folder).exists()) {
+    folder = get_existing_directory(this, tr("Default export folder"), folder);
+    if (folder.isEmpty() || !target || target != canvas_) return;
+    app_settings().setValue("studio/exportDirectory", folder);
+  }
+  const QFileInfo source(session().path);
+  const auto base = source.completeBaseName().isEmpty()
+      ? QFileInfo(session().title).completeBaseName() : source.completeBaseName();
+  auto extension = source.suffix().toLower();
+  bool supported = false;
+  for (const auto& entry : file_format_entries()) {
+    if (entry.save_extensions.contains(extension) && (entry.in_export_dialog ||
+        (!save_psd_and_close && (extension == "psd" || extension == "psb")))) supported = true;
+  }
+  if (!supported || (save_psd_and_close && (extension == "psd" || extension == "psb"))) extension = "png";
+  const auto available = [&](const QString& suffix) {
+    const auto stem = base.isEmpty() ? tr("Untitled") : base;
+    auto path = QDir(folder).filePath(stem + "." + suffix);
+    for (int i = 2; QFileInfo::exists(path); ++i)
+      path = QDir(folder).filePath(stem + QStringLiteral(" (%1).").arg(i) + suffix);
+    return path;
+  };
+  if (save_psd_and_close) {
+    const auto psd = source.suffix().compare("psd", Qt::CaseInsensitive) == 0
+                      ? source.absoluteFilePath() : available("psd");
+    if (!save_document_to_path(psd) || !target || target != canvas_) return;
+  }
+  const auto path = available(extension);
+  if (!save_document_to_path(path, std::nullopt, SaveToPathPolicy{true, true, true})) return;
+  if (save_psd_and_close && target && target == canvas_) close_active_document();
+}
+
 void MainWindow::export_for_web() {
   export_for_web(nullptr);
 }
@@ -6968,7 +7005,9 @@ void MainWindow::export_for_web(const WebExportOpening* opening) {
                           : QStringLiteral("%1 (*.%2)").arg(QCoreApplication::translate("QObject", filter_name), extension);
   const auto base_name = QFileInfo(session().title.isEmpty() ? tr("Untitled") : session().title).completeBaseName();
   auto path = get_save_file_name(this, tr("Export for Web"),
-                                 file_dialog_initial_path(QString(), base_name + QLatin1Char('.') + extension), filter,
+                                 (app_settings().value("studio/exportDirectory").toString().isEmpty()
+                                      ? file_dialog_initial_path(QString(), base_name + '.' + extension)
+                                      : QDir(app_settings().value("studio/exportDirectory").toString()).filePath(base_name + '.' + extension)), filter,
                                  nullptr, QStringLiteral("exportForWebFileDialog"));
   if (path.isEmpty()) {
     return;

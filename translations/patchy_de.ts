@@ -16552,6 +16552,10 @@ Möchten Sie die Datei ersetzen?</translation>
         <source>Do this with files dropped on a canvas from now on. Preferences &gt; Application can turn the question back on.</source>
         <translation>Auf eine Arbeitsfläche gezogene Dateien ab jetzt immer so behandeln. Unter Voreinstellungen &gt; Anwendung lässt sich die Frage wieder einschalten.</translation>
     </message>
+    <message>
+        <source>Default export folder</source>
+        <translation>Standard-Exportordner</translation>
+    </message>
 </context>
 <context>
     <name>ScannerImport</name>
@@ -37643,6 +37647,22 @@ Fixiert: %1</translation>
     <message>
         <source>%1 quality copy</source>
         <translation>Kopie mit %1 Qualität</translation>
+    </message>
+    <message>
+        <source>Save PSD, export and close</source>
+        <translation>PSD speichern, exportieren und schließen</translation>
+    </message>
+    <message>
+        <source>Export preview</source>
+        <translation>Exportvorschau</translation>
+    </message>
+    <message>
+        <source>Quick export source format</source>
+        <translation>Schnellexport im Quellformat</translation>
+    </message>
+    <message>
+        <source>Default export folder</source>
+        <translation>Standard-Exportordner</translation>
     </message>
 </context>
 <context>

@@ -16495,6 +16495,10 @@ Do you want to replace it?</source>
         <source>Do this with files dropped on a canvas from now on. Preferences &gt; Application can turn the question back on.</source>
         <translation>이제부터 캔버스에 놓은 파일을 이 방식으로 처리합니다. 환경설정 &gt; 애플리케이션에서 질문을 다시 켤 수 있습니다.</translation>
     </message>
+    <message>
+        <source>Default export folder</source>
+        <translation>기본 내보내기 폴더</translation>
+    </message>
 </context>
 <context>
     <name>ScannerImport</name>
@@ -37521,6 +37525,22 @@ Locked: %1</source>
     <message>
         <source>%1 quality copy</source>
         <translation>화질 %1 복사본</translation>
+    </message>
+    <message>
+        <source>Save PSD, export and close</source>
+        <translation>PSD 저장 후 내보내고 닫기</translation>
+    </message>
+    <message>
+        <source>Export preview</source>
+        <translation>내보내기 미리 보기</translation>
+    </message>
+    <message>
+        <source>Quick export source format</source>
+        <translation>원본 형식으로 빠르게 내보내기</translation>
+    </message>
+    <message>
+        <source>Default export folder</source>
+        <translation>기본 내보내기 폴더</translation>
     </message>
 </context>
 <context>

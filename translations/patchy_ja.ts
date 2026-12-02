@@ -16495,6 +16495,10 @@ Do you want to replace it?</source>
         <source>Do this with files dropped on a canvas from now on. Preferences &gt; Application can turn the question back on.</source>
         <translation>今後キャンバスにドロップしたファイルはこの方法で扱います。「環境設定 &gt; アプリケーション」で確認を再び有効にできます。</translation>
     </message>
+    <message>
+        <source>Default export folder</source>
+        <translation>既定の書き出し先</translation>
+    </message>
 </context>
 <context>
     <name>ScannerImport</name>
@@ -37521,6 +37525,22 @@ Locked: %1</source>
     <message>
         <source>%1 quality copy</source>
         <translation>画質 %1 のコピー</translation>
+    </message>
+    <message>
+        <source>Save PSD, export and close</source>
+        <translation>PSD を保存して書き出し、閉じる</translation>
+    </message>
+    <message>
+        <source>Export preview</source>
+        <translation>書き出しプレビュー</translation>
+    </message>
+    <message>
+        <source>Quick export source format</source>
+        <translation>元の形式でクイック書き出し</translation>
+    </message>
+    <message>
+        <source>Default export folder</source>
+        <translation>既定の書き出し先</translation>
     </message>
 </context>
 <context>

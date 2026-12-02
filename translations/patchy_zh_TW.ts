@@ -970,6 +970,10 @@
 <context>
     <name>QObject</name>
     <message>
+        <source>Default export folder</source>
+        <translation>預設匯出資料夾</translation>
+    </message>
+    <message>
         <source>Patchy raster image editor.</source>
         <translation>Patchy 點陣圖影像編輯器。</translation>
     </message>
@@ -23520,6 +23524,22 @@ Do you want to replace it?</source>
 </context>
 <context>
     <name>patchy::ui::MainWindow</name>
+    <message>
+        <source>Default export folder</source>
+        <translation>預設匯出資料夾</translation>
+    </message>
+    <message>
+        <source>Save PSD, export and close</source>
+        <translation>儲存 PSD、匯出並關閉</translation>
+    </message>
+    <message>
+        <source>Export preview</source>
+        <translation>匯出前預覽</translation>
+    </message>
+    <message>
+        <source>Quick export source format</source>
+        <translation>快速匯出來源格式</translation>
+    </message>
     <message>
         <source>Editing layer mask (click to exit)</source>
         <translation>正在編輯圖層遮色片(按一下可結束)</translation>

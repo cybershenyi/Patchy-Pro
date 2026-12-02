@@ -647,6 +647,31 @@ public:
     require(!choices->isHidden() && b2->isChecked(),"alternatives persisted inside PSD");
     b1->click(); verifyColour(false);
     require(b1->isChecked(),"switch persisted choices offline");
+    makeDoc(w, 320, "Text QA");
+    w.add_text_at({8, 20});
+    auto* typing = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    require(typing, "text editor for copy");
+    typing->insertPlainText("Original title");
+    w.commit_active_text_editor();
+    const auto original = *w.document().active_layer_id();
+    const auto copies = w.duplicate_layers({original});
+    require(copies.size() == 1, "duplicate type");
+    w.edit_text_layer(copies.front());
+    typing = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    require(typing, "edit duplicated type");
+    typing->setPlainText("A very long name for the bounding box check");
+    const auto wide = typing->width();
+    typing->setPlainText(QStringLiteral("检查日期"));
+    require(typing->width() < wide, "auto width contracts with shorter copy");
+    w.commit_active_text_editor();
+    require(w.document().find_layer(original)->name() == "Original title" &&
+            w.document().find_layer(copies.front())->name() == "检查日期", "copy name follows new text");
+    app_settings().setValue("studio/exportDirectory", dir);
+    w.studio_quick_export(false);
+    require(QFileInfo::exists(dir + "/Text QA.png"), "quick export to configured folder");
+    w.studio_quick_export(true);
+    require(QFileInfo::exists(dir + "/Text QA.psd") && QFileInfo::exists(dir + "/Text QA (2).png")
+            && w.session().title != "Text QA.psd", "save, export a unique copy, then close");
     std::cout << "PASS record, persist, restart, replay on second document, "
                  "PSD/PNG, character dock"
               << std::endl;

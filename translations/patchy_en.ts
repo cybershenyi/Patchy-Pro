@@ -16534,6 +16534,10 @@ Do you want to replace it?</source>
         <source>Do this with files dropped on a canvas from now on. Preferences &gt; Application can turn the question back on.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Default export folder</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>ScannerImport</name>
@@ -37558,6 +37562,22 @@ Locked: %1</source>
     </message>
     <message>
         <source>%1 quality copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save PSD, export and close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export preview</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Quick export source format</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Default export folder</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

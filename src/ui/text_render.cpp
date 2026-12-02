@@ -837,6 +837,7 @@ void draw_document_glyph_run(QPainter& painter, const QPointF& origin, const QGl
     if (!painter.testRenderHint(QPainter::TextAntialiasing) &&
         draw_simsun_mono(painter,raw_font,indexes[index],origin+positions[index],color)) continue;
     auto path = raw_font.pathForGlyph(indexes[index]);
+    path.setFillRule(Qt::WindingFill);
     if (path.isEmpty()) {
       image_indexes.push_back(indexes[index]);
       image_positions.push_back(positions[index]);
@@ -961,7 +962,8 @@ void draw_line_glyphs_pixel_aligned(const QTextBlock& block, const BoxTextLineRe
           }
           const auto& glyph_font = own_face ? image_font : run_font;
           if (outlined) {
-            const auto path = glyph_font.pathForGlyph(indexes[index]);
+            auto path = glyph_font.pathForGlyph(indexes[index]);
+            path.setFillRule(Qt::WindingFill);
             painter.fillPath(path, color);
             painter.strokePath(path, outline);
           } else {
@@ -985,6 +987,7 @@ void draw_line_glyphs_pixel_aligned(const QTextBlock& block, const BoxTextLineRe
         const auto raw_font = run.rawFont();
         for (int index = 0; index < indexes.size() && index < positions.size(); ++index) {
           auto path = raw_font.pathForGlyph(indexes[index]);
+          path.setFillRule(Qt::WindingFill);
           path.translate(item.block_origin + positions[index]);
           painter.fillPath(path, color);
           painter.strokePath(path, outline);
@@ -1044,6 +1047,7 @@ void draw_vertical_text_plan(const TextRenderPlan& plan, QPainter& painter) {
           const auto positions = run.positions();
           for (int index = 0; index < indexes.size() && index < positions.size(); ++index) {
             auto path = raw_font.pathForGlyph(indexes[index]);
+            path.setFillRule(Qt::WindingFill);
             path.translate(origin + positions[index]);
             painter.fillPath(path, color);
             painter.strokePath(path, outline);
@@ -1214,7 +1218,8 @@ void draw_path_text_plan(const TextRenderPlan& plan, QPainter& painter) {
       }
       if (outlined) {
         painter.setRenderHint(QPainter::Antialiasing, painter.testRenderHint(QPainter::TextAntialiasing));
-        const auto outline_path = glyph.font.pathForGlyph(glyph.index);
+        auto outline_path = glyph.font.pathForGlyph(glyph.index);
+        outline_path.setFillRule(Qt::WindingFill);
         painter.fillPath(outline_path, fragment.color);
         painter.strokePath(outline_path, outline);
       } else {

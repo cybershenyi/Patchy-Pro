@@ -1,3 +1,4 @@
+#include <QFontDatabase>
 // MainWindow::build_options_bar(): the Options-bar phase of create_actions()
 // (the top toolbar, its FlowLayout/OptionsFlowContainer hosts from
 // options_flow_layout.hpp, and every
@@ -952,6 +953,18 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   options_flow->set_center_rows(true);
   options_content->setLayout(options_flow);
   toolbar->addWidget(options_content);
+  const auto export_button = [&](const char* label, auto callback) {
+    auto* button = new QToolButton(toolbar);
+    register_retranslation([button, label] {
+      button->setText(tr(label));
+      button->setToolTip(tr(label));
+    });
+    toolbar->addWidget(button);
+    connect(button, &QToolButton::clicked, this, callback);
+  };
+  export_button(QT_TR_NOOP("Save PSD, export and close"), [this] { studio_quick_export(true); });
+  export_button(QT_TR_NOOP("Export preview"), [this] { export_for_web(); });
+  export_button(QT_TR_NOOP("Quick export source format"), [this] { studio_quick_export(false); });
   options_flow_container_ = options_content;
   // A resize across the slider-collapse width re-runs the visibility pass.
   options_content->set_collapse_changed_callback([this] { refresh_options_bar(); });
@@ -1008,6 +1021,28 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     return add_option_widget(label, tools);
   };
 
+  move_show_transform_controls_check_ = new CheckGlyphBox(tr("Transform Controls"), toolbar);
+  move_show_transform_controls_check_->setObjectName(QStringLiteral("moveShowTransformControlsCheck"));
+  bind_tooltip(move_show_transform_controls_check_, QT_TR_NOOP("Show transform controls when selecting a layer with Move"));
+  // One app-wide choice (tools/showTransformControls), read here so the start panel
+  // shows it before any canvas exists.
+  move_show_transform_controls_check_->setChecked(
+      app_settings()
+          .value(QStringLiteral("tools/showTransformControls"), canvas_defaults->show_transform_controls())
+          .toBool());
+  add_option_widget(move_show_transform_controls_check_, {CanvasTool::Move});
+  connect(move_show_transform_controls_check_, &QCheckBox::toggled, this, [this](bool checked) {
+    // Every open document follows, so a tab switch never flips the box back.
+    for (const auto& session : sessions_) {
+      if (session->canvas != nullptr) {
+        session->canvas->set_show_transform_controls(checked);
+      }
+    }
+    // Written here, by the user's click, rather than by save_tool_settings, like
+    // Auto-Select: a click with no document open (no canvas to save from) still
+    // counts, and a canvas flag set directly (tests, the stress harness) never leaks.
+    app_settings().setValue(QStringLiteral("tools/showTransformControls"), checked);
+  });
   move_auto_select_check_ = new CheckGlyphBox(tr("Auto-Select"), toolbar);
   move_auto_select_check_->setObjectName(QStringLiteral("moveAutoSelectCheck"));
   bind_tooltip(move_auto_select_check_, QT_TR_NOOP("Select layers by clicking artwork or dragging a rectangle from empty space"));
@@ -1408,6 +1443,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     apply_transform_controls_from_ui();
   });
   connect(transform_link_scale_button_, &QPushButton::toggled, this, [this](bool checked) {
+    for (const auto& tab : sessions_) if (tab->canvas) tab->canvas->set_transform_scale_linked(checked);
     if (checked && transform_scale_x_spin_ != nullptr && transform_scale_y_spin_ != nullptr) {
       QSignalBlocker blocker(transform_scale_y_spin_);
       transform_scale_y_spin_->setValue(transform_scale_x_spin_->value());
@@ -2601,30 +2637,6 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   add_option_widget(artboard_add, {CanvasTool::Artboard});
   // Set apart from the Add Artboard button and the Move bar's Distribute buttons (GitHub issue 211).
   add_option_separator({CanvasTool::Artboard, CanvasTool::Move});
-  // The Move bar's checkboxes form one group with Auto-Nest Layers (GitHub issue 350,
-  // docs/options-bar.md rule 3): Transform Controls, Snap, Auto-Nest Layers.
-  move_show_transform_controls_check_ = new CheckGlyphBox(tr("Transform Controls"), toolbar);
-  move_show_transform_controls_check_->setObjectName(QStringLiteral("moveShowTransformControlsCheck"));
-  bind_tooltip(move_show_transform_controls_check_, QT_TR_NOOP("Show transform controls when selecting a layer with Move"));
-  // One app-wide choice (tools/showTransformControls), read here so the start panel
-  // shows it before any canvas exists.
-  move_show_transform_controls_check_->setChecked(
-      app_settings()
-          .value(QStringLiteral("tools/showTransformControls"), canvas_defaults->show_transform_controls())
-          .toBool());
-  add_option_widget(move_show_transform_controls_check_, {CanvasTool::Move});
-  connect(move_show_transform_controls_check_, &QCheckBox::toggled, this, [this](bool checked) {
-    // Every open document follows, so a tab switch never flips the box back.
-    for (const auto& session : sessions_) {
-      if (session->canvas != nullptr) {
-        session->canvas->set_show_transform_controls(checked);
-      }
-    }
-    // Written here, by the user's click, rather than by save_tool_settings, like
-    // Auto-Select: a click with no document open (no canvas to save from) still
-    // counts, and a canvas flag set directly (tests, the stress harness) never leaks.
-    app_settings().setValue(QStringLiteral("tools/showTransformControls"), checked);
-  });
   // Snap mirrors View > Snap: one persisted setting (view/snapEnabled), two
   // surfaces. The action owns the state; the checkbox follows its toggled signal.
   move_snap_check_ = new CheckGlyphBox(tr("Snap"), toolbar);
@@ -5898,7 +5910,8 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   text_font_combo_ = new FontPickerCombo(toolbar);
   text_font_combo_->setObjectName(QStringLiteral("textFontCombo"));
   // The installed family, never a generic name like Linux's "Sans Serif" (GitHub issue 442).
-  text_font_combo_->setCurrentFont(QFont(default_text_family()));
+  text_font_combo_->setCurrentFont(QFont(QFontDatabase::hasFamily(QStringLiteral("PingFang SC"))
+                                            ? QStringLiteral("PingFang SC") : default_text_family()));
   // GitHub issue 91: narrower closed controls keep the Text row on one line at
   // 1366 px; the family popup sizes itself, and the style list opens wider.
   text_font_combo_->setFixedWidth(ui_text_length(160));
@@ -5913,6 +5926,9 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   text_style_combo_->setFixedWidth(ui_text_length(104));
   text_style_combo_->view()->setMinimumWidth(ui_text_length(170));
   refresh_text_style_combo(text_font_combo_->currentFont().family(), QString());
+  register_retranslation([this] {
+    refresh_text_style_combo(text_options_bar_family(), current_text_style_name());
+  });
   add_option_widget(text_style_combo_, {CanvasTool::Text, CanvasTool::TypeMask});
   // Font and style | Size | Bold, Italic, Underline (GitHub issues 343, 673).
   add_option_separator({CanvasTool::Text, CanvasTool::TypeMask});

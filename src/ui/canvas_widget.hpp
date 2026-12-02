@@ -903,6 +903,7 @@ public:
   [[nodiscard]] QPolygon polygon_lasso_outline() const;  // placed outline, no rubber band
   [[nodiscard]] QPoint polygon_lasso_rubber_band_end() const noexcept;
   void cancel_polygon_lasso();
+  void set_transform_scale_linked(bool linked) noexcept { transform_scale_linked_ = linked; }
   void set_show_transform_controls(bool enabled) noexcept;
   [[nodiscard]] bool show_transform_controls() const noexcept;
   // Live readout beside the pointer during Move and Free Transform drags
@@ -4498,6 +4499,7 @@ private:
   int quick_select_size_{32};
   bool quick_select_sample_all_layers_{false};
   bool quick_select_enhance_edge_{false};
+  bool transform_scale_linked_{true};
   bool show_transform_controls_{true};
   ShapePixelStyle shape_pixel_style_;
   int shape_corner_radius_{0};

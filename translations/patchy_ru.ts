@@ -16609,6 +16609,10 @@ Do you want to replace it?</source>
         <source>Do this with files dropped on a canvas from now on. Preferences &gt; Application can turn the question back on.</source>
         <translation>Отныне поступать так с файлами, перетащенными на холст. В разделе Настройки &gt; Приложение вопрос можно снова включить.</translation>
     </message>
+    <message>
+        <source>Default export folder</source>
+        <translation>Папка экспорта по умолчанию</translation>
+    </message>
 </context>
 <context>
     <name>ScannerImport</name>
@@ -37765,6 +37769,22 @@ Locked: %1</source>
     <message>
         <source>%1 quality copy</source>
         <translation>Копия с качеством %1</translation>
+    </message>
+    <message>
+        <source>Save PSD, export and close</source>
+        <translation>Сохранить PSD, экспортировать и закрыть</translation>
+    </message>
+    <message>
+        <source>Export preview</source>
+        <translation>Предпросмотр экспорта</translation>
+    </message>
+    <message>
+        <source>Quick export source format</source>
+        <translation>Быстрый экспорт в исходном формате</translation>
+    </message>
+    <message>
+        <source>Default export folder</source>
+        <translation>Папка экспорта по умолчанию</translation>
     </message>
 </context>
 <context>

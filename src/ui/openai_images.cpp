@@ -1,4 +1,5 @@
 #include "ui/openai_images.hpp"
+#include "ui/localization.hpp"
 
 #include <QBuffer>
 #include <QCoreApplication>
@@ -1303,6 +1304,13 @@ void Client::watch(QNetworkReply* reply, std::function<void(const QByteArray&)> 
                      } else if (status > 0) {
                        if (provider_ != Provider::OpenAI) {
                          const auto message = QJsonDocument::fromJson(body).object()["error"].toObject()["message"].toString();
+                         if (provider_ == Provider::Seedream && status == 429 &&
+                             message.contains("Safe Experience Mode", Qt::CaseInsensitive)) {
+                           const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+                           failed(zh ? QStringLiteral("HTTP 429 · 当前模型已达到安全体验模式的用量上限。请到火山方舟控制台调整该模型的限额或关闭安全体验模式，再重新生成。")
+                                     : QStringLiteral("HTTP 429 · Model usage limit reached. Adjust the limit or disable Safe Experience Mode in Ark Model Activation, then try again."));
+                           return;
+                         }
                          failed(QStringLiteral("HTTP %1 · %2").arg(status).arg(message.isEmpty() ? reply->errorString() : message));
                          return;
                        }
@@ -1379,7 +1387,7 @@ void Client::generate(const GenerateRequest& request, std::function<void(Generat
         dimensions = QStringLiteral("%1x%2").arg(qRound(size.width()*factor)).arg(qRound(size.height()*factor));
       }
       QJsonObject object{{"model", request.model}, {"prompt", request.prompt}, {"size", dimensions},
-                         {"response_format", "b64_json"}, {"output_format", "png"}};
+                         {"response_format", "b64_json"}, {"output_format", "png"}, {"watermark", false}};
       if (request.background == "transparent") object.insert("background", "transparent");
       QJsonArray images;
       auto append = [&images](const QImage& image) {

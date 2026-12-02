@@ -1121,7 +1121,7 @@ void ui_dragged_image_file_opens_document_tab() {
   CHECK(saw_open_progress);
   CHECK(tabs->count() == 2);
   CHECK(tabs->tabText(tabs->currentIndex()) == QStringLiteral("drag-open.png"));
-  CHECK(window.windowTitle() == QStringLiteral("再也不用傻鸟Photoshop啦"));
+  CHECK(window.windowTitle() == QStringLiteral("Patchy 专业无敌屌炸天Pro版"));
   canvas = require_canvas(window);
   auto* layer_list = window.findChild<QListWidget*>(QStringLiteral("layerList"));
   auto* active_layer_info = window.findChild<QLabel*>(QStringLiteral("activeLayerInfoLabel"));

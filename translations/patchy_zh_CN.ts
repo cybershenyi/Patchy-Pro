@@ -37500,7 +37500,7 @@ Locked: %1</source>
     </message>
     <message>
         <source>Alternative results</source>
-        <translation>备选结果</translation>
+        <translation>生成结果</translation>
     </message>
     <message>
         <source>Drag to move</source>
@@ -38141,7 +38141,7 @@ Locked: %1</source>
     </message>
     <message>
         <source>Results:</source>
-        <translation>备选结果：</translation>
+        <translation>生成结果：</translation>
     </message>
     <message>
         <source>New layer</source>

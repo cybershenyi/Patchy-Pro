@@ -1664,7 +1664,7 @@ void MainWindow::refresh_document_window_title() {
   setWindowFilePath(active ? active->path : QString());
   setWindowModified(active && session_is_modified(*active));
 #endif
-  setWindowTitle(QStringLiteral("再也不用傻鸟Photoshop啦"));
+  setWindowTitle(QStringLiteral("Patchy 专业无敌屌炸天Pro版"));
 }
 
 void MainWindow::set_session_saved(DocumentSession& target_session) {

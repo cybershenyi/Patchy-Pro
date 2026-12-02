@@ -29,6 +29,8 @@
 #include <QDockWidget>
 #include <QFrame>
 #include <QHBoxLayout>
+#include <QGridLayout>
+#include <QVBoxLayout>
 #include <QLabel>
 #include <QMenuBar>
 #include <QPushButton>
@@ -85,23 +87,31 @@ bool is_bitmap_layer(const Layer* layer) {
 
 class ResultsPanel final : public QWidget {
  public:
-  explicit ResultsPanel(MainWindow* window) {
-    auto* row = new QHBoxLayout(this);
+  explicit ResultsPanel(MainWindow* window) : QWidget(window) {
+    setObjectName("embeddedAiResults");
+    setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    auto* column = new QVBoxLayout(this);
+    column->setContentsMargins(0, 2, 0, 2);
+    caption = new QLabel(MainWindow::tr("Alternative results"), this);
+    column->addWidget(caption);
+    auto* row = new QGridLayout;
+    column->addLayout(row);
     row->setContentsMargins(5, 6, 5, 6);
     for (int i = 0; i < openai::kMaxImagesPerRequest; ++i) {
       auto* button = new QToolButton(this);
       button->setObjectName(QStringLiteral("openAiResult%1").arg(i + 1));
       button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
       button->setText(MainWindow::tr("Result %1").arg(i + 1));
-      button->setIconSize(QSize(40, 40));
+      button->setIconSize(QSize(52, 52));
       button->setCheckable(true);
       button->hide();
-      row->addWidget(button);
+      row->addWidget(button, i / 2, i % 2);
       buttons.push_back(button);
       connect(button, &QToolButton::clicked, this, [window, i] { window->select_openai_variation(i); });
     }
-    row->addStretch();
+    row->setColumnStretch(2, 1);
   }
+  QLabel* caption{};
   std::vector<QToolButton*> buttons;
   std::shared_ptr<const std::vector<std::uint8_t>> bytes;
   LayerId selected_layer{};
@@ -313,24 +323,21 @@ void MainWindow::install_openai_docks() {
     return dock;
   };
   auto* tools = add("studio.openAiToolsDock", tr("AI Image Tools"));
-  auto* results = add("studio.openAiResultsDock", tr("Alternative results"));
   auto* panel = new ResultsPanel(this);
-  results->setWidget(panel);
-  register_retranslation([this, tools, results, panel] {
+  panel->hide();
+  register_retranslation([this, tools, panel] {
     tools->setWindowTitle(tr("AI Image Tools"));
     for (auto* grip : findChildren<QToolButton*>("selectionBarHandle")) grip->setToolTip(tr("Drag to move"));
     for (auto* pin : findChildren<QToolButton*>("selectionBarPin")) pin->setToolTip(tr("Pin position"));
-    results->setWindowTitle(tr("Alternative results"));
+    panel->caption->setText(tr("Alternative results"));
     for (size_t i = 0; i < panel->buttons.size(); ++i) panel->buttons[i]->setText(tr("Result %1").arg(i + 1));
     for (auto* button : findChildren<QPushButton*>("openAiSelectionFill")) button->setText(tr("Fill with AI"));
     for (auto* button : findChildren<QPushButton*>("openAiSelectionRemove"))
       button->setText(tr("Remove selection with AI"));
   });
   auto* properties = findChild<QDockWidget*>("studio.propertiesDock");
-  auto* actions = findChild<QDockWidget*>("customActionsDock");
   if (properties) tabifyDockWidget(properties, tools);
-  if (actions) tabifyDockWidget(actions, results);
-  connect(tools, &QDockWidget::visibilityChanged, this, [this, tools](bool visible) {
+  connect(tools, &QDockWidget::visibilityChanged, this, [this, tools, panel](bool visible) {
     if (!visible || openai_images_dialog_) return;
     // Redraw the viewport after scrolling at fractional display scales. Moving
     // the backing-store pixels directly can leave a single stale device column.
@@ -348,6 +355,8 @@ void MainWindow::install_openai_docks() {
     scroll->setFrameShape(QFrame::NoFrame);
     auto* dialog = new OpenAiImagesDialog(this, scroll, true);
     openai_images_dialog_ = dialog;
+    dialog->findChild<QVBoxLayout*>("embeddedAiResultsLayout")->addWidget(panel);
+    panel->setVisible(panel->multiple);
     scroll->setWidget(dialog);
     tools->setWidget(scroll);
     auto* timer = new QTimer(dialog);
@@ -479,9 +488,10 @@ bool MainWindow::store_openai_variations(std::int64_t session_id, LayerId layer_
 }
 
 void MainWindow::refresh_openai_variations() {
-  auto* dock = findChild<QDockWidget*>("studio.openAiResultsDock");
-  if (!dock || !dock->widget() || shutting_down_) return;
-  auto* panel = static_cast<ResultsPanel*>(dock->widget());
+  if (shutting_down_) return;
+  auto* panel = static_cast<ResultsPanel*>(findChild<QWidget*>("embeddedAiResults"));
+  auto* dock = findChild<QDockWidget*>("studio.openAiToolsDock");
+  if (!panel || !dock) return;
   const auto* doc = has_active_document() ? &std::as_const(*this).document() : nullptr;
   const auto id = doc ? doc->active_layer_id() : std::nullopt;
   const auto* source = id ? result_source(*doc, doc->find_layer(*id)) : nullptr;
@@ -506,7 +516,7 @@ void MainWindow::refresh_openai_variations() {
             auto* button = panel->buttons[i];
             const auto image = qimage_from_pixel_buffer(layers[i].pixels());
             button->setIcon(
-                QIcon(QPixmap::fromImage(image.scaled(40, 40, Qt::KeepAspectRatio, Qt::SmoothTransformation))));
+                QIcon(QPixmap::fromImage(image.scaled(52, 52, Qt::KeepAspectRatio, Qt::SmoothTransformation))));
             button->setChecked(layers[i].visible());
             button->show();
           }
@@ -519,8 +529,8 @@ void MainWindow::refresh_openai_variations() {
   if (panel->multiple) {
     dock->show();
     dock->raise();
-  } else
-    dock->hide();
+  }
+  panel->setVisible(panel->multiple && openai_images_dialog_);
 }
 
 bool MainWindow::select_openai_variation(int index, std::optional<LayerId> expected) {
@@ -531,8 +541,7 @@ bool MainWindow::select_openai_variation(int index, std::optional<LayerId> expec
   const auto* source = id ? result_source(doc, doc.find_layer(*id)) : nullptr;
   if (!source) return false;
   try {
-    auto* dock = findChild<QDockWidget*>("studio.openAiResultsDock");
-    auto* panel = dock ? static_cast<ResultsPanel*>(dock->widget()) : nullptr;
+    auto* panel = static_cast<ResultsPanel*>(findChild<QWidget*>("embeddedAiResults"));
     auto child = panel && panel->bytes == source->file_bytes && panel->child
                      ? *panel->child
                      : psd::DocumentIo::read(*source->file_bytes);

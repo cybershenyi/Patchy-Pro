@@ -7229,7 +7229,8 @@ void MainWindow::configure_canvas(CanvasWidget* canvas) {
       }
     }
   });
-  canvas->set_color_picked_callback([this, canvas](QColor color) {
+  const auto sampled_text_color = std::make_shared<QColor>();
+  canvas->set_color_picked_callback([this, canvas, sampled_text_color](QColor color) {
     canvas->set_primary_color(color);
     if (color_dialog_ != nullptr &&
         color_dialog_->property("patchy.colorTarget").toString() == QStringLiteral("foreground")) {
@@ -7241,7 +7242,12 @@ void MainWindow::configure_canvas(CanvasWidget* canvas) {
         picker->setCurrentColor(color);
       }
     }
-    apply_picked_color_to_selected_shapes(color);
+    if (current_tool_ == CanvasTool::Eyedropper) {
+      if (canvas == canvas_ && canvas->layer_edit_target() == CanvasWidget::LayerEditTarget::Content &&
+          !text_character_target_layer_ids().empty()) *sampled_text_color = color;
+    } else {
+      apply_picked_color_to_selected_shapes(color);
+    }
     refresh_color_buttons();
     auto message = tr("Picked color %1, %2, %3 (%4)")
                                  .arg(color.red())
@@ -7256,7 +7262,16 @@ void MainWindow::configure_canvas(CanvasWidget* canvas) {
     statusBar()->showMessage(message);
   });
   // The pick's colors were reported per move; they are saved once it ends (GitHub #478).
-  canvas->set_color_pick_finished_callback([this] { finish_color_panel_drag(); });
+  canvas->set_color_pick_finished_callback([this, canvas, sampled_text_color] {
+    const QColor color = std::exchange(*sampled_text_color, QColor{});
+    finish_color_panel_drag();
+    if (canvas != canvas_ || !color.isValid() || current_tool_ != CanvasTool::Eyedropper) return;
+    apply_text_character_edit([this, color](QTextEdit& target) {
+      target.setProperty("patchy.documentTextColor", color);
+      apply_text_color_to_editor(target, color);
+      return true;
+    });
+  });
   // The Eyedropper's Alt+click (GitHub issue 150): the canvas already holds the
   // new background color; mirror it into the color well and say so.
   canvas->set_background_color_picked_callback([this, canvas](QColor color) {

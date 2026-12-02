@@ -313,7 +313,7 @@ class PromptEdit final : public QPlainTextEdit {
 
   void fit_lines() {
     if (!compact_) return;
-    const int lines = std::clamp(qCeil(document()->documentLayout()->documentSize().height()), 2, 7);
+    const int lines = std::clamp(qCeil(document()->documentLayout()->documentSize().height()), 5, 10);
     const int height = lines * fontMetrics().lineSpacing() + 2 * frameWidth() +
                        qCeil(2 * document()->documentMargin()) + 3;
     if (minimumHeight() != height) setFixedHeight(height);
@@ -1118,6 +1118,11 @@ void OpenAiImagesDialog::build_ui() {
     content->addLayout(grid);
   }
   content->addWidget(mode_tabs_, docked_ ? 0 : 1);
+  if (docked_) {
+    auto* slot = new QVBoxLayout;
+    slot->setObjectName("embeddedAiResultsLayout");
+    content->addLayout(slot);
+  }
   selection_preview_ = new QLabel(this);
   selection_preview_->setObjectName("aiSelectionPreview");
   selection_caption_ = new QLabel(tr("Current selection"), this);

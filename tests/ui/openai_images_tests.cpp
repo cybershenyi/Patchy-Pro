@@ -1566,6 +1566,7 @@ void run_openai_dialog_steps(patchy::ui::MainWindow& window, FakeApi& api, const
   CHECK(wait_until([&]{ return received >= 0; }) && received == 2 && api.requests.size() == beforeArk + 2);
   const auto arkBody = QJsonDocument::fromJson(api.requests.back().body).object();
   CHECK(arkBody.value("model").toString() == openai::kSeedreamModel && arkBody.value("image").toString().startsWith("data:image/png;base64,"));
+  CHECK(arkBody.value("watermark").isBool() && !arkBody.value("watermark").toBool());
   CHECK(api.requests.back().headers.contains("Bearer ark-test") && !arkBody.contains("quality"));
   provider->setCurrentIndex(2);
   endpoint->setText(api.base_url().toString());

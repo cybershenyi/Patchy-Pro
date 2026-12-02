@@ -138,7 +138,7 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
-      const auto studioTitle = QStringLiteral("再也不用傻鸟Photoshop啦");
+      const auto studioTitle = QStringLiteral("Patchy 专业无敌屌炸天Pro版");
       require(w.windowTitle() == studioTitle, "welcome window title");
       makeDoc(w, 100, "Title check");
       makeDoc(w, 160, "First");
@@ -759,7 +759,7 @@ public:
     LayerId one=0, many=0;
     require(w.add_openai_masked_layers(sessionId, {red}, {9,12,16,20}, mask, "Single", 0, &one)==1 &&
             w.store_openai_variations(sessionId, one, {red}), "single smart result");
-    auto* choices = w.findChild<QDockWidget*>("studio.openAiResultsDock");
+    auto* choices = toolsDock->findChild<QWidget*>("embeddedAiResults");
     require(choices && choices->isHidden(), "one result never opens a picker");
     require(w.add_openai_masked_layers(sessionId, {red}, {5,7,16,20}, mask, "Two", 0, &many)==1 &&
             w.store_openai_variations(sessionId, many, {red,blue}), "multiple smart results");
@@ -787,12 +787,37 @@ public:
     b1->click(); verifyColour(false);
     require(b1->isChecked(),"switch persisted choices offline");
     makeDoc(w, 320, "Text QA");
+    auto& basePixels = w.document().layers().front().pixels();
+    for (int y = 0; y < basePixels.height(); ++y) {
+      for (int x = 0; x < basePixels.width(); ++x) {
+        auto* pixel = basePixels.row(y).data() + 4*x;
+        pixel[0] = 221; pixel[1] = 39; pixel[2] = 81; pixel[3] = 255;
+      }
+    }
+    w.canvas_->document_changed();
     w.add_text_at({8, 20});
     auto* typing = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
     require(typing, "text editor for copy");
     typing->insertPlainText("Original title");
     w.commit_active_text_editor();
     const auto original = *w.document().active_layer_id();
+    w.activate_tool(CanvasTool::Eyedropper);
+    const auto point = w.canvas_->widget_position_for_document_point({280,60});
+    for (auto eventType : {QEvent::MouseButtonPress,QEvent::MouseButtonRelease}) {
+      QMouseEvent event(eventType,point,w.canvas_->mapToGlobal(point),Qt::LeftButton,
+                        eventType==QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton,Qt::NoModifier);
+      QApplication::sendEvent(w.canvas_, &event);
+    }
+    const auto& glyphs = std::as_const(w).document().find_layer(original)->pixels();
+    bool pickedText = false;
+    for (int y=0; y<glyphs.height(); ++y) {
+      for (int x=0; x<glyphs.width(); ++x) {
+        const auto* pixel = glyphs.row(y).data() + 4*x;
+        if (pixel[3]>200 && pixel[0]==221 && pixel[1]==39 && pixel[2]==81) pickedText=true;
+      }
+    }
+    require(pickedText, "eyedropper recolors selected text");
+    w.undo();
     auto* picker = w.findChild<QComboBox*>("dockCharacterFamily");
     require(picker && picker->isEditable(), "inline character font search");
     if (qEnvironmentVariableIsSet("PATCHY_TEST_PINGFANG_FILE")) {

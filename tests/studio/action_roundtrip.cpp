@@ -14,6 +14,8 @@
 #include "ui/theme_manager.hpp"
 #include <QApplication>
 #include <QComboBox>
+#include <QCompleter>
+#include <QFontDatabase>
 #include <QDockWidget>
 #include <QFileInfo>
 #include <QFontComboBox>
@@ -654,6 +656,37 @@ public:
     typing->insertPlainText("Original title");
     w.commit_active_text_editor();
     const auto original = *w.document().active_layer_id();
+    auto* picker = w.findChild<QComboBox*>("dockCharacterFamily");
+    require(picker && picker->isEditable(), "inline character font search");
+    if (qEnvironmentVariableIsSet("PATCHY_TEST_PINGFANG_FILE")) {
+      const auto ping = picker->findData(QStringLiteral("PingFang SC"));
+      require(ping >= 0 && picker->itemText(ping).contains(QStringLiteral("苹方")), "native Chinese PingFang family label");
+      for (const auto& term : {QStringLiteral("苹方"), QStringLiteral("PingFang")}) {
+        picker->completer()->setCompletionPrefix(term);
+        require(picker->completer()->completionCount() > 0, "search by Chinese or English family");
+      }
+    }
+    const auto previous = w.text_font_combo_->currentFont().family();
+    const QString desired = previous == QStringLiteral("Arial") ? QStringLiteral("Helvetica") : QStringLiteral("Arial");
+    const auto row = picker->findData(desired);
+    if (row >= 0) {
+      picker->setFocus();
+      picker->setCurrentIndex(row);
+      emit picker->activated(row);
+      QApplication::processEvents();
+      require(w.text_font_combo_->currentFont().family() == desired && !picker->hasFocus(),
+              "font selection commits and releases keyboard focus");
+      auto* focus = QApplication::focusWidget();
+      require(focus, "keyboard target after font change");
+      QKeyEvent undoPress(QEvent::KeyPress, Qt::Key_Z, Qt::ControlModifier);
+      QApplication::sendEvent(focus, &undoPress);
+      QApplication::processEvents();
+      require(w.text_font_combo_->currentFont().family() == previous, "undo shortcut restores previous family");
+      picker->showPopup();
+      require(picker->itemData(0).toString() == desired, "last font appears first");
+      picker->hidePopup();
+
+    }
     const auto copies = w.duplicate_layers({original});
     require(copies.size() == 1, "duplicate type");
     w.edit_text_layer(copies.front());
@@ -682,6 +715,8 @@ int main(int argc, char **argv) {
   const bool native = argc > 1 && QByteArray(argv[1]) == "--check-native-window";
   qputenv("QT_QPA_PLATFORM", native ? "cocoa" : "offscreen");
   QApplication app(argc, argv);
+  if (qEnvironmentVariableIsSet("PATCHY_TEST_PINGFANG_FILE"))
+    QFontDatabase::addApplicationFont(qEnvironmentVariable("PATCHY_TEST_PINGFANG_FILE"));
   QTemporaryDir tmp;
   patchy::ui::set_app_settings_root(tmp.path());
   patchy::ui::LocalizationManager::instance().set_language(qEnvironmentVariable("PATCHY_TEST_LANGUAGE", QStringLiteral("en")), false);

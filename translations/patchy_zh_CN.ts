@@ -36764,7 +36764,7 @@ Locked: %1</source>
     </message>
     <message>
         <source>Show font names in English</source>
-        <translation>以英文显示字体名称</translation>
+        <translation>以英文显示字体名称（关闭时优先显示中文名）</translation>
     </message>
     <message>
         <source>When enabled, the font list shows fonts named in another script, such as Chinese, Japanese or Korean, under their English names. Search finds either name.</source>

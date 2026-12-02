@@ -45,6 +45,10 @@
 #include <QFont>
 #include <QFontDatabase>
 #include <QImageReader>
+#ifdef Q_OS_MACOS
+#include <CoreText/CoreText.h>
+#include <QRawFont>
+#endif
 #include <QLoggingCategory>
 #include <QRect>
 #include <QSaveFile>
@@ -197,6 +201,33 @@ class PatchyApplication : public QApplication {
     return QApplication::event(event);
   }
 };
+
+#ifdef Q_OS_MACOS
+// A user face can occupy Qt's PingFang SC Regular slot even when CoreText still
+// resolves the exact system PostScript name. Register the system collection in
+// this process only when Qt has picked a different face.
+void resolve_system_pingfang() {
+  QFont requested(QStringLiteral("PingFang SC"));
+  requested.setStyleName(QStringLiteral("Regular"));
+  const auto raw = QRawFont::fromFont(requested);
+  if (raw.familyName() == requested.family() && raw.styleName() == requested.styleName() &&
+      raw.supportsCharacter(QChar(u'期'))) return;
+  const auto face = CTFontCreateWithName(CFSTR("PingFangSC-Regular"), 35, nullptr);
+  if (!face) return;
+  const auto name = CTFontCopyPostScriptName(face);
+  const auto url = name && CFEqual(name, CFSTR("PingFangSC-Regular"))
+      ? static_cast<CFURLRef>(CTFontCopyAttribute(face, kCTFontURLAttribute)) : nullptr;
+  if (name) CFRelease(name);
+  CFRelease(face);
+  if (!url) return;
+  const auto path = CFURLCopyFileSystemPath(url, kCFURLPOSIXPathStyle);
+  CFRelease(url);
+  if (path) {
+    QFontDatabase::addApplicationFont(QString::fromCFString(path));
+    CFRelease(path);
+  }
+}
+#endif
 
 QFont application_font() {
 #ifdef Q_OS_WIN
@@ -532,6 +563,9 @@ int main(int argc, char* argv[]) {
   patchy::ui::user_fonts::restore_user_fonts_at_startup();
   patchy::ui::install_font_database_psd_font_resolver();
   user_fonts_phase.end();
+#ifdef Q_OS_MACOS
+  resolve_system_pingfang();
+#endif
   patchy::startup_trace::Scope localization_phase("localization.load");
   patchy::ui::LocalizationManager::instance().load_saved_language();
   // --language overrides the saved preference for this run only (screenshots, tests,

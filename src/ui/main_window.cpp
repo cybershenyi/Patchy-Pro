@@ -172,6 +172,9 @@
 #endif
 #include "ui/document_float_window.hpp"
 #include "ui/font_picker.hpp"
+#include "ui/font_display_names.hpp"
+#include "ui/font_face_name_index.hpp"
+#include "ui/font_family_filters.hpp"
 #include "ui/hotkey_editor.hpp"
 #include "ui/tool_modifier_style.hpp"
 #include "ui/edit_conversions.hpp"
@@ -9781,6 +9784,63 @@ double character_format_scale_property(const QTextCharFormat& format, int proper
 
 namespace {
 
+// Search both names, but insert only the localized label into the edit field.
+class FamilyCompleter final : public QCompleter {
+public:
+  using QCompleter::QCompleter;
+  QString pathFromIndex(const QModelIndex& index) const override {
+    return index.data(Qt::DisplayRole).toString();
+  }
+};
+
+class CharacterFamilyCombo final : public QComboBox {
+public:
+  explicit CharacterFamilyCombo(QWidget* parent) : QComboBox(parent) {
+    setEditable(true);
+    setInsertPolicy(NoInsert);
+    auto* search = new FamilyCompleter(model(), this);
+    search->setCaseSensitivity(Qt::CaseInsensitive);
+    search->setCompletionRole(Qt::UserRole + 1);
+    search->setFilterMode(Qt::MatchContains);
+    setCompleter(search);
+    rebuild();
+    connect(&FontDisplayNamesNotifier::instance(), &FontDisplayNamesNotifier::changed,
+            this, [this] { rebuild(); });
+    connect(qGuiApp, &QGuiApplication::fontDatabaseChanged, this, [this] { rebuild(); });
+  }
+
+  void showPopup() override {
+    rebuild();
+    QComboBox::showPopup();
+    view()->scrollToTop();
+  }
+
+private:
+  void rebuild() {
+    const QSignalBlocker guard(this);
+    const auto current = currentData();
+    clear();
+    const auto& names = font_display_names();
+    const auto installed = names.sorted(names.without_twins(font_families_without_foundries(QFontDatabase::families())));
+    const auto append = [&](const QString& family) {
+      const auto label = names.display_name(family);
+      addItem(label, family);
+      setItemData(count() - 1, label + QLatin1Char(' ') + family, Qt::UserRole + 1);
+    };
+    QSet<QString> recent;
+    for (const auto& entry : stored_recent_font_families()) {
+      const auto key = names.row_family(entry);
+      if (installed.contains(key) && !recent.contains(key)) {
+        append(key);
+        recent.insert(key);
+      }
+    }
+    if (!recent.isEmpty()) insertSeparator(count());
+    for (const auto& item : installed) if (!recent.contains(item)) append(item);
+    setCurrentIndex(findData(current));
+  }
+};
+
 // Character-panel numbers apply on Enter, focus loss or a +/- click, never per keystroke:
 // with keyboard tracking on, deleting the "2" of "-200" applied "-00" at once, the apply
 // re-synced the panel from the layer and the field went blank under the user's cursor.
@@ -9830,16 +9890,10 @@ void MainWindow::open_text_character_dialog() {
     layout->addWidget(control, row, col+1);
   };
 
-  auto* family = new QFontComboBox(dialog);
-  family->setEditable(true);
-  family->setInsertPolicy(QComboBox::NoInsert);
-  auto* search = new QCompleter(family->model(), family);
-  search->setCaseSensitivity(Qt::CaseInsensitive);
-  search->setFilterMode(Qt::MatchContains);
-  family->setCompleter(search);
+  auto* family = new CharacterFamilyCombo(dialog);
   family->setObjectName("dockCharacterFamily");
   family->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-  family->setCurrentFont(text_font_combo_->currentFont());
+  family->setCurrentIndex(family->findData(text_options_bar_family()));
   layout->addWidget(family, 0, 0, 1, 2);
   auto* face = new QComboBox(dialog);
   face->setObjectName("studioCharacterFace");
@@ -9866,7 +9920,16 @@ void MainWindow::open_text_character_dialog() {
           : SpinUnit::Pixels);
   field(1,0,QStringLiteral("T↕"),tr("Size:"),size);
   connect(family, &QComboBox::activated, this, [this, family](int index) {
-    if (index >= 0) text_font_combo_->setCurrentFont(QFont(family->itemText(index)));
+    const auto chosen = family->itemData(index).toString();
+    if (chosen.isEmpty()) return;
+    record_recent_font_family(chosen);
+    text_font_combo_->setCurrentFont(QFont(chosen));
+    QTimer::singleShot(0, this, [this] {
+      if (!canvas_) return;
+      canvas_->window()->activateWindow();
+      canvas_->setFocus(Qt::OtherFocusReason);
+      return_keyboard_to_text_editor();
+    });
   });
   connect(size,&QDoubleSpinBox::valueChanged,text_size_spin_,&QDoubleSpinBox::setValue);
   text_character_hint_label_ = new QLabel(tr("Select a text layer or click in text with the Type tool to edit these settings."), dialog);
@@ -10338,8 +10401,12 @@ void MainWindow::sync_text_character_dialog_from_editor() {
   for (auto* size : findChildren<QDoubleSpinBox*>("studioInspectorSize")) {
     QSignalBlocker guard(size); size->setValue(text_size_spin_->value()); size->setEnabled(enabled);
   }
-  if (auto* family=text_character_dialog_->findChild<QFontComboBox*>("dockCharacterFamily"); family && !family->hasFocus()) {
-    QSignalBlocker guard(family); family->setCurrentFont(text_font_combo_->currentFont());
+  if (auto* family = text_character_dialog_->findChild<QComboBox*>("dockCharacterFamily");
+      family && !family->hasFocus()) {
+    QSignalBlocker guard(family);
+    const auto key = text_options_bar_family();
+    family->setCurrentIndex(family->findData(font_display_names().row_family(key)));
+    if (family->currentIndex() < 0) family->setEditText(key);
   }
   if (auto* size=text_character_dialog_->findChild<QDoubleSpinBox*>("dockCharacterSize")) {
     QSignalBlocker guard(size); size->setValue(text_size_spin_->value());

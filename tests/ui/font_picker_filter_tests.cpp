@@ -182,9 +182,9 @@ void ui_font_picker_recent_section_orders_skips_and_persists() {
   pick(verdana);
   CHECK(patchy::ui::stored_recent_font_families() == (QStringList{verdana, arial}));  // newest first, no repeat
 
-  // The stored list caps at eight; a family no longer installed stays stored but never shows.
+  // The stored list caps at the configured limit; a family no longer installed stays stored but never shows.
   const auto missing = QStringLiteral("Patchy Missing Recent Font 569");
-  for (int n = 0; n < 9; ++n) {
+  for (int n = 0; n <= patchy::ui::kMaxRecentFontFamilies; ++n) {
     patchy::ui::record_recent_font_family(QStringLiteral("Patchy Filler Font %1").arg(n));
   }
   CHECK(patchy::ui::stored_recent_font_families().size() == patchy::ui::kMaxRecentFontFamilies);

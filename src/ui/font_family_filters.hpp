@@ -23,7 +23,7 @@ inline constexpr char kFontPickerStyleFilterKey[] = "ui/textFontPickerStyleFilte
 inline constexpr char kFontPickerLanguageFilterKey[] = "ui/textFontPickerLanguageFilter";
 inline constexpr char kFontPickerFavoriteFamiliesKey[] = "ui/textFontPickerFavoriteFamilies";
 inline constexpr char kFontPickerFavoritesOnlyKey[] = "ui/textFontPickerFavoritesOnly";  // bool
-inline constexpr int kMaxRecentFontFamilies = 8;
+inline constexpr int kMaxRecentFontFamilies = 20;
 
 // The Style combo's entries, in combo order.
 enum class FontStyleFilter : std::uint8_t {

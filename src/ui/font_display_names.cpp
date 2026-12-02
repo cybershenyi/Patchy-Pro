@@ -364,6 +364,30 @@ const FontDisplayNames& font_display_names() {
   state.valid = true;  // before the lookups: a font load must not start a second build
   state.table = FontDisplayNames();
   if (!stored_show_font_names_in_english()) {
+    if (state.lookup_override) return state.table;
+    const auto families = font_families_without_foundries(QFontDatabase::families());
+    const QSet<QString> chinese = [] {
+      const auto list = font_families_without_foundries(QFontDatabase::families(QFontDatabase::SimplifiedChinese));
+      return QSet<QString>(list.begin(), list.end());
+    }();
+    state.table = FontDisplayNames::build(families, [&](const QString& family) -> QString {
+      if (!chinese.contains(family) || !font_name_is_latin(family)) return {};
+      const auto raw = raw_font_for_family(family);
+      const auto records = opentype_name_records(raw.fontTable("name"));
+      for (const int id : {kNameTypographicFamily, kNameFamily}) {
+        const bool matches = std::any_of(records.begin(), records.end(), [&](const auto& row) {
+          return row.name_id == id && !row.text.compare(family, Qt::CaseInsensitive);
+        });
+        if (!matches) continue;
+        for (const int language : {0x0804, 0x1004, 0x0404, 0x0c04}) {
+          for (const auto& row : records) {
+            if (row.name_id == id && row.platform == kPlatformWindows && row.language == language &&
+                !font_name_is_latin(row.text)) return row.text.trimmed();
+          }
+        }
+      }
+      return {};
+    }, same_face_from_fonts);
     return state.table;
   }
   const auto families = font_families_without_foundries(QFontDatabase::families());

@@ -9,7 +9,8 @@
 #include "ui/theme_palette.hpp"
 #include "ui/theme_qss.hpp"
 
- #include <QScreen>
+#include <QScreen>
+#include <QScrollArea>
 #include <QAbstractTextDocumentLayout>
 #include <QApplication>
 #include <QButtonGroup>
@@ -1447,6 +1448,12 @@ void OpenAiImagesDialog::build_ui() {
   dispatch_status_->setTextFormat(Qt::PlainText); dispatch_status_->setWordWrap(true);
   dispatch_status_->setTextInteractionFlags(Qt::TextSelectableByMouse);
   content->addWidget(dispatch_status_); dispatch_status_->hide();
+  view_dispatch_results_ = new QPushButton(tr("Model results"), this);
+  view_dispatch_results_->hide();
+  content->addWidget(view_dispatch_results_);
+  connect(view_dispatch_results_, &QPushButton::clicked, this, [this] {
+    if (dispatch_results_) { dispatch_results_->show(); dispatch_results_->raise(); dispatch_results_->activateWindow(); }
+  });
 
   // The action button fills the row and is named after the operation.
   auto* buttons = new QHBoxLayout();
@@ -2210,15 +2217,78 @@ void OpenAiImagesDialog::generate_masked(bool remove, DispatchLane* lane) {
       });
 }
 
+void OpenAiImagesDialog::open_dispatch_results() {
+  auto* dialog = new QDialog(this, Qt::Window);
+  dispatch_results_ = dialog;
+  dialog->setObjectName("dealerResults");
+  dialog->setWindowTitle(tr("Model results"));
+  studio_dialog_title(dialog);
+  auto* outer = new QVBoxLayout(dialog);
+  outer->setContentsMargins(12,12,12,12);
+  auto* scroll = new QScrollArea;
+  scroll->setFrameShape(QFrame::NoFrame);
+  scroll->setWidgetResizable(true);
+  outer->addWidget(scroll);
+  auto* host = new QWidget;
+  scroll->setWidget(host);
+  auto* grid = new QGridLayout(host);
+  grid->setAlignment(Qt::AlignTop);
+  grid->setSpacing(10);
+  const auto room = dispatch_button_->screen()->availableGeometry();
+  const int columns = lanes_.size() > 1 && room.width() >= 570 ? 2 : 1;
+  for (size_t i=0;i<lanes_.size();++i) {
+    auto& lane = *lanes_[i];
+    auto* card = new QFrame;
+    card->setObjectName("dealResultCard");
+    card->setStyleSheet(QStringLiteral("QFrame#dealResultCard {background:%1;border:1px solid %2;border-radius:8px;}")
+                        .arg(theme().field_bg.name(),theme().field_inset_border.name()));
+    auto* layout = new QVBoxLayout(card);
+    auto* title = new QLabel(lane.model);
+    title->setTextFormat(Qt::PlainText); title->setWordWrap(true);
+    auto font=title->font(); font.setBold(true); title->setFont(font);
+    layout->addWidget(title);
+    auto* tiles = new QListWidget;
+    lane.previews = tiles;
+    tiles->setViewMode(QListView::IconMode);
+    tiles->setMovement(QListView::Static); tiles->setResizeMode(QListView::Adjust);
+    tiles->setIconSize(QSize(155,125)); tiles->setSpacing(3);
+    tiles->setMinimumHeight(160);
+    tiles->setFrameShape(QFrame::NoFrame);
+    layout->addWidget(tiles,1);
+    connect(tiles,&QListWidget::itemClicked,dialog,[dialog](QListWidgetItem* item){
+      const auto pixmap=item->data(Qt::UserRole).value<QPixmap>();
+      if(pixmap.isNull()) return;
+      auto* enlarged=new QDialog(dialog,Qt::Window);
+      enlarged->setAttribute(Qt::WA_DeleteOnClose); enlarged->setWindowTitle(item->text());
+      studio_dialog_title(enlarged);
+      auto* body=new QVBoxLayout(enlarged);
+      auto* image=new QLabel;
+      image->setAlignment(Qt::AlignCenter);
+      const auto limit=enlarged->screen()->availableGeometry().size()*0.78;
+      image->setPixmap(pixmap.scaled(pixmap.size().boundedTo(limit),Qt::KeepAspectRatio,Qt::SmoothTransformation));
+      body->addWidget(image); enlarged->show();
+    });
+    lane.progress = new QLabel(lane.status);
+    lane.progress->setTextFormat(Qt::PlainText); lane.progress->setWordWrap(true);
+    layout->addWidget(lane.progress);
+    grid->addWidget(card,int(i)/columns,int(i)%columns);
+  }
+  dialog->resize(std::min(room.width()-12, columns*300),std::min(room.height()-50,lanes_.size()>2?570:340));
+  const auto anchor=dispatch_button_->mapToGlobal(QPoint(dispatch_button_->width(),dispatch_button_->height()));
+  dialog->move(std::clamp(anchor.x()-dialog->width(),room.left(),std::max(room.left(),room.right()-dialog->width()+1)),
+               std::clamp(anchor.y()+4,room.top()+22,std::max(room.top()+22,room.bottom()-dialog->height()-24)));
+  dialog->show();
+}
 void OpenAiImagesDialog::update_dispatch() {
   QStringList lines;
   bool waiting=false;
   for(const auto& lane:lanes_) {
-    lines << QStringLiteral("%1 ×%2\n%3").arg(lane->model).arg(lane->count).arg(lane->status);
+    if (lane->progress) lane->progress->setText(lane->status);
+    lines << lane->model;
     waiting |= !lane->finished;
   }
-  dispatch_status_->setText(lines.join(QStringLiteral("\n\n")));
-  dispatch_status_->show();
+  view_dispatch_results_->setToolTip(lines.join(QStringLiteral("\n")));
+  view_dispatch_results_->show();
   if (!waiting) {
     dispatching_=false;
     set_busy(false);
@@ -2233,6 +2303,12 @@ void OpenAiImagesDialog::send_image_request(DispatchLane* lane,const openai::Gen
     task_provider_=lane->client.provider(); task_model_=lane->model; task_requested_=lane->count;
     task_input_images_=inputs;
     const auto count=result.images.size();
+    for (const auto& image : result.images) {
+      if (image.isNull() || !lane->previews) continue;
+      const auto preview = QPixmap::fromImage(image.scaled(QSize(1024,1024), Qt::KeepAspectRatio, Qt::SmoothTransformation));
+      auto* item = new QListWidgetItem(QIcon(preview), tr("Result %1").arg(lane->previews->count()+1), lane->previews);
+      item->setData(Qt::UserRole, preview);
+    }
     latest_status_.clear(); task_cost_.clear();
     done(std::move(result));
     lane->status=QStringLiteral("%1/%2 · %3\n%4").arg(count).arg(lane->count).arg(task_cost_,latest_status_);
@@ -2344,12 +2420,8 @@ void OpenAiImagesDialog::dispatch_models() {
   add(2, current == 2 ? service_model_->text() : settings.value("imageServices/customModel").toString());
   auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
   layout->addWidget(buttons);
-  auto* credit = new QLabel(tr("Inspired by Smartisan TNT"), &dialog);
-  credit->setObjectName("dealerCredit");
-  QFont small = credit->font();
-  small.setPointSizeF(std::max(8., small.pointSizeF() - 2));
-  credit->setFont(small);
-  layout->insertWidget(layout->count() - 1, credit);
+  buttons->button(QDialogButtonBox::Ok)->setText(tr("Deal"));
+  buttons->button(QDialogButtonBox::Ok)->setDefault(true);
   const auto ready = [&] {
     buttons->button(QDialogButtonBox::Ok)->setEnabled(std::ranges::any_of(rows, [](const auto& r) {
       return r.check->isChecked();
@@ -2374,6 +2446,8 @@ void OpenAiImagesDialog::dispatch_models() {
     QTimer::singleShot(0, &dialog, place);
   }
   if (dialog.exec() != QDialog::Accepted) return;
+  delete dispatch_results_;
+  dispatch_results_ = nullptr;
   lanes_.clear();
   for (const auto& r : rows)
     if (r.check->isChecked()) {
@@ -2387,6 +2461,7 @@ void OpenAiImagesDialog::dispatch_models() {
       app_settings().setValue(r.setting, lane->count);
       lanes_.push_back(std::move(lane));
     }
+  open_dispatch_results();
   task_timer_.invalidate(); task_sent_=false;
   set_busy(true,tr("Send to models"));dispatching_=true;
   for(auto& lane:lanes_) {

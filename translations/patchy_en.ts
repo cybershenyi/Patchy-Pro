@@ -39015,7 +39015,15 @@ Locked: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Inspired by Smartisan TNT</source>
+        <source>Model results</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Result %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Deal</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

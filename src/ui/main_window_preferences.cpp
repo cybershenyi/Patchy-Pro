@@ -450,6 +450,13 @@ class GuiScaleSpinBox final : public QSpinBox {
  public:
   using QSpinBox::QSpinBox;
 
+  QSize sizeHint() const override {
+    auto hint = QSpinBox::sizeHint();
+    hint.setWidth(std::max(hint.width(), fontMetrics().horizontalAdvance("300%") + 74));
+    return hint;
+  }
+  QSize minimumSizeHint() const override { return sizeHint(); }
+
   void fixup(QString& input) const override {
     if (const auto value = parse_gui_scale_text(input)) {
       input = prefix() + textFromValue(std::clamp(*value, minimum(), maximum())) + suffix();
@@ -532,7 +539,15 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
   QDialog dialog(this);
   dialog.setObjectName(QStringLiteral("patchyPreferencesDialog"));
   auto* root = new QVBoxLayout(&dialog);
+#ifdef Q_OS_MACOS
+  dialog.setWindowTitle(tr("Preferences"));
+  dialog.setWindowFlags(Qt::Window | Qt::WindowTitleHint | Qt::WindowSystemMenuHint |
+                        Qt::WindowCloseButtonHint | Qt::WindowMinMaxButtonsHint);
+  studio_dialog_title(&dialog);
+  auto* content = root;
+#else
   auto* content = install_dark_dialog_chrome(dialog, root, tr("Preferences"));
+#endif
 
   auto settings = app_settings();
   dialog.setMinimumSize(650, 430);

@@ -136,7 +136,12 @@ class OpenAiImagesDialog final : public QDialog {
     int count{1};
     bool finished{};
     QString status;
+    QLabel* progress{};
+    QListWidget* previews{};
   };
+  QDialog* dispatch_results_{};
+  QPushButton* view_dispatch_results_{};
+  void open_dispatch_results();
   std::vector<std::unique_ptr<DispatchLane>> lanes_;
   bool dispatching_{};
   QPushButton* dispatch_button_{};

@@ -39228,8 +39228,16 @@ Zablokowano: %1</translation>
         <translation>Najpierw skonfiguruj usługę i klucz API.</translation>
     </message>
     <message>
-        <source>Inspired by Smartisan TNT</source>
-        <translation>Inspiracja: Smartisan TNT</translation>
+        <source>Model results</source>
+        <translation>Wyniki modeli</translation>
+    </message>
+    <message>
+        <source>Result %1</source>
+        <translation>Wynik %1</translation>
+    </message>
+    <message>
+        <source>Deal</source>
+        <translation>Rozdaj</translation>
     </message>
 </context>
 <context>

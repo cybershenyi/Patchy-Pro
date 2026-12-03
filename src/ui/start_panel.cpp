@@ -436,7 +436,7 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   header_text->addSpacing(4);
   header_text->addWidget(home_row);
   const auto fork_link = QStringLiteral("<a style=\"color:@link_text; text-decoration:none;\" "
-                                        "href=\"https://github.com/ikun2027/Patchy\">ikun2027/Patchy</a>");
+                                        "href=\"https://github.com/ikun2027/Patchy-Pro\">ikun2027/Patchy-Pro</a>");
   const auto fork_credit = make_credit_label("startPanelFork", QT_TR_NOOP("Studio fork: %1"),
                                               fork_link);
   retranslation_callbacks_.push_back([fork_credit, fork_link] {

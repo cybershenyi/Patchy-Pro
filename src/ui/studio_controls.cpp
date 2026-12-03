@@ -8,7 +8,7 @@
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QStandardPaths>
-#include <QSlider>
+#include <QSpinBox>
 #include <QLabel>
 #include <QToolButton>
 #include <QPushButton>
@@ -93,28 +93,27 @@ QWidget* studio_scale_control(QWidget* parent) {
   auto* minus = new QToolButton;
   minus->setText("−");
   layout->addWidget(minus);
-  auto* slider = new QSlider(Qt::Horizontal);
-  slider->setRange(kMinGuiScalePercent, kMaxGuiScalePercent);
-  slider->setValue(stored_gui_scale_percent());
-  slider->setFixedWidth(80);
-  slider->setTracking(false);
-  slider->setAccessibleName(title->text());
-  layout->addWidget(slider);
-  auto* plus = new QToolButton;
+  auto* field = new QSpinBox(box);
+  field->setObjectName("homeInterfaceScale");
+  field->setRange(kMinGuiScalePercent, kMaxGuiScalePercent);
+  field->setButtonSymbols(QAbstractSpinBox::NoButtons);
+  field->setKeyboardTracking(false);
+  field->setSuffix("%");
+  field->setAlignment(Qt::AlignCenter);
+  field->setMinimumWidth(field->fontMetrics().horizontalAdvance("300%") + 18);
+  field->setValue(stored_gui_scale_percent());
+  field->setAccessibleName(title->text());
+  layout->addWidget(field);
+  auto* plus = new QToolButton(box);
   plus->setText("+");
   layout->addWidget(plus);
-  auto* value = new QLabel(QString::number(slider->value()) + "%");
-  layout->addWidget(value);
   auto& controls = StudioControls::instance();
-  QObject::connect(slider, &QSlider::valueChanged, &controls, &StudioControls::set_scale);
-  QObject::connect(minus, &QToolButton::clicked, box,
-                   [&controls] { controls.set_scale(stored_gui_scale_percent() - kGuiScaleStepPercent); });
-  QObject::connect(plus, &QToolButton::clicked, box,
-                   [&controls] { controls.set_scale(stored_gui_scale_percent() + kGuiScaleStepPercent); });
-  QObject::connect(&controls, &StudioControls::scale_changed, box, [slider, value](int percent) {
-    QSignalBlocker block(slider);
-    slider->setValue(percent);
-    value->setText(QString::number(percent) + "%");
+  QObject::connect(field, &QSpinBox::valueChanged, &controls, &StudioControls::set_scale);
+  QObject::connect(minus, &QToolButton::clicked, box, [field] { field->setValue(field->value() - kGuiScaleStepPercent); });
+  QObject::connect(plus, &QToolButton::clicked, box, [field] { field->setValue(field->value() + kGuiScaleStepPercent); });
+  QObject::connect(&controls, &StudioControls::scale_changed, box, [field](int percent) {
+    QSignalBlocker block(field);
+    field->setValue(percent);
   });
   return box;
 }

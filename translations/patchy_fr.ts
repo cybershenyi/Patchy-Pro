@@ -39103,8 +39103,16 @@ Verrouillé : %1</translation>
         <translation>Configurez d’abord le service et la clé API.</translation>
     </message>
     <message>
-        <source>Inspired by Smartisan TNT</source>
-        <translation>Inspiré de Smartisan TNT</translation>
+        <source>Model results</source>
+        <translation>Résultats par modèle</translation>
+    </message>
+    <message>
+        <source>Result %1</source>
+        <translation>Résultat %1</translation>
+    </message>
+    <message>
+        <source>Deal</source>
+        <translation>Distribuer</translation>
     </message>
 </context>
 <context>

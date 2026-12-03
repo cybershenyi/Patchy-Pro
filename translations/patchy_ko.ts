@@ -38978,8 +38978,16 @@ Locked: %1</source>
         <translation>먼저 서비스와 API 키를 설정하세요.</translation>
     </message>
     <message>
-        <source>Inspired by Smartisan TNT</source>
-        <translation>Smartisan TNT에서 영감을 받음</translation>
+        <source>Model results</source>
+        <translation>모델 결과</translation>
+    </message>
+    <message>
+        <source>Result %1</source>
+        <translation>결과 %1</translation>
+    </message>
+    <message>
+        <source>Deal</source>
+        <translation>보내기</translation>
     </message>
 </context>
 <context>

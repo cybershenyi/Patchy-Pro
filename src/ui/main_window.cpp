@@ -6437,14 +6437,29 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
     if(!spin) if(auto* input=qobject_cast<QLineEdit*>(watched)) spin=qobject_cast<QAbstractSpinBox*>(input->parentWidget());
     if(spin && spin->isEnabled() && !spin->isReadOnly() && (qobject_cast<QSpinBox*>(spin)||qobject_cast<QDoubleSpinBox*>(spin))) {
       auto* wheel=static_cast<QWheelEvent*>(event);
-      const auto delta=wheel->angleDelta().y();
+      const bool coarse = wheel->modifiers().testFlag(Qt::ShiftModifier);
+      const QPoint angles = wheel->angleDelta();
+      const int delta = coarse && !angles.y() ? angles.x() : angles.y();
       if(delta) {
-        const int carry=wheel->phase()==Qt::ScrollBegin?0:spin->property("studioWheelRemainder").toInt();
+        const auto now = QDateTime::currentMSecsSinceEpoch();
+        const int direction = delta > 0 ? 1 : -1;
+        const bool continuous = wheel->phase() != Qt::ScrollBegin &&
+            now - spin->property("studioWheelTime").toLongLong() < 650 &&
+            spin->property("studioWheelDirection").toInt() == direction &&
+            spin->property("studioWheelShift").toBool() == coarse;
+        spin->setProperty("studioWheelTime", now);
+        spin->setProperty("studioWheelDirection", direction);
+        spin->setProperty("studioWheelShift", coarse);
+        const int carry = continuous ? spin->property("studioWheelRemainder").toInt() : 0;
         int total=(carry*delta<0?0:carry)+delta;
         spin->setProperty("studioWheelRemainder",total%120);
-        const int steps=total/120*(wheel->modifiers().testFlag(Qt::ShiftModifier)?10:1);
+        const int ticks = std::abs(total / 120);
+        const int previous = continuous ? spin->property("studioWheelTicks").toInt() : 0;
+        const int slow = std::min(ticks, std::max(0, 3 - previous));
+        spin->setProperty("studioWheelTicks", std::min(3, previous + ticks));
+        const int steps = direction * (coarse ? slow * 5 + (ticks - slow) * 10 : ticks);
         if(steps) {
-          if(auto* n=qobject_cast<QSpinBox*>(spin)) n->setValue(std::clamp<qint64>(qint64(n->value())+qint64(steps)*n->singleStep(),n->minimum(),n->maximum()));
+          if(auto* n=qobject_cast<QSpinBox*>(spin)) n->setValue(std::clamp<qint64>(qint64(n->value())+qint64(steps)*(n->suffix().contains(QLatin1Char('%')) ? 1 : n->singleStep()),n->minimum(),n->maximum()));
           else if(auto* d=qobject_cast<QDoubleSpinBox*>(spin)) d->setValue(d->value()+steps*d->singleStep());
         }
         event->accept();return true;

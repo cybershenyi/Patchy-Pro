@@ -1,5 +1,6 @@
 #include "ui/studio_controls.hpp"
 #include "ui/app_settings.hpp"
+#include "ui/action_icons.hpp"
 // macOS half of keep_dialog_above_parent_window (see dialog_utils.hpp).
 //
 // macOS has no Win32-style "owned window" z-order: a non-modal QDialog is an
@@ -268,7 +269,33 @@ void install_title_language_button(QWidget* owner) {
         }
         [background setNeedsDisplay:YES];
       }
-      if(qobject_cast<QDialog*>(owner_)) return;
+      if (qobject_cast<QDialog*>(owner_)) {
+        if (host && owner_->objectName() == "patchyPreferencesDialog") {
+          window.titleVisibility = NSWindowTitleHidden;
+          NSStackView* group = nil;
+          for (NSView* view in host.subviews)
+            if ([view.identifier isEqualToString:@"patchy.preferences.title"]) group = (NSStackView*)view;
+          if (!group) {
+            CGImageRef bitmap = patchy_app_icon().pixmap(32,32).toImage().toCGImage();
+            NSImage* image = bitmap ? [[[NSImage alloc] initWithCGImage:bitmap size:NSMakeSize(16,16)] autorelease]
+                                    : NSApp.applicationIconImage;
+            if (bitmap) CGImageRelease(bitmap);
+            auto* icon = [NSImageView imageViewWithImage:image];
+            [icon.widthAnchor constraintEqualToConstant:16].active = YES;
+            [icon.heightAnchor constraintEqualToConstant:16].active = YES;
+            auto* label = [NSTextField labelWithString:owner_->windowTitle().toNSString()];
+            label.font = [NSFont boldSystemFontOfSize:[NSFont systemFontSize]];
+            group = [NSStackView stackViewWithViews:@[icon, label]];
+            group.identifier = @"patchy.preferences.title";
+            group.spacing = 5;
+            group.translatesAutoresizingMaskIntoConstraints = NO;
+            [host addSubview:group];
+            [group.centerXAnchor constraintEqualToAnchor:host.centerXAnchor].active = YES;
+            [group.centerYAnchor constraintEqualToAnchor:close.centerYAnchor].active = YES;
+          }
+        }
+        return;
+      }
       for (NSTitlebarAccessoryViewController* accessory in window.titlebarAccessoryViewControllers) {
         if ([accessory.view isKindOfClass:[PatchyTitleControls class]]) {
           [(PatchyTitleControls*)accessory.view refresh];

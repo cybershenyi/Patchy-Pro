@@ -39103,8 +39103,16 @@ Bloqueado: %1</translation>
         <translation>Configure primeiro o serviço e a chave de API.</translation>
     </message>
     <message>
-        <source>Inspired by Smartisan TNT</source>
-        <translation>Inspirado no Smartisan TNT</translation>
+        <source>Model results</source>
+        <translation>Resultados por modelo</translation>
+    </message>
+    <message>
+        <source>Result %1</source>
+        <translation>Resultado %1</translation>
+    </message>
+    <message>
+        <source>Deal</source>
+        <translation>Distribuir</translation>
     </message>
 </context>
 <context>

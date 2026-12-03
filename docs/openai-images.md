@@ -53,7 +53,7 @@ The model redraws the whole frame it is sent, slightly shifted in tone and textu
 
 ## Variations
 
-In Patchy Studio, Remove, Edit and Create are the first three operations in the dockable OpenAI Image Tools panel. A selection on a pixel layer shows shortcuts to Edit and Remove. Opening either shortcut only opens the panel. Create, Edit, Remove and Expand on a new layer embed the prepared results as a layered PSB smart object. Only the chosen child layer is visible. Selecting a result layer with two or more choices shows their thumbnails in Alternative results. Switching updates the embedded contents and preview, and can be undone. The choices survive saving and reopening a layered PSD or PSB. A single result opens no picker. Writing multiple choices into an existing bitmap embeds the complete alternate layer images, preserving pixels outside the region. Writing a single choice into the current layer keeps it directly editable. Animate opens one document per result.
+In Patchy Pro, Remove, Edit and Create are the first three operations in the dockable OpenAI Image Tools panel. A selection on a pixel layer shows shortcuts to Edit and Remove. Opening either shortcut only opens the panel. Create, Edit, Remove and Expand on a new layer embed the prepared results as a layered PSB smart object. Only the chosen child layer is visible. Selecting a result layer with two or more choices shows their thumbnails in Alternative results. Switching updates the embedded contents and preview, and can be undone. The choices survive saving and reopening a layered PSD or PSB. A single result opens no picker. Writing multiple choices into an existing bitmap embeds the complete alternate layer images, preserving pixels outside the region. Writing a single choice into the current layer keeps it directly editable. Animate opens one document per result.
 
 ## Results
 
@@ -80,6 +80,6 @@ A `patchy.*` scripting call and a Linux keyring (Secret Service) store in place 
 
 ## Studio multi-model dispatch
 
-For Create, Edit and Remove, Send to models chooses configured providers and an output count per model. The dialog shows the destination and uses the corresponding provider key. Confirming sends parallel requests and shows each model's status and results independently. Results are written on separate model-named layers. Remove starts at one variation, and Edit remembers its last count. Stop cancels the outstanding requests.
+For Create, Edit and Remove, Send to models chooses configured providers and an output count per model. The dialog shows the destination and uses the corresponding provider key. Deal sends the requests in parallel and opens Model results beside the panel. Each model has a card with its status and previews. Click a thumbnail to enlarge it, or reopen the window from the tools panel. Results are written on separate model-named layers. Remove starts at one variation, and Edit remembers its last count. Stop cancels the outstanding requests.
 
 The model picker opens next to the dispatch button. The selection toolbar also accepts text, shape, group and adjustment layers by sampling the visible composite.

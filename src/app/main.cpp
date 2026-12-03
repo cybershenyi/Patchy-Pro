@@ -526,7 +526,11 @@ int main(int argc, char* argv[]) {
 #endif
   app.setApplicationVersion(QStringLiteral(PATCHY_VERSION));
   // Keep the internal app identity for settings without letting Qt append " - Patchy" to every native window title.
+#ifdef Q_OS_MACOS
+  app.setApplicationDisplayName(QStringLiteral("Patchy Pro"));
+#else
   app.setApplicationDisplayName(QString());
+#endif
   // Keys the per-user app-data folder (fonts, scripts); see app_data_migration.hpp before
   // changing it. app_settings() builds its own path (app_settings_file_path()).
   app.setOrganizationName(QStringLiteral("RTsoft"));

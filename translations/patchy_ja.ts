@@ -38978,8 +38978,16 @@ Locked: %1</source>
         <translation>先にサービスと API キーを設定してください。</translation>
     </message>
     <message>
-        <source>Inspired by Smartisan TNT</source>
-        <translation>Smartisan TNT に着想を得ました</translation>
+        <source>Model results</source>
+        <translation>モデルの生成結果</translation>
+    </message>
+    <message>
+        <source>Result %1</source>
+        <translation>結果 %1</translation>
+    </message>
+    <message>
+        <source>Deal</source>
+        <translation>配る</translation>
     </message>
 </context>
 <context>

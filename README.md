@@ -2,7 +2,7 @@
 
 Patchy Pro 2026 是基于开源图像编辑器 Patchy 的中文定制版，支持 PSD 编辑、动作录制、中文段落排版和 AI 局部修图。当前提供 Apple 芯片 Mac 公开测试版。
 
-**[下载 Apple 芯片 Mac 安装包（143.75 MB）](https://github.com/ikun2027/Patchy/releases/download/studio-v1.44.24/Patchy-Studio-1.44-local.24-arm64.dmg)** · [公开测试说明与校验值](https://github.com/ikun2027/Patchy/releases/tag/studio-v1.44.24)
+**[下载 Apple 芯片 Mac 安装包（143.75 MB）](https://github.com/ikun2027/Patchy-Pro/releases/download/studio-v1.44.24/Patchy-Studio-1.44-local.24-arm64.dmg)** · [公开测试说明与校验值](https://github.com/ikun2027/Patchy-Pro/releases/tag/studio-v1.44.24)
 
 打开 DMG，把 **Patchy Studio 24** 拖进「应用程序」。本次提供 macOS arm64 安装包，使用本地签名，尚未经过 Apple 公证。
 

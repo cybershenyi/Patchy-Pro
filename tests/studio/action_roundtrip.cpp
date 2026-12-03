@@ -103,7 +103,7 @@ public:
       const auto area = dialog->frameGeometry().adjusted(-10, -10, 10, 10);
       const auto anchor = dealer->mapToGlobal(QPoint(dealer->width()-1, dealer->height()));
       auto* credit = dialog->findChild<QLabel*>("dealerCredit");
-      verifiedDesign = area.contains(anchor) && credit && !credit->text().isEmpty() &&
+      verifiedDesign = area.contains(anchor) && !credit && dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->text() == QCoreApplication::translate("patchy::ui::OpenAiImagesDialog","Deal") &&
                        dialog->windowTitle() == dealer->text();
       const auto checks = dialog->findChildren<QCheckBox*>();
       const auto counts = dialog->findChildren<QSpinBox*>();
@@ -123,6 +123,11 @@ public:
       QApplication::processEvents(QEventLoop::AllEvents, 50);
     require(!tool.busy() && std::as_const(window.document()).layers().size() == before+2,
             "separate result layer per model");
+    auto* results = tool.findChild<QDialog*>("dealerResults");
+    require(results && results->isVisible(), "model result window visible");
+    int thumbnails=0;
+    for(auto* list : results->findChildren<QListWidget*>()) thumbnails+=list->count();
+    require(thumbnails==3,"three previews across both models");
     std::cout << "PASS concurrent model results on separate layers" << std::endl;
   }
   static void check_review(const QString& dir) {
@@ -140,13 +145,30 @@ public:
       QApplication::sendEvent(testSpin,&step);
     };
     wheel(Qt::NoModifier,120);wheel(Qt::ShiftModifier,-120);
-    require(testSpin->value()==2.75,"fine and coarse spin steps");
+    require(testSpin->value()==4,"fine and five-step wheel");
+    testSpin->setMinimum(-100);
+    for (int i=0; i<3; ++i) wheel(Qt::ShiftModifier,-120);
+    require(testSpin->value()==-1,"sustained Shift wheel accelerates to ten steps");
     QImage ref(2532, 1170, QImage::Format_RGB32);
     ref.fill(Qt::white);
     const auto f = dir + "/sample.png";
     require(ref.save(f), "write image");
     w.open_document_path(f);
     const auto original = qimage_from_document(w.document(), true);
+    ProofWatermark sampleMark;
+    bool previewFits=false;
+    QTimer::singleShot(100,[&] {
+      auto* d=qobject_cast<QDialog*>(QApplication::activeModalWidget());
+      if (!d) return;
+      const auto* sample=d->findChild<QWidget*>("watermarkPhotoPreview");
+      int buttons=0;
+      for (auto* b : d->findChildren<QPushButton*>()) if (b->property("presetValue").isValid()) ++buttons;
+      previewFits=sample && sample->height()>250 && std::abs(sample->width()*2/3-sample->height())<6 && buttons==9;
+      if(const auto out=qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR"); !out.isEmpty()) d->grab().save(out+"/watermark.png");
+      d->reject();
+    });
+    edit_proof_watermark(&w,sampleMark);
+    require(previewFits,"watermark sample fits entire 3:2 photo at readable size");
     bool drove = false;
     QTimer::singleShot(0, [&] {
       auto *dlg = qobject_cast<QDialog *>(QApplication::activeModalWidget());
@@ -498,7 +520,7 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
-      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.30 Beta");
+      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.31 Beta");
       require(w.windowTitle() == studioTitle, "welcome window title");
       {
         const QString folder = dir + "/Templates";
@@ -553,7 +575,7 @@ public:
         QApplication::sendEvent(fileList->viewport(), &zoom);
         require(slider->value() == oldZoom + slider->singleStep(), "wheel updates this card's slider");
         const auto* fork = restored.findChild<QLabel*>("startPanelFork");
-        require(fork && fork->text().contains("https://github.com/ikun2027/Patchy") && fork->text().contains("55 additional features"), "fork credit and feature count");
+        require(fork && fork->text().contains("https://github.com/ikun2027/Patchy-Pro") && fork->text().contains("56 additional features"), "fork credit and feature count");
         slider->setValue(256);
         const int largeCell = fileList->grid_cell_size().width();
         slider->setValue(68);

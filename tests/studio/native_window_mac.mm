@@ -6,6 +6,9 @@
 #include "ui/main_window.hpp"
 #include "ui/theme_manager.hpp"
 #include <QAction>
+#include <QDialog>
+#include <QSpinBox>
+#include <QLineEdit>
 #include <QApplication>
 #include <QEventLoop>
 #include <QDockWidget>
@@ -101,6 +104,28 @@ void verify_native_studio_window(const QString& temp) {
   if (!theme || !theme.image || !locale || NSMaxX(theme.frame) > NSMinX(locale.frame))
     throw std::runtime_error("Theme button missing or not to the left of language");
   const auto oldScale=stored_gui_scale_percent();
+  auto* homeScale=window.findChild<QSpinBox*>("homeInterfaceScale");
+  if (!homeScale || homeScale->value()!=oldScale) throw std::runtime_error("Home scale field missing");
+  bool nativePreferences=false;
+  QTimer::singleShot(300,[&] {
+    auto* dialog=window.findChild<QDialog*>("patchyPreferencesDialog");
+    if(!dialog)return;
+    NSWindow* prefs=[reinterpret_cast<NSView*>(dialog->winId()) window];
+    NSButton* close=[prefs standardWindowButton:NSWindowCloseButton];
+    auto* scale=dialog->findChild<QSpinBox*>("preferencesGuiScaleSpin");
+    auto* edit=scale?scale->findChild<QLineEdit*>():nullptr;
+    nativePreferences=prefs && close && !close.hidden && NSMinX(close.frame)<50 &&
+        [prefs.title isEqualToString:dialog->windowTitle().toNSString()] &&
+        edit && edit->width() > edit->fontMetrics().horizontalAdvance(scale->text())+3;
+    if(const auto out=qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR"); !out.isEmpty()) {
+      QProcess::execute("/usr/sbin/screencapture",{"-x","-o","-l",QString::number(prefs.windowNumber),out+"/preferences.png"});
+    }
+    dialog->reject();
+  });
+  auto* preferences=window.findChild<QAction*>("studioInterfaceSettings");
+  if(!preferences)throw std::runtime_error("Preferences shortcut missing");
+  preferences->trigger();
+  if(!nativePreferences)throw std::runtime_error("Native preferences geometry or percentage text clipped");
   const auto targetScale=oldScale==150?125:150;
   auto* scaleButton=(NSPopUpButton*)nil;
   for(NSTitlebarAccessoryViewController* accessory in native.titlebarAccessoryViewControllers)

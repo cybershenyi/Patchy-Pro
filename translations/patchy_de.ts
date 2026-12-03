@@ -39103,8 +39103,16 @@ Fixiert: %1</translation>
         <translation>Zuerst Dienst und API-Schlüssel konfigurieren.</translation>
     </message>
     <message>
-        <source>Inspired by Smartisan TNT</source>
-        <translation>Inspiriert von Smartisan TNT</translation>
+        <source>Model results</source>
+        <translation>Modellergebnisse</translation>
+    </message>
+    <message>
+        <source>Result %1</source>
+        <translation>Ergebnis %1</translation>
+    </message>
+    <message>
+        <source>Deal</source>
+        <translation>Verteilen</translation>
     </message>
 </context>
 <context>

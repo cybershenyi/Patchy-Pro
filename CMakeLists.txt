@@ -2446,7 +2446,7 @@ exec \"$(dirname \"$(readlink -f \"$0\")\")/patchy\" --mcp-connector \"$@\"
       set_target_properties(patchy PROPERTIES
         OUTPUT_NAME "Patchy"
         MACOSX_BUNDLE_INFO_PLIST "${PROJECT_SOURCE_DIR}/packaging/macos/Info.plist.in"
-        MACOSX_BUNDLE_BUNDLE_NAME "Patchy Studio"
+        MACOSX_BUNDLE_BUNDLE_NAME "Patchy Pro"
         MACOSX_BUNDLE_GUI_IDENTIFIER "local.patchy.studio"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"

@@ -38978,8 +38978,16 @@ Locked: %1</source>
         <translation>請先設定服務與 API 金鑰。</translation>
     </message>
     <message>
-        <source>Inspired by Smartisan TNT</source>
-        <translation>靈感來自錘子 TNT</translation>
+        <source>Model results</source>
+        <translation>模型回圖</translation>
+    </message>
+    <message>
+        <source>Result %1</source>
+        <translation>結果 %1</translation>
+    </message>
+    <message>
+        <source>Deal</source>
+        <translation>發牌</translation>
     </message>
 </context>
 <context>

@@ -1131,7 +1131,7 @@ void ui_dragged_image_file_opens_document_tab() {
   CHECK(saw_open_progress);
   CHECK(tabs->count() == 2);
   CHECK(tabs->tabText(tabs->currentIndex()) == QStringLiteral("drag-open.png"));
-  CHECK(window.windowTitle() == QStringLiteral("Patchy Pro 2026 · 1.44.30 Beta"));
+  CHECK(window.windowTitle() == QStringLiteral("Patchy Pro 2026 · 1.44.31 Beta"));
   canvas = require_canvas(window);
   auto* layer_list = window.findChild<QListWidget*>(QStringLiteral("layerList"));
   auto* active_layer_info = window.findChild<QLabel*>(QStringLiteral("activeLayerInfoLabel"));

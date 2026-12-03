@@ -39228,8 +39228,16 @@ Locked: %1</source>
         <translation>Сначала настройте службу и ключ API.</translation>
     </message>
     <message>
-        <source>Inspired by Smartisan TNT</source>
-        <translation>По мотивам Smartisan TNT</translation>
+        <source>Model results</source>
+        <translation>Результаты моделей</translation>
+    </message>
+    <message>
+        <source>Result %1</source>
+        <translation>Результат %1</translation>
+    </message>
+    <message>
+        <source>Deal</source>
+        <translation>Раздать</translation>
     </message>
 </context>
 <context>

@@ -87,14 +87,29 @@ class Sample final : public QWidget {
 public:
   ProofWatermark mark;
   QImage tile;
-  using QWidget::QWidget;
+  explicit Sample(QWidget* parent) : QWidget(parent) {
+    QSizePolicy policy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    policy.setHeightForWidth(true);
+    setSizePolicy(policy);
+    setMinimumSize(240,160);
+  }
+  int heightForWidth(int width) const override { return width * 2 / 3; }
+  QSize sizeHint() const override { return {540,360}; }
+  void resizeEvent(QResizeEvent* event) override {
+    QWidget::resizeEvent(event);
+    const auto desired=heightForWidth(width());
+    if (minimumHeight()!=desired) setMinimumHeight(desired);
+  }
   void paintEvent(QPaintEvent *) override {
     QPainter p(this);
     static const QImage beach(":/patchy/proofs/beach.jpg");
-    const QSize crop=beach.size().scaled(size(),Qt::KeepAspectRatioByExpanding);
-    const QRect target((width()-crop.width())/2,(height()-crop.height())/2,crop.width(),crop.height());
+    const QSize fit = QSize(3*1000,2*1000).scaled(size(),Qt::KeepAspectRatio);
+    const QRect target(QPoint((width()-fit.width())/2,(height()-fit.height())/2),fit);
+    p.setRenderHint(QPainter::SmoothPixmapTransform);
     p.drawImage(target,beach);
-    draw_proof_watermark(p, size(), mark, tile);
+    p.setClipRect(target);
+    p.translate(target.topLeft());
+    draw_proof_watermark(p, fit, mark, tile);
   }
 };
 } // namespace
@@ -289,7 +304,7 @@ bool edit_proof_watermark(QWidget *parent, ProofWatermark &mark) {
   auto *content=new QWidget;auto* layout=new QVBoxLayout(content);layout->setContentsMargins(0,0,4,0);
   scroll->setWidget(content);root->addWidget(scroll,1);
   auto *sample = new Sample(&dialog);
-  sample->setMinimumSize(300, 100); sample->setMaximumHeight(165);sample->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
+  sample->setObjectName("watermarkPhotoPreview");
   layout->addWidget(sample);
   auto *form = new QFormLayout;
   layout->addLayout(form);
@@ -322,11 +337,16 @@ bool edit_proof_watermark(QWidget *parent, ProofWatermark &mark) {
   auto *scale = spin(QObject::tr("Scale"), 10, 400, "%");
   auto *angle = spin(QObject::tr("Rotation"), -180, 180, "°");
   auto *opacity = spin(QObject::tr("Opacity"), 0, 100, "%");
+  QList<QPushButton*> presetButtons;
   const auto shortcuts=[&](QSpinBox* spin,std::initializer_list<int> values){
     auto* row=new QHBoxLayout;
     for(int value:values) {
-      auto* button=new QToolButton;button->setText(QString::number(value)+spin->suffix());
-      row->addWidget(button);QObject::connect(button,&QToolButton::clicked,&dialog,[spin,value]{spin->setValue(value);});
+      auto* button=new QPushButton(QString::number(value)+spin->suffix());
+      button->setAutoDefault(false);button->setCheckable(true);button->setMinimumWidth(43);
+      button->setProperty("presetValue",value);button->setProperty("isAngle",spin==angle);presetButtons<<button;
+      button->setChecked(spin->value()==value);
+      QObject::connect(spin,&QSpinBox::valueChanged,button,[button,value](int current){button->setChecked(current==value);});
+      row->addWidget(button);QObject::connect(button,&QPushButton::clicked,&dialog,[spin,value,button]{spin->setValue(value);button->setChecked(true);});
     }
     row->addStretch();
     int index;QFormLayout::ItemRole role;form->getWidgetPosition(spin,&index,&role);
@@ -391,6 +411,11 @@ bool edit_proof_watermark(QWidget *parent, ProofWatermark &mark) {
     scale->setValue(p.scale);
     angle->setValue(p.angle);
     opacity->setValue(p.opacity);
+    for(auto* button:presetButtons) {
+      auto* field=button->property("isAngle").toBool()?angle:opacity;
+      button->setEnabled(field->isEnabled());
+      button->setChecked(field->value()==button->property("presetValue").toInt());
+    }
     refresh();
   };
   const auto populate=[&] {
@@ -504,7 +529,7 @@ bool edit_proof_watermark(QWidget *parent, ProofWatermark &mark) {
     store(name, p);
   });
   const auto room=parent && parent->screen()?parent->screen()->availableGeometry().size():QSize(800,700);
-  dialog.resize(std::min(560,room.width()-24),std::min(640,room.height()-55));
+  dialog.resize(std::min(730,room.width()-24),std::min(875,room.height()-55));
   if (dialog.exec() != QDialog::Accepted)
     return false;
   app_settings().setValue("exportProof/selectedPreset", templates->currentIndex() < static_cast<int>(std::size(designs))

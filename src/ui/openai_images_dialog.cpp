@@ -686,8 +686,9 @@ void OpenAiImagesDialog::build_ui() {
   auto* headerGrid = new QGridLayout;
   headerGrid->setSpacing(3);
   for (int column=0; column<6; ++column) headerGrid->setColumnStretch(column,1);
-  headerGrid->addWidget(service_strip,0,0,1,docked_ ? 3 : 4);
-  headerGrid->addWidget(dispatch_button_,0,docked_ ? 3 : 4,1,docked_ ? 1 : 2,Qt::AlignCenter);
+  dispatch_button_->setMinimumSize(132, 32);
+  headerGrid->addWidget(service_strip,1,0,1,docked_ ? 4 : 6);
+  headerGrid->addWidget(dispatch_button_,0,0,1,6,Qt::AlignCenter);
   content->addLayout(headerGrid);
   openai_url_ = client_->base_url();
   auto* config_page = new QWidget(this);
@@ -1259,8 +1260,8 @@ void OpenAiImagesDialog::build_ui() {
       button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
       button->setMinimumWidth(0);
       set_themed_style(*button, QStringLiteral("QToolButton { min-width: 0; min-height: 18px; padding: 1px 3px; }"));
-      if (index == ConfigTab) headerGrid->addWidget(button,0,4,1,2);
-      else headerGrid->addWidget(button,1+index/3,2*(index%3),1,2);
+      if (index == ConfigTab) headerGrid->addWidget(button,1,4,1,2);
+      else headerGrid->addWidget(button,2+index/3,2*(index%3),1,2);
       operations->addButton(button, index);
     }
     connect(operations, &QButtonGroup::idClicked, mode_tabs_, &QTabWidget::setCurrentIndex);

@@ -28,6 +28,12 @@ class CmykToRgbTransform;
 
 namespace patchy::psd {
 
+inline constexpr std::uint64_t kMaxDecodedPatternPixels = 64ULL * 1024ULL * 1024ULL;
+inline constexpr bool pattern_tile_fits(int width, int height) {
+  return width > 0 && height > 0 && width <= 30000 && height <= 30000 &&
+         static_cast<std::uint64_t>(width) * height <= kMaxDecodedPatternPixels;
+}
+
 // Limits for one preset file of patterns, shared by the .asl and .pat readers and the
 // libraries that import them (docs/style-presets-patterns.md, "Import limits"). The file
 // is read into memory whole and every pattern it holds is decoded to RGBA8 before the

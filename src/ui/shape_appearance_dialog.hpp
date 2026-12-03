@@ -76,6 +76,7 @@ struct ShapeAppearanceSettings {
   // only its Fill section (GitHub #582). Not an appearance value: never compared,
   // edited or applied.
   bool fill_layer_only{false};
+  std::shared_ptr<const PatternStore> paint_resources{};
 };
 
 // The Dashes > Custom "Dash pattern" field's text: lengths in stroke widths, space
@@ -190,6 +191,7 @@ struct ShapeAppearanceBodyOptions {
 
 struct ShapeAppearanceBody {
   bool fill_layer_only{false};
+  std::shared_ptr<const PatternStore> paint_resources{};
   // The size of `host` that shows every visible row, capped to the screen. `chrome_height`
   // is what a window around the host adds to its height (0 when the host is the window).
   std::function<QSize(const QScreen*, int chrome_height)> fitted_size;

@@ -1654,7 +1654,8 @@ void ui_ai_expansion_and_remembered_key() {
   CHECK(dealer && config && create);
   if (dealer && config && create) {
     const auto center = [](QWidget* w) { return w->mapToGlobal(w->rect().center()); };
-    CHECK(std::abs(center(dealer).y() - center(config).y()) <= 2);
+    CHECK(dealer->mapToGlobal(dealer->rect().bottomLeft()).y() < config->mapToGlobal(QPoint()).y());
+    CHECK(dealer->width() >= 132);
     CHECK(std::abs(center(config).x() - center(create).x()) <= 2);
   }
   CHECK(openai::selection_expansion_pixels({500,40},1) == 2);

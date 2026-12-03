@@ -1,3 +1,5 @@
+#include "ui/localization.hpp"
+#include "ui/studio_paint_picker.hpp"
 #include "ui/theme_manager.hpp"
 #include "ui/tool_cursors.hpp"
 #include "ui/action_icons.hpp"
@@ -4001,6 +4003,8 @@ bool MainWindow::commit_shape_appearance_edit(const std::vector<LayerId>& ids,
   auto restore_patterns = qScopeGuard([&] { doc.metadata().patterns = patterns; });
   std::vector<const Layer*> originals;
   for (const auto id : ids) originals.push_back(std::as_const(doc).find_layer(id));
+  if (settings.paint_resources)
+    for (const auto& resource : settings.paint_resources->patterns) doc.metadata().patterns.adopt(resource);
   auto changed = shape_appearance_edit_layers(originals, settings, false);
   const auto final_patterns = doc.metadata().patterns;
   doc.metadata().patterns = patterns;
@@ -5230,11 +5234,7 @@ void MainWindow::combine_selected_shape_layers(PathCombineOp op) {
 }
 
 namespace {
-struct StudioFill {
-  QColor color;
-  int opacity{100};
-  bool visible{true};
-};
+using StudioFill = InspectorPaint;
 constexpr std::string_view studio_fill_prefix = "Patchy.Fills.v1:";
 RgbColor studio_rgb(QColor c) {
   return {static_cast<std::uint8_t>(c.red()), static_cast<std::uint8_t>(c.green()),
@@ -5297,22 +5297,73 @@ void set_studio_paints(ShapeAppearanceSettings& s, bool stroke, const std::vecto
   paint.gradient.color_stops = {{0, out}, {1, out}};
   paint.gradient.alpha_stops = {{0, static_cast<float>(alpha)}, {1, static_cast<float>(alpha)}};
 }
+std::vector<StudioFill> read_inspector_paints(const ShapeAppearanceSettings& state, bool isStroke,
+                                              ScriptEngineHost& host, const PatternStore& patterns) {
+  const auto& value = isStroke ? state.stroke.content : state.fill;
+  auto list = studio_paints(state, isStroke);
+  if (!list.empty()) return list;
+  list = decode_inspector_paints(value, host, patterns);
+  if (!list.empty()) return list;
+  if (value.kind == VectorFillKind::Pattern ||
+      (value.kind == VectorFillKind::Gradient && !value.gradient.name.starts_with("Patchy.Fills.v1:") &&
+       !value.gradient.name.starts_with("Patchy.Strokes.v1:"))) {
+    StudioFill row;
+    row.value = value;
+    row.visible = isStroke ? state.stroke.enabled : state.stroke.fill_enabled;
+    row.placement = 3;
+    if (!value.gradient.color_stops.empty())
+      row.color = studio_qcolor(value.gradient.color_stops.front().color);
+    list.push_back(row);
+  }
+  return list;
+}
+
+bool write_inspector_paints(ShapeAppearanceSettings& state, bool isStroke,
+                            const std::vector<StudioFill>& paints, const Layer& layer,
+                            const PatternStore& patterns) {
+  if (std::ranges::none_of(paints, [](const auto& p) {
+        return p.value.kind == VectorFillKind::Gradient || p.value.kind == VectorFillKind::Pattern;
+      })) {
+    set_studio_paints(state, isStroke, paints);
+  } else {
+    const auto path = layer.vector_shape()->path.bounds();
+    if (!path) return false;
+    const auto rect =
+        QRectF(QPointF(path->left, path->top), QPointF(path->right, path->bottom)).toAlignedRect();
+    const auto anchor = layer_effects_reference_point(layer);
+    auto resources = std::make_shared<PatternStore>();
+    auto& paint = isStroke ? state.stroke.content : state.fill;
+    if (!encode_inspector_paints(paints, rect, QPointF(anchor[0], anchor[1]), patterns, *resources, paint)) {
+      return false;
+    }
+    state.paint_resources = resources;
+    (isStroke ? state.stroke.enabled : state.stroke.fill_enabled) =
+        std::ranges::any_of(paints, [](auto& p) { return p.visible; });
+    if (isStroke) {
+      state.stroke.opacity = 1;
+      if (state.stroke.width <= 0) state.stroke.width = 1;
+    }
+  }
+  return true;
+}
 }  // namespace
 
 QColor MainWindow::studio_request_paint_color(QColor initial) {
   if (!canvas_ || open_color_picker_dialog()) return {};
-  QPointer<CanvasWidget> canvas=canvas_;
-  auto lock=lock_preview_dialog_edits();
-  canvas->set_transient_read_interaction([canvas](const CanvasReadGesture& event) {
-    if (event.phase==CanvasReadPhase::Dismiss) {
-      if (auto* dialog=open_color_picker_dialog()) dialog->reject();
-    } else if (canvas && event.phase==CanvasReadPhase::Press) {
-      QString error;
-      const auto image=canvas->automatic_selection_source(true,&error);
-      if (image.rect().contains(event.document_position))
-        apply_color_to_open_color_picker(image.pixelColor(event.document_position));
-    }
-  },eyedropper_cursor());
+  QPointer<CanvasWidget> canvas = canvas_;
+  auto lock = lock_preview_dialog_edits();
+  canvas->set_transient_read_interaction(
+      [canvas](const CanvasReadGesture& event) {
+        if (event.phase == CanvasReadPhase::Dismiss) {
+          if (auto* dialog = open_color_picker_dialog()) dialog->reject();
+        } else if (canvas && event.phase == CanvasReadPhase::Press) {
+          QString error;
+          const auto image = canvas->automatic_selection_source(true, &error);
+          if (image.rect().contains(event.document_position))
+            apply_color_to_open_color_picker(image.pixelColor(event.document_position));
+        }
+      },
+      eyedropper_cursor());
   auto picked=request_patchy_color(this,initial,tr("Color"));
   if (canvas) canvas->clear_transient_read_interaction();
   return picked.value_or(QColor());
@@ -5324,17 +5375,18 @@ void MainWindow::studio_pick_shape_color(LayerId id, bool stroke, QColor sampled
   if (!layer || !layer->vector_shape() || layer_is_fill_layer(*layer)) return;
   const auto sid=session().session_id;
   auto s=shape_appearance_settings(*layer);
-  auto paints=studio_paints(s,stroke);
+  auto paints=read_inspector_paints(s,stroke,script_engine_host(),document().metadata().patterns);
   if (!sampled.isValid()) sampled=studio_request_paint_color(paints.empty() ? Qt::black : paints.back().color);  // color-literal-ok: Default document paint for an empty shape.
   if (!sampled.isValid() || !has_active_document() || sid!=session().session_id) return;
   layer=std::as_const(document()).find_layer(id);
   if (!layer || !layer->vector_shape() || layer_id_locks_image_pixels(id)) return;
   s=shape_appearance_settings(*layer);
-  paints=studio_paints(s,stroke);
+  paints=read_inspector_paints(s,stroke,script_engine_host(),document().metadata().patterns);
   if (paints.empty()) paints.push_back({sampled});
+  paints.back().value.kind=VectorFillKind::Solid;
   paints.back().color=sampled;
   paints.back().visible=true;
-  set_studio_paints(s,stroke,paints);
+  if(!write_inspector_paints(s,stroke,paints,*layer,document().metadata().patterns))return;
   commit_shape_appearance_edit({id},s);
   refresh_layer_controls();
 }
@@ -5468,23 +5520,28 @@ QWidget* MainWindow::build_studio_shape_properties() {
     auto* rows=new QVBoxLayout(host);
     rows->setContentsMargins(0,0,0,0); rows->setSpacing(3);
     form->addRow(host);
-    const auto editPaint=[=](auto edit) {
-      change([=](auto& s) {
-        auto paints=studio_paints(s,isStroke);
-        edit(paints);
-        set_studio_paints(s,isStroke,paints);
-      });
+    const auto readPaints=[=,this](const ShapeAppearanceSettings& state) {
+      return read_inspector_paints(state,isStroke,script_engine_host(),document().metadata().patterns);
+    };
+    const auto editPaint=[=,this](auto edit) {
+      const auto* layer=selected();
+      if(!layer)return;
+      auto state=shape_appearance_settings(*layer);
+      auto paints=readPaints(state);
+      edit(paints);
+      if(!write_inspector_paints(state,isStroke,paints,*layer,document().metadata().patterns)) {
+          QMessageBox::warning(this,tr("Shape appearance"),LocalizationManager::instance().current_language().startsWith("zh") ? QStringLiteral("无法生成此尺寸的填充，请检查原图和形状尺寸。") : QStringLiteral("Could not render the paint. Check the source image and shape dimensions."));
+        return;
+      }
+      commit_shape_appearance_edit({layer->id()},state);
+      refresh_layer_controls();
     };
     connect(add,&QToolButton::clicked,panel,[=] {
-      editPaint([](auto& paints){paints.push_back({paints.empty() ? QColor(Qt::black) : paints.back().color,100,true});});  // color-literal-ok: Default document paint for a new color stack.
+      editPaint([](auto& paints){paints.push_back({paints.empty() ? QColor(Qt::black) : paints.back().color,100,true});});
     });
     return [=,this](const ShapeAppearanceSettings& s) {
-      const auto& paint=isStroke ? s.stroke.content : s.fill;
-      const auto paints=studio_paints(s,isStroke);
-      const bool externalPaint=paints.empty() && (paint.kind==VectorFillKind::Pattern ||
-          (paint.kind==VectorFillKind::Gradient && !paint.gradient.name.starts_with("Patchy.")));
-      const int count=externalPaint ? 1 : int(paints.size());
-      add->setEnabled(!externalPaint);
+      const auto paints=readPaints(s);
+      const int count=int(paints.size());
       while(rows->count()>count) {
         auto* item=rows->takeAt(0);
         item->widget()->hide();item->widget()->deleteLater();delete item;
@@ -5496,6 +5553,7 @@ QWidget* MainWindow::build_studio_shape_properties() {
         strip->setContentsMargins(0,0,0,0);strip->setSpacing(2);
         auto* color=new QPushButton(row);
         color->setObjectName("paintColor");
+        color->setToolTip(QCoreApplication::translate("PatchyStudio","Change color…"));
         color->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
         auto* opacity=number(100," %");
         opacity->setDecimals(0);
@@ -5509,21 +5567,43 @@ QWidget* MainWindow::build_studio_shape_properties() {
           const auto* layer=selected();
           if(!layer) return;
           const auto id=layer->id(); const auto sid=session().session_id;
-          const auto current=studio_paints(shape_appearance_settings(*layer),isStroke);
-          if (i>=int(current.size())) {studio_pick_shape_color(id,isStroke); return;}
-          const QColor c=studio_request_paint_color(current[i].color);
-          if(c.isValid() && has_active_document() && session().session_id==sid && selected() && selected()->id()==id)
-            editPaint([=](auto& list){if(i<int(list.size()))list[i].color=c;});
+          const auto current=readPaints(shape_appearance_settings(*layer));
+          if(i>=int(current.size()) || preview_dialog_edit_locked() || layer_id_locks_image_pixels(id))return;
+          const auto bounds=layer->vector_shape()->path.bounds();
+          if(!bounds)return;
+          const auto patterns=document().metadata().patterns;
+          QList<QColor> documentColors;
+          const auto addColor=[&](RgbColor c) {
+            const auto value=studio_qcolor(c);
+            if(documentColors.size()<24 && !documentColors.contains(value))documentColors.append(value);
+          };
+          const auto visit=[&](const auto& layers,const auto& recurse)->void {
+            for(const auto& entry:layers) {
+              if(documentColors.size()>=24)return;
+              if(const auto* shape=entry.vector_shape()) {
+                for(const auto* p:{&shape->fill,&shape->stroke.content}) {
+                  if(p->kind==VectorFillKind::Solid)addColor(p->color);
+                  if(p->kind==VectorFillKind::Gradient)for(const auto& stop:p->gradient.color_stops)addColor(stop.color);
+                }
+              }
+              recurse(entry.children(),recurse);
+            }
+          };
+          visit(std::as_const(document()).layers(),visit);
+          std::optional<InspectorPaint> picked;
+          {
+            auto lock=lock_preview_dialog_edits();
+            picked=pick_inspector_paint(color,canvas_,current[i],patterns,
+                QSize(std::max(1,qCeil(bounds->right-bounds->left)),std::max(1,qCeil(bounds->bottom-bounds->top))),documentColors);
+          }
+          if(picked && has_active_document() && session().session_id==sid && selected() && selected()->id()==id)
+            editPaint([&](auto& list){if(i<int(list.size()))list[i]=*picked;});
         });
         connect(opacity,&QDoubleSpinBox::valueChanged,row,[=](double value) {
           editPaint([=](auto& list){if(i<int(list.size()))list[i].opacity=qRound(value);});
         });
         connect(eye,&QToolButton::clicked,row,[=]{
-          change([=](auto& state) {
-            auto list=studio_paints(state,isStroke);
-            if(i<int(list.size())) {list[i].visible=!list[i].visible;set_studio_paints(state,isStroke,list);}
-            else {auto& on=isStroke ? state.stroke.enabled : state.stroke.fill_enabled; on=!on;}
-          });
+          editPaint([=](auto& list){if(i<int(list.size()))list[i].visible=!list[i].visible;});
         });
         connect(remove,&QToolButton::clicked,row,[=]{editPaint([=](auto& list){
           if(i<int(list.size()))list.erase(list.begin()+i);
@@ -5534,11 +5614,16 @@ QWidget* MainWindow::build_studio_shape_properties() {
         auto* color=row->findChild<QPushButton*>("paintColor");
         auto* opacity=row->findChild<QDoubleSpinBox*>();
         auto* eye=row->findChild<QToolButton*>("paintVisibility");
-        const auto entry=externalPaint ? StudioFill{studio_qcolor(paint.color),100,isStroke?s.stroke.enabled:s.stroke.fill_enabled} : paints[i];
-        color->setText(externalPaint ? QCoreApplication::translate("PatchyStudio","Change color…") : entry.color.name().mid(1).toUpper());
-        QPixmap chip(15,15);chip.fill(entry.color);color->setIcon(QIcon(chip));
+        const auto& entry=paints[i];
+        color->setText(entry.value.kind==VectorFillKind::Solid ? entry.color.name().mid(1).toUpper() : inspector_paint_label(entry.value.kind));
+        QPixmap chip(18,18);chip.fill(entry.color);
+        if(entry.value.kind!=VectorFillKind::Solid) {
+          QPainter painter(&chip);
+          painter.fillRect(chip.rect(),vector_fill_preview_brush(entry.value));
+        }
+        color->setIcon(QIcon(chip));
         const QSignalBlocker block(opacity);
-        opacity->setValue(entry.opacity);opacity->setEnabled(!externalPaint);
+        opacity->setValue(entry.opacity);
         eye->setIcon(simple_icon(entry.visible ? "eye" : "eyeOff"));
         eye->setAccessibleName(QCoreApplication::translate("PatchyStudio","Visible"));
       }

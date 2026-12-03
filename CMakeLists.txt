@@ -1655,6 +1655,7 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       src/ui/default_custom_shapes.hpp
       src/ui/default_custom_shapes.cpp
       src/ui/shape_appearance_dialog.hpp
+      src/ui/studio_paint_picker.cpp
       src/ui/shape_appearance_dialog.cpp
       src/ui/shape_appearance_panel.hpp
       src/ui/shape_appearance_panel.cpp

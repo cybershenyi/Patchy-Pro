@@ -86,30 +86,26 @@ void collect_referenced_pattern_ids(const LayerStyle& style, std::vector<std::st
   }
 }
 
-void collect_referenced_pattern_ids(const Layer& layer, std::vector<std::string>& ids) {
-  collect_referenced_pattern_ids(layer.layer_style(), ids);
-  if (const auto* content = layer.vector_shape(); content != nullptr) {
-    // Only the active kind reaches the file (the fill block is SoCo/GdFl/PtFl
-    // by kind, matching Photoshop, which likewise drops switched-away
-    // pattern data).
-    if (content->fill.kind == VectorFillKind::Pattern) {
-      append_referenced_id(ids, content->fill.pattern_id);
-    }
-    if (content->stroke.content.kind == VectorFillKind::Pattern) {
-      append_referenced_id(ids, content->stroke.content.pattern_id);
-    }
-  }
-}
-
 namespace {
-
-// The active pattern paints of a shape, a multi-part shape's included (its parts replace
-// the top-level fill and stroke when it is drawn).
 template <typename Visit>
 void for_each_pattern_paint(const VectorShapeContent& content, const Visit& visit) {
-  const auto visit_paint = [&visit](const VectorFill& paint) {
-    if (paint.kind == VectorFillKind::Pattern && !paint.pattern_id.empty()) {
-      visit(paint.pattern_id);
+  const auto visit_paint = [&](const VectorFill& paint) {
+    if (paint.kind != VectorFillKind::Pattern || paint.pattern_id.empty()) return;
+    visit(paint.pattern_id);
+    // Editable image paints embed both the rendered tile and its original image.
+    constexpr std::string_view prefix = "Patchy.Paint.v2:";
+    std::string_view name = paint.pattern_name;
+    if (!name.starts_with(prefix)) return;
+    name.remove_prefix(prefix.size());
+    const auto separator = name.find(';');
+    if (separator == name.npos) return;
+    name = name.substr(0, separator);
+    while (!name.empty()) {
+      const auto comma = name.find(',');
+      const auto id = name.substr(0, comma);
+      if (id.size() == 36) visit(std::string(id));
+      if (comma == name.npos) break;
+      name.remove_prefix(comma + 1);
     }
   };
   visit_paint(content.fill);
@@ -119,7 +115,15 @@ void for_each_pattern_paint(const VectorShapeContent& content, const Visit& visi
     visit_paint(part.stroke.content);
   }
 }
+} // namespace
 
+void collect_referenced_pattern_ids(const Layer& layer, std::vector<std::string>& ids) {
+  collect_referenced_pattern_ids(layer.layer_style(), ids);
+  if (const auto* content = layer.vector_shape())
+    for_each_pattern_paint(*content, [&](const auto& id){ append_referenced_id(ids, id); });
+}
+
+namespace {
 void collect_unresolved_pattern_ids(std::span<const Layer> layers, const PatternStore& store,
                                     std::vector<std::string>& ids) {
   for (const auto& layer : layers) {

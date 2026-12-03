@@ -1,6 +1,9 @@
+#include "ui/appearance_properties.hpp"
 #include <QDialogButtonBox>
 #include <QCheckBox>
 #include "ui/proof_watermark.hpp"
+#include "ui/studio_paint_picker.hpp"
+#include "ui/shape_appearance_dialog.hpp"
 #include "ui/zoomable_image_preview.hpp"
 #include <QLayout>
 #include "ui/studio_controls.hpp"
@@ -394,6 +397,106 @@ public:
     window.findChild<QPushButton*>("actionPlayButton")->click();
     require(std::as_const(window.document()).layers().size() == before + 2, "composed action replays both steps");
     std::cout << "PASS append and compose recorded actions" << std::endl;
+  }
+  static void check_inspector_paints(const QString& dir) {
+    MainWindow w;
+    w.show();
+    QImage base(100,90,QImage::Format_RGBA8888);base.fill(QColor(24,180,81));
+    Document d(100,90,PixelFormat::rgba8());
+    d.add_pixel_layer("Background",pixels_from_image_native(base));
+    w.add_document_session(std::move(d),"Shape paints");
+    LiveShapeParams p;
+    p.kind=LiveShapeKind::Rectangle;p.left=10;p.top=10;p.right=80;p.bottom=80;
+    w.commit_live_shape(p);QApplication::processEvents();
+    auto id=*w.document().active_layer_id();
+    auto content=[&]{return w.document().find_layer(id)->vector_shape();};
+    auto* inspector=w.findChild<QWidget*>("studioShapeInspector");
+    const auto click=[&](bool stroke,int tab,bool sample) {
+      auto* opacity=inspector->findChild<QDoubleSpinBox*>(stroke?"studioStrokeOpacity":"studioFillOpacity");
+      require(opacity,"paint row exists");
+      auto* chip=opacity->parentWidget()->findChild<QPushButton*>("paintColor");
+      bool visited=false;
+      QTimer::singleShot(80,&w,[&]{
+        auto* dlg=w.findChild<QDialog*>("inspectorPaintPicker");
+        if(!dlg)return;
+        auto* tabs=dlg->findChild<QTabWidget*>("paintModes");
+        if(!tabs || tabs->count()!=3 || dlg->isModal()){dlg->reject();return;}
+        tabs->setCurrentIndex(tab);
+        if(sample){
+          auto* canvas=w.canvas_;
+          QPoint pos=canvas->widget_position_for_document_point(QPoint(3,3));
+          QMouseEvent e(QEvent::MouseButtonPress,pos,canvas->mapToGlobal(pos),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
+          QApplication::sendEvent(canvas,&e);
+          QMouseEvent release(QEvent::MouseButtonRelease,pos,canvas->mapToGlobal(pos),Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
+          QApplication::sendEvent(canvas,&release);
+        }
+        visited=true;dlg->accept();
+      });
+      chip->click();
+      require(visited,"actual inspector swatch opens three-mode nonmodal picker");
+    };
+    click(false,0,true);
+    require(content()->fill.color==RgbColor{24,180,81},"canvas clicked through open fill picker");
+    click(true,0,true);
+    require(content()->stroke.content.color==RgbColor{24,180,81},"canvas clicked through open stroke picker");
+    click(false,1,false);
+    require(content()->fill.kind==VectorFillKind::Gradient,"apply native PSD gradient");
+    auto gradient=decode_inspector_paints(content()->fill,w.script_engine_host(),w.document().metadata().patterns);
+    require(gradient.size()==1 && gradient[0].value.gradient.color_stops.size()==2,"reopen editable gradient");
+    InspectorPaint image;
+    image.value.kind=VectorFillKind::Pattern;image.imported=QImage(4,2,QImage::Format_RGBA8888);
+    image.imported.fill(Qt::red);image.imported.setPixelColor(3,0,Qt::blue);
+    image.placement=1;image.adjustments[0]=-50;
+    PatternStore added;VectorFill composite;
+    require(encode_inspector_paints({gradient[0],image},QRect(10,10,70,70),{},w.document().metadata().patterns,added,composite),"compose gradient and fitted image");
+    auto state=shape_appearance_settings(*w.document().find_layer(id));state.fill=composite;
+    state.paint_resources=std::make_shared<PatternStore>(added);
+    require(w.commit_shape_appearance_edit({id},state),"commit layered image paint");
+    const auto path=dir+"/paint.psd";
+    require(w.save_document_to_path(path),"save image paint PSD");
+    auto saved=psd::DocumentIo::read_file(path.toStdString());
+    const auto* savedShape=saved.layers().back().vector_shape();
+    require(savedShape && savedShape->fill.kind==VectorFillKind::Pattern,"reopen PSD paint");
+    auto rows=decode_inspector_paints(savedShape->fill,w.script_engine_host(),saved.metadata().patterns);
+    require(rows.size()==2 && rows[1].placement==1 && rows[1].adjustments[0]==-50,"reopen independent paint settings");
+    require(saved.metadata().patterns.find(rows[1].value.pattern_id),"original image embedded");
+    auto rendered=qimage_from_document(saved,true);
+    auto pixel=rendered.pixelColor(28,40);
+    require(pixel.red()>105 && pixel.red()<150 && pixel.green()<10,"reopened canvas renders fitted exposure-adjusted image");
+    require(rendered.pixelColor(28,15)!=pixel,"fitted image leaves gradient visible");
+    w.undo();require(content()->fill.kind==VectorFillKind::Gradient,"undo image layers");
+    if(QApplication::platformName()=="offscreen") {
+      auto path=dir+"/chosen.png";require(image.imported.save(path),"write upload fixture");
+      QTimer::singleShot(100,&w,[&]{
+        auto* dlg=w.findChild<QDialog*>("inspectorPaintPicker");
+        if(!dlg)return;
+        dlg->findChild<QTabWidget*>("paintModes")->setCurrentIndex(2);
+        QTimer choose;
+        QObject::connect(&choose,&QTimer::timeout,dlg,[&]{
+          auto* chooser=qobject_cast<QFileDialog*>(QApplication::activeModalWidget());
+          if(!chooser)return;
+          auto* name=chooser->findChild<QLineEdit*>("fileNameEdit");
+          if(!name)return;
+          name->setText(path);
+          QMetaObject::invokeMethod(chooser,"accept",Qt::QueuedConnection);
+        });
+        QTimer::singleShot(5000,dlg,[dlg]{
+          if(auto* open=qobject_cast<QFileDialog*>(QApplication::activeModalWidget()))open->reject();
+        });
+        choose.start(80);
+        dlg->findChild<QPushButton*>("inspectorChooseImage")->click();
+        choose.stop();
+        dlg->findChild<QComboBox*>("imagePlacement")->setCurrentIndex(3);
+        auto* ok=dlg->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok);
+        if(ok->isEnabled())ok->click();else dlg->reject();
+      });
+      auto* fill=inspector->findChild<QDoubleSpinBox*>("studioFillOpacity");
+      fill->parentWidget()->findChild<QPushButton*>("paintColor")->click();
+      auto final=decode_inspector_paints(content()->fill,w.script_engine_host(),w.document().metadata().patterns);
+      require(final.size()==1 && final[0].placement==3 && w.document().metadata().patterns.find(final[0].value.pattern_id),
+              "choose image from file and apply tile from inspector");
+    }
+    std::cout<<"PASS inspector swatches, live canvas sampling, gradient, mixed image paint, PSD round trip, undo"<<std::endl;
   }
   static void check_dispatch(const QString& dir) {
     const QUrl url(qEnvironmentVariable("PATCHY_OPENAI_BASE_URL"));
@@ -905,7 +1008,7 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
-      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.39 Beta");
+      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.40 Beta");
       require(w.windowTitle() == studioTitle, "welcome window title");
       {
         const QString folder = dir + "/Templates";
@@ -960,7 +1063,7 @@ public:
         QApplication::sendEvent(fileList->viewport(), &zoom);
         require(slider->value() == oldZoom + slider->singleStep(), "wheel updates this card's slider");
         const auto* fork = restored.findChild<QLabel*>("startPanelFork");
-        require(fork && fork->text().contains("https://github.com/ikun2027/Patchy-Pro") && fork->text().contains("75 additional features"), "fork credit and feature count");
+        require(fork && fork->text().contains("https://github.com/ikun2027/Patchy-Pro") && fork->text().contains("76 additional features"), "fork credit and feature count");
         slider->setValue(256);
         const int largeCell = fileList->grid_cell_size().width();
         slider->setValue(68);
@@ -1799,7 +1902,10 @@ public:
       if (layer.name() == "Shared title" && !layer.metadata().contains(kTextLayerCustomName)) foundAutomaticName = true;
     }
     require(foundManualName && foundAutomaticName, "bulk paste and manual names survive saving");
-    app_settings().setValue("studio/exportDirectory", dir);
+    const auto exportDir = dir + "/exports";
+    set_studio_export_folder(exportDir);
+    app_settings().setValue("studio/archiveRoot",dir+"/archive");
+    app_settings().setValue("studio/archiveDaily",true);
     const auto* quick = w.hotkey_registry_.find_command("file.quick_export_source");
     const auto* archive = w.hotkey_registry_.find_command("file.archive_export_close");
     require(quick && quick->action->shortcut()==QKeySequence(Qt::Key_F12) &&
@@ -1811,8 +1917,6 @@ public:
       require(labeled,"shortcut printed on export button");
     }
     const auto stem = QStringLiteral("Patchy-QA-") + QUuid::createUuid().toString(QUuid::WithoutBraces);
-    const QDir desktop(QStandardPaths::writableLocation(QStandardPaths::DesktopLocation));
-    const auto exportDir = desktop.filePath(QStringLiteral("PS导出"));
     w.session().title = stem + "-text";
     quick->action->trigger();
     const auto textExport = exportDir + "/" + stem + "-text.png";
@@ -1829,13 +1933,14 @@ public:
     quick->action->trigger();
     require(!QImage(exportDir + "/" + stem + ".jpg").isNull(), "JPEG export after saving as PSD");
     auto* card = w.findChild<QFrame*>("quickExportCard");
-    QEventLoop landed;
-    QTimer::singleShot(900,&landed,&QEventLoop::quit);
-    landed.exec();
+    QElapsedTimer flight;flight.start();
+    while(card && card->isHidden() && flight.elapsed()<4000) {
+      QEventLoop frame;QTimer::singleShot(16,&frame,&QEventLoop::quit);frame.exec();
+    }
     require(card && !card->isHidden() && card->accessibleName()==stem+".jpg" &&
             card->findChild<QLabel*>()->pixmap().size().width()>0, "quick export displays saved JPEG for dragging");
     const auto today = QDate::currentDate();
-    const auto dateDir = desktop.filePath(today.toString("yyyy-MM/yyyy.MM.dd"));
+    const auto dateDir = QDir(studio_archive_root()).filePath(today.toString("yyyy-MM/yyyy.MM.dd"));
 
     const auto archived = dateDir + "/" + stem + ".psd";
     const auto first = exportDir + "/" + stem + ".jpg";
@@ -2028,7 +2133,7 @@ public:
 };
 } // namespace patchy::ui
 int main(int argc, char **argv) {
-  const bool native = argc > 1 && (qEnvironmentVariableIsSet("PATCHY_TEST_CARD_TIMING") || QByteArray(argv[1]) == "--check-native-dealer" || QByteArray(argv[1]) == "--check-native-window" || QByteArray(argv[1]) == "--check-export-native");
+  const bool native = argc > 1 && (qEnvironmentVariableIsSet("PATCHY_TEST_CARD_TIMING") || QByteArray(argv[1]) == "--check-native-paints" || QByteArray(argv[1]) == "--check-native-dealer" || QByteArray(argv[1]) == "--check-native-window" || QByteArray(argv[1]) == "--check-export-native");
   qputenv("QT_QPA_PLATFORM", native ? "cocoa" : "offscreen");
   QApplication app(argc, argv);
   if (qEnvironmentVariableIsSet("PATCHY_TEST_PINGFANG_FILE"))
@@ -2077,6 +2182,7 @@ int main(int argc, char **argv) {
       std::cout << "anchored=" << anchored << " result=" << renamed.toStdString() << std::endl;
       return accepted && anchored && renamed.endsWith(".psd") ? 0 : 1;
     }
+    if (argc == 2 && (QByteArray(argv[1]) == "--check-inspector-paints" || QByteArray(argv[1]) == "--check-native-paints")) {patchy::ui::StudioActionTest::check_inspector_paints(tmp.path());return 0;}
     if (argc == 2 && QByteArray(argv[1]) == "--check-record-compose") { patchy::ui::StudioActionTest::check_composition(); return 0; }
     if (argc == 2 && QByteArray(argv[1]) == "--check-dispatch") {
       patchy::ui::StudioActionTest::check_dispatch(tmp.path());

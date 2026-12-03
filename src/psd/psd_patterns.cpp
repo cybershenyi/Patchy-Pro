@@ -19,7 +19,7 @@ constexpr std::uint32_t kVirtualMemoryArrayVersion = 3;
 // is max channels + one user-mask slot + one sheet-transparency slot.
 constexpr std::uint32_t kDeclaredMaxChannels = 24;
 constexpr std::size_t kChannelHeaderBytes = 23;  // depth u32 + rect + depth u16 + compression u8
-constexpr std::uint64_t kMaxDecodedPatternPixels = 64ULL * 1024ULL * 1024ULL;
+
 
 enum PatternImageMode : std::uint32_t {
   kModeBitmap = 0,

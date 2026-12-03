@@ -107,6 +107,11 @@
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QFrame>
+#include <QStyle>
+#include <QTextLayout>
+#include "ui/export_card_motion.hpp"
+#include "ui/action_icons.hpp"
+#include <QPainterPath>
 #include <QGraphicsOpacityEffect>
 #include <QPropertyAnimation>
 #include <QSequentialAnimationGroup>
@@ -7011,8 +7016,11 @@ static void show_quick_export_preview(QWidget* owner, const QString& path) {
 
 class QuickExportCard final : public QFrame {
  public:
-  QuickExportCard(QWidget* window, const QString& path) : QFrame(window), hoverMotion_(this), path_(QFileInfo(path).absoluteFilePath()) {
+  QuickExportCard(QWidget* window, const QString& path, QRect canvas, QRect visible) : QFrame(window), hoverMotion_(this), path_(QFileInfo(path).absoluteFilePath()) {
     setObjectName("quickExportCard");
+    set_themed_style(*this,QStringLiteral(
+        "QFrame#quickExportCard {background:transparent;border:0;}"
+        "QFrame#quickExportCard QLabel {background:transparent;color:@text_primary;border:0;}"));
     setFrameShape(QFrame::NoFrame);
     setAutoFillBackground(false);
     setCursor(Qt::OpenHandCursor);
@@ -7020,9 +7028,9 @@ class QuickExportCard final : public QFrame {
     setToolTip(MainWindow::tr("Drag this file to a chat or another app"));
     setAccessibleName(file.fileName());
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(18, kTopInset, 18, 18);
+    layout->setContentsMargins(28, kTopInset, 28, 36);
     hoverMotion_.setObjectName("quickExportHoverMotion");
-    hoverMotion_.setDuration(1460);
+    hoverMotion_.setDuration(2600);
     hoverMotion_.setStartValue(0.);
     hoverMotion_.setKeyValueAt(.5,1.);
     hoverMotion_.setEndValue(0.);
@@ -7031,30 +7039,42 @@ class QuickExportCard final : public QFrame {
     connect(&hoverMotion_, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) {
       setLift(value.toReal());
     });
-    layout->setSpacing(3);
+    layout->setSpacing(6);
     QImageReader reader(path_);
     reader.setAutoTransform(true);
-    const QSize thumbnailBox(232,154);
+    const QSize thumbnailBox(316,206);
     const qreal dpr = devicePixelRatioF();
     const auto physicalBox = thumbnailBox * dpr;
     const auto size = reader.size();
     if (size.isValid()) {
-      auto scaled = size.scaled(physicalBox, Qt::KeepAspectRatio).expandedTo({1,1});
+      auto scaled = size.scaled(QSize(1440,1100), Qt::KeepAspectRatio).expandedTo({1,1});
       if (size.width() > scaled.width() || size.height() > scaled.height()) reader.setScaledSize(scaled);
     }
     auto preview = QPixmap::fromImage(reader.read());
     if (preview.isNull()) preview = QFileIconProvider().icon(file).pixmap(64,64);
     thumb_ = preview.scaled(physicalBox,Qt::KeepAspectRatio,Qt::SmoothTransformation);
     thumb_.setDevicePixelRatio(dpr);
-    auto* image = new QLabel(this);
+    auto* image = image_ = new QLabel(this);
     image->setAlignment(Qt::AlignCenter);
-    image->setFixedSize(thumbnailBox);
+    image->setFixedSize(thumbnailBox + QSize(12,8));
     image->setPixmap(thumb_);
     image->setAttribute(Qt::WA_TransparentForMouseEvents);
     layout->addWidget(image);
     auto* name = new QLabel(this);
     name->setTextFormat(Qt::PlainText);
-    name->setText(name->fontMetrics().elidedText(file.fileName(), Qt::ElideMiddle, thumbnailBox.width()));
+    const auto filename = file.fileName();
+    QTextLayout lines(filename,name->font());
+    QTextOption wrap;
+    wrap.setWrapMode(QTextOption::WrapAnywhere);
+    lines.setTextOption(wrap);
+    lines.beginLayout();
+    auto first = lines.createLine();
+    first.setLineWidth(thumbnailBox.width());
+    const int split = first.textLength();
+    lines.endLayout();
+    name->setText(split == filename.size() ? filename : filename.left(split) + QLatin1Char('\n') +
+        name->fontMetrics().elidedText(filename.mid(split),Qt::ElideMiddle,thumbnailBox.width()));
+    name->setToolTip(filename);
     name->setAlignment(Qt::AlignCenter);
     name->setAttribute(Qt::WA_TransparentForMouseEvents);
     layout->addWidget(name);
@@ -7067,7 +7087,12 @@ class QuickExportCard final : public QFrame {
     folder->setObjectName("quickExportFolder");
     for (auto* button : {viewButton, folder}) {
       button->setCursor(Qt::PointingHandCursor);
-      button->installEventFilter(this);
+      button->setMinimumHeight(28);
+      set_themed_style(*button,QStringLiteral(
+          "QPushButton {color:@text_primary;border:1px solid @field_border;border-radius:8px;background:@field_bg_large;padding:3px 8px;}"
+          "QPushButton:hover,QPushButton:focus {border-color:@accent;background:@button_hover_bg;}"
+          "QPushButton:pressed {background:@accent_pressed_bg;}"));
+      button->setIcon(button == folder ? style()->standardIcon(QStyle::SP_DirOpenIcon) : simple_icon("studio-export-preview"));
       actions->addWidget(button, 1);
     }
     connect(viewButton, &QPushButton::clicked, window, [window, saved = path_] {
@@ -7075,74 +7100,101 @@ class QuickExportCard final : public QFrame {
     });
     folder->setToolTip(file.absolutePath());
     connect(folder, &QPushButton::clicked, this, [file] { QDesktopServices::openUrl(QUrl::fromLocalFile(file.absolutePath())); });
-    auto* effect = new QGraphicsOpacityEffect(this);
-    setGraphicsEffect(effect);
-    effect->setOpacity(1);
-    fade_ = new QPropertyAnimation(effect, "opacity", this);
-    fade_->setDuration(360);
-    fade_->setStartValue(1.);
-    fade_->setEndValue(0.);
+    zoom_.setDuration(135);
+    zoom_.setEasingCurve(QEasingCurve::OutCubic);
+    connect(&zoom_,&QVariantAnimation::valueChanged,this,[this](const QVariant& v) {
+      zoomAmount_=v.toReal();
+      const auto scaled=thumb_.size()*(1.+.035*zoomAmount_);
+      image_->setPixmap(thumb_.scaled(scaled,Qt::KeepAspectRatio,Qt::SmoothTransformation));
+      update();
+    });
     expiry_.setSingleShot(true);
-    connect(&expiry_, &QTimer::timeout, this, [this] { if (!dragging_ && !pressed_) fade_->start(); });
-    connect(fade_, &QPropertyAnimation::finished, this, &QObject::deleteLater);
+    connect(&expiry_,&QTimer::timeout,this,[this]{
+      if (pressed_ || dragging_ || hovered_ || retired_) return;
+      hoverMotion_.stop();
+      QPixmap dust(this->size());
+      dust.fill(Qt::transparent);
+      render(&dust,QPoint(),QRegion(),QWidget::DrawChildren);
+      hide();
+      transition_=new ExportCardMotion(parentWidget(),dust,geometry(),{},{},true,[self=QPointer(this)]{
+        if(self) self->deleteLater();
+      });
+    });
     window->installEventFilter(this);
     adjustSize();
     reposition();
-    show();
-    raise();
-    if (!underMouse()) expiry_.start(5000);
+    layout->activate();
+    const QSize photo=thumb_.deviceIndependentSize().toSize();
+    QRect landing(QPoint(),photo);
+    landing.moveCenter(pos()+image_->geometry().center());
+    auto land=[self=QPointer(this)] {
+      if (!self || self->retired_) return;
+      const auto backdrop=self->parentWidget()->grab(self->geometry());
+      self->frost_=backdrop.scaled(self->size()/12,Qt::IgnoreAspectRatio,Qt::SmoothTransformation);
+      self->show(); self->raise();
+      self->setHover(self->rect().contains(self->mapFromGlobal(QCursor::pos())));
+    };
+    if (visible.isEmpty() || canvas.isEmpty()) { land(); return; }
+    const QRectF source((visible.x()-canvas.x())*double(preview.width())/canvas.width(),
+                        (visible.y()-canvas.y())*double(preview.height())/canvas.height(),
+                        visible.width()*double(preview.width())/canvas.width(),
+                        visible.height()*double(preview.height())/canvas.height());
+    transition_=new ExportCardMotion(window,preview,visible,landing,source,false,std::move(land));
   }
 
   void retire() {
     retired_ = true;
     setObjectName({});
+    if (transition_) { transition_->hide(); transition_->deleteLater(); }
     hide();
     expiry_.stop();
     hoverMotion_.stop();
-    fade_->stop();
     if (!dragging_) deleteLater();
   }
 
  protected:
-  bool eventFilter(QObject* obj, QEvent* e) override {
+  bool eventFilter(QObject* obj,QEvent* e) override {
     if (obj == parentWidget() && e->type() == QEvent::Resize) reposition();
-    if (qobject_cast<QPushButton*>(obj)) {
-      if (e->type() == QEvent::Enter && hoverMotion_.state() == QAbstractAnimation::Running)
-        hoverMotion_.pause();
-      if (e->type() == QEvent::Leave && underMouse() && hoverMotion_.state() == QAbstractAnimation::Paused)
-        hoverMotion_.resume();
-    }
     return false;
   }
   void paintEvent(QPaintEvent*) override {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
     painter.setPen(Qt::NoPen);
-    const QRectF surface = QRectF(rect()).adjusted(9,kTopInset-8, -9,-11).translated(0,-kLift*lift_);
-    const auto shadow = surface.translated(0,2+5*lift_);
-    for(int radius=6; radius>=1; --radius) {
-      painter.setBrush(QColor(0,0,0,qRound((underMouse()? 5.:2.) + (7-radius)*.7)));
-      painter.drawRoundedRect(shadow.adjusted(-radius,-radius,radius,radius),8+radius,8+radius);
+    const qreal grow=zoomAmount_*3.;
+    const QRectF surface=QRectF(rect()).adjusted(16-grow,kTopInset-8-grow,-16+grow,-26+grow)
+        .translated(0,-kLift*lift_);
+    for(int radius=14;radius>0;--radius) {
+      painter.setBrush(QColor(0,0,0,8));
+      painter.drawRoundedRect(surface.adjusted(-radius,5-radius,radius,8+radius),13+radius,13+radius);
     }
-    painter.setPen(QPen(palette().color(QPalette::Mid),1));
-    painter.setBrush(palette().brush(QPalette::Window));
-    painter.drawRoundedRect(surface,8,8);
+    if (!frost_.isNull()) {
+      painter.save();
+      QPainterPath glassClip;
+      glassClip.addRoundedRect(surface,13,13);
+      painter.setClipPath(glassClip);
+      painter.setRenderHint(QPainter::SmoothPixmapTransform);
+      painter.drawPixmap(rect(),frost_);
+      painter.restore();
+    }
+    QColor glass=theme().panel_bg;
+    QColor top=glass.lighter(132), bottom=glass.darker(112);
+    top.setAlpha(190); bottom.setAlpha(205); glass.setAlpha(165);
+    QLinearGradient wash(surface.topLeft(),surface.bottomRight());
+    wash.setColorAt(0,top); wash.setColorAt(.6,glass); wash.setColorAt(1,bottom);
+    painter.setBrush(wash);
+    QLinearGradient rim(surface.topLeft(),surface.bottomRight());
+    rim.setColorAt(0,QColor(255,255,255,198)); rim.setColorAt(.55,QColor(160,180,202,100));
+    rim.setColorAt(1,QColor(255,255,255,155));
+    painter.setPen(QPen(QBrush(rim),1.3));
+    painter.drawRoundedRect(surface,13,13);
   }
-  void enterEvent(QEnterEvent*) override {
-    if (!pressed_ && !dragging_) hoverMotion_.start();
-    expiry_.stop();
-    fade_->stop();
-    static_cast<QGraphicsOpacityEffect*>(graphicsEffect())->setOpacity(1.);
-  }
-  void leaveEvent(QEvent*) override {
-    hoverMotion_.stop();
-    setLift(0.);
-    if (!dragging_ && !pressed_) expiry_.start(5000);
-  }
+  void enterEvent(QEnterEvent*) override { setHover(true); }
+  void leaveEvent(QEvent*) override { setHover(false); }
   void mousePressEvent(QMouseEvent* e) override {
     if (e->button() != Qt::LeftButton) return;
     pressed_ = true;
-    hoverMotion_.stop();
+    if (hoverMotion_.state()==QAbstractAnimation::Running) hoverMotion_.pause();
     origin_ = e->position().toPoint();
     expiry_.stop();
     setCursor(Qt::ClosedHandCursor);
@@ -7150,8 +7202,7 @@ class QuickExportCard final : public QFrame {
   void mouseReleaseEvent(QMouseEvent*) override {
     pressed_ = false;
     setCursor(Qt::OpenHandCursor);
-    if (!underMouse()) expiry_.start(5000);
-    else hoverMotion_.start();
+    setHover(underMouse());
   }
   void mouseMoveEvent(QMouseEvent* e) override {
     if (!pressed_ || !(e->buttons() & Qt::LeftButton) ||
@@ -7172,18 +7223,32 @@ class QuickExportCard final : public QFrame {
     dragging_ = false;
     setCursor(Qt::OpenHandCursor);
     if (retired_ || result == Qt::CopyAction) deleteLater();
-    else if (!underMouse()) expiry_.start(5000);
-    else hoverMotion_.start();
+    else setHover(underMouse());
   }
  private:
+  void setHover(bool on) {
+    hovered_=on;
+    if (dragging_ || pressed_ || retired_) return;
+    if (on) {
+      if (hoverMotion_.state()==QAbstractAnimation::Running) hoverMotion_.pause();
+      expiry_.stop();
+    } else {
+      if (hoverMotion_.state()==QAbstractAnimation::Paused) hoverMotion_.resume();
+      else if (hoverMotion_.state()!=QAbstractAnimation::Running) hoverMotion_.start();
+      expiry_.start(5000);
+    }
+    zoom_.stop();
+    zoom_.setStartValue(zoomAmount_); zoom_.setEndValue(on ? 1. : 0.);
+    zoom_.start();
+  }
   void setLift(qreal lift) {
     lift_ = lift;
     const int offset = qRound(kLift*lift_);
-    layout()->setContentsMargins(18,kTopInset-offset,18,18+offset);
+    layout()->setContentsMargins(28,kTopInset-offset,28,36+offset);
     update();
   }
-  static constexpr int kLift = 8;
-  static constexpr int kTopInset = 22;
+  static constexpr int kLift = 10;
+  static constexpr int kTopInset = 30;
   QVariantAnimation hoverMotion_;
   qreal lift_{};
   void reposition() { move(std::max(0,parentWidget()->width()-width()-12), 48); }
@@ -7191,7 +7256,12 @@ class QuickExportCard final : public QFrame {
   QPixmap thumb_;
   QPoint origin_;
   QTimer expiry_;
-  QPropertyAnimation* fade_{};
+  QPixmap frost_;
+  QPointer<ExportCardMotion> transition_;
+  QVariantAnimation zoom_;
+  qreal zoomAmount_{};
+  bool hovered_{};
+  QLabel* image_{};
   bool pressed_{}, dragging_{}, retired_{};
 };
 
@@ -7315,7 +7385,12 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
   } else {
     if (auto* old = dynamic_cast<QuickExportCard*>(findChild<QFrame*>("quickExportCard", Qt::FindDirectChildrenOnly)))
       old->retire();
-    new QuickExportCard(this, paths.front());
+    const auto docSize = openai_canvas_size();
+    const QRect canvasBounds(canvas_->widget_position_for_document_point({0,0}),
+        canvas_->widget_position_for_document_point({docSize.width(),docSize.height()}));
+    auto mapped = [this](QRect area) { return QRect(canvas_->mapTo(this,area.topLeft()),area.size()); };
+    new QuickExportCard(this, paths.front(), mapped(canvasBounds),
+        mapped(canvasBounds.intersected(canvas_->visibleRegion().boundingRect())));
   }
   fire_theme_event(ThemeSoundEvent::ExportDone);
 }

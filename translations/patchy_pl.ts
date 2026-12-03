@@ -39271,6 +39271,18 @@ Zablokowano: %1</translation>
         <source>Larger areas include more background but may leave fewer output pixels for the selection.</source>
         <translation>Większy obszar obejmuje więcej tła, ale na zaznaczenie może przypaść mniej pikseli obrazu wynikowego.</translation>
     </message>
+    <message>
+        <source>Selection tasks</source>
+        <translation>Zadania zaznaczeń</translation>
+    </message>
+    <message>
+        <source>Result ready</source>
+        <translation>Wynik gotowy</translation>
+    </message>
+    <message>
+        <source>Resubmit</source>
+        <translation>Wyślij ponownie</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

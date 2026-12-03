@@ -39021,6 +39021,18 @@ Locked: %1</source>
         <source>Larger areas include more background but may leave fewer output pixels for the selection.</source>
         <translation>범위가 넓을수록 배경을 더 많이 참조하지만 선택 영역에 할당되는 출력 픽셀 수는 줄어들 수 있습니다.</translation>
     </message>
+    <message>
+        <source>Selection tasks</source>
+        <translation>선택 영역 작업</translation>
+    </message>
+    <message>
+        <source>Result ready</source>
+        <translation>결과 준비됨</translation>
+    </message>
+    <message>
+        <source>Resubmit</source>
+        <translation>다시 제출</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

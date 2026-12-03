@@ -39058,6 +39058,18 @@ Locked: %1</source>
         <source>Larger areas include more background but may leave fewer output pixels for the selection.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Selection tasks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Result ready</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Resubmit</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

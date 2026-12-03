@@ -552,6 +552,8 @@ public:
   // its session id (-1 without one), and reference images from the active layer (rendered
   // alone, cropped to its bounds) or from the visible composite. Null images set *error.
   [[nodiscard]] QSize openai_canvas_size() const;
+  bool openai_session_exists(std::int64_t id);
+  bool openai_can_place_selection() const;
   [[nodiscard]] std::int64_t openai_target_session_id() const;
   [[nodiscard]] QImage openai_reference_from_active_layer(QString* label, QString* error) const;
   [[nodiscard]] QImage openai_reference_from_visible_image(QString* error) const;
@@ -572,7 +574,7 @@ public:
   // is the shape), as one undo step. Returns the layers added; 0 when that document has closed.
   int add_openai_masked_layers(std::int64_t session_id, const std::vector<QImage>& images, QRect region,
                                const QImage& coverage, const QString& name, double feather = 0.0,
-                               LayerId* added_top = nullptr);
+                               LayerId* added_top = nullptr, bool preserve_selection = false);
   // Expand: the active document's visible image at full size, for the request frame. False
   // with *error without a document or when a geometry change is not possible now.
   bool openai_expand_source(std::int64_t* session_id, QSize* canvas, QImage* visible, QString* error) const;

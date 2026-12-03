@@ -39146,6 +39146,18 @@ Verrouillé : %1</translation>
         <source>Larger areas include more background but may leave fewer output pixels for the selection.</source>
         <translation>Une zone plus grande inclut davantage d’arrière-plan, mais peut réduire le nombre de pixels de sortie consacrés à la sélection.</translation>
     </message>
+    <message>
+        <source>Selection tasks</source>
+        <translation>Tâches de sélection</translation>
+    </message>
+    <message>
+        <source>Result ready</source>
+        <translation>Résultat disponible</translation>
+    </message>
+    <message>
+        <source>Resubmit</source>
+        <translation>Renvoyer</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

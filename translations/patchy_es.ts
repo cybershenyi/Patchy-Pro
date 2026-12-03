@@ -39146,6 +39146,18 @@ Bloqueada: %1</translation>
         <source>Larger areas include more background but may leave fewer output pixels for the selection.</source>
         <translation>Un área mayor incluye más fondo, pero puede dejar menos píxeles de salida para la selección.</translation>
     </message>
+    <message>
+        <source>Selection tasks</source>
+        <translation>Tareas de selección</translation>
+    </message>
+    <message>
+        <source>Result ready</source>
+        <translation>Resultado listo</translation>
+    </message>
+    <message>
+        <source>Resubmit</source>
+        <translation>Volver a enviar</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

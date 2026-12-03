@@ -1567,6 +1567,7 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       src/ui/main_window_smart_filter_adjustments.cpp
       src/ui/main_window_document_dialogs.cpp
       src/ui/main_window_files.cpp
+      src/ui/export_card_motion.cpp
       src/ui/main_window_pdf_viewer.cpp
       src/ui/tiff_jpeg_reader.cpp
       src/ui/apng_reader.cpp
@@ -2083,6 +2084,7 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
         src/ui/openai_edit_alignment.cpp
         src/ui/openai_images_dialog.hpp
         src/ui/openai_images_dialog.cpp
+        src/ui/openai_selection_tasks.cpp
         src/ui/main_window_openai_images.cpp)
     endif()
     if(NOT EMSCRIPTEN)

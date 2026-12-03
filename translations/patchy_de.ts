@@ -39146,6 +39146,18 @@ Fixiert: %1</translation>
         <source>Larger areas include more background but may leave fewer output pixels for the selection.</source>
         <translation>Ein größerer Bereich enthält mehr Hintergrund. Für die Auswahl bleiben möglicherweise weniger Ausgabepixel.</translation>
     </message>
+    <message>
+        <source>Selection tasks</source>
+        <translation>Auswahlaufträge</translation>
+    </message>
+    <message>
+        <source>Result ready</source>
+        <translation>Ergebnis bereit</translation>
+    </message>
+    <message>
+        <source>Resubmit</source>
+        <translation>Erneut senden</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

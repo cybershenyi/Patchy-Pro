@@ -39021,6 +39021,18 @@ Locked: %1</source>
         <source>Larger areas include more background but may leave fewer output pixels for the selection.</source>
         <translation>範圍越大，可參考的背景越多。輸出尺寸有限時，選取範圍的細節可能較模糊。</translation>
     </message>
+    <message>
+        <source>Selection tasks</source>
+        <translation>本圖選取範圍任務</translation>
+    </message>
+    <message>
+        <source>Result ready</source>
+        <translation>結果已就緒</translation>
+    </message>
+    <message>
+        <source>Resubmit</source>
+        <translation>重新送出</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

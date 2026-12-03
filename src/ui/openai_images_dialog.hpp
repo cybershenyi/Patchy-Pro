@@ -7,6 +7,7 @@
 #include <QDialog>
 #include <QElapsedTimer>
 #include <QMargins>
+#include <QIcon>
 #include <QPointer>
 #include <QWidget>
 
@@ -152,6 +153,39 @@ class OpenAiImagesDialog final : public QDialog {
   void send_image_request(DispatchLane*, const openai::GenerateRequest&,
                           std::function<void(openai::GenerateResult)>, std::function<void(QString)>);
   void generate_masked(bool remove, DispatchLane* lane = nullptr);
+  struct SelectionAttempt {
+    QObject owner;
+    openai::Client client{&owner};
+    QString prompt, status;
+    QElapsedTimer elapsed;
+    std::optional<openai::GenerateResult> pending;
+    std::vector<QImage> images;
+    bool running{true};
+  };
+  struct SelectionGroup {
+    int id{};
+    std::int64_t session{};
+    QRect bounds;
+    QIcon thumbnail;
+    openai::Provider provider{};
+    QUrl endpoint;
+    QString key;
+    bool remove{}, whole{};
+    openai::GenerateRequest request;
+    std::function<void(openai::GenerateResult, const QString&, bool)> apply;
+    std::vector<std::unique_ptr<SelectionAttempt>> attempts;
+  };
+  std::vector<std::unique_ptr<SelectionGroup>> selections_;
+  int next_selection_{1};
+  QPushButton* selection_history_{};
+  QPointer<QDialog> history_dialog_;
+  std::int64_t history_session_{-1};
+  void open_selection_history();
+  void refresh_selection_tasks();
+  void send_selection(SelectionGroup&, QString);
+ signals:
+  void selection_history_changed();
+ private:
   void generate_expand();
   void generate_animation();
   void generate_description();

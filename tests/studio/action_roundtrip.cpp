@@ -110,6 +110,13 @@ public:
     require(card && card->accessibleName()==QFileInfo(saved).fileName() && QFileInfo::exists(saved),
             "card follows actual collision-safe filename");
     require(card->x()>window.width()/2 && card->y()<100,"card in upper right");
+    auto wait=[](int ms){QEventLoop loop;QTimer::singleShot(ms,&loop,&QEventLoop::quit);loop.exec();};
+    const auto captureDir=qEnvironmentVariable("PATCHY_TEST_CAPTURE_DIR");
+    auto capture=[&](const char* name){if(!captureDir.isEmpty()) window.grab().save(captureDir+"/"+name+".png");};
+    wait(120);
+    capture("lift");
+    wait(780);
+    capture("land");
     if (!nativeReceiver.isEmpty()) {
       QFile handoff(nativeReceiver + "/source");
       require(handoff.open(QIODevice::WriteOnly),"open drag receiver handoff");
@@ -127,19 +134,25 @@ public:
       std::cout<<"PASS native drag to external receiver"<<std::endl;
       return;
     }
-    auto wait=[](int ms){QEventLoop loop;QTimer::singleShot(ms,&loop,&QEventLoop::quit);loop.exec();};
     QEnterEvent enter({10,10},{10,10},card->mapToGlobal(QPoint(10,10)));
-    QApplication::sendEvent(card,&enter);
+    QEvent idle(QEvent::Leave);
+    QApplication::sendEvent(card,&idle);
     auto* motion=card->findChild<QVariantAnimation*>("quickExportHoverMotion");
-    require(motion && motion->state()==QAbstractAnimation::Running,"hover starts floating preview");
+    require(motion && motion->state()==QAbstractAnimation::Running,"card floats while idle");
     auto* thumb=card->findChild<QLabel*>();
-    require(thumb && thumb->size()==QSize(232,154),"larger thumbnail surface");
+    require(thumb && thumb->width()>300 && thumb->height()>200,"large thumbnail");
     motion->setCurrentTime(0);
     card->layout()->activate();
     const auto rest=thumb->geometry().top();
     motion->setCurrentTime(motion->duration()/2);
     card->layout()->activate();
-    require(rest-thumb->geometry().top()>=7,"visible hover lift");
+    require(rest-thumb->geometry().top()>=9,"idle lift is visible");
+    const auto basePixmap=thumb->pixmap().size();
+    QApplication::sendEvent(card,&enter);
+    auto held=thumb->geometry().top();
+    wait(230);
+    require(motion->state()==QAbstractAnimation::Paused && thumb->geometry().top()==held &&
+            thumb->pixmap().width()>basePixmap.width(),"hover freezes position and enlarges photo");
     auto* previewButton=card->findChild<QPushButton*>("quickExportView");
     auto* folderButton=card->findChild<QPushButton*>("quickExportFolder");
     require(previewButton && folderButton && previewButton->x()<folderButton->x() &&
@@ -170,7 +183,7 @@ public:
     QPoint pos(12,12);
     QMouseEvent down(QEvent::MouseButtonPress,pos,card->mapToGlobal(pos),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
     QApplication::sendEvent(card,&down);
-    require(motion->state()==QAbstractAnimation::Stopped,"press steadies the drag source");
+    require(motion->state()!=QAbstractAnimation::Running,"press steadies the drag source");
     pos+=QPoint(30,0);
     QMouseEvent move(QEvent::MouseMove,pos,card->mapToGlobal(pos),Qt::NoButton,Qt::LeftButton,Qt::NoModifier);
     QApplication::sendEvent(card,&move);
@@ -178,9 +191,75 @@ public:
     require(correctFile,"drag offers the exported file URL with original pixels");
     QEvent leave(QEvent::Leave);
     QApplication::sendEvent(card,&leave);
-    wait(5650);
+    QElapsedTimer ending;
+    ending.start();
+    while(!window.findChild<QWidget*>("quickExportDust") && ending.elapsed()<6500) wait(15);
+    require(window.findChild<QWidget*>("quickExportDust"),"card disintegrates on expiry");
+    wait(240);
+    capture("dust");
+    wait(650);
     require(card.isNull(),"card fades away after leave");
     std::cout<<"PASS export card collision, local file drag, hover and fade"<<std::endl;
+  }
+  static void check_selection_tasks(const QString& dir) {
+    require(QUrl(qEnvironmentVariable("PATCHY_OPENAI_BASE_URL")).host()=="127.0.0.1","local fixture required");
+    MainWindow w;
+    auto wait=[](int ms){QEventLoop loop;QTimer::singleShot(ms,&loop,&QEventLoop::quit);loop.exec();};
+    auto until=[&](auto done){QElapsedTimer time;time.start();while(!done() && time.elapsed()<10000)wait(15);return done();};
+    QImage sample(192,120,QImage::Format_RGB32);
+    for(int y=0;y<sample.height();++y) for(int x=0;x<sample.width();++x)sample.setPixelColor(x,y,QColor(x,y,50));
+    const auto first=dir+"/selections.png", other=dir+"/other.png";
+    require(sample.save(first)&&sample.save(other),"save task fixtures");
+    w.open_document_path(first);
+    auto* origin=w.active_session();
+    auto layers=[&]{return std::as_const(w.document()).layers().size();};
+    const auto before=layers();
+    const auto active=std::as_const(w.document()).active_layer_id();
+    OpenAiImagesDialog tool(&w,&w,true);
+    tool.show_operation(OpenAiImagesDialog::EditTab);
+    tool.findChild<QLineEdit*>("openAiImagesKeyEdit")->setText("loopback-test");
+    tool.findChild<QCheckBox*>("aiIncludeSurroundings")->setChecked(false);
+    auto* composer=tool.findChild<QPlainTextEdit*>("openAiImagesEditPromptEdit");
+    auto submit=[&](QPoint pos,const QString& prompt) {
+      PixelBuffer mask(25,18,PixelFormat::gray8());
+      std::fill(mask.data().begin(),mask.data().end(),std::uint8_t{255});
+      mask.row(5)[5]=0;
+      w.canvas_->set_selection_from_coverage(QRect(pos,QSize(25,18)),mask);
+      composer->setPlainText(prompt);
+      tool.findChild<QPushButton*>("openAiImagesGenerateButton")->click();
+      require(!tool.busy(),"composer remains available");
+    };
+    submit({10,12},"first");
+    submit({110,32},"second");
+    require(until([&]{return layers()==before+1;}),"second result arrived first");
+    auto checkLayer=[&](std::string_view word,int x){
+      for(const auto& layer:std::as_const(w.document()).layers()) if(layer.name().find(word)!=std::string::npos)
+        return layer.bounds().x<=x && layer.bounds().x+layer.bounds().width>x && layer.bounds().width<100;
+      return false;
+    };
+    require(checkLayer("second",115),"second result placed within second selection");
+    w.open_document_path(other);
+    wait(2300);
+    require(w.active_session()!=origin && layers()==1,"background result leaves other document alone");
+    w.activate_document_session(*origin);
+    require(until([&]{return layers()==before+2;}),"pending result placed on return");
+    require(checkLayer("first",15) && std::as_const(w.document()).active_layer_id()==active,"first target and active layer preserved");
+    tool.findChild<QPushButton*>("selectionHistory")->click();
+    auto* dialog=tool.findChild<QDialog*>("selectionTaskWindow");
+    require(dialog && dialog->isVisible(),"open task history");
+    auto* groups=dialog->findChild<QComboBox*>("selectionGroups");
+    require(groups && groups->count()==2,"two saved selection groups");
+    groups->setCurrentIndex(0);
+    auto* prompt=dialog->findChild<QPlainTextEdit*>("selectionRetryPrompt");
+    require(prompt->toPlainText()=="first","original prompt retained");
+    prompt->setPlainText("revised");
+    dialog->findChild<QPushButton*>("selectionRetry")->click();
+    require(until([&]{return layers()==before+3;}),"revision created");
+    require(checkLayer("revised",15) && composer->toPlainText()=="second","retry uses frozen coordinates and preserves draft");
+    auto* versions=dialog->findChild<QComboBox*>("selectionAttempts");
+    require(versions->count()==2,"both attempts retained");
+    for(int i=0;i<2;++i){versions->setCurrentIndex(i);require(dialog->findChild<QListWidget*>()->count()==1,"retained result");}
+    std::cout<<"PASS independent selections, reversed replies, session isolation and prompt revision"<<std::endl;
   }
   static void check_dispatch(const QString& dir) {
     const QUrl url(qEnvironmentVariable("PATCHY_OPENAI_BASE_URL"));
@@ -622,7 +701,7 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
-      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.33 Beta");
+      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.34 Beta");
       require(w.windowTitle() == studioTitle, "welcome window title");
       {
         const QString folder = dir + "/Templates";
@@ -677,7 +756,7 @@ public:
         QApplication::sendEvent(fileList->viewport(), &zoom);
         require(slider->value() == oldZoom + slider->singleStep(), "wheel updates this card's slider");
         const auto* fork = restored.findChild<QLabel*>("startPanelFork");
-        require(fork && fork->text().contains("https://github.com/ikun2027/Patchy-Pro") && fork->text().contains("61 additional features"), "fork credit and feature count");
+        require(fork && fork->text().contains("https://github.com/ikun2027/Patchy-Pro") && fork->text().contains("62 additional features"), "fork credit and feature count");
         slider->setValue(256);
         const int largeCell = fileList->grid_cell_size().width();
         slider->setValue(68);
@@ -1525,6 +1604,9 @@ public:
     quick->action->trigger();
     require(!QImage(exportDir + "/" + stem + ".jpg").isNull(), "JPEG export after saving as PSD");
     auto* card = w.findChild<QFrame*>("quickExportCard");
+    QEventLoop landed;
+    QTimer::singleShot(900,&landed,&QEventLoop::quit);
+    landed.exec();
     require(card && !card->isHidden() && card->accessibleName()==stem+".jpg" &&
             card->findChild<QLabel*>()->pixmap().size().width()>0, "quick export displays saved JPEG for dragging");
     const auto today = QDate::currentDate();
@@ -1714,6 +1796,7 @@ int main(int argc, char **argv) {
       return 0;
     }
     if (argc == 3 && QByteArray(argv[1]) == "--check-export-native") { patchy::ui::StudioActionTest::check_export_card(tmp.path(),QString::fromLocal8Bit(argv[2])); return 0; }
+    if (argc == 2 && QByteArray(argv[1]) == "--check-selection-tasks") {patchy::ui::StudioActionTest::check_selection_tasks(tmp.path());return 0;}
     if (argc == 2 && QByteArray(argv[1]) == "--check-export-card") {patchy::ui::StudioActionTest::check_export_card(tmp.path());return 0;}
     if (argc == 2 && QByteArray(argv[1]) == "--check-review") { patchy::ui::StudioActionTest::check_review(tmp.path()); return 0; }
     if (argc == 3 && QByteArray(argv[1]) == "--image-name") {

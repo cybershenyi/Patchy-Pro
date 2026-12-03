@@ -83,3 +83,7 @@ A `patchy.*` scripting call and a Linux keyring (Secret Service) store in place 
 For Create, Edit and Remove, Send to models chooses configured providers and an output count per model. The dialog shows the destination and uses the corresponding provider key. Deal sends the requests in parallel and opens Model results beside the panel. Each model has a card with its status and previews. Click a thumbnail to enlarge it, or reopen the window from the tools panel. Results are written on separate model-named layers. Remove starts at one variation, and Edit remembers its last count. Stop cancels the outstanding requests.
 
 The model picker opens next to the dispatch button. The selection toolbar also accepts text, shape, group and adjustment layers by sampling the visible composite.
+
+In the AI Image Tools panel, Edit and Remove keep a selection task for each submission. Draw the next selection and submit while an earlier one is running. Open a task below the submit button to inspect its original region, prompts and returned images. Resubmit sends the revised prompt with the saved input pixels, mask, references, model and count. Each attempt keeps its results. Stop in the task window cancels the selected attempt.
+
+Task history lasts while its document is open. When another document is in front, a finished selection edit waits until its own document is active to place the result. Revisions and results targeting a layer that has since changed go on a new layer.

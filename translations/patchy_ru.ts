@@ -39271,6 +39271,18 @@ Locked: %1</source>
         <source>Larger areas include more background but may leave fewer output pixels for the selection.</source>
         <translation>Чем шире область, тем больше фона будет учтено, но на выделение может остаться меньше пикселей результата.</translation>
     </message>
+    <message>
+        <source>Selection tasks</source>
+        <translation>Задачи для выделений</translation>
+    </message>
+    <message>
+        <source>Result ready</source>
+        <translation>Результат готов</translation>
+    </message>
+    <message>
+        <source>Resubmit</source>
+        <translation>Отправить снова</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

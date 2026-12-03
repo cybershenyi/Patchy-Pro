@@ -1,3 +1,4 @@
+#include <QApplication>
 // Plugins > OpenAI Image Tools (docs/openai-images.md): the window side of the dialog. Results are
 // plain pixel layers; nothing about the request is kept on them for regeneration
 // (docs/legal-constraints.md, "Prompt-driven image generation").
@@ -673,6 +674,15 @@ QSize MainWindow::openai_canvas_size() const {
   return {doc.width(), doc.height()};
 }
 
+bool MainWindow::openai_session_exists(std::int64_t id) {
+  return !shutting_down_ && session_with_id(id) != nullptr;
+}
+
+bool MainWindow::openai_can_place_selection() const {
+  return !shutting_down_ && canvas_ && !canvas_->pointer_gesture_active() && !preview_dialog_edit_locked()
+      && !canvas_->free_transform_active() && !canvas_->findChild<QWidget*>(QStringLiteral("inlineTextEditor")) && !QApplication::activeModalWidget();
+}
+
 std::int64_t MainWindow::openai_target_session_id() const {
   return has_active_document() ? session().session_id : -1;
 }
@@ -878,7 +888,7 @@ bool MainWindow::openai_masked_source(std::int64_t* session_id, QRect* region, Q
 
 int MainWindow::add_openai_masked_layers(std::int64_t session_id, const std::vector<QImage>& images, QRect region,
                                          const QImage& coverage, const QString& name, double feather,
-                                         LayerId* added_top) {
+                                         LayerId* added_top, bool preserve_selection) {
   std::vector<QImage> usable;
   for (const auto& image : images) {
     if (!image.isNull() && image.size() == region.size()) {
@@ -940,14 +950,14 @@ int MainWindow::add_openai_masked_layers(std::int64_t session_id, const std::vec
     anchor = id;
     added_top_to_bottom.insert(added_top_to_bottom.begin(), id);
   }
-  doc.set_active_layer(added_top_to_bottom.front());
+  if (!preserve_selection) doc.set_active_layer(added_top_to_bottom.front());
   if (added_top != nullptr) {
     *added_top = added_top_to_bottom.front();
   }
   refresh_layer_list();
   refresh_layer_controls();
   canvas_->document_changed();
-  select_layers_in_layer_list(added_top_to_bottom, added_top_to_bottom.front());
+  if (!preserve_selection) select_layers_in_layer_list(added_top_to_bottom, added_top_to_bottom.front());
   update_undo_redo_actions();
   statusBar()->showMessage(tr("Added %n layer(s)", nullptr, count));
   return count;

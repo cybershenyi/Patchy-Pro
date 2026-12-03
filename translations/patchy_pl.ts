@@ -16820,14 +16820,6 @@ Czy chcesz go zastąpić?</translation>
         <translation>Nie znaleziono tekstu.</translation>
     </message>
     <message>
-        <source>Click a line to copy it. Right-click to select words.</source>
-        <translation>Kliknij wiersz, aby go skopiować. Kliknij prawym przyciskiem, aby wybrać słowa.</translation>
-    </message>
-    <message>
-        <source>Copied</source>
-        <translation>Skopiowano</translation>
-    </message>
-    <message>
         <source>Original proof strip</source>
         <translation>Pasek odbitki próbnej</translation>
     </message>
@@ -16942,6 +16934,58 @@ Wolne miejsce: %5</translation>
     <message>
         <source>Set print resolution to 300 pixels/inch and keep the original pixel dimensions.</source>
         <translation>Ustaw rozdzielczość druku na 300 pikseli na cal, zachowując wymiary w pikselach.</translation>
+    </message>
+    <message>
+        <source>Copied to clipboard</source>
+        <translation>Skopiowano do schowka</translation>
+    </message>
+    <message>
+        <source>Inspired by Smartisan BigBang</source>
+        <translation>Inspiracja: Smartisan BigBang</translation>
+    </message>
+    <message>
+        <source>Click to copy. Drag across words to copy them together.</source>
+        <translation>Kliknij, aby skopiować. Przeciągnij po kilku słowach, aby skopiować je razem.</translation>
+    </message>
+    <message>
+        <source>Teaching sample</source>
+        <translation>Przykład dydaktyczny</translation>
+    </message>
+    <message>
+        <source>Top left</source>
+        <translation>Lewy górny</translation>
+    </message>
+    <message>
+        <source>Top right</source>
+        <translation>Prawy górny</translation>
+    </message>
+    <message>
+        <source>Bottom left</source>
+        <translation>Lewy dolny</translation>
+    </message>
+    <message>
+        <source>Bottom right</source>
+        <translation>Prawy dolny</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>Położenie</translation>
+    </message>
+    <message>
+        <source>Folders</source>
+        <translation>Foldery</translation>
+    </message>
+    <message>
+        <source>Archive PSDs by month and day</source>
+        <translation>Archiwizuj PSD według miesiąca i dnia</translation>
+    </message>
+    <message>
+        <source>Skip</source>
+        <translation>Pomiń</translation>
+    </message>
+    <message>
+        <source>Interface Scale</source>
+        <translation>Skala interfejsu</translation>
     </message>
 </context>
 <context>
@@ -38136,6 +38180,14 @@ Zablokowano: %1</translation>
         <source>Cannot write to this folder.</source>
         <translation>Nie można zapisać w tym folderze.</translation>
     </message>
+    <message>
+        <source>Increase interface scale</source>
+        <translation>Powiększ interfejs</translation>
+    </message>
+    <message>
+        <source>Decrease interface scale</source>
+        <translation>Pomniejsz interfejs</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39174,6 +39226,10 @@ Zablokowano: %1</translation>
     <message>
         <source>Configure the service and API key first.</source>
         <translation>Najpierw skonfiguruj usługę i klucz API.</translation>
+    </message>
+    <message>
+        <source>Inspired by Smartisan TNT</source>
+        <translation>Inspiracja: Smartisan TNT</translation>
     </message>
 </context>
 <context>

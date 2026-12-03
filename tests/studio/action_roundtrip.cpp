@@ -1,6 +1,7 @@
 #include <QDialogButtonBox>
 #include <QCheckBox>
 #include "ui/proof_watermark.hpp"
+#include "ui/studio_controls.hpp"
 #include "ui/ocr_clipboard.hpp"
 #include "ui/web_export.hpp"
 #include "ui/document_file_rename.hpp"
@@ -94,9 +95,16 @@ public:
     tool.show_operation(OpenAiImagesDialog::CreateTab);
     tool.findChild<QLineEdit*>("openAiImagesKeyEdit")->setText("loopback-test");
     tool.findChild<QPlainTextEdit*>("openAiImagesPromptEdit")->setPlainText("fixture prompt");
-    QTimer::singleShot(0, [] {
+    auto* dealer = tool.findChild<QPushButton*>("imageDispatchModels");
+    bool verifiedDesign = false;
+    QTimer::singleShot(20, [&] {
       auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
       if (!dialog) return;
+      const auto area = dialog->frameGeometry().adjusted(-10, -10, 10, 10);
+      const auto anchor = dealer->mapToGlobal(QPoint(dealer->width()-1, dealer->height()));
+      auto* credit = dialog->findChild<QLabel*>("dealerCredit");
+      verifiedDesign = area.contains(anchor) && credit && !credit->text().isEmpty() &&
+                       dialog->windowTitle() == dealer->text();
       const auto checks = dialog->findChildren<QCheckBox*>();
       const auto counts = dialog->findChildren<QSpinBox*>();
       if (checks.size() < 2 || counts.size() < 2) { dialog->reject(); return; }
@@ -106,7 +114,9 @@ public:
       }
       dialog->accept();
     });
-    tool.findChild<QPushButton*>("imageDispatchModels")->click();
+    tool.show();
+    dealer->click();
+    require(verifiedDesign, "dealer popover is anchored to the AI control and credits its inspiration");
     QElapsedTimer timer;
     timer.start();
     while (tool.busy() && timer.elapsed() < 15000)
@@ -118,6 +128,19 @@ public:
   static void check_review(const QString& dir) {
     MainWindow w;
     w.show();
+    auto* controls=w.findChild<QAction*>("studioInterfaceSettings");
+#ifdef Q_OS_MACOS
+    require(controls,"interface settings action");
+    auto* up=w.hotkey_registry_.find_command("studio.ui_scale_up");
+    require(up && !up->action->shortcuts().isEmpty(),"registered zoom command");
+#endif
+    auto* testSpin=new QDoubleSpinBox(&w);testSpin->setSingleStep(.25);testSpin->setValue(5);
+    const auto wheel=[&](Qt::KeyboardModifiers mods,int delta){
+      QWheelEvent step(QPointF(1,1),QPointF(1,1),{},QPoint(0,delta),Qt::NoButton,mods,Qt::NoScrollPhase,false);
+      QApplication::sendEvent(testSpin,&step);
+    };
+    wheel(Qt::NoModifier,120);wheel(Qt::ShiftModifier,-120);
+    require(testSpin->value()==2.75,"fine and coarse spin steps");
     QImage ref(2532, 1170, QImage::Format_RGB32);
     ref.fill(Qt::white);
     const auto f = dir + "/sample.png";
@@ -158,7 +181,7 @@ public:
     require(toggle && !toggle->isChecked(), "watermark initially off");
     toggle->click();
     auto mark = ProofWatermarks::instance().current();
-    require(mark.enabled && mark.angle == -45 && mark.opacity == 30 &&
+    require(mark.enabled && mark.angle == -30 && mark.opacity == 30 &&
                 mark.scale == 100,
             "watermark controls");
     const auto clean = WebExportPreviewEngine::prepare(
@@ -179,6 +202,19 @@ public:
     }
     require(qimage_from_document(w.document(), true) == original,
             "live layers stay clean");
+    mark.design="corner";mark.inks=1|4|16;mark.opacity=100;
+    for(int i=0;i<4;++i) {
+      mark.corner=i;
+      auto restored=ProofWatermark::from_json(mark.json());
+      require(restored==mark,"roundtrip mark settings");
+      QImage preview(420,200,QImage::Format_ARGB32_Premultiplied);preview.fill(Qt::transparent);
+      QPainter painter(&preview);draw_proof_watermark(painter,preview.size(),restored,proof_watermark_tile(restored));painter.end();
+      int pixels=0;
+      for(int y=0;y<200;++y)for(int x=0;x<420;++x)if(qAlpha(preview.pixel(x,y))) {
+        require((x>=210)==bool(i&1) && (y>=100)==bool(i&2),"mark only in chosen corner");++pixels;
+      }
+      require(pixels>6,"corner mark present");
+    }
     toggle->click();
 #ifdef Q_OS_MACOS
     QImage receipt(700, 220, QImage::Format_RGB32);
@@ -197,10 +233,33 @@ public:
     require(error.isEmpty() && text.contains("41.17") &&
                 text.contains("支付成功"),
             "on-device Chinese and decimal OCR");
+    show_ocr_clipboard(&w, receipt, "OCR fixture");
+    QList<QPushButton*> words;
+    QElapsedTimer deadline;
+    deadline.start();
+    while (words.isEmpty() && deadline.elapsed() < 8000) {
+      QApplication::processEvents(QEventLoop::AllEvents, 50);
+      for (auto* button : w.findChildren<QPushButton*>())
+        if (button->property("ocrIndex").isValid()) words.push_back(button);
+    }
+    require(words.size() >= 2, "recognized words are separate buttons");
+    words.front()->click();
+    require(QApplication::clipboard()->text() == words.front()->text(), "single OCR word copies immediately");
+    auto* first = words.front();
+    for (const auto type : {QEvent::MouseButtonPress, QEvent::MouseMove, QEvent::MouseButtonRelease}) {
+      auto* hit = type == QEvent::MouseButtonPress ? first : words[1];
+      const auto global = hit->mapToGlobal(hit->rect().center());
+      QMouseEvent event(type, first->mapFromGlobal(global), global,
+                        type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                        type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
+      QApplication::sendEvent(first, &event);
+    }
+    require(QApplication::clipboard()->text().startsWith(first->text()) &&
+            QApplication::clipboard()->text().endsWith(words[1]->text()), "drag copies multiple OCR words");
     require(mac_word_tokens("支付成功 41.17").join("") == "支付成功 41.17",
             "word splitting preserves punctuation");
 #endif
-    std::cout << "PASS 2532x1170 at 300 PPI, PSD readback, 7 watermark "
+    std::cout << "PASS 2532x1170 at 300 PPI, PSD readback, 8 watermark "
                  "designs, OCR numbers and word tokens"
               << std::endl;
   }
@@ -439,7 +498,7 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
-      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.29 Beta");
+      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.30 Beta");
       require(w.windowTitle() == studioTitle, "welcome window title");
       {
         const QString folder = dir + "/Templates";
@@ -456,6 +515,7 @@ public:
           QApplication::processEvents();
         }
         require(app_settings().value("studio/pinnedFolders").toStringList().size()==1 && !w.has_active_document(), "pin folder once");
+        app_settings().setValue("studio/archiveDaily",true);
         StartPanel restored;
         bool foundTemplate = false, foundToday = false;
         for (auto* list : restored.findChildren<QListWidget*>("studioPinnedFiles")) {
@@ -493,7 +553,7 @@ public:
         QApplication::sendEvent(fileList->viewport(), &zoom);
         require(slider->value() == oldZoom + slider->singleStep(), "wheel updates this card's slider");
         const auto* fork = restored.findChild<QLabel*>("startPanelFork");
-        require(fork && fork->text().contains("https://github.com/ikun2027/Patchy") && fork->text().contains("additional features"), "fork credit and feature count");
+        require(fork && fork->text().contains("https://github.com/ikun2027/Patchy") && fork->text().contains("55 additional features"), "fork credit and feature count");
         slider->setValue(256);
         const int largeCell = fileList->grid_cell_size().width();
         slider->setValue(68);
@@ -1414,6 +1474,40 @@ public:
       auto id = *w.document().active_layer_id();
       auto content = [&] { return w.document().find_layer(id)->vector_shape(); };
       require(content(), "create editable rectangle");
+      PixelBuffer mask(8, 8, PixelFormat::gray8());
+      std::fill(mask.data().begin(), mask.data().end(), std::uint8_t{255});
+      mask.row(2)[2] = 0;
+      w.canvas_->set_selection_from_coverage(QRect(20, 20, 8, 8), mask);
+      QRect region;
+      QImage source, coverage;
+      std::int64_t session;
+      QString error;
+      const auto count = w.document().layers().size();
+      require(w.openai_masked_source(&session, &region, &source, &coverage, &error) &&
+              region == QRect(20, 20, 8, 8) && coverage.constScanLine(2)[2] == 0 &&
+              source.pixelColor(0, 0) == qimage_from_document(w.document(), true).pixelColor(20, 20),
+              "masked AI input from visible composite on a vector layer");
+      bool useComposite = false;
+      require(!w.openai_active_layer_region(region, nullptr, nullptr, nullptr, nullptr, &error, &useComposite) &&
+              useComposite && w.document().layers().size() == count && content(), "no temporary bitmap in document");
+      QTimer confirm;
+      QObject::connect(&confirm, &QTimer::timeout, [] {
+        if (auto* d = QApplication::activeModalWidget())
+          if (auto* b = d->findChild<QPushButton*>("applyFillSampling"); b && b->isEnabled()) b->click();
+      });
+      QTimer timeout;
+      timeout.setSingleShot(true);
+      QObject::connect(&timeout, &QTimer::timeout, [] {
+        if (auto* d = qobject_cast<QDialog*>(QApplication::activeModalWidget())) d->reject();
+      });
+      confirm.start(25);
+      timeout.start(8000);
+      w.content_aware_fill_selection(true);
+      confirm.stop();
+      timeout.stop();
+      require(content() && w.document().layers().size() == count + 1, "fill shape selection adds only its result");
+      w.undo();
+      require(w.document().active_layer_id() == id && content(), "undo restores editable shape");
       w.studio_pick_shape_color(id, false, QColor("#ce3860"));
       w.studio_pick_shape_color(id, true, QColor("#235996"));
       require(content()->stroke.enabled && content()->stroke.content.color.blue == 150,

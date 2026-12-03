@@ -88,3 +88,5 @@ The welcome screen links to the fork and shows the number of entries in the [Stu
 On Mac, the pencil beside each document tab title starts Name from image for that tab. The suggestion appears in the rename dialog for review before the name changes.
 
 The editor toolbar opens a floating OCR results window. Click a line to copy it or right-click to split it into selectable words. The two watermark controls show or hide a proof overlay and open its template settings. The Image Size dialog can set print resolution to 300 PPI in one click while keeping the original pixel dimensions. The theme switch has an adjacent shortcut to interface settings.
+
+On Mac the Home scale control, title bar percentage and configurable increase/decrease shortcuts share the interface scale. Wheel over numeric spin boxes to step once, or hold Shift to step ten times. Home folder settings select the archive root and the image export folder independently.

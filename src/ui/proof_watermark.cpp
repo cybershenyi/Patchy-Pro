@@ -1,9 +1,14 @@
+#include "ui/studio_controls.hpp"
 #include "ui/proof_watermark.hpp"
 #include "core/document.hpp"
 #include "ui/app_settings.hpp"
 #include "ui/image_document_io.hpp"
 #include <QBuffer>
 #include <QComboBox>
+#include <QListWidget>
+#include <QToolButton>
+#include <QCheckBox>
+#include <QScrollArea>
 #include <QCryptographicHash>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -20,6 +25,7 @@
 #include <QPainterPath>
 #include <QPushButton>
 #include <QSaveFile>
+#include <QScreen>
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QStandardPaths>
@@ -44,12 +50,20 @@ const Design designs[] = {
      "仅供确认 · 定稿后去水印"},
     {"wave", QT_TRANSLATE_NOOP("QObject", "Ripple lines"), "定稿后去水印",
      "CLIENT PROOF"},
-    {"ticket", QT_TRANSLATE_NOOP("QObject", "Delivery ticket"), "定稿后结账",
-     "付完款发原图"},
+    {"ticket", QT_TRANSLATE_NOOP("QObject", "Delivery ticket"), "定稿结账后发原图",
+     ""},
     {"frame", QT_TRANSLATE_NOOP("QObject", "Crop marks"), "客户审阅稿",
      "请确认版式与文案 · 定稿后交付原图"},
     {"orbit", QT_TRANSLATE_NOOP("QObject", "Orbital seal"), "仅供预览",
-     "REVIEW EDITION"}};
+     "REVIEW EDITION"},
+    {"corner", QT_TRANSLATE_NOOP("QObject", "Teaching sample"), "无效样本", "仅作为教学模拟"}};
+const QColor inks[] = {Qt::black, QColor("#16784f"), QColor("#2664bb"), QColor("#c83b32"), Qt::white};
+int design_inks(const QString& id) {
+  if(id=="ticket" || id=="review") return 8;
+  if(id=="moon" || id=="orbit") return 4;
+  if(id=="wave") return 2;
+  return 1;
+}
 QString asset_dir() {
   return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
       .filePath("proof-watermarks");
@@ -76,29 +90,27 @@ public:
   using QWidget::QWidget;
   void paintEvent(QPaintEvent *) override {
     QPainter p(this);
-    QLinearGradient gradient(0, 0, width(), height());
-    gradient.setColorAt(0, QColor("#eee8dd"));
-    gradient.setColorAt(.49, QColor("#d7c5af"));
-    gradient.setColorAt(.50, QColor("#666d78"));
-    gradient.setColorAt(1, QColor("#303d4e"));
-    p.fillRect(rect(), gradient);
+    static const QImage beach(":/patchy/proofs/beach.jpg");
+    const QSize crop=beach.size().scaled(size(),Qt::KeepAspectRatioByExpanding);
+    const QRect target((width()-crop.width())/2,(height()-crop.height())/2,crop.width(),crop.height());
+    p.drawImage(target,beach);
     draw_proof_watermark(p, size(), mark, tile);
   }
 };
 } // namespace
 QJsonObject ProofWatermark::json() const {
   return {{"on", enabled},  {"design", design}, {"text", text},
-          {"scale", scale}, {"angle", angle},   {"opacity", opacity}};
+          {"scale", scale}, {"angle", angle},   {"opacity", opacity}, {"inks", inks}, {"corner",corner}};
 }
 ProofWatermark ProofWatermark::from_json(const QJsonObject &v) {
   return {v.value("on").toBool(),
           v.value("design").toString("review"),
           v.value("text").toString(),
           std::clamp(v.value("scale").toInt(100), 10, 400),
-          std::clamp(v.value("angle").toInt(-45), -180, 180),
-          std::clamp(v.value("opacity").toInt(30), 0, 100)};
+          std::clamp(v.value("angle").toInt(-30), -180, 180),
+          std::clamp(v.value("opacity").toInt(30), 0, 100), std::clamp(v.value("inks").toInt(v.isEmpty()?1:design_inks(v.value("design").toString())),1,31), std::clamp(v.value("corner").toInt(3),0,3)};
 }
-QImage proof_watermark_tile(const ProofWatermark &m) {
+static QImage base_tile(const ProofWatermark &m) {
   if (m.design.startsWith("image:")) {
     const auto id = m.design.mid(6);
     if (id.size() != 64 || id.contains('/') || id.contains('\\'))
@@ -181,12 +193,39 @@ QImage proof_watermark_tile(const ProofWatermark &m) {
              QString::fromUtf8(d.line));
   return image;
 }
+QImage proof_watermark_tile(const ProofWatermark& m) {
+  auto tile=base_tile(m).convertToFormat(QImage::Format_ARGB32_Premultiplied);
+  if(tile.isNull())return {};
+  QList<QColor> selected;
+  for(int i=0;i<5;++i) if(m.inks & (1<<i)) selected<<inks[i];
+  if(selected.isEmpty())selected<<Qt::black;
+  const int n=selected.size();
+  const bool corner=m.design=="corner";
+  QImage result(tile.width(),tile.height()*(corner?1:n),QImage::Format_ARGB32_Premultiplied);
+  result.fill(Qt::transparent);QPainter painter(&result);
+  for(int i=0;i<n;++i) {
+    auto colored=tile.copy();QPainter tint(&colored);
+    tint.setCompositionMode(QPainter::CompositionMode_SourceIn);tint.fillRect(colored.rect(),selected[i]);tint.end();
+    painter.save();
+    if(corner)painter.setClipRect(i*tile.width()/n,0,(i+1)*tile.width()/n-i*tile.width()/n,tile.height());
+    painter.drawImage(0,corner?0:i*tile.height(),colored);painter.restore();
+  }
+  return result;
+}
 void draw_proof_watermark(QPainter &p, QSize size, const ProofWatermark &m,
                           const QImage &tile) {
   if (!m.enabled || tile.isNull() || size.isEmpty() || !m.opacity)
     return;
   const double factor = std::max(1, std::min(size.width(), size.height())) *
                         .42 * m.scale / 100.0 / tile.width();
+  if(m.design=="corner") {
+    const double margin=std::max(2.,std::min(size.width(),size.height())*.025);
+    const QSizeF stamp=QSizeF(tile.size())*std::min({factor,std::max(1.,size.width()-2*margin)/tile.width(),std::max(1.,size.height()-2*margin)/tile.height()});
+    p.save();p.setRenderHint(QPainter::SmoothPixmapTransform);p.setOpacity(m.opacity/100.);
+    p.drawImage(QRectF({m.corner%2?size.width()-margin-stamp.width():margin,
+                       m.corner/2?size.height()-margin-stamp.height():margin},stamp),tile);
+    p.restore();return;
+  }
   QBrush brush(tile);
   QTransform matrix;
   matrix.translate(size.width() * .5, size.height() * .5);
@@ -233,7 +272,7 @@ ProofWatermarks::ProofWatermarks() {
 void ProofWatermarks::apply(ProofWatermark mark) {
   if (mark == current_)
     return;
-  if (mark.text != current_.text || mark.design != current_.design)
+  if (mark.text != current_.text || mark.design != current_.design || mark.inks != current_.inks)
     tile_ = proof_watermark_tile(mark);
   current_ = mark;
   app_settings().setValue(
@@ -243,18 +282,27 @@ void ProofWatermarks::apply(ProofWatermark mark) {
 }
 bool edit_proof_watermark(QWidget *parent, ProofWatermark &mark) {
   QDialog dialog(parent);
+  studio_dialog_title(&dialog);
   dialog.setWindowTitle(QObject::tr("Watermark settings"));
-  auto *layout = new QVBoxLayout(&dialog);
+  auto *root = new QVBoxLayout(&dialog);
+  auto *scroll = new QScrollArea(&dialog);scroll->setWidgetResizable(true);scroll->setFrameShape(QFrame::NoFrame);
+  auto *content=new QWidget;auto* layout=new QVBoxLayout(content);layout->setContentsMargins(0,0,4,0);
+  scroll->setWidget(content);root->addWidget(scroll,1);
   auto *sample = new Sample(&dialog);
-  sample->setMinimumSize(330, 140);
+  sample->setMinimumSize(300, 100); sample->setMaximumHeight(165);sample->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
   layout->addWidget(sample);
   auto *form = new QFormLayout;
   layout->addLayout(form);
   auto *templates = new QComboBox;
-  form->addRow(QObject::tr("Template"), templates);
+  templates->setParent(&dialog); templates->hide();
+  auto* gallery=new QListWidget(&dialog);gallery->setViewMode(QListView::IconMode);
+  gallery->setMovement(QListView::Static);gallery->setResizeMode(QListView::Adjust);gallery->setWrapping(true);
+  gallery->setSpacing(2);gallery->setIconSize(QSize(90,27));gallery->setGridSize(QSize(110,52));
+  gallery->setFixedHeight(116);gallery->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  form->addRow(QObject::tr("Template"),gallery);
   for (const auto &d : designs) {
     ProofWatermark preset;
-    preset.design = d.id;
+    preset.design = d.id; preset.inks=design_inks(preset.design);
     templates->addItem(QObject::tr(d.name), preset.json().toVariantMap());
   }
   auto saved = app_settings().value("exportProof/templates").toMap();
@@ -274,28 +322,53 @@ bool edit_proof_watermark(QWidget *parent, ProofWatermark &mark) {
   auto *scale = spin(QObject::tr("Scale"), 10, 400, "%");
   auto *angle = spin(QObject::tr("Rotation"), -180, 180, "°");
   auto *opacity = spin(QObject::tr("Opacity"), 0, 100, "%");
+  const auto shortcuts=[&](QSpinBox* spin,std::initializer_list<int> values){
+    auto* row=new QHBoxLayout;
+    for(int value:values) {
+      auto* button=new QToolButton;button->setText(QString::number(value)+spin->suffix());
+      row->addWidget(button);QObject::connect(button,&QToolButton::clicked,&dialog,[spin,value]{spin->setValue(value);});
+    }
+    row->addStretch();
+    int index;QFormLayout::ItemRole role;form->getWidgetPosition(spin,&index,&role);
+    form->insertRow(index+1,QString(),row);
+  };
+  shortcuts(angle,{0,-30,-45,-60});shortcuts(opacity,{10,20,30,40,60});
+  auto* colors=new QHBoxLayout;QList<QToolButton*> inkButtons;
+  const QStringList labels{QObject::tr("Black"),QObject::tr("Green"),QObject::tr("Blue"),QObject::tr("Red"),QObject::tr("White")};
+  for(int i=0;i<5;++i) {
+    auto* b=new QToolButton;b->setCheckable(true);b->setToolTip(labels[i]);b->setAccessibleName(labels[i]);
+    QPixmap sw(18,18);sw.fill(inks[i]);b->setIcon(QIcon(sw));colors->addWidget(b);inkButtons<<b;
+  }
+  colors->addStretch();form->addRow(QObject::tr("Color"),colors);
+  auto* corner=new QComboBox;corner->addItems({QObject::tr("Top left"),QObject::tr("Top right"),QObject::tr("Bottom left"),QObject::tr("Bottom right")});
+  form->addRow(QObject::tr("Position"),corner);
+  auto* reset=new QPushButton(QObject::tr("Reset"));
   auto *actions = new QHBoxLayout;
   layout->addLayout(actions);
   auto *import = new QPushButton(QObject::tr("Import image"));
   auto *save = new QPushButton(QObject::tr("Save template"));
   actions->addWidget(import);
-  actions->addWidget(save);
+  actions->addWidget(save);actions->addWidget(reset);
   auto *buttons =
       new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-  layout->addWidget(buttons);
+  root->addWidget(buttons);
   QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog,
                    &QDialog::accept);
   QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog,
                    &QDialog::reject);
   ProofWatermark draft = mark;
   const auto refresh = [&] {
+    int mask=0;
+    for(int i=0;i<inkButtons.size();++i) if(inkButtons[i]->isChecked())mask|=1<<i;
+    if(!mask){QSignalBlocker block(inkButtons[0]);inkButtons[0]->setChecked(true);mask=1;}
+    draft.inks=mask;draft.corner=corner->currentIndex();
     draft.scale = scale->value();
     draft.angle = angle->value();
     draft.opacity = opacity->value();
     draft.text = title->isEnabled() ? title->text() : QString();
     const bool reload = sample->tile.isNull() ||
                         draft.design != sample->mark.design ||
-                        draft.text != sample->mark.text;
+                        draft.text != sample->mark.text || draft.inks!=sample->mark.inks;
     sample->mark = draft;
     sample->mark.enabled = true;
     if (reload)
@@ -306,6 +379,9 @@ bool edit_proof_watermark(QWidget *parent, ProofWatermark &mark) {
   const auto show = [&](ProofWatermark p) {
     QSignalBlocker a(title), b(scale), c(angle), e(opacity);
     draft = p;
+    for(int i=0;i<inkButtons.size();++i) {QSignalBlocker block(inkButtons[i]);inkButtons[i]->setChecked(p.inks & (1<<i));}
+    QSignalBlocker blocked(corner);corner->setCurrentIndex(p.corner);
+    form->setRowVisible(corner,p.design=="corner");angle->setEnabled(p.design!="corner");
     const bool editable =
         p.design != "review" && !p.design.startsWith("image:");
     title->setEnabled(editable);
@@ -317,15 +393,37 @@ bool edit_proof_watermark(QWidget *parent, ProofWatermark &mark) {
     opacity->setValue(p.opacity);
     refresh();
   };
+  const auto populate=[&] {
+    QSignalBlocker block(gallery);gallery->clear();
+    for(int i=0;i<templates->count();++i) {
+      auto m=ProofWatermark::from_json(QJsonObject::fromVariantMap(templates->itemData(i).toMap()));
+      QPixmap thumb(90,27);thumb.fill(QColor("#d7d5cf"));QPainter p(&thumb);
+      p.setRenderHint(QPainter::SmoothPixmapTransform);p.drawImage(thumb.rect(),proof_watermark_tile(m));p.end();
+      auto* item=new QListWidgetItem(QIcon(thumb),templates->itemText(i),gallery);
+      item->setToolTip(templates->itemText(i));
+    }
+  };
+  populate();
+  QObject::connect(gallery,&QListWidget::currentRowChanged,templates,&QComboBox::setCurrentIndex);
+  QObject::connect(templates,&QComboBox::currentIndexChanged,gallery,qOverload<int>(&QListWidget::setCurrentRow));
+  QObject::connect(reset,&QPushButton::clicked,&dialog,[&] {
+    const auto i=templates->currentIndex();
+    if(i>=0)show(ProofWatermark::from_json(QJsonObject::fromVariantMap(templates->itemData(i).toMap())));
+  });
+  QObject::connect(corner,&QComboBox::currentIndexChanged,&dialog,refresh);
+  for(auto* b:inkButtons)QObject::connect(b,&QToolButton::clicked,&dialog,refresh);
+  const auto selectedPreset = app_settings().value("exportProof/selectedPreset").toString();
   int index = -1;
   for (int i = 0; i < templates->count(); ++i) {
     const auto p = ProofWatermark::from_json(
         QJsonObject::fromVariantMap(templates->itemData(i).toMap()));
+    const auto key = i < static_cast<int>(std::size(designs)) ? "style:" + p.design : "template:" + templates->itemText(i);
+    if (p.design == mark.design && key == selectedPreset) { index = i; break; }
     if (p.design == mark.design && (index < 0 || p.text == mark.text))
       index = i;
   }
   templates->setCurrentIndex(index);
-  show(mark);
+  gallery->setCurrentRow(index);show(mark);
   QObject::connect(
       templates, &QComboBox::currentIndexChanged, &dialog, [&](int i) {
         if (i >= 0)
@@ -344,7 +442,7 @@ bool edit_proof_watermark(QWidget *parent, ProofWatermark &mark) {
       i = templates->count() - 1;
     } else
       templates->setItemData(i, p.json().toVariantMap());
-    templates->setCurrentIndex(i);
+    populate();templates->setCurrentIndex(i);gallery->setCurrentRow(i);
     show(p);
   };
   QObject::connect(save, &QPushButton::clicked, &dialog, [&] {
@@ -405,8 +503,12 @@ bool edit_proof_watermark(QWidget *parent, ProofWatermark &mark) {
       name = stem + QStringLiteral(" (%1)").arg(n);
     store(name, p);
   });
+  const auto room=parent && parent->screen()?parent->screen()->availableGeometry().size():QSize(800,700);
+  dialog.resize(std::min(560,room.width()-24),std::min(640,room.height()-55));
   if (dialog.exec() != QDialog::Accepted)
     return false;
+  app_settings().setValue("exportProof/selectedPreset", templates->currentIndex() < static_cast<int>(std::size(designs))
+                          ? "style:" + draft.design : "template:" + templates->currentText());
   draft.enabled = mark.enabled;
   mark = draft;
   return true;

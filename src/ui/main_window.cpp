@@ -6432,6 +6432,25 @@ void MainWindow::reset_spacebar_canvas_pan() {
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+  if (event->type()==QEvent::Wheel) {
+    auto* spin=qobject_cast<QAbstractSpinBox*>(watched);
+    if(!spin) if(auto* input=qobject_cast<QLineEdit*>(watched)) spin=qobject_cast<QAbstractSpinBox*>(input->parentWidget());
+    if(spin && spin->isEnabled() && !spin->isReadOnly() && (qobject_cast<QSpinBox*>(spin)||qobject_cast<QDoubleSpinBox*>(spin))) {
+      auto* wheel=static_cast<QWheelEvent*>(event);
+      const auto delta=wheel->angleDelta().y();
+      if(delta) {
+        const int carry=wheel->phase()==Qt::ScrollBegin?0:spin->property("studioWheelRemainder").toInt();
+        int total=(carry*delta<0?0:carry)+delta;
+        spin->setProperty("studioWheelRemainder",total%120);
+        const int steps=total/120*(wheel->modifiers().testFlag(Qt::ShiftModifier)?10:1);
+        if(steps) {
+          if(auto* n=qobject_cast<QSpinBox*>(spin)) n->setValue(std::clamp<qint64>(qint64(n->value())+qint64(steps)*n->singleStep(),n->minimum(),n->maximum()));
+          else if(auto* d=qobject_cast<QDoubleSpinBox*>(spin)) d->setValue(d->value()+steps*d->singleStep());
+        }
+        event->accept();return true;
+      }
+    }
+  }
 #ifdef Q_OS_WASM
   // A press dispatched while the wasm main thread was busy is only queued by
   // the platform plugin, so its preventDefault ran too late and the browser's

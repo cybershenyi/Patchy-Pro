@@ -1,3 +1,4 @@
+#include "ui/studio_controls.hpp"
 #include "ui/ocr_clipboard.hpp"
 #include "ui/ocr_recognition.hpp"
 #include "ui/options_flow_layout.hpp"
@@ -5,7 +6,12 @@
 #include <QClipboard>
 #include <QDialog>
 #include <QLabel>
+#include <QLineF>
+#include <algorithm>
 #include <QMenu>
+#include <QMouseEvent>
+#include <QSet>
+#include <QScrollBar>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QTextBoundaryFinder>
@@ -34,6 +40,7 @@ QStringList split_tokens(const QString &text, bool characters) {
 }
 void explode(QWidget *parent, const QString &text) {
   auto *dlg = new QDialog(parent, Qt::Tool);
+  studio_dialog_title(dlg);
   dlg->setAttribute(Qt::WA_DeleteOnClose);
   dlg->setWindowTitle(QObject::tr("Split and copy"));
   auto *layout = new QVBoxLayout(dlg);
@@ -99,9 +106,100 @@ void explode(QWidget *parent, const QString &text) {
   dlg->resize(380, 250);
   dlg->show();
 }
-} // namespace
-void show_ocr_clipboard(QWidget *parent, QImage image, const QString &title) {
+class WordTiles final : public QWidget {
+public:
+ explicit WordTiles(QLabel* status) : status_(status), flow_(new FlowLayout(this, 4, 5)) {}
+ void appendLine(const QString& line) {
+   if (!cells_.isEmpty()) pending_ += QLatin1Char('\n');
+   for (const auto& token : split_tokens(line, false)) {
+     if (token.trimmed().isEmpty()) {
+       pending_ += token;
+       continue;
+     }
+     const int index = cells_.size();
+     auto* button = new QPushButton(QString(token).replace("&", "&&"), this);
+     button->setCheckable(true);
+     button->setProperty("ocrIndex", index);
+     cells_.push_back({button, token, pending_});
+     pending_.clear();
+     flow_->addWidget(button);
+     button->installEventFilter(this);
+     connect(button, &QPushButton::clicked, this, [this, index] {
+       begin(index);
+       copy();
+     });
+     button->setContextMenuPolicy(Qt::CustomContextMenu);
+     connect(button, &QWidget::customContextMenuRequested, this, [=, this](QPoint pos) {
+       QMenu menu(button);
+       auto* split = menu.addAction(QObject::tr("Split and copy"));
+       if (menu.exec(button->mapToGlobal(pos)) == split) explode(window(), line);
+     });
+   }
+ }
+
+protected:
+ bool eventFilter(QObject* target, QEvent* event) override {
+   auto* button = qobject_cast<QPushButton*>(target);
+   if (!button) return false;
+   if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick) {
+     auto* mouse = static_cast<QMouseEvent*>(event);
+     if (mouse->button() != Qt::LeftButton) return false;
+     begin(button->property("ocrIndex").toInt());
+     last_point_ = mapFromGlobal(mouse->globalPosition().toPoint());
+     drag_ = true;
+     button->grabMouse();
+     return true;
+   }
+   if (drag_ && (event->type() == QEvent::MouseMove || event->type() == QEvent::MouseButtonRelease)) {
+     auto* mouse = static_cast<QMouseEvent*>(event);
+     const auto point = mapFromGlobal(mouse->globalPosition().toPoint());
+     const QLineF stroke(last_point_, point);
+     const int steps = std::max(1, qCeil(stroke.length() / 4.0));
+     for (int i = 1; i <= steps; ++i)
+       if (auto* hit = qobject_cast<QPushButton*>(childAt(stroke.pointAt(double(i) / steps).toPoint())))
+         hit->setChecked(true);
+     last_point_ = point;
+     if (event->type() == QEvent::MouseButtonRelease && mouse->button() == Qt::LeftButton) {
+       drag_ = false;
+       button->releaseMouse();
+       copy();
+     }
+     return true;
+   }
+   return false;
+ }
+
+private:
+ struct Cell {
+   QPushButton* button;
+   QString text, separator;
+ };
+ QVector<Cell> cells_;
+ QLabel* status_;
+ FlowLayout* flow_;
+ QString pending_;
+ bool drag_{false};
+ QPoint last_point_;
+ void begin(int index) {
+   for (int i = 0; i < cells_.size(); ++i) cells_[i].button->setChecked(i == index);
+ }
+ void copy() {
+   QString text;
+   for (const auto& cell : cells_)
+     if (cell.button->isChecked()) {
+       if (!text.isEmpty()) text += cell.separator;
+       text += cell.text;
+     }
+   if (!text.isEmpty()) {
+     QApplication::clipboard()->setText(text);
+     status_->setText(QObject::tr("Copied to clipboard"));
+   }
+ }
+};
+}  // namespace
+void show_ocr_clipboard(QWidget* parent, QImage image, const QString& title) {
   auto *dialog = new QDialog(parent, Qt::Tool);
+  studio_dialog_title(dialog);
   dialog->setAttribute(Qt::WA_DeleteOnClose);
   dialog->setWindowTitle(QObject::tr("Recognized text") + " · " + title);
   auto *layout = new QVBoxLayout(dialog);
@@ -113,15 +211,15 @@ void show_ocr_clipboard(QWidget *parent, QImage image, const QString &title) {
   auto *scroll = new QScrollArea;
   scroll->setWidgetResizable(true);
   scroll->setFrameShape(QFrame::NoFrame);
-  auto *list = new QWidget;
-  auto *rows = new QVBoxLayout(list);
-  rows->setContentsMargins(0, 0, 0, 0);
-  rows->setAlignment(Qt::AlignTop);
+  auto *list = new WordTiles(status);
   scroll->setWidget(list);
   layout->addWidget(scroll);
   auto *all = new QPushButton(QObject::tr("Copy all"));
   all->setEnabled(false);
-  layout->addWidget(all, 0, Qt::AlignRight);
+  auto* footer=new QHBoxLayout;
+  auto* credit=new QLabel(QObject::tr("Inspired by Smartisan BigBang"));
+  auto small=credit->font();small.setPointSizeF(std::max(8.,small.pointSizeF()-2));credit->setFont(small);
+  footer->addWidget(credit);footer->addStretch();footer->addWidget(all);layout->addLayout(footer);
   dialog->resize(370, 420);
   dialog->show();
   struct Output {
@@ -157,38 +255,12 @@ void show_ocr_clipboard(QWidget *parent, QImage image, const QString &title) {
                                            : out->error);
       return;
     }
-    status->setText(
-        QObject::tr("Click a line to copy it. Right-click to select words."));
-    for (const auto &text : out->lines) {
-      auto *b = new QPushButton(list);
-      // A wrapping label keeps long lines readable while the button stays
-      // keyboard accessible.
-      auto *box = new QVBoxLayout(b);
-      box->setContentsMargins(10, 6, 10, 6);
-      auto *label = new QLabel(text, b);
-      label->setTextFormat(Qt::PlainText);
-      label->setWordWrap(true);
-      label->setAttribute(Qt::WA_TransparentForMouseEvents);
-      box->addWidget(label);
-      b->setAccessibleName(text);
-      b->setContextMenuPolicy(Qt::CustomContextMenu);
-      rows->addWidget(b);
-      QObject::connect(b, &QPushButton::clicked, dialog, [=] {
-        QApplication::clipboard()->setText(text);
-        status->setText(QObject::tr("Copied"));
-      });
-      QObject::connect(
-          b, &QWidget::customContextMenuRequested, dialog, [=](QPoint pos) {
-            QMenu menu(b);
-            auto *action = menu.addAction(QObject::tr("Split and copy"));
-            if (menu.exec(b->mapToGlobal(pos)) == action)
-              explode(dialog, text);
-          });
-    }
+    status->setText(QObject::tr("Click to copy. Drag across words to copy them together."));
+    for (const auto& line:out->lines) list->appendLine(line);
     all->setEnabled(true);
     QObject::connect(all, &QPushButton::clicked, dialog, [=] {
       QApplication::clipboard()->setText(out->lines.join('\n'));
-      status->setText(QObject::tr("Copied"));
+      status->setText(QObject::tr("Copied to clipboard"));
     });
   });
   QObject::connect(worker, &QThread::finished, worker, &QObject::deleteLater);

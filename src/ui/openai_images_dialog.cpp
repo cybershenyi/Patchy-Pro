@@ -1,3 +1,4 @@
+#include "ui/studio_controls.hpp"
 #include "ui/openai_images_dialog.hpp"
 
 #include "ui/action_icons.hpp"
@@ -8,6 +9,7 @@
 #include "ui/theme_palette.hpp"
 #include "ui/theme_qss.hpp"
 
+ #include <QScreen>
 #include <QAbstractTextDocumentLayout>
 #include <QApplication>
 #include <QButtonGroup>
@@ -2058,15 +2060,19 @@ void OpenAiImagesDialog::generate_masked(bool remove, DispatchLane* lane) {
   const auto layer_region = keep.translated(region.topLeft());
   // Into the active layer: its pixels over the kept area are captured now, so every variation
   // composes over the same original.
-  const bool into_active = !lane && target_combo_->currentData().toString() == QLatin1String("active");
+  bool into_active = !lane && target_combo_->currentData().toString() == QLatin1String("active");
   std::int64_t active_session = -1;
   LayerId active_layer = 0;
   std::uint64_t active_revision = 0;
   QImage original;
+  bool composite_target = false;
   if (into_active && !window_->openai_active_layer_region(layer_region, &active_session, &active_layer,
-                                                          &active_revision, &original, &error)) {
-    show_status(error, true);
-    return;
+                                                          &active_revision, &original, &error, &composite_target)) {
+    if (!composite_target) {
+      show_status(error, true);
+      return;
+    }
+    into_active = false;
   }
   if (!lane && take_api_key().isEmpty()) {
     return;
@@ -2237,58 +2243,150 @@ void OpenAiImagesDialog::send_image_request(DispatchLane* lane,const openai::Gen
   });
 }
 void OpenAiImagesDialog::dispatch_models() {
-  if(busy() || !window_) return;
-  if(window_->openai_target_session_id()<0) {show_status(tr("Open a document first."),true);return;}
-  QDialog dialog(this); dialog.setWindowTitle(tr("Send to models"));
-  auto* layout=new QVBoxLayout(&dialog);
-  auto* hint=new QLabel(tr("Each selected model receives the same prompt and input images and returns its own result layer."));
-  hint->setWordWrap(true); layout->addWidget(hint);
-  struct Row { int provider; QString model, key; QUrl url; QCheckBox* check; QSpinBox* count; QString setting; };
-  std::vector<Row> rows;
-  const auto settings=app_settings();
-  const int current=provider_combo_->currentIndex();
-  const auto add=[&](int index,const QString& model) {
-    if(model.trimmed().isEmpty()) return;
-    QString key=index==current?key_edit_->text().trimmed():service_keys_[index].trimmed();
-    if(key.isEmpty() && index==0) key=stored_key_.isEmpty()?openai::environment_api_key():stored_key_;
-    if(key.isEmpty() && index==1) key=qEnvironmentVariable("ARK_API_KEY").trimmed();
-    const QUrl url=index==0?(current==0?client_->base_url():openai_url_):index==1?QUrl(openai::kArkBaseUrl):
-      QUrl(index==current?endpoint_edit_->text().trimmed():settings.value("imageServices/customUrl").toString(), QUrl::StrictMode);
-    const bool local=url.scheme()=="http" && (url.host()=="localhost" || url.host()=="127.0.0.1" || url.host()=="::1");
-    const bool valid=!key.isEmpty() && url.isValid() && !url.host().isEmpty() && url.userInfo().isEmpty() &&
-        !url.hasQuery() && !url.hasFragment() && (url.scheme()=="https" || local);
-    auto* row=new QHBoxLayout; auto* check=new QCheckBox(model); auto* count=new QSpinBox;
-    auto* detail=new QLabel(provider_combo_->itemText(index)+" · "+url.toDisplayString(QUrl::RemoveUserInfo|QUrl::RemoveQuery|QUrl::RemoveFragment));
-    detail->setWordWrap(true); detail->setTextFormat(Qt::PlainText);
-    const auto setting=QStringLiteral("imageServices/dispatchCounts/%1/%2/%3").arg(index).arg(mode_tabs_->currentIndex()).arg(model);
-    count->setRange(1,openai::kMaxImagesPerRequest);
-    count->setValue(mode_tabs_->currentIndex()==RemoveTab?1:settings.value(setting,image_count()).toInt());
-    check->setEnabled(valid); check->setChecked(valid && index==current &&
-        (index!=0 || model==model_combo_->currentData().toString()));
-    count->setEnabled(check->isChecked());
-    if(!valid) check->setToolTip(tr("Configure the service and API key first."));
-    connect(check,&QCheckBox::toggled,count,&QSpinBox::setEnabled);
-    row->addWidget(check,1);row->addWidget(count);layout->addLayout(row);layout->addWidget(detail);
-    rows.push_back({index,model,key,url,check,count,setting});
-  };
-  for(const auto* model:kModelIds) add(0,QString::fromLatin1(model));
-  add(1,current==1?service_model_->text():settings.value("imageServices/arkModel",openai::kSeedreamModel).toString());
-  add(2,current==2?service_model_->text():settings.value("imageServices/customModel").toString());
-  auto* buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);layout->addWidget(buttons);
-  const auto ready=[&]{buttons->button(QDialogButtonBox::Ok)->setEnabled(std::ranges::any_of(rows,[](const auto& r){return r.check->isChecked();}));};
-  for(const auto& r:rows) connect(r.check,&QCheckBox::toggled,&dialog,ready);
-  ready(); connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
-  connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
-  if(dialog.exec()!=QDialog::Accepted)return;
-  lanes_.clear();
-  for(const auto& r:rows) if(r.check->isChecked()) {
-    auto lane=std::make_unique<DispatchLane>();
-    lane->client.set_provider(static_cast<openai::Provider>(r.provider));
-    lane->client.set_base_url(r.url);lane->client.set_api_key(r.key);
-    lane->model=r.model;lane->count=r.count->value();lane->status=tr("Preparing the request...");
-    app_settings().setValue(r.setting,lane->count);
-    lanes_.push_back(std::move(lane));
+  if (busy() || !window_) return;
+  if (window_->openai_target_session_id() < 0) {
+    show_status(tr("Open a document first."), true);
+    return;
   }
+  QDialog dialog(this);
+  dialog.setObjectName("studioDealer");
+  dialog.setWindowTitle(tr("Send to models"));
+  dialog.setMinimumWidth(350);
+  studio_dialog_title(&dialog);
+  auto* layout = new QVBoxLayout(&dialog);
+  layout->setContentsMargins(16, 14, 16, 12);
+  layout->setSpacing(7);
+  auto* heading = new QLabel(dialog.windowTitle());
+  QFont headingFont = heading->font();
+  headingFont.setBold(true);
+  headingFont.setPointSizeF(headingFont.pointSizeF() + 2);
+  heading->setFont(headingFont);
+  layout->addWidget(heading);
+  auto* hint = new QLabel(
+      tr("Each selected model receives the same prompt and input images and returns its own result layer."));
+  hint->setWordWrap(true);
+  layout->addWidget(hint);
+  struct Row {
+    int provider;
+    QString model, key;
+    QUrl url;
+    QCheckBox* check;
+    QSpinBox* count;
+    QString setting;
+  };
+  std::vector<Row> rows;
+  const auto settings = app_settings();
+  const int current = provider_combo_->currentIndex();
+  const auto add = [&](int index, const QString& model) {
+    if (model.trimmed().isEmpty()) return;
+    QString key = index == current ? key_edit_->text().trimmed() : service_keys_[index].trimmed();
+    if (key.isEmpty() && index == 0)
+      key = stored_key_.isEmpty() ? openai::environment_api_key() : stored_key_;
+    if (key.isEmpty() && index == 1) key = qEnvironmentVariable("ARK_API_KEY").trimmed();
+    const QUrl url = index == 0 ? (current == 0 ? client_->base_url() : openai_url_)
+                     : index == 1
+                         ? QUrl(openai::kArkBaseUrl)
+                         : QUrl(index == current ? endpoint_edit_->text().trimmed()
+                                                 : settings.value("imageServices/customUrl").toString(),
+                                QUrl::StrictMode);
+    const bool local = url.scheme() == "http" &&
+                       (url.host() == "localhost" || url.host() == "127.0.0.1" || url.host() == "::1");
+    const bool valid = !key.isEmpty() && url.isValid() && !url.host().isEmpty() && url.userInfo().isEmpty() &&
+                       !url.hasQuery() && !url.hasFragment() && (url.scheme() == "https" || local);
+    auto* card = new QFrame(&dialog);
+    card->setObjectName("dealerModel");
+    const auto highlight = [card](bool selected) {
+      const auto& palette = theme();
+      card->setStyleSheet(
+          QStringLiteral("QFrame#dealerModel { border: 1px solid %1; border-radius: 5px; background: %2; }")
+              .arg((selected ? palette.accent_checked_border : palette.field_inset_border).name(),
+                   palette.field_bg.name()));
+    };
+    auto* column = new QVBoxLayout(card);
+    column->setContentsMargins(9, 6, 9, 6);
+    column->setSpacing(2);
+    auto* row = new QHBoxLayout;
+    auto* check = new QCheckBox(model);
+    auto* count = new QSpinBox;
+    auto* detail =
+        new QLabel(provider_combo_->itemText(index) + " · " +
+                   url.toDisplayString(QUrl::RemoveUserInfo | QUrl::RemoveQuery | QUrl::RemoveFragment));
+    detail->setToolTip(detail->text());
+    detail->setText(provider_combo_->itemText(index));
+    detail->setTextFormat(Qt::PlainText);
+    detail->setContentsMargins(21, 0, 0, 0);
+    count->setPrefix(QStringLiteral("× "));
+    const auto setting = QStringLiteral("imageServices/dispatchCounts/%1/%2/%3")
+                             .arg(index)
+                             .arg(mode_tabs_->currentIndex())
+                             .arg(model);
+    count->setRange(1, openai::kMaxImagesPerRequest);
+    count->setValue(mode_tabs_->currentIndex() == RemoveTab ? 1
+                                                            : settings.value(setting, image_count()).toInt());
+    check->setEnabled(valid);
+    check->setChecked(valid && index == current &&
+                      (index != 0 || model == model_combo_->currentData().toString()));
+    count->setEnabled(check->isChecked());
+    highlight(check->isChecked());
+    connect(check, &QCheckBox::toggled, card, highlight);
+    if (!valid) check->setToolTip(tr("Configure the service and API key first."));
+    connect(check, &QCheckBox::toggled, count, &QSpinBox::setEnabled);
+    row->addWidget(check, 1);
+    row->addWidget(count);
+    column->addLayout(row);
+    column->addWidget(detail);
+    layout->addWidget(card);
+    rows.push_back({index, model, key, url, check, count, setting});
+  };
+  for (const auto* model : kModelIds) add(0, QString::fromLatin1(model));
+  add(1, current == 1 ? service_model_->text()
+                      : settings.value("imageServices/arkModel", openai::kSeedreamModel).toString());
+  add(2, current == 2 ? service_model_->text() : settings.value("imageServices/customModel").toString());
+  auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+  layout->addWidget(buttons);
+  auto* credit = new QLabel(tr("Inspired by Smartisan TNT"), &dialog);
+  credit->setObjectName("dealerCredit");
+  QFont small = credit->font();
+  small.setPointSizeF(std::max(8., small.pointSizeF() - 2));
+  credit->setFont(small);
+  layout->insertWidget(layout->count() - 1, credit);
+  const auto ready = [&] {
+    buttons->button(QDialogButtonBox::Ok)->setEnabled(std::ranges::any_of(rows, [](const auto& r) {
+      return r.check->isChecked();
+    }));
+  };
+  for (const auto& r : rows) connect(r.check, &QCheckBox::toggled, &dialog, ready);
+  ready();
+  connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+  connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+  dialog.adjustSize();
+  const auto anchor = dispatch_button_->mapToGlobal(QPoint(0, dispatch_button_->height()));
+  if (auto* screen = dispatch_button_->screen()) {
+    const auto room = screen->availableGeometry();
+    const auto place = [&, anchor, room] {
+      const auto size = dialog.frameGeometry().size();
+      dialog.move(
+          std::clamp(anchor.x() + dispatch_button_->width() - size.width(), room.left(),
+                     std::max(room.left(), room.right() - size.width() + 1)),
+          std::clamp(anchor.y() + 4, room.top(), std::max(room.top(), room.bottom() - size.height() + 1)));
+    };
+    place();
+    QTimer::singleShot(0, &dialog, place);
+  }
+  if (dialog.exec() != QDialog::Accepted) return;
+  lanes_.clear();
+  for (const auto& r : rows)
+    if (r.check->isChecked()) {
+      auto lane = std::make_unique<DispatchLane>();
+      lane->client.set_provider(static_cast<openai::Provider>(r.provider));
+      lane->client.set_base_url(r.url);
+      lane->client.set_api_key(r.key);
+      lane->model = r.model;
+      lane->count = r.count->value();
+      lane->status = tr("Preparing the request...");
+      app_settings().setValue(r.setting, lane->count);
+      lanes_.push_back(std::move(lane));
+    }
   task_timer_.invalidate(); task_sent_=false;
   set_busy(true,tr("Send to models"));dispatching_=true;
   for(auto& lane:lanes_) {

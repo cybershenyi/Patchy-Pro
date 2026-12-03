@@ -1,3 +1,4 @@
+#include "ui/studio_controls.hpp"
 // MainWindow's preferences and settings implementation, split out of
 // main_window.cpp: the Preferences dialog (show_preferences), the guide
 // dialogs (new guide, guide layout, clear guides), and the settings
@@ -2636,6 +2637,9 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
       set_stored_ui_text_size_percent(selected_ui_text_size);
     }
     if (selected_gui_scale != entry_gui_scale) {
+#ifdef Q_OS_MACOS
+      StudioControls::instance().set_scale(selected_gui_scale);
+#else
       set_stored_gui_scale_percent(selected_gui_scale);
       // One notice when both changed.
       show_information_message(this, tr("Interface Scale"),
@@ -2649,6 +2653,7 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
                                    : tr("Restart Patchy for the new interface scale to take effect."),
 #endif
                                QStringLiteral("preferencesInterfaceScaleMessageBox"));
+#endif
     } else if (ui_text_size_changed) {
       show_information_message(this, tr("Text Size"),
 #ifdef Q_OS_WASM

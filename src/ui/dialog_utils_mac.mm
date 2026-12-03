@@ -1,3 +1,5 @@
+#include "ui/studio_controls.hpp"
+#include "ui/app_settings.hpp"
 // macOS half of keep_dialog_above_parent_window (see dialog_utils.hpp).
 //
 // macOS has no Win32-style "owned window" z-order: a non-modal QDialog is an
@@ -71,24 +73,34 @@
 - (instancetype)initWithFrame:(NSRect)frame {
   self = [super initWithFrame:frame];
   if (self) {
-    auto* settings = [[[NSButton alloc] initWithFrame:NSMakeRect(0, 0, 28, 24)] autorelease];
+    auto* zoom=[[[NSPopUpButton alloc] initWithFrame:NSMakeRect(0,0,75,24) pullsDown:YES] autorelease];
+    [zoom addItemWithTitle:@""]; zoom.identifier=@"patchy.title.zoom";
+    for(int percent : {75,85,100,110,125,135,150,175,200,250,300}) {
+      if(percent<patchy::ui::kMinGuiScalePercent || percent>patchy::ui::kMaxGuiScalePercent) continue;
+      [zoom addItemWithTitle:[NSString stringWithFormat:@"%d%%",percent]];
+      zoom.lastItem.tag=percent;
+    }
+    zoom.target=self; zoom.action=@selector(changeScale:); [self addSubview:zoom];
+    auto* settings = [[[NSButton alloc] initWithFrame:NSMakeRect(77, 0, 34, 24)] autorelease];
     settings.identifier = @"patchy.title.settings";
     settings.bezelStyle = NSBezelStyleRounded;
+    settings.showsBorderOnlyWhileMouseInside=YES;
     settings.imagePosition = NSImageOnly;
     settings.image = [NSImage imageWithSystemSymbolName:@"slider.horizontal.3" accessibilityDescription:nil];
     settings.target = self;
     settings.action = @selector(interfaceSettings:);
     [self addSubview:settings];
-    auto* themeButton = [[[NSButton alloc] initWithFrame:NSMakeRect(30, 0, 28, 24)] autorelease];
+    auto* themeButton = [[[NSButton alloc] initWithFrame:NSMakeRect(114, 0, 34, 24)] autorelease];
     themeButton.identifier = @"patchy.title.theme";
     themeButton.bezelStyle = NSBezelStyleRounded;
+    themeButton.showsBorderOnlyWhileMouseInside=YES;
     themeButton.imagePosition = NSImageOnly;
     themeButton.image = [NSImage imageWithSystemSymbolName:@"circle.lefthalf.filled" accessibilityDescription:nil];
     themeButton.target = self;
     themeButton.action = @selector(toggleTheme:);
     [self addSubview:themeButton];
 
-    auto* locale = [[[PatchyLocaleButton alloc] initWithFrame:NSMakeRect(60, 0, 88, 24)] autorelease];
+    auto* locale = [[[PatchyLocaleButton alloc] initWithFrame:NSMakeRect(151, 0, 88, 24)] autorelease];
     locale.target = locale;
     locale.action = @selector(toggleLocale:);
     locale.bezelStyle = NSBezelStyleRounded;
@@ -99,7 +111,11 @@
 }
 - (void)refresh {
   for (NSButton* button in self.subviews) {
-    if ([button isKindOfClass:[PatchyLocaleButton class]]) {
+    if ([button isKindOfClass:[NSPopUpButton class]]) {
+      NSPopUpButton* zoom=(NSPopUpButton*)button;
+      zoom.itemArray.firstObject.title=[NSString stringWithFormat:@"%d%%",patchy::ui::stored_gui_scale_percent()];
+      [zoom synchronizeTitleAndSelectedItem];
+    } else if ([button isKindOfClass:[PatchyLocaleButton class]]) {
       [(PatchyLocaleButton*)button refreshLanguage];
     } else if ([button.identifier isEqualToString:@"patchy.title.settings"]) {
       button.toolTip = patchy::ui::LocalizationManager::instance().current_language().startsWith("zh")
@@ -113,6 +129,10 @@
       [button setAccessibilityLabel:button.toolTip];
     }
   }
+}
+- (void)changeScale:(NSPopUpButton*)sender {
+  if(sender.selectedTag>0) patchy::ui::StudioControls::instance().set_scale((int)sender.selectedTag);
+  [self refresh];
 }
 - (void)interfaceSettings:(id)sender {
   if (owner) {
@@ -218,6 +238,7 @@ void install_title_language_button(QWidget* owner) {
   public:
     explicit TitleStyle(QWidget* owner) : QObject(owner), owner_(owner) {
       owner->installEventFilter(this);
+      connect(&StudioControls::instance(),&StudioControls::scale_changed,this,[this]{apply();});
       connect(&ThemeManager::instance(), &ThemeManager::color_scheme_changed, this, [this] { apply(); });
     }
     void apply() {
@@ -247,6 +268,7 @@ void install_title_language_button(QWidget* owner) {
         }
         [background setNeedsDisplay:YES];
       }
+      if(qobject_cast<QDialog*>(owner_)) return;
       for (NSTitlebarAccessoryViewController* accessory in window.titlebarAccessoryViewControllers) {
         if ([accessory.view isKindOfClass:[PatchyTitleControls class]]) {
           [(PatchyTitleControls*)accessory.view refresh];
@@ -254,7 +276,7 @@ void install_title_language_button(QWidget* owner) {
         }
       }
       auto* accessory = [[[NSTitlebarAccessoryViewController alloc] init] autorelease];
-      auto* controls = [[[PatchyTitleControls alloc] initWithFrame:NSMakeRect(0, 0, 148, 24)] autorelease];
+      auto* controls = [[[PatchyTitleControls alloc] initWithFrame:NSMakeRect(0, 0, 239, 24)] autorelease];
       controls->owner = owner_;
       accessory.view = controls;
       accessory.layoutAttribute = NSLayoutAttributeRight;
@@ -272,6 +294,8 @@ void install_title_language_button(QWidget* owner) {
   };
   (new TitleStyle(owner))->apply();
 }
+
+void studio_dialog_title(QWidget* dialog) { install_title_language_button(dialog); }
 
 void keep_dialog_above_parent_window(QDialog& dialog) {
   if (!platform_is_cocoa() || dialog.property(kDialogAnchorInstalledProperty).toBool()) {

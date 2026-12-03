@@ -6934,6 +6934,32 @@ void MainWindow::content_aware_fill_selection(bool to_new_layer, BlendMode blend
     show_status_error(tr("Content-Aware fill needs a selection: select the area to fill first"));
     return;
   }
+  const auto& source_doc = std::as_const(document());
+  const auto id = source_doc.active_layer_id();
+  const auto* source_layer = id ? source_doc.find_layer(*id) : nullptr;
+  if (source_layer && (source_layer->kind() != LayerKind::Pixel || layer_is_text(*source_layer) ||
+      layer_is_smart_object(*source_layer) || layer_is_vector_shape(*source_layer) ||
+      layer_is_fill_layer(*source_layer) || layer_is_adjustment(*source_layer))) {
+    const auto session_id = session().session_id;
+    CanvasWidget::RemoveObjectJob job;
+    job.snapshot = qimage_from_document(source_doc,true).convertToFormat(QImage::Format_RGBA8888);
+    job.bounds = canvas_->selected_document_rect().value_or(QRect()).adjusted(-1,-1,1,1).intersected(job.snapshot.rect());
+    if (job.bounds.isEmpty()) return;
+    const auto coverage=canvas_->selection_coverage_buffer(job.bounds);
+    for(int y=0;y<job.bounds.height();++y) {
+      const auto row=coverage.row(y);
+      job.mask.insert(job.mask.end(), row.begin(), row.begin()+job.bounds.width());
+    }
+    job.valid=true;
+    const auto result=edit_fill_sampling(this,job);
+    if (!result || result->filled.isNull() || !has_active_document() || session().session_id!=session_id ||
+        std::as_const(document()).active_layer_id()!=id) return;
+    QImage mask(job.bounds.size(),QImage::Format_Grayscale8);
+    for(int y=0;y<mask.height();++y)
+      std::copy_n(job.mask.data()+y*mask.width(),mask.width(),mask.scanLine(y));
+    add_openai_masked_layers(session_id,{result->filled.copy(job.bounds)},job.bounds,mask,tr("Content-Aware Fill"),0);
+    return;
+  }
   // The canvas precheck reports its own refusal (lock, layer kind, rasterize prompt).
   if (!require_target_layer(tr("Content-Aware Fill")) || !canvas_->can_begin_pixel_edit(true)) {
     return;

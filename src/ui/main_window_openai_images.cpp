@@ -80,11 +80,6 @@ std::pair<PixelBuffer, QPoint> placed_pixels(const QImage& image, QSize canvas, 
 
 constexpr auto kAlternativesFile = "Patchy AI Results.psb";
 
-bool is_bitmap_layer(const Layer* layer) {
-  return layer && layer->kind() == LayerKind::Pixel && !layer_is_text(*layer) && !layer_is_smart_object(*layer) &&
-         !layer_is_vector_shape(*layer) && !layer_is_fill_layer(*layer) && !layer_is_adjustment(*layer);
-}
-
 class ResultsPanel final : public QWidget {
  public:
   explicit ResultsPanel(MainWindow* window) : QWidget(window) {
@@ -278,7 +273,7 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
     const auto& doc = std::as_const(*this).document();
     const auto id = doc.active_layer_id();
     const auto* layer = id ? doc.find_layer(*id) : nullptr;
-    return is_bitmap_layer(layer);
+    return layer != nullptr;
   }, [this] { content_aware_fill_selection(true); });
 }
 
@@ -378,7 +373,7 @@ void MainWindow::install_openai_docks() {
       const auto layer = doc ? doc->active_layer_id() : std::nullopt;
       if (canvas_ && layer && dialog->wants_selection_preview() && canvas_->has_selection() &&
           !canvas_->quick_mask_active() && canvas_->layer_edit_target() == CanvasWidget::LayerEditTarget::Content &&
-          is_bitmap_layer(doc->find_layer(*layer))) {
+          doc->find_layer(*layer) != nullptr) {
         if (canvas_->pointer_gesture_active()) return;
         const auto frame = canvas_->current_composite();
         const auto selection = canvas_->capture_selection_snapshot();
@@ -1098,7 +1093,8 @@ bool MainWindow::openai_set_layer_mask(std::int64_t session_id, LayerId layer_id
 }
 
 bool MainWindow::openai_active_layer_region(QRect region, std::int64_t* session_id, LayerId* layer_id,
-                                            std::uint64_t* revision, QImage* pixels, QString* error) const {
+                                            std::uint64_t* revision, QImage* pixels, QString* error, bool* composite_target) const {
+  if (composite_target) *composite_target = false;
   const auto fail = [error](const QString& message) {
     if (error != nullptr) {
       *error = message;
@@ -1109,13 +1105,18 @@ bool MainWindow::openai_active_layer_region(QRect region, std::int64_t* session_
     return fail(tr("Open a document first."));
   }
   const auto& doc = document();
-  if (doc.color_state().bit_depth != BitDepth::UInt8) {
-    return fail(tr("Writing into the active layer works in 8-bit documents; choose New layer as the target."));
-  }
   const auto active = doc.active_layer_id();
   const auto* layer = active.has_value() ? doc.find_layer(*active) : nullptr;
-  if (!is_bitmap_layer(layer)) {
+  if (layer && (layer->kind() != LayerKind::Pixel || layer_is_text(*layer) || layer_is_smart_object(*layer) ||
+                layer_is_vector_shape(*layer) || layer_is_fill_layer(*layer) || layer_is_adjustment(*layer))) {
+    if (composite_target) *composite_target = true;
     return fail(tr("The active layer is not a pixel layer; choose New layer as the target."));
+  }
+  if (!layer) {
+    return fail(tr("The active layer is not a pixel layer; choose New layer as the target."));
+  }
+  if (doc.color_state().bit_depth != BitDepth::UInt8) {
+    return fail(tr("Writing into the active layer works in 8-bit documents; choose New layer as the target."));
   }
   if (layer_effectively_locks_image_pixels(doc.layers(), layer->id())) {
     return fail(tr("The active layer's pixels are locked; choose New layer as the target."));

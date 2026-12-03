@@ -1,0 +1,124 @@
+#include "ui/studio_controls.hpp"
+#include "ui/app_settings.hpp"
+#include "ui/main_window_shared.hpp"
+#include "ui/dialog_utils.hpp"
+#include <algorithm>
+#include <QCheckBox>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QDir>
+#include <QStandardPaths>
+#include <QSlider>
+#include <QLabel>
+#include <QToolButton>
+#include <QPushButton>
+#include <QVBoxLayout>
+#include <QSignalBlocker>
+#ifdef Q_OS_MACOS
+#include <QGuiApplication>
+#include <QWindow>
+#include <QtGui/private/qhighdpiscaling_p.h>
+#include <qpa/qplatformwindow.h>
+#include <qpa/qwindowsysteminterface.h>
+#endif
+namespace patchy::ui {
+StudioControls& StudioControls::instance() {
+  static StudioControls shared;
+  return shared;
+}
+void StudioControls::set_scale(int percent) {
+  const auto value = std::clamp(percent, kMinGuiScalePercent, kMaxGuiScalePercent);
+  if (value == stored_gui_scale_percent()) return;
+  set_stored_gui_scale_percent(value);
+#ifdef Q_OS_MACOS
+  QHighDpiScaling::setGlobalFactor(value / 100.);
+  // Cocoa only reports scale changes caused by moving between displays. Notify Qt
+  // about this user-selected factor as well, including the new logical window size.
+  for (auto* window : QGuiApplication::allWindows()) {
+    if (!window->handle()) continue;
+    QWindowSystemInterface::handleWindowDevicePixelRatioChanged<QWindowSystemInterface::SynchronousDelivery>(window);
+    QWindowSystemInterface::handleGeometryChange<QWindowSystemInterface::SynchronousDelivery>(
+        window, window->handle()->geometry());
+  }
+#endif
+  emit scale_changed(value);
+}
+static QString desktop() { return QStandardPaths::writableLocation(QStandardPaths::DesktopLocation); }
+QString studio_archive_root() { return app_settings().value("studio/archiveRoot", desktop()).toString(); }
+QString studio_export_folder() {
+  return app_settings().value("studio/imageExportRoot", QDir(desktop()).filePath("PS导出")).toString();
+}
+bool configure_studio_folders(QWidget* parent) {
+  QDialog dlg(parent);
+  dlg.setWindowTitle(QObject::tr("Folders"));
+  studio_dialog_title(&dlg);
+  auto* layout = new QVBoxLayout(&dlg);
+  auto* enabled = new QCheckBox(QObject::tr("Archive PSDs by month and day"));
+  enabled->setChecked(app_settings().value("studio/archiveDaily", true).toBool());
+  layout->addWidget(enabled);
+  QString root = studio_archive_root(), output = studio_export_folder();
+  const auto path_button = [&](QString& path) {
+    auto* button = new QPushButton(QDir::toNativeSeparators(path));
+    layout->addWidget(button);
+    QObject::connect(button, &QPushButton::clicked, &dlg, [&dlg, &path, button] {
+      const auto folder = get_existing_directory(&dlg, dlg.windowTitle(), path);
+      if (!folder.isEmpty()) {
+        path = folder;
+        button->setText(QDir::toNativeSeparators(path));
+      }
+    });
+    return button;
+  };
+  path_button(root);
+  layout->addWidget(new QLabel(QObject::tr("Default export folder")));
+  path_button(output);
+  auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+  layout->addWidget(buttons);
+  QObject::connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+  QObject::connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+  if (dlg.exec() != QDialog::Accepted) return false;
+  auto settings = app_settings();
+  settings.setValue("studio/archiveDaily", enabled->isChecked());
+  settings.setValue("studio/archiveRoot", root);
+  settings.setValue("studio/imageExportRoot", output);
+  return true;
+}
+QWidget* studio_scale_control(QWidget* parent) {
+  auto* box = new QWidget(parent);
+  auto* layout = new QHBoxLayout(box);
+  layout->setContentsMargins(4, 2, 4, 2);
+  auto* title = new QLabel(QObject::tr("Interface Scale"));
+  bind_translated_text(title, "Interface Scale", "QObject");
+  layout->addWidget(title);
+  auto* minus = new QToolButton;
+  minus->setText("−");
+  layout->addWidget(minus);
+  auto* slider = new QSlider(Qt::Horizontal);
+  slider->setRange(kMinGuiScalePercent, kMaxGuiScalePercent);
+  slider->setValue(stored_gui_scale_percent());
+  slider->setFixedWidth(80);
+  slider->setTracking(false);
+  slider->setAccessibleName(title->text());
+  layout->addWidget(slider);
+  auto* plus = new QToolButton;
+  plus->setText("+");
+  layout->addWidget(plus);
+  auto* value = new QLabel(QString::number(slider->value()) + "%");
+  layout->addWidget(value);
+  auto& controls = StudioControls::instance();
+  QObject::connect(slider, &QSlider::valueChanged, &controls, &StudioControls::set_scale);
+  QObject::connect(minus, &QToolButton::clicked, box,
+                   [&controls] { controls.set_scale(stored_gui_scale_percent() - kGuiScaleStepPercent); });
+  QObject::connect(plus, &QToolButton::clicked, box,
+                   [&controls] { controls.set_scale(stored_gui_scale_percent() + kGuiScaleStepPercent); });
+  QObject::connect(&controls, &StudioControls::scale_changed, box, [slider, value](int percent) {
+    QSignalBlocker block(slider);
+    slider->setValue(percent);
+    value->setText(QString::number(percent) + "%");
+  });
+  return box;
+}
+#ifndef Q_OS_MACOS
+void studio_dialog_title(QWidget*) {}
+#endif
+}  // namespace patchy::ui

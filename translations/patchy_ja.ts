@@ -16706,14 +16706,6 @@ Do you want to replace it?</source>
         <translation>文字が見つかりません。</translation>
     </message>
     <message>
-        <source>Click a line to copy it. Right-click to select words.</source>
-        <translation>クリックで行をコピー、右クリックで単語を選択します。</translation>
-    </message>
-    <message>
-        <source>Copied</source>
-        <translation>コピーしました</translation>
-    </message>
-    <message>
         <source>Original proof strip</source>
         <translation>校正用ストリップ</translation>
     </message>
@@ -16828,6 +16820,58 @@ Disk space available: %5</source>
     <message>
         <source>Set print resolution to 300 pixels/inch and keep the original pixel dimensions.</source>
         <translation>ピクセル寸法を維持して印刷解像度を 300 PPI にします。</translation>
+    </message>
+    <message>
+        <source>Copied to clipboard</source>
+        <translation>クリップボードにコピーしました</translation>
+    </message>
+    <message>
+        <source>Inspired by Smartisan BigBang</source>
+        <translation>Smartisan BigBang に着想を得ました</translation>
+    </message>
+    <message>
+        <source>Click to copy. Drag across words to copy them together.</source>
+        <translation>クリックでコピー。複数の単語をドラッグするとまとめてコピーできます。</translation>
+    </message>
+    <message>
+        <source>Teaching sample</source>
+        <translation>教材見本</translation>
+    </message>
+    <message>
+        <source>Top left</source>
+        <translation>左上</translation>
+    </message>
+    <message>
+        <source>Top right</source>
+        <translation>右上</translation>
+    </message>
+    <message>
+        <source>Bottom left</source>
+        <translation>左下</translation>
+    </message>
+    <message>
+        <source>Bottom right</source>
+        <translation>右下</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>位置</translation>
+    </message>
+    <message>
+        <source>Folders</source>
+        <translation>フォルダー</translation>
+    </message>
+    <message>
+        <source>Archive PSDs by month and day</source>
+        <translation>月別・日別に PSD を保存</translation>
+    </message>
+    <message>
+        <source>Skip</source>
+        <translation>スキップ</translation>
+    </message>
+    <message>
+        <source>Interface Scale</source>
+        <translation>UI の拡大率</translation>
     </message>
 </context>
 <context>
@@ -37892,6 +37936,14 @@ Locked: %1</source>
         <source>Cannot write to this folder.</source>
         <translation>このフォルダーには書き込めません。</translation>
     </message>
+    <message>
+        <source>Increase interface scale</source>
+        <translation>UI を拡大</translation>
+    </message>
+    <message>
+        <source>Decrease interface scale</source>
+        <translation>UI を縮小</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -38924,6 +38976,10 @@ Locked: %1</source>
     <message>
         <source>Configure the service and API key first.</source>
         <translation>先にサービスと API キーを設定してください。</translation>
+    </message>
+    <message>
+        <source>Inspired by Smartisan TNT</source>
+        <translation>Smartisan TNT に着想を得ました</translation>
     </message>
 </context>
 <context>

@@ -598,7 +598,7 @@ public:
   // the write of a composed region back into it, growing a layer with transparency to cover the
   // region (an opaque layer stays opaque), with an undo step when `push_undo`.
   bool openai_active_layer_region(QRect region, std::int64_t* session_id, LayerId* layer_id, std::uint64_t* revision,
-                                  QImage* pixels, QString* error) const;
+                                  QImage* pixels, QString* error, bool* composite_target = nullptr) const;
   bool openai_write_into_layer(std::int64_t session_id, LayerId layer_id, std::uint64_t expected_revision, QRect region,
                                const QImage& composed, bool push_undo, std::uint64_t* revision,
                                QImage* layer_image = nullptr, QPoint* patch_offset = nullptr);

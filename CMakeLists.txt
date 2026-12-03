@@ -1505,6 +1505,7 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       src/ui/image_save_options_dialog.cpp
       src/ui/web_export.hpp
       src/ui/ocr_clipboard.cpp
+      src/ui/studio_controls.cpp
       src/ui/proof_watermark.cpp
       src/ui/proof_watermark.hpp
       src/ui/web_export.cpp
@@ -1929,6 +1930,11 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       src/ui/gmic_parameter_panel.cpp
       src/ui/main_window_gmic.cpp
     )
+    if(APPLE AND NOT IOS)
+      set_property(SOURCE src/ui/studio_controls.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
+        "$<TARGET_PROPERTY:Qt6::GuiPrivate,INTERFACE_INCLUDE_DIRECTORIES>;$<TARGET_PROPERTY:Qt6::CorePrivate,INTERFACE_INCLUDE_DIRECTORIES>")
+    endif()
+
     target_link_libraries(patchy_ui PUBLIC patchy_gmic)
     if(PATCHY_ENABLE_GMIC)
       target_sources(patchy_ui PRIVATE src/ui/gmic.qrc)

@@ -322,3 +322,5 @@ dialog sweep, `ui_file_export_menu_actions_registered` and `ui_photoshop_shortcu
 ## Proof watermarks and single-image preview
 
 The Studio toolbar eye toggles a non-destructive preview shared with quick image export and the image written by Save PSD, export and close. The archived PSD keeps the editable original. The adjacent settings button chooses a proof pattern, imports an image into the application's local library, or saves a named template. The export dialog also offers the watermark checkbox and settings. Each launch starts with the overlay off and remembers the last applied design and parameters. Initial scale is 100%, rotation is 45 degrees counterclockwise and opacity is 30%. A PNG tile preserves its transparency. The result pane and exported image use the same tiled renderer. Single image shows the original at first, then switches between original and result on repeated clicks.
+
+The watermark gallery previews templates over a sample photo. Set a corner for the two-line teaching stamp, choose inks, or restore the template defaults. Accepted settings persist.

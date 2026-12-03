@@ -16820,14 +16820,6 @@ Do you want to replace it?</source>
         <translation>Текст не найден.</translation>
     </message>
     <message>
-        <source>Click a line to copy it. Right-click to select words.</source>
-        <translation>Щелчок копирует строку. Правая кнопка позволяет выбрать слова.</translation>
-    </message>
-    <message>
-        <source>Copied</source>
-        <translation>Скопировано</translation>
-    </message>
-    <message>
         <source>Original proof strip</source>
         <translation>Пробная полоса</translation>
     </message>
@@ -16942,6 +16934,58 @@ Disk space available: %5</source>
     <message>
         <source>Set print resolution to 300 pixels/inch and keep the original pixel dimensions.</source>
         <translation>Установить разрешение печати 300 пикселей на дюйм с сохранением размеров в пикселях.</translation>
+    </message>
+    <message>
+        <source>Copied to clipboard</source>
+        <translation>Скопировано в буфер обмена</translation>
+    </message>
+    <message>
+        <source>Inspired by Smartisan BigBang</source>
+        <translation>По мотивам Smartisan BigBang</translation>
+    </message>
+    <message>
+        <source>Click to copy. Drag across words to copy them together.</source>
+        <translation>Щёлкните для копирования. Проведите по нескольким словам, чтобы скопировать их вместе.</translation>
+    </message>
+    <message>
+        <source>Teaching sample</source>
+        <translation>Учебный образец</translation>
+    </message>
+    <message>
+        <source>Top left</source>
+        <translation>Слева вверху</translation>
+    </message>
+    <message>
+        <source>Top right</source>
+        <translation>Справа вверху</translation>
+    </message>
+    <message>
+        <source>Bottom left</source>
+        <translation>Слева внизу</translation>
+    </message>
+    <message>
+        <source>Bottom right</source>
+        <translation>Справа внизу</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>Положение</translation>
+    </message>
+    <message>
+        <source>Folders</source>
+        <translation>Папки</translation>
+    </message>
+    <message>
+        <source>Archive PSDs by month and day</source>
+        <translation>Сохранять PSD по месяцам и дням</translation>
+    </message>
+    <message>
+        <source>Skip</source>
+        <translation>Пропустить</translation>
+    </message>
+    <message>
+        <source>Interface Scale</source>
+        <translation>Масштаб интерфейса</translation>
     </message>
 </context>
 <context>
@@ -38136,6 +38180,14 @@ Locked: %1</source>
         <source>Cannot write to this folder.</source>
         <translation>Запись в эту папку невозможна.</translation>
     </message>
+    <message>
+        <source>Increase interface scale</source>
+        <translation>Увеличить интерфейс</translation>
+    </message>
+    <message>
+        <source>Decrease interface scale</source>
+        <translation>Уменьшить интерфейс</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39174,6 +39226,10 @@ Locked: %1</source>
     <message>
         <source>Configure the service and API key first.</source>
         <translation>Сначала настройте службу и ключ API.</translation>
+    </message>
+    <message>
+        <source>Inspired by Smartisan TNT</source>
+        <translation>По мотивам Smartisan TNT</translation>
     </message>
 </context>
 <context>

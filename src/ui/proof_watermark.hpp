@@ -15,8 +15,10 @@ struct ProofWatermark {
   QString design{"review"};
   QString text;
   int scale{100};
-  int angle{-45};
+  int angle{-30};
   int opacity{30};
+  int inks{1}; // Black, green, blue, red, white.
+  int corner{3};
   friend bool operator==(const ProofWatermark &,
                          const ProofWatermark &) = default;
   QJsonObject json() const;

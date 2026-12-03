@@ -81,3 +81,5 @@ A `patchy.*` scripting call and a Linux keyring (Secret Service) store in place 
 ## Studio multi-model dispatch
 
 For Create, Edit and Remove, Send to models chooses configured providers and an output count per model. The dialog shows the destination and uses the corresponding provider key. Confirming sends parallel requests and shows each model's status and results independently. Results are written on separate model-named layers. Remove starts at one variation, and Edit remembers its last count. Stop cancels the outstanding requests.
+
+The model picker opens next to the dispatch button. The selection toolbar also accepts text, shape, group and adjustment layers by sampling the visible composite.

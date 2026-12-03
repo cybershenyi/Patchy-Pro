@@ -1,3 +1,5 @@
+#include "ui/studio_controls.hpp"
+#include "ui/theme_manager.hpp"
 #include <QGroupBox>
 #include <QSlider>
 #include <QMouseEvent>
@@ -348,6 +350,9 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   center_row->addStretch(1);
   center_row->addWidget(column);
   center_row->addStretch(1);
+#ifndef Q_OS_WASM
+  center_row->addWidget(studio_scale_control(this),0,Qt::AlignTop|Qt::AlignRight);
+#endif
   content_layout->addLayout(center_row);
 #ifndef Q_OS_WASM
   content_layout->addSpacing(std::max(row_gap, 0));
@@ -482,7 +487,16 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   bind_translated_tooltip(return_button_, QT_TR_NOOP("Return to editor"), "patchy::ui::StartPanel");
   return_button_->setObjectName(QStringLiteral("startPanelReturnButton"));
   return_button_->setCursor(Qt::PointingHandCursor);
-  return_button_->setIcon(style()->standardIcon(QStyle::SP_ArrowBack));
+  return_button_->setStyleSheet("QPushButton { border: 0; background: transparent; } QPushButton:hover { background: palette(midlight); border-radius: 4px; }");
+  auto refresh_arrow=[this] {
+    QPixmap pix(48,48);pix.fill(Qt::transparent);QPainter p(&pix);p.setRenderHint(QPainter::Antialiasing);
+    p.setPen(QPen(palette().color(QPalette::WindowText),3.5,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
+    p.drawPolyline(QPolygonF({QPointF(26,11),QPointF(13,24),QPointF(26,37)}));
+    p.drawLine(QPointF(14,24),QPointF(37,24));p.end();pix.setDevicePixelRatio(2);
+    return_button_->setIcon(QIcon(pix));
+  };
+  refresh_arrow();
+  connect(&ThemeManager::instance(),&ThemeManager::color_scheme_changed,this,refresh_arrow);
   return_button_->setAccessibleName(return_button_->toolTip());
   return_button_->setFocusPolicy(Qt::StrongFocus);
   return_button_->hide();
@@ -692,11 +706,11 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
     const auto paths = app_settings().value("studio/pinnedFolders").toStringList();
     folder_card_date_ = QDate::currentDate().toString("yyyy-MM/yyyy.MM.dd");
     const auto today =
-        QDir(QStandardPaths::writableLocation(QStandardPaths::DesktopLocation)).filePath(folder_card_date_);
+        QDir(studio_archive_root()).filePath(folder_card_date_);
     for (int i = 0; i < std::max(4, static_cast<int>(paths.size()) + 1); ++i) {
       const bool daily = i == 0;
       const auto path = daily ? today : paths.value(i - 1);
-      auto* card = new QGroupBox(library);
+      auto* card = new QWidget(library);
       card->setMinimumWidth(0);
       const QString title = path.isEmpty() ? QCoreApplication::translate("PatchyStudio", "Pinned folder")
                                            : QFileInfo(path).fileName();
@@ -704,10 +718,11 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
       cards->addWidget(card, i / columns, i % columns, Qt::AlignTop);
       auto* column = new QVBoxLayout(card);
       column->setSpacing(5);
+      column->setContentsMargins(0,2,0,0);
       auto* titleRow = new QHBoxLayout;
       auto* name = new QLabel(title, card);
       name->setTextFormat(Qt::PlainText);
-      name->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+      name->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
       name->setObjectName("homeFolderName");
       titleRow->addWidget(name, 1);
       if (daily) {
@@ -718,6 +733,22 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
         titleRow->addStretch();
       }
       column->addLayout(titleRow);
+      if(daily) {
+        auto* config = new QToolButton;
+        config->setText(QStringLiteral("⚙")); config->setToolTip(QObject::tr("Folders")); bind_translated_tooltip(config,"Folders","QObject");
+        titleRow->addWidget(config);
+        const auto configure=[this]{if(configure_studio_folders(this)) rebuild_folder_cards_();};
+        connect(config,&QToolButton::clicked,card,configure);
+        if(!app_settings().contains("studio/archiveDaily") || !app_settings().value("studio/archiveDaily").toBool()) {
+          auto* setup=new QPushButton(QObject::tr("Archive PSDs by month and day"));bind_translated_text(setup,"Archive PSDs by month and day","QObject");column->addWidget(setup);
+          connect(setup,&QPushButton::clicked,card,configure);
+          if(!app_settings().contains("studio/archiveDaily")) {
+            auto* skip=new QPushButton(QObject::tr("Skip"));bind_translated_text(skip,"Skip","QObject");column->addWidget(skip,0,Qt::AlignLeft);
+            connect(skip,&QPushButton::clicked,card,[this] {app_settings().setValue("studio/archiveDaily",false);rebuild_folder_cards_();});
+          }
+          if(!QDir(today).exists() || !app_settings().value("studio/archiveDaily",true).toBool()) continue;
+        }
+      }
       if (path.isEmpty()) {
         auto* add = new QPushButton(QCoreApplication::translate("PatchyStudio", "＋ Add folder"));
         card->setMinimumHeight(ui_text_length(170));
@@ -729,8 +760,7 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
         });
         continue;
       }
-      auto* bar = new QHBoxLayout;
-      column->addLayout(bar);
+      auto* bar = titleRow;
       auto* search = new QLineEdit;
       search->setMinimumWidth(0);
       search->setPlaceholderText(QCoreApplication::translate("PatchyStudio", "Filter files…"));
@@ -740,7 +770,7 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
                           (daily ? QStringLiteral("today") : QString::fromLatin1(path.toUtf8().toHex()));
       auto* list = new RecentFileList(card, 5);
       auto* zoom = thumbnail_slider(list, key + "/zoom");
-      bar->insertWidget(0, zoom);
+      bar->insertWidget(bar->indexOf(search), zoom);
       auto* pair = new QButtonGroup(card);
       const auto viewButton = [&](const QString& label, int id) {
         auto* button = new QToolButton(card);
@@ -952,7 +982,7 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
       color: @start_panel_status_text;
       font-size: 11px;
     }
-    QLabel#startPanelRecentLabel {
+    QLabel#homeFolderName, QLabel#startPanelRecentLabel {
       background: transparent;
       color: @start_panel_section_text;
       font-size: 11px;

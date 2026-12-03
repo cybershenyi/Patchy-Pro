@@ -16706,14 +16706,6 @@ Do you want to replace it?</source>
         <translation>텍스트를 찾지 못했습니다.</translation>
     </message>
     <message>
-        <source>Click a line to copy it. Right-click to select words.</source>
-        <translation>줄을 클릭하면 복사합니다. 오른쪽 클릭으로 단어를 선택하세요.</translation>
-    </message>
-    <message>
-        <source>Copied</source>
-        <translation>복사됨</translation>
-    </message>
-    <message>
         <source>Original proof strip</source>
         <translation>교정용 띠</translation>
     </message>
@@ -16828,6 +16820,58 @@ Disk space available: %5</source>
     <message>
         <source>Set print resolution to 300 pixels/inch and keep the original pixel dimensions.</source>
         <translation>원래 픽셀 크기를 유지하고 인쇄 해상도를 300 PPI로 설정합니다.</translation>
+    </message>
+    <message>
+        <source>Copied to clipboard</source>
+        <translation>클립보드에 복사됨</translation>
+    </message>
+    <message>
+        <source>Inspired by Smartisan BigBang</source>
+        <translation>Smartisan BigBang에서 영감을 받음</translation>
+    </message>
+    <message>
+        <source>Click to copy. Drag across words to copy them together.</source>
+        <translation>클릭하여 복사하세요. 여러 단어 위로 드래그하면 함께 복사합니다.</translation>
+    </message>
+    <message>
+        <source>Teaching sample</source>
+        <translation>교육용 견본</translation>
+    </message>
+    <message>
+        <source>Top left</source>
+        <translation>왼쪽 위</translation>
+    </message>
+    <message>
+        <source>Top right</source>
+        <translation>오른쪽 위</translation>
+    </message>
+    <message>
+        <source>Bottom left</source>
+        <translation>왼쪽 아래</translation>
+    </message>
+    <message>
+        <source>Bottom right</source>
+        <translation>오른쪽 아래</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>위치</translation>
+    </message>
+    <message>
+        <source>Folders</source>
+        <translation>폴더</translation>
+    </message>
+    <message>
+        <source>Archive PSDs by month and day</source>
+        <translation>월별 및 일별 PSD 보관</translation>
+    </message>
+    <message>
+        <source>Skip</source>
+        <translation>건너뛰기</translation>
+    </message>
+    <message>
+        <source>Interface Scale</source>
+        <translation>화면 배율</translation>
     </message>
 </context>
 <context>
@@ -37892,6 +37936,14 @@ Locked: %1</source>
         <source>Cannot write to this folder.</source>
         <translation>이 폴더에 쓸 수 없습니다.</translation>
     </message>
+    <message>
+        <source>Increase interface scale</source>
+        <translation>인터페이스 확대</translation>
+    </message>
+    <message>
+        <source>Decrease interface scale</source>
+        <translation>인터페이스 축소</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -38924,6 +38976,10 @@ Locked: %1</source>
     <message>
         <source>Configure the service and API key first.</source>
         <translation>먼저 서비스와 API 키를 설정하세요.</translation>
+    </message>
+    <message>
+        <source>Inspired by Smartisan TNT</source>
+        <translation>Smartisan TNT에서 영감을 받음</translation>
     </message>
 </context>
 <context>

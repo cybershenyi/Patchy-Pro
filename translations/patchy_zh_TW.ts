@@ -16706,14 +16706,6 @@ Do you want to replace it?</source>
         <translation>未辨識出文字。</translation>
     </message>
     <message>
-        <source>Click a line to copy it. Right-click to select words.</source>
-        <translation>按一下複製整行，按右鍵可拆詞選取。</translation>
-    </message>
-    <message>
-        <source>Copied</source>
-        <translation>已複製</translation>
-    </message>
-    <message>
         <source>Original proof strip</source>
         <translation>定稿紅線</translation>
     </message>
@@ -16828,6 +16820,58 @@ Patchy 暫存與復原檔案 %4
     <message>
         <source>Set print resolution to 300 pixels/inch and keep the original pixel dimensions.</source>
         <translation>將解析度設為每英吋 300 像素，保留原始像素尺寸。</translation>
+    </message>
+    <message>
+        <source>Copied to clipboard</source>
+        <translation>已複製到剪貼簿</translation>
+    </message>
+    <message>
+        <source>Inspired by Smartisan BigBang</source>
+        <translation>靈感來自錘子 BigBang</translation>
+    </message>
+    <message>
+        <source>Click to copy. Drag across words to copy them together.</source>
+        <translation>點一下詞塊即可複製，按住並滑過多個詞塊可一起複製。</translation>
+    </message>
+    <message>
+        <source>Teaching sample</source>
+        <translation>教學模擬角標</translation>
+    </message>
+    <message>
+        <source>Top left</source>
+        <translation>左上</translation>
+    </message>
+    <message>
+        <source>Top right</source>
+        <translation>右上</translation>
+    </message>
+    <message>
+        <source>Bottom left</source>
+        <translation>左下</translation>
+    </message>
+    <message>
+        <source>Bottom right</source>
+        <translation>右下</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>位置</translation>
+    </message>
+    <message>
+        <source>Folders</source>
+        <translation>資料夾設定</translation>
+    </message>
+    <message>
+        <source>Archive PSDs by month and day</source>
+        <translation>按月、日封存 PSD</translation>
+    </message>
+    <message>
+        <source>Skip</source>
+        <translation>略過</translation>
+    </message>
+    <message>
+        <source>Interface Scale</source>
+        <translation>介面縮放</translation>
     </message>
 </context>
 <context>
@@ -37892,6 +37936,14 @@ Locked: %1</source>
         <source>Cannot write to this folder.</source>
         <translation>無法寫入此資料夾。</translation>
     </message>
+    <message>
+        <source>Increase interface scale</source>
+        <translation>放大介面</translation>
+    </message>
+    <message>
+        <source>Decrease interface scale</source>
+        <translation>縮小介面</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -38915,7 +38967,7 @@ Locked: %1</source>
     </message>
     <message>
         <source>Send to models</source>
-        <translation>同時分發</translation>
+        <translation>發牌手</translation>
     </message>
     <message>
         <source>Each selected model receives the same prompt and input images and returns its own result layer.</source>
@@ -38924,6 +38976,10 @@ Locked: %1</source>
     <message>
         <source>Configure the service and API key first.</source>
         <translation>請先設定服務與 API 金鑰。</translation>
+    </message>
+    <message>
+        <source>Inspired by Smartisan TNT</source>
+        <translation>靈感來自錘子 TNT</translation>
     </message>
 </context>
 <context>

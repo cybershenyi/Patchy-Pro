@@ -1,3 +1,4 @@
+#include "ui/studio_controls.hpp"
 // MainWindow::build_menu_bar_actions(): the menu-bar phase of create_actions()
 // (File/Edit/Image/Layer/Type/Select/Filter/Plugins/View/Window/Help menus,
 // their hotkeys and connections), split out of main_window_actions.cpp along
@@ -608,6 +609,16 @@ void MainWindow::build_menu_bar_actions(ActionBuildContext& ctx) {
   close_all_action->setObjectName(QStringLiteral("fileCloseAllAction"));
   preferences_action->setObjectName(QStringLiteral("filePreferencesAction"));
 #ifdef Q_OS_MACOS
+  for (bool increase : {true,false}) {
+    auto* action=new QAction(increase ? tr("Increase interface scale") : tr("Decrease interface scale"),this);
+    bind_translated_text(action,increase?"Increase interface scale":"Decrease interface scale");
+    addAction(action);
+    const QList<QKeySequence> keys{QKeySequence(Qt::CTRL | Qt::SHIFT | (increase?Qt::Key_Plus:Qt::Key_Minus)),
+                                    QKeySequence(Qt::CTRL | Qt::SHIFT | (increase?Qt::Key_Equal:Qt::Key_Underscore))};
+    register_hotkey(action,increase?"studio.ui_scale_up":"studio.ui_scale_down",keys);
+    connect(action,&QAction::triggered,this,[increase]{ StudioControls::instance().set_scale(
+      stored_gui_scale_percent()+(increase?1:-1)*kGuiScaleStepPercent); });
+  }
   auto* interface_settings = new QAction(this);
   interface_settings->setObjectName(QStringLiteral("studioInterfaceSettings"));
   connect(interface_settings, &QAction::triggered, this, [this] { show_preferences(PreferencesPage::Application); });

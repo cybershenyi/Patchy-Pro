@@ -1,14 +1,18 @@
+#include "ui/studio_controls.hpp"
+#include "ui/app_settings.hpp"
 // Run against WindowServer: QWidget::grab() does not include AppKit views above Qt.
 #import <AppKit/AppKit.h>
 
 #include "ui/main_window.hpp"
 #include "ui/theme_manager.hpp"
 #include <QAction>
+#include <QApplication>
 #include <QEventLoop>
 #include <QDockWidget>
 #include <QImage>
 #include <QProcess>
 #include <QTimer>
+#include <QWindow>
 #include <QAbstractButton>
 #include <cstdio>
 #include <stdexcept>
@@ -96,6 +100,20 @@ void verify_native_studio_window(const QString& temp) {
   }
   if (!theme || !theme.image || !locale || NSMaxX(theme.frame) > NSMinX(locale.frame))
     throw std::runtime_error("Theme button missing or not to the left of language");
+  const auto oldScale=stored_gui_scale_percent();
+  const auto targetScale=oldScale==150?125:150;
+  auto* scaleButton=(NSPopUpButton*)nil;
+  for(NSTitlebarAccessoryViewController* accessory in native.titlebarAccessoryViewControllers)
+    for(NSView* view in accessory.view.subviews)
+      if([view isKindOfClass:[NSPopUpButton class]]) scaleButton=(NSPopUpButton*)view;
+  if(!scaleButton)throw std::runtime_error("Missing title bar scale control");
+  StudioControls::instance().set_scale(targetScale);QApplication::processEvents();
+  const auto expectedRatio = native.backingScaleFactor * targetScale / 100.;
+  if (std::abs(window.windowHandle()->devicePixelRatio() - expectedRatio) > .02)
+    throw std::runtime_error("Open window did not adopt the new UI pixel scale");
+  if(![scaleButton.itemArray.firstObject.title isEqualToString:[NSString stringWithFormat:@"%d%%",targetScale]])
+    throw std::runtime_error("Native scale percentage did not update");
+  StudioControls::instance().set_scale(oldScale);QApplication::processEvents();
   [theme performClick:nil];
   if (ThemeManager::instance().preference() != ColorSchemePreference::Light)
     throw std::runtime_error("Title button did not select light theme");

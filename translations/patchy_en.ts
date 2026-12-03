@@ -16745,14 +16745,6 @@ Do you want to replace it?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Click a line to copy it. Right-click to select words.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Copied</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Original proof strip</source>
         <translation type="unfinished"></translation>
     </message>
@@ -16862,6 +16854,58 @@ Disk space available: %5</source>
     </message>
     <message>
         <source>Set print resolution to 300 pixels/inch and keep the original pixel dimensions.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copied to clipboard</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Inspired by Smartisan BigBang</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Click to copy. Drag across words to copy them together.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Teaching sample</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Top left</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Top right</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bottom left</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bottom right</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Folders</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Archive PSDs by month and day</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Interface Scale</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -37926,6 +37970,14 @@ Locked: %1</source>
         <source>Cannot write to this folder.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Increase interface scale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Decrease interface scale</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -38960,6 +39012,10 @@ Locked: %1</source>
     </message>
     <message>
         <source>Configure the service and API key first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Inspired by Smartisan TNT</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

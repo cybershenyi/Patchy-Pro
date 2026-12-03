@@ -116,3 +116,5 @@ Lines come back in the original image's pixels, in band order then engine order.
 ## Studio clipboard window
 
 The toolbar OCR button reads the full visible composite once on demand. On macOS it uses local Vision recognition for Chinese and English. Other desktop builds use the configured OCR engine. The movable result window offers one button per recognized line and Copy all. A line's context menu opens word selection with a character-level toggle. Copying selected tokens follows source order and retains intervening whitespace between adjacent selected words. This workflow creates no layers.
+
+Recognized words appear as wrapping tiles. Click a tile to copy it or drag across several tiles and release to copy in reading order.

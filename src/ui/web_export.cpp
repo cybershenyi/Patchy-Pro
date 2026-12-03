@@ -1,3 +1,4 @@
+#include "ui/studio_controls.hpp"
 #include <QDir>
 #include <QDesktopServices>
 #include <QStandardPaths>
@@ -2460,8 +2461,8 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
   auto* reveal_check = new QCheckBox(export_reveal_check_label(), &dialog);
   reveal_check->setObjectName(QStringLiteral("webExportRevealCheck"));
   footer->addWidget(reveal_check);
-  const QString sharedFolder = QDir(QStandardPaths::writableLocation(QStandardPaths::DesktopLocation)).filePath(QStringLiteral("PS导出"));
-  auto* folder = new QPushButton(QStringLiteral("PS导出 ↗"), &dialog);
+  const QString sharedFolder = studio_export_folder();
+  auto* folder = new QPushButton(QFileInfo(sharedFolder).fileName()+QStringLiteral(" ↗"), &dialog);
   folder->setToolTip(QObject::tr("Default export folder") + QStringLiteral(" · ") + sharedFolder);
   folder->setAutoDefault(false);
   footer->addWidget(folder);

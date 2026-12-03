@@ -25,6 +25,8 @@
 #include "test_harness.hpp"
 #include "core/pixel_depth.hpp"
 #include "ui/app_settings.hpp"
+#include "ui/openai_images.hpp"
+#include <QTemporaryDir>
 #include "ui/app_style.hpp"
 #include "ui/spin_box_edit_field_fix.hpp"
 #include "ui/background_workers.hpp"
@@ -283,6 +285,9 @@ int main(int argc, char* argv[]) {
   const auto test_settings_path = QDir::current().filePath(QStringLiteral("test-artifacts/settings"));
   CHECK(QDir().mkpath(test_settings_path));
   patchy::ui::set_app_settings_root(test_settings_path);
+  QTemporaryDir credential_fixture;
+  if (!credential_fixture.isValid()) return 1;
+  patchy::ui::openai::isolate_key_stores_for_testing(credential_fixture.path());
   // The Linux suite runs inside the Flatpak SDK sandbox (docs/linux-testing.md), which
   // sets FLATPAK_ID to the SDK's id. This binary is not a Flatpak app: without this the
   // app code takes its "I am the installed Flatpak" paths (connector command line, MCP

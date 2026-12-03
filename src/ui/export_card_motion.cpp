@@ -1,5 +1,6 @@
 #include "ui/export_card_motion.hpp"
 #include <QPainter>
+#include <QTimer>
 #include <algorithm>
 #include <cmath>
 
@@ -37,6 +38,13 @@ ExportCardMotion::ExportCardMotion(QWidget* window, QPixmap picture, QRectF from
   auto finish=[this,done=std::move(done)]{
     hide(); deleteLater(); if(done) done();
   };
+#ifdef Q_OS_MACOS
+  if (!dust && animate_export_photo(this, picture_, from_, to_, source_, clock_.duration())) {
+    setProperty("nativeExportLift",true);
+    QTimer::singleShot(clock_.duration(), this, finish);
+    return;
+  }
+#endif
   show(); raise();
 #ifdef Q_OS_MACOS
   if (follow_export_display(this,[this,finish,start=-1.](double now) mutable {

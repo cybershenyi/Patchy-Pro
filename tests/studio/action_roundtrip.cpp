@@ -77,6 +77,8 @@
 #include <iostream>
 
 namespace patchy::ui {
+double export_lift_position(QWidget* window);
+void check_native_dealer(const QString& temp);
 void verify_native_studio_window(const QString& temp);
 static void require(bool ok, const char *why) {
   if (!ok)
@@ -103,19 +105,21 @@ public:
       QTimer::singleShot(600,&settle,&QEventLoop::quit);
       settle.exec();
     }
-    class FrameTimes final : public QObject {
-     public:
-      QElapsedTimer clock;
-      std::vector<double> samples;
-      bool eventFilter(QObject* watched,QEvent* event) override {
-        if (event->type()==QEvent::Paint && watched->objectName()=="quickExportLift") {
-          if (clock.isValid()) samples.push_back(clock.nsecsElapsed()/1e6);
-          clock.restart();
-        }
-        return false;
-      }
-    } cadence;
-    qApp->installEventFilter(&cadence);
+    QTimer sampleFrames;
+    std::vector<double> samples;
+    QElapsedTimer frameClock;
+    double lastPosition = -1;
+    if (qEnvironmentVariableIsSet("PATCHY_TEST_CARD_TIMING")) {
+      sampleFrames.setTimerType(Qt::PreciseTimer);
+      QObject::connect(&sampleFrames,&QTimer::timeout,&window,[&] {
+        const double position=export_lift_position(&window);
+        if (position<0 || lastPosition==position) return;
+        if (lastPosition>=0) samples.push_back(frameClock.nsecsElapsed()/1e6);
+        lastPosition=position;
+        frameClock.restart();
+      });
+      sampleFrames.start(6);
+    }
     window.studio_quick_export(false);
     window.studio_quick_export(false);
     const auto saved=folder+"/预览 (2).png";
@@ -131,11 +135,11 @@ public:
     wait(780);
     capture("land");
     if (qEnvironmentVariableIsSet("PATCHY_TEST_CARD_TIMING")) {
-      require(cadence.samples.size()>5,"display delivered animation frames");
-      std::sort(cadence.samples.begin(),cadence.samples.end());
-      const auto n=cadence.samples.size();
-      std::cout << "Lift paint intervals (" << n << "): median " << cadence.samples[n/2]
-                << " ms, p95 " << cadence.samples[(n-1)*95/100] << " ms" << std::endl;
+      require(samples.size()>5,"display delivered animation frames");
+      std::sort(samples.begin(),samples.end());
+      const auto n=samples.size();
+      std::cout << "Native presentation position samples (" << n << "): median " << samples[n/2]
+                << " ms, p95 " << samples[(n-1)*95/100] << " ms" << std::endl;
       auto* close=card->findChild<QToolButton*>("quickExportClose");
       close->click();
       require(window.findChild<QWidget*>("quickExportDust"),"native manual dust");
@@ -272,6 +276,9 @@ public:
   }
   static void check_selection_tasks(const QString& dir) {
     require(QUrl(qEnvironmentVariable("PATCHY_OPENAI_BASE_URL")).host()=="127.0.0.1","local fixture required");
+    auto vault = openai::make_key_store();
+    const QString remembered = QStringLiteral("persisted-fixture-credential");
+    require(vault->save(remembered), "seed isolated credential store");
     MainWindow w;
     auto wait=[](int ms){QEventLoop loop;QTimer::singleShot(ms,&loop,&QEventLoop::quit);loop.exec();};
     auto until=[&](auto done){QElapsedTimer time;time.start();while(!done() && time.elapsed()<10000)wait(15);return done();};
@@ -350,6 +357,7 @@ public:
     });
     cards->customContextMenuRequested(cards->visualItemRect(cards->item(0)).center());
     require(menuAction && cards->count()==1 && layers()==before+1 && checkLayer("second",115),"task removal deletes only its output layers");
+    require(vault->load()==remembered, "programmatic loopback key never overwrites remembered credentials");
     std::cout<<"PASS independent selections, reversed replies, session isolation and prompt revision"<<std::endl;
   }
   static void check_composition() {
@@ -396,12 +404,12 @@ public:
     auto* dealer = tool.findChild<QPushButton*>("imageDispatchModels");
     bool verifiedDesign = false;
     QTimer::singleShot(20, [&] {
-      auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+      auto* dialog = tool.findChild<QDialog*>("studioDealer");
       if (!dialog) return;
       const auto area = dialog->frameGeometry().adjusted(-12, -35, 12, 35);
       const auto anchor = dealer->mapToGlobal(QPoint(dealer->width()-1, dealer->height()));
       auto* credit = dialog->findChild<QLabel*>("dealerCredit");
-      verifiedDesign = area.intersects(QRect(anchor-QPoint(40,60),QSize(81,121))) && !credit && dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->text() == QCoreApplication::translate("patchy::ui::OpenAiImagesDialog","Deal") &&
+      verifiedDesign = !dialog->isModal() && dialog->windowFlags().testFlag(Qt::WindowCloseButtonHint) && area.intersects(QRect(anchor-QPoint(40,60),QSize(81,121))) && !credit && dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->text() == QCoreApplication::translate("patchy::ui::OpenAiImagesDialog","Deal") &&
                        dialog->windowTitle() == dealer->text();
       const auto checks = dialog->findChildren<QCheckBox*>();
       const auto cards = dialog->findChildren<QFrame*>("dealerModel");
@@ -468,6 +476,15 @@ public:
     int thumbnails=0;
     for(auto* list : results->findChildren<QListWidget*>()) thumbnails+=list->count();
     require(thumbnails==3,"three previews across both models");
+    auto* multiple = results->findChildren<QListWidget*>().back();
+    for (auto* tiles : results->findChildren<QListWidget*>()) if (tiles->count()==2) multiple=tiles;
+    require(multiple->count()==2,"model has two candidates");
+    emit multiple->itemClicked(multiple->item(1));
+    require(!QApplication::activeModalWidget(),"candidate previews in canvas");
+    multiple->item(0)->setSelected(true);
+    multiple->item(1)->setSelected(true);
+    results->findChild<QPushButton*>("dealerInsertResults")->click();
+    require(std::as_const(window).document().layers().size()==before+4,"both candidates inserted independently");
     const auto handoff=qEnvironmentVariable("PATCHY_TEST_DEALER_HANDOFF");
     require(!handoff.isEmpty(),"in-flight cancellation fixture available");
     app_settings().setValue("imageServices/delaySubmission",false);
@@ -483,7 +500,7 @@ public:
     release.close();
     timer.restart();
     while (tool.busy() && timer.elapsed()<6000) QApplication::processEvents(QEventLoop::AllEvents,40);
-    require(!tool.busy() && std::as_const(window.document()).layers().size()==before+3,
+    require(!tool.busy() && std::as_const(window.document()).layers().size()==before+5,
             "only the uncancelled model adds a layer after both requests were sent");
     std::cout << "PASS concurrent model results on separate layers" << std::endl;
   }
@@ -877,7 +894,7 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
-      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.37 Beta");
+      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.38 Beta");
       require(w.windowTitle() == studioTitle, "welcome window title");
       {
         const QString folder = dir + "/Templates";
@@ -2000,15 +2017,18 @@ public:
 };
 } // namespace patchy::ui
 int main(int argc, char **argv) {
-  const bool native = argc > 1 && (qEnvironmentVariableIsSet("PATCHY_TEST_CARD_TIMING") || QByteArray(argv[1]) == "--check-native-window" || QByteArray(argv[1]) == "--check-export-native");
+  const bool native = argc > 1 && (qEnvironmentVariableIsSet("PATCHY_TEST_CARD_TIMING") || QByteArray(argv[1]) == "--check-native-dealer" || QByteArray(argv[1]) == "--check-native-window" || QByteArray(argv[1]) == "--check-export-native");
   qputenv("QT_QPA_PLATFORM", native ? "cocoa" : "offscreen");
   QApplication app(argc, argv);
   if (qEnvironmentVariableIsSet("PATCHY_TEST_PINGFANG_FILE"))
     QFontDatabase::addApplicationFont(qEnvironmentVariable("PATCHY_TEST_PINGFANG_FILE"));
   QTemporaryDir tmp;
+  if (!tmp.isValid()) return 1;
   patchy::ui::set_app_settings_root(tmp.path());
+  patchy::ui::openai::isolate_key_stores_for_testing(tmp.filePath("test-credentials"));
   patchy::ui::LocalizationManager::instance().set_language(qEnvironmentVariable("PATCHY_TEST_LANGUAGE", QStringLiteral("en")), false);
   try {
+    if (argc == 2 && QByteArray(argv[1]) == "--check-native-dealer") {patchy::ui::check_native_dealer(tmp.path());return 0;}
     if (argc == 3 && QByteArray(argv[1]) == "--check-layer-display") {
       patchy::ui::StudioActionTest::check_layer_display(QFileInfo(QString::fromLocal8Bit(argv[2])).absoluteFilePath());
       return 0;

@@ -339,6 +339,7 @@ struct SheetLayout {
 class KeyStore {
  public:
   virtual ~KeyStore() = default;
+  [[nodiscard]] virtual QString last_read_error() const { return {}; }
   [[nodiscard]] virtual bool available() const = 0;
   // True for the plain-file store, which the dialog warns about.
   [[nodiscard]] virtual bool unencrypted_file() const { return false; }
@@ -353,6 +354,7 @@ class KeyStore {
 // write permission, deleted by clear(). The system store on Linux; tests use it anywhere.
 [[nodiscard]] std::unique_ptr<KeyStore> make_file_key_store(const QString& path);
 // Tests replace the store the dialog uses; pass nullptr to restore the system one.
+void isolate_key_stores_for_testing(const QString& directory);
 void set_key_store_factory_for_testing(std::function<std::unique_ptr<KeyStore>()> factory);
 [[nodiscard]] std::unique_ptr<KeyStore> make_key_store();
 [[nodiscard]] std::unique_ptr<KeyStore> make_seedream_key_store();

@@ -1658,8 +1658,8 @@ void ui_ai_expansion_and_remembered_key() {
     CHECK(std::abs(center(config).x() - center(create).x()) <= 2);
   }
   CHECK(openai::selection_expansion_pixels({500,40},1) == 2);
-  CHECK(openai::selection_expansion_pixels({500,40},2) == 4);
-  CHECK(openai::selection_expansion_pixels({400,600},2) == 16);
+  CHECK(openai::selection_expansion_pixels({500,40},2) == 10);
+  CHECK(openai::selection_expansion_pixels({400,600},2) == 64);
   patchy::Document doc(80,60,patchy::PixelFormat::rgba8());
   doc.add_pixel_layer("Base", solid_pixels(80,60,patchy::PixelFormat::rgba8(),Qt::white));
   window.add_document_session(std::move(doc),QStringLiteral("Expansion"));
@@ -1678,6 +1678,27 @@ void ui_ai_expansion_and_remembered_key() {
     CHECK(cover.size() == region.size() && openai::coverage_is_full(cover));
     CHECK(canvas->selected_document_rect() == QRect(1,4,10,8));
   }
+  dock.show_operation(patchy::ui::OpenAiImagesDialog::EditTab);
+  dealer->click();
+  auto* board = dock.findChild<QDialog*>("studioDealer");
+  CHECK(board && !board->isModal());
+  if (!board) return;
+  auto* preview = board->findChild<QLabel*>("dealerRangePreview");
+  auto* small = board->findChild<QPushButton*>("dealerExpansion1");
+  auto* large = board->findChild<QPushButton*>("dealerExpansion2");
+  CHECK(preview && small && large && small->isChecked());
+  if (!preview || !small || !large) return;
+  const auto smallImage = preview->pixmap().toImage();
+  large->click();
+  CHECK(!smallImage.isNull() && preview->pixmap().toImage()!=smallImage);
+  auto* configButton = board->findChild<QPushButton*>("dealerApiSettings");
+  CHECK(configButton);
+  if (!configButton) return;
+  configButton->click();
+  CHECK(!board->isVisible());
+  dock.findChild<QPushButton*>("dealerReturn")->click();
+  CHECK(board->isVisible() && large->isChecked());
+
 }
 
 void ui_openai_images_dialog_adds_generated_layers() {

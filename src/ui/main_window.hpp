@@ -550,6 +550,9 @@ public:
   bool store_openai_variations(std::int64_t session_id, LayerId layer_id, const std::vector<QImage>& images,
                                int shown = 0);
   bool select_openai_variation(int index, std::optional<LayerId> expected = std::nullopt);
+  QImage dealer_canvas_frame() const;
+  bool display_dealer_result(std::int64_t owner, LayerId layer, int index, int count,
+                             const std::vector<LayerId>& peers, bool insert);
   // The dialog's view of the window: the active document's canvas size (empty without one),
   // its session id (-1 without one), and reference images from the active layer (rendered
   // alone, cropped to its bounds) or from the visible composite. Null images set *error.

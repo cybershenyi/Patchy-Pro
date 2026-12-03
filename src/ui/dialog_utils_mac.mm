@@ -24,11 +24,81 @@
 #include <QWindow>
 
 #import <AppKit/AppKit.h>
-#import <QuartzCore/CADisplayLink.h>
+#import <QuartzCore/QuartzCore.h>
+#include <cmath>
 #include "ui/export_card_motion.hpp"
 #include "ui/localization.hpp"
 #include "ui/theme_manager.hpp"
 #include "ui/theme_palette.hpp"
+
+// A separate, click-through view lets Core Animation move a single uploaded image
+// while Qt is encoding the final export. It never replaces the editor's backing layer.
+@interface PatchyLiftView : NSView
+@end
+@implementation PatchyLiftView
+- (NSView*)hitTest:(NSPoint)point { return nil; }
+@end
+
+bool patchy::ui::animate_export_photo(QWidget* owner, const QPixmap& picture, QRectF from,
+                                      QRectF to, QRectF source, int duration) {
+  if (QGuiApplication::platformName()!=QStringLiteral("cocoa") || picture.isNull()) return false;
+  NSView* parent = reinterpret_cast<NSView*>(owner->window()->winId());
+  if (!parent.window || NSIsEmptyRect(parent.bounds)) return false;
+  CGImageRef bitmap = picture.toImage().toCGImage();
+  if (!bitmap) return false;
+  auto* overlay = [[PatchyLiftView alloc] initWithFrame:parent.bounds];
+  overlay.wantsLayer = YES;
+  [parent addSubview:overlay positioned:NSWindowAbove relativeTo:nil];
+  auto* root = overlay.layer;
+  auto* photo = [CALayer layer];
+  photo.name = @"patchy.export.lift";
+  photo.contents = (id)bitmap;
+  CGImageRelease(bitmap);
+  photo.contentsGravity = kCAGravityResize;
+  photo.shadowOpacity = .42;
+  photo.shadowRadius = 10;
+  photo.shadowOffset = CGSizeMake(0,-5);
+  auto* positions = [NSMutableArray array];
+  auto* sizes = [NSMutableArray array];
+  auto* crops = [NSMutableArray array];
+  auto* shadows = [NSMutableArray array];
+  const QRectF lifted = from.adjusted(-from.width()*.025,-from.height()*.025,from.width()*.025,from.height()*.025);
+  const QRectF normalized(source.x()/picture.width(),source.y()/picture.height(),
+                          source.width()/picture.width(),source.height()/picture.height());
+  const auto mix=[](QRectF a,QRectF b,double t){return QRectF(a.topLeft()*(1-t)+b.topLeft()*t,a.size()*(1-t)+b.size()*t);};
+  for (int i=0;i<=48;++i) {
+    const double t=i/48.;
+    const double travel=QEasingCurve(QEasingCurve::InOutCubic).valueForProgress(std::clamp((t-.23)/.77,0.,1.));
+    QRectF rect=t<.23 ? mix(from,lifted,QEasingCurve(QEasingCurve::OutCubic).valueForProgress(t/.23)) : mix(lifted,to,travel);
+    rect.translate(0,-std::sin(travel*3.14159265)*std::min(36.,from.height()*.1));
+    const auto center=rect.center();
+    const auto bounds=CGRectMake(0,0,rect.width(),rect.height());
+    [positions addObject:[NSValue valueWithPoint:NSMakePoint(center.x(),CGRectGetHeight(root.bounds)-center.y())]];
+    [sizes addObject:[NSValue valueWithRect:bounds]];
+    const auto crop=mix(normalized,QRectF(0,0,1,1),travel);
+    [crops addObject:[NSValue valueWithRect:NSMakeRect(crop.x(),crop.y(),crop.width(),crop.height())]];
+    CGPathRef path=CGPathCreateWithRect(bounds,nullptr);
+    [shadows addObject:(id)path];
+    CGPathRelease(path);
+  }
+  [CATransaction begin];
+  [CATransaction setDisableActions:YES];
+  photo.position=[[positions lastObject] pointValue];
+  photo.bounds=[[sizes lastObject] rectValue];
+  photo.shadowPath=(CGPathRef)[shadows lastObject];
+  [root addSublayer:photo];
+  for (NSString* key in @[@"position",@"bounds",@"contentsRect",@"shadowPath"]) {
+    CAKeyframeAnimation* animation=[CAKeyframeAnimation animationWithKeyPath:key];
+    animation.values=([key isEqual:@"position"] ? positions : [key isEqual:@"bounds"] ? sizes :
+                      [key isEqual:@"contentsRect"] ? crops : shadows);
+    animation.duration=duration/1000.;
+    [photo addAnimation:animation forKey:key];
+  }
+  [CATransaction commit];
+  [CATransaction flush];
+  QObject::connect(owner,&QObject::destroyed,[overlay]{[overlay removeFromSuperview];[overlay release];});
+  return true;
+}
 
 API_AVAILABLE(macos(14.0))
 @interface PatchyExportFrames : NSObject {

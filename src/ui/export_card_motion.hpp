@@ -7,6 +7,7 @@
 
 namespace patchy::ui {
 #ifdef Q_OS_MACOS
+bool animate_export_photo(QWidget* owner, const QPixmap& picture, QRectF from, QRectF to, QRectF source, int duration);
 bool follow_export_display(QWidget* owner, std::function<bool(double)> frame);
 #endif
 

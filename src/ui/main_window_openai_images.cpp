@@ -360,7 +360,7 @@ QImage selection_thumbnail(const CanvasWidget& canvas, const QImage& composite, 
   const int padding = std::max(3, std::max(bounds.width(), bounds.height()) / 8);
   const QRect crop = bounds.adjusted(-padding, -padding, padding, padding).intersected(composite.rect());
   if (crop.isEmpty()) return {};
-  auto size = crop.size().scaled(192, 92, Qt::KeepAspectRatio).expandedTo(QSize(1, 1));
+  auto size = crop.size().scaled(210, 118, Qt::KeepAspectRatio).expandedTo(QSize(1, 1));
   QImage preview(size, QImage::Format_RGB32);
   QPainter painter(&preview);
   for (int y = 0; y < size.height(); y += 8)
@@ -377,14 +377,20 @@ QImage selection_thumbnail(const CanvasWidget& canvas, const QImage& composite, 
                                           crop.y() + int((y + .5) * crop.height() / size.height())});
     }
   }
+  const QImage selected = mask;
   if (grow > 0) mask = openai::dilate_coverage(mask, qRound(double(grow) * size.width() / crop.width()));
-  auto coverage = [&](int x, int y) { return mask.rect().contains(x,y) ? int(mask.constScanLine(y)[x]) : 0; };
+  const auto edge = [](const QImage& plane,int x,int y) {
+    const auto on = [&](int i,int j){return plane.rect().contains(i,j) && plane.constScanLine(j)[i] != 0;};
+    return on(x,y) && (!on(x-1,y) || !on(x+1,y) || !on(x,y-1) || !on(x,y+1));
+  };
   for (int y = 0; y < size.height(); ++y) {
     auto* row = reinterpret_cast<QRgb*>(preview.scanLine(y));
     for (int x = 0; x < size.width(); ++x) {
-      const auto alpha = coverage(x, y);
-      if (alpha > 0 && (!coverage(x-1,y) || !coverage(x+1,y) || !coverage(x,y-1) || !coverage(x,y+1))) {
+      const auto alpha = mask.constScanLine(y)[x];
+      if (edge(selected,x,y)) {
         row[x] = qRgb(39, 164, 255);
+      } else if (grow && edge(mask,x,y) && (x+y)%8 < 5) {
+        row[x] = qRgb(255,255,255);
       } else {
         const int light = 128 + alpha / 2;
         const auto rgb = row[x];
@@ -619,6 +625,44 @@ void MainWindow::refresh_openai_variations() {
     dock->raise();
   }
   panel->setVisible(panel->multiple && openai_images_dialog_);
+}
+
+QImage MainWindow::dealer_canvas_frame() const {
+  return canvas_ ? canvas_->current_composite() : QImage();
+}
+
+bool MainWindow::display_dealer_result(std::int64_t owner, LayerId layer, int index, int count,
+                                       const std::vector<LayerId>& peers, bool insert) {
+  if (!has_active_document() || owner != openai_target_session_id() || preview_dialog_edit_locked() ||
+      !std::as_const(document()).find_layer(layer) || index < 0 || index >= count) return false;
+  select_layers_in_layer_list({layer}, layer);
+  LayerId target = layer;
+  if (insert) {
+    if (layer_is_smart_object(*std::as_const(document()).find_layer(layer))) {
+      new_smart_object_via_copy();
+      target = document().active_layer_id().value_or(layer);
+      if (target == layer) return false;
+    } else {
+      const auto copies = duplicate_layers({layer});
+      if (copies.empty()) return false;
+      target = copies.front();
+    }
+  }
+  if (count > 1 && !select_openai_variation(index, target)) {
+    if (insert) remove_openai_outputs(owner, {target});
+    return false;
+  }
+  if (insert) {
+    const auto name = QString::fromStdString(document().find_layer(layer)->name());
+    apply_layer_rename(target, name + QStringLiteral(" · ") + tr("Result %1").arg(index + 1));
+  } else {
+    for (const auto id : peers) {
+      const auto* peer = std::as_const(document()).find_layer(id);
+      if (peer && peer->visible() != (id == target)) set_layer_visibility(id, id == target);
+    }
+  }
+  if (!document().find_layer(target)->visible()) set_layer_visibility(target, true);
+  return true;
 }
 
 bool MainWindow::select_openai_variation(int index, std::optional<LayerId> expected) {

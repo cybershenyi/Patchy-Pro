@@ -146,6 +146,8 @@ class OpenAiImagesDialog final : public QDialog {
     QLabel* progress{};
     QPushButton* cancel_button{};
     QListWidget* previews{};
+    std::int64_t result_session{-1};
+    std::uint64_t result_layer{};
   };
   QDialog* dispatch_results_{};
   QPushButton* view_dispatch_results_{};

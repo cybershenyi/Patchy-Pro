@@ -50,6 +50,8 @@ namespace {
 constexpr int kReferenceMaxEdge = kMaxRequestEdge;
 constexpr int kTransferTimeoutMs = 6 * 60 * 1000;  // high quality at large sizes can take minutes
 
+QString fixture_key_directory;
+
 std::function<std::unique_ptr<KeyStore>()>& key_store_factory() {
   static std::function<std::unique_ptr<KeyStore>()> factory;
   return factory;
@@ -102,9 +104,11 @@ CFMutableDictionaryRef keychain_query(CFStringRef service) {
 
 class MacKeyStore final : public KeyStore {
   CFStringRef service_;
+  mutable QString read_error_;
  public:
   explicit MacKeyStore(CFStringRef service = CFSTR("com.rtsoft.patchy.openai")) : service_(service) {}
   [[nodiscard]] bool available() const override { return true; }
+  QString last_read_error() const override { return read_error_; }
   [[nodiscard]] QString load() const override {
     auto* query = keychain_query(service_);
     CFDictionarySetValue(query, kSecReturnData, kCFBooleanTrue);
@@ -112,6 +116,15 @@ class MacKeyStore final : public KeyStore {
     CFTypeRef result = nullptr;
     const auto status = SecItemCopyMatching(query, &result);
     CFRelease(query);
+    read_error_.clear();
+    if (status != errSecSuccess && status != errSecItemNotFound) {
+      if (auto detail = SecCopyErrorMessageString(status, nullptr)) {
+        read_error_ = QString::fromCFString(detail);
+        CFRelease(detail);
+      } else {
+        read_error_ = QString::number(status);
+      }
+    }
     if (status != errSecSuccess || result == nullptr) {
       return {};
     }
@@ -635,8 +648,8 @@ QRect surrounding_region(QRect bounds, QSize canvas, int scope) {
 int selection_expansion_pixels(QSize bounds, int mode) {
   if (bounds.isEmpty() || mode == 0) return 0;
   const int edge = std::min(bounds.width(), bounds.height());
-  return mode == 2 ? std::clamp(qRound(edge * 0.10), 4, 16)
-                   : std::clamp(qRound(edge * 0.05), 2, 8);
+  return mode == 2 ? std::clamp(qRound(edge * 0.22), 10, 64)
+                   : std::clamp(qRound(edge * 0.05), 2, 12);
 }
 
 QRect context_region(QRect selection_bounds, QSize canvas, bool tight) {
@@ -1270,6 +1283,10 @@ QString key_file_path() {
 
 std::unique_ptr<KeyStore> make_file_key_store(const QString& path) { return std::make_unique<FileKeyStore>(path); }
 
+void isolate_key_stores_for_testing(const QString& directory) {
+  fixture_key_directory = directory;
+}
+
 void set_key_store_factory_for_testing(std::function<std::unique_ptr<KeyStore>()> factory) {
   key_store_factory() = std::move(factory);
 }
@@ -1278,10 +1295,12 @@ std::unique_ptr<KeyStore> make_key_store() {
   if (key_store_factory()) {
     return key_store_factory()();
   }
+  if (!fixture_key_directory.isEmpty()) return make_file_key_store(QDir(fixture_key_directory).filePath("openai"));
   return make_system_key_store();
 }
 
 std::unique_ptr<KeyStore> make_seedream_key_store() {
+  if (!fixture_key_directory.isEmpty()) return make_file_key_store(QDir(fixture_key_directory).filePath("seedream"));
 #if defined(Q_OS_MACOS)
   if (!key_store_factory()) return std::make_unique<MacKeyStore>(CFSTR("com.rtsoft.patchy.seedream"));
 #endif

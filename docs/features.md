@@ -133,4 +133,4 @@ In Shape Properties, fills and strokes have separate color rows with visibility,
 - The text toolbar, Character and Properties share the searchable family picker. Multi-layer text paste supports automatic layer names and preserves explicit names.
 - A recorded action can append steps and include the steps of another action. The Move toolbar opens Warp styles and custom grids. Both path selection tools have a current-layer scope.
 
-For the macOS fork, see the [detailed 1.44.37 Beta release notes in Chinese](releases/studio-v1.44.37-zh-CN.md).
+For the macOS fork, see the [detailed 1.44.38 Beta release notes in Chinese](releases/studio-v1.44.38-zh-CN.md).

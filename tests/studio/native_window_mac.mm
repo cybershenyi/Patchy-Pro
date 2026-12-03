@@ -2,8 +2,11 @@
 #include "ui/app_settings.hpp"
 // Run against WindowServer: QWidget::grab() does not include AppKit views above Qt.
 #import <AppKit/AppKit.h>
+#import <QuartzCore/QuartzCore.h>
 
 #include "ui/main_window.hpp"
+#include "ui/openai_images_dialog.hpp"
+#include <QPushButton>
 #include "ui/theme_manager.hpp"
 #include <QAction>
 #include <QDialog>
@@ -21,6 +24,41 @@
 #include <stdexcept>
 
 namespace patchy::ui {
+void check_native_dealer(const QString& temp) {
+  MainWindow window;
+  window.show();
+  Document document(240,160,PixelFormat::rgba8());
+  document.add_pixel_layer("Base",PixelBuffer(240,160,PixelFormat::rgba8()));
+  window.add_document_session(std::move(document),temp+"/dealer");
+  OpenAiImagesDialog panel(&window,&window,true);
+  panel.show_operation(OpenAiImagesDialog::EditTab);
+  panel.show();
+  panel.findChild<QPushButton*>("imageDispatchModels")->click();
+  auto* board = panel.findChild<QDialog*>("studioDealer");
+  if (!board) throw std::runtime_error("missing dealer");
+  QEventLoop loop;
+  QTimer::singleShot(250,&loop,&QEventLoop::quit);
+  loop.exec();
+  NSWindow* floating = reinterpret_cast<NSView*>(board->winId()).window;
+  NSButton* close = [floating standardWindowButton:NSWindowCloseButton];
+  if (!floating || !floating.movable || floating.sheetParent || !close || close.hidden || !close.enabled ||
+      board->isModal() || !window.isEnabled()) throw std::runtime_error("native dealer chrome");
+  const auto original = floating.frame.origin;
+  [floating setFrameOrigin:NSMakePoint(original.x+16,original.y+8)];
+  if (std::abs(floating.frame.origin.x-original.x)<8) throw std::runtime_error("floating dealer movement");
+  [close performClick:nil];
+  QApplication::processEvents();
+  if (board->isVisible()) throw std::runtime_error("native dealer close");
+  std::puts("PASS native movable non-modal dealer and system close");
+}
+double export_lift_position(QWidget* window) {
+  NSView* host = reinterpret_cast<NSView*>(window->winId());
+  for (NSView* view in host.subviews)
+    for (CALayer* layer in view.layer.sublayers)
+      if ([layer.name isEqual:@"patchy.export.lift"] && layer.presentationLayer)
+        return ((CALayer*)layer.presentationLayer).position.x;
+  return -1.;
+}
 namespace {
 void check_transparent_dock_hit_area(MainWindow& window) {
   auto* dock = window.findChild<QDockWidget*>("studio.propertiesDock");

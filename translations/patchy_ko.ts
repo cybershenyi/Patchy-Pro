@@ -37956,6 +37956,10 @@ Locked: %1</source>
         <source>Copy to other documents</source>
         <translation>다른 문서로 복사</translation>
     </message>
+    <message>
+        <source>View preview</source>
+        <translation>미리 보기</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

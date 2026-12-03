@@ -43,6 +43,9 @@
 #include "ui/tiff_jpeg_reader.hpp"
 #include "ui/recent_file_list.hpp"
 #include "ui/recent_thumbnails.hpp"
+#include "ui/recent_thumbnail_sources.hpp"
+#include "ui/zoomable_image_preview.hpp"
+#include <QScreen>
 #include "ui/network_mounts.hpp"
 #include "ui/model_download_dialog.hpp"
 #include "ui/object_selection_model_download.hpp"
@@ -6967,9 +6970,45 @@ void MainWindow::export_flat_image() {
   }
 }
 
-// File > Export for Web (docs/web-export.md): the dialog previews every web format on a
-// snapshot and hands back the bytes it encoded at the chosen settings; this asks for the
-// file name and writes them, encoding here only when the dialog had no current result.
+static void show_quick_export_preview(QWidget* owner, const QString& path) {
+  for (auto* open : owner->findChildren<QDialog*>("quickExportPreview", Qt::FindDirectChildrenOnly)) {
+    if (open->property("exportPath").toString() == path) {
+      open->raise();
+      open->activateWindow();
+      return;
+    }
+  }
+  QImageReader reader(path);
+  reader.setAutoTransform(true);
+  auto image = reader.read();
+  if (image.isNull()) {
+    const auto bytes = QFileInfo(path).size();
+    auto fallback = read_recent_thumbnail(path, bytes, RecentThumbnailPass::quick);
+    if (fallback.outcome == RecentThumbnailOutcome::slow)
+      fallback = read_recent_thumbnail(path, bytes, RecentThumbnailPass::slow);
+    image = std::move(fallback.image);
+  }
+  if (image.isNull()) {
+    show_critical_message(owner, MainWindow::tr("View preview"), reader.errorString(), QStringLiteral("quickExportPreviewError"));
+    return;
+  }
+  QDialog dialog(owner);
+  dialog.setObjectName("quickExportPreview");
+  dialog.setProperty("exportPath", path);
+  dialog.setWindowTitle(QFileInfo(path).fileName());
+  auto* layout = new QVBoxLayout(&dialog);
+  auto* view = new ZoomableImagePreview(&dialog);
+  view->setObjectName("quickExportPreviewImage");
+  view->set_image(std::move(image));
+  layout->addWidget(view, 1);
+  auto* controls = new QHBoxLayout;
+  layout->addLayout(controls);
+  connect_preview_zoom_controls(add_preview_zoom_controls(*controls, &dialog, "quickExport"), view);
+  dialog.resize(QSize(900,650).boundedTo(owner->screen()->availableGeometry().size() * .85));
+  view->zoom_to_fit();
+  run_non_modal_dialog(dialog);
+}
+
 class QuickExportCard final : public QFrame {
  public:
   QuickExportCard(QWidget* window, const QString& path) : QFrame(window), hoverMotion_(this), path_(QFileInfo(path).absoluteFilePath()) {
@@ -6981,9 +7020,9 @@ class QuickExportCard final : public QFrame {
     setToolTip(MainWindow::tr("Drag this file to a chat or another app"));
     setAccessibleName(file.fileName());
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(18, 16, 18, 18);
+    layout->setContentsMargins(18, kTopInset, 18, 18);
     hoverMotion_.setObjectName("quickExportHoverMotion");
-    hoverMotion_.setDuration(2000);
+    hoverMotion_.setDuration(1460);
     hoverMotion_.setStartValue(0.);
     hoverMotion_.setKeyValueAt(.5,1.);
     hoverMotion_.setEndValue(0.);
@@ -6995,31 +7034,47 @@ class QuickExportCard final : public QFrame {
     layout->setSpacing(3);
     QImageReader reader(path_);
     reader.setAutoTransform(true);
+    const QSize thumbnailBox(232,154);
+    const qreal dpr = devicePixelRatioF();
+    const auto physicalBox = thumbnailBox * dpr;
     const auto size = reader.size();
     if (size.isValid()) {
-      auto scaled = size.scaled(320, 208, Qt::KeepAspectRatio).expandedTo({1,1});
+      auto scaled = size.scaled(physicalBox, Qt::KeepAspectRatio).expandedTo({1,1});
       if (size.width() > scaled.width() || size.height() > scaled.height()) reader.setScaledSize(scaled);
     }
     auto preview = QPixmap::fromImage(reader.read());
     if (preview.isNull()) preview = QFileIconProvider().icon(file).pixmap(64,64);
-    thumb_ = preview.scaled(160,104,Qt::KeepAspectRatio,Qt::SmoothTransformation);
+    thumb_ = preview.scaled(physicalBox,Qt::KeepAspectRatio,Qt::SmoothTransformation);
+    thumb_.setDevicePixelRatio(dpr);
     auto* image = new QLabel(this);
     image->setAlignment(Qt::AlignCenter);
+    image->setFixedSize(thumbnailBox);
     image->setPixmap(thumb_);
     image->setAttribute(Qt::WA_TransparentForMouseEvents);
     layout->addWidget(image);
     auto* name = new QLabel(this);
     name->setTextFormat(Qt::PlainText);
-    name->setText(name->fontMetrics().elidedText(file.fileName(), Qt::ElideMiddle, 164));
+    name->setText(name->fontMetrics().elidedText(file.fileName(), Qt::ElideMiddle, thumbnailBox.width()));
     name->setAlignment(Qt::AlignCenter);
     name->setAttribute(Qt::WA_TransparentForMouseEvents);
     layout->addWidget(name);
+    auto* actions = new QHBoxLayout;
+    actions->setSpacing(6);
+    layout->addLayout(actions);
+    auto* viewButton = new QPushButton(MainWindow::tr("View preview"), this);
+    viewButton->setObjectName("quickExportView");
     auto* folder = new QPushButton(MainWindow::tr("Open export folder"), this);
-    folder->setFlat(true);
-    folder->setCursor(Qt::PointingHandCursor);
+    folder->setObjectName("quickExportFolder");
+    for (auto* button : {viewButton, folder}) {
+      button->setCursor(Qt::PointingHandCursor);
+      button->installEventFilter(this);
+      actions->addWidget(button, 1);
+    }
+    connect(viewButton, &QPushButton::clicked, window, [window, saved = path_] {
+      QTimer::singleShot(0, window, [window, saved] { show_quick_export_preview(window, saved); });
+    });
     folder->setToolTip(file.absolutePath());
     connect(folder, &QPushButton::clicked, this, [file] { QDesktopServices::openUrl(QUrl::fromLocalFile(file.absolutePath())); });
-    layout->addWidget(folder);
     auto* effect = new QGraphicsOpacityEffect(this);
     setGraphicsEffect(effect);
     effect->setOpacity(1);
@@ -7051,14 +7106,20 @@ class QuickExportCard final : public QFrame {
  protected:
   bool eventFilter(QObject* obj, QEvent* e) override {
     if (obj == parentWidget() && e->type() == QEvent::Resize) reposition();
+    if (qobject_cast<QPushButton*>(obj)) {
+      if (e->type() == QEvent::Enter && hoverMotion_.state() == QAbstractAnimation::Running)
+        hoverMotion_.pause();
+      if (e->type() == QEvent::Leave && underMouse() && hoverMotion_.state() == QAbstractAnimation::Paused)
+        hoverMotion_.resume();
+    }
     return false;
   }
   void paintEvent(QPaintEvent*) override {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
     painter.setPen(Qt::NoPen);
-    const QRectF surface = QRectF(rect()).adjusted(9,8, -9,-11).translated(0,-2*lift_);
-    const auto shadow = surface.translated(0,2+2*lift_);
+    const QRectF surface = QRectF(rect()).adjusted(9,kTopInset-8, -9,-11).translated(0,-kLift*lift_);
+    const auto shadow = surface.translated(0,2+5*lift_);
     for(int radius=6; radius>=1; --radius) {
       painter.setBrush(QColor(0,0,0,qRound((underMouse()? 5.:2.) + (7-radius)*.7)));
       painter.drawRoundedRect(shadow.adjusted(-radius,-radius,radius,radius),8+radius,8+radius);
@@ -7103,7 +7164,7 @@ class QuickExportCard final : public QFrame {
     QPointer<QDrag> drag = new QDrag(this);
     drag->setMimeData(mime);
     drag->setPixmap(thumb_);
-    drag->setHotSpot(thumb_.rect().center());
+    drag->setHotSpot(QRect(QPoint(),thumb_.deviceIndependentSize().toSize()).center());
     QPointer<QuickExportCard> alive(this);
     const auto result = drag->exec(Qt::CopyAction);
     if (!alive) return;
@@ -7117,10 +7178,12 @@ class QuickExportCard final : public QFrame {
  private:
   void setLift(qreal lift) {
     lift_ = lift;
-    const int offset = qRound(2*lift_);
-    layout()->setContentsMargins(18,16-offset,18,18+offset);
+    const int offset = qRound(kLift*lift_);
+    layout()->setContentsMargins(18,kTopInset-offset,18,18+offset);
     update();
   }
+  static constexpr int kLift = 8;
+  static constexpr int kTopInset = 22;
   QVariantAnimation hoverMotion_;
   qreal lift_{};
   void reposition() { move(std::max(0,parentWidget()->width()-width()-12), 48); }

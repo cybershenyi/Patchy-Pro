@@ -38078,6 +38078,10 @@ Bloqueado: %1</translation>
         <source>Copy to other documents</source>
         <translation>Copiar para outros documentos</translation>
     </message>
+    <message>
+        <source>View preview</source>
+        <translation>Ver prévia</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

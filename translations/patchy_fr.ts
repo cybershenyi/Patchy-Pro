@@ -38078,6 +38078,10 @@ Verrouillé : %1</translation>
         <source>Copy to other documents</source>
         <translation>Copier vers d’autres documents</translation>
     </message>
+    <message>
+        <source>View preview</source>
+        <translation>Afficher l’aperçu</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

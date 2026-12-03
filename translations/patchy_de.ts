@@ -38078,6 +38078,10 @@ Fixiert: %1</translation>
         <source>Copy to other documents</source>
         <translation>In andere Dokumente kopieren</translation>
     </message>
+    <message>
+        <source>View preview</source>
+        <translation>Vorschau anzeigen</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

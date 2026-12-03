@@ -37950,11 +37950,15 @@ Locked: %1</source>
     </message>
     <message>
         <source>Open export folder</source>
-        <translation>開啟匯出資料夾</translation>
+        <translation>進入資料夾</translation>
     </message>
     <message>
         <source>Copy to other documents</source>
         <translation>複製到其他文件</translation>
+    </message>
+    <message>
+        <source>View preview</source>
+        <translation>檢視預覽</translation>
     </message>
 </context>
 <context>

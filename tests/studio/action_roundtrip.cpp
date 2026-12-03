@@ -1,6 +1,8 @@
 #include <QDialogButtonBox>
 #include <QCheckBox>
 #include "ui/proof_watermark.hpp"
+#include "ui/zoomable_image_preview.hpp"
+#include <QLayout>
 #include "ui/studio_controls.hpp"
 #include "ui/ocr_clipboard.hpp"
 #include "ui/web_export.hpp"
@@ -90,7 +92,7 @@ public:
     const auto folder = dir + "/exports";
     app_settings().setValue("studio/imageExportRoot", folder);
     const auto path = dir + "/预览.png";
-    QImage input(160,80,QImage::Format_RGB32);
+    QImage input(1200,800,QImage::Format_RGB32);
     input.fill(QColor("#198763"));
     require(input.save(path),"save export fixture");
     window.open_document_path(path);
@@ -130,6 +132,30 @@ public:
     QApplication::sendEvent(card,&enter);
     auto* motion=card->findChild<QVariantAnimation*>("quickExportHoverMotion");
     require(motion && motion->state()==QAbstractAnimation::Running,"hover starts floating preview");
+    auto* thumb=card->findChild<QLabel*>();
+    require(thumb && thumb->size()==QSize(232,154),"larger thumbnail surface");
+    motion->setCurrentTime(0);
+    card->layout()->activate();
+    const auto rest=thumb->geometry().top();
+    motion->setCurrentTime(motion->duration()/2);
+    card->layout()->activate();
+    require(rest-thumb->geometry().top()>=7,"visible hover lift");
+    auto* previewButton=card->findChild<QPushButton*>("quickExportView");
+    auto* folderButton=card->findChild<QPushButton*>("quickExportFolder");
+    require(previewButton && folderButton && previewButton->x()<folderButton->x() &&
+            previewButton->y()==folderButton->y() && folderButton->toolTip()==folder,"two adjacent file actions");
+    bool fullResolution=false;
+    QTimer::singleShot(180,&window,[&] {
+      auto* dialog=window.findChild<QDialog*>("quickExportPreview");
+      if (!dialog) return;
+      auto* view=dynamic_cast<ZoomableImagePreview*>(dialog->findChild<QWidget*>("quickExportPreviewImage"));
+      fullResolution=view && view->image().size()==input.size() && dialog->property("exportPath")==saved;
+      dialog->close();
+    });
+    previewButton->click();
+    wait(450);
+    require(fullResolution,"preview uses the saved original at full resolution");
+    QApplication::sendEvent(card,&enter);
     wait(5500);
     require(card && !card->isHidden(),"hover holds card past timeout");
     bool correctFile=false;
@@ -596,7 +622,7 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
-      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.32 Beta");
+      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.33 Beta");
       require(w.windowTitle() == studioTitle, "welcome window title");
       {
         const QString folder = dir + "/Templates";
@@ -651,7 +677,7 @@ public:
         QApplication::sendEvent(fileList->viewport(), &zoom);
         require(slider->value() == oldZoom + slider->singleStep(), "wheel updates this card's slider");
         const auto* fork = restored.findChild<QLabel*>("startPanelFork");
-        require(fork && fork->text().contains("https://github.com/ikun2027/Patchy-Pro") && fork->text().contains("60 additional features"), "fork credit and feature count");
+        require(fork && fork->text().contains("https://github.com/ikun2027/Patchy-Pro") && fork->text().contains("61 additional features"), "fork credit and feature count");
         slider->setValue(256);
         const int largeCell = fileList->grid_cell_size().width();
         slider->setValue(68);

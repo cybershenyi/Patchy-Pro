@@ -37990,6 +37990,10 @@ Locked: %1</source>
         <source>Copy to other documents</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>View preview</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

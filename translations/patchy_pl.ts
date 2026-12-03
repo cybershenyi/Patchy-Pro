@@ -38200,6 +38200,10 @@ Zablokowano: %1</translation>
         <source>Copy to other documents</source>
         <translation>Kopiuj do innych dokumentów</translation>
     </message>
+    <message>
+        <source>View preview</source>
+        <translation>Pokaż podgląd</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

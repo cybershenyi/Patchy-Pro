@@ -38200,6 +38200,10 @@ Locked: %1</source>
         <source>Copy to other documents</source>
         <translation>Копировать в другие документы</translation>
     </message>
+    <message>
+        <source>View preview</source>
+        <translation>Предпросмотр</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

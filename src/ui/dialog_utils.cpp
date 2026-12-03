@@ -1678,6 +1678,18 @@ void place_dialog(QDialog& dialog, bool remember_position) {
 #else
   grow_dialog_for_text_size(dialog);
 #endif
+  const QRect anchor = dialog.property("documentTabAnchor").toRect();
+  if (anchor.isValid()) {
+    if (const auto* screen = QGuiApplication::screenAt(anchor.center())) {
+      const auto area = screen->availableGeometry();
+      const auto frame = dialog_placement_size(dialog) + (dialog.frameGeometry().size() - dialog.size());
+      const int y = anchor.bottom() + frame.height() <= area.bottom()
+                        ? anchor.bottom() + 1 : anchor.top() - frame.height();
+      dialog.move(std::clamp(anchor.left(), area.left(), std::max(area.left(), area.right() - frame.width() + 1)),
+                  std::clamp(y, area.top(), std::max(area.top(), area.bottom() - frame.height() + 1)));
+      return;
+    }
+  }
   if (!remember_position || !restore_dialog_position(dialog)) {
     dialog.move(centered_dialog_position(dialog));
   }

@@ -284,6 +284,7 @@ QWidget* thumbnail_slider(RecentFileList* list, const QString& key) {
   zoom->setAccessibleName(zoom->toolTip());
   row->addWidget(zoom);
   row->addWidget(new QLabel(QStringLiteral("+"), group));
+  list->set_zoom_handler([zoom](int steps) { zoom->setValue(zoom->value() + steps * zoom->singleStep()); });
   list->set_grid_target_width(zoom->value());
   QObject::connect(zoom, &QSlider::valueChanged, list, [list, key](int size) {
     list->set_grid_target_width(size);
@@ -429,6 +430,15 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   header_text->addWidget(tagline);
   header_text->addSpacing(4);
   header_text->addWidget(home_row);
+  const auto fork_link = QStringLiteral("<a style=\"color:@link_text; text-decoration:none;\" "
+                                        "href=\"https://github.com/ikun2027/Patchy\">ikun2027/Patchy</a>");
+  const auto fork_credit = make_credit_label("startPanelFork", QT_TR_NOOP("Studio fork: %1"),
+                                              fork_link);
+  retranslation_callbacks_.push_back([fork_credit, fork_link] {
+    set_themed_label_text(*fork_credit, tr("Studio fork: %1").arg(fork_link) + QStringLiteral(" · ") +
+                          tr("%1 additional features").arg(PATCHY_STUDIO_FEATURE_COUNT));
+  });
+  header_text->addWidget(fork_credit);
   header_text->addStretch(1);
   header_row->addLayout(header_text);
   header_row->addStretch(1);
@@ -767,6 +777,12 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
       column->addWidget(new HomeHeightGrip(list, key + "/height"));
       auto* cache = recent_thumbnails_;
       auto* watcher = new QFileSystemWatcher(card);
+      const auto current = std::make_shared<QString>(path);
+      auto* up = new QToolButton(card);
+      up->setObjectName("homeFolderUp");
+      up->setIcon(style()->standardIcon(QStyle::SP_ArrowUp));
+      up->setToolTip(QCoreApplication::translate("QFileDialog", "Parent Directory"));
+      titleRow->insertWidget(0, up);
       const auto files = std::make_shared<QStringList>();
       const auto filter = [=] {
         fill_recent_file_list(*list, *files, search->text(),
@@ -776,10 +792,19 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
         zoom->setEnabled(grid);
       };
       const auto refresh = [=] {
-        const QDir dir(path);
+        while (*current != path && !QDir(*current).exists())
+          *current = QFileInfo(*current).absolutePath();
+        const QDir dir(*current);
+        up->setVisible(*current != path);
+        name->setText(dir.dirName());
+        name->setToolTip(dir.absolutePath());
+        for (const auto& watched : watcher->directories())
+          if (watched != *current) watcher->removePath(watched);
         files->clear();
         if (dir.exists()) {
-          if (!watcher->directories().contains(path)) watcher->addPath(path);
+          if (!watcher->directories().contains(*current)) watcher->addPath(*current);
+          for (const auto& child : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks, QDir::Name | QDir::IgnoreCase))
+            *files << dir.filePath(child);
           const QStringList filters =
               daily ? QStringList{"*.psd", "*.psb"}
                     : QStringList{"*.psd", "*.psb", "*.png", "*.jpg", "*.jpeg", "*.webp", "*.tif", "*.tiff",
@@ -802,7 +827,19 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
       });
       connect(cache, &RecentThumbnailCache::thumbnail_changed, list,
               [list](const QString& p) { list->update_path(p); });
-      connect(list, &QListWidget::itemClicked, card, [this](QListWidgetItem* item) {
+      connect(up, &QToolButton::clicked, card, [=] {
+        if (*current == path) return;
+        *current = QFileInfo(*current).absolutePath();
+        search->clear();
+        refresh();
+      });
+      connect(list, &QListWidget::itemClicked, card, [=, this](QListWidgetItem* item) {
+        if (item->data(kRecentDirectoryRole).toBool()) {
+          *current = item->data(kRecentPathRole).toString();
+          search->clear();
+          refresh();
+          return;
+        }
         const auto p = item->data(kRecentPathRole).toString();
         if (!p.isEmpty()) emit recent_file_requested(p);
       });
@@ -897,7 +934,7 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
       color: @start_panel_tagline_text;
       font-size: 12px;
     }
-    QLabel#startPanelCredit, QLabel#startPanelHome {
+    QLabel#startPanelCredit, QLabel#startPanelHome, QLabel#startPanelFork {
       background: transparent;
       color: @start_panel_muted_text;
       font-size: 11px;
@@ -1067,7 +1104,7 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   QWidget* previous = nullptr;
   for (auto* widget : std::initializer_list<QWidget*>{
            findChild<QLabel*>(QStringLiteral("startPanelCredit")), findChild<QLabel*>(QStringLiteral("startPanelHome")),
-           new_button, clipboard_button_, open_button, recent_filter_edit_, recent_list_view_button_,
+           findChild<QLabel*>(QStringLiteral("startPanelFork")), new_button, clipboard_button_, open_button, recent_filter_edit_, recent_list_view_button_,
            recent_grid_view_button_}) {
     if (widget == nullptr) {
       continue;

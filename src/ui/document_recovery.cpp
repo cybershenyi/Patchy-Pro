@@ -4,6 +4,7 @@
 
 #include "support/path_utils.hpp"
 #include "ui/qt_paths.hpp"
+#include "ui/scratch_location.hpp"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -35,6 +36,8 @@ QString RecoveryInstanceFolder::recovery_root() {
   if (!override_dir.isEmpty()) {
     return QDir(override_dir).absolutePath();
   }
+  const QString selected = app_settings().value(kScratchPath).toString();
+  if (scratch_location_available(selected)) return scratch_recovery_root(selected);
   // Local, not roaming: recovery belongs to this machine's sessions (app_data_migration.hpp).
   return QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)).filePath(QStringLiteral("AutoRecover"));
 }
@@ -63,6 +66,9 @@ bool RecoveryInstanceFolder::ensure_created() {
     return true;
   }
   std::error_code error;
+  // Never recreate a detached mount path on the system drive.
+  if (directory_.parent_path().filename() == "Patchy-AutoRecover" &&
+      !std::filesystem::is_directory(directory_.parent_path().parent_path(), error)) return false;
   std::filesystem::create_directories(directory_, error);
   if (error) {
     return false;

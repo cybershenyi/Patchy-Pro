@@ -73,7 +73,7 @@ count them (worst case one extra full copy, the same as an undo state).
 ## On disk
 
 `<root>/<pid>-<start ms>/` per running instance, where `<root>` is
-`PATCHY_RECOVERY_DIR` when set, else `<QStandardPaths::AppLocalDataLocation>/AutoRecover`
+`PATCHY_RECOVERY_DIR` when set, else `Patchy-AutoRecover` under the available scratch folder chosen before launch, else `<QStandardPaths::AppLocalDataLocation>/AutoRecover`
 (`%LOCALAPPDATA%\RTsoft\Patchy\AutoRecover` on Windows, kept out of the roaming profile). The folder is created by the first
 write, never by construction, so an instance that never wrote leaves nothing behind.
 

@@ -1124,6 +1124,13 @@
     </message>
 </context>
 <context>
+    <name>QFileDialog</name>
+    <message>
+        <source>Parent Directory</source>
+        <translation>Cartella superiore</translation>
+    </message>
+</context>
+<context>
     <name>QObject</name>
     <message>
         <source>Patchy raster image editor.</source>
@@ -37807,6 +37814,38 @@ Bloccato: %1</translation>
         <source>Default export folder</source>
         <translation>Cartella di esportazione predefinita</translation>
     </message>
+    <message>
+        <source>Name from image</source>
+        <translation>Nome da immagine</translation>
+    </message>
+    <message>
+        <source>Browse...</source>
+        <translation>Sfoglia…</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Ripristina</translation>
+    </message>
+    <message>
+        <source>Available space: %1</source>
+        <translation>Spazio disponibile: %1</translation>
+    </message>
+    <message>
+        <source>Drive unavailable. Using system storage.</source>
+        <translation>Disco non disponibile. È in uso lo spazio di sistema.</translation>
+    </message>
+    <message>
+        <source>Choose a folder on an internal or external drive for temporary image encoding, scans and smart object editing. Recovery copies use this location from the next launch. Undo history stays in memory.</source>
+        <translation>Scegli una cartella interna o esterna per i file temporanei di codifica delle immagini, scansione e modifica degli oggetti avanzati. Dal prossimo avvio verrà usata anche per le copie di recupero. La cronologia resta in memoria.</translation>
+    </message>
+    <message>
+        <source>Scratch disk</source>
+        <translation>Disco di memoria virtuale</translation>
+    </message>
+    <message>
+        <source>Cannot write to this folder.</source>
+        <translation>Impossibile scrivere in questa cartella.</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -41588,6 +41627,14 @@ Bloccato: %1</translation>
     <message>
         <source>Return to editor</source>
         <translation>Torna all’editor</translation>
+    </message>
+    <message>
+        <source>Studio fork: %1</source>
+        <translation>Fork Studio: %1</translation>
+    </message>
+    <message>
+        <source>%1 additional features</source>
+        <translation>%1 funzioni aggiuntive</translation>
     </message>
 </context>
 <context>

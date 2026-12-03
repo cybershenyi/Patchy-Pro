@@ -6160,7 +6160,10 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   text_character_button_->setObjectName(QStringLiteral("textCharacterButton"));
   bind_tooltip(text_character_button_, QT_TR_NOOP("Character panel (leading, tracking, glyph scales)"));
   text_character_button_->setFocusPolicy(Qt::NoFocus);
-  add_option_separator({CanvasTool::Text, CanvasTool::TypeMask});
+  auto* panel_separator = make_option_separator();
+  panel_separator->setProperty(kOptionsBarCollapsibleProperty, true);
+  register_option_action(panel_separator, {CanvasTool::Text, CanvasTool::TypeMask});
+  text_character_button_->setProperty(kOptionsBarCollapsibleProperty, true);
   add_option_widget(text_character_button_, {CanvasTool::Text, CanvasTool::TypeMask});
   connect(text_character_button_, &QPushButton::clicked, this, [this] { open_text_character_dialog(); });
   // Paragraph panel: same live-session rules as the Character panel (Qt::NoFocus).
@@ -6169,6 +6172,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   text_paragraph_button_->setObjectName(QStringLiteral("textParagraphButton"));
   bind_tooltip(text_paragraph_button_, QT_TR_NOOP("Paragraph panel (alignment, indents, spacing)"));
   text_paragraph_button_->setFocusPolicy(Qt::NoFocus);
+  text_paragraph_button_->setProperty(kOptionsBarCollapsibleProperty, true);
   add_option_widget(text_paragraph_button_, {CanvasTool::Text, CanvasTool::TypeMask});
   connect(text_paragraph_button_, &QPushButton::clicked, this, [this] { open_text_paragraph_dialog(); });
   connect(text_font_combo_, &QFontComboBox::currentFontChanged, this, [this](const QFont& chosen) {

@@ -80,3 +80,5 @@ On a vector shape, Properties offers solid fill stacks, stroke opacity and align
 F12 writes an image to the desktop’s PS导出 folder. F10 writes a dated PSD archive as well and closes the document after both files succeed. The receipt names each file and links to its folder.
 
 Filter > Percentage Quality Copy (Shift+F11) stamps the visible canvas into an aligned top layer at 60%, 40%, 30%, or 10% JPEG quality. Its editable mask comes from the current selection, including partial coverage. The dialog remembers the last successful quality.
+
+The welcome screen links to the fork and shows the number of entries in the [Studio feature inventory](studio-feature-inventory.md). Preferences > Scratch disk selects storage for temporary encoding, scans, external smart-object editing and recovery copies. Undo history uses RAM.

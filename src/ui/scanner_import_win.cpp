@@ -1,3 +1,4 @@
+#include "ui/scratch_location.hpp"
 // WIA 2.0 scanner/camera acquisition. IWiaDevMgr2::GetImageDlg shows the full system
 // scan dialog (device selection included) and transfers straight to files in one call, so
 // no IWiaTransfer callback machinery is needed. Compiled on Windows only (see CMakeLists).
@@ -98,7 +99,7 @@ ScannerAcquireResult acquire_image_from_scanner(QWidget* parent) {
     return result;
   }
 
-  const auto folder = QDir::toNativeSeparators(QStandardPaths::writableLocation(QStandardPaths::TempLocation));
+  const auto folder = QDir::toNativeSeparators(scratch_directory());
   const auto base_name = QStringLiteral("patchy-scan-%1").arg(QCoreApplication::applicationPid());
   BSTR folder_bstr = SysAllocString(reinterpret_cast<const wchar_t*>(folder.utf16()));
   BSTR file_bstr = SysAllocString(reinterpret_cast<const wchar_t*>(base_name.utf16()));

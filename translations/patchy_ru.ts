@@ -1125,6 +1125,13 @@
     </message>
 </context>
 <context>
+    <name>QFileDialog</name>
+    <message>
+        <source>Parent Directory</source>
+        <translation>Родительская папка</translation>
+    </message>
+</context>
+<context>
     <name>QObject</name>
     <message>
         <source>Patchy raster image editor.</source>
@@ -37929,6 +37936,38 @@ Locked: %1</source>
         <source>Default export folder</source>
         <translation>Папка экспорта по умолчанию</translation>
     </message>
+    <message>
+        <source>Name from image</source>
+        <translation>Назвать по изображению</translation>
+    </message>
+    <message>
+        <source>Browse...</source>
+        <translation>Обзор…</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Сбросить</translation>
+    </message>
+    <message>
+        <source>Available space: %1</source>
+        <translation>Свободно: %1</translation>
+    </message>
+    <message>
+        <source>Drive unavailable. Using system storage.</source>
+        <translation>Диск недоступен. Используется системное хранилище.</translation>
+    </message>
+    <message>
+        <source>Choose a folder on an internal or external drive for temporary image encoding, scans and smart object editing. Recovery copies use this location from the next launch. Undo history stays in memory.</source>
+        <translation>Выберите папку на внутреннем или внешнем диске для временных файлов кодирования изображений, сканирования и редактирования смарт-объектов. Со следующего запуска в ней также будут храниться копии для восстановления. История отмены остаётся в оперативной памяти.</translation>
+    </message>
+    <message>
+        <source>Scratch disk</source>
+        <translation>Рабочий диск</translation>
+    </message>
+    <message>
+        <source>Cannot write to this folder.</source>
+        <translation>Запись в эту папку невозможна.</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -41715,6 +41754,14 @@ Locked: %1</source>
     <message>
         <source>Return to editor</source>
         <translation>Вернуться в редактор</translation>
+    </message>
+    <message>
+        <source>Studio fork: %1</source>
+        <translation>Ветка Studio: %1</translation>
+    </message>
+    <message>
+        <source>%1 additional features</source>
+        <translation>Дополнительных функций: %1</translation>
     </message>
 </context>
 <context>

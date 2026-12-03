@@ -1,3 +1,4 @@
+#include "ui/scratch_location.hpp"
 // Edit in Default App for embedded smart objects whose contents Patchy can't re-encode
 // (GitHub issue 620; docs/smart-object-editing.md, "Edit in Default App").
 #include "ui/main_window.hpp"
@@ -134,7 +135,7 @@ std::optional<QString> MainWindow::start_external_smart_object_edit(DocumentSess
       }
     }
     if (folder.isEmpty()) {
-      QTemporaryDir temporary(QDir::temp().filePath(QStringLiteral("patchy-so-edit-XXXXXX")));
+      QTemporaryDir temporary(QDir(scratch_directory()).filePath(QStringLiteral("patchy-so-edit-XXXXXX")));
       if (!temporary.isValid()) {
         show_status_error(tr("Could not create a temporary folder for the contents"));
         return std::nullopt;

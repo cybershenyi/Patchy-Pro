@@ -1123,6 +1123,13 @@
     </message>
 </context>
 <context>
+    <name>QFileDialog</name>
+    <message>
+        <source>Parent Directory</source>
+        <translation>親フォルダー</translation>
+    </message>
+</context>
+<context>
     <name>QObject</name>
     <message>
         <source>Rotate Canvas</source>
@@ -37685,6 +37692,38 @@ Locked: %1</source>
         <source>Default export folder</source>
         <translation>既定の書き出し先</translation>
     </message>
+    <message>
+        <source>Name from image</source>
+        <translation>画像から命名</translation>
+    </message>
+    <message>
+        <source>Browse...</source>
+        <translation>参照…</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>リセット</translation>
+    </message>
+    <message>
+        <source>Available space: %1</source>
+        <translation>空き容量：%1</translation>
+    </message>
+    <message>
+        <source>Drive unavailable. Using system storage.</source>
+        <translation>ドライブを利用できないため、システムストレージを使用します。</translation>
+    </message>
+    <message>
+        <source>Choose a folder on an internal or external drive for temporary image encoding, scans and smart object editing. Recovery copies use this location from the next launch. Undo history stays in memory.</source>
+        <translation>内蔵または外付けドライブから、画像のエンコード、スキャン、スマートオブジェクトの外部編集に使う一時フォルダーを選びます。次回起動時から復元用コピーもここに保存します。取り消し履歴はメモリに保持します。</translation>
+    </message>
+    <message>
+        <source>Scratch disk</source>
+        <translation>仮想記憶ディスク</translation>
+    </message>
+    <message>
+        <source>Cannot write to this folder.</source>
+        <translation>このフォルダーには書き込めません。</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -41461,6 +41500,14 @@ Locked: %1</source>
     <message>
         <source>Return to editor</source>
         <translation>編集画面に戻る</translation>
+    </message>
+    <message>
+        <source>Studio fork: %1</source>
+        <translation>Studio 派生版：%1</translation>
+    </message>
+    <message>
+        <source>%1 additional features</source>
+        <translation>追加機能 %1 件</translation>
     </message>
 </context>
 <context>

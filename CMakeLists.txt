@@ -1307,6 +1307,12 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/theme_packages.qrc.new" "${PATCHY_THEME_PACKAGES_QRC_TEXT}")
     configure_file("${CMAKE_CURRENT_BINARY_DIR}/theme_packages.qrc.new"
                    "${CMAKE_CURRENT_BINARY_DIR}/theme_packages.qrc" COPYONLY)
+    set(studio_inventory ${PROJECT_SOURCE_DIR}/docs/studio-feature-inventory.md)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${studio_inventory}")
+    file(STRINGS "${studio_inventory}" studio_features REGEX "^- ")
+    list(LENGTH studio_features studio_feature_count)
+    set_property(SOURCE src/ui/start_panel.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+                 PATCHY_STUDIO_FEATURE_COUNT=${studio_feature_count})
     add_library(patchy_ui
       src/ui/action_icons.cpp
       src/ui/icon_theme.hpp
@@ -2035,6 +2041,7 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       target_sources(patchy_ui PRIVATE
         src/ui/coalesced_pointer_input_mac.mm
         src/ui/dialog_utils_mac.mm
+        src/ui/image_name_mac.mm
         src/ui/display_hdr_info_mac.mm
         src/ui/scanner_import_mac.mm
         src/ui/sound_effects_mac.mm
@@ -2044,6 +2051,7 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       # existing dialog utility translation unit. The sound backend retains live
       # NSSounds the same ARC way.
       set_source_files_properties(src/ui/scanner_import_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+      set_source_files_properties(src/ui/image_name_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
       set_source_files_properties(src/ui/sound_effects_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
       set_source_files_properties(src/ui/display_hdr_info_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
       # AVFoundation: AVAudioEngine plays the gapless looping theme sounds.
@@ -2051,6 +2059,7 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
         "-framework AppKit"
         "-framework AVFoundation"
         "-framework Quartz"
+        "-framework Vision"
         "-framework ImageCaptureCore"
         # Security: the keychain item a remembered OpenAI API key lives in.
         "-framework Security"

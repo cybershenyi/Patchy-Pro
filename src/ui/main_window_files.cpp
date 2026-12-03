@@ -32,6 +32,7 @@
 #include "ui/desktop_only_feature.hpp"
 #include "ui/document_save_coordinator.hpp"
 #include "ui/document_file_rename.hpp"
+#include "ui/ocr_recognition.hpp"
 #ifndef Q_OS_WASM
 #include "ui/document_recovery_coordinator.hpp"
 #endif
@@ -4765,7 +4766,28 @@ bool same_stored_path(const QString& left, const QString& right) {
 
 void MainWindow::rename_document_file(std::int64_t session_id) {
   const auto* target_session = session_with_id(session_id);
-  if (target_session == nullptr || target_session->path.isEmpty()) {
+  if (!target_session) return;
+  QRect anchor;
+  if (const int index = document_tabs_->indexOf(target_session->canvas); index >= 0) {
+    auto* bar = document_tabs_->tabBar();
+    anchor = bar->tabRect(index);
+    anchor.moveTopLeft(bar->mapToGlobal(anchor.topLeft()));
+  }
+  const auto snapshot = [this, session_id]() -> QImage {
+    const auto* session = session_with_id(session_id);
+    if (!session) return {};
+    QString error;
+    const auto source = ocr_source_image(session->document, {}, {}, &error);
+    return source ? source->image : QImage{};
+  };
+  if (target_session->path.isEmpty()) {
+    (void)request_file_rename(this, target_session->title, [this, session_id](const QString& path) -> QString {
+      if (auto* session = session_with_id(session_id)) {
+        session->title = QFileInfo(path).fileName();
+        refresh_document_tab_titles();
+      }
+      return {};
+    }, anchor, snapshot);
     return;
   }
   const auto old_path = QFileInfo(target_session->path).absoluteFilePath();
@@ -4791,7 +4813,7 @@ void MainWindow::rename_document_file(std::int64_t session_id) {
         break;
     }
     return tr("Could not rename the file: %1").arg(result.detail);
-  });
+  }, anchor, snapshot);
 }
 
 void MainWindow::adopt_renamed_document_path(const QString& old_path, const QString& new_path) {

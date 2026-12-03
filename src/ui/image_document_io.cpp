@@ -1,3 +1,4 @@
+#include "ui/scratch_location.hpp"
 #include "ui/image_document_io.hpp"
 #include "color/rgb_profiles.hpp"
 #include "ui/document_save_coordinator.hpp"
@@ -3305,7 +3306,7 @@ std::vector<std::uint8_t> encode_flat_image_bytes(const Document& document, cons
                                                   std::vector<std::string>* notices) {
   // Through write_flat_image_file into a private folder, so the bytes are exactly what an
   // export of the same options writes, for every format and its animated forms.
-  const QTemporaryDir directory(QDir::temp().filePath(QStringLiteral("patchy-encode-XXXXXX")));
+  const QTemporaryDir directory(QDir(scratch_directory()).filePath(QStringLiteral("patchy-encode-XXXXXX")));
   if (!directory.isValid()) {
     throw std::runtime_error(directory.errorString().toStdString());
   }

@@ -1125,6 +1125,13 @@
     </message>
 </context>
 <context>
+    <name>QFileDialog</name>
+    <message>
+        <source>Parent Directory</source>
+        <translation>Folder nadrzędny</translation>
+    </message>
+</context>
+<context>
     <name>QObject</name>
     <message>
         <source>Patchy raster image editor.</source>
@@ -37929,6 +37936,38 @@ Zablokowano: %1</translation>
         <source>Default export folder</source>
         <translation>Domyślny folder eksportu</translation>
     </message>
+    <message>
+        <source>Name from image</source>
+        <translation>Nazwa z obrazu</translation>
+    </message>
+    <message>
+        <source>Browse...</source>
+        <translation>Przeglądaj…</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Resetuj</translation>
+    </message>
+    <message>
+        <source>Available space: %1</source>
+        <translation>Dostępne miejsce: %1</translation>
+    </message>
+    <message>
+        <source>Drive unavailable. Using system storage.</source>
+        <translation>Dysk niedostępny. Używana jest pamięć systemowa.</translation>
+    </message>
+    <message>
+        <source>Choose a folder on an internal or external drive for temporary image encoding, scans and smart object editing. Recovery copies use this location from the next launch. Undo history stays in memory.</source>
+        <translation>Wybierz folder na dysku wewnętrznym lub zewnętrznym dla plików tymczasowych kodowania obrazów, skanowania i edycji obiektów inteligentnych. Od następnego uruchomienia trafią tam także kopie odzyskiwania. Historia cofania pozostaje w pamięci RAM.</translation>
+    </message>
+    <message>
+        <source>Scratch disk</source>
+        <translation>Dysk roboczy</translation>
+    </message>
+    <message>
+        <source>Cannot write to this folder.</source>
+        <translation>Nie można zapisać w tym folderze.</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -41715,6 +41754,14 @@ Zablokowano: %1</translation>
     <message>
         <source>Return to editor</source>
         <translation>Wróć do edytora</translation>
+    </message>
+    <message>
+        <source>Studio fork: %1</source>
+        <translation>Fork Studio: %1</translation>
+    </message>
+    <message>
+        <source>%1 additional features</source>
+        <translation>Dodatkowe funkcje: %1</translation>
     </message>
 </context>
 <context>

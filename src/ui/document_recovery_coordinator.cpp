@@ -1,4 +1,7 @@
 #include "ui/document_recovery_coordinator.hpp"
+#include "ui/scratch_location.hpp"
+#include <QStandardPaths>
+#include <QFile>
 
 #ifndef Q_OS_WASM
 
@@ -69,7 +72,21 @@ std::vector<recovery::RecoveryEntry> DocumentRecoveryCoordinator::list_entries()
 }
 
 std::vector<OrphanedRecoveryFolder> DocumentRecoveryCoordinator::list_orphaned() {
-  return RecoveryInstanceFolder::scan_orphaned(RecoveryInstanceFolder::recovery_root());
+  QStringList roots{RecoveryInstanceFolder::recovery_root()};
+  if (qEnvironmentVariableIsEmpty("PATCHY_RECOVERY_DIR")) {
+    roots << QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)).filePath("AutoRecover");
+    auto locations = app_settings().value(kPreviousScratchPaths).toStringList();
+    locations << app_settings().value(kScratchPath).toString();
+    for (const auto& location : locations)
+      if (!location.isEmpty() && QDir(location).exists()) roots << scratch_recovery_root(location);
+  }
+  roots.removeDuplicates();
+  std::vector<OrphanedRecoveryFolder> result;
+  for (const auto& root : roots) {
+    auto found = RecoveryInstanceFolder::scan_orphaned(root);
+    result.insert(result.end(), found.begin(), found.end());
+  }
+  return result;
 }
 
 void DocumentRecoveryCoordinator::discard_folder_on_release() {
@@ -126,6 +143,15 @@ QStringList DocumentRecoveryCoordinator::write_now(bool wait) {
   QStringList written;
   if (write_in_flight_ || host_.recovery_busy()) {
     return written;
+  }
+  const auto root = folder_->directory().parent_path();
+  if (root.filename() == "Patchy-AutoRecover" && qEnvironmentVariableIsEmpty("PATCHY_RECOVERY_DIR") &&
+      !scratch_location_available(to_qstring(root.parent_path()))) {
+    // The drive disappeared during the session. Start a fresh recovery set locally,
+    // including documents already checkpointed on the detached volume.
+    const auto local = QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)).filePath("AutoRecover");
+    folder_ = std::make_shared<RecoveryInstanceFolder>(local);
+    marks_.clear();
   }
   auto jobs = std::make_shared<std::vector<RecoveryJob>>(host_.collect_recovery_jobs(marks_));
   if (jobs->empty()) {
@@ -225,8 +251,7 @@ std::vector<std::int64_t> DocumentRecoveryCoordinator::recover_orphaned_document
       if (const auto mark = host_.modified_session_mark(session_id); mark.has_value() && folder_->ensure_created()) {
         const auto& directory = folder_->directory();
         std::error_code error;
-        std::filesystem::rename(psb_path, recovery::document_path(directory, session_id), error);
-        if (!error) {
+        if (QFile::rename(to_qstring(psb_path), to_qstring(recovery::document_path(directory, session_id)))) {
           adopted = true;
           std::filesystem::rename(sidecar_path, recovery::sidecar_path(directory, session_id), error);
           if (error) {

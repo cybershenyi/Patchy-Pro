@@ -60,6 +60,7 @@
 #include <QString>
 #include <QStringLiteral>
 #include <QTabBar>
+#include <QToolButton>
 #include <QTimer>
 #include <QWidget>
 #include <Qt>
@@ -1583,6 +1584,30 @@ void MainWindow::set_document_tab_label(int tab_index, const DocumentSession& ta
   if (document_tabs_ == nullptr || tab_index < 0 || tab_index >= document_tabs_->count()) {
     return;
   }
+  auto* bar = document_tabs_->tabBar();
+  auto* left = bar->tabButton(tab_index, QTabBar::LeftSide);
+  if (!left || left->objectName() != QStringLiteral("documentTabClose")) {
+    for (const auto side : {QTabBar::LeftSide, QTabBar::RightSide}) {
+      if (auto* old = bar->tabButton(tab_index, side)) {
+        bar->setTabButton(tab_index, side, nullptr);
+        old->deleteLater();
+      }
+    }
+    auto* close = new QToolButton(bar);
+    close->setObjectName("documentTabClose");
+    close->setText(QStringLiteral("×"));
+    close->setAutoRaise(true);
+    close->setFixedSize(18, 18);
+    close->setFocusPolicy(Qt::NoFocus);
+    bind_tooltip(close, QT_TR_NOOP("Close Tab"));
+    connect(close, &QToolButton::clicked, bar, [this, id = target_session.session_id] {
+      if (const auto* session = session_with_id(id)) {
+        const int index = document_tabs_->indexOf(session->canvas);
+        if (index >= 0) close_document_tab(index);
+      }
+    });
+    bar->setTabButton(tab_index, QTabBar::LeftSide, close);
+  }
   const auto title = session_display_title(target_session);
   if (document_tabs_->tabText(tab_index) != title) {
     document_tabs_->setTabText(tab_index, title);
@@ -1664,7 +1689,7 @@ void MainWindow::refresh_document_window_title() {
   setWindowFilePath(active ? active->path : QString());
   setWindowModified(active && session_is_modified(*active));
 #endif
-  setWindowTitle(QStringLiteral("Patchy Pro 2026 · 1.44.25 Beta"));
+  setWindowTitle(QStringLiteral("Patchy Pro 2026 · 1.44.26 Beta"));
 }
 
 void MainWindow::set_session_saved(DocumentSession& target_session) {

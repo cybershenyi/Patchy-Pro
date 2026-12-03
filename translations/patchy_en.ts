@@ -1124,6 +1124,13 @@
     </message>
 </context>
 <context>
+    <name>QFileDialog</name>
+    <message>
+        <source>Parent Directory</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>QObject</name>
     <message>
         <source>Patchy raster image editor.</source>
@@ -37723,6 +37730,38 @@ Locked: %1</source>
         <source>Default export folder</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Name from image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Browse...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Available space: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drive unavailable. Using system storage.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a folder on an internal or external drive for temporary image encoding, scans and smart object editing. Recovery copies use this location from the next launch. Undo history stays in memory.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scratch disk</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cannot write to this folder.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -41504,6 +41543,14 @@ Locked: %1</source>
     <message>
         <source>Return to editor</source>
         <translation>Return to editor</translation>
+    </message>
+    <message>
+        <source>Studio fork: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 additional features</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

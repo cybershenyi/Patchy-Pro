@@ -5540,18 +5540,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(tab_bar, &QTabBar::tabBarDoubleClicked, this, [this](int index) {
       auto* tab = session_for_canvas(dynamic_cast<CanvasWidget*>(document_tabs_->widget(index)));
       if (!tab) return;
-      if (!tab->path.isEmpty()) {
-        rename_document_file(tab->session_id);
-        return;
-      }
-      const auto id = tab->session_id;
-      bool ok = false;
-      const auto name =
-          QInputDialog::getText(this, tr("Rename"), tr("Name"), QLineEdit::Normal, tab->title, &ok).trimmed();
-      if (auto* current = session_with_id(id); current && ok && !name.isEmpty()) {
-        current->title = name;
-        refresh_document_tab_titles();
-      }
+      rename_document_file(tab->session_id);
     });
     connect(tab_bar, &QTabBar::tabBarClicked, this, [this](int index) {
       if (document_tabs_ == nullptr || index < 0 || index != document_tabs_->currentIndex()) {

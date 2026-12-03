@@ -1124,6 +1124,13 @@
     </message>
 </context>
 <context>
+    <name>QFileDialog</name>
+    <message>
+        <source>Parent Directory</source>
+        <translation>Dossier parent</translation>
+    </message>
+</context>
+<context>
     <name>QObject</name>
     <message>
         <source>Patchy raster image editor.</source>
@@ -37807,6 +37814,38 @@ Verrouillé : %1</translation>
         <source>Default export folder</source>
         <translation>Dossier d’exportation par défaut</translation>
     </message>
+    <message>
+        <source>Name from image</source>
+        <translation>Nommer à partir de l’image</translation>
+    </message>
+    <message>
+        <source>Browse...</source>
+        <translation>Parcourir…</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Réinitialiser</translation>
+    </message>
+    <message>
+        <source>Available space: %1</source>
+        <translation>Espace disponible : %1</translation>
+    </message>
+    <message>
+        <source>Drive unavailable. Using system storage.</source>
+        <translation>Disque indisponible. Le stockage système est utilisé.</translation>
+    </message>
+    <message>
+        <source>Choose a folder on an internal or external drive for temporary image encoding, scans and smart object editing. Recovery copies use this location from the next launch. Undo history stays in memory.</source>
+        <translation>Choisissez un dossier sur un disque interne ou externe pour les fichiers temporaires d’encodage, de numérisation et de modification des objets dynamiques. Les copies de récupération y seront placées au prochain démarrage. L’historique reste en mémoire vive.</translation>
+    </message>
+    <message>
+        <source>Scratch disk</source>
+        <translation>Disque de travail</translation>
+    </message>
+    <message>
+        <source>Cannot write to this folder.</source>
+        <translation>Impossible d’écrire dans ce dossier.</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -41588,6 +41627,14 @@ Verrouillé : %1</translation>
     <message>
         <source>Return to editor</source>
         <translation>Revenir à l’éditeur</translation>
+    </message>
+    <message>
+        <source>Studio fork: %1</source>
+        <translation>Branche Studio : %1</translation>
+    </message>
+    <message>
+        <source>%1 additional features</source>
+        <translation>%1 fonctionnalités supplémentaires</translation>
     </message>
 </context>
 <context>

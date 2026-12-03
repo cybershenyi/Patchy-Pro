@@ -1124,6 +1124,13 @@
     </message>
 </context>
 <context>
+    <name>QFileDialog</name>
+    <message>
+        <source>Parent Directory</source>
+        <translation>Übergeordneter Ordner</translation>
+    </message>
+</context>
+<context>
     <name>QObject</name>
     <message>
         <source>Patchy raster image editor.</source>
@@ -37807,6 +37814,38 @@ Fixiert: %1</translation>
         <source>Default export folder</source>
         <translation>Standard-Exportordner</translation>
     </message>
+    <message>
+        <source>Name from image</source>
+        <translation>Name aus Bild</translation>
+    </message>
+    <message>
+        <source>Browse...</source>
+        <translation>Durchsuchen…</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Zurücksetzen</translation>
+    </message>
+    <message>
+        <source>Available space: %1</source>
+        <translation>Freier Speicher: %1</translation>
+    </message>
+    <message>
+        <source>Drive unavailable. Using system storage.</source>
+        <translation>Laufwerk nicht verfügbar. Systemspeicher wird verwendet.</translation>
+    </message>
+    <message>
+        <source>Choose a folder on an internal or external drive for temporary image encoding, scans and smart object editing. Recovery copies use this location from the next launch. Undo history stays in memory.</source>
+        <translation>Wählen Sie einen Ordner auf einem internen oder externen Laufwerk für temporäre Bildkodierung, Scans und die Bearbeitung von Smartobjekten. Wiederherstellungskopien nutzen ihn ab dem nächsten Start. Der Rückgängig-Verlauf bleibt im Arbeitsspeicher.</translation>
+    </message>
+    <message>
+        <source>Scratch disk</source>
+        <translation>Arbeitsvolume</translation>
+    </message>
+    <message>
+        <source>Cannot write to this folder.</source>
+        <translation>In diesen Ordner kann nicht geschrieben werden.</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -41588,6 +41627,14 @@ Fixiert: %1</translation>
     <message>
         <source>Return to editor</source>
         <translation>Zurück zum Editor</translation>
+    </message>
+    <message>
+        <source>Studio fork: %1</source>
+        <translation>Studio-Fork: %1</translation>
+    </message>
+    <message>
+        <source>%1 additional features</source>
+        <translation>%1 zusätzliche Funktionen</translation>
     </message>
 </context>
 <context>

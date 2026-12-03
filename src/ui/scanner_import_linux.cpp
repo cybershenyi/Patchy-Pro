@@ -1,3 +1,4 @@
+#include "ui/scratch_location.hpp"
 // Linux scanner and camera acquisition (docs/import-scanner.md): SANE for scanners, libgphoto2 for
 // cameras. Both libraries are loaded with dlopen at run time like fontconfig and libheif, so
 // the build needs no development packages and the AppImage bundles neither: the user's
@@ -724,7 +725,7 @@ QImage image_from_scan(const support::ScanImage& scan) {
 }
 
 QString temporary_scan_path(const QString& suffix) {
-  const auto folder = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+  const auto folder = scratch_directory();
   if (folder.isEmpty() || !QDir().mkpath(folder)) {
     return {};
   }

@@ -1124,6 +1124,13 @@
     </message>
 </context>
 <context>
+    <name>QFileDialog</name>
+    <message>
+        <source>Parent Directory</source>
+        <translation>Carpeta superior</translation>
+    </message>
+</context>
+<context>
     <name>QObject</name>
     <message>
         <source>Patchy raster image editor.</source>
@@ -37807,6 +37814,38 @@ Bloqueada: %1</translation>
         <source>Default export folder</source>
         <translation>Carpeta de exportación predeterminada</translation>
     </message>
+    <message>
+        <source>Name from image</source>
+        <translation>Nombrar desde la imagen</translation>
+    </message>
+    <message>
+        <source>Browse...</source>
+        <translation>Examinar…</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Restablecer</translation>
+    </message>
+    <message>
+        <source>Available space: %1</source>
+        <translation>Espacio disponible: %1</translation>
+    </message>
+    <message>
+        <source>Drive unavailable. Using system storage.</source>
+        <translation>Unidad no disponible. Se usa el almacenamiento del sistema.</translation>
+    </message>
+    <message>
+        <source>Choose a folder on an internal or external drive for temporary image encoding, scans and smart object editing. Recovery copies use this location from the next launch. Undo history stays in memory.</source>
+        <translation>Elige una carpeta interna o externa para los archivos temporales de codificación de imágenes, escaneos y edición de objetos inteligentes. Las copias de recuperación la usarán a partir del próximo inicio. El historial de deshacer permanece en la memoria.</translation>
+    </message>
+    <message>
+        <source>Scratch disk</source>
+        <translation>Disco de memoria virtual</translation>
+    </message>
+    <message>
+        <source>Cannot write to this folder.</source>
+        <translation>No se puede escribir en esta carpeta.</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -41588,6 +41627,14 @@ Bloqueada: %1</translation>
     <message>
         <source>Return to editor</source>
         <translation>Volver al editor</translation>
+    </message>
+    <message>
+        <source>Studio fork: %1</source>
+        <translation>Bifurcación Studio: %1</translation>
+    </message>
+    <message>
+        <source>%1 additional features</source>
+        <translation>%1 funciones adicionales</translation>
     </message>
 </context>
 <context>

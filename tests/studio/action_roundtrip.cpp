@@ -1,3 +1,8 @@
+#include <QDialogButtonBox>
+#include "ui/document_file_rename.hpp"
+#include "ui/document_recovery.hpp"
+#include "ui/scratch_location.hpp"
+#include <QWheelEvent>
 #include <QSlider>
 #include "ui/recent_file_list.hpp"
 #include "core/vector_shape.hpp"
@@ -149,7 +154,7 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
-      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.25 Beta");
+      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.26 Beta");
       require(w.windowTitle() == studioTitle, "welcome window title");
       {
         const QString folder = dir + "/Templates";
@@ -157,6 +162,7 @@ public:
         QImage templateImage(8,8,QImage::Format_RGB32);
         templateImage.fill(Qt::red);
         require(templateImage.save(folder + "/Sample.png"), "save template image");
+        require(QDir(folder).mkdir("Nested") && templateImage.save(folder + "/Nested/Child.png"), "nested template");
         QMimeData data;
         data.setUrls({QUrl::fromLocalFile(folder)});
         for (int i=0;i<2;++i) {
@@ -170,7 +176,7 @@ public:
         for (auto* list : restored.findChildren<QListWidget*>("studioPinnedFiles")) {
           if (list->property("folderPath").toString() == QFileInfo(folder).canonicalFilePath())
             foundTemplate =
-                list->count() == 1 && list->item(0)->data(kRecentPathRole).toString().endsWith("Sample.png");
+                list->count() == 2 && list->item(0)->data(kRecentDirectoryRole).toBool() && list->item(1)->data(kRecentPathRole).toString().endsWith("Sample.png");
           if (list->property("folderPath")
                   .toString()
                   .endsWith(QDate::currentDate().toString("yyyy-MM/yyyy.MM.dd")))
@@ -193,6 +199,16 @@ public:
         auto* slider = card->findChild<QSlider*>("homeThumbnailSize");
         auto* grip = card->findChild<QWidget*>("homeHeightGrip");
         require(slider && grip, "folder size controls");
+        fileList->itemClicked(fileList->item(0));
+        require(fileList->count() == 1 && fileList->item(0)->text() == "Child.png", "browse child folder");
+        card->findChild<QToolButton*>("homeFolderUp")->click();
+        require(fileList->count() == 2 && fileList->item(0)->data(kRecentDirectoryRole).toBool(), "return to pinned folder");
+        const int oldZoom = slider->value();
+        QWheelEvent zoom(QPointF(10,10), QPointF(10,10), {}, QPoint(0,120), Qt::NoButton, Qt::ControlModifier, Qt::NoScrollPhase, false);
+        QApplication::sendEvent(fileList->viewport(), &zoom);
+        require(slider->value() == oldZoom + slider->singleStep(), "wheel updates this card's slider");
+        const auto* fork = restored.findChild<QLabel*>("startPanelFork");
+        require(fork && fork->text().contains("https://github.com/ikun2027/Patchy") && fork->text().contains("additional features"), "fork credit and feature count");
         slider->setValue(256);
         const int largeCell = fileList->grid_cell_size().width();
         slider->setValue(68);
@@ -1130,6 +1146,57 @@ int main(int argc, char **argv) {
   patchy::ui::set_app_settings_root(tmp.path());
   patchy::ui::LocalizationManager::instance().set_language(qEnvironmentVariable("PATCHY_TEST_LANGUAGE", QStringLiteral("en")), false);
   try {
+    if (argc == 3 && QByteArray(argv[1]) == "--check-name-dialog") {
+      using namespace patchy::ui;
+      QWidget owner;
+      owner.show();
+      const QRect anchor(40, 108, 120, 28);
+      QTimer probe;
+      QString renamed;
+      bool started = false;
+      bool anchored = false;
+      QObject::connect(&probe, &QTimer::timeout, [&] {
+        auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        if (!dialog) return;
+        if (!started) {
+          anchored = (dialog->frameGeometry().topLeft() - QPoint(anchor.left(), anchor.bottom() + 1)).manhattanLength() <= 3;
+          dialog->findChild<QPushButton*>("nameFromImage")->click();
+          started = true;
+        } else if (dialog->findChild<QLineEdit*>("renameFileNameEdit")->text().startsWith("支付成功_充电_")) {
+          dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+        }
+      });
+      probe.start(100);
+      QTimer::singleShot(15000, &owner, [] { if (auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget())) dialog->reject(); });
+      const QImage image(QString::fromLocal8Bit(argv[2]));
+      const bool accepted = request_file_rename(&owner, tmp.filePath("fixture.psd"), [&](const QString& path) {
+        renamed = QFileInfo(path).fileName(); return QString{};
+      }, anchor, [image] { return image; });
+      std::cout << "anchored=" << anchored << " result=" << renamed.toStdString() << std::endl;
+      return accepted && anchored && renamed.endsWith(".psd") ? 0 : 1;
+    }
+    if (argc == 3 && QByteArray(argv[1]) == "--image-name") {
+      const auto stem = patchy::ui::suggested_image_stem(QImage(QString::fromLocal8Bit(argv[2])));
+      std::cout << stem.toStdString() << std::endl;
+      return stem.isEmpty() ? 1 : 0;
+    }
+    if (argc == 3 && QByteArray(argv[1]) == "--check-scratch") {
+      using namespace patchy::ui;
+      const QString base = QString::fromLocal8Bit(argv[2]);
+      QTemporaryDir external(QDir(base).filePath("patchy-test-XXXXXX"));
+      if (!external.isValid()) return 1;
+      app_settings().setValue(kScratchPath, external.path());
+      if (scratch_directory() != external.path()) return 2;
+      RecoveryInstanceFolder recovery(RecoveryInstanceFolder::recovery_root());
+      if (!recovery.ensure_created() || !recovery.directory_string().startsWith(external.path() + "/Patchy-AutoRecover/")) return 3;
+      QTemporaryDir encoded(QDir(scratch_directory()).filePath("patchy-encode-XXXXXX"));
+      QFile sample(encoded.filePath("sample.png"));
+      if (!sample.open(QIODevice::WriteOnly) || sample.write("test") != 4) return 4;
+      app_settings().setValue(kScratchPath, external.path() + "/missing");
+      if (scratch_directory() != QDir::tempPath()) return 5;
+      std::cout << "PASS scratch and recovery storage, disconnected-path fallback" << std::endl;
+      return 0;
+    }
     if (native) patchy::ui::verify_native_studio_window(tmp.path());
     else patchy::ui::StudioActionTest::run(tmp.path());
   } catch (const std::exception &e) {

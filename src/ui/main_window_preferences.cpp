@@ -26,6 +26,9 @@
 #include "support/atomic_file_write.hpp"
 #include "ui/action_icons.hpp"
 #include "ui/app_settings.hpp"
+#include "ui/scratch_location.hpp"
+#include <QLocale>
+#include <QTemporaryFile>
 #include "ui/pdf_import.hpp"
 #include "ui/brush_dynamics_popup.hpp"
 #include "ui/brush_tip_manager_dialog.hpp"
@@ -1256,6 +1259,50 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
   application_layout->addWidget(development_group);
   application_layout->addStretch(1);
   add_page(application_page, tr("Application"), QStringLiteral("application"));
+
+#ifndef Q_OS_WASM
+  auto [scratch_page, scratch_layout] = make_tab_page(page_stack);
+  auto* scratch_info = new QLabel(scratch_page);
+  scratch_info->setWordWrap(true);
+  auto* scratch_path = new QLineEdit(settings.value(kScratchPath).toString(), scratch_page);
+  scratch_path->setReadOnly(true);
+  scratch_path->setPlaceholderText(QDir::toNativeSeparators(QDir::tempPath()));
+  auto* scratch_buttons = new QHBoxLayout;
+  auto* choose_scratch = new QPushButton(tr("Browse..."), scratch_page);
+  auto* reset_scratch = new QPushButton(tr("Reset"), scratch_page);
+  scratch_buttons->addWidget(choose_scratch);
+  scratch_buttons->addWidget(reset_scratch);
+  scratch_buttons->addStretch();
+  const auto refresh_scratch = [=] {
+    const QString selected = scratch_path->text();
+    const QString active = scratch_location_available(selected) ? selected : QDir::tempPath();
+    const QStorageInfo storage(active);
+    const auto free = QLocale().formattedDataSize(storage.bytesAvailable());
+    scratch_info->setText(tr("Available space: %1").arg(free) + "\n" +
+        (!selected.isEmpty() && selected != active ? tr("Drive unavailable. Using system storage.") : QString()));
+  };
+  auto* explanation = new QLabel(tr("Choose a folder on an internal or external drive for temporary image encoding, scans and smart object editing. Recovery copies use this location from the next launch. Undo history stays in memory."), scratch_page);
+  explanation->setWordWrap(true);
+  scratch_layout->addWidget(explanation);
+  scratch_layout->addWidget(scratch_path);
+  scratch_layout->addLayout(scratch_buttons);
+  scratch_layout->addWidget(scratch_info);
+  scratch_layout->addStretch();
+  connect(choose_scratch, &QPushButton::clicked, scratch_page, [=] {
+    const auto path = get_existing_directory(scratch_page, tr("Scratch disk"), scratch_path->text());
+    if (path.isEmpty()) return;
+    QTemporaryFile probe(QDir(path).filePath("patchy-write-test-XXXXXX"));
+    if (!scratch_location_available(path) || !probe.open() || probe.write("1", 1) != 1 || !probe.flush()) {
+      scratch_info->setText(tr("Cannot write to this folder."));
+      return;
+    }
+    scratch_path->setText(QFileInfo(path).canonicalFilePath());
+    refresh_scratch();
+  });
+  connect(reset_scratch, &QPushButton::clicked, scratch_page, [=] { scratch_path->clear(); refresh_scratch(); });
+  refresh_scratch();
+  add_page(scratch_page, tr("Scratch disk"), QStringLiteral("scratchDisk"));
+#endif
 
   // Colors and Themes (main_window_preferences_themes.cpp). Reading every theme package
   // is slow, so the list fills on the page's first visit, like the Hotkeys panel below.
@@ -2500,6 +2547,13 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
     if (update_check != nullptr) {
       settings.setValue(QStringLiteral("updates/checkOnStartup"), update_check->isChecked());
       set_stored_update_check_interval_days(update_interval_combo->currentData().toInt());
+    }
+    const QString previous = settings.value(kScratchPath).toString();
+    if (previous != scratch_path->text()) {
+      auto roots = settings.value(kPreviousScratchPaths).toStringList();
+      if (!previous.isEmpty() && !roots.contains(previous)) roots << previous;
+      settings.setValue(kPreviousScratchPaths, roots);
+      settings.setValue(kScratchPath, scratch_path->text());
     }
     set_stored_recovery_enabled(recovery_check->isChecked());
     set_stored_recovery_interval_minutes(recovery_combo->currentData().toInt());

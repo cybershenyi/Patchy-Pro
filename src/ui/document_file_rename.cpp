@@ -6,6 +6,8 @@
 
 #include <QCoreApplication>
 #include <QDialog>
+#include <QThread>
+#include <memory>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QFile>
@@ -207,7 +209,8 @@ FileRenameResult rename_file_without_replacing(const QString& from, const QStrin
 }
 
 bool request_file_rename(QWidget* parent, const QString& current_path,
-                         const std::function<QString(const QString& new_path)>& attempt) {
+                         const std::function<QString(const QString& new_path)>& attempt,
+                         QRect tab_anchor, std::function<QImage()> source_image) {
   const QFileInfo current(current_path);
   const auto current_name = current.fileName();
   const auto parts = split_file_name(current_name);
@@ -259,6 +262,35 @@ bool request_file_rename(QWidget* parent, const QString& current_path,
   QObject::connect(name_edit, &QLineEdit::textChanged, &dialog, [show_problem, extension = parts.extension](const QString& stem) {
     show_problem(file_name_problem(stem, extension), true);
   });
+#ifdef Q_OS_MACOS
+  if (source_image) {
+    auto* suggest = new QPushButton(QCoreApplication::translate("patchy::ui::MainWindow", "Name from image"), &dialog);
+    suggest->setObjectName("nameFromImage");
+    suggest->setAutoDefault(false);
+    field_row->addWidget(suggest);
+    QObject::connect(suggest, &QPushButton::clicked, &dialog, [=, &dialog] {
+      const auto image = source_image();
+      suggest->setEnabled(false);
+      auto result = std::make_shared<QString>();
+      auto* worker = QThread::create([image, result] { *result = suggested_image_stem(image); });
+      QObject::connect(worker, &QThread::finished, &dialog, [=] {
+        suggest->setEnabled(true);
+        if (result->isEmpty()) {
+          show_problem(QCoreApplication::translate("patchy::ui::MainWindow", "No text was recognized"), false);
+          return;
+        }
+        name_edit->setText(*result);
+        name_edit->selectAll();
+        name_edit->setFocus();
+      });
+      QObject::connect(worker, &QThread::finished, worker, &QObject::deleteLater);
+      worker->start();
+    });
+  }
+#else
+  Q_UNUSED(source_image);
+#endif
+  if (tab_anchor.isValid()) dialog.setProperty("documentTabAnchor", tab_anchor);
   bool renamed = false;
   QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, [&] {
     const auto stem = name_edit->text();

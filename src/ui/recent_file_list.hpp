@@ -18,6 +18,7 @@ namespace patchy::ui {
 // which the delegate, click and context-menu handlers all test for; never give a real
 // row an empty path.
 inline constexpr int kRecentPathRole = Qt::UserRole + 1;
+inline constexpr int kRecentDirectoryRole = Qt::UserRole + 2;
 inline constexpr int kRecentRowHeight = 40;
 // kRecentRowHeight grown with the interface text size (two text lines; docs/ui-text-size.md).
 [[nodiscard]] int recent_row_height();
@@ -77,6 +78,7 @@ class RecentFileList final : public QListWidget {
   // Repaints the cell or row of `path` when it is in view. False when no row has that path.
   bool update_path(const QString& path);
 
+  void set_zoom_handler(std::function<void(int)> handler) { zoom_handler_ = std::move(handler); }
   QSize sizeHint() const override;
   QSize minimumSizeHint() const override;
 
@@ -95,6 +97,7 @@ class RecentFileList final : public QListWidget {
   [[nodiscard]] QRect remove_button_rect_in(const QRect& item_rect) const;
 
  protected:
+  void wheelEvent(QWheelEvent* event) override;
   void mousePressEvent(QMouseEvent* event) override;
   void mouseReleaseEvent(QMouseEvent* event) override;
   void mouseMoveEvent(QMouseEvent* event) override;
@@ -114,6 +117,8 @@ class RecentFileList final : public QListWidget {
   [[nodiscard]] int grid_rows_shown() const;
   void apply_view_layout();
 
+  std::function<void(int)> zoom_handler_;
+  int zoom_remainder_{};
   int target_width_{kRecentGridTargetCellWidth};
   int visible_rows_;
   int fixed_rows_{0};

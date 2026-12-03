@@ -6,6 +6,9 @@
 #include "ui/ui_text_size.hpp"
 
 #include <QDir>
+#include <QTextLayout>
+#include <QWheelEvent>
+#include <QApplication>
 #include <QListWidget>
 #include <QFileInfo>
 #include <QFontMetrics>
@@ -92,6 +95,18 @@ QSize RecentFileList::sizeHint() const {
 QSize RecentFileList::minimumSizeHint() const {
   const int row = grid_view_ ? grid_cell_size().height() : recent_row_height();
   return {QListWidget::minimumSizeHint().width(), row + kRecentListChrome};
+}
+
+void RecentFileList::wheelEvent(QWheelEvent* event) {
+  if (!zoom_handler_ || !grid_view_ || !(event->modifiers() & Qt::ControlModifier)) {
+    zoom_remainder_ = 0;
+    return QListWidget::wheelEvent(event);
+  }
+  zoom_remainder_ += event->pixelDelta().isNull() ? event->angleDelta().y() : event->pixelDelta().y() * 4;
+  const int steps = zoom_remainder_ / 120;
+  zoom_remainder_ %= 120;
+  if (steps) zoom_handler_(steps);
+  event->accept();
 }
 
 void RecentFileList::set_grid_view(bool grid, RecentThumbnailCache* thumbnails, int visible_rows) {
@@ -354,21 +369,23 @@ void paint_grid_cell(QPainter* painter, const QStyleOptionViewItem& option, cons
   }
 
   const QRect picture = RecentFileList::grid_picture_rect(option.rect);
-  painter->setPen(theme().list_surface_border);
-  painter->setBrush(theme().window_bg);
-  painter->drawRect(picture.adjusted(0, 0, -1, -1));
+  const bool directory = index.data(kRecentDirectoryRole).toBool();
 
   auto* thumbnails = list.thumbnails();
   const QImage* image = nullptr;
   auto state = RecentThumbnailState::unavailable;
-  if (thumbnails != nullptr) {
+  if (thumbnails != nullptr && !directory) {
     thumbnails->set_display_box(picture.size() * list.devicePixelRatioF());
     thumbnails->request(path);
     image = thumbnails->image(path);
     state = thumbnails->state(path);
   }
   const QRect inner = picture.adjusted(1, 1, -1, -1);
-  if (image != nullptr) {
+  if (directory) {
+    const int side = std::max(1, std::min(inner.width(), inner.height()) * 2 / 3);
+    const QRect icon(inner.center() - QPoint(side / 2, side / 2), QSize(side, side));
+    QApplication::style()->standardIcon(QStyle::SP_DirIcon).paint(painter, icon);
+  } else if (image != nullptr) {
     const qreal ratio = option.widget != nullptr ? option.widget->devicePixelRatioF() : 1.0;
     QSizeF size = QSizeF(image->size()) / ratio;
     if (size.width() > inner.width() || size.height() > inner.height()) {
@@ -402,15 +419,31 @@ void paint_grid_cell(QPainter* painter, const QStyleOptionViewItem& option, cons
   if (name.isEmpty()) {
     name = QDir::toNativeSeparators(path);
   }
-  painter->drawText(name_rect, Qt::AlignHCenter | Qt::AlignVCenter,
-                    QFontMetrics(option.font).elidedText(name, Qt::ElideMiddle, name_rect.width()));
+  QTextLayout caption(name, option.font);
+  QTextOption wrap;
+  wrap.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+  caption.setTextOption(wrap);
+  caption.beginLayout();
+  auto first = caption.createLine();
+  if (first.isValid()) {
+    first.setLineWidth(name_rect.width());
+    const int count = first.textLength();
+    const QFontMetrics metrics(option.font);
+    const int height = std::max(name_rect.height(), metrics.height());
+    const QRect line(name_rect.x(), name_rect.y(), name_rect.width(), height);
+    painter->drawText(line, Qt::AlignCenter, name.left(count));
+    if (count < name.size())
+      painter->drawText(line.translated(0, height), Qt::AlignCenter,
+                        metrics.elidedText(name.mid(count), Qt::ElideRight, line.width()));
+  }
+  caption.endLayout();
 }
 
 }  // namespace
 
 int RecentFileList::grid_cell_height(int cell_width) {
   return kRecentGridCellInset + grid_picture_rect(QRect(0, 0, cell_width, 0)).height() + kGridNameGap +
-         ui_text_length(kGridNameLine) + kGridBottom;
+         2 * std::max(ui_text_length(kGridNameLine), QFontMetrics(QApplication::font()).height()) + kGridBottom;
 }
 
 QSize RecentFileDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex&) const {
@@ -471,7 +504,12 @@ void RecentFileDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
   }
 
   const QFileInfo info(path);
-  const QRect text_area = row.adjusted(10, 3, -(text_right_inset - 2), -3);
+  int left = 10;
+  if (index.data(kRecentDirectoryRole).toBool()) {
+    QApplication::style()->standardIcon(QStyle::SP_DirIcon).paint(painter, QRect(row.left() + left, row.center().y() - 9, 18, 18));
+    left += 24;
+  }
+  const QRect text_area = row.adjusted(left, 3, -(text_right_inset - 2), -3);
   const auto name_font = offset_font(option.font, 0, true);
   painter->setFont(name_font);
   painter->setPen(theme().text_primary);
@@ -501,6 +539,7 @@ int fill_recent_file_list(QListWidget& list, const QStringList& paths, const QSt
     }
     auto* item = new QListWidgetItem(recent_row_name(path), &list);
     item->setData(kRecentPathRole, path);
+    if (list.objectName() == QStringLiteral("studioPinnedFiles")) item->setData(kRecentDirectoryRole, QFileInfo(path).isDir());
     item->setToolTip(QDir::toNativeSeparators(path));
     ++rows;
   }

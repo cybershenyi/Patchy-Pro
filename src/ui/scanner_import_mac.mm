@@ -1,3 +1,4 @@
+#include "ui/scratch_location.hpp"
 // macOS scanner acquisition through ImageKit. IKDeviceBrowserView supplies the native
 // local/network device list and IKScannerDeviceView owns scanner sessions, scan settings,
 // overview/crop UI, and file transfer. Compiled with ARC on macOS only (see CMakeLists).
@@ -430,7 +431,7 @@ void acquire_image_from_scanner_async(QWidget* parent, ScannerAcquireCallback ca
     return;
   }
 
-  const auto downloadsFolder = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+  const auto downloadsFolder = scratch_directory();
   if (downloadsFolder.isEmpty() || !QDir().mkpath(downloadsFolder)) {
     result.error = QCoreApplication::translate("ScannerImport", "The temporary scan folder could not be created.");
     callback(std::move(result));

@@ -116,3 +116,5 @@ per-test cleanup clears `preferences/lastPage`, so every test opens on Applicati
 the lazy start page; `ui_preferences_cancel_button_discards_changes`,
 `ui_preferences_escape_discards_changes` and `ui_preferences_ok_button_keeps_changes` the two endings. A test that opens the dialog on Hotkeys or Colors and Themes calls
 `wait_for_preferences_start_page` before looking at that page (`select_preferences_page` does).
+
+Scratch disk accepts a writable folder, including one on an external drive. It shows the available space and offers Reset. New temporary jobs follow the saved choice immediately; automatic recovery uses the new location from the next start. A detached scratch drive falls back to system storage. Previously used recovery roots are also checked when mounted.

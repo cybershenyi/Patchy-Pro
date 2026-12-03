@@ -1123,6 +1123,13 @@
     </message>
 </context>
 <context>
+    <name>QFileDialog</name>
+    <message>
+        <source>Parent Directory</source>
+        <translation>上一層資料夾</translation>
+    </message>
+</context>
+<context>
     <name>QObject</name>
     <message>
         <source>Default export folder</source>
@@ -37685,6 +37692,38 @@ Locked: %1</source>
         <source>%1 quality copy</source>
         <translation>%1 畫質副本</translation>
     </message>
+    <message>
+        <source>Name from image</source>
+        <translation>從圖片命名</translation>
+    </message>
+    <message>
+        <source>Browse...</source>
+        <translation>選擇資料夾…</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>重設</translation>
+    </message>
+    <message>
+        <source>Available space: %1</source>
+        <translation>可用空間：%1</translation>
+    </message>
+    <message>
+        <source>Drive unavailable. Using system storage.</source>
+        <translation>磁碟無法使用，目前使用系統儲存空間。</translation>
+    </message>
+    <message>
+        <source>Choose a folder on an internal or external drive for temporary image encoding, scans and smart object editing. Recovery copies use this location from the next launch. Undo history stays in memory.</source>
+        <translation>可選擇內建或外接硬碟上的資料夾，存放影像編碼、掃描及外部編輯智慧型物件的暫存檔。下次啟動起，自動復原副本也會儲存在此。還原紀錄保留在記憶體中。</translation>
+    </message>
+    <message>
+        <source>Scratch disk</source>
+        <translation>暫存磁碟</translation>
+    </message>
+    <message>
+        <source>Cannot write to this folder.</source>
+        <translation>無法寫入此資料夾。</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -41461,6 +41500,14 @@ Locked: %1</source>
     <message>
         <source>Return to editor</source>
         <translation>返回編輯</translation>
+    </message>
+    <message>
+        <source>Studio fork: %1</source>
+        <translation>自訂分支：%1</translation>
+    </message>
+    <message>
+        <source>%1 additional features</source>
+        <translation>比原版新增 %1 項功能</translation>
     </message>
 </context>
 <context>

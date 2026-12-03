@@ -1123,6 +1123,13 @@
     </message>
 </context>
 <context>
+    <name>QFileDialog</name>
+    <message>
+        <source>Parent Directory</source>
+        <translation>상위 폴더</translation>
+    </message>
+</context>
+<context>
     <name>QObject</name>
     <message>
         <source>Patchy raster image editor.</source>
@@ -37685,6 +37692,38 @@ Locked: %1</source>
         <source>Default export folder</source>
         <translation>기본 내보내기 폴더</translation>
     </message>
+    <message>
+        <source>Name from image</source>
+        <translation>이미지에서 이름 짓기</translation>
+    </message>
+    <message>
+        <source>Browse...</source>
+        <translation>찾아보기…</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>초기화</translation>
+    </message>
+    <message>
+        <source>Available space: %1</source>
+        <translation>사용 가능한 공간: %1</translation>
+    </message>
+    <message>
+        <source>Drive unavailable. Using system storage.</source>
+        <translation>드라이브를 사용할 수 없어 시스템 저장소를 사용합니다.</translation>
+    </message>
+    <message>
+        <source>Choose a folder on an internal or external drive for temporary image encoding, scans and smart object editing. Recovery copies use this location from the next launch. Undo history stays in memory.</source>
+        <translation>내부 또는 외부 드라이브에서 이미지 인코딩, 스캔 및 스마트 오브젝트 외부 편집용 임시 폴더를 선택하세요. 다음 실행부터 복구 사본도 여기에 저장됩니다. 실행 취소 기록은 메모리에 유지됩니다.</translation>
+    </message>
+    <message>
+        <source>Scratch disk</source>
+        <translation>스크래치 디스크</translation>
+    </message>
+    <message>
+        <source>Cannot write to this folder.</source>
+        <translation>이 폴더에 쓸 수 없습니다.</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -41461,6 +41500,14 @@ Locked: %1</source>
     <message>
         <source>Return to editor</source>
         <translation>편집기로 돌아가기</translation>
+    </message>
+    <message>
+        <source>Studio fork: %1</source>
+        <translation>Studio 포크: %1</translation>
+    </message>
+    <message>
+        <source>%1 additional features</source>
+        <translation>추가 기능 %1개</translation>
     </message>
 </context>
 <context>

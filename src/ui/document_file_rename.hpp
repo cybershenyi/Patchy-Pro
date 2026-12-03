@@ -6,6 +6,8 @@
 // recent files, recovery sidecar); this file only touches the one file.
 
 #include <QString>
+#include <QRect>
+#include <QImage>
 
 #include <functional>
 
@@ -48,6 +50,10 @@ struct FileRenameResult {
 // the new absolute path; a non-empty return is shown inline and the dialog stays open
 // for another name. Returns true once `attempt` succeeded.
 bool request_file_rename(QWidget* parent, const QString& current_path,
-                         const std::function<QString(const QString& new_path)>& attempt);
+                         const std::function<QString(const QString& new_path)>& attempt,
+                         QRect tab_anchor = {}, std::function<QImage()> source_image = {});
+#ifdef Q_OS_MACOS
+QString suggested_image_stem(const QImage& image);
+#endif
 
 }  // namespace patchy::ui

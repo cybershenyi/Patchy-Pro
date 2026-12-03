@@ -37944,6 +37944,18 @@ Locked: %1</source>
         <source>Decrease interface scale</source>
         <translation>인터페이스 축소</translation>
     </message>
+    <message>
+        <source>Drag this file to a chat or another app</source>
+        <translation>이 파일을 채팅 창이나 다른 앱으로 드래그하세요</translation>
+    </message>
+    <message>
+        <source>Open export folder</source>
+        <translation>내보낸 폴더 열기</translation>
+    </message>
+    <message>
+        <source>Copy to other documents</source>
+        <translation>다른 문서로 복사</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -38988,6 +39000,22 @@ Locked: %1</source>
     <message>
         <source>Deal</source>
         <translation>보내기</translation>
+    </message>
+    <message>
+        <source>Medium area</source>
+        <translation>중간 범위</translation>
+    </message>
+    <message>
+        <source>Large area</source>
+        <translation>넓은 범위</translation>
+    </message>
+    <message>
+        <source>Extra large area</source>
+        <translation>매우 넓은 범위</translation>
+    </message>
+    <message>
+        <source>Larger areas include more background but may leave fewer output pixels for the selection.</source>
+        <translation>범위가 넓을수록 배경을 더 많이 참조하지만 선택 영역에 할당되는 출력 픽셀 수는 줄어들 수 있습니다.</translation>
     </message>
 </context>
 <context>

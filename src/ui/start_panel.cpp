@@ -487,14 +487,15 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   bind_translated_tooltip(return_button_, QT_TR_NOOP("Return to editor"), "patchy::ui::StartPanel");
   return_button_->setObjectName(QStringLiteral("startPanelReturnButton"));
   return_button_->setCursor(Qt::PointingHandCursor);
-  return_button_->setStyleSheet("QPushButton { border: 0; background: transparent; } QPushButton:hover { background: palette(midlight); border-radius: 4px; }");
+  return_button_->setStyleSheet("QPushButton { border: 1px solid transparent; background: transparent; border-radius: 4px; } QPushButton:hover { border-color: palette(midlight); }");
   auto refresh_arrow=[this] {
     QPixmap pix(48,48);pix.fill(Qt::transparent);QPainter p(&pix);p.setRenderHint(QPainter::Antialiasing);
-    p.setPen(QPen(palette().color(QPalette::WindowText),3.5,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
+    p.setPen(QPen(theme().text_primary,4.5,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
     p.drawPolyline(QPolygonF({QPointF(26,11),QPointF(13,24),QPointF(26,37)}));
     p.drawLine(QPointF(14,24),QPointF(37,24));p.end();pix.setDevicePixelRatio(2);
     return_button_->setIcon(QIcon(pix));
   };
+  return_button_->setIconSize(QSize(24,24));
   refresh_arrow();
   connect(&ThemeManager::instance(),&ThemeManager::color_scheme_changed,this,refresh_arrow);
   return_button_->setAccessibleName(return_button_->toolTip());

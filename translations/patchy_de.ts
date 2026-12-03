@@ -38066,6 +38066,18 @@ Fixiert: %1</translation>
         <source>Decrease interface scale</source>
         <translation>Oberfläche verkleinern</translation>
     </message>
+    <message>
+        <source>Drag this file to a chat or another app</source>
+        <translation>Diese Datei in einen Chat oder eine andere App ziehen</translation>
+    </message>
+    <message>
+        <source>Open export folder</source>
+        <translation>Exportordner öffnen</translation>
+    </message>
+    <message>
+        <source>Copy to other documents</source>
+        <translation>In andere Dokumente kopieren</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39113,6 +39125,22 @@ Fixiert: %1</translation>
     <message>
         <source>Deal</source>
         <translation>Verteilen</translation>
+    </message>
+    <message>
+        <source>Medium area</source>
+        <translation>Mittlerer Bereich</translation>
+    </message>
+    <message>
+        <source>Large area</source>
+        <translation>Großer Bereich</translation>
+    </message>
+    <message>
+        <source>Extra large area</source>
+        <translation>Sehr großer Bereich</translation>
+    </message>
+    <message>
+        <source>Larger areas include more background but may leave fewer output pixels for the selection.</source>
+        <translation>Ein größerer Bereich enthält mehr Hintergrund. Für die Auswahl bleiben möglicherweise weniger Ausgabepixel.</translation>
     </message>
 </context>
 <context>

@@ -37944,6 +37944,18 @@ Locked: %1</source>
         <source>Decrease interface scale</source>
         <translation>縮小介面</translation>
     </message>
+    <message>
+        <source>Drag this file to a chat or another app</source>
+        <translation>將圖片拖到聊天視窗或其他應用程式</translation>
+    </message>
+    <message>
+        <source>Open export folder</source>
+        <translation>開啟匯出資料夾</translation>
+    </message>
+    <message>
+        <source>Copy to other documents</source>
+        <translation>複製到其他文件</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -38988,6 +39000,22 @@ Locked: %1</source>
     <message>
         <source>Deal</source>
         <translation>發牌</translation>
+    </message>
+    <message>
+        <source>Medium area</source>
+        <translation>中範圍</translation>
+    </message>
+    <message>
+        <source>Large area</source>
+        <translation>大範圍</translation>
+    </message>
+    <message>
+        <source>Extra large area</source>
+        <translation>特大範圍</translation>
+    </message>
+    <message>
+        <source>Larger areas include more background but may leave fewer output pixels for the selection.</source>
+        <translation>範圍越大，可參考的背景越多。輸出尺寸有限時，選取範圍的細節可能較模糊。</translation>
     </message>
 </context>
 <context>

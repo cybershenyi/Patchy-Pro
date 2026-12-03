@@ -2747,9 +2747,18 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
                  .toAlignedRect()
                  .adjusted(-2, -2, 2, 2));
     }
+    const bool accurateMove = std::any_of(moving_layers_.begin(), moving_layers_.end(), [this](const auto& item) {
+      const auto* layer = std::as_const(*document_).find_layer(item.id);
+      return item.expensive_style || (layer && (layer->blend_mode()!=BlendMode::Normal ||
+          (layer->layer_style().effects_visible && !layer->layer_style().empty())));
+    });
+    if (accurateMove) {
+      moving_layers_use_outline_preview_ = false;
+      move_drag_uses_proxy_preview_ = false;
+    }
     // Cold preparation on large documents must not occupy the input handler.
     // Keep a moving outline until the snapshot worker supplies the base/proxy.
-    if (!moving_layers_use_outline_preview_ && !move_drag_uses_proxy_preview_ &&
+    if (!accurateMove && !moving_layers_use_outline_preview_ && !move_drag_uses_proxy_preview_ &&
         (move_base_cache_.isNull() || move_proxy_image_.isNull()) &&
         should_prepare_move_preview_async() &&
         request_move_preview()) {
@@ -2757,7 +2766,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
       move_preview_patches_.clear();
       move_preview_patches_delta_.reset();
     }
-    if (!moving_layers_use_outline_preview_ && !move_drag_uses_proxy_preview_ &&
+    if (!accurateMove && !moving_layers_use_outline_preview_ && !move_drag_uses_proxy_preview_ &&
         (move_live_frame_slow_ || moving_layers_should_use_outline_preview(old_delta, move_preview_delta_))) {
       move_preview_patches_.clear();
       move_preview_patches_delta_.reset();

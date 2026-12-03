@@ -1264,7 +1264,8 @@ void OpenAiImagesDialog::build_ui() {
     button->setCheckable(true);
     button->setToolButtonStyle(Qt::ToolButtonTextOnly);
     button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    button->setFixedHeight(24);
+    button->setFixedHeight(22);
+    button->setStyleSheet("QToolButton {padding: 0 3px; font-size: 11px;}");
     if (docked_) button->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     button->setToolTip(tr("Each generated result is billed separately"));
     count_group_->addButton(button, count);
@@ -1273,9 +1274,11 @@ void OpenAiImagesDialog::build_ui() {
   count_group_->button(1)->setChecked(true);
   auto* count_label = new QLabel(tr("Variations:"), this);
   count_label->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-  count_label->setFixedHeight(24);
+  count_label->setFixedHeight(22);
   count_row->setContentsMargins(0, 0, 0, 0);
-  shared_options->addRow(count_label, count_row);
+  count_row->insertWidget(0, count_label);
+  count_row->setContentsMargins(0, 0, 0, 6);
+  shared_options->addRow(count_row);
   connect(count_group_, &QButtonGroup::idClicked, this, [this](int count) {
     if (mode_tabs_->currentIndex() != RemoveTab) {
       app_settings().setValue(mode_tabs_->currentIndex() == EditTab ? "imageServices/editCount" : kCountKey, count);
@@ -1352,6 +1355,19 @@ void OpenAiImagesDialog::build_ui() {
   edge_slider_->setToolTip(tr("Start at 0% for text. Increase to 10–30% if the join is visible."));
   edge_value_label_->setToolTip(edge_slider_->toolTip());
   shared_options->addRow(include_surroundings_);
+  auto* scope = new QComboBox(this);
+  scope->setObjectName("removeReferenceScope");
+  scope->addItems({tr("Medium area"), tr("Large area"), tr("Extra large area")});
+  scope->setToolTip(tr("Larger areas include more background but may leave fewer output pixels for the selection."));
+  scope->setCurrentIndex(std::clamp(app_settings().value("imageServices/removeScope",0).toInt(),0,2));
+  shared_options->addRow(scope);
+  auto updateScope = [this, scope, shared_options] {
+    shared_options->setRowVisible(scope, mode_tabs_->currentIndex()==RemoveTab && include_surroundings_->isChecked());
+  };
+  connect(scope,&QComboBox::currentIndexChanged,this,[](int index){app_settings().setValue("imageServices/removeScope",index);});
+  connect(include_surroundings_, &QCheckBox::toggled, this, updateScope);
+  connect(mode_tabs_, &QTabWidget::currentChanged, this, updateScope);
+  updateScope();
   content->addLayout(shared_options);
   if (docked_) {
     for (auto* form : {create_options, shared_options, config_options, describe_options}) {

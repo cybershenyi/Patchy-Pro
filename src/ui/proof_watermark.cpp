@@ -144,6 +144,21 @@ static QImage base_tile(const ProofWatermark &m) {
                      : m.design == "wave" ? QColor("#326e7c")
                                           : QColor("#656978");
   p.setPen(QPen(ink, 2));
+  if (m.design == "corner") {
+    const auto title = m.text.isEmpty() ? QString::fromUtf8(d.title) : m.text;
+    QFont face = p.font();
+    face.setWeight(QFont::Black);
+    face.setPixelSize(59);
+    const auto align = m.corner % 2 ? Qt::AlignRight : Qt::AlignLeft;
+    p.setFont(face);
+    p.drawText(QRect(6, 13, 528, 77), align | Qt::AlignVCenter,
+               QFontMetrics(face).elidedText(title, Qt::ElideRight, 528));
+    face.setWeight(QFont::DemiBold);
+    face.setPixelSize(35);
+    p.setFont(face);
+    p.drawText(QRect(6, 90, 528, 55), align | Qt::AlignVCenter, QString::fromUtf8(d.line));
+    return image;
+  }
   QRect box(42, 28, 455, 72);
   if (m.design == "moon") {
     QPainterPath disc, cut;
@@ -214,7 +229,7 @@ QImage proof_watermark_tile(const ProofWatermark& m) {
   QList<QColor> selected;
   for(int i=0;i<5;++i) if(m.inks & (1<<i)) selected<<inks[i];
   if(selected.isEmpty())selected<<Qt::black;
-  const int n=selected.size();
+  const int n=m.design=="corner" ? 1 : selected.size();
   const bool corner=m.design=="corner";
   QImage result(tile.width(),tile.height()*(corner?1:n),QImage::Format_ARGB32_Premultiplied);
   result.fill(Qt::transparent);QPainter painter(&result);
@@ -234,7 +249,7 @@ void draw_proof_watermark(QPainter &p, QSize size, const ProofWatermark &m,
   const double factor = std::max(1, std::min(size.width(), size.height())) *
                         .42 * m.scale / 100.0 / tile.width();
   if(m.design=="corner") {
-    const double margin=std::max(2.,std::min(size.width(),size.height())*.025);
+    const double margin=std::max(2.,std::min(size.width(),size.height())*.012);
     const QSizeF stamp=QSizeF(tile.size())*std::min({factor,std::max(1.,size.width()-2*margin)/tile.width(),std::max(1.,size.height()-2*margin)/tile.height()});
     p.save();p.setRenderHint(QPainter::SmoothPixmapTransform);p.setOpacity(m.opacity/100.);
     p.drawImage(QRectF({m.corner%2?size.width()-margin-stamp.width():margin,
@@ -388,7 +403,7 @@ bool edit_proof_watermark(QWidget *parent, ProofWatermark &mark) {
     draft.text = title->isEnabled() ? title->text() : QString();
     const bool reload = sample->tile.isNull() ||
                         draft.design != sample->mark.design ||
-                        draft.text != sample->mark.text || draft.inks!=sample->mark.inks;
+                        draft.text != sample->mark.text || draft.inks!=sample->mark.inks || draft.corner!=sample->mark.corner;
     sample->mark = draft;
     sample->mark.enabled = true;
     if (reload)
@@ -398,6 +413,7 @@ bool edit_proof_watermark(QWidget *parent, ProofWatermark &mark) {
   };
   const auto show = [&](ProofWatermark p) {
     QSignalBlocker a(title), b(scale), c(angle), e(opacity);
+    if (p.design=="corner") p.inks &= -p.inks;
     draft = p;
     for(int i=0;i<inkButtons.size();++i) {QSignalBlocker block(inkButtons[i]);inkButtons[i]->setChecked(p.inks & (1<<i));}
     QSignalBlocker blocked(corner);corner->setCurrentIndex(p.corner);
@@ -436,7 +452,10 @@ bool edit_proof_watermark(QWidget *parent, ProofWatermark &mark) {
     if(i>=0)show(ProofWatermark::from_json(QJsonObject::fromVariantMap(templates->itemData(i).toMap())));
   });
   QObject::connect(corner,&QComboBox::currentIndexChanged,&dialog,refresh);
-  for(auto* b:inkButtons)QObject::connect(b,&QToolButton::clicked,&dialog,refresh);
+  for(auto* b:inkButtons)QObject::connect(b,&QToolButton::clicked,&dialog,[&,b] {
+    if (draft.design=="corner") for(auto* candidate:inkButtons) candidate->setChecked(candidate==b);
+    refresh();
+  });
   const auto selectedPreset = app_settings().value("exportProof/selectedPreset").toString();
   int index = -1;
   for (int i = 0; i < templates->count(); ++i) {

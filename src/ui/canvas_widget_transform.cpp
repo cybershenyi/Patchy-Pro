@@ -35,6 +35,7 @@
 #include "ui/edit_conversions.hpp"
 #include "ui/image_document_io.hpp"
 #include "ui/measurement_units.hpp"
+#include "ui/main_window_shared.hpp"
 #include "ui/qt_geometry.hpp"
 #include "ui/smart_object_render.hpp"
 #include "ui/tool_cursors.hpp"
@@ -224,7 +225,7 @@ bool has_styled_ancestor(const Document& document, LayerId id) {
 
 bool transform_preview_needs_compositing(const Document& document, const Layer& layer) {
   // A layer on an artboard clips to it (docs/artboards.md): the raw blit has no clip.
-  return layer_needs_composited_transform_preview(layer) || layer_has_visible_content_above(document, layer.id()) ||
+  return layer_is_text(layer) || layer_needs_composited_transform_preview(layer) || layer_has_visible_content_above(document, layer.id()) ||
          artboard_owning_layer(document, layer.id()) != nullptr || has_styled_ancestor(document, layer.id());
 }
 
@@ -2944,7 +2945,22 @@ void CanvasWidget::refresh_transform_composited_preview_cache(bool processing_wa
   if (render_layer == nullptr) {
     return;
   }
-  const auto compute = [document = render_document_source, layer = render_layer,
+  std::optional<TransformedImage> glyphs;
+  if (!transform_floating_ && !transform_has_pending_warp_ && !transform_is_distorted() && layer_is_text(*layer)) {
+    const auto delta = transform_session_delta();
+    const auto bounds = to_qrect(layer->bounds());
+    const auto original = stored_text_transform_for_layer(*layer).value_or(identity_text_transform_for_rect(bounds));
+    Layer preview = *layer;
+    preview.set_bounds(to_core_rect(delta.mapRect(QRectF(bounds)).toAlignedRect()));
+    preview.metadata()[kLayerMetadataTextTransform] =
+        serialize_layer_affine_transform(compose_layer_affine_transform(affine_from_qtransform(delta),original));
+    if (rerender_text_layer_through_stored_transform(preview)) {
+      glyphs.emplace();
+      glyphs->bounds = preview.bounds();
+      glyphs->image = qimage_from_pixel_buffer(std::as_const(preview).pixels());
+    }
+  }
+  const auto compute = [document = render_document_source, layer = render_layer, glyphs,
                         layer_id = *transform_layer_id_,
                         source = transform_source_image_, mask_source, floating_preview,
                         source_to_document =
@@ -2953,7 +2969,7 @@ void CanvasWidget::refresh_transform_composited_preview_cache(bool processing_wa
                         live_drag,
                         interpolation =
                             transform_interpolation_]() -> std::pair<std::vector<RenderedDocumentPatch>, QRect> {
-    const auto transformed_result = resample_transformed_rgba8(source, source_to_document, interpolation);
+    const auto transformed_result = glyphs ? *glyphs : resample_transformed_rgba8(source, source_to_document, interpolation);
     if (transformed_result.image.isNull()) {
       return {};
     }
@@ -3431,6 +3447,17 @@ void CanvasWidget::refresh_transform_preview_for_drag() {
   if (transform_targets_.empty() && transform_base_pending_) {
     // Nothing drawn over a missing base can show: the canvas keeps the document as it is
     // under the moving box until finish_transform_base_async calls back in here.
+    return;
+  }
+  const auto requires_live_composite = [this](LayerId id) {
+    const auto* layer = std::as_const(*document_).find_layer(id);
+    return layer && (layer_is_text(*layer) || layer->blend_mode()!=BlendMode::Normal ||
+                     (layer->layer_style().effects_visible && !layer->layer_style().empty()) ||
+                     has_styled_ancestor(*document_, id));
+  };
+  if (document_ && ((transform_layer_id_ && requires_live_composite(*transform_layer_id_)) ||
+      std::any_of(transform_targets_.begin(),transform_targets_.end(),[&](const auto& item){return requires_live_composite(item.id);}))) {
+    refresh_transform_composited_preview_cache();
     return;
   }
   if (!transform_targets_.empty()) {

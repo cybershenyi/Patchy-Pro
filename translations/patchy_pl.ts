@@ -38188,6 +38188,18 @@ Zablokowano: %1</translation>
         <source>Decrease interface scale</source>
         <translation>Pomniejsz interfejs</translation>
     </message>
+    <message>
+        <source>Drag this file to a chat or another app</source>
+        <translation>Przeciągnij plik do czatu lub innej aplikacji</translation>
+    </message>
+    <message>
+        <source>Open export folder</source>
+        <translation>Otwórz folder eksportu</translation>
+    </message>
+    <message>
+        <source>Copy to other documents</source>
+        <translation>Kopiuj do innych dokumentów</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39238,6 +39250,22 @@ Zablokowano: %1</translation>
     <message>
         <source>Deal</source>
         <translation>Rozdaj</translation>
+    </message>
+    <message>
+        <source>Medium area</source>
+        <translation>Średni obszar</translation>
+    </message>
+    <message>
+        <source>Large area</source>
+        <translation>Duży obszar</translation>
+    </message>
+    <message>
+        <source>Extra large area</source>
+        <translation>Bardzo duży obszar</translation>
+    </message>
+    <message>
+        <source>Larger areas include more background but may leave fewer output pixels for the selection.</source>
+        <translation>Większy obszar obejmuje więcej tła, ale na zaznaczenie może przypaść mniej pikseli obrazu wynikowego.</translation>
     </message>
 </context>
 <context>

@@ -899,11 +899,11 @@ void ui_free_transform_type_buttons_switch_modes() {
     return ok;
   };
 
-  auto* move_skew = window.findChild<QToolButton*>(QStringLiteral("moveTransformSkewButton"));
-  CHECK(move_skew != nullptr && move_skew->isVisible());
+  auto* move_skew = window.findChild<QAction*>(QStringLiteral("moveTransformSkewButton"));
+  CHECK(move_skew != nullptr && window.findChild<QToolButton*>("moveTransformMenuButton")->menu()->actions().contains(move_skew));
   for (const char* name : {"moveTransformDistortButton", "moveTransformPerspectiveButton", "moveWarpButton"}) {
-    auto* button = window.findChild<QToolButton*>(QLatin1String(name));
-    CHECK(button != nullptr && button->isVisible() && !button->toolTip().isEmpty());
+    auto* button = window.findChild<QAction*>(QLatin1String(name));
+    CHECK(button != nullptr && !button->text().isEmpty());
   }
   if (move_skew == nullptr) {
     return;
@@ -921,7 +921,7 @@ void ui_free_transform_type_buttons_switch_modes() {
     QApplication::processEvents();
   }
   const auto options_height = options_content != nullptr ? options_content->height() : 0;
-  move_skew->click();
+  move_skew->trigger();
   QApplication::processEvents();
   CHECK(canvas->free_transform_active());
   CHECK(canvas->free_transform_distort_mode() == Mode::Skew);

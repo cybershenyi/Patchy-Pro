@@ -38188,6 +38188,18 @@ Locked: %1</source>
         <source>Decrease interface scale</source>
         <translation>Уменьшить интерфейс</translation>
     </message>
+    <message>
+        <source>Drag this file to a chat or another app</source>
+        <translation>Перетащите файл в чат или другое приложение</translation>
+    </message>
+    <message>
+        <source>Open export folder</source>
+        <translation>Открыть папку экспорта</translation>
+    </message>
+    <message>
+        <source>Copy to other documents</source>
+        <translation>Копировать в другие документы</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39238,6 +39250,22 @@ Locked: %1</source>
     <message>
         <source>Deal</source>
         <translation>Раздать</translation>
+    </message>
+    <message>
+        <source>Medium area</source>
+        <translation>Средняя область</translation>
+    </message>
+    <message>
+        <source>Large area</source>
+        <translation>Большая область</translation>
+    </message>
+    <message>
+        <source>Extra large area</source>
+        <translation>Очень большая область</translation>
+    </message>
+    <message>
+        <source>Larger areas include more background but may leave fewer output pixels for the selection.</source>
+        <translation>Чем шире область, тем больше фона будет учтено, но на выделение может остаться меньше пикселей результата.</translation>
     </message>
 </context>
 <context>

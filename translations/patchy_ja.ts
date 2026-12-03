@@ -37944,6 +37944,18 @@ Locked: %1</source>
         <source>Decrease interface scale</source>
         <translation>UI を縮小</translation>
     </message>
+    <message>
+        <source>Drag this file to a chat or another app</source>
+        <translation>このファイルをチャットや他のアプリにドラッグ</translation>
+    </message>
+    <message>
+        <source>Open export folder</source>
+        <translation>書き出し先のフォルダーを開く</translation>
+    </message>
+    <message>
+        <source>Copy to other documents</source>
+        <translation>他のドキュメントにコピー</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -38988,6 +39000,22 @@ Locked: %1</source>
     <message>
         <source>Deal</source>
         <translation>配る</translation>
+    </message>
+    <message>
+        <source>Medium area</source>
+        <translation>中範囲</translation>
+    </message>
+    <message>
+        <source>Large area</source>
+        <translation>広範囲</translation>
+    </message>
+    <message>
+        <source>Extra large area</source>
+        <translation>特大範囲</translation>
+    </message>
+    <message>
+        <source>Larger areas include more background but may leave fewer output pixels for the selection.</source>
+        <translation>範囲を広げるとより多くの背景を参照できますが、選択範囲に割り当てられる出力画素数が減る場合があります。</translation>
     </message>
 </context>
 <context>

@@ -37978,6 +37978,18 @@ Locked: %1</source>
         <source>Decrease interface scale</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Drag this file to a chat or another app</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open export folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy to other documents</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39024,6 +39036,22 @@ Locked: %1</source>
     </message>
     <message>
         <source>Deal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Medium area</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Large area</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Extra large area</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Larger areas include more background but may leave fewer output pixels for the selection.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

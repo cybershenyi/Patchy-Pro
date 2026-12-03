@@ -38066,6 +38066,18 @@ Verrouillé : %1</translation>
         <source>Decrease interface scale</source>
         <translation>Réduire l’interface</translation>
     </message>
+    <message>
+        <source>Drag this file to a chat or another app</source>
+        <translation>Glisser ce fichier vers une conversation ou une autre application</translation>
+    </message>
+    <message>
+        <source>Open export folder</source>
+        <translation>Ouvrir le dossier d’exportation</translation>
+    </message>
+    <message>
+        <source>Copy to other documents</source>
+        <translation>Copier vers d’autres documents</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39113,6 +39125,22 @@ Verrouillé : %1</translation>
     <message>
         <source>Deal</source>
         <translation>Distribuer</translation>
+    </message>
+    <message>
+        <source>Medium area</source>
+        <translation>Zone moyenne</translation>
+    </message>
+    <message>
+        <source>Large area</source>
+        <translation>Grande zone</translation>
+    </message>
+    <message>
+        <source>Extra large area</source>
+        <translation>Très grande zone</translation>
+    </message>
+    <message>
+        <source>Larger areas include more background but may leave fewer output pixels for the selection.</source>
+        <translation>Une zone plus grande inclut davantage d’arrière-plan, mais peut réduire le nombre de pixels de sortie consacrés à la sélection.</translation>
     </message>
 </context>
 <context>

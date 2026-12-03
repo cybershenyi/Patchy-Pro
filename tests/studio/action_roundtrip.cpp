@@ -52,6 +52,9 @@
 #include <QFontComboBox>
 #include <QEventLoop>
 #include <QDropEvent>
+#include <QDrag>
+#include <QVariantAnimation>
+#include <QGraphicsOpacityEffect>
 #include <QMimeData>
 #include <QListWidget>
 #include <QInputDialog>
@@ -80,6 +83,79 @@ static void require(bool ok, const char *why) {
 class StudioActionTest {
 public:
   // The test driver supplies a loopback fixture which waits for both requests before replying.
+  static void check_export_card(const QString& dir, const QString& nativeReceiver = {}) {
+    MainWindow window;
+    window.resize(1000,760);
+    window.show();
+    const auto folder = dir + "/exports";
+    app_settings().setValue("studio/imageExportRoot", folder);
+    const auto path = dir + "/预览.png";
+    QImage input(160,80,QImage::Format_RGB32);
+    input.fill(QColor("#198763"));
+    require(input.save(path),"save export fixture");
+    window.open_document_path(path);
+    if (!nativeReceiver.isEmpty()) {
+      window.raise();
+      window.activateWindow();
+      QEventLoop settle;
+      QTimer::singleShot(600,&settle,&QEventLoop::quit);
+      settle.exec();
+    }
+    window.studio_quick_export(false);
+    window.studio_quick_export(false);
+    const auto saved=folder+"/预览 (2).png";
+    QPointer<QFrame> card=window.findChild<QFrame*>("quickExportCard");
+    require(card && card->accessibleName()==QFileInfo(saved).fileName() && QFileInfo::exists(saved),
+            "card follows actual collision-safe filename");
+    require(card->x()>window.width()/2 && card->y()<100,"card in upper right");
+    if (!nativeReceiver.isEmpty()) {
+      QFile handoff(nativeReceiver + "/source");
+      require(handoff.open(QIODevice::WriteOnly),"open drag receiver handoff");
+      const auto global=card->mapToGlobal(card->findChild<QLabel*>()->geometry().center());
+      handoff.write(QString("%1\n%2\n%3\n").arg(global.x()).arg(global.y()).arg(saved).toUtf8());
+      handoff.close();
+      for (int i=0;i<250 && !QFileInfo::exists(nativeReceiver+"/received");++i) {
+        QEventLoop wait;
+        QTimer::singleShot(50,&wait,&QEventLoop::quit);
+        wait.exec();
+      }
+      QFile received(nativeReceiver+"/received");
+      require(received.open(QIODevice::ReadOnly) &&
+              QString::fromUtf8(received.readAll())==saved,"native receiver received the exact exported file");
+      std::cout<<"PASS native drag to external receiver"<<std::endl;
+      return;
+    }
+    auto wait=[](int ms){QEventLoop loop;QTimer::singleShot(ms,&loop,&QEventLoop::quit);loop.exec();};
+    QEnterEvent enter({10,10},{10,10},card->mapToGlobal(QPoint(10,10)));
+    QApplication::sendEvent(card,&enter);
+    auto* motion=card->findChild<QVariantAnimation*>("quickExportHoverMotion");
+    require(motion && motion->state()==QAbstractAnimation::Running,"hover starts floating preview");
+    wait(5500);
+    require(card && !card->isHidden(),"hover holds card past timeout");
+    bool correctFile=false;
+    auto inspectDrag=[&]{
+      if (card) if(auto* drag=card->findChild<QDrag*>()) {
+        const auto urls=drag->mimeData()->urls();
+        if (urls.size()==1 && urls.front().toLocalFile()==saved)
+          correctFile=QImage(urls.front().toLocalFile()).pixelColor(4,4)==input.pixelColor(4,4);
+      }
+    };
+    QTimer::singleShot(80,&window,[&]{inspectDrag();QDrag::cancel();});
+    QPoint pos(12,12);
+    QMouseEvent down(QEvent::MouseButtonPress,pos,card->mapToGlobal(pos),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
+    QApplication::sendEvent(card,&down);
+    require(motion->state()==QAbstractAnimation::Stopped,"press steadies the drag source");
+    pos+=QPoint(30,0);
+    QMouseEvent move(QEvent::MouseMove,pos,card->mapToGlobal(pos),Qt::NoButton,Qt::LeftButton,Qt::NoModifier);
+    QApplication::sendEvent(card,&move);
+    inspectDrag();
+    require(correctFile,"drag offers the exported file URL with original pixels");
+    QEvent leave(QEvent::Leave);
+    QApplication::sendEvent(card,&leave);
+    wait(5650);
+    require(card.isNull(),"card fades away after leave");
+    std::cout<<"PASS export card collision, local file drag, hover and fade"<<std::endl;
+  }
   static void check_dispatch(const QString& dir) {
     const QUrl url(qEnvironmentVariable("PATCHY_OPENAI_BASE_URL"));
     require(url.host() == "127.0.0.1" && url.scheme() == "http", "loopback fixture required");
@@ -520,7 +596,7 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
-      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.31 Beta");
+      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.32 Beta");
       require(w.windowTitle() == studioTitle, "welcome window title");
       {
         const QString folder = dir + "/Templates";
@@ -575,7 +651,7 @@ public:
         QApplication::sendEvent(fileList->viewport(), &zoom);
         require(slider->value() == oldZoom + slider->singleStep(), "wheel updates this card's slider");
         const auto* fork = restored.findChild<QLabel*>("startPanelFork");
-        require(fork && fork->text().contains("https://github.com/ikun2027/Patchy-Pro") && fork->text().contains("56 additional features"), "fork credit and feature count");
+        require(fork && fork->text().contains("https://github.com/ikun2027/Patchy-Pro") && fork->text().contains("60 additional features"), "fork credit and feature count");
         slider->setValue(256);
         const int largeCell = fileList->grid_cell_size().width();
         slider->setValue(68);
@@ -1422,6 +1498,9 @@ public:
     require(w.save_document_to_path(workfile), "save JPEG project as PSD");
     quick->action->trigger();
     require(!QImage(exportDir + "/" + stem + ".jpg").isNull(), "JPEG export after saving as PSD");
+    auto* card = w.findChild<QFrame*>("quickExportCard");
+    require(card && !card->isHidden() && card->accessibleName()==stem+".jpg" &&
+            card->findChild<QLabel*>()->pixmap().size().width()>0, "quick export displays saved JPEG for dragging");
     const auto today = QDate::currentDate();
     const auto dateDir = desktop.filePath(today.toString("yyyy-MM/yyyy.MM.dd"));
 
@@ -1558,7 +1637,7 @@ public:
 };
 } // namespace patchy::ui
 int main(int argc, char **argv) {
-  const bool native = argc > 1 && QByteArray(argv[1]) == "--check-native-window";
+  const bool native = argc > 1 && (QByteArray(argv[1]) == "--check-native-window" || QByteArray(argv[1]) == "--check-export-native");
   qputenv("QT_QPA_PLATFORM", native ? "cocoa" : "offscreen");
   QApplication app(argc, argv);
   if (qEnvironmentVariableIsSet("PATCHY_TEST_PINGFANG_FILE"))
@@ -1608,6 +1687,8 @@ int main(int argc, char **argv) {
       patchy::ui::StudioActionTest::check_dispatch(tmp.path());
       return 0;
     }
+    if (argc == 3 && QByteArray(argv[1]) == "--check-export-native") { patchy::ui::StudioActionTest::check_export_card(tmp.path(),QString::fromLocal8Bit(argv[2])); return 0; }
+    if (argc == 2 && QByteArray(argv[1]) == "--check-export-card") {patchy::ui::StudioActionTest::check_export_card(tmp.path());return 0;}
     if (argc == 2 && QByteArray(argv[1]) == "--check-review") { patchy::ui::StudioActionTest::check_review(tmp.path()); return 0; }
     if (argc == 3 && QByteArray(argv[1]) == "--image-name") {
       const auto stem = patchy::ui::suggested_image_stem(QImage(QString::fromLocal8Bit(argv[2])));

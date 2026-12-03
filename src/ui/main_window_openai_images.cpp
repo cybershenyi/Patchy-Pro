@@ -25,6 +25,10 @@
 
 #include "ui/app_settings.hpp"
 #include <QMouseEvent>
+#include <QFontComboBox>
+#include <QAbstractItemView>
+#include <QSpinBox>
+#include "ui/unit_spin_box.hpp"
 #include <QBuffer>
 #include <QDockWidget>
 #include <QFrame>
@@ -117,6 +121,7 @@ class ResultsPanel final : public QWidget {
 
 class SelectionBar final : public QFrame {
  public:
+  std::function<std::optional<QRect>()> syncText;
   SelectionBar(CanvasWidget* canvas, MainWindow* window, std::function<bool()> eligible,
                std::function<void()> content_fill)
       : QFrame(canvas), canvas_(canvas), eligible_(std::move(eligible)) {
@@ -126,7 +131,11 @@ class SelectionBar final : public QFrame {
         "QFrame#openAiSelectionBar {background:#505050;border:1px solid #383838;border-radius:4px;}"
         "QFrame#openAiSelectionBar QPushButton {background:transparent;color:white;border:1px solid #797979;"
         "border-radius:3px;padding:2px 6px;} QFrame#openAiSelectionBar QPushButton:hover {background:#646464;}"));
-    auto* row = new QHBoxLayout(this);
+    auto* body = new QVBoxLayout(this);
+    body->setContentsMargins(0,0,0,0);
+    body->setSpacing(0);
+    auto* row = new QHBoxLayout;
+    body->addLayout(row);
     row->setSpacing(4);
     row->setContentsMargins(4, 3, 4, 3);
     for (bool edit : {true, false}) {
@@ -206,7 +215,7 @@ class SelectionBar final : public QFrame {
     if (e->type() == QEvent::Show) reloadPin_ = true;
     if ((e->type() == QEvent::Paint || e->type() == QEvent::Resize || e->type() == QEvent::Show ||
          e->type() == QEvent::MouseButtonRelease) &&
-        !timer_.isActive() && (!isHidden() || canvas_->has_selection()))
+        !timer_.isActive())
       timer_.start(0);
     return false;
   }
@@ -219,12 +228,15 @@ class SelectionBar final : public QFrame {
   void sync() {
     if (dragOffset_) return;
     const auto selection = canvas_->selected_document_rect();
-    if (!selection || canvas_->pointer_gesture_active() || !eligible_()) {
+    const auto textBounds = eligible_() && syncText ? syncText() : std::optional<QRect>{};
+    const auto bounds = selection ? selection : textBounds;
+    if (!bounds || canvas_->pointer_gesture_active() || !eligible_()) {
       hide();
       return;
     }
+    for (auto* action : findChildren<QPushButton*>()) action->setEnabled(selection.has_value());
     QPolygon outline;
-    for (auto corner : {selection->topLeft(), selection->topRight(), selection->bottomRight(), selection->bottomLeft()})
+    for (auto corner : {bounds->topLeft(), bounds->topRight(), bounds->bottomRight(), bounds->bottomLeft()})
       outline << canvas_->widget_position_for_document_point(corner);
     const auto viewport = canvas_->rect();
     const auto visible = outline.boundingRect().intersected(viewport);
@@ -266,7 +278,7 @@ class SelectionBar final : public QFrame {
 }  // namespace
 
 void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
-  new SelectionBar(canvas, this, [this, canvas] {
+  auto* bar = new SelectionBar(canvas, this, [this, canvas] {
     if (canvas != canvas_ || !has_active_document() || preview_dialog_edit_locked() || canvas->quick_mask_active() ||
         canvas->free_transform_active() || canvas->layer_edit_target() != CanvasWidget::LayerEditTarget::Content)
       return false;
@@ -275,6 +287,70 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
     const auto* layer = id ? doc.find_layer(*id) : nullptr;
     return layer != nullptr;
   }, [this] { content_aware_fill_selection(true); });
+  auto* tools = new QWidget(bar);
+  auto* row = new QHBoxLayout(tools);
+  row->setContentsMargins(4,3,4,2);
+  row->setSpacing(3);
+  auto* family = new QFontComboBox(tools);
+  family->setMaximumWidth(138);
+  row->addWidget(family);
+  auto* size = new QSpinBox(tools);
+  size->setRange(1,10000);
+  size->setSuffix(" px");
+  size->setKeyboardTracking(false);
+  row->addWidget(size);
+  auto* color = new QToolButton(tools);
+  bind_translated_tooltip(color, QT_TR_NOOP("Text color"));
+  row->addWidget(color);
+  connect(color,&QToolButton::clicked,this,&MainWindow::choose_text_color);
+  QList<QToolButton*> align;
+  for (auto* origin : {text_align_left_button_, text_align_center_button_, text_align_right_button_}) {
+    auto* button = new QToolButton(tools);
+    button->setCheckable(true);
+    button->setFocusPolicy(Qt::NoFocus);
+    if (origin) {
+      button->setIcon(origin->icon());
+      const char* alignment = origin==text_align_left_button_ ? QT_TR_NOOP("Align Left") :
+                              origin==text_align_center_button_ ? QT_TR_NOOP("Align Center") : QT_TR_NOOP("Align Right");
+      bind_translated_tooltip(button, alignment);
+      connect(button,&QToolButton::clicked,origin,&QPushButton::click);
+    }
+    row->addWidget(button);
+    align.append(button);
+  }
+  row->addStretch();
+  static_cast<QVBoxLayout*>(bar->layout())->insertWidget(0,tools);
+  tools->hide();
+  connect(family,&QFontComboBox::currentFontChanged,this,[this,canvas](const QFont& value){
+    if (canvas_==canvas && text_font_combo_) text_font_combo_->setCurrentFont(value);
+  });
+  connect(size,&QSpinBox::valueChanged,this,[this,canvas](int px){
+    if (canvas_==canvas && text_size_spin_) text_size_spin_->setValue(text_pixels_to_points(px,document()));
+  });
+  bar->syncText = [=,this]() -> std::optional<QRect> {
+    const auto& doc=std::as_const(*this).document();
+    const auto id=doc.active_layer_id();
+    const auto* layer=id ? doc.find_layer(*id) : nullptr;
+    const bool text=layer && layer_is_text(*layer);
+    tools->setVisible(text);
+    if (!text) return {};
+    const QSignalBlocker blockFamily(family), blockSize(size);
+    if (text_font_combo_ && !family->hasFocus() && !family->view()->isVisible() && family->currentFont()!=text_font_combo_->currentFont())
+      family->setCurrentFont(text_font_combo_->currentFont());
+    if (text_size_spin_ && !size->hasFocus()) size->setValue(text_points_to_pixels(text_size_spin_->value(),doc));
+    const auto ink=current_text_color();
+    if (color->property("ink").value<QColor>()!=ink) {
+      color->setProperty("ink",ink);
+      QPixmap chip(16,16);chip.fill(ink);color->setIcon(QIcon(chip));
+    }
+    int i=0;
+    for (auto* origin : {text_align_left_button_,text_align_center_button_,text_align_right_button_}) {
+      if (origin) align[i]->setChecked(origin->isChecked());
+      ++i;
+    }
+    const auto b=layer->bounds();
+    return QRect(b.x,b.y,b.width,b.height);
+  };
 }
 
 namespace {
@@ -760,8 +836,14 @@ bool MainWindow::openai_masked_source(std::int64_t* session_id, QRect* region, Q
   // No selection (Edit): the whole canvas, fully covered (Seth, 2026-11-06).
   const QRect canvas_rect(0, 0, doc.width(), doc.height());
   // Edit (whole_when_none) sends a crop around the selection, Remove the wider context.
-  const auto area = selected && !include_surroundings ? bounds->intersected(canvas_rect)
+  auto area = selected && !include_surroundings ? bounds->intersected(canvas_rect)
       : openai::context_region(selected ? *bounds : canvas_rect, canvas_rect.size(), whole_when_none);
+  if (selected && include_surroundings && !whole_when_none) {
+    const int scope = std::clamp(app_settings().value("imageServices/removeScope",0).toInt(),0,2);
+    const int span = std::max(bounds->width(), bounds->height());
+    const int margin = std::max(12, span / 4) * (1 << scope);
+    area = bounds->adjusted(-margin,-margin,margin,margin).intersected(canvas_rect);
+  }
   if (area.isEmpty()) {
     return fail(tr("The selection is outside the canvas."));
   }

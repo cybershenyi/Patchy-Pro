@@ -1201,18 +1201,23 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   // same entries as Edit > Free Transform and Edit > Transform, so any type is one
   // click away before a transform starts. During a session the bar swaps to the
   // transform row, which leads with the same group as checkable buttons.
+  auto* transformButton = new QToolButton(toolbar);
+  transformButton->setObjectName("moveTransformMenuButton");
+  transformButton->setIcon(simple_icon(QStringLiteral("transform-skew")));
+  transformButton->setAutoRaise(true);
+  bind_tooltip(transformButton, QT_TR_NOOP("Transform"));
+  transformButton->setPopupMode(QToolButton::InstantPopup);
+  auto* transformMenu = new QMenu(transformButton);
+  transformButton->setMenu(transformMenu);
+  add_option_widget(transformButton, {CanvasTool::Move});
   for (const auto& type : kTransformTypeButtons) {
-    auto* button = new QToolButton(toolbar);
-    button->setObjectName(QLatin1String(type.move_object_name));
-    button->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    button->setIcon(simple_icon(QLatin1String(type.icon)));
-    button->setIconSize(QSize(18, 18));
-    button->setAutoRaise(true);
-    button->setFocusPolicy(Qt::NoFocus);
-    button->setProperty("optionsBarButton", true);
-    bind_tooltip(button, type.tooltip);
-    add_option_widget(button, {CanvasTool::Move});
-    connect(button, &QToolButton::clicked, this, [this, type] {
+    auto* action = transformMenu->addAction(simple_icon(QLatin1String(type.icon)),
+                                            QCoreApplication::translate(kMainWindowTranslationContext,type.tooltip));
+    action->setObjectName(QLatin1String(type.move_object_name));
+    register_retranslation([action,type] {
+      action->setText(QCoreApplication::translate(kMainWindowTranslationContext,type.tooltip));
+    });
+    connect(action, &QAction::triggered, this, [this, type] {
       if (type.warp) {
         warp_transform_active_layer();
       } else if (type.mode == TransformDistortMode::None) {
@@ -1221,6 +1226,20 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
         transform_active_layer_mode(type.mode);
       }
     });
+  }
+  for (bool clockwise : {false,true}) {
+    auto* rotate = new QToolButton(toolbar);
+    rotate->setObjectName(clockwise ? "moveRotateCW" : "moveRotateCCW");
+    rotate->setText(clockwise ? QStringLiteral("↻") : QStringLiteral("↺"));
+    rotate->setAutoRaise(true);
+    rotate->setFocusPolicy(Qt::NoFocus);
+    bind_tooltip(rotate, clockwise ? QT_TR_NOOP("Rotate the canvas 90 degrees clockwise")
+                                   : QT_TR_NOOP("Rotate the canvas 90 degrees counterclockwise"));
+    connect(rotate,&QToolButton::clicked,this,[this,clockwise] {
+      auto* action=findChild<QAction*>(clockwise ? "imageRotateClockwiseAction" : "imageRotateCounterclockwiseAction");
+      if (action && action->isEnabled()) action->trigger();
+    });
+    add_option_widget(rotate,{CanvasTool::Move});
   }
   // Align buttons MIRROR the Layer > Arrange > Align QActions (docs/alignment.md)
   // rather than wrapping them as default actions: refresh_options_bar hides

@@ -123,6 +123,11 @@
 #include <QImage>
 #include <QImageIOHandler>
 #include <QImageReader>
+#include <QDrag>
+#include <QPainter>
+#include <QVariantAnimation>
+#include <QMouseEvent>
+#include <QFileIconProvider>
 #include <QImageWriter>
 #include <QKeyEvent>
 #include <QLabel>
@@ -6965,6 +6970,168 @@ void MainWindow::export_flat_image() {
 // File > Export for Web (docs/web-export.md): the dialog previews every web format on a
 // snapshot and hands back the bytes it encoded at the chosen settings; this asks for the
 // file name and writes them, encoding here only when the dialog had no current result.
+class QuickExportCard final : public QFrame {
+ public:
+  QuickExportCard(QWidget* window, const QString& path) : QFrame(window), hoverMotion_(this), path_(QFileInfo(path).absoluteFilePath()) {
+    setObjectName("quickExportCard");
+    setFrameShape(QFrame::NoFrame);
+    setAutoFillBackground(false);
+    setCursor(Qt::OpenHandCursor);
+    const auto file = QFileInfo(path_);
+    setToolTip(MainWindow::tr("Drag this file to a chat or another app"));
+    setAccessibleName(file.fileName());
+    auto* layout = new QVBoxLayout(this);
+    layout->setContentsMargins(18, 16, 18, 18);
+    hoverMotion_.setObjectName("quickExportHoverMotion");
+    hoverMotion_.setDuration(2000);
+    hoverMotion_.setStartValue(0.);
+    hoverMotion_.setKeyValueAt(.5,1.);
+    hoverMotion_.setEndValue(0.);
+    hoverMotion_.setLoopCount(-1);
+    hoverMotion_.setEasingCurve(QEasingCurve::InOutSine);
+    connect(&hoverMotion_, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) {
+      setLift(value.toReal());
+    });
+    layout->setSpacing(3);
+    QImageReader reader(path_);
+    reader.setAutoTransform(true);
+    const auto size = reader.size();
+    if (size.isValid()) {
+      auto scaled = size.scaled(320, 208, Qt::KeepAspectRatio).expandedTo({1,1});
+      if (size.width() > scaled.width() || size.height() > scaled.height()) reader.setScaledSize(scaled);
+    }
+    auto preview = QPixmap::fromImage(reader.read());
+    if (preview.isNull()) preview = QFileIconProvider().icon(file).pixmap(64,64);
+    thumb_ = preview.scaled(160,104,Qt::KeepAspectRatio,Qt::SmoothTransformation);
+    auto* image = new QLabel(this);
+    image->setAlignment(Qt::AlignCenter);
+    image->setPixmap(thumb_);
+    image->setAttribute(Qt::WA_TransparentForMouseEvents);
+    layout->addWidget(image);
+    auto* name = new QLabel(this);
+    name->setTextFormat(Qt::PlainText);
+    name->setText(name->fontMetrics().elidedText(file.fileName(), Qt::ElideMiddle, 164));
+    name->setAlignment(Qt::AlignCenter);
+    name->setAttribute(Qt::WA_TransparentForMouseEvents);
+    layout->addWidget(name);
+    auto* folder = new QPushButton(MainWindow::tr("Open export folder"), this);
+    folder->setFlat(true);
+    folder->setCursor(Qt::PointingHandCursor);
+    folder->setToolTip(file.absolutePath());
+    connect(folder, &QPushButton::clicked, this, [file] { QDesktopServices::openUrl(QUrl::fromLocalFile(file.absolutePath())); });
+    layout->addWidget(folder);
+    auto* effect = new QGraphicsOpacityEffect(this);
+    setGraphicsEffect(effect);
+    effect->setOpacity(1);
+    fade_ = new QPropertyAnimation(effect, "opacity", this);
+    fade_->setDuration(360);
+    fade_->setStartValue(1.);
+    fade_->setEndValue(0.);
+    expiry_.setSingleShot(true);
+    connect(&expiry_, &QTimer::timeout, this, [this] { if (!dragging_ && !pressed_) fade_->start(); });
+    connect(fade_, &QPropertyAnimation::finished, this, &QObject::deleteLater);
+    window->installEventFilter(this);
+    adjustSize();
+    reposition();
+    show();
+    raise();
+    if (!underMouse()) expiry_.start(5000);
+  }
+
+  void retire() {
+    retired_ = true;
+    setObjectName({});
+    hide();
+    expiry_.stop();
+    hoverMotion_.stop();
+    fade_->stop();
+    if (!dragging_) deleteLater();
+  }
+
+ protected:
+  bool eventFilter(QObject* obj, QEvent* e) override {
+    if (obj == parentWidget() && e->type() == QEvent::Resize) reposition();
+    return false;
+  }
+  void paintEvent(QPaintEvent*) override {
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(Qt::NoPen);
+    const QRectF surface = QRectF(rect()).adjusted(9,8, -9,-11).translated(0,-2*lift_);
+    const auto shadow = surface.translated(0,2+2*lift_);
+    for(int radius=6; radius>=1; --radius) {
+      painter.setBrush(QColor(0,0,0,qRound((underMouse()? 5.:2.) + (7-radius)*.7)));
+      painter.drawRoundedRect(shadow.adjusted(-radius,-radius,radius,radius),8+radius,8+radius);
+    }
+    painter.setPen(QPen(palette().color(QPalette::Mid),1));
+    painter.setBrush(palette().brush(QPalette::Window));
+    painter.drawRoundedRect(surface,8,8);
+  }
+  void enterEvent(QEnterEvent*) override {
+    if (!pressed_ && !dragging_) hoverMotion_.start();
+    expiry_.stop();
+    fade_->stop();
+    static_cast<QGraphicsOpacityEffect*>(graphicsEffect())->setOpacity(1.);
+  }
+  void leaveEvent(QEvent*) override {
+    hoverMotion_.stop();
+    setLift(0.);
+    if (!dragging_ && !pressed_) expiry_.start(5000);
+  }
+  void mousePressEvent(QMouseEvent* e) override {
+    if (e->button() != Qt::LeftButton) return;
+    pressed_ = true;
+    hoverMotion_.stop();
+    origin_ = e->position().toPoint();
+    expiry_.stop();
+    setCursor(Qt::ClosedHandCursor);
+  }
+  void mouseReleaseEvent(QMouseEvent*) override {
+    pressed_ = false;
+    setCursor(Qt::OpenHandCursor);
+    if (!underMouse()) expiry_.start(5000);
+    else hoverMotion_.start();
+  }
+  void mouseMoveEvent(QMouseEvent* e) override {
+    if (!pressed_ || !(e->buttons() & Qt::LeftButton) ||
+        (e->position().toPoint()-origin_).manhattanLength() < QApplication::startDragDistance()) return;
+    pressed_ = false;
+    if (!QFileInfo::exists(path_)) { deleteLater(); return; }
+    dragging_ = true;
+    auto* mime = new QMimeData;
+    mime->setUrls({QUrl::fromLocalFile(path_)});
+    QPointer<QDrag> drag = new QDrag(this);
+    drag->setMimeData(mime);
+    drag->setPixmap(thumb_);
+    drag->setHotSpot(thumb_.rect().center());
+    QPointer<QuickExportCard> alive(this);
+    const auto result = drag->exec(Qt::CopyAction);
+    if (!alive) return;
+    if (drag) drag->deleteLater();
+    dragging_ = false;
+    setCursor(Qt::OpenHandCursor);
+    if (retired_ || result == Qt::CopyAction) deleteLater();
+    else if (!underMouse()) expiry_.start(5000);
+    else hoverMotion_.start();
+  }
+ private:
+  void setLift(qreal lift) {
+    lift_ = lift;
+    const int offset = qRound(2*lift_);
+    layout()->setContentsMargins(18,16-offset,18,18+offset);
+    update();
+  }
+  QVariantAnimation hoverMotion_;
+  qreal lift_{};
+  void reposition() { move(std::max(0,parentWidget()->width()-width()-12), 48); }
+  QString path_;
+  QPixmap thumb_;
+  QPoint origin_;
+  QTimer expiry_;
+  QPropertyAnimation* fade_{};
+  bool pressed_{}, dragging_{}, retired_{};
+};
+
 static void show_export_receipt(QWidget* window, const QStringList& paths) {
   if (auto* previous = window->findChild<QFrame*>("studioExportReceipt", Qt::FindDirectChildrenOnly))
     delete previous;
@@ -7080,7 +7247,13 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
   if (save_psd_and_close && !save_unique(archive, "psd", false)) return;
   if (!target || target != canvas_ || !save_unique(folder, extension, true)) return;
   if (save_psd_and_close && target && target == canvas_) close_active_document();
-  show_export_receipt(this, paths);
+  if (save_psd_and_close) {
+    show_export_receipt(this, paths);
+  } else {
+    if (auto* old = dynamic_cast<QuickExportCard*>(findChild<QFrame*>("quickExportCard", Qt::FindDirectChildrenOnly)))
+      old->retire();
+    new QuickExportCard(this, paths.front());
+  }
   fire_theme_event(ThemeSoundEvent::ExportDone);
 }
 

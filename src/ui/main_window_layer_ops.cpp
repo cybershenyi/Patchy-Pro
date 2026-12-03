@@ -11,7 +11,6 @@
 #include "ui/appearance_edits.hpp"
 #include "ui/appearance_properties.hpp"
 #include "ui/fill_dialog.hpp"
-#include "ui/localization.hpp"
 #include "ui/palette_panel.hpp"
 #include "ui/theme_script_host.hpp"
 #include <QAbstractItemView>
@@ -20,6 +19,8 @@
 #include <QApplication>
 #include <QByteArray>
 #include <QCheckBox>
+#include <QWidgetAction>
+#include "ui/localization.hpp"
 #include <QColor>
 #include <QComboBox>
 #include <QCoreApplication>
@@ -5428,6 +5429,30 @@ QAction* MainWindow::add_layer_context_export_menu(QMenu* menu, bool group_targe
   // also sends the layer somewhere else. The row menu and the Background's menu (#657) share it.
   menu->addSeparator();
   if (auto* copy = findChild<QAction*>("editCopySvgAction")) menu->addAction(copy);
+  auto* destinations = menu->addMenu(tr("Copy to other documents"));
+  destinations->setEnabled(sessions_.size()>1);
+  const auto source = session().session_id;
+  const auto ids = selected_or_active_layer_ids();
+  QList<QPair<QCheckBox*,qint64>> choices;
+  for (const auto& target : sessions_) {
+    if (!target || target->session_id==source) continue;
+    auto* row = new QWidgetAction(destinations);
+    auto* check = new QCheckBox(target->title);
+    row->setDefaultWidget(check);
+    destinations->addAction(row);
+    choices.append({check,target->session_id});
+  }
+  destinations->addSeparator();
+  auto* copy = destinations->addAction(tr("Copy"));
+  copy->setEnabled(false);
+  for (const auto& item : choices) connect(item.first,&QCheckBox::toggled,copy,[choices,copy]{
+    copy->setEnabled(std::any_of(choices.begin(),choices.end(),[](auto item){return item.first->isChecked();}));
+  });
+  connect(copy,&QAction::triggered,this,[this,choices,source,ids]{
+    CrossDocumentLayerPlacement placement;
+    placement.keep_source_position=true;
+    for (const auto& item: choices) if (item.first->isChecked()) duplicate_layers_to_session(source,ids,item.second,placement);
+  });
   auto* export_menu = menu->addMenu(tr("Export"));
   export_menu->setObjectName(QStringLiteral("layerContextExportMenu"));
   add_layer_export_actions(export_menu);

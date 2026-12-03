@@ -3506,6 +3506,7 @@ bool MainWindow::handle_cross_document_layer_drag_event(QObject* watched, QEvent
   drop_event->accept();
   if (type != QEvent::Drop) {
     if (on_tab_bar) {
+      if (document_tabs_->currentIndex() != tab_index) document_tabs_->setCurrentIndex(tab_index);
       const auto tab_rect = tab_bar->tabRect(tab_index);
       show_tab_strip_highlight(QRect(document_tabs_->mapFrom(tab_bar, tab_rect.topLeft()), tab_rect.size()));
     }
@@ -3519,7 +3520,7 @@ bool MainWindow::handle_cross_document_layer_drag_event(QObject* watched, QEvent
   // QDrag::exec is still on the stack and the copy rebuilds its rows. Own
   // every value the deferred call needs; never the event or its mime data.
   CrossDocumentLayerPlacement placement;
-  if (canvas != nullptr && (drop_event->modifiers() & Qt::ShiftModifier) == 0) {
+  if (canvas != nullptr && (drop_event->modifiers() & Qt::AltModifier) != 0) {
     placement.drop_document_point = canvas->document_point_for_widget_position(position);
   } else {
     placement.keep_source_position = true;

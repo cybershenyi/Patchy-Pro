@@ -12,6 +12,7 @@
 #include "ui/tool_cursors.hpp"
 #include "test_harness.hpp"
 #include <QApplication>
+#include <QAction>
 #include <QColor>
 #include <QCursor>
 #include <QIcon>
@@ -615,9 +616,9 @@ void ui_move_options_bar_groups_its_controls() {
     };
     const QStringList expected{
         QStringLiteral("moveAutoSelectCheck"),         QStringLiteral("moveAutoSelectTargetCombo"),
-        QStringLiteral("|"),                           QStringLiteral("moveTransformSkewButton"),
-        QStringLiteral("moveTransformDistortButton"),  QStringLiteral("moveTransformPerspectiveButton"),
-        QStringLiteral("moveWarpButton"),              QStringLiteral("|"),
+        QStringLiteral("|"),                           QStringLiteral("moveTransformMenuButton"),
+        QStringLiteral("moveRotateCCW"),               QStringLiteral("moveRotateCW"),
+        QStringLiteral("|"),
         QStringLiteral("moveAlignLeftButton"),         QStringLiteral("moveAlignHCenterButton"),
         QStringLiteral("moveAlignRightButton"),        QStringLiteral("moveAlignTopButton"),
         QStringLiteral("moveAlignVCenterButton"),      QStringLiteral("moveAlignBottomButton"),
@@ -678,7 +679,7 @@ void ui_move_options_bar_groups_its_controls() {
     std::vector<QImage> glyphs;
     for (const char* name : {"moveTransformSkewButton", "moveTransformDistortButton",
                              "moveTransformPerspectiveButton", "moveWarpButton"}) {
-      auto* button = window.findChild<QToolButton*>(QLatin1String(name));
+      auto* button = window.findChild<QAction*>(QLatin1String(name));
       CHECK(button != nullptr);
       if (button == nullptr) {
         continue;

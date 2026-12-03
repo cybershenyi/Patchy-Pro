@@ -31,7 +31,7 @@ Related documents:
 - Layer style, pattern and gradient preset libraries with .asl, .pat and .grd import/export (.asl and .pat files up to 512 MB, with progress and Cancel on large ones), 39 built-in styles (grid or list; your own saved default per effect, with a way back to the built-in one; round angle dials; a live preview swatch of the current style, on letters for a text layer and a square otherwise), 20 CC0 photo textures, and Edit > Define New Preset > Define Pattern to make a pattern from the open image or the selected rectangle of it; a contour editor for Bevel, Drop Shadow, Inner Shadow, Inner Glow, Outer Glow and Satin (points, corners, live preview) with saved contours (a new one starts from a straight line; the pickers open as a grid of curves), a Contour Manager and Photoshop .shc load/save; Edit > Presets opens all managers, Shapes Manager (.csh, grids, resizable picker, 878 game-icons.net shapes)
 - Photoshop layer styles: Noise on Drop Shadow, Inner Shadow, Outer Glow and Inner Glow; an Outer Glow or Inner Glow filled with a color or an editable gradient; Horizontal and Vertical Offset for Pattern Overlay and Bevel Texture; the Smooth and Stripes gradient methods beside Classic, Perceptual and Linear, for every gradient. Precise Inner Glows render with their saved Range, Size and Choke. CMYK Channel Mixer layers can mix all four ink plates. In 32-bit documents, Photo Filter, Exposure and legacy Brightness/Contrast preserve HDR values.
 - Continuous long shadows for type and shapes (a normal drop shadow in Photoshop; [example](screenshots.md))
-- Warp Transform tool and Warp Text with all 15 Photoshop warp styles and live preview; Warp Transform adds a Cylinder style that wraps a layer like a label round a can, and a Bend slider on its options bar that reshapes any style live as you drag
+- Warp Transform tool and Warp Text with all 15 Photoshop warp styles and live preview; Warp Transform adds a Cylinder style that wraps a layer like a label round a can, and a Bend slider on its options bar that reshapes any style live as you drag. The Move bar opens the presets directly and offers default, 3 × 3, 4 × 4, 5 × 5 and custom editing grids
 
 ## Vectors and typography
 
@@ -126,3 +126,11 @@ Photoshop features not supported yet, or only partly:
 - Performance: Patchy is slower than Photoshop, especially on large documents, and has no GPU acceleration (layer styles are not rendered in pixel shaders, for example). Rendering only on the CPU helps porting, keeps output the same on every platform, and adds stability, so it is a deliberate trade-off for now. Canvas compositing and image flattening are multithreaded, splitting large images (4 Mpx and up) into strips rendered on all CPU cores
 
 In Shape Properties, fills and strokes have separate color rows with visibility, opacity and removal controls. Stroke paints share the displayed width and alignment. Solid-color stacks retain their editable entries when saved as PSD. Click on the canvas while the shape color picker is open to sample the composite.
+
+- AI Image Tools shows USD and approximate CNY for OpenAI prices and task estimates. The dealer shares its reference images across the selected models.
+- Export Preview, F10 and F12 share a selectable default image folder. Both shortcuts show the draggable exported image.
+- AI results can be placed as Smart Objects with optional editable Gaussian Blur and Unsharp Mask filters. Selection expansion, context sampling and edge blending are separate controls.
+- The text toolbar, Character and Properties share the searchable family picker. Multi-layer text paste supports automatic layer names and preserves explicit names.
+- A recorded action can append steps and include the steps of another action. The Move toolbar opens Warp styles and custom grids. Both path selection tools have a current-layer scope.
+
+For the macOS fork, see the [detailed 1.44.37 Beta release notes in Chinese](releases/studio-v1.44.37-zh-CN.md).

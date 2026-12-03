@@ -39073,6 +39073,30 @@ Locked: %1</source>
         <source>Add model</source>
         <translation>모델 추가</translation>
     </message>
+    <message>
+        <source>Selection expansion</source>
+        <translation>선택 영역 확장</translation>
+    </message>
+    <message>
+        <source>No expansion</source>
+        <translation>확장 없음</translation>
+    </message>
+    <message>
+        <source>Small expansion</source>
+        <translation>조금 확장</translation>
+    </message>
+    <message>
+        <source>Large expansion</source>
+        <translation>크게 확장</translation>
+    </message>
+    <message>
+        <source>Submitted %1</source>
+        <translation>제출 시각 %1</translation>
+    </message>
+    <message>
+        <source>%1 px per side</source>
+        <translation>각 변 %1 px</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>
@@ -39275,10 +39299,6 @@ Locked: %1</source>
     <message>
         <source>Blue:</source>
         <translation>파란색:</translation>
-    </message>
-    <message>
-        <source>HTML:</source>
-        <translation>HTML:</translation>
     </message>
     <message>
         <source>Basic colors</source>

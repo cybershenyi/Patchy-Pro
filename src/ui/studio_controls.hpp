@@ -13,6 +13,7 @@ class StudioControls : public QObject {
 };
 QString studio_archive_root();
 QString studio_export_folder();
+void set_studio_export_folder(const QString& directory);
 bool configure_studio_folders(QWidget* parent);
 QWidget* studio_scale_control(QWidget* parent);
 void studio_dialog_title(QWidget* dialog);

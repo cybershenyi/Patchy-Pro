@@ -571,7 +571,8 @@ void ui_move_options_bar_groups_its_controls() {
     patchy::ui::MainWindow window;
     const QRect bounds(40, 40, 120, 90);
     const auto box_id = prepare_zone_scene(window, bounds, true);
-    window.resize(1366, 738);
+    // The fork reserves the right side of this toolbar for three labeled export commands.
+    window.resize(1920, 900);
     auto* canvas = require_canvas(window);
     auto& document = patchy::ui::MainWindowTestAccess::document(window);
     // A shape layer beside the pixel layer, drawn with the Rectangle tool.
@@ -615,8 +616,9 @@ void ui_move_options_bar_groups_its_controls() {
       return tokens;
     };
     const QStringList expected{
+        QStringLiteral("moveShowTransformControlsCheck"),
         QStringLiteral("moveAutoSelectCheck"),         QStringLiteral("moveAutoSelectTargetCombo"),
-        QStringLiteral("|"),                           QStringLiteral("moveTransformMenuButton"),
+        QStringLiteral("|"),                           QStringLiteral("moveWarpButton"),
         QStringLiteral("moveRotateCCW"),               QStringLiteral("moveRotateCW"),
         QStringLiteral("|"),
         QStringLiteral("moveAlignLeftButton"),         QStringLiteral("moveAlignHCenterButton"),
@@ -626,10 +628,10 @@ void ui_move_options_bar_groups_its_controls() {
         QStringLiteral("moveDistributeVCenterButton"), QStringLiteral("moveDistributeBottomButton"),
         QStringLiteral("moveDistributeLeftButton"),    QStringLiteral("moveDistributeHCenterButton"),
         QStringLiteral("moveDistributeRightButton"),   QStringLiteral("moveAlignMoreButton"),
-        QStringLiteral("|"),                           QStringLiteral("moveShowTransformControlsCheck"),
+        QStringLiteral("|"),
         QStringLiteral("moveSnapCheck"),               QStringLiteral("artboardAutoNestCheck")};
     const auto tokens = row_tokens(false);
-    // One row at 1366 px: every control shares the first control's line.
+    // A full-width desktop bar fits these controls on one line.
     bool one_row = true;
     int line = -1;
     for (auto* child : options->findChildren<QWidget*>(Qt::FindDirectChildrenOnly)) {
@@ -660,7 +662,7 @@ void ui_move_options_bar_groups_its_controls() {
       CHECK(field != nullptr && !field->isVisible());
     }
 
-    // The Warp glyph carries the icon accent, as Skew, Distort and Perspective do.
+    // The Warp glyph follows the icon accent in both themes.
     const QColor accent = patchy::ui::theme().icon_accent;
     const auto accent_pixels = [&accent](const QIcon& icon) {
       const QImage image = icon.pixmap(QSize(32, 32)).toImage().convertToFormat(QImage::Format_ARGB32);
@@ -676,24 +678,8 @@ void ui_move_options_bar_groups_its_controls() {
       }
       return count;
     };
-    std::vector<QImage> glyphs;
-    for (const char* name : {"moveTransformSkewButton", "moveTransformDistortButton",
-                             "moveTransformPerspectiveButton", "moveWarpButton"}) {
-      auto* button = window.findChild<QAction*>(QLatin1String(name));
-      CHECK(button != nullptr);
-      if (button == nullptr) {
-        continue;
-      }
-      const int count = accent_pixels(button->icon());
-      std::printf("  %s%s: %d accent pixels\n", name, suffix.c_str(), count);
-      CHECK(count >= 30);
-      glyphs.push_back(button->icon().pixmap(QSize(18, 18)).toImage());
-    }
-    for (std::size_t i = 0; i < glyphs.size(); ++i) {
-      for (std::size_t j = i + 1; j < glyphs.size(); ++j) {
-        CHECK(glyphs[i] != glyphs[j]);
-      }
-    }
+    auto* warp = window.findChild<QToolButton*>("moveWarpButton");
+    CHECK(warp != nullptr && accent_pixels(warp->icon()) >= 30);
     // The transform session's Warp toggle shares the glyph.
     auto* session_warp = window.findChild<QPushButton*>(QStringLiteral("transformWarpModeButton"));
     CHECK(session_warp != nullptr && accent_pixels(session_warp->icon()) >= 30);

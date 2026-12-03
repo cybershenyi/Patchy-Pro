@@ -259,6 +259,15 @@ public:
               "portrait and panoramic photos keep original proportions");
       require(photo->pixmap().toImage().pixelColor(0,0).alpha()==0, "retain transparent photo edges");
     }
+    app_settings().setValue("studio/archiveRoot", dir + "/archives");
+    app_settings().setValue("studio/archiveDaily", false);
+    window.studio_quick_export(true);
+    wait(1050);
+    card = window.findChild<QFrame*>("quickExportCard");
+    require(card && card->isVisible() && card->isEnabled() &&
+            card->accessibleName()=="ratio-1500 (2).png" &&
+            card->findChild<QPushButton*>("quickExportFolder")->toolTip()==folder &&
+            QFileInfo::exists(dir + "/archives/ratio-1500.psd"), "F10 card refers to image after archival");
     std::cout<<"PASS export card collision, local file drag, hover and fade"<<std::endl;
   }
   static void check_selection_tasks(const QString& dir) {
@@ -325,7 +334,11 @@ public:
     require(checkLayer("revised",15) && composer->toPlainText()=="second","retry uses frozen coordinates and preserves draft");
     auto* versions=dialog->findChild<QComboBox*>("selectionAttempts");
     require(versions->count()==2,"both attempts retained");
-    for(int i=0;i<2;++i){versions->setCurrentIndex(i);require(dialog->findChild<QListWidget*>()->count()==1,"retained result");}
+    for (int i=0; i<2; ++i) {
+      versions->setCurrentIndex(i);
+      const auto buttons=dialog->findChild<QWidget*>("selectionResultGrid")->findChildren<QToolButton*>();
+      require(std::count_if(buttons.begin(),buttons.end(),[](auto* b){ return !b->isHidden(); })==1,"retained result");
+    }
     auto* menuAction = static_cast<QAction*>(nullptr);
     QTimer::singleShot(30,[&]{
       if (auto* menu=qobject_cast<QMenu*>(QApplication::activePopupWidget())) {
@@ -339,6 +352,30 @@ public:
     require(menuAction && cards->count()==1 && layers()==before+1 && checkLayer("second",115),"task removal deletes only its output layers");
     std::cout<<"PASS independent selections, reversed replies, session isolation and prompt revision"<<std::endl;
   }
+  static void check_composition() {
+    app_settings().setValue("customActions/library", QVariantMap{
+        {"Compose", QVariantList{QVariantMap{{"kind", "layer"}}}},
+        {"Source", QVariantList{QVariantMap{{"kind", "layer"}}}}});
+    MainWindow window;
+    Document doc(64, 64, PixelFormat::rgba8());
+    doc.add_pixel_layer("Base", PixelBuffer(64, 64, PixelFormat::rgba8()));
+    window.add_document_session(std::move(doc), "Composition");
+    auto* tree = window.action_tree_;
+    auto* destination = tree->findItems("Compose", Qt::MatchExactly).front();
+    auto* source = tree->findItems("Source", Qt::MatchExactly).front();
+    tree->setCurrentItem(destination->child(0));
+    window.findChild<QPushButton*>("actionRecordButton")->click();
+    require(window.recording_name_ == "Compose", "resume from last recorded command");
+    tree->setCurrentItem(source);
+    window.findChild<QPushButton*>("actionPlayButton")->click();
+    window.findChild<QPushButton*>("actionStopButton")->click();
+    require(window.recorded_actions_.value("Compose").toList().size() == 2, "append other action steps");
+    const auto before = std::as_const(window.document()).layers().size();
+    tree->setCurrentItem(destination);
+    window.findChild<QPushButton*>("actionPlayButton")->click();
+    require(std::as_const(window.document()).layers().size() == before + 2, "composed action replays both steps");
+    std::cout << "PASS append and compose recorded actions" << std::endl;
+  }
   static void check_dispatch(const QString& dir) {
     const QUrl url(qEnvironmentVariable("PATCHY_OPENAI_BASE_URL"));
     require(url.host() == "127.0.0.1" && url.scheme() == "http", "loopback fixture required");
@@ -346,6 +383,8 @@ public:
     MainWindow window;
     QImage input(64,64,QImage::Format_RGB32);
     input.fill(Qt::white);
+    app_settings().setValue("aiResults/blur", true);
+    app_settings().setValue("aiResults/usm", true);
     const auto path = dir + "/dispatch.png";
     require(input.save(path), "write dispatch fixture");
     window.open_document_path(path);
@@ -367,6 +406,10 @@ public:
       const auto checks = dialog->findChildren<QCheckBox*>();
       const auto cards = dialog->findChildren<QFrame*>("dealerModel");
       auto* prompt=dialog->findChild<QPlainTextEdit*>("dealerPrompt");
+      tool.add_reference_for_testing(input, "test reference");
+      auto* referenceView = dialog->findChild<QListView*>("dealerReferences");
+      require(referenceView && referenceView->model()->rowCount()==1 && !referenceView->isHidden(),
+              "shared reference thumbnail in dealer");
       const auto original=prompt->toPlainText();
       prompt->clear();
       QInputMethodEvent compose(QStringLiteral("pin"),{});
@@ -413,6 +456,13 @@ public:
       QApplication::processEvents(QEventLoop::AllEvents, 50);
     require(!tool.busy() && std::as_const(window.document()).layers().size() == before+2,
             "separate result layer per model");
+    const auto saved_results = psd::DocumentIo::read(psd::DocumentIo::write_layered_rgb8(std::as_const(window).document()));
+    const auto with_treatment = std::ranges::count_if(saved_results.layers(), [](const Layer& layer) {
+      const auto* stack = layer.smart_filter_stack();
+      return layer_is_smart_object(layer) && stack && stack->entries.size() == 2 &&
+             stack->entries[0].kind == SmartFilterKind::GaussianBlur && stack->entries[1].kind == SmartFilterKind::UnsharpMask;
+    });
+    require(with_treatment == 2, "every model output preserves both editable filters in the PSD");
     auto* results = tool.findChild<QDialog*>("dealerResults");
     require(results && results->isVisible(), "model result window visible");
     int thumbnails=0;
@@ -827,7 +877,7 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
-      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.36 Beta");
+      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.37 Beta");
       require(w.windowTitle() == studioTitle, "welcome window title");
       {
         const QString folder = dir + "/Templates";
@@ -882,7 +932,7 @@ public:
         QApplication::sendEvent(fileList->viewport(), &zoom);
         require(slider->value() == oldZoom + slider->singleStep(), "wheel updates this card's slider");
         const auto* fork = restored.findChild<QLabel*>("startPanelFork");
-        require(fork && fork->text().contains("https://github.com/ikun2027/Patchy-Pro") && fork->text().contains("69 additional features"), "fork credit and feature count");
+        require(fork && fork->text().contains("https://github.com/ikun2027/Patchy-Pro") && fork->text().contains("75 additional features"), "fork credit and feature count");
         slider->setValue(256);
         const int largeCell = fileList->grid_cell_size().width();
         slider->setValue(68);
@@ -1018,7 +1068,8 @@ public:
       for (auto step : steps)
         std::cout << step.toMap().value("kind").toString().toStdString() << " ";
       std::cout << std::endl;
-      require(steps.size() == 7, "recorded step count");
+      require(steps.size() == 8 && steps[1].toMap().value("id").toString().startsWith("tools."),
+              "tool switch recorded alongside the seven document operations");
       QTimer::singleShot(0, [&] {
         auto* d = qobject_cast<QDialog*>(QApplication::activeModalWidget());
         require(d, "options dialog");
@@ -1084,7 +1135,7 @@ public:
       require(design->isFloating() && design->isVisible() && ps->isVisible(), "both inspectors open");
       selectSampleText(w);
       QApplication::processEvents();
-      require(design->findChild<QFontComboBox*>("studioInspectorFont")->isEnabled(), "Figma edits selected type");
+      require(design->findChild<QComboBox*>("studioInspectorFont")->isEnabled(), "Figma edits selected type");
       const auto modes = design->findChildren<QPushButton*>("studioTextResizing");
       modes[0]->click();
       const auto widthBefore = w.text_character_target_layer()->bounds().width;
@@ -1706,6 +1757,20 @@ public:
     w.commit_active_text_editor();
     require(w.document().find_layer(original)->name() == "Original title" &&
             w.document().find_layer(copies.front())->name() == "检查日期", "copy name follows new text");
+    w.apply_layer_rename(original, QStringLiteral("Permanent title"));
+    w.select_layers_in_layer_list({original, copies.front()}, original);
+    QApplication::clipboard()->setText("Shared title");
+    w.paste_clipboard(false);
+    const auto pasted = psd::DocumentIo::read(psd::DocumentIo::write_layered_rgb8(std::as_const(w).document()));
+    bool foundManualName = false;
+    bool foundAutomaticName = false;
+    for (const auto& layer : pasted.layers()) {
+      const auto text = layer.metadata().find(kLayerMetadataText);
+      if (text == layer.metadata().end() || text->second != "Shared title") continue;
+      if (layer.name() == "Permanent title" && layer.metadata().contains(kTextLayerCustomName)) foundManualName = true;
+      if (layer.name() == "Shared title" && !layer.metadata().contains(kTextLayerCustomName)) foundAutomaticName = true;
+    }
+    require(foundManualName && foundAutomaticName, "bulk paste and manual names survive saving");
     app_settings().setValue("studio/exportDirectory", dir);
     const auto* quick = w.hotkey_registry_.find_command("file.quick_export_source");
     const auto* archive = w.hotkey_registry_.find_command("file.archive_export_close");
@@ -1981,6 +2046,7 @@ int main(int argc, char **argv) {
       std::cout << "anchored=" << anchored << " result=" << renamed.toStdString() << std::endl;
       return accepted && anchored && renamed.endsWith(".psd") ? 0 : 1;
     }
+    if (argc == 2 && QByteArray(argv[1]) == "--check-record-compose") { patchy::ui::StudioActionTest::check_composition(); return 0; }
     if (argc == 2 && QByteArray(argv[1]) == "--check-dispatch") {
       patchy::ui::StudioActionTest::check_dispatch(tmp.path());
       return 0;

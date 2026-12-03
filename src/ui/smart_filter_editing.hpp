@@ -21,7 +21,7 @@ class CanvasWidget;
 // The shared filter mask a new stack starts with: the canvas selection's alpha, or all
 // white without a selection.
 [[nodiscard]] SmartFilterMask new_smart_filter_stack_mask(const Document& document,
-                                                          const CanvasWidget& canvas);
+                                                          const CanvasWidget* canvas);
 
 // The settings of `entry` as the invocation its settings dialog edits; nullopt for an
 // entry with no settings dialog (adjustments, a multi-effect Filter Gallery entry, an

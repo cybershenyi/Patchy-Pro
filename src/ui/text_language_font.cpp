@@ -3,6 +3,10 @@
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QHash>
+#include <QSet>
+#ifdef Q_OS_MACOS
+#include <CoreFoundation/CoreFoundation.h>
+#endif
 #include <QMutex>
 #include <QMutexLocker>
 #include <QRawFont>
@@ -245,6 +249,113 @@ QString language_copy_family(const QRawFont& raw, const QList<QByteArray>& tags)
 }
 
 }  // namespace
+
+// Older GBK TrueType faces can contain only a Windows PRC format-2 cmap.
+// Map its original glyph IDs into Unicode, preserving outlines and advances.
+#ifdef Q_OS_MACOS
+QByteArray unicode_gbk_cmap(const QByteArray& table) {
+  if (table.size() < 12 || read_u16(table, 2) != 1 || read_u16(table, 4) != 3 ||
+      read_u16(table, 6) != 3) return {};
+  const quint32 offset = (quint32(read_u16(table, 8)) << 16) | read_u16(table, 10);
+  if (offset > table.size() - 6) return {};
+  const auto size = read_u16(table, offset + 2);
+  if (read_u16(table, offset) != 2 || size < 526 || size > table.size() - offset) return {};
+  const auto sub = table.mid(offset, size);
+  std::map<quint32, quint16> glyphs;
+  for (int lead = 0; lead < 256; ++lead) {
+    const int key = read_u16(sub, 6 + 2 * lead);
+    const int header = 518 + key;
+    if ((key % 8) || header + 8 > size) return {};
+    const int first = read_u16(sub, header);
+    const int count = read_u16(sub, header + 2);
+    const int delta = read_u16(sub, header + 4);
+    const int base = header + 6 + read_u16(sub, header + 6);
+    if (first + count > 256 || base + 2 * count > size) return {};
+    for (int low = first; low < first + count; ++low) {
+      if (key == 0 && low != lead) continue;
+      const int rawGlyph = read_u16(sub, base + 2 * (low - first));
+      const quint16 glyph = static_cast<quint16>(rawGlyph + delta);
+      if (!rawGlyph || !glyph) continue;
+      quint32 code = low;
+      if (key || low >= 128) {
+        const UInt8 bytes[]{static_cast<UInt8>(lead), static_cast<UInt8>(low)};
+        auto str = CFStringCreateWithBytes(nullptr, bytes, key ? 2 : 1, kCFStringEncodingGBK_95, false);
+        if (!str) continue;
+        const auto length = CFStringGetLength(str);
+        if (length == 1) code = CFStringGetCharacterAtIndex(str, 0);
+        CFRelease(str);
+        if (length != 1) continue;
+      }
+      glyphs.emplace(code, glyph);
+    }
+  }
+  if (glyphs.empty()) return {};
+  QByteArray groups;
+  for (auto it = glyphs.begin(); it != glyphs.end();) {
+    auto start = it++;
+    auto last = start;
+    while (it != glyphs.end() && it->first == last->first + 1 && it->second == last->second + 1) last = it++;
+    append_u32(groups, start->first);
+    append_u32(groups, last->first);
+    append_u32(groups, start->second);
+  }
+  QByteArray cmap;
+  append_u16(cmap, 0); append_u16(cmap, 1);
+  append_u16(cmap, 3); append_u16(cmap, 10); append_u32(cmap, 12);
+  append_u16(cmap, 12); append_u16(cmap, 0); append_u32(cmap, 16 + groups.size());
+  append_u32(cmap, 0); append_u32(cmap, groups.size() / 12);
+  return cmap + groups;
+}
+#endif
+
+void ensure_legacy_gbk_font(const QString& family) {
+#ifdef Q_OS_MACOS
+  if (family.isEmpty() || !qGuiApp || !QFontDatabase::hasFamily(family)) return;
+  static QMutex mutex;
+  static QSet<QString> checked;
+  {
+    const QMutexLocker guard(&mutex);
+    if (checked.contains(family)) return;
+    checked.insert(family);
+  }
+  const auto raw = QRawFont::fromFont(QFont(family));
+  if (!raw.isValid() || raw.familyName().compare(family, Qt::CaseInsensitive) != 0) return;
+  const auto cmap = unicode_gbk_cmap(raw.fontTable("cmap"));
+  if (cmap.isEmpty()) return;
+  std::map<QByteArray, QByteArray> tables;
+  for (const auto* tag : kFaceTables) {
+    const auto data = raw.fontTable(tag);
+    if (!data.isEmpty()) tables.emplace(QByteArray(tag,4),data);
+  }
+  if (tables["head"].size() < 54 || !tables.contains("glyf")) return;
+  auto& names = tables["name"];
+  if (names.size() < 6) return;
+  const int count = read_u16(names,2), strings = read_u16(names,4);
+  if (6 + count * 12 > strings || strings > names.size()) return;
+  // CoreText rejects registration under an existing PostScript name. The public
+  // family stays intact; the PSD writer removes the process-only prefix.
+  for (int i=0; i<count; ++i) {
+    const int record = 6+12*i;
+    if (read_u16(names,record+6) != 6) continue;
+    const int length = read_u16(names,record+8), at = strings + read_u16(names,record+10);
+    if (at+length > names.size()) return;
+    QByteArray value;
+    for (char ch : QByteArrayLiteral("PatchyGB-")) {
+      if (read_u16(names,record) != 1) value.append(char(0));
+      value.append(ch);
+    }
+    value += names.mid(at,length);
+    if (names.size()-strings+value.size() > 65535) return;
+    write_u16(names,record+8,value.size());
+    write_u16(names,record+10,names.size()-strings);
+    names += value;
+  }
+  tables["cmap"] = cmap;
+  QFontDatabase::addApplicationFontFromData(sfnt_from_tables(tables));
+#else
+  Q_UNUSED(family);
+#endif
+}
 
 QList<QByteArray> opentype_language_tags_for_photoshop_language(int language) {
   // Txt2 /38 numbers (docs/txt2.md, "Languages") to the tags HarfBuzz tries for the language.

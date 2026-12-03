@@ -5253,6 +5253,7 @@ QString text_layer_auto_name(const QString& text) {
 // legacy "Text: " prefix older Patchy builds added -- rather than chosen by the user (or carried
 // in from the source PSD).  Auto-derived names follow the text on commit; chosen names stay.
 bool text_layer_name_is_auto(const Layer& layer) {
+  if (layer.metadata().contains(kTextLayerCustomName)) return false;
   const auto current = QString::fromStdString(layer.name()).trimmed();
   if (current.isEmpty()) {
     return true;
@@ -5263,6 +5264,10 @@ bool text_layer_name_is_auto(const Layer& layer) {
   if (auto_name.isEmpty()) {
     return false;
   }
+  static const QRegularExpression copy_suffix(QStringLiteral(R"((?:\s+(?:copy|副本|拷贝)(?:\s*\d+)?)+$)"),
+                                               QRegularExpression::CaseInsensitiveOption);
+  if (const auto copy = copy_suffix.match(current); copy.hasMatch() && current.left(copy.capturedStart()) == auto_name)
+    return true;
   if (current == auto_name) {
     return true;
   }
@@ -8783,6 +8788,17 @@ void MainWindow::add_text_at(QPoint document_point, QRect requested_text_box, bo
     }
     substitute_uncovered_characters_in_editor(*editor);
     mark_text_editor_changed(editor);
+    const auto editing = editor->property("patchy.editingLayerId");
+    const auto provisional = editor->property(kTextEditorProvisionalLayerProperty);
+    const auto id = (editing.isValid() ? editing : provisional).toULongLong();
+    const auto* layer = has_active_document() ? std::as_const(document()).find_layer(id) : nullptr;
+    auto* list = dynamic_cast<LayerListWidget*>(layer_list_);
+    if (layer && list && (provisional.isValid() || text_layer_name_is_auto(*layer))) {
+      auto* item = list->item_for_layer_id(id);
+      auto* row = item ? list->itemWidget(item) : nullptr;
+      if (auto* label = row ? row->findChild<QLabel*>("layerRowName") : nullptr)
+        label->setText(text_layer_auto_name(editor->toPlainText()));
+    }
     resize_editor();
   });
   editor->set_composition_changed_callback([this, editor = QPointer<QTextEdit>(editor), resize_editor] {
@@ -9356,13 +9372,7 @@ void MainWindow::commit_text_editor(QTextEdit* editor, QPoint document_point, st
   const auto commit_into_layer = [&](Layer& layer, PixelBuffer committed_pixels) {
     // Follow the text content only for auto-derived names; a name the user (or the source PSD)
     // chose stays put.  No "Text: " prefix -- the layer list already shows a type badge.
-    const auto previous_text = layer.metadata().find(kLayerMetadataText);
-    static const QRegularExpression copy_suffix(QStringLiteral(R"((?:\s+(?:copy|副本|拷贝)(?:\s*\d+)?)+$)"),
-                                                 QRegularExpression::CaseInsensitiveOption);
-    const bool edited_copy = previous_text != layer.metadata().end() &&
-        QString::fromStdString(previous_text->second) != settings.text &&
-        copy_suffix.match(QString::fromStdString(layer.name())).hasMatch();
-    if (text_layer_name_is_auto(layer) || edited_copy) {
+    if (text_layer_name_is_auto(layer)) {
       layer.set_name(name.toStdString());
     }
     // Before the layer's file geometry is cleared: where its file anchored it, the alignment
@@ -9981,7 +9991,10 @@ public:
     search->setCaseSensitivity(Qt::CaseInsensitive);
     search->setCompletionRole(Qt::UserRole + 1);
     search->setFilterMode(Qt::MatchContains);
+    search->setMaxVisibleItems(20);
+    setMaxVisibleItems(20);
     setCompleter(search);
+    lineEdit()->installEventFilter(this);
     rebuild();
     connect(&FontDisplayNamesNotifier::instance(), &FontDisplayNamesNotifier::changed,
             this, [this] { rebuild(); });
@@ -9992,6 +10005,16 @@ public:
     rebuild();
     QComboBox::showPopup();
     view()->scrollToTop();
+  }
+
+protected:
+  bool eventFilter(QObject* watched, QEvent* event) override {
+    if (watched == lineEdit() && event->type() == QEvent::MouseButtonRelease &&
+        static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton) {
+      lineEdit()->selectAll();
+      return true;
+    }
+    return QComboBox::eventFilter(watched, event);
   }
 
 private:
@@ -10032,6 +10055,18 @@ void configure_text_character_spin(Spin* spin) {
 
 }  // namespace
 
+QComboBox* make_character_font_combo(QWidget* parent) {
+  return new CharacterFamilyCombo(parent);
+}
+
+void sync_character_font_combo(QComboBox* combo, const QString& family) {
+  if (combo->hasFocus() || combo->lineEdit()->hasFocus() || combo->view()->isVisible() ||
+      (combo->completer() && combo->completer()->popup()->isVisible())) return;
+  const auto index = combo->findData(font_display_names().row_family(family));
+  if (index != combo->currentIndex()) combo->setCurrentIndex(index);
+  if (index < 0 && combo->currentText() != family) combo->setEditText(family);
+}
+
 void MainWindow::open_text_character_dialog() {
   if (text_character_dialog_ != nullptr) {
     character_dock_->show();
@@ -10069,7 +10104,7 @@ void MainWindow::open_text_character_dialog() {
     layout->addWidget(control, row, col+1);
   };
 
-  auto* family = new CharacterFamilyCombo(dialog);
+  auto* family = make_character_font_combo(dialog);
   family->setObjectName("dockCharacterFamily");
   family->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
   family->setCurrentIndex(family->findData(text_options_bar_family()));
@@ -10578,8 +10613,8 @@ void MainWindow::sync_text_character_dialog_from_editor() {
       text_character_hint_label_ == nullptr) {
     return;
   }
-  for (auto* family : findChildren<QFontComboBox*>("studioInspectorFont")) {
-    QSignalBlocker guard(family); family->setCurrentFont(text_font_combo_->currentFont()); family->setEnabled(enabled);
+  for (auto* family : findChildren<QComboBox*>("studioInspectorFont")) {
+    QSignalBlocker guard(family); sync_character_font_combo(family, text_options_bar_family()); family->setEnabled(enabled);
   }
   for (auto* size : findChildren<QDoubleSpinBox*>("studioInspectorSize")) {
     QSignalBlocker guard(size); size->setValue(text_size_spin_->value()); size->setEnabled(enabled);
@@ -10587,9 +10622,7 @@ void MainWindow::sync_text_character_dialog_from_editor() {
   if (auto* family = text_character_dialog_->findChild<QComboBox*>("dockCharacterFamily");
       family && !family->hasFocus()) {
     QSignalBlocker guard(family);
-    const auto key = text_options_bar_family();
-    family->setCurrentIndex(family->findData(font_display_names().row_family(key)));
-    if (family->currentIndex() < 0) family->setEditText(key);
+    sync_character_font_combo(family, text_options_bar_family());
   }
   if (auto* size=text_character_dialog_->findChild<QDoubleSpinBox*>("dockCharacterSize")) {
     QSignalBlocker guard(size); size->setValue(text_size_spin_->value());

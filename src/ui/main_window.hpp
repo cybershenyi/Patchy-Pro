@@ -104,6 +104,7 @@ class QMimeData;
 class QProgressDialog;
 class QPushButton;
 namespace patchy::ui::openai {
+struct ResultTreatment;
 struct GifFrame;  // openai_images.hpp: a decoded animation frame and its delay
 }  // namespace patchy::ui::openai
 
@@ -545,6 +546,7 @@ public:
   void install_openai_docks();
   void install_openai_selection_bar(CanvasWidget* canvas);
   void refresh_openai_variations();
+  bool apply_openai_result_filters(std::int64_t session_id, LayerId layer_id, const openai::ResultTreatment& settings);
   bool store_openai_variations(std::int64_t session_id, LayerId layer_id, const std::vector<QImage>& images,
                                int shown = 0);
   bool select_openai_variation(int index, std::optional<LayerId> expected = std::nullopt);
@@ -567,11 +569,11 @@ public:
   // context area (openai::context_region), `context` the visible image over it (RGBA8) and
   // `coverage` the selection over it (Grayscale8). With no selection, `whole_when_none` takes
   // the whole canvas (Edit), else it fails with *error (Remove); no document always fails.
-  SelectionSnapshot openai_selection_snapshot(QImage* preview=nullptr) const;
+  SelectionSnapshot openai_selection_snapshot(QImage* preview=nullptr, int expansion=0) const;
   void recall_openai_selection(std::int64_t owner, const SelectionSnapshot& snapshot);
   void remove_openai_outputs(std::int64_t owner, const std::vector<LayerId>& ids);
   bool openai_masked_source(std::int64_t* session_id, QRect* region, QImage* context, QImage* coverage,
-                            QString* error, bool whole_when_none = false, bool include_surroundings = false, int scope_override = -1) const;
+                            QString* error, bool whole_when_none = false, bool include_surroundings = false, int scope_override = -1, int expansion = 0) const;
   // Adds each region-sized image as a new pixel layer at `region` in the document with
   // `session_id`, masked by `coverage` when it is not null (otherwise the image's transparency
   // is the shape), as one undo step. Returns the layers added; 0 when that document has closed.
@@ -1847,7 +1849,6 @@ private:
   // Edit > Transform > Skew/Distort/Perspective (GitHub issue 225).
   void transform_active_layer_mode(TransformDistortMode mode);
   // Checks the session bar's button for the open session's transform type.
-  void sync_transform_type_buttons();
   void add_text_at(QPoint document_point, QRect requested_text_box = {}, bool show_editor = true,
                    std::optional<patchy::VectorPath> requested_area = std::nullopt,
                    std::optional<LayerId> target_text_layer = std::nullopt,
@@ -4216,9 +4217,7 @@ private:
   // Shared session trio: warp-mode toggle + apply + cancel, shown for BOTH the
   // free-transform and warp sessions (Photoshop's options-bar layout).
   QPushButton* transform_warp_mode_button_{nullptr};
-  // The session bar's Skew, Distort and Perspective buttons (GitHub issue 299);
-  // Warp is transform_warp_mode_button_.
-  std::vector<QPushButton*> transform_type_buttons_;
+  QComboBox* warp_grid_combo_{nullptr};
   QPushButton* transform_apply_button_{nullptr};
   QPushButton* transform_cancel_button_{nullptr};
   QComboBox* warp_style_combo_{nullptr};

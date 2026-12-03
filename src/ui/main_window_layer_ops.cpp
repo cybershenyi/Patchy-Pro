@@ -1398,6 +1398,24 @@ void MainWindow::paste_clipboard(bool in_place) {
       }
       // File paths copied as text: Paste opens them, Paste in Place adds them as
       // layers (docs/clipboard.md, "File paths copied as text").
+      const auto* mime = QApplication::clipboard()->mimeData();
+      if (!in_place && selected_ids.size() > 1 && mime && mime->hasText() && !mime->hasUrls() &&
+          !mime->text().isEmpty() && std::ranges::all_of(selected_ids, [this](LayerId id) {
+            const auto* layer = std::as_const(document()).find_layer(id);
+            return layer && layer_is_text(*layer);
+          })) {
+        const auto text = mime->text();
+        apply_text_character_edit([&](QTextEdit& editor) {
+          if (editor.toPlainText() == text) return false;
+          QTextCursor cursor(editor.document());
+          cursor.movePosition(QTextCursor::Start);
+          const auto format = cursor.charFormat();
+          cursor.select(QTextCursor::Document);
+          cursor.insertText(text, format);
+          return true;
+        });
+        return;
+      }
       if (paste_clipboard_text_paths(in_place)) {
         return;
       }
@@ -3357,6 +3375,7 @@ void MainWindow::apply_layer_rename(LayerId id, const QString& name) {
 
   push_undo_snapshot(tr("Rename layer"));
   layer->set_name(trimmed.toStdString());
+  if (layer_is_text(*layer)) layer->metadata()[kTextLayerCustomName] = "true";
   refresh_layer_list();
   refresh_layer_controls();
 }
@@ -3774,6 +3793,7 @@ bool MainWindow::apply_layer_effect_row_edit(LayerId layer_id, const QString& un
   const auto masks_revision_before = style_mask_cache_revision(std::as_const(*target));
   const auto pixels_before = std::as_const(*target).pixel_revision();
   target->layer_style() = std::move(next);
+  record_layer_template("style", *target);
   // The preserved lfx2 bytes no longer describe the style; the writer regenerates it.
   clear_layer_psd_style_source(*target);
   if (kind == LayerEffectRowEdit::Visibility && std::as_const(*target).pixel_revision() == pixels_before) {
@@ -4793,6 +4813,10 @@ void MainWindow::show_layer_context_menu(QPoint position) {
     layer_blending_options_action_->setEnabled(active_layer != nullptr);
     menu.addAction(layer_blending_options_action_);
   }
+  refresh_smart_object_action_states();
+  for (auto* action : {layer_convert_smart_object_action_, layer_smart_object_via_copy_action_, layer_smart_object_to_layers_action_}) {
+    if (action && action->isEnabled()) menu.addAction(action);
+  }
   QAction* edit_adjustment_action = nullptr;
   if (active_layer != nullptr && active_layer->kind() == LayerKind::Adjustment) {
     edit_adjustment_action = menu.addAction(simple_icon(QStringLiteral("ADJ"), QColor(190, 220, 255)),
@@ -4953,16 +4977,17 @@ void MainWindow::show_layer_context_menu(QPoint position) {
     refresh_smart_object_action_states();
     auto* smart_objects_menu = menu.addMenu(tr("Smart Objects"));
     smart_objects_menu->setObjectName(QStringLiteral("layerContextSmartObjectsMenu"));
-    for (auto* action : {layer_convert_smart_object_action_, layer_smart_object_edit_action_,
+    for (auto* action : {layer_convert_smart_object_action_, layer_smart_object_via_copy_action_,
+                         layer_smart_object_to_layers_action_, layer_smart_object_edit_action_,
                          layer_smart_object_replace_action_, layer_smart_object_update_action_,
                          layer_smart_object_relink_action_, layer_smart_object_embed_action_,
-                         layer_smart_object_export_action_, layer_smart_object_via_copy_action_}) {
+                         layer_smart_object_export_action_}) {
       if (action != nullptr) {
         smart_objects_menu->addAction(action);
       }
     }
     smart_objects_menu->addSeparator();
-    for (auto* action : {layer_smart_object_to_layers_action_, layer_smart_object_to_normal_action_}) {
+    for (auto* action : {layer_smart_object_to_normal_action_}) {
       if (action != nullptr) {
         smart_objects_menu->addAction(action);
       }

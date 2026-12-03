@@ -1283,7 +1283,7 @@ bool CanvasWidget::document_path_outline_hit(const DocumentPath& path, QPointF w
 
 CanvasWidget::PathPick CanvasWidget::path_pick_at(QPointF widget_point) const {
   PathPick pick;
-  if (document_ == nullptr) {
+  if (document_ == nullptr || property("pathCurrentLayerOnly").toBool()) {
     return pick;
   }
   const auto document_point = document_position_f(widget_point);
@@ -1976,7 +1976,7 @@ void CanvasWidget::write_shape_layer_path(Layer& layer, VectorPath path,
 }
 
 const Layer* CanvasWidget::extra_edit_shape_layer(LayerId id) const {
-  if (document_ == nullptr) {
+  if (document_ == nullptr || property("pathCurrentLayerOnly").toBool()) {
     return nullptr;
   }
   const auto* layer = std::as_const(*document_).find_layer(id);

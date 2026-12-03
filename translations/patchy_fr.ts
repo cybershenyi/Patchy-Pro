@@ -39198,6 +39198,30 @@ Verrouillé : %1</translation>
         <source>Add model</source>
         <translation>Ajouter un modèle</translation>
     </message>
+    <message>
+        <source>Selection expansion</source>
+        <translation>Extension de la sélection</translation>
+    </message>
+    <message>
+        <source>No expansion</source>
+        <translation>Aucune extension</translation>
+    </message>
+    <message>
+        <source>Small expansion</source>
+        <translation>Petite extension</translation>
+    </message>
+    <message>
+        <source>Large expansion</source>
+        <translation>Grande extension</translation>
+    </message>
+    <message>
+        <source>Submitted %1</source>
+        <translation>Envoyé le %1</translation>
+    </message>
+    <message>
+        <source>%1 px per side</source>
+        <translation>%1 px par côté</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>
@@ -39401,10 +39425,6 @@ Verrouillé : %1</translation>
     <message>
         <source>Blue:</source>
         <translation>Bleu :</translation>
-    </message>
-    <message>
-        <source>HTML:</source>
-        <translation>HTML :</translation>
     </message>
     <message>
         <source>Basic colors</source>

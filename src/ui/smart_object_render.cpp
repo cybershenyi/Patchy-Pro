@@ -610,7 +610,7 @@ std::optional<TransformedImage> render_smart_object_pixels(
     mesh.xs = warp->mesh_xs;
     mesh.ys = warp->mesh_ys;
     // Commit-quality grid: 4 px cells, clamped (preview paths may pass coarser later).
-    const auto grid = build_warp_surface_grid(mesh, placement.transform, source_image.width(),
+    const auto grid = build_warp_surface_grid(mesh, smart_object_render_quad(placement), source_image.width(),
                                               source_image.height(), 4.0, 128);
     if (grid.has_value()) {
       auto rendered = resample_warped_rgba8(source_image, *grid, interpolation);

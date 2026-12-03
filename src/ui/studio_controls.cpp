@@ -48,6 +48,9 @@ QString studio_archive_root() { return app_settings().value("studio/archiveRoot"
 QString studio_export_folder() {
   return app_settings().value("studio/imageExportRoot", QDir(desktop()).filePath("PS导出")).toString();
 }
+void set_studio_export_folder(const QString& directory) {
+  app_settings().setValue("studio/imageExportRoot", QDir(directory).absolutePath());
+}
 bool configure_studio_folders(QWidget* parent) {
   QDialog dlg(parent);
   dlg.setWindowTitle(QObject::tr("Folders"));
@@ -80,7 +83,7 @@ bool configure_studio_folders(QWidget* parent) {
   auto settings = app_settings();
   settings.setValue("studio/archiveDaily", enabled->isChecked());
   settings.setValue("studio/archiveRoot", root);
-  settings.setValue("studio/imageExportRoot", output);
+  set_studio_export_folder(output);
   return true;
 }
 QWidget* studio_scale_control(QWidget* parent) {

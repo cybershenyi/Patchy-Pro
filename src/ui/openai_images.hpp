@@ -7,6 +7,7 @@
 // from image content or metadata, and no mask is derived from a result. Requests carry no
 // mask; combining one with references or transparency is an open decision recorded there.
 #include <QByteArray>
+#include <QDateTime>
 #include <QTimer>
 #include <QImage>
 #include <QJsonObject>
@@ -52,12 +53,20 @@ inline constexpr std::int64_t kMaskedMaxPixels = 2560LL * 1440LL;
 // API offers ("low"; the API default is "auto", and there is no "off") (Seth, 2026-11-06).
 inline constexpr char kModeration[] = "low";
 
+[[nodiscard]] QString estimated_cost_summary(double low_micro_usd, double high_micro_usd);
 [[nodiscard]] QString default_model();
 [[nodiscard]] QUrl default_base_url();
 
 enum class Provider { OpenAI, Seedream, Compatible };
 inline constexpr char kSeedreamModel[] = "doubao-seedream-5-5-261028";
 inline constexpr char kArkBaseUrl[] = "https://ark.cn-beijing.volces.com/api/v3";
+
+struct ResultTreatment {
+  bool smart{}, blur{}, sharpen{};
+  double blur_radius{0.3}, sharpen_radius{1.0};
+  int amount{100}, threshold{};
+  bool needs_object() const { return smart || blur || sharpen; }
+};
 
 struct GenerateRequest {
   QString model;
@@ -168,6 +177,7 @@ struct ExpandFrame {
 // least 160 px, each way. Measured live (docs/openai-images.md#edit-lab), that crop came back
 // sharper inside the selection and changed less around it than the whole picture did.
 [[nodiscard]] QRect surrounding_region(QRect bounds,QSize canvas,int scope);
+[[nodiscard]] int selection_expansion_pixels(QSize bounds, int mode);
 [[nodiscard]] QRect context_region(QRect selection_bounds, QSize canvas, bool tight = false);
 
 // The request images for a masked edit. `context` is the visible image over the region and
@@ -385,6 +395,7 @@ class Client final {
   // POST /responses: a written description of `image` (Describe).
   void describe(const QImage& image, std::function<void(DescribeResult)> done, std::function<void(QString)> failed);
   void cancel();
+  [[nodiscard]] QDateTime submitted_at() const { return submitted_at_; }
   [[nodiscard]] int countdown_seconds() const;
   // The last request's path and body, for tests (the key is never kept here).
   [[nodiscard]] QString last_request_path() const { return last_path_; }
@@ -402,6 +413,7 @@ class Client final {
 
   void generate_seedream(QByteArray body, int remaining, GenerateResult collected,
                          std::function<void(GenerateResult)> done, std::function<void(QString)> failed);
+  QDateTime submitted_at_;
   void schedule_submission(std::function<void()> send);
   void generate_now(const GenerateRequest& request, std::function<void(GenerateResult)> done, std::function<void(QString)> failed);
   void describe_now(const QImage& image, std::function<void(DescribeResult)> done, std::function<void(QString)> failed);

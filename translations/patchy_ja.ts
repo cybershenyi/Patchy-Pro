@@ -39073,6 +39073,30 @@ Locked: %1</source>
         <source>Add model</source>
         <translation>モデルを追加</translation>
     </message>
+    <message>
+        <source>Selection expansion</source>
+        <translation>選択範囲の拡張</translation>
+    </message>
+    <message>
+        <source>No expansion</source>
+        <translation>拡張なし</translation>
+    </message>
+    <message>
+        <source>Small expansion</source>
+        <translation>小さく拡張</translation>
+    </message>
+    <message>
+        <source>Large expansion</source>
+        <translation>大きく拡張</translation>
+    </message>
+    <message>
+        <source>Submitted %1</source>
+        <translation>送信日時 %1</translation>
+    </message>
+    <message>
+        <source>%1 px per side</source>
+        <translation>各辺 %1 px</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>
@@ -39247,10 +39271,6 @@ Locked: %1</source>
     <message>
         <source>Val:</source>
         <translation>明度:</translation>
-    </message>
-    <message>
-        <source>HTML:</source>
-        <translation>HTML:</translation>
     </message>
     <message>
         <source>Red:</source>

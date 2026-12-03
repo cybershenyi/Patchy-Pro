@@ -20,6 +20,8 @@
 #include <QAction>
 #include <QApplication>
 #include <QColor>
+#include <QComboBox>
+#include <QAbstractItemView>
 #include <QDoubleSpinBox>
 #include <QImage>
 #include <QLabel>
@@ -872,110 +874,48 @@ void ui_free_transform_mode_menu_entries() {
   CHECK(edit_menu != nullptr && edit_menu->actions().contains(free_transform));
 }
 
-// The Move bar's type buttons start a session in that type, and the session bar's
-// group switches type, checks the open one (Warp included), and goes back to plain
-// Free Transform on a click of the checked one (GitHub issue 299).
-void ui_free_transform_type_buttons_switch_modes() {
-  using Mode = patchy::ui::CanvasWidget::TransformDistortMode;
+// The Move bar opens the actual style popup. Changing grid density preserves
+// the mesh, and dragging an intersection on a pixel layer only edits its neighbors.
+void ui_move_warp_presets_and_grid() {
   patchy::ui::MainWindow window;
   const QRect bounds(100, 70, 160, 110);
   prepare_distort_scene(window, bounds);
   auto* canvas = require_canvas(window);
-  const auto session_button = [&window](const char* name) {
-    auto* button = window.findChild<QPushButton*>(QLatin1String(name));
-    CHECK(button != nullptr);
-    return button;
+  auto* button = window.findChild<QToolButton*>("moveWarpButton");
+  auto* styles = window.findChild<QComboBox*>("warpStyleCombo");
+  auto* grids = window.findChild<QComboBox*>("warpGridCombo");
+  CHECK(button && styles && grids);
+  if (!button || !styles || !grids) return;
+  button->click();
+  QApplication::processEvents();
+  CHECK(canvas->warp_transform_active() && styles->view()->isVisible());
+  styles->hidePopup();
+  CHECK(styles->count() == 17);
+  styles->setCurrentIndex(styles->findData(QStringLiteral("warpArc")));
+  const auto select_grid = [&](QSize size) {
+    const int index = grids->findData(size);
+    CHECK(index >= 0);
+    grids->setCurrentIndex(index);
+    grids->activated(index);
   };
-  const char* const session_names[] = {"transformSkewModeButton", "transformDistortModeButton",
-                                       "transformPerspectiveModeButton", "transformWarpModeButton"};
-  // `expected` null: plain Free Transform, nothing checked.
-  const auto only_checked = [&](const char* expected) {
-    bool ok = true;
-    for (const char* name : session_names) {
-      auto* button = session_button(name);
-      ok = ok && button != nullptr && button->isVisible() &&
-           button->isChecked() == (expected != nullptr && QLatin1String(name) == QLatin1String(expected));
-    }
-    return ok;
-  };
-
-  auto* move_skew = window.findChild<QAction*>(QStringLiteral("moveTransformSkewButton"));
-  CHECK(move_skew != nullptr && window.findChild<QToolButton*>("moveTransformMenuButton")->menu()->actions().contains(move_skew));
-  for (const char* name : {"moveTransformDistortButton", "moveTransformPerspectiveButton", "moveWarpButton"}) {
-    auto* button = window.findChild<QAction*>(QLatin1String(name));
-    CHECK(button != nullptr && !button->text().isEmpty());
-  }
-  if (move_skew == nullptr) {
-    return;
-  }
-  auto* options_content = window.findChild<QWidget*>(QStringLiteral("OptionsContent"));
-  CHECK(options_content != nullptr);
-  if (options_content != nullptr) {
-    save_widget_artifact("issue299_move_bar", *options_content);
-  }
-  if (auto* menu = window.findChild<QMenu*>(QStringLiteral("editTransformMenu")); menu != nullptr) {
-    menu->popup(window.mapToGlobal(QPoint(120, 80)));
-    process_events_for(80);
-    save_widget_artifact("issue299_edit_transform_menu", *menu);
-    menu->hide();
-    QApplication::processEvents();
-  }
-  const auto options_height = options_content != nullptr ? options_content->height() : 0;
-  move_skew->trigger();
-  QApplication::processEvents();
-  CHECK(canvas->free_transform_active());
-  CHECK(canvas->free_transform_distort_mode() == Mode::Skew);
-  CHECK(only_checked("transformSkewModeButton"));
-  // The session row, type buttons included, keeps one line in the suite's 1180 px
-  // window, so starting a transform never grows the bar and moves the canvas.
-  auto* cancel = window.findChild<QPushButton*>(QStringLiteral("freeTransformCancelButton"));
-  auto* session_skew = session_button("transformSkewModeButton");
-  CHECK(cancel != nullptr && session_skew != nullptr &&
-        std::abs(session_skew->geometry().center().y() - cancel->geometry().center().y()) <= 3);
-  CHECK(options_content != nullptr && options_content->height() == options_height);
-  if (options_content != nullptr) {
-    save_widget_artifact("issue299_session_bar", *options_content);
-  }
-
-  for (const auto& [name, mode] : std::vector<std::pair<const char*, Mode>>{
-           {"transformDistortModeButton", Mode::Distort},
-           {"transformPerspectiveModeButton", Mode::Perspective}}) {
-    if (auto* button = session_button(name); button != nullptr) {
-      button->click();
-    }
-    QApplication::processEvents();
-    CHECK(canvas->free_transform_active());
-    CHECK(canvas->free_transform_distort_mode() == mode);
-    CHECK(only_checked(name));
-  }
-  // A click on the checked type goes back to plain Free Transform.
-  if (auto* button = session_button("transformPerspectiveModeButton"); button != nullptr) {
-    button->click();
-  }
-  QApplication::processEvents();
-  CHECK(canvas->free_transform_active());
-  CHECK(canvas->free_transform_distort_mode() == Mode::None);
-  CHECK(only_checked(nullptr));
-
-  if (auto* warp = session_button("transformWarpModeButton"); warp != nullptr) {
-    warp->click();
-  }
-  QApplication::processEvents();
-  CHECK(canvas->warp_transform_active());
-  CHECK(only_checked("transformWarpModeButton"));
-  // From Warp, a type button goes back to Free Transform in that type.
-  if (auto* distort = session_button("transformDistortModeButton"); distort != nullptr) {
-    distort->click();
-  }
-  QApplication::processEvents();
+  select_grid({4,4});
+  CHECK(canvas->warp_handle_count() == 25);
+  const QPointF corner = canvas->warp_handle_document_position(0);
+  const QPointF center = canvas->warp_handle_document_position(12);
+  const QPointF moved = center + QPointF(8,6);
+  canvas->set_warp_handle_document_position(12, moved);
+  CHECK(QLineF(moved, canvas->warp_handle_document_position(12)).length() < .0001);
+  CHECK(QLineF(corner, canvas->warp_handle_document_position(0)).length() < .0001);
+  select_grid({5,5});
+  CHECK(canvas->warp_handle_count() == 36);
+  select_grid({4,4});
+  CHECK(QLineF(moved, canvas->warp_handle_document_position(12)).length() < .0001);
+  canvas->set_warp_grid_size({6,2});
+  CHECK(canvas->warp_handle_count() == 21);
+  canvas->finish_warp_transform();
   CHECK(!canvas->warp_transform_active());
-  CHECK(canvas->free_transform_active());
-  CHECK(canvas->free_transform_distort_mode() == Mode::Distort);
-  CHECK(only_checked("transformDistortModeButton"));
-  send_key(*canvas, Qt::Key_Escape);
-  QApplication::processEvents();
-  CHECK(!canvas->free_transform_active());
-  CHECK(rect_near(canvas->active_layer_document_rect(), bounds));
+  require_action_by_text(window,QStringLiteral("Undo"))->trigger();
+  CHECK(rect_near(canvas->active_layer_document_rect(),bounds));
 }
 
 // Rotate mode turns a corner drag into a rotation about the reference point (the
@@ -1837,7 +1777,7 @@ std::vector<patchy::test::TestCase> free_transform_distort_tests() {
       {"ui_free_transform_distort_refuses_type_layer", ui_free_transform_distort_refuses_type_layer},
       {"ui_free_transform_distort_is_a_session_step", ui_free_transform_distort_is_a_session_step},
       {"ui_free_transform_mode_menu_entries", ui_free_transform_mode_menu_entries},
-      {"ui_free_transform_type_buttons_switch_modes", ui_free_transform_type_buttons_switch_modes},
+      {"ui_move_warp_presets_and_grid", ui_move_warp_presets_and_grid},
       {"ui_free_transform_scale_and_rotate_modes", ui_free_transform_scale_and_rotate_modes},
       {"ui_free_transform_options_bar_follows_distortion", ui_free_transform_options_bar_follows_distortion},
       {"ui_script_layer_transform_quad_and_matrix", ui_script_layer_transform_quad_and_matrix},

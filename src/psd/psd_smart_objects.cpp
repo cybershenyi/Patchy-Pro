@@ -1886,14 +1886,13 @@ std::optional<PlacedLayerInfo> parse_sold_block(std::span<const std::uint8_t> pa
 
     if (auto warp_reason = warp_lock_reason(descriptor); !warp_reason.empty()) {
       // A SUPPORTED warp re-renders in Patchy: zero perspective, no quiltWarp, and
-      // Trnf == nonAffineTransform (the renderer maps the mesh hull onto Trnf, so an
-      // extra perspective in nonAffine would be dropped silently), plus either a
+      // a valid placement quad (including a separate perspective transform), plus either a
       // sane custom-envelope mesh or a preset style Patchy can bake itself (E9).
       const auto non_affine = transform_from_list(descriptor_value(descriptor, "nonAffineTransform"));
       const bool base_supported =
           info.warp.has_value() && info.warp->perspective == 0.0 &&
           info.warp->perspective_other == 0.0 && descriptor_value(descriptor, "quiltWarp") == nullptr &&
-          (!non_affine.has_value() || !transforms_differ(*transform, *non_affine));
+          (!non_affine || homography_from_rect_to_quad(0, 0, 1, 1, *non_affine).has_value());
       bool supported =
           base_supported && !info.warp->mesh_xs.empty() &&
           info.warp->mesh_xs.size() == info.warp->mesh_ys.size() && info.warp->u_order >= 2 &&

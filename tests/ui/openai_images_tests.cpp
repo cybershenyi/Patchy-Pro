@@ -1587,6 +1587,99 @@ void run_openai_dialog_steps(patchy::ui::MainWindow& window, FakeApi& api, const
 // returned images land as layers (scaled to the canvas, alpha kept) in one undo step. With
 // references the request goes to the edits endpoint without a mask; an error shows in the
 // dialog; the key is remembered through the store.
+void ui_openai_cny_reference_cost() {
+  const auto exact = openai::estimated_cost_summary(63290, 63290);
+  CHECK(exact.contains("0.06329 ≈ CN¥0.42"));
+  CHECK(exact.contains("6.7052") && exact.contains("2026-12-03"));
+  CHECK(openai::estimated_cost_summary(5000, 30000).contains("0.00500–0.03000 ≈ CN¥0.03–0.20"));
+  CHECK(openai::estimated_cost_summary(5, 5).contains("CN¥0.00003"));
+}
+
+void ui_ai_first_submission_timestamp() {
+  SettingsGroupRestorer settings(QStringLiteral("imageServices"));
+  patchy::ui::app_settings().setValue("imageServices/delaySubmission", true);
+  patchy::ui::app_settings().setValue("imageServices/delaySeconds", 2);
+  FakeApi api;
+  CHECK(api.start());
+  api.reply_body = images_response(1);
+  QObject owner;
+  openai::Client client(&owner);
+  client.set_base_url(api.base_url());
+  client.set_api_key(QStringLiteral("local-fixture"));
+  openai::GenerateRequest request;
+  request.prompt = QStringLiteral("test");
+  request.model = openai::default_model();
+  bool finished = false;
+  const auto done = [&](openai::GenerateResult) { finished = true; };
+  const auto failed = [&](const QString&) { CHECK(false); finished = true; };
+  client.generate(request,done,failed);
+  client.cancel();
+  CHECK(!client.submitted_at().isValid() && api.requests.empty());
+  const auto queued = QDateTime::currentDateTimeUtc();
+  client.generate(request,done,failed);
+  CHECK(!client.submitted_at().isValid());
+  CHECK(wait_until([&] { return finished; }));
+  CHECK(api.requests.size() == 1);
+  CHECK(queued.msecsTo(client.submitted_at()) >= 1900);
+}
+
+void ui_ai_expansion_and_remembered_key() {
+  SettingsGroupRestorer settings(QStringLiteral("imageServices"));
+  patchy::ui::app_settings().setValue("imageServices/provider", 0);
+  const auto stored = std::make_shared<QString>(QStringLiteral("old"));
+  openai::set_key_store_factory_for_testing([stored] { return std::make_unique<MemoryKeyStore>(stored); });
+  const auto restore = qScopeGuard([] { openai::set_key_store_factory_for_testing(nullptr); });
+  const QString replacement = QStringLiteral("fixture-") + QString(190, 'x');
+  patchy::ui::MainWindow window;
+  {
+    patchy::ui::OpenAiImagesDialog dock(&window,nullptr,true);
+    auto* field = dock.findChild<QLineEdit*>("openAiImagesKeyEdit");
+    CHECK(field && field->text() == *stored);
+    if (!field) return;
+    field->selectAll();
+    // insert() follows QLineEdit's editing path including its modified flag.
+    field->insert(replacement);
+    field->editingFinished();
+    CHECK(*stored == replacement);
+  }
+  patchy::ui::OpenAiImagesDialog dock(&window,nullptr,true);
+  CHECK(dock.findChild<QLineEdit*>("openAiImagesKeyEdit")->text() == replacement);
+  CHECK(dock.selection_expansion() == 1);
+  dock.resize(375,750);
+  dock.show();
+  QApplication::processEvents();
+  auto* dealer = dock.findChild<QPushButton*>("imageDispatchModels");
+  auto* config = dock.findChild<QToolButton*>("openAiOperation6");
+  auto* create = dock.findChild<QToolButton*>("openAiOperation2");
+  CHECK(dealer && config && create);
+  if (dealer && config && create) {
+    const auto center = [](QWidget* w) { return w->mapToGlobal(w->rect().center()); };
+    CHECK(std::abs(center(dealer).y() - center(config).y()) <= 2);
+    CHECK(std::abs(center(config).x() - center(create).x()) <= 2);
+  }
+  CHECK(openai::selection_expansion_pixels({500,40},1) == 2);
+  CHECK(openai::selection_expansion_pixels({500,40},2) == 4);
+  CHECK(openai::selection_expansion_pixels({400,600},2) == 16);
+  patchy::Document doc(80,60,patchy::PixelFormat::rgba8());
+  doc.add_pixel_layer("Base", solid_pixels(80,60,patchy::PixelFormat::rgba8(),Qt::white));
+  window.add_document_session(std::move(doc),QStringLiteral("Expansion"));
+  auto* canvas = patchy::ui::MainWindowTestAccess::canvas(window);
+  patchy::PixelBuffer mask(10,8,patchy::PixelFormat::gray8());
+  std::fill(mask.data().begin(), mask.data().end(), std::uint8_t{255});
+  canvas->set_selection_from_coverage({1,4,10,8},mask);
+  for (int mode = 0; mode < 3; ++mode) {
+    const int radius = openai::selection_expansion_pixels(QSize(10,8),mode);
+    QRect region;
+    QImage image, cover;
+    QString error;
+    std::int64_t session{};
+    CHECK(window.openai_masked_source(&session,&region,&image,&cover,&error,false,false,-1,mode));
+    CHECK(region == QRect(1,4,10,8).adjusted(-radius,-radius,radius,radius).intersected(QRect(0,0,80,60)));
+    CHECK(cover.size() == region.size() && openai::coverage_is_full(cover));
+    CHECK(canvas->selected_document_rect() == QRect(1,4,10,8));
+  }
+}
+
 void ui_openai_images_dialog_adds_generated_layers() {
   SettingsGroupRestorer settings_restore(QStringLiteral("openAiImages"));
   // At a text size other than 100% dialogs grow to their layout's height after each layout
@@ -1649,6 +1742,9 @@ std::vector<patchy::test::TestCase> openai_images_tests() {
       {"ui_openai_request_bodies_send_references_without_a_mask", ui_openai_request_bodies_send_references_without_a_mask},
       {"ui_openai_responses_keep_alpha_usage_and_errors", ui_openai_responses_keep_alpha_usage_and_errors},
       {"ui_openai_reference_files_open_from_unicode_paths", ui_openai_reference_files_open_from_unicode_paths},
+      {"ui_openai_cny_reference_cost", ui_openai_cny_reference_cost},
+      {"ui_ai_first_submission_timestamp", ui_ai_first_submission_timestamp},
+      {"ui_ai_expansion_and_remembered_key", ui_ai_expansion_and_remembered_key},
       {"ui_openai_images_dialog_adds_generated_layers", ui_openai_images_dialog_adds_generated_layers},
       {"ui_openai_key_storage_note_names_the_platform_store", ui_openai_key_storage_note_names_the_platform_store},
       {"ui_openai_masked_edit_images_follow_the_selection", ui_openai_masked_edit_images_follow_the_selection},

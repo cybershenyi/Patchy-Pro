@@ -85,7 +85,8 @@ class OpenAiImagesDialog final : public QDialog {
   explicit OpenAiImagesDialog(MainWindow* window, QWidget* parent = nullptr, bool docked = false);
   void show_operation(Tab tab);
   bool wants_selection_preview() const;
-  void set_selection_preview(const QImage& image);
+  void set_selection_preview(const QImage& image, QSize bounds = {});
+  int selection_expansion() const;
   void selected_result_changed(std::int64_t session_id, std::uint64_t layer_id, int index, std::uint64_t revision);
   ~OpenAiImagesDialog() override;
 
@@ -137,6 +138,7 @@ class OpenAiImagesDialog final : public QDialog {
     QString model;
     int count{1};
     int scope{-1};
+    int expansion{1};
     QElapsedTimer elapsed;
     QSize request_size;
     bool finished{};
@@ -160,7 +162,29 @@ class OpenAiImagesDialog final : public QDialog {
   void send_image_request(DispatchLane*, const openai::GenerateRequest&,
                           std::function<void(openai::GenerateResult)>, std::function<void(QString)>);
   void generate_masked(bool remove, DispatchLane* lane = nullptr);
+  // The last request also retains its input images for live blend adjustments.
+  struct ResultSet {
+    openai::ResultTreatment treatment;
+    std::int64_t session_id{-1};
+    std::uint64_t layer_id{0};
+    std::uint64_t revision{0};
+    std::vector<QImage> images;                     // as the API returned them (prepared per kind)
+    std::function<QImage(const QImage&)> prepare;   // to the pixels the layer gets
+    bool embedded{false};
+    QImage active_base;
+    QPoint patch_offset;
+    bool into_active_layer{false};
+    QRect region;                                   // the active layer write's region
+    int shown{0};
+    // Edit and Remove: the selection over the region and the seam band, for Edge blend.
+    QImage selection;
+    int band{0};
+    bool selection_only{false};
+    bool edge_adjustable{false};
+    bool expand_adjustable{false};  // Expand: the Blend slider re-prepares the pixels
+  };
   struct SelectionAttempt {
+    std::optional<ResultSet> placed;
     QObject owner;
     openai::Client client{&owner};
     QString prompt, status;
@@ -169,11 +193,13 @@ class OpenAiImagesDialog final : public QDialog {
     std::vector<QImage> images;
     bool running{true};
   };
+  SelectionAttempt* placing_attempt_{};
   struct SelectionGroup {
     int id{};
     std::int64_t session{};
     QRect bounds;
     SelectionSnapshot snapshot;
+    int expansion{1};
     QImage original_preview;
     std::vector<LayerId> output_layers;
     QIcon thumbnail;
@@ -206,26 +232,6 @@ class OpenAiImagesDialog final : public QDialog {
   [[nodiscard]] QImage describe_source_image(QString* error) const;
   void refresh_describe_preview();
   void update_expand_readout();
-  // The last request also retains its input images for live blend adjustments.
-  struct ResultSet {
-    std::int64_t session_id{-1};
-    std::uint64_t layer_id{0};
-    std::uint64_t revision{0};
-    std::vector<QImage> images;                     // as the API returned them (prepared per kind)
-    std::function<QImage(const QImage&)> prepare;   // to the pixels the layer gets
-    bool embedded{false};
-    QImage active_base;
-    QPoint patch_offset;
-    bool into_active_layer{false};
-    QRect region;                                   // the active layer write's region
-    int shown{0};
-    // Edit and Remove: the selection over the region and the seam band, for Edge blend.
-    QImage selection;
-    int band{0};
-    bool selection_only{false};
-    bool edge_adjustable{false};
-    bool expand_adjustable{false};  // Expand: the Blend slider re-prepares the pixels
-  };
   bool embed_results(const ResultSet& results);
   void present_results(ResultSet results);
   void clear_results();
@@ -269,6 +275,7 @@ class OpenAiImagesDialog final : public QDialog {
   std::int64_t target_session_id_{-1};
   QElapsedTimer elapsed_;
   QElapsedTimer task_timer_;
+  QDateTime selection_submitted_at_;
   enum class TaskOutcome { Completed, Partial, Failed, Stopped };
   bool task_sent_{false};
   int task_operation_{0};
@@ -286,6 +293,9 @@ class OpenAiImagesDialog final : public QDialog {
   void refresh_last_task();
   QLabel* last_task_label_{nullptr};
   QLabel* selection_caption_{nullptr};
+  QWidget* selection_row_{};
+  QButtonGroup* expansion_group_{};
+  QLabel* expansion_hint_{};
   QLabel* selection_preview_{nullptr};
 
   QComboBox* provider_combo_{nullptr};
@@ -294,7 +304,7 @@ class OpenAiImagesDialog final : public QDialog {
   QString service_keys_[3];
   std::unique_ptr<openai::KeyStore> ark_store_{openai::make_seedream_key_store()};
   bool remember_openai_{};
-  void save_ark_key();
+  void save_remembered_key();
   QUrl openai_url_;
   QLineEdit* key_edit_{nullptr};
   QLabel* key_state_{nullptr};

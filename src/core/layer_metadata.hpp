@@ -23,6 +23,7 @@ inline constexpr const char* kLayerMetadataFxExpanded = "patchy.layer_fx_expande
 // The layer's PSD lspf protection value as read, in decimal: the PSD writer re-emits it while
 // the locks still match it, keeping Photoshop's Lock All and Prevent Auto Nesting bits.
 inline constexpr const char* kLayerMetadataPsdProtectionFlags = "patchy.psd.protection_flags";
+inline constexpr const char* kTextLayerCustomName = "patchy.text.customName";
 inline constexpr const char* kLayerMetadataText = "patchy.text";
 inline constexpr const char* kLayerMetadataTextHtml = "patchy.text.html";
 inline constexpr const char* kLayerMetadataTextRuns = "patchy.text.runs";

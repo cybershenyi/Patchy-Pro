@@ -1271,6 +1271,12 @@ bool LayerListWidget::viewportEvent(QEvent* event) {
   if (event->type() == QEvent::MouseButtonPress) {
     auto* mouse_event = static_cast<QMouseEvent*>(event);
     end_visibility_sweep();
+    if (mouse_event->button() == Qt::LeftButton && mouse_event->modifiers() == Qt::NoModifier &&
+        itemAt(mouse_event->pos()) == nullptr) {
+      suppress_drag_select_until_release_ = true;
+      event->accept();
+      return true;
+    }
     if (mouse_event->button() == Qt::LeftButton &&
         handle_clip_boundary_press(mouse_event->pos(), mouse_event->modifiers())) {
       event->accept();
@@ -2208,7 +2214,8 @@ bool LayerListWidget::handle_item_double_click(QListWidgetItem* item, QPoint vie
   // adjustment settings, or zooming to content).
   if (content_thumbnail_double_click_callback_) {
     if (const auto target = ctrl_click_target(item, viewport_pos);
-        target.has_value() && *target == LayerCtrlClickTarget::ContentThumbnail) {
+        target.has_value() && (*target == LayerCtrlClickTarget::ContentThumbnail ||
+                               *target == LayerCtrlClickTarget::SmartFilterMaskThumbnail)) {
       content_thumbnail_double_click_callback_(item);
       return true;
     }

@@ -1335,7 +1335,8 @@ void PatchyColorPickerPrivate::build_ui() {
   preview_column->addWidget(preview_);
   gamut_warning_ = new QPushButton(picker_column);
   gamut_warning_->setObjectName(QStringLiteral("patchyColorGamutWarningButton"));
-  gamut_warning_->setFixedSize(52, 22);
+  gamut_warning_->setText(QStringLiteral("CMYK"));
+  gamut_warning_->setMinimumWidth(70);
   gamut_warning_->setIconSize(QSize(16, 16));
   gamut_warning_->setIcon(themed_glyph_icon(
       QStringLiteral("cmyk-gamut-warning"), 16.0, &ThemePalette::warning_banner_text,
@@ -1390,7 +1391,7 @@ void PatchyColorPickerPrivate::build_ui() {
   fields_grid->addWidget(green_spin_, 1, 4);
   fields_grid->addWidget(new QLabel(PatchyColorPicker::tr("Blue:"), picker_column), 2, 3);
   fields_grid->addWidget(blue_spin_, 2, 4);
-  fields_grid->addWidget(new QLabel(PatchyColorPicker::tr("HTML:"), picker_column), 3, 0);
+  fields_grid->addWidget(new QLabel(QStringLiteral("HEX"), picker_column), 3, 0);
   fields_grid->addWidget(html_edit_, 3, 1, 1, 4);
   // Ink percentages in the working CMYK space, in columns 6-7 (column 5 is a gap).
   fields_grid->setColumnMinimumWidth(5, 12);

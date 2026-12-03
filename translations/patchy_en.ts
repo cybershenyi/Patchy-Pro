@@ -39110,6 +39110,30 @@ Locked: %1</source>
         <source>Add model</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Selection expansion</source>
+        <translation>Selection expansion</translation>
+    </message>
+    <message>
+        <source>No expansion</source>
+        <translation>No expansion</translation>
+    </message>
+    <message>
+        <source>Small expansion</source>
+        <translation>Small expansion</translation>
+    </message>
+    <message>
+        <source>Large expansion</source>
+        <translation>Large expansion</translation>
+    </message>
+    <message>
+        <source>Submitted %1</source>
+        <translation>Submitted %1</translation>
+    </message>
+    <message>
+        <source>%1 px per side</source>
+        <translation>%1 px per side</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>
@@ -39312,10 +39336,6 @@ Locked: %1</source>
     </message>
     <message>
         <source>Blue:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>HTML:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

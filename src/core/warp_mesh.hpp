@@ -13,11 +13,21 @@
 // orders 2..4 occur in real files (style bakes write 4x2, manual warps 4x4).
 namespace patchy {
 
+// Local raster deformations on a uniform lattice. Each offset influences only the
+// cells sharing its anchor. Grids of different densities compose in content space.
+struct WarpOffsetGrid {
+  int columns{};
+  int rows{};
+  std::vector<std::array<double, 2>> offsets;
+  bool operator==(const WarpOffsetGrid&) const = default;
+};
+
 struct WarpMeshGrid {
   int u_order{4};  // control points per row (2..4)
   int v_order{4};  // rows (2..4)
   std::vector<double> xs;  // row-major, v_order rows of u_order columns
   std::vector<double> ys;
+  std::vector<WarpOffsetGrid> local_grids;
 };
 
 // A uniform (identity) mesh spanning the given content bounds.
@@ -26,6 +36,10 @@ struct WarpMeshGrid {
 
 // Evaluates the Bezier patch at (u,v) in [0,1]^2.
 [[nodiscard]] std::array<double, 2> evaluate_warp_mesh(const WarpMeshGrid& mesh, double u, double v);
+
+// Move the surface at a regular grid intersection by a content-space delta.
+void move_warp_grid_anchor(WarpMeshGrid& mesh, int columns, int rows, int column, int row,
+                           double dx, double dy, bool single_patch);
 
 // Exact Bezier degree elevation to 4x4 (the editor's working mesh).
 [[nodiscard]] WarpMeshGrid elevate_warp_mesh_to_cubic(const WarpMeshGrid& mesh);

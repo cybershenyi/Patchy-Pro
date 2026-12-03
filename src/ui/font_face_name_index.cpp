@@ -373,6 +373,7 @@ std::optional<OpenTypeFaceNames> parse_opentype_face_names(const QByteArray& nam
   names.subfamily = best.value(kNameSubfamily).text;
   names.full_name = best.value(kNameFullName).text;
   names.postscript_name = best.value(kNamePostScript).text;
+  if (names.postscript_name.startsWith(QLatin1String("PatchyGB-"))) names.postscript_name.remove(0, 8);
   names.typographic_family = best.value(kNameTypographicFamily).text;
   names.typographic_subfamily = best.value(kNameTypographicSubfamily).text;
   if (names.family.isEmpty() && names.full_name.isEmpty() && names.postscript_name.isEmpty()) {

@@ -12,6 +12,7 @@
 #include "core/smart_object.hpp"
 #include "ui/hotkey_registry.hpp"
 #include "ui/main_window.hpp"
+#include "ui/openai_images.hpp"
 #include "ui/vector_operations.hpp"
 #include <QStatusBar>
 #include "ui/canvas_widget.hpp"
@@ -1372,13 +1373,13 @@ bool filter_applies_without_settings_dialog(const std::string& identifier) {
 }  // namespace
 
 SmartFilterMask new_smart_filter_stack_mask(const Document& document,
-                                            const CanvasWidget& canvas) {
+                                            const CanvasWidget* canvas) {
   SmartFilterMask mask;
   mask.bounds = Rect::from_size(document.width(), document.height());
   mask.enabled = true;
   mask.linked = false;
-  if (canvas.has_selection()) {
-    mask.pixels = canvas.selection_as_grayscale();
+  if (canvas && canvas->has_selection()) {
+    mask.pixels = canvas->selection_as_grayscale();
     mask.default_color = 0U;
     mask.extend_with_white = false;
   } else {
@@ -1401,6 +1402,33 @@ SmartFilterStack smart_filter_stack_with_entry_settings(
     SmartFilterStack stack, std::size_t index,
     const FilterInvocation& settings) {
   return smart_filter_stack_with_invocation(std::move(stack), index, settings);
+}
+
+bool MainWindow::apply_openai_result_filters(std::int64_t session_id, LayerId layer_id,
+                                            const openai::ResultTreatment& options) {
+  auto* target = session_with_id(session_id);
+  if (!target || !target->canvas) return false;
+  auto& doc = target->document;
+  if (std::uint64_t(doc.width()) * doc.height() > psd::kMaximumEditableSmartFilterMaskPixels) return false;
+  SmartFilterStack stack;
+  stack.enabled = stack.valid_at_position = true;
+  stack.support = SmartFilterStackSupport::Supported;
+  stack.mask = new_smart_filter_stack_mask(doc, nullptr);
+  if (options.blur) {
+    auto invocation = editable_smart_filter_invocation(SmartFilterKind::GaussianBlur);
+    invocation.parameters["radius"] = options.blur_radius;
+    stack.entries.push_back(make_editable_smart_filter_entry(SmartFilterKind::GaussianBlur, invocation, {}, {}));
+  }
+  if (options.sharpen) {
+    auto invocation = editable_smart_filter_invocation(SmartFilterKind::UnsharpMask);
+    invocation.parameters["radius"] = options.sharpen_radius;
+    invocation.parameters["amount"] = std::int64_t(options.amount);
+    invocation.parameters["threshold"] = std::int64_t(options.threshold);
+    stack.entries.push_back(make_editable_smart_filter_entry(SmartFilterKind::UnsharpMask, invocation, {}, {}));
+  }
+  std::vector<std::optional<std::size_t>> sources(stack.entries.size());
+  return commit_smart_filter_stack_edit(*target, target->canvas, layer_id, std::move(stack),
+                                       std::move(sources), {}, {}, SmartFilterCacheEdit::Rebuild, []{ return true; });
 }
 
 bool MainWindow::commit_smart_filter_stack_edit(
@@ -1747,7 +1775,7 @@ void MainWindow::editable_smart_filter_dialog(
       stack.enabled = true;
       stack.valid_at_position = true;
       stack.support = SmartFilterStackSupport::Supported;
-      stack.mask = new_smart_filter_stack_mask(doc, *canvas_);
+      stack.mask = new_smart_filter_stack_mask(doc, canvas_);
       entry_sources.emplace_back(std::nullopt);
     }
     const auto to_rgb = [](const QColor& color) {
@@ -3362,7 +3390,7 @@ void MainWindow::visual_filter_gallery_dialog(const FilterRecipe* repeat) {
       native_base_stack = *source_layer->smart_filter_stack();
     }
     native_new_stack_mask =
-        new_smart_filter_stack_mask(source_document, *target_session->canvas);
+        new_smart_filter_stack_mask(source_document, target_session->canvas);
     const auto parent_document_dir =
         target_session->path.isEmpty()
             ? QString()

@@ -1,6 +1,8 @@
 #include "ui/openai_images_dialog.hpp"
 #include "ui/main_window.hpp"
-#include "ui/zoomable_image_preview.hpp"
+#include <QGridLayout>
+#include <QButtonGroup>
+#include <QToolButton>
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -9,6 +11,7 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSignalBlocker>
+#include <QScopedValueRollback>
 #include <QVBoxLayout>
 #include <algorithm>
 
@@ -91,6 +94,8 @@ void OpenAiImagesDialog::refresh_selection_tasks() {
       task_requested_ = group->request.count;
       remember_request(group->request);
       latest_status_.clear();
+      const QScopedValueRollback<QDateTime> submitted(selection_submitted_at_, item->client.submitted_at());
+      const QScopedValueRollback<SelectionAttempt*> placing(placing_attempt_, item.get());
       group->apply(std::move(result), item->prompt.simplified().left(48), item.get() != group->attempts.front().get());
       item->status = QStringLiteral("%1/%2 · %3").arg(returned).arg(group->request.count).arg(latest_status_);
       emit selection_history_changed();
@@ -137,11 +142,25 @@ void OpenAiImagesDialog::open_selection_history() {
   prompt->setObjectName("selectionRetryPrompt");
   prompt->setMaximumHeight(96);
   layout->addWidget(prompt);
-  auto* results = new QListWidget(dialog);
-  results->setViewMode(QListView::IconMode);
-  results->setIconSize({124,88});
-  results->setResizeMode(QListView::Adjust);
-  results->setFixedHeight(118);
+  auto* results = new QWidget(dialog);
+  results->setObjectName("selectionResultGrid");
+  auto* grid = new QGridLayout(results);
+  grid->setContentsMargins(0, 0, 0, 0);
+  grid->setSpacing(4);
+  auto* choices = new QButtonGroup(results);
+  for (int i = 0; i < openai::kMaxImagesPerRequest; ++i) {
+    auto* choice = new QToolButton(results);
+    choice->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+    choice->setText(tr("Result %1").arg(i + 1));
+    choice->setCheckable(true);
+    choice->setMinimumWidth(0);
+    choice->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    choice->setIconSize({88, 56});
+    choices->addButton(choice, i);
+    grid->addWidget(choice, i / 2, i % 2);
+  }
+  grid->setColumnStretch(0, 1);
+  grid->setColumnStretch(1, 1);
   layout->addWidget(results);
   auto* note = new QLabel(dialog);
   note->setWordWrap(true);
@@ -170,12 +189,17 @@ void OpenAiImagesDialog::open_selection_history() {
     stop->setEnabled(attempt.running);
     retry->setEnabled(!g->whole || g->remove || !prompt->toPlainText().trimmed().isEmpty());
     const auto key = QStringLiteral("%1/%2/%3").arg(g->id).arg(index).arg(attempt.images.size());
-    if (results->property("shown").toString() == key) return;
-    results->setProperty("shown",key);
-    results->clear();
-    for (const auto& image : attempt.images) {
-      auto thumb = QPixmap::fromImage(image.scaled(248,176,Qt::KeepAspectRatio,Qt::SmoothTransformation));
-      new QListWidgetItem(QIcon(thumb),tr("Result %1").arg(results->count()+1),results);
+    results->setEnabled(attempt.placed.has_value());
+    const bool newImages = results->property("shown").toString() != key;
+    results->setProperty("shown", key);
+    for (int i = 0; i < openai::kMaxImagesPerRequest; ++i) {
+      auto* button = choices->button(i);
+      const bool present = i < static_cast<int>(attempt.images.size());
+      button->setVisible(present);
+      if (!present) continue;
+      if (newImages) button->setIcon(QPixmap::fromImage(attempt.images[i].scaled(
+          176, 112, Qt::KeepAspectRatio, Qt::SmoothTransformation)));
+      button->setChecked(i == (attempt.placed ? attempt.placed->shown : 0));
     }
   };
   auto refresh = [=,this](bool changeGroup) {
@@ -218,18 +242,20 @@ void OpenAiImagesDialog::open_selection_history() {
       versions->setCurrentIndex(versions->count()-1);
     }
   });
-  connect(results,&QListWidget::itemClicked,dialog,[=](QListWidgetItem* item){
-    auto* g = selected();
-    if (!g) return;
-    auto* preview = new QDialog(dialog,Qt::Window);
-    preview->setAttribute(Qt::WA_DeleteOnClose);
-    preview->setWindowTitle(item->text());
-    auto* box = new QVBoxLayout(preview);
-    auto* image = new ZoomableImagePreview(preview);
-    image->set_image(g->attempts.at(versions->currentIndex())->images.at(results->row(item)));
-    box->addWidget(image);
-    preview->resize(680,480);
-    preview->show();
+  connect(choices, &QButtonGroup::idClicked, dialog, [=, this](int index) {
+    auto* group = selected();
+    const int version = versions->currentIndex();
+    if (!group || version < 0 || version >= static_cast<int>(group->attempts.size()) ||
+        !window_ || window_->openai_target_session_id() != group->session) return;
+    auto& placed = group->attempts[version]->placed;
+    if (!placed) return;
+    if (placed->embedded) {
+      if (window_->select_openai_variation(index, placed->layer_id)) placed->shown = index;
+    } else {
+      results_ = *placed;
+      if (show_variation(index)) *placed = *results_;
+    }
+    display(false);
   });
   refresh(true);
   dialog->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);

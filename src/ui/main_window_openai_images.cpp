@@ -290,8 +290,7 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
   auto* row = new QHBoxLayout(tools);
   row->setContentsMargins(4,3,4,2);
   row->setSpacing(3);
-  auto* family = new QFontComboBox(tools);
-  select_font_name_on_click(family);
+  auto* family = make_character_font_combo(tools);
   family->setMaximumWidth(138);
   row->addWidget(family);
   auto* size = new QSpinBox(tools);
@@ -321,8 +320,9 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
   row->addStretch();
   static_cast<QVBoxLayout*>(bar->layout())->insertWidget(0,tools);
   tools->hide();
-  connect(family,&QFontComboBox::currentFontChanged,this,[this,canvas](const QFont& value){
-    if (canvas_==canvas && text_font_combo_) text_font_combo_->setCurrentFont(value);
+  connect(family, &QComboBox::activated, this, [this, canvas, family](int index) {
+    const auto name = family->itemData(index).toString();
+    if (canvas_ == canvas && text_font_combo_ && !name.isEmpty()) text_font_combo_->setCurrentFont(QFont(name));
   });
   connect(size,&QSpinBox::valueChanged,this,[this,canvas](int px){
     if (canvas_==canvas && text_size_spin_) text_size_spin_->setValue(text_pixels_to_points(px,document()));
@@ -335,8 +335,7 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
     tools->setVisible(text);
     if (!text) return {};
     const QSignalBlocker blockFamily(family), blockSize(size);
-    if (text_font_combo_ && !family->hasFocus() && !family->view()->isVisible() && family->currentFont()!=text_font_combo_->currentFont())
-      family->setCurrentFont(text_font_combo_->currentFont());
+    if (text_font_combo_) sync_character_font_combo(family, text_options_bar_family());
     if (text_size_spin_ && !size->hasFocus()) size->setValue(text_points_to_pixels(text_size_spin_->value(),doc));
     const auto ink=current_text_color();
     if (color->property("ink").value<QColor>()!=ink) {
@@ -355,7 +354,9 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
 
 namespace {
 
-QImage selection_thumbnail(const CanvasWidget& canvas, const QImage& composite, QRect bounds) {
+QImage selection_thumbnail(const CanvasWidget& canvas, const QImage& composite, QRect bounds, int expansion) {
+  const int grow = openai::selection_expansion_pixels(bounds.size(), expansion);
+  bounds = bounds.adjusted(-grow, -grow, grow, grow).intersected(composite.rect());
   const int padding = std::max(3, std::max(bounds.width(), bounds.height()) / 8);
   const QRect crop = bounds.adjusted(-padding, -padding, padding, padding).intersected(composite.rect());
   if (crop.isEmpty()) return {};
@@ -368,11 +369,16 @@ QImage selection_thumbnail(const CanvasWidget& canvas, const QImage& composite, 
   painter.setRenderHint(QPainter::SmoothPixmapTransform);
   painter.drawImage(preview.rect(), composite, crop);
   painter.end();
-  auto coverage = [&](int x, int y) -> int {
-    if (!preview.rect().contains(x, y)) return 0;
-    return canvas.selection_alpha_at({crop.x() + int((x + .5) * crop.width() / size.width()),
-                                      crop.y() + int((y + .5) * crop.height() / size.height())});
-  };
+  QImage mask(size, QImage::Format_Grayscale8);
+  for (int y = 0; y < size.height(); ++y) {
+    auto* line = mask.scanLine(y);
+    for (int x = 0; x < size.width(); ++x) {
+      line[x] = canvas.selection_alpha_at({crop.x() + int((x + .5) * crop.width() / size.width()),
+                                          crop.y() + int((y + .5) * crop.height() / size.height())});
+    }
+  }
+  if (grow > 0) mask = openai::dilate_coverage(mask, qRound(double(grow) * size.width() / crop.width()));
+  auto coverage = [&](int x, int y) { return mask.rect().contains(x,y) ? int(mask.constScanLine(y)[x]) : 0; };
   for (int y = 0; y < size.height(); ++y) {
     auto* row = reinterpret_cast<QRgb*>(preview.scanLine(y));
     for (int x = 0; x < size.width(); ++x) {
@@ -443,7 +449,7 @@ void MainWindow::install_openai_docks() {
     auto* timer = new QTimer(dialog);
     connect(timer, &QTimer::timeout, dialog, [this, dialog, lastSession = std::int64_t{-1},
             lastLayer = LayerId{}, lastRegion = QRegion{}, lastMask = qint64{}, lastFrame = qint64{},
-            lastMaskBounds = QRect{}]() mutable {
+            lastMaskBounds = QRect{}, lastExpansion = -1]() mutable {
       if (shutting_down_) return;
       const auto* doc = has_active_document() ? &std::as_const(*this).document() : nullptr;
       const auto layer = doc ? doc->active_layer_id() : std::nullopt;
@@ -455,8 +461,10 @@ void MainWindow::install_openai_docks() {
         if (!frame.isNull() && !selection.selection.isEmpty()) {
           if (lastSession != session().session_id || lastLayer != layer.value_or(0) || lastRegion != selection.selection ||
               lastMask != selection.mask_alpha.cacheKey() || lastFrame != frame.cacheKey() ||
-              lastMaskBounds != selection.mask_bounds) {
-            dialog->set_selection_preview(selection_thumbnail(*canvas_, frame, selection.selection.boundingRect()));
+              lastMaskBounds != selection.mask_bounds || lastExpansion != dialog->selection_expansion()) {
+            const auto bounds = selection.selection.boundingRect();
+            lastExpansion = dialog->selection_expansion();
+            dialog->set_selection_preview(selection_thumbnail(*canvas_, frame, bounds, lastExpansion), bounds.size());
             lastSession = session().session_id;
             lastLayer = layer.value_or(0);
             lastRegion = selection.selection;
@@ -616,8 +624,7 @@ void MainWindow::refresh_openai_variations() {
 bool MainWindow::select_openai_variation(int index, std::optional<LayerId> expected) {
   if (!has_active_document() || preview_dialog_edit_locked()) return false;
   const auto& doc = std::as_const(*this).document();
-  auto id = doc.active_layer_id();
-  if (expected && expected != id) return false;
+  const auto id = expected ? expected : doc.active_layer_id();
   const auto* source = id ? result_source(doc, doc.find_layer(*id)) : nullptr;
   if (!source) return false;
   try {
@@ -629,7 +636,7 @@ bool MainWindow::select_openai_variation(int index, std::optional<LayerId> expec
     if (index < 0 || static_cast<size_t>(index) >= layers.size() || layers.size() > openai::kMaxImagesPerRequest)
       return false;
     if (layers[index].visible()) {
-      if (panel) panel->buttons[index]->setChecked(true);
+      if (panel && panel->selected_layer == *id) panel->buttons[index]->setChecked(true);
       return true;
     }
     for (size_t i = 0; i < layers.size(); ++i) child.layers()[i].set_visible(static_cast<int>(i) == index);
@@ -824,13 +831,13 @@ int MainWindow::add_openai_generated_layers(std::int64_t session_id, const std::
   return count;
 }
 
-SelectionSnapshot MainWindow::openai_selection_snapshot(QImage* preview) const {
+SelectionSnapshot MainWindow::openai_selection_snapshot(QImage* preview, int expansion) const {
   if (!canvas_) return {};
   const auto snapshot=canvas_->capture_selection_snapshot();
   if (preview) {
     const auto frame=canvas_->current_composite();
     *preview=snapshot.selection.isEmpty() ? frame.scaled(192,92,Qt::KeepAspectRatio,Qt::SmoothTransformation) :
-        selection_thumbnail(*canvas_,frame,snapshot.selection.boundingRect());
+        selection_thumbnail(*canvas_,frame,snapshot.selection.boundingRect(), expansion);
   }
   return snapshot;
 }
@@ -849,7 +856,7 @@ void MainWindow::remove_openai_outputs(std::int64_t owner, const std::vector<Lay
 }
 
 bool MainWindow::openai_masked_source(std::int64_t* session_id, QRect* region, QImage* context, QImage* coverage,
-                                      QString* error, bool whole_when_none, bool include_surroundings, int scope_override) const {
+                                      QString* error, bool whole_when_none, bool include_surroundings, int scope_override, int expansion) const {
   const auto fail = [error](const QString& message) {
     if (error != nullptr) {
       *error = message;
@@ -868,11 +875,12 @@ bool MainWindow::openai_masked_source(std::int64_t* session_id, QRect* region, Q
   // No selection (Edit): the whole canvas, fully covered (Seth, 2026-11-06).
   const QRect canvas_rect(0, 0, doc.width(), doc.height());
   // Edit (whole_when_none) sends a crop around the selection, Remove the wider context.
-  auto area = selected && !include_surroundings ? bounds->intersected(canvas_rect)
-      : openai::context_region(selected ? *bounds : canvas_rect, canvas_rect.size(), whole_when_none);
+  const int grow = selected ? openai::selection_expansion_pixels(bounds->size(), expansion) : 0;
+  const QRect editable = selected ? bounds->adjusted(-grow,-grow,grow,grow).intersected(canvas_rect) : canvas_rect;
+  QRect area = editable;
   if (selected && include_surroundings) {
     const int scope = scope_override >= 0 ? scope_override : std::clamp(app_settings().value("imageServices/removeScope",0).toInt(),0,2);
-    area = openai::surrounding_region(*bounds,canvas_rect.size(),scope);
+    area = openai::surrounding_region(editable,canvas_rect.size(),scope);
   }
   if (area.isEmpty()) {
     return fail(tr("The selection is outside the canvas."));
@@ -886,6 +894,7 @@ bool MainWindow::openai_masked_source(std::int64_t* session_id, QRect* region, Q
   } else {
     cover_image.fill(255);
   }
+  if (grow > 0) cover_image = openai::dilate_coverage(cover_image, grow);
   *session_id = session().session_id;
   *region = area;
   *context = display_qimage_from_pixel_buffer(

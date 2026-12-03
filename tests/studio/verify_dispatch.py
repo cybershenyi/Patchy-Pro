@@ -1,4 +1,6 @@
 """Run with the path to patchy_studio_action_test. Only loopback is used."""
+from email import policy
+from email.parser import BytesParser
 import json
 import os
 import subprocess
@@ -17,7 +19,14 @@ barrier = threading.Barrier(2, timeout=8)
 
 class Model(BaseHTTPRequestHandler):
     def do_POST(self):
-        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        data = self.rfile.read(int(self.headers["Content-Length"]))
+        assert self.path.endswith("/images/edits")
+        message = BytesParser(policy=policy.default).parsebytes(
+            ("Content-Type: " + self.headers["Content-Type"] + "\r\n\r\n").encode() + data)
+        fields = {part.get_param("name", header="content-disposition"): part.get_payload(decode=True)
+                  for part in message.iter_parts()}
+        assert fields["image[]"].startswith(b"\x89PNG")
+        body = {"model": fields["model"].decode(), "n": int(fields["n"]), "prompt": fields["prompt"].decode()}
         requests.append((body["model"], body["n"], body["prompt"]))
         barrier.wait()
         if body["prompt"] == "in-flight cancellation":

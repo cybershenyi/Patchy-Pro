@@ -39198,6 +39198,30 @@ Bloqueado: %1</translation>
         <source>Add model</source>
         <translation>Adicionar modelo</translation>
     </message>
+    <message>
+        <source>Selection expansion</source>
+        <translation>Expansão da seleção</translation>
+    </message>
+    <message>
+        <source>No expansion</source>
+        <translation>Sem expansão</translation>
+    </message>
+    <message>
+        <source>Small expansion</source>
+        <translation>Expansão pequena</translation>
+    </message>
+    <message>
+        <source>Large expansion</source>
+        <translation>Expansão grande</translation>
+    </message>
+    <message>
+        <source>Submitted %1</source>
+        <translation>Enviado em %1</translation>
+    </message>
+    <message>
+        <source>%1 px per side</source>
+        <translation>%1 px por lado</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>
@@ -39401,10 +39425,6 @@ Bloqueado: %1</translation>
     <message>
         <source>Blue:</source>
         <translation>Azul:</translation>
-    </message>
-    <message>
-        <source>HTML:</source>
-        <translation>HTML:</translation>
     </message>
     <message>
         <source>Basic colors</source>

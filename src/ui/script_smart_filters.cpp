@@ -263,7 +263,7 @@ int ScriptEngineHost::add_smart_filter_invocation(std::int64_t session_id, Layer
     candidate.enabled = true;
     candidate.valid_at_position = true;
     candidate.support = SmartFilterStackSupport::Supported;
-    candidate.mask = new_smart_filter_stack_mask(std::as_const(document), *target.session->canvas);
+    candidate.mask = new_smart_filter_stack_mask(std::as_const(document), target.session->canvas);
   }
   candidate.entries.push_back(std::move(mapped->front()));
   sources.emplace_back(std::nullopt);

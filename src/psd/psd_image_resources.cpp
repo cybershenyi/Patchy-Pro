@@ -964,7 +964,7 @@ std::optional<Document> prepare_compound_vector_psd(const Document& document) {
       if (const auto id = photoshop_layer_id(layer)) { ++native_ids[*id]; }
       if (compound_vector_group_kind(layer) != CompoundVectorGroupKind::None ||
           layer_has_continuous_drop_shadow(layer) || recognized_text_group_value(layer).has_value() ||
-          layer.metadata().contains(kLayerMetadataTextAutoHeight)) {
+          layer.metadata().contains(kLayerMetadataTextAutoHeight) || layer.metadata().contains(kTextLayerCustomName)) {
         marked.push_back(layer.id());
       }
       self(self, layer.children());
@@ -1040,17 +1040,17 @@ void apply_long_shadow_resource(Document& document, std::span<const std::uint8_t
   }
 }
 
-void apply_auto_height_resource(Document& document, std::span<const std::uint8_t> payload) {
+void apply_text_layer_flag_resource(Document& document, std::span<const std::uint8_t> payload, std::uint32_t magic, const char* key) {
   if (payload.size() < 8 || payload.size() % 4) return;
   BigEndianReader reader(payload);
-  if (reader.read_u32() != kPatchyAutoHeightMagic) return;
+  if (reader.read_u32() != magic) return;
   std::set<std::uint32_t> ids;
   while (reader.remaining()) ids.insert(reader.read_u32());
   const auto restore = [&](const auto& self, std::vector<Layer>& layers) -> void {
     for (auto& layer : layers) {
       const auto id = photoshop_layer_id(layer);
       if (id && ids.contains(*id) && layer.metadata().contains(kLayerMetadataTextFlow))
-        layer.metadata()[kLayerMetadataTextAutoHeight] = "true";
+        layer.metadata()[key] = "true";
       self(self, layer.children());
     }
   };
@@ -1443,11 +1443,15 @@ std::vector<std::uint8_t> image_resources_for_document(const Document& document,
   } else {
     remove_image_resource(*parsed, kImageResourcePatchyPalette);
   }
+  BigEndianWriter custom_names;
+  custom_names.write_u32(kPatchyCustomTextNamesMagic);
   BigEndianWriter auto_height;
   auto_height.write_u32(kPatchyAutoHeightMagic);
   BigEndianWriter compound_entries;
   const auto collect_compound = [&](const auto& self, const std::vector<Layer>& layers) -> void {
     for (const auto& layer : layers) {
+      if (const auto id = photoshop_layer_id(layer); id && layer.metadata().contains(kTextLayerCustomName))
+        custom_names.write_u32(*id);
       if (const auto id = photoshop_layer_id(layer); id && layer.metadata().contains(kLayerMetadataTextAutoHeight))
         auto_height.write_u32(*id);
       const auto kind = compound_vector_group_kind(layer);
@@ -1459,6 +1463,10 @@ std::vector<std::uint8_t> image_resources_for_document(const Document& document,
     }
   };
   collect_compound(collect_compound, document.layers());
+  if (custom_names.bytes().size() > 4)
+    upsert_image_resource(*parsed, kImageResourcePatchyCustomTextNames, custom_names.bytes());
+  else
+    remove_image_resource(*parsed, kImageResourcePatchyCustomTextNames);
   if (auto_height.bytes().size() > 4)
     upsert_image_resource(*parsed, kImageResourcePatchyAutoHeight, auto_height.bytes());
   else

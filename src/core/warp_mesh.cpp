@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace patchy {
 
@@ -58,7 +59,56 @@ std::array<double, 2> evaluate_warp_mesh(const WarpMeshGrid& mesh, double u, dou
       y += weight * mesh.ys[index];
     }
   }
+  for (const auto& grid : mesh.local_grids) {
+    const double gx = std::clamp(u, 0.0, 1.0) * grid.columns;
+    const double gy = std::clamp(v, 0.0, 1.0) * grid.rows;
+    const int col = std::min(static_cast<int>(gx), grid.columns - 1);
+    const int row = std::min(static_cast<int>(gy), grid.rows - 1);
+    const auto smooth = [](double t) { return t * t * (3.0 - 2.0 * t); };
+    const double sx = smooth(gx - col), sy = smooth(gy - row);
+    for (int j = 0; j < 2; ++j) {
+      for (int i = 0; i < 2; ++i) {
+        const auto& offset = grid.offsets[(row + j) * (grid.columns + 1) + col + i];
+        const double weight = (i ? sx : 1.0 - sx) * (j ? sy : 1.0 - sy);
+        x += weight * offset[0];
+        y += weight * offset[1];
+      }
+    }
+  }
   return {x, y};
+}
+
+void move_warp_grid_anchor(WarpMeshGrid& mesh, int columns, int rows, int column, int row,
+                           double dx, double dy, bool single_patch) {
+  if (columns < 1 || rows < 1 || columns > 16 || rows > 16 || column < 0 || column > columns ||
+      row < 0 || row > rows || (std::abs(dx) < 1e-10 && std::abs(dy) < 1e-10)) return;
+  if (single_patch) {
+    // PSD smart placements store one Bezier patch. Its minimum-norm control
+    // displacement puts the clicked surface sample exactly under the pointer.
+    std::array<double, 4> wu{}, wv{};
+    bernstein_weights(mesh.u_order, static_cast<double>(column) / columns, wu);
+    bernstein_weights(mesh.v_order, static_cast<double>(row) / rows, wv);
+    double norm = 0;
+    for (double x : wu) for (double y : wv) norm += x * x * y * y;
+    for (int j = 0; j < mesh.v_order; ++j) {
+      for (int i = 0; i < mesh.u_order; ++i) {
+        const double weight = wu[i] * wv[j] / norm;
+        mesh.xs[j * mesh.u_order + i] += dx * weight;
+        mesh.ys[j * mesh.u_order + i] += dy * weight;
+      }
+    }
+    return;
+  }
+  auto grid = std::find_if(mesh.local_grids.begin(), mesh.local_grids.end(), [&](const auto& g) {
+    return g.columns == columns && g.rows == rows;
+  });
+  if (grid == mesh.local_grids.end()) {
+    mesh.local_grids.push_back({columns, rows, std::vector<std::array<double, 2>>((columns + 1) * (rows + 1))});
+    grid = std::prev(mesh.local_grids.end());
+  }
+  auto& offset = grid->offsets[row * (columns + 1) + column];
+  offset[0] += dx;
+  offset[1] += dy;
 }
 
 namespace {
@@ -599,10 +649,15 @@ std::optional<WarpSurfaceGrid> build_warp_surface_grid(const WarpMeshGrid& mesh,
   const double quad_height = std::max({quad[1], quad[3], quad[5], quad[7]}) -
                              std::min({quad[1], quad[3], quad[5], quad[7]});
   const int clamp_cells = std::max(8, max_cells);
-  const int cells_x =
+  int cells_x =
       std::clamp(static_cast<int>(std::ceil(quad_width / max_cell_doc_pixels)), 8, clamp_cells);
-  const int cells_y =
+  int cells_y =
       std::clamp(static_cast<int>(std::ceil(quad_height / max_cell_doc_pixels)), 8, clamp_cells);
+
+  for (const auto& offsets : mesh.local_grids) {
+    cells_x = std::max(cells_x, std::min(clamp_cells, 4 * offsets.columns));
+    cells_y = std::max(cells_y, std::min(clamp_cells, 4 * offsets.rows));
+  }
 
   WarpSurfaceGrid grid;
   grid.columns = cells_x + 1;

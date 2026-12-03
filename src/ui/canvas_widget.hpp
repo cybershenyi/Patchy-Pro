@@ -1498,6 +1498,8 @@ public:
   [[nodiscard]] bool warp_style_drag_active() const noexcept;
   [[nodiscard]] QString warp_style_preset() const;
   [[nodiscard]] double warp_style_preset_value() const noexcept;
+  void set_warp_grid_size(QSize cells);
+  [[nodiscard]] QSize warp_grid_size() const noexcept { return warp_grid_size_; }
   [[nodiscard]] int warp_handle_count() const noexcept;
   [[nodiscard]] QPointF warp_handle_document_position(int index) const;
   void set_warp_handle_document_position(int index, QPointF document_point);
@@ -4028,6 +4030,7 @@ private:
     double scale_y_sign{1.0};
     std::array<QPointF, 4> corner_offsets{};
     WarpMeshGrid mesh;
+    QSize grid_size{0, 0};
     QString warp_style;
     double warp_style_value{0.0};
   };
@@ -5759,6 +5762,8 @@ private:
   TransformSessionStep warp_style_step_at_press_{};
   int warp_drag_index_{-1};
   std::optional<LayerId> warp_layer_id_;
+  QSize warp_grid_size_{0, 0};
+  QSize pending_warp_grid_size_{0, 0};
   WarpMeshGrid warp_mesh_{};           // 4x4 working cage, content space
   WarpMeshGrid warp_original_mesh_{};  // for the no-change check on commit
   std::array<double, 9> warp_content_to_document_{1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0};

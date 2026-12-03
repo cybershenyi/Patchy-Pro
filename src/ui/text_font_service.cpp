@@ -1,4 +1,5 @@
 #include "ui/text_font_service.hpp"
+#include "ui/text_language_font.hpp"
 #include "ui/font_face_name_index.hpp"
 #ifdef PATCHY_HAVE_FONTCONFIG_QUERY
 #include "ui/fontconfig_font_class.hpp"
@@ -766,6 +767,7 @@ bool text_family_draws_any_of(const QString& family, const QString& demanded) {
   if (available_text_family_match(expected).has_value()) {
     expected = installed_text_family(expected);
   }
+  ensure_legacy_gbk_font(expected);
   const auto probe_draws = [&demanded, &expected](const QFont& probe) {
     QHash<int, QRawFont> faces;
     bool tested_any = false;
@@ -934,6 +936,7 @@ QString render_substitute_for_missing_family(const QString& display_family) {
 
 QStringList render_text_families_for_display_family(const QString& family) {
   const auto display_family = canonical_text_display_family(family);
+  ensure_legacy_gbk_font(display_family);
   QStringList families;
   if (text_family_uses_photoshop_latin_fallback(display_family)) {
     families = QStringList{preferred_latin_text_fallback_family(), display_family};

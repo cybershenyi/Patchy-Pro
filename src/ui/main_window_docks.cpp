@@ -1936,6 +1936,16 @@ void MainWindow::create_docks() {
     // Adjustment thumbnails are glyphs with no canvas extent; keep them
     // opening their settings like the rest of the row does.
     const auto* layer = std::as_const(document()).find_layer(layer_id);
+    if (layer && layer_is_smart_object(*layer)) {
+      const auto session_id = session().session_id;
+      QTimer::singleShot(0, this, [this, layer_id, session_id] {
+        if (!has_active_document() || session().session_id != session_id ||
+            !std::as_const(document()).find_layer(layer_id)) return;
+        select_layers_in_layer_list({layer_id}, layer_id);
+        open_smart_object_contents();
+      });
+      return;
+    }
     if (layer != nullptr && layer->kind() == LayerKind::Adjustment) {
       edit_active_adjustment_layer();
       return;
@@ -3078,8 +3088,7 @@ void MainWindow::create_docks() {
   designPanel->installEventFilter(this);
   const auto appearance = section(properties_layout, "Appearance","外观",{properties_edit_appearance_button_,active_layer_mask_label_,active_layer_adjustment_label_,active_layer_shape_label_});
   auto addTypography = [&](const InspectorSection& typography, const InspectorSection& fillSection) {
-  auto *family = new QFontComboBox(typography.body);
-  select_font_name_on_click(family);
+  auto *family = make_character_font_combo(typography.body);
   family->setObjectName("studioInspectorFont");
   family->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
   family->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
@@ -3108,7 +3117,10 @@ void MainWindow::create_docks() {
   typeForm->addWidget(sizeLabel,1,0);
   typeForm->addWidget(size,1,1);
   bind_widget_text(sizeLabel,QT_TR_NOOP("Size:"));
-  connect(family,&QFontComboBox::currentFontChanged,text_font_combo_,&QFontComboBox::setCurrentFont);
+  connect(family, &QComboBox::activated, this, [this, family](int index) {
+    const auto name = family->itemData(index).toString();
+    if (!name.isEmpty()) text_font_combo_->setCurrentFont(QFont(name));
+  });
   connect(size,&QDoubleSpinBox::valueChanged,text_size_spin_,&QDoubleSpinBox::setValue);
   auto *tracking = new QSpinBox;
   tracking->setRange(-1000,1000);

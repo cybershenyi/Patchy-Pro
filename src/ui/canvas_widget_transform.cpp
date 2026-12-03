@@ -3866,6 +3866,7 @@ CanvasWidget::TransformSessionStep CanvasWidget::current_transform_session_step(
   TransformSessionStep step;
   if (warping_layer_) {
     step.mesh = warp_mesh_;
+    step.grid_size = warp_grid_size_;
     step.warp_style = warp_style_;
     step.warp_style_value = warp_style_value_;
   } else {
@@ -3881,7 +3882,7 @@ CanvasWidget::TransformSessionStep CanvasWidget::current_transform_session_step(
 bool CanvasWidget::transform_session_steps_equal(const TransformSessionStep& a, const TransformSessionStep& b) {
   return a.rect == b.rect && a.angle == b.angle && a.scale_x_sign == b.scale_x_sign &&
          a.scale_y_sign == b.scale_y_sign && a.corner_offsets == b.corner_offsets && a.mesh.u_order == b.mesh.u_order && a.mesh.v_order == b.mesh.v_order &&
-         a.mesh.xs == b.mesh.xs && a.mesh.ys == b.mesh.ys && a.warp_style == b.warp_style &&
+         a.mesh.xs == b.mesh.xs && a.mesh.ys == b.mesh.ys && a.mesh.local_grids == b.mesh.local_grids && a.grid_size == b.grid_size && a.warp_style == b.warp_style &&
          a.warp_style_value == b.warp_style_value;
 }
 
@@ -3903,6 +3904,7 @@ void CanvasWidget::restore_transform_session_step(const TransformSessionStep& st
   transform_session_last_step_was_nudge_ = false;
   if (warping_layer_) {
     warp_mesh_ = step.mesh;
+    warp_grid_size_ = step.grid_size;
     warp_style_ = step.warp_style;
     warp_style_value_ = step.warp_style_value;
     refresh_warp_preview_cache();
@@ -3966,7 +3968,7 @@ int CanvasWidget::transform_session_redo_step_count() const noexcept {
 
 bool CanvasWidget::transform_session_has_changes() const {
   if (warping_layer_) {
-    return warp_entry_changed_ || warp_mesh_.xs != warp_original_mesh_.xs || warp_mesh_.ys != warp_original_mesh_.ys;
+    return warp_entry_changed_ || warp_mesh_.xs != warp_original_mesh_.xs || warp_mesh_.ys != warp_original_mesh_.ys || warp_mesh_.local_grids != warp_original_mesh_.local_grids;
   }
   if (transforming_layer_) {
     return transform_has_pending_warp_ || transform_current_rect_ != transform_original_rect_ ||
@@ -6680,6 +6682,7 @@ bool CanvasWidget::begin_warp_transform() {
   warp_drag_index_ = -1;
   warp_layer_id_ = layer->id();
   warp_target_smart_object_ = smart_object;
+  warp_grid_size_ = QSize(0, 0);
   warp_mesh_ = start_mesh;
   warp_original_mesh_ = start_mesh;
   warp_content_to_document_ = content_to_document;
@@ -6798,31 +6801,51 @@ double CanvasWidget::warp_style_preset_value() const noexcept {
   return warp_style_value_;
 }
 
+void CanvasWidget::set_warp_grid_size(QSize cells) {
+  if (!warping_layer_ || dragging_warp_handle_ || cells == warp_grid_size_ ||
+      (cells != QSize(0, 0) && (cells.isEmpty() || cells.width() > 16 || cells.height() > 16))) return;
+  const auto before = current_transform_session_step();
+  warp_grid_size_ = cells;
+  record_transform_session_step(before);
+  update();
+  notify_transform_controls_changed();
+}
+
 int CanvasWidget::warp_handle_count() const noexcept {
-  return warping_layer_ ? static_cast<int>(warp_mesh_.xs.size()) : 0;
+  if (!warping_layer_) return 0;
+  return warp_grid_size_.isEmpty() ? static_cast<int>(warp_mesh_.xs.size())
+                                   : (warp_grid_size_.width() + 1) * (warp_grid_size_.height() + 1);
 }
 
 QPointF CanvasWidget::warp_handle_document_position(int index) const {
-  if (!warping_layer_ || index < 0 || index >= static_cast<int>(warp_mesh_.xs.size())) {
-    return {};
+  if (index < 0 || index >= warp_handle_count()) return {};
+  std::array<double, 2> point{};
+  if (warp_grid_size_.isEmpty()) {
+    point = {warp_mesh_.xs[index], warp_mesh_.ys[index]};
+  } else {
+    const int stride = warp_grid_size_.width() + 1;
+    point = evaluate_warp_mesh(warp_mesh_, double(index % stride) / warp_grid_size_.width(),
+                              double(index / stride) / warp_grid_size_.height());
   }
-  const auto mapped = apply_homography(warp_content_to_document_, warp_mesh_.xs[static_cast<std::size_t>(index)],
-                                       warp_mesh_.ys[static_cast<std::size_t>(index)]);
+  const auto mapped = apply_homography(warp_content_to_document_, point[0], point[1]);
   return QPointF(mapped[0], mapped[1]);
 }
 
 void CanvasWidget::set_warp_handle_document_position(int index, QPointF document_point) {
-  if (!warping_layer_ || index < 0 || index >= static_cast<int>(warp_mesh_.xs.size())) {
-    return;
-  }
-  const auto content =
-      apply_homography(warp_document_to_content_, document_point.x(), document_point.y());
-  if (!std::isfinite(content[0]) || !std::isfinite(content[1])) {
-    return;
-  }
+  if (index < 0 || index >= warp_handle_count()) return;
+  const auto content = apply_homography(warp_document_to_content_, document_point.x(), document_point.y());
+  if (!std::isfinite(content[0]) || !std::isfinite(content[1])) return;
   auto candidate = warp_mesh_;
-  candidate.xs[static_cast<std::size_t>(index)] = content[0];
-  candidate.ys[static_cast<std::size_t>(index)] = content[1];
+  if (warp_grid_size_.isEmpty()) {
+    candidate.xs[index] = content[0];
+    candidate.ys[index] = content[1];
+  } else {
+    const int cols = warp_grid_size_.width(), rows = warp_grid_size_.height();
+    const int column = index % (cols + 1), row = index / (cols + 1);
+    const auto before = evaluate_warp_mesh(candidate, double(column) / cols, double(row) / rows);
+    move_warp_grid_anchor(candidate, cols, rows, column, row, content[0] - before[0],
+                          content[1] - before[1], warp_target_smart_object_);
+  }
   if (!warp_mesh_placement_is_sane(candidate, warp_mesh_)) {
     // Past the horizon of a perspective stage the surface runs off to infinity, and
     // far past the canvas it only stretches into slivers: the handle stays at its
@@ -7018,10 +7041,21 @@ bool CanvasWidget::warp_mesh_placement_is_sane(const WarpMeshGrid& candidate, co
   const auto hull_corners = [](const WarpMeshGrid& mesh) {
     const auto [min_x, max_x] = std::minmax_element(mesh.xs.begin(), mesh.xs.end());
     const auto [min_y, max_y] = std::minmax_element(mesh.ys.begin(), mesh.ys.end());
-    return std::array<std::array<double, 2>, 4>{std::array<double, 2>{*min_x, *min_y},
-                                                std::array<double, 2>{*max_x, *min_y},
-                                                std::array<double, 2>{*max_x, *max_y},
-                                                std::array<double, 2>{*min_x, *max_y}};
+    double left = *min_x, right = *max_x, top = *min_y, bottom = *max_y;
+    for (const auto& grid : mesh.local_grids) {
+      std::array<double, 2> lo{}, hi{};
+      for (const auto& offset : grid.offsets) {
+        for (int axis = 0; axis < 2; ++axis) {
+          lo[axis] = std::min(lo[axis], offset[axis]);
+          hi[axis] = std::max(hi[axis], offset[axis]);
+        }
+      }
+      left += lo[0];
+      right += hi[0];
+      top += lo[1];
+      bottom += hi[1];
+    }
+    return std::array<std::array<double, 2>, 4>{{{left, top}, {right, top}, {right, bottom}, {left, bottom}}};
   };
   // The projective denominator is linear in content space, so its sign over the hull
   // box (which holds the whole surface) is settled by the four corners. The current
@@ -7212,7 +7246,7 @@ int CanvasWidget::warp_handle_at(QPoint widget_point) const {
     return -1;
   }
   constexpr double kHandleHit = 14.0;
-  for (int index = 0; index < static_cast<int>(warp_mesh_.xs.size()); ++index) {
+  for (int index = 0; index < warp_handle_count(); ++index) {
     const auto point = widget_position_f(warp_handle_document_position(index));
     const QRectF hit_rect(point.x() - kHandleHit / 2.0, point.y() - kHandleHit / 2.0, kHandleHit, kHandleHit);
     if (hit_rect.contains(widget_point)) {
@@ -7236,6 +7270,29 @@ void CanvasWidget::draw_warp_transform(QPainter& painter) const {
   // classic warp grid), drawn in widget space.
   painter.setBrush(Qt::NoBrush);
   painter.setPen(QPen(theme().canvas_layer_selection_border, 1.0));
+  if (!warp_grid_size_.isEmpty()) {
+    const int cols = warp_grid_size_.width(), rows = warp_grid_size_.height();
+    const auto draw_line = [&](bool vertical, double position) {
+      QPainterPath path;
+      const int samples = 8 * (vertical ? rows : cols);
+      for (int i = 0; i <= samples; ++i) {
+        const double t = double(i) / samples;
+        const auto p = evaluate_warp_mesh(warp_mesh_, vertical ? position : t, vertical ? t : position);
+        const auto widget = widget_point_for_content(p[0], p[1]);
+        if (i == 0) path.moveTo(widget);
+        else path.lineTo(widget);
+      }
+      painter.drawPath(path);
+    };
+    for (int i = 0; i <= cols; ++i) draw_line(true, double(i) / cols);
+    for (int i = 0; i <= rows; ++i) draw_line(false, double(i) / rows);
+    painter.setBrush(theme().canvas_layer_selection_border);
+    for (int index = 0; index < warp_handle_count(); ++index) {
+      painter.drawEllipse(widget_position_f(warp_handle_document_position(index)), 3.5, 3.5);
+    }
+    painter.restore();
+    return;
+  }
   const int u_order = warp_mesh_.u_order;
   const int v_order = warp_mesh_.v_order;
   const auto control = [this](int row, int column) {
@@ -7297,7 +7354,7 @@ void CanvasWidget::commit_warp_transform() {
     return;
   }
   const bool changed = warp_entry_changed_ || warp_mesh_.xs != warp_original_mesh_.xs ||
-                       warp_mesh_.ys != warp_original_mesh_.ys;
+                       warp_mesh_.ys != warp_original_mesh_.ys || warp_mesh_.local_grids != warp_original_mesh_.local_grids;
   const auto old_bounds = layer->bounds();
   auto new_bounds = old_bounds;
   const bool transactional_smart_filter =
@@ -7428,7 +7485,7 @@ bool CanvasWidget::switch_warp_to_free_transform() {
     cancel_warp_transform();
     return false;
   }
-  const bool mesh_changed = warp_mesh_.xs != warp_original_mesh_.xs || warp_mesh_.ys != warp_original_mesh_.ys;
+  const bool mesh_changed = warp_mesh_.xs != warp_original_mesh_.xs || warp_mesh_.ys != warp_original_mesh_.ys || warp_mesh_.local_grids != warp_original_mesh_.local_grids;
   if (!mesh_changed && !warp_entry_changed_) {
     // Nothing pending: a plain free transform from the layer's stored state keeps
     // the historical (byte-exact) affine path.
@@ -7464,6 +7521,7 @@ bool CanvasWidget::switch_warp_to_free_transform() {
   pending_warp_content_to_document_ = warp_content_to_document_;
   pending_warp_content_width_ = warp_content_width_;
   pending_warp_content_height_ = warp_content_height_;
+  pending_warp_grid_size_ = warp_grid_size_;
   pending_warp_style_ = warp_style_;
   pending_warp_style_value_ = warp_style_value_;
   pending_warp_source_image_ = warp_source_image_;
@@ -7554,6 +7612,7 @@ bool CanvasWidget::resume_pending_warp_session() {
   warp_content_to_document_ = content_to_document;
   warp_document_to_content_ = *document_to_content;
   warp_entry_changed_ = entry_changed;
+  warp_grid_size_ = pending_warp_grid_size_;
   warp_style_ = pending_warp_style_;
   warp_style_value_ = pending_warp_style_value_;
   warp_source_image_ = pending_warp_source_image_;

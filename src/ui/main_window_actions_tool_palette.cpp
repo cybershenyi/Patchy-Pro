@@ -2062,6 +2062,9 @@ void MainWindow::build_tool_palette(ActionBuildContext& ctx) {
       canvas_->forget_stroke_connect_point();
     }
     if (tool_changed) {
+      const auto id = tool_hotkey_id(selected);
+      if (const auto* cmd = hotkey_registry_.find_command(id); cmd && cmd->action)
+        record_step("command", {{"id", id}, {"label", cmd->action->text()}});
       fire_theme_event(ThemeSoundEvent::ToolChanged, {{QStringLiteral("tool"), theme_tool_id(selected)}});
     }
     apply_selection_edge_settings_for_tool(selected);

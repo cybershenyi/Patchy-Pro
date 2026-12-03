@@ -156,6 +156,7 @@ QString step_title(const QVariantMap &step) {
   const auto kind = step.value("kind").toString();
   if (kind == "command")
     return step.value("label", step.value("id")).toString();
+  if (kind == "selectLayers") return caption("Select layers", "选择图层");
   if (kind == "solid")
     return caption("Solid color layer", "纯色填充图层");
   if (kind == "editText")
@@ -258,7 +259,7 @@ void MainWindow::create_action_panel() {
   auto recording_ui = [=](bool active) {
     record->setEnabled(!active);
     stop->setEnabled(active);
-    play->setEnabled(!active);
+    play->setEnabled(true);
     remove->setEnabled(!active);
     options->setEnabled(!active);
     backup->setEnabled(!active);
@@ -266,6 +267,12 @@ void MainWindow::create_action_panel() {
   connect(record, &QPushButton::clicked, this, [=, this] {
     if (!has_active_document()) {
       show_status_error(tr("No document"));
+      return;
+    }
+    auto* current = action_tree_->currentItem();
+    if (current && current->parent() && current == current->parent()->child(current->parent()->childCount() - 1)) {
+      recording_name_ = current->parent()->text(0);
+      recording_ui(true);
       return;
     }
     bool ok = false;
@@ -318,20 +325,24 @@ void MainWindow::create_action_panel() {
     app_settings().setValue("customActions/library", recorded_actions_);
   });
   connect(play, &QPushButton::clicked, this, [=, this] {
-    if (!selected() || !has_active_document() || playing_action_)
+    if (!selected() || selected()->text(0) == recording_name_ || !has_active_document() || playing_action_)
       return;
     finish_active_text_editor();
     const auto steps = recorded_actions_.value(selected()->text(0)).toList();
     const auto session_id = session().session_id;
-    QScopedValueRollback<bool> guard(playing_action_, true);
     try {
       for (qsizetype i = 0; i < steps.size(); ++i) {
-        if (!has_active_document() || session().session_id != session_id ||
-            !replay_step(steps[i].toMap())) {
+        const auto step = steps[i].toMap();
+        const auto replayed = [&] {
+          QScopedValueRollback<bool> guard(playing_action_, true);
+          return has_active_document() && session().session_id == session_id && replay_step(step);
+        }();
+        if (!replayed) {
           show_status_error(
               caption("Stopped at step %1", "已在第 %1 步停止").arg(i + 1));
           return;
         }
+        record_step(step.value("kind").toString(), step);
       }
     } catch (const std::exception &e) {
       show_status_error(QString::fromUtf8(e.what()));
@@ -343,7 +354,7 @@ void MainWindow::create_action_panel() {
     addAction(command);
     connect(command, &QAction::triggered, this, [this, play, name] {
       const auto items = action_tree_->findItems(name, Qt::MatchExactly);
-      if (!items.empty() && recording_name_.isEmpty()) {
+      if (!items.empty() && recording_name_ != name) {
         action_tree_->setCurrentItem(items.first());
         play->click();
       }
@@ -412,6 +423,7 @@ void MainWindow::create_action_panel() {
     QKeySequenceEdit shortcut(cmd->action->shortcut());
     shortcut.setMaximumSequenceLength(1);
     shortcut.setClearButtonEnabled(true);
+    QTimer::singleShot(0, &shortcut, [&shortcut] { shortcut.setFocus(); });
     form.addRow(caption("Shortcut", "快捷键"), &shortcut);
     QWidget functionRow;
     QHBoxLayout functionLayout(&functionRow);
@@ -760,6 +772,32 @@ bool MainWindow::replay_step(const QVariantMap &s) {
     if (s.contains("neutral"))
       n.neutral_fill = NeutralFillColor(s.value("neutral").toInt());
     add_layer(s.contains("name") ? &n : nullptr, s.value("below").toBool());
+  } else if (kind == "selectLayers") {
+    std::vector<LayerId> ids;
+    std::optional<LayerId> active;
+    for (const auto& raw : s.value("layers").toList()) {
+      const auto member = raw.toMap();
+      auto id = static_cast<LayerId>(member.value("id").toULongLong());
+      const auto name = member.value("name").toString().toStdString();
+      const auto& doc = std::as_const(document());
+      const auto* same = doc.find_layer(id);
+      if (!same || same->name() != name) {
+        std::vector<LayerId> matches;
+        const auto visit = [&](auto&& self, const std::vector<Layer>& layers) -> void {
+          for (const auto& layer : layers) {
+            if (layer.name() == name) matches.push_back(layer.id());
+            self(self, layer.children());
+          }
+        };
+        visit(visit, doc.layers());
+        if (matches.size() != 1) return false;
+        id = matches.front();
+      }
+      ids.push_back(id);
+      if (member.value("active").toBool()) active = id;
+    }
+    if (ids.empty()) return false;
+    select_layers_in_layer_list(ids, active.value_or(ids.front()));
   } else if (kind == "command") {
     const auto *command =
         hotkey_registry_.find_command(s.value("id").toString());

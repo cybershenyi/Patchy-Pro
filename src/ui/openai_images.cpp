@@ -632,6 +632,13 @@ QRect surrounding_region(QRect bounds, QSize canvas, int scope) {
   return bounds.adjusted(-margin,-margin,margin,margin).intersected(image);
 }
 
+int selection_expansion_pixels(QSize bounds, int mode) {
+  if (bounds.isEmpty() || mode == 0) return 0;
+  const int edge = std::min(bounds.width(), bounds.height());
+  return mode == 2 ? std::clamp(qRound(edge * 0.10), 4, 16)
+                   : std::clamp(qRound(edge * 0.05), 2, 8);
+}
+
 QRect context_region(QRect selection_bounds, QSize canvas, bool tight) {
   const QRect canvas_rect(QPoint(0, 0), canvas);
   const auto bounds = selection_bounds.intersected(canvas_rect);
@@ -1372,6 +1379,7 @@ void Client::post_prepared(const QString& path, const QByteArray& content_type, 
                      preparing_ = false;
                      auto network_request = make_request(path);
                      network_request.setHeader(QNetworkRequest::ContentTypeHeader, QString::fromLatin1(content_type));
+                     if (!submitted_at_.isValid()) submitted_at_ = QDateTime::currentDateTimeUtc();
                      watch(manager_->post(network_request, *body), done, failed);
                    });
   worker->start();
@@ -1400,6 +1408,7 @@ int Client::countdown_seconds() const {
 
 void Client::schedule_submission(std::function<void()> send) {
   cancel();
+  submitted_at_ = {};
   const auto settings = app_settings();
   if (!settings.value("imageServices/delaySubmission",true).toBool()) {
     send();
@@ -1494,6 +1503,7 @@ void Client::generate_seedream(QByteArray body, int remaining, GenerateResult co
     collected.partial_error = error;
     done(std::move(collected));
   };
+  if (!submitted_at_.isValid()) submitted_at_ = QDateTime::currentDateTimeUtc();
   watch(manager_->post(network, body), [this, body, remaining, collected, done, failed, fail](const QByteArray& reply) mutable {
     QString error;
     auto result = parse_images_response(reply, &error);

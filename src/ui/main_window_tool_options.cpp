@@ -1574,11 +1574,6 @@ void MainWindow::set_active_layer_from_selection() {
   };
   selection_progress();
   const auto selected_ids = selected_layer_ids();
-  // A click on the panel's blank area empties the selection while Qt keeps the
-  // current row; that is the user deselecting every layer, so the active layer
-  // goes too (the Move tool's transform box otherwise stayed on the old active
-  // layer, Seth, October 2026). Rebuilds run under a signal blocker and never
-  // get here; an empty list has nothing to deselect.
   if (selected_ids.empty() && layer_list_->count() > 0 && has_active_document() &&
       document().active_layer_id().has_value()) {
     deselect_all_layers();
@@ -1619,6 +1614,16 @@ void MainWindow::set_active_layer_from_selection() {
   const auto id = static_cast<LayerId>(layer_list_->currentItem()->data(kLayerIdRole).toULongLong());
   auto& doc = document();
   if (doc.find_layer(id) != nullptr) {
+    if (!recording_name_.isEmpty() && !playing_action_ && !selected_ids.empty()) {
+      QVariantList layers;
+      for (const auto selected : selected_ids) {
+        if (const auto* layer = std::as_const(doc).find_layer(selected)) {
+          layers.append(QVariantMap{{"id", qulonglong(selected)}, {"name", QString::fromStdString(layer->name())},
+                                    {"active", selected == id}});
+        }
+      }
+      record_step("selectLayers", {{"layers", layers}});
+    }
     const auto previous_active = doc.active_layer_id();
     if (!previous_active.has_value() || *previous_active != id) {
       doc.set_active_layer(id);
@@ -4397,12 +4402,6 @@ void MainWindow::sync_transform_controls_from_canvas() {
                          !(button == transform_warp_mode_button_ && multi_target_transform));
     }
   }
-  for (auto* button : transform_type_buttons_) {
-    if (button != nullptr) {
-      button->setEnabled(session_active);
-    }
-  }
-  sync_transform_type_buttons();
   if (!state.has_value()) {
     return;
   }
@@ -4894,7 +4893,6 @@ void MainWindow::refresh_options_bar() {
       transform_warp_mode_button_->setEnabled(false);
     }
   }
-  sync_transform_type_buttons();
   // The text session's apply/cancel pair rides next to the text controls while an
   // inline editor is open.  The finished-property check matters: commit teardown
   // has a window between marking the editor finished and reparenting it away in
@@ -4915,6 +4913,14 @@ void MainWindow::refresh_options_bar() {
   // With no session the font, size, face and smoothing controls mirror the active text layer.
   sync_text_options_from_active_layer();
   if (show_warp_options && warp_style_combo_ != nullptr && warp_bend_spin_ != nullptr) {
+    if (warp_grid_combo_) {
+      const auto cells = canvas_->warp_grid_size();
+      const int index = warp_grid_combo_->findData(cells);
+      const int custom = warp_grid_combo_->count() - 1;
+      warp_grid_combo_->setItemText(custom, index >= 0 ? tr("Custom") :
+          tr("Custom") + QStringLiteral(" (%1 × %2)").arg(cells.width()).arg(cells.height()));
+      warp_grid_combo_->setCurrentIndex(index >= 0 ? index : custom);
+    }
     // Mirror the canvas state (a handle drag flips the style back to Custom).
     QSignalBlocker combo_blocker(warp_style_combo_);
     QSignalBlocker spin_blocker(warp_bend_spin_);

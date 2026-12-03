@@ -24,6 +24,9 @@
 
 namespace patchy::ui {
 
+// Repair GBK-only system faces in memory before measuring or drawing them.
+void ensure_legacy_gbk_font(const QString& family);
+
 // The OpenType language system tags ("ARA ", "ROM ") HarfBuzz would try for a Photoshop text
 // language (the Txt2 /38 numbering, docs/txt2.md), most specific first. Empty for English, an
 // unset language (-1), Chinese (Photoshop does not say which one) and any number Photoshop does

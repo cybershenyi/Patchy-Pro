@@ -39323,6 +39323,30 @@ Locked: %1</source>
         <source>Add model</source>
         <translation>Добавить модель</translation>
     </message>
+    <message>
+        <source>Selection expansion</source>
+        <translation>Расширение выделения</translation>
+    </message>
+    <message>
+        <source>No expansion</source>
+        <translation>Без расширения</translation>
+    </message>
+    <message>
+        <source>Small expansion</source>
+        <translation>Небольшое расширение</translation>
+    </message>
+    <message>
+        <source>Large expansion</source>
+        <translation>Большое расширение</translation>
+    </message>
+    <message>
+        <source>Submitted %1</source>
+        <translation>Отправлено %1</translation>
+    </message>
+    <message>
+        <source>%1 px per side</source>
+        <translation>По %1 пикс. с каждой стороны</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>
@@ -39527,10 +39551,6 @@ Locked: %1</source>
     <message>
         <source>Blue:</source>
         <translation>Синий:</translation>
-    </message>
-    <message>
-        <source>HTML:</source>
-        <translation>HTML:</translation>
     </message>
     <message>
         <source>Basic colors</source>

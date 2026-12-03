@@ -39198,6 +39198,30 @@ Fixiert: %1</translation>
         <source>Add model</source>
         <translation>Modell hinzufügen</translation>
     </message>
+    <message>
+        <source>Selection expansion</source>
+        <translation>Auswahlerweiterung</translation>
+    </message>
+    <message>
+        <source>No expansion</source>
+        <translation>Keine Erweiterung</translation>
+    </message>
+    <message>
+        <source>Small expansion</source>
+        <translation>Kleine Erweiterung</translation>
+    </message>
+    <message>
+        <source>Large expansion</source>
+        <translation>Große Erweiterung</translation>
+    </message>
+    <message>
+        <source>Submitted %1</source>
+        <translation>Gesendet am %1</translation>
+    </message>
+    <message>
+        <source>%1 px per side</source>
+        <translation>%1 px je Seite</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>
@@ -39401,10 +39425,6 @@ Fixiert: %1</translation>
     <message>
         <source>Blue:</source>
         <translation>Blau:</translation>
-    </message>
-    <message>
-        <source>HTML:</source>
-        <translation>HTML:</translation>
     </message>
     <message>
         <source>Basic colors</source>

@@ -2461,13 +2461,34 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
   auto* reveal_check = new QCheckBox(export_reveal_check_label(), &dialog);
   reveal_check->setObjectName(QStringLiteral("webExportRevealCheck"));
   footer->addWidget(reveal_check);
-  const QString sharedFolder = studio_export_folder();
-  auto* folder = new QPushButton(QFileInfo(sharedFolder).fileName()+QStringLiteral(" ↗"), &dialog);
-  folder->setToolTip(QObject::tr("Default export folder") + QStringLiteral(" · ") + sharedFolder);
+  auto* folder = new QPushButton(&dialog);
+  folder->setObjectName(QStringLiteral("webExportOpenFolder"));
   folder->setAutoDefault(false);
+  const auto refresh_folder = [folder] {
+    const auto path = QDir::toNativeSeparators(studio_export_folder());
+    const auto leaf = QFileInfo(path).fileName();
+    folder->setText(folder->fontMetrics().elidedText(leaf.isEmpty() ? path : leaf, Qt::ElideMiddle, 155) +
+                    QStringLiteral(" ↗"));
+    folder->setToolTip(path);
+    folder->setAccessibleName(path);
+  };
+  refresh_folder();
+  auto* choose_folder = new QPushButton(QObject::tr("Default export folder") + QStringLiteral("…"), &dialog);
+  choose_folder->setAutoDefault(false);
+  choose_folder->setObjectName(QStringLiteral("webExportChooseFolder"));
+  footer->addWidget(choose_folder);
   footer->addWidget(folder);
-  QObject::connect(folder, &QPushButton::clicked, &dialog, [sharedFolder] {
-    if (QDir().mkpath(sharedFolder)) QDesktopServices::openUrl(QUrl::fromLocalFile(sharedFolder));
+  QObject::connect(choose_folder, &QPushButton::clicked, &dialog, [&dialog, refresh_folder] {
+    const auto chosen = get_existing_directory(&dialog, QObject::tr("Default export folder"),
+                                               studio_export_folder(), QStringLiteral("webExportFolderPicker"));
+    if (!chosen.isEmpty()) {
+      set_studio_export_folder(chosen);
+      refresh_folder();
+    }
+  });
+  QObject::connect(folder, &QPushButton::clicked, &dialog, [] {
+    const auto path = studio_export_folder();
+    if (QDir().mkpath(path)) QDesktopServices::openUrl(QUrl::fromLocalFile(path));
   });
   footer->addStretch(1);
   auto* reset_button = new QPushButton(QObject::tr("Reset"), &dialog);

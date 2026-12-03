@@ -271,6 +271,7 @@ void MainWindow::add_document_session(Document document, QString title, QString 
   session->canvas->set_brush_smoothing_zoom_adjust(current_brush_smoothing_zoom_adjust_);
   apply_pattern_stamp_settings_to_canvas(session->canvas);
   apply_selection_modes_to_canvas(session->canvas);
+  session->canvas->setProperty("pathCurrentLayerOnly", app_settings().value("tools/pathCurrentLayerOnly", false));
   session->canvas->set_tool(current_tool_);
   session->canvas->set_marquee_style(current_marquee_style_);
   session->canvas->set_marquee_fixed_size(marquee_fixed_size_for_canvas().width(), marquee_fixed_size_for_canvas().height());
@@ -1702,7 +1703,7 @@ void MainWindow::refresh_document_window_title() {
   setWindowFilePath(active ? active->path : QString());
   setWindowModified(active && session_is_modified(*active));
 #endif
-  setWindowTitle(QStringLiteral("Patchy Pro 2026 · 1.44.36 Beta"));
+  setWindowTitle(QStringLiteral("Patchy Pro 2026 · 1.44.37 Beta"));
 }
 
 void MainWindow::set_session_saved(DocumentSession& target_session) {

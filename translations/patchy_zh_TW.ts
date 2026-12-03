@@ -39073,6 +39073,30 @@ Locked: %1</source>
         <source>Add model</source>
         <translation>新增模型</translation>
     </message>
+    <message>
+        <source>Selection expansion</source>
+        <translation>選取範圍擴展</translation>
+    </message>
+    <message>
+        <source>No expansion</source>
+        <translation>不擴展</translation>
+    </message>
+    <message>
+        <source>Small expansion</source>
+        <translation>小範圍擴展</translation>
+    </message>
+    <message>
+        <source>Large expansion</source>
+        <translation>大範圍擴展</translation>
+    </message>
+    <message>
+        <source>Submitted %1</source>
+        <translation>提交時間 %1</translation>
+    </message>
+    <message>
+        <source>%1 px per side</source>
+        <translation>每側 %1 像素</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>
@@ -39275,10 +39299,6 @@ Locked: %1</source>
     <message>
         <source>Blue:</source>
         <translation>藍:</translation>
-    </message>
-    <message>
-        <source>HTML:</source>
-        <translation>HTML:</translation>
     </message>
     <message>
         <source>Basic colors</source>

@@ -110,6 +110,8 @@ constexpr std::uint32_t kPatchyFileInfoTextMagic = 0x5074634DU;  // 'PtcM'
 // Recognized Text group (docs/ocr.md), so a reopened document still knows which groups
 // hold recognized text. The text layers inside are ordinary type layers. Photoshop may
 // drop the resource when it re-saves.
+constexpr std::uint16_t kImageResourcePatchyCustomTextNames = 4216;
+constexpr std::uint32_t kPatchyCustomTextNamesMagic = 0x504E4D31; // PNM1
 constexpr std::uint16_t kImageResourcePatchyAutoHeight = 4215;
 constexpr std::uint32_t kPatchyAutoHeightMagic = 0x50414831; // PAH1
 constexpr std::uint16_t kImageResourcePatchyRecognizedText = 4214;
@@ -915,7 +917,7 @@ void apply_long_shadow_resource(Document& document, std::span<const std::uint8_t
 // Resource 4214: puts kLayerMetadataOcrGroup back on the groups it names, matched by
 // unique 'lyid'. Any malformed field rejects the whole record; an entry whose layer is
 // gone, is not a group, or shares its id with another layer is skipped.
-void apply_auto_height_resource(Document& document, std::span<const std::uint8_t> payload);
+void apply_text_layer_flag_resource(Document& document, std::span<const std::uint8_t> payload, std::uint32_t magic, const char* key);
 void apply_recognized_text_resource(Document& document, std::span<const std::uint8_t> payload);
 // File Info (docs/file-info.md): moves the metadata-only resources (XMP, EXIF, IPTC,
 // caption digest, copyright flag/URL, thumbnails, version/print/auto-save info,

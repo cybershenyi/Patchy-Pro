@@ -1,3 +1,4 @@
+#include "ui/start_panel.hpp"
 #include <QFontDatabase>
 // MainWindow::build_options_bar(): the Options-bar phase of create_actions()
 // (the top toolbar, its FlowLayout/OptionsFlowContainer hosts from
@@ -947,7 +948,8 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     home->setToolTip(tr("Home"));
     home->setAccessibleName(tr("Home"));
   });
-  connect(home, &QToolButton::clicked, this, [this] {
+  connect(home, &QToolButton::clicked, this, [this, home] {
+    start_panel_->set_return_anchor(QRect(home->mapTo(this, QPoint()), home->size()));
     browsing_home_ = true;
     update_start_panel_visibility();
   });

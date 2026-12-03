@@ -121,16 +121,22 @@ int RecentFileList::grid_layout_width() const {
   return std::max(1, width - 1);
 }
 
+void RecentFileList::set_grid_target_width(int width) {
+  if (target_width_ == width) return;
+  target_width_ = std::max(1, width);
+  apply_view_layout();
+}
+
 int RecentFileList::grid_columns() const {
   // Rounded, not floored: 3.6 target widths become four cells a little under the target,
   // 3.4 become three a little over it.
-  return std::max(1, (2 * grid_layout_width() + kRecentGridTargetCellWidth) / (2 * kRecentGridTargetCellWidth));
+  return std::max(1, (2 * grid_layout_width() + target_width_) / (2 * target_width_));
 }
 
 int RecentFileList::width_for_grid_columns(int columns) const {
   // What the widget's frame, its padding and the vertical bar's room take is the same at
   // every width.
-  return std::max(1, columns) * kRecentGridTargetCellWidth + (width() - grid_layout_width());
+  return std::max(1, columns) * target_width_ + (width() - grid_layout_width());
 }
 
 int RecentFileList::grid_rows_shown() const {
@@ -356,6 +362,7 @@ void paint_grid_cell(QPainter* painter, const QStyleOptionViewItem& option, cons
   const QImage* image = nullptr;
   auto state = RecentThumbnailState::unavailable;
   if (thumbnails != nullptr) {
+    thumbnails->set_display_box(picture.size() * list.devicePixelRatioF());
     thumbnails->request(path);
     image = thumbnails->image(path);
     state = thumbnails->state(path);

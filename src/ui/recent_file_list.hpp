@@ -62,6 +62,7 @@ class RecentFileList final : public QListWidget {
   // no-match placeholder keeps list view's full-width row, where its text fits.
   [[nodiscard]] bool shows_cells() const noexcept { return cells_; }
   [[nodiscard]] RecentThumbnailCache* thumbnails() const noexcept { return thumbnails_; }
+  void set_grid_target_width(int width);
   [[nodiscard]] QSize grid_cell_size() const;
   // A cell's height at a width: the 4:3 picture, the name line (grown with the interface text
   // size) and the spacing around them.
@@ -113,6 +114,7 @@ class RecentFileList final : public QListWidget {
   [[nodiscard]] int grid_rows_shown() const;
   void apply_view_layout();
 
+  int target_width_{kRecentGridTargetCellWidth};
   int visible_rows_;
   int fixed_rows_{0};
   bool grid_view_{false};

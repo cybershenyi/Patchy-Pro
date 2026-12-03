@@ -4,6 +4,8 @@ Split from [startup-performance.md](startup-performance.md), which owns the phas
 
 The rules the numbers guard: nothing thumbnail-related runs before the first paint; only the cells in view are asked for; the first loads wait for the event loop's first idle moment; the worker runs at low priority, one file at a time; the folder sweep runs 4 s after the window is built. Guard test: `ui_start_panel_grid_does_no_thumbnail_work_before_its_first_paint`.
 
+The Studio welcome screen keeps zoom and viewport height separately for recent files, the daily archive and each pinned folder. The daily card uses a stable settings key across dates. Resizing a card changes its viewport, while a narrow window moves the cards to one column. The back control remains outside the scrolling content.
+
 ## The grid and the layout
 
 GitHub issue 750 (the header layout, Grid view with thumbnails, the section that grows with the window). A/B on an idle offload host (i7-12700KF, 20 threads, Windows 11), `opt-dev` preset on both sides, update check off, 12 warm launches per build interleaved; reference: the commit before the first #750 merge, which is also before the Assets panel and other later work. Medians in ms, new vs reference (MAD of the new build):

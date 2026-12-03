@@ -1,3 +1,4 @@
+#include <QSlider>
 #include "ui/recent_file_list.hpp"
 #include "core/vector_shape.hpp"
 #include "ui/studio_workspace_backup.hpp"
@@ -148,7 +149,7 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
-      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.24 Beta");
+      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.25 Beta");
       require(w.windowTitle() == studioTitle, "welcome window title");
       {
         const QString folder = dir + "/Templates";
@@ -176,6 +177,63 @@ public:
             foundToday = true;
         }
         require(foundTemplate && foundToday, "today and template cards restored together");
+        restored.resize(1000, 600);
+        restored.show();
+        QApplication::processEvents();
+        const auto templateList = [&](StartPanel& panel) -> RecentFileList* {
+          for (auto* widget : panel.findChildren<QListWidget*>("studioPinnedFiles")) {
+            if (!widget->parentWidget()->isHidden() && widget->property("folderPath").toString() == folder)
+              return static_cast<RecentFileList*>(widget);
+          }
+          return nullptr;
+        };
+        auto* fileList = templateList(restored);
+        require(fileList, "folder file list visible");
+        auto* card = fileList->parentWidget();
+        auto* slider = card->findChild<QSlider*>("homeThumbnailSize");
+        auto* grip = card->findChild<QWidget*>("homeHeightGrip");
+        require(slider && grip, "folder size controls");
+        slider->setValue(256);
+        const int largeCell = fileList->grid_cell_size().width();
+        slider->setValue(68);
+        require(fileList->grid_cell_size().width() < largeCell / 2, "smaller thumbnails fit more files per row");
+        const int originalHeight = fileList->height();
+        const QPointF local = grip->rect().center();
+        const QPointF global = grip->mapToGlobal(local.toPoint());
+        QMouseEvent press(QEvent::MouseButtonPress, local, global, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(grip, &press);
+        QMouseEvent drag(QEvent::MouseMove, local, global + QPointF(0,640), Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(grip, &drag);
+        QMouseEvent release(QEvent::MouseButtonRelease, local, global + QPointF(0,640), Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(grip, &release);
+        QApplication::processEvents();
+        require(fileList->height() == originalHeight + 640, "drag folder beyond two rows");
+        StartPanel reopened;
+        reopened.resize(640, 480);
+        reopened.show();
+        QApplication::processEvents();
+        auto* remembered = templateList(reopened);
+        require(remembered && remembered->height() == fileList->height() &&
+                remembered->parentWidget()->findChild<QSlider*>("homeThumbnailSize")->value() == 68,
+                "folder height and zoom survive reopening");
+        auto* scroller = reopened.findChild<QScrollArea*>("startPanelWebScroll");
+        for (int i = 0; i < 6; ++i) QApplication::processEvents();
+        require(scroller->verticalScrollBar()->maximum() > 0,
+                "tall folders scroll within the welcome page");
+        const auto cardButtons = remembered->parentWidget()->findChildren<QToolButton*>();
+        int modes = 0;
+        for (auto* button : cardButtons) {
+          if (!button->property("homeViewButton").toBool()) continue;
+          ++modes;
+          require(button->isVisible() && button->width() >= button->fontMetrics().horizontalAdvance(button->text()),
+                  "view button label fits a narrow folder");
+          button->click();
+          require(button->isChecked(), "view mode button selects without opening a menu");
+        }
+        require(modes == 2, "folder offers separate List and Grid buttons");
+        auto* todayCaption = reopened.findChild<QLabel*>("homeFolderCaption");
+        require(todayCaption && todayCaption->parentWidget()->findChild<QLabel*>("homeFolderName")->text() ==
+                QDate::currentDate().toString("yyyy.MM.dd"), "daily folder name precedes its caption");
       }
       makeDoc(w, 100, "Title check");
       {
@@ -205,8 +263,11 @@ public:
       auto* home = w.findChild<QToolButton*>("studioHomeButton");
       auto* resume = w.findChild<QPushButton*>("startPanelReturnButton");
       require(home && resume && home->isVisible(), "Home button available in editor");
+      const QPoint homeCenter = home->mapTo(&w, home->rect().center());
       home->click();
       QApplication::processEvents();
+      require((resume->mapTo(&w, resume->rect().center()) - homeCenter).manhattanLength() <= 2,
+              "back button occupies the editor Home button position");
       require(resume->isVisible() && !home->isVisible() && tabs->count() == 2, "Home retains both documents");
       resume->click();
       QApplication::processEvents();

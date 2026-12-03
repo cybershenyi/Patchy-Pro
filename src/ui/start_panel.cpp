@@ -1,4 +1,6 @@
 #include <QGroupBox>
+#include <QSlider>
+#include <QMouseEvent>
 #include <QDate>
 #include <QFileSystemWatcher>
 #include <QStandardPaths>
@@ -215,6 +217,81 @@ class CreditLineLayout final : public QLayout {
   std::vector<QLayoutItem*> items_;
 };
 
+// The grip changes only the file viewport. The page can scroll past the entire card.
+class HomeHeightGrip final : public QWidget {
+ public:
+  HomeHeightGrip(RecentFileList* list, QString key) : QWidget(list->parentWidget()), list_(list), key_(std::move(key)) {
+    setObjectName("homeHeightGrip");
+    setFixedHeight(14);
+    setFocusPolicy(Qt::StrongFocus);
+    setCursor(Qt::SizeVerCursor);
+    bind_translated_tooltip(this, QT_TRANSLATE_NOOP("QObject", "Height"), "QObject");
+    setAccessibleName(toolTip());
+    const int saved = app_settings().value(key_).toInt();
+    if (saved > 0) resize_list(saved);
+  }
+ protected:
+  void paintEvent(QPaintEvent*) override {
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(QPen(hasFocus() || underMouse() ? theme().accent_bright : theme().start_panel_muted_text,
+                        2, Qt::SolidLine, Qt::RoundCap));
+    painter.drawLine(width()/2 - 14, height()/2, width()/2 + 14, height()/2);
+  }
+  void mousePressEvent(QMouseEvent* e) override {
+    if (e->button() != Qt::LeftButton) return;
+    start_y_ = e->globalPosition().y();
+    start_height_ = list_->height();
+    e->accept();
+  }
+  void mouseMoveEvent(QMouseEvent* e) override {
+    if (e->buttons() & Qt::LeftButton) resize_list(start_height_ + qRound(e->globalPosition().y() - start_y_));
+  }
+  void mouseReleaseEvent(QMouseEvent* e) override {
+    if (e->button() == Qt::LeftButton) app_settings().setValue(key_, list_->height());
+  }
+  void keyPressEvent(QKeyEvent* e) override {
+    if (e->key() != Qt::Key_Up && e->key() != Qt::Key_Down) return QWidget::keyPressEvent(e);
+    resize_list(list_->height() + (e->key() == Qt::Key_Up ? -24 : 24));
+    app_settings().setValue(key_, list_->height());
+  }
+ private:
+  void resize_list(int height) {
+    list_->setFixedHeight(std::clamp(height, ui_text_length(50), QWIDGETSIZE_MAX));
+    list_->updateGeometry();
+  }
+  RecentFileList* list_;
+  QString key_;
+  qreal start_y_{};
+  int start_height_{};
+};
+
+QWidget* thumbnail_slider(RecentFileList* list, const QString& key) {
+  auto* group = new QWidget(list->parentWidget());
+  auto* row = new QHBoxLayout(group);
+  row->setContentsMargins(0, 0, 0, 0);
+  row->setSpacing(3);
+  row->addWidget(new QLabel(QStringLiteral("−"), group));
+  auto* zoom = new QSlider(Qt::Horizontal, group);
+  zoom->setObjectName("homeThumbnailSize");
+  zoom->setRange(64, 256);
+  zoom->setSingleStep(8);
+  zoom->setPageStep(24);
+  zoom->setMinimumWidth(42);
+  zoom->setMaximumWidth(132);
+  zoom->setValue(app_settings().value(key, 116).toInt());
+  bind_translated_tooltip(zoom, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Thumbnail Size"), "patchy::ui::MainWindow");
+  zoom->setAccessibleName(zoom->toolTip());
+  row->addWidget(zoom);
+  row->addWidget(new QLabel(QStringLiteral("+"), group));
+  list->set_grid_target_width(zoom->value());
+  QObject::connect(zoom, &QSlider::valueChanged, list, [list, key](int size) {
+    list->set_grid_target_width(size);
+    app_settings().setValue(key, size);
+  });
+  return group;
+}
+
 }  // namespace
 
 StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
@@ -391,13 +468,16 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   bind_translated_text(open_button, QT_TR_NOOP("Open..."), "patchy::ui::StartPanel");
   open_button->setObjectName(QStringLiteral("startPanelOpenButton"));
   open_button->setCursor(Qt::PointingHandCursor);
-  return_button_ = new QPushButton(buttons_);
-  bind_translated_text(return_button_, QT_TR_NOOP("Return to editor"), "patchy::ui::StartPanel");
+  return_button_ = new QPushButton(this);
+  bind_translated_tooltip(return_button_, QT_TR_NOOP("Return to editor"), "patchy::ui::StartPanel");
   return_button_->setObjectName(QStringLiteral("startPanelReturnButton"));
   return_button_->setCursor(Qt::PointingHandCursor);
+  return_button_->setIcon(style()->standardIcon(QStyle::SP_ArrowBack));
+  return_button_->setAccessibleName(return_button_->toolTip());
+  return_button_->setFocusPolicy(Qt::StrongFocus);
   return_button_->hide();
   connect(return_button_, &QPushButton::clicked, this, &StartPanel::return_requested);
-  for (auto* button : {return_button_, new_button, clipboard_button_, open_button}) {
+  for (auto* button : {new_button, clipboard_button_, open_button}) {
     // Tab reaches them; a click does not take the keyboard from the filter field, so only
     // the control Tab or the panel itself put there shows the focus outline.
     button->setFocusPolicy(Qt::TabFocus);
@@ -503,6 +583,7 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
     bind_translated_text(button, text, "patchy::ui::StartPanel");
     button->setToolTip(tr(tooltip));
     bind_translated_tooltip(button, tooltip, "patchy::ui::StartPanel");
+    button->setProperty("homeViewButton", true);
     button->setCheckable(true);
     button->setAutoRaise(true);
     button->setCursor(Qt::PointingHandCursor);
@@ -529,6 +610,10 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   recent_thumbnails_ = new RecentThumbnailCache(this);
   recent_list_ = new RecentFileList(recent_section_, kMaxRecentEntries);
   recent_list_->setObjectName(QStringLiteral("startPanelRecentList"));
+#ifndef Q_OS_WASM
+  recent_zoom_ = thumbnail_slider(recent_list_, "studio/home/recent/zoom");
+  recent_header->insertWidget(recent_header->indexOf(recent_filter_edit_), recent_zoom_);
+#endif
   retranslation_callbacks_.push_back([this] {
     recent_list_->set_remove_handler([this](const QString& path) { emit recent_file_remove_requested(path); },
                                      tr("Remove from Recent Files"));
@@ -573,6 +658,8 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   column_layout->addSpacing(2);
   column_layout->addWidget(wasm_note);
 #else
+  section_layout->setSpacing(5);
+  section_layout->addWidget(new HomeHeightGrip(recent_list_, "studio/home/recent/height"));
   content_layout->addWidget(recent_section_);
   auto* library = new QWidget;
   auto* cards = new QGridLayout(library);
@@ -580,7 +667,11 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   cards->setSpacing(10);
   for (int column = 0; column < 2; ++column) cards->setColumnStretch(column, 1);
   content_layout->addWidget(library);
+  library->setObjectName("homeFolderLibrary");
+  library->installEventFilter(this);
   rebuild_folder_cards_ = [this, cards, library] {
+    const int columns = library->width() >= ui_text_length(660) ? 2 : 1;
+    cards->setColumnStretch(1, columns == 2 ? 1 : 0);
     while (auto* entry = cards->takeAt(0)) {
       if (auto* widget = entry->widget()) {
         widget->hide();
@@ -597,19 +688,33 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
       const auto path = daily ? today : paths.value(i - 1);
       auto* card = new QGroupBox(library);
       card->setMinimumWidth(0);
-      card->setTitle(daily            ? (QCoreApplication::translate("PatchyStudio", "Today's PSDs"))
-                     : path.isEmpty() ? (QCoreApplication::translate("PatchyStudio", "Pinned folder"))
-                                      : QFileInfo(path).fileName());
+      const QString title = path.isEmpty() ? QCoreApplication::translate("PatchyStudio", "Pinned folder")
+                                           : QFileInfo(path).fileName();
       card->setToolTip(QDir::toNativeSeparators(path));
-      cards->addWidget(card, i / 2, i % 2);
+      cards->addWidget(card, i / columns, i % columns, Qt::AlignTop);
       auto* column = new QVBoxLayout(card);
+      column->setSpacing(5);
+      auto* titleRow = new QHBoxLayout;
+      auto* name = new QLabel(title, card);
+      name->setTextFormat(Qt::PlainText);
+      name->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+      name->setObjectName("homeFolderName");
+      titleRow->addWidget(name, 1);
+      if (daily) {
+        auto* caption = new QLabel(QCoreApplication::translate("PatchyStudio", "Today's PSDs"), card);
+        caption->setObjectName("homeFolderCaption");
+        name->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
+        titleRow->addWidget(caption);
+        titleRow->addStretch();
+      }
+      column->addLayout(titleRow);
       if (path.isEmpty()) {
         auto* add = new QPushButton(QCoreApplication::translate("PatchyStudio", "＋ Add folder"));
         card->setMinimumHeight(ui_text_length(170));
         column->addWidget(add, 0, Qt::AlignCenter);
         add->setCursor(Qt::PointingHandCursor);
-        connect(add, &QPushButton::clicked, card, [this, card] {
-          auto path = get_existing_directory(this, card->title(), QString());
+        connect(add, &QPushButton::clicked, card, [this, title] {
+          auto path = get_existing_directory(this, title, QString());
           if (!path.isEmpty()) pin_folders({path});
         });
         continue;
@@ -619,19 +724,34 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
       auto* search = new QLineEdit;
       search->setMinimumWidth(0);
       search->setPlaceholderText(QCoreApplication::translate("PatchyStudio", "Filter files…"));
+      search->setProperty("homeFileFilter", true);
       bar->addWidget(search, 1);
-      auto* views = new QComboBox;
-      views->addItems(QStringList{QCoreApplication::translate("PatchyStudio", "List"),
-                                  QCoreApplication::translate("PatchyStudio", "Grid")});
       const QString key = "studio/folderViews/" +
                           (daily ? QStringLiteral("today") : QString::fromLatin1(path.toUtf8().toHex()));
-      views->setCurrentIndex(app_settings().value(key, true).toBool() ? 1 : 0);
-      bar->addWidget(views);
+      auto* list = new RecentFileList(card, 5);
+      auto* zoom = thumbnail_slider(list, key + "/zoom");
+      bar->insertWidget(0, zoom);
+      auto* pair = new QButtonGroup(card);
+      const auto viewButton = [&](const QString& label, int id) {
+        auto* button = new QToolButton(card);
+        button->setText(label);
+        button->setProperty("homeViewButton", true);
+        button->setCheckable(true);
+        button->setFixedHeight(ui_text_length(24));
+        button->setCursor(Qt::PointingHandCursor);
+        button->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
+        pair->addButton(button, id);
+        bar->addWidget(button);
+        return button;
+      };
+      viewButton(QCoreApplication::translate("PatchyStudio", "List"), 0);
+      viewButton(QCoreApplication::translate("PatchyStudio", "Grid"), 1);
+      pair->button(app_settings().value(key, true).toBool() ? 1 : 0)->setChecked(true);
       if (!daily) {
         auto* remove = new QToolButton;
         remove->setText("×");
         remove->setToolTip(QCoreApplication::translate("PatchyStudio", "Unpin"));
-        bar->addWidget(remove);
+        titleRow->addWidget(remove);
         connect(remove, &QToolButton::clicked, card, [this, path] {
           auto remaining = app_settings().value("studio/pinnedFolders").toStringList();
           remaining.removeAll(path);
@@ -639,20 +759,21 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
           rebuild_folder_cards_();
         });
       }
-      auto* list = new RecentFileList(card, 5);
       list->setObjectName("studioPinnedFiles");
       list->setProperty("folderPath", path);
       list->setMinimumWidth(0);
-      list->setMinimumHeight(ui_text_length(155));
-      list->setMaximumHeight(ui_text_length(280));
+      list->setFixedHeight(ui_text_length(180));
       column->addWidget(list);
+      column->addWidget(new HomeHeightGrip(list, key + "/height"));
       auto* cache = recent_thumbnails_;
       auto* watcher = new QFileSystemWatcher(card);
       const auto files = std::make_shared<QStringList>();
       const auto filter = [=] {
         fill_recent_file_list(*list, *files, search->text(),
                               QCoreApplication::translate("PatchyStudio", "No matching files"));
-        list->set_grid_view(views->currentIndex() == 1, cache, 2);
+        const bool grid = pair->checkedId() == 1;
+        list->set_grid_view(grid, cache, 2);
+        zoom->setEnabled(grid);
       };
       const auto refresh = [=] {
         const QDir dir(path);
@@ -675,7 +796,7 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
       };
       connect(watcher, &QFileSystemWatcher::directoryChanged, card, refresh);
       connect(search, &QLineEdit::textChanged, card, filter);
-      connect(views, &QComboBox::currentIndexChanged, card, [=](int index) {
+      connect(pair, &QButtonGroup::idClicked, card, [=](int index) {
         app_settings().setValue(key, index == 1);
         filter();
       });
@@ -882,13 +1003,27 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
       border-color: @accent_bright;
       border-style: dashed;
     }
-    QListWidget#startPanelRecentList {
+    QSlider#homeThumbnailSize { min-height: 18px; border: none; background: transparent; }
+    QSlider#homeThumbnailSize::groove:horizontal {
+      height: 3px; border: none; background: @slider_groove_bg; border-radius: 1px;
+    }
+    QSlider#homeThumbnailSize::handle:horizontal {
+      width: 11px; margin: -4px 0; border: 1px solid @slider_handle_border;
+      border-radius: 6px; background: @slider_handle_bg;
+    }
+    QSlider#homeThumbnailSize::sub-page:horizontal { background: @accent_bright; border-radius: 1px; }
+    QLabel#homeFolderCaption { color: @start_panel_muted_text; }
+    QLabel#homeFolderName { color: @start_panel_section_text; font-weight: bold; }
+    QWidget#startPanel QPushButton#startPanelReturnButton {
+      min-width: 0; min-height: 0; padding: 0; border-radius: 4px;
+    }
+    QListWidget#studioPinnedFiles, QListWidget#startPanelRecentList {
       background: @list_surface_bg;
       border: 1px solid @list_surface_border;
       border-radius: 5px;
       padding: 3px;
     }
-    QLineEdit#startPanelRecentFilterEdit {
+    QLineEdit[homeFileFilter="true"], QLineEdit#startPanelRecentFilterEdit {
       background: @list_surface_bg;
       border: 1px solid @list_surface_border;
       border-radius: 5px;
@@ -896,13 +1031,13 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
       font-size: 11px;
       padding: 0 8px;
     }
-    QLineEdit#startPanelRecentFilterEdit:focus {
+    QLineEdit[homeFileFilter="true"]:focus, QLineEdit#startPanelRecentFilterEdit:focus {
       border-color: @accent_bright;
     }
     /* The view pair looks like the panel's other buttons while unchecked (GitHub issue 750
        follow-up: a borderless label did not read as a button), the current view in the
        selection colors, and the focused one with the filter field's focus border. */
-    QToolButton#startPanelRecentListViewButton, QToolButton#startPanelRecentGridViewButton {
+    QToolButton[homeViewButton="true"] {
       background: @button_bg;
       border: 1px solid @field_border;
       border-radius: 5px;
@@ -910,17 +1045,17 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
       font-size: 11px;
       padding: 0 7px;
     }
-    QToolButton#startPanelRecentListViewButton:hover, QToolButton#startPanelRecentGridViewButton:hover {
+    QToolButton[homeViewButton="true"]:hover {
       background: @neutral_button_hover_bg;
       border-color: @neutral_button_hover_border;
       color: @text_primary;
     }
-    QToolButton#startPanelRecentListViewButton:checked, QToolButton#startPanelRecentGridViewButton:checked {
+    QToolButton[homeViewButton="true"]:checked {
       background: @selection_soft_bg;
       border-color: @list_selection_border;
       color: @text_primary;
     }
-    QToolButton#startPanelRecentListViewButton:focus, QToolButton#startPanelRecentGridViewButton:focus {
+    QToolButton[homeViewButton="true"]:focus {
       border-color: @accent_bright;
     }
   )"));
@@ -1040,6 +1175,7 @@ void StartPanel::refresh_minimum_size() {
 
 void StartPanel::resizeEvent(QResizeEvent* event) {
   QWidget::resizeEvent(event);
+  position_return_button();
   update_buttons_placement();
 }
 
@@ -1093,6 +1229,7 @@ void StartPanel::set_recent_grid_view(bool grid) {
 }
 
 void StartPanel::apply_recent_view() {
+  if (recent_zoom_) recent_zoom_->setEnabled(recent_grid_view_);
   recent_list_view_button_->setChecked(!recent_grid_view_);
   recent_grid_view_button_->setChecked(recent_grid_view_);
   recent_list_->set_grid_view(recent_grid_view_, recent_thumbnails_, 2);
@@ -1166,6 +1303,21 @@ void StartPanel::open_first_recent_match() {
 }
 
 bool StartPanel::eventFilter(QObject* watched, QEvent* event) {
+  if (event->type() == QEvent::Resize && watched->objectName() == "homeFolderLibrary") {
+    auto* library = static_cast<QWidget*>(watched);
+    auto* grid = static_cast<QGridLayout*>(library->layout());
+    const int columns = library->width() >= ui_text_length(660) ? 2 : 1;
+    if (grid->columnStretch(1) != columns - 1) {
+      grid->setColumnStretch(1, columns - 1);
+      QList<QWidget*> cards;
+      while (auto* item = grid->takeAt(0)) {
+        cards.append(item->widget());
+        delete item;
+      }
+      for (qsizetype i = 0; i < cards.size(); ++i)
+        grid->addWidget(cards[i], i / columns, i % columns, Qt::AlignTop);
+    }
+  }
   // Escape leaves the filter the way a background click does. The key still
   // travels on, so MainWindow's Escape (leaving full screen) keeps working.
   if (watched == recent_filter_edit_ && event->type() == QEvent::KeyPress) {
@@ -1178,9 +1330,21 @@ bool StartPanel::eventFilter(QObject* watched, QEvent* event) {
   return QWidget::eventFilter(watched, event);
 }
 
+void StartPanel::position_return_button() {
+  if (!return_button_ || return_button_->isHidden()) return;
+  const QPoint corner = mapFromGlobal(window()->mapToGlobal(return_anchor_.topLeft()));
+  return_button_->setGeometry(QRect(QPoint(std::max(0, corner.x()), std::max(0, corner.y())), return_anchor_.size()));
+}
+
 void StartPanel::set_return_available(bool available) {
   return_button_->setVisible(available);
-  update_buttons_placement();
+  if (available) {
+    position_return_button();
+    return_button_->raise();
+    QTimer::singleShot(0, this, &StartPanel::position_return_button);
+  }
+  layout()->setContentsMargins(kPanelMargin, available ? std::max(kPanelMargin, return_button_->height() + 8) : kPanelMargin,
+                              kPanelMargin, kPanelMargin);
 }
 
 void StartPanel::set_clipboard_available(bool available) {

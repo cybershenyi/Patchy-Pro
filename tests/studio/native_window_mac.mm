@@ -112,8 +112,11 @@ void verify_native_studio_window(const QString& temp) {
   auto* home = window.findChild<QAbstractButton*>("studioHomeButton");
   auto* resume = window.findChild<QAbstractButton*>("startPanelReturnButton");
   if (!home || !resume) throw std::runtime_error("Home navigation buttons missing");
+  const QPoint homeCenter = home->mapTo(&window, home->rect().center());
   home->click();
   check_display(window, shot, false);
+  if (!resume->isVisible() || (resume->mapTo(&window, resume->rect().center()) - homeCenter).manhattanLength() > 2)
+    throw std::runtime_error("Back control did not replace Home at its on-screen position");
   resume->click();
   check_display(window, shot, true);
   home->click();

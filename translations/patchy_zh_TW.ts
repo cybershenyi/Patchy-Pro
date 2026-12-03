@@ -13084,10 +13084,6 @@ Each item&apos;s own View setting still applies.</source>
         <translation>全彩</translation>
     </message>
     <message>
-        <source>Export for Web</source>
-        <translation>匯出為網頁格式</translation>
-    </message>
-    <message>
         <source>Sizes are the real encoded files at each format&apos;s own settings and update as you change them.</source>
         <translation>大小為依各格式自身設定實際編碼後的檔案大小，變更設定時會更新。</translation>
     </message>
@@ -16660,6 +16656,178 @@ Do you want to replace it?</source>
     <message>
         <source>Do this with files dropped on a canvas from now on. Preferences &gt; Application can turn the question back on.</source>
         <translation>今後拖放到版面上的檔案都這樣處理。可在「偏好設定 &gt; 應用程式」中重新開啟此詢問。</translation>
+    </message>
+    <message>
+        <source>Could not read image.</source>
+        <translation>無法讀取影像。</translation>
+    </message>
+    <message>
+        <source>Recognize and copy text</source>
+        <translation>辨識並複製文字</translation>
+    </message>
+    <message>
+        <source>Hide export watermark</source>
+        <translation>隱藏匯出浮水印</translation>
+    </message>
+    <message>
+        <source>Show export watermark</source>
+        <translation>顯示匯出浮水印</translation>
+    </message>
+    <message>
+        <source>Watermark settings</source>
+        <translation>浮水印設定</translation>
+    </message>
+    <message>
+        <source>Split and copy</source>
+        <translation>拆詞複製</translation>
+    </message>
+    <message>
+        <source>By character</source>
+        <translation>按字拆分</translation>
+    </message>
+    <message>
+        <source>Copy selected</source>
+        <translation>複製所選</translation>
+    </message>
+    <message>
+        <source>Recognized text</source>
+        <translation>辨識結果</translation>
+    </message>
+    <message>
+        <source>Recognizing text…</source>
+        <translation>正在辨識文字…</translation>
+    </message>
+    <message>
+        <source>Copy all</source>
+        <translation>全部複製</translation>
+    </message>
+    <message>
+        <source>No text found.</source>
+        <translation>未辨識出文字。</translation>
+    </message>
+    <message>
+        <source>Click a line to copy it. Right-click to select words.</source>
+        <translation>按一下複製整行，按右鍵可拆詞選取。</translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation>已複製</translation>
+    </message>
+    <message>
+        <source>Original proof strip</source>
+        <translation>定稿紅線</translation>
+    </message>
+    <message>
+        <source>Minimal type</source>
+        <translation>極簡文字</translation>
+    </message>
+    <message>
+        <source>Moon and stars</source>
+        <translation>星月樣稿</translation>
+    </message>
+    <message>
+        <source>Ripple lines</source>
+        <translation>波紋校樣</translation>
+    </message>
+    <message>
+        <source>Delivery ticket</source>
+        <translation>交付票根</translation>
+    </message>
+    <message>
+        <source>Crop marks</source>
+        <translation>取景框</translation>
+    </message>
+    <message>
+        <source>Orbital seal</source>
+        <translation>星軌印記</translation>
+    </message>
+    <message>
+        <source>Template</source>
+        <translation>範本</translation>
+    </message>
+    <message>
+        <source>Watermark text:</source>
+        <translation>浮水印文字：</translation>
+    </message>
+    <message>
+        <source>Import image</source>
+        <translation>匯入影像</translation>
+    </message>
+    <message>
+        <source>Save template</source>
+        <translation>儲存範本</translation>
+    </message>
+    <message>
+        <source>Choose a different name.</source>
+        <translation>請換一個名稱。</translation>
+    </message>
+    <message>
+        <source>Could not save watermark image.</source>
+        <translation>無法儲存浮水印影像。</translation>
+    </message>
+    <message>
+        <source>Export Preview</source>
+        <translation>匯出前預覽</translation>
+    </message>
+    <message>
+        <source>Add watermark</source>
+        <translation>加入浮水印</translation>
+    </message>
+    <message>
+        <source>Single image</source>
+        <translation>單圖</translation>
+    </message>
+    <message>
+        <source>Click again to switch between original and result</source>
+        <translation>再按一下可切換原圖與匯出結果</translation>
+    </message>
+    <message>
+        <source>Content-Aware Fill</source>
+        <translation>內容感知填色</translation>
+    </message>
+    <message>
+        <source>Brush over source pixels in green. The red selection is the area to fill.</source>
+        <translation>綠色為取樣區域，可用筆刷調整。紅色為待填選區。</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>清除</translation>
+    </message>
+    <message>
+        <source>Processing…</source>
+        <translation>處理中…</translation>
+    </message>
+    <message>
+        <source>Add more source pixels and preview again.</source>
+        <translation>請擴大取樣區域後再預覽。</translation>
+    </message>
+    <message>
+        <source>Unsaved</source>
+        <translation>未儲存</translation>
+    </message>
+    <message>
+        <source>File %1   Scratch %2   CPU %3%   RAM %4 MB</source>
+        <translation>檔案 %1   暫存 %2   CPU %3%   RAM %4 MB</translation>
+    </message>
+    <message>
+        <source>File: %1
+Scratch folder: %2
+Recovery folder: %3
+Patchy temporary and recovery files: %4
+Disk space available: %5</source>
+        <translation>檔案 %1
+暫存目錄 %2
+復原目錄 %3
+Patchy 暫存與復原檔案 %4
+磁碟可用空間 %5</translation>
+    </message>
+    <message>
+        <source>Set to 300 PPI</source>
+        <translation>設為 300 PPI</translation>
+    </message>
+    <message>
+        <source>Set print resolution to 300 pixels/inch and keep the original pixel dimensions.</source>
+        <translation>將解析度設為每英吋 300 像素，保留原始像素尺寸。</translation>
     </message>
 </context>
 <context>
@@ -38744,6 +38912,18 @@ Locked: %1</source>
     <message>
         <source>One output up to 2.61 MP: text only %1, editing one input image %2.</source>
         <translation>以生成 1 張不超過 261 萬畫素的圖為例：純文字生圖 %1，編輯 1 張輸入圖共 %2。</translation>
+    </message>
+    <message>
+        <source>Send to models</source>
+        <translation>同時分發</translation>
+    </message>
+    <message>
+        <source>Each selected model receives the same prompt and input images and returns its own result layer.</source>
+        <translation>各模型會收到相同的提示詞與輸入影像，並各自回傳結果圖層。</translation>
+    </message>
+    <message>
+        <source>Configure the service and API key first.</source>
+        <translation>請先設定服務與 API 金鑰。</translation>
     </message>
 </context>
 <context>

@@ -1,3 +1,6 @@
+#include "ui/proof_watermark.hpp"
+#include "ui/ocr_clipboard.hpp"
+#include "ui/ocr_recognition.hpp"
 #include "ui/start_panel.hpp"
 #include <QFontDatabase>
 // MainWindow::build_options_bar(): the Options-bar phase of create_actions()
@@ -1010,6 +1013,57 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     toolbar->addWidget(button);
     connect(action, &QAction::triggered, this, callback);
   };
+  auto* ocr = new QAction(QStringLiteral("OCR"),this);
+  register_document_action(ocr);
+  auto* ocr_button = new QToolButton(toolbar);
+  ocr_button->setDefaultAction(ocr);
+  ocr_button->setObjectName("studioOcrClipboard");
+  register_retranslation([ocr] { ocr->setToolTip(QObject::tr("Recognize and copy text")); });
+  toolbar->addWidget(ocr_button);
+  connect(ocr,&QAction::triggered,this,[this] {
+    if (!has_active_document()) return;
+    finish_active_text_editor();
+    QString error;
+    const auto source = ocr_source_image(document(),std::nullopt,std::nullopt,&error);
+    if (!source) { show_status_error(error); return; }
+    show_ocr_clipboard(this,source->image,session().title);
+  });
+  auto& proofs = ProofWatermarks::instance();
+  auto* eye = new QToolButton(toolbar);
+  auto* settings = new QToolButton(toolbar);
+  eye->setObjectName("proofWatermarkToggle");
+  settings->setObjectName("proofWatermarkSettings");
+  eye->setCheckable(true);
+  auto refresh_proof = [eye, settings, &proofs] {
+    QSignalBlocker blocker(eye);
+    const bool on = proofs.current().enabled;
+    eye->setChecked(on);
+    eye->setIcon(themed_glyph_icon(on ? "proof-visible" : "proof-hidden", 18, &ThemePalette::icon_ink,
+        [on](QPainter& p,const QColor& ink) {
+      p.setPen(QPen(ink,1.5)); QPainterPath path;
+      path.moveTo(1,9); path.quadTo(9,-2,17,9); path.quadTo(9,20,1,9); p.drawPath(path);
+      p.drawEllipse(QPointF(9,9),2.1,2.1); if (!on) p.drawLine(2,2,16,16);
+    }));
+    settings->setIcon(themed_glyph_icon("proof-sliders",18,&ThemePalette::icon_ink,
+        [](QPainter& p,const QColor& ink) {
+      p.setPen(QPen(ink,1.5)); for (int i=0;i<2;++i) {
+        const int y=5+8*i,x=6+6*i; p.drawLine(2,y,x-2,y);p.drawEllipse(QPointF(x,y),2,2);p.drawLine(x+2,y,16,y);
+      }
+    }));
+    eye->setToolTip(on ? QObject::tr("Hide export watermark") : QObject::tr("Show export watermark"));
+    settings->setToolTip(QObject::tr("Watermark settings"));
+    for(auto* b:{eye,settings}) b->setAccessibleName(b->toolTip());
+  };
+  register_retranslation(refresh_proof);
+  connect(eye,&QToolButton::clicked,this,[&proofs](bool on){auto p=proofs.current();p.enabled=on;proofs.apply(p);});
+  connect(settings,&QToolButton::clicked,this,[this,&proofs] {
+    auto p=proofs.current(); if(edit_proof_watermark(this,p)) proofs.apply(p);
+  });
+  connect(&proofs,&ProofWatermarks::changed,this,[this,refresh_proof] {
+    refresh_proof(); for(const auto& s:sessions_) if(s->canvas) s->canvas->update();
+  });
+  refresh_proof();
+  for(auto* b:{eye,settings}) { b->setAutoRaise(true); toolbar->addWidget(b); }
   export_button(QT_TR_NOOP("Save PSD, export and close"), "studio-export-archive", [this] { studio_quick_export(true); },
                 "file.archive_export_close", QKeySequence(Qt::Key_F10));
   export_button(QT_TR_NOOP("Export preview"), "studio-export-preview", [this] { export_for_web(); });

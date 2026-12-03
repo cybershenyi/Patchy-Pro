@@ -73,7 +73,7 @@ displays “Patchy Pro 2026”. Each document tab shows its file name and an ast
 
 The right dock columns resize independently. AI Image Tools wraps prompts in a narrow dock and shows provider pricing under Config. On macOS the native title strip follows the tool options bar color above the welcome screen and document workspace.
 
-The welcome screen shows the current day's archive first and supports pinned folder cards with thumbnails, filtering and separate list or grid choices. Recent files and each folder have separate thumbnail zoom and height settings. Drag the bottom grip to show more rows, or focus it and use the arrow keys. When Home is opened from a canvas, the back arrow occupies the Home button’s position and returns to that canvas. Double-click a document tab to rename it. The status bar reports process CPU and resident memory.
+The welcome screen shows the current day's archive first and supports pinned folder cards with thumbnails, filtering and separate list or grid choices. Recent files and each folder have separate thumbnail zoom and height settings. Drag the bottom grip to show more rows, or focus it and use the arrow keys. When Home is opened from a canvas, the back arrow occupies the Home button’s position and returns to that canvas. Double-click a document tab to rename it. The status bar reports saved file size, temporary and recovery file usage, CPU load and resident RAM. Hover for folder paths and available disk space.
 
 Color Master is one clip-able adjustment layer. Properties shows white balance, vibrance, hue/saturation and brightness/contrast controls and a reset button. Patchy saves the combined RGB transform in a PSD Color Lookup adjustment and restores its editable controls when reopened.
 
@@ -86,3 +86,5 @@ Filter > Percentage Quality Copy (Shift+F11) stamps the visible canvas into an a
 The welcome screen links to the fork and shows the number of entries in the [Studio feature inventory](studio-feature-inventory.md). Preferences > Scratch disk selects storage for temporary encoding, scans, external smart-object editing and recovery copies. Undo history uses RAM.
 
 On Mac, the pencil beside each document tab title starts Name from image for that tab. The suggestion appears in the rename dialog for review before the name changes.
+
+The editor toolbar opens a floating OCR results window. Click a line to copy it or right-click to split it into selectable words. The two watermark controls show or hide a proof overlay and open its template settings. The Image Size dialog can set print resolution to 300 PPI in one click while keeping the original pixel dimensions. The theme switch has an adjacent shortcut to interface settings.

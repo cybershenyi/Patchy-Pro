@@ -125,10 +125,28 @@ class OpenAiImagesDialog final : public QDialog {
   [[nodiscard]] QString take_api_key();
   void check_key();
   void generate();
-  void start_request();  // the current tab's request, after the click's feedback
+  struct DispatchLane;
+  void start_request(DispatchLane* lane = nullptr);  // the current tab's request, after the click's feedback
   [[nodiscard]] QString busy_button_text() const;
   bool high_detail() const;
-  void generate_masked(bool remove);
+  struct DispatchLane {
+    QObject owner;
+    openai::Client client{&owner};
+    QString model;
+    int count{1};
+    bool finished{};
+    QString status;
+  };
+  std::vector<std::unique_ptr<DispatchLane>> lanes_;
+  bool dispatching_{};
+  QPushButton* dispatch_button_{};
+  QLabel* dispatch_status_{};
+  QString latest_status_;
+  void dispatch_models();
+  void update_dispatch();
+  void send_image_request(DispatchLane*, const openai::GenerateRequest&,
+                          std::function<void(openai::GenerateResult)>, std::function<void(QString)>);
+  void generate_masked(bool remove, DispatchLane* lane = nullptr);
   void generate_expand();
   void generate_animation();
   void generate_description();

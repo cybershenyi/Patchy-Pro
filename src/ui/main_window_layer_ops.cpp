@@ -1,3 +1,4 @@
+#include "ui/fill_sampling.hpp"
 #include "core/artboard.hpp"
 #include "core/layer.hpp"
 #include "core/layer_alignment.hpp"
@@ -6947,18 +6948,18 @@ void MainWindow::content_aware_fill_selection(bool to_new_layer, BlendMode blend
   }
   const auto active_id = *active;
   const Layer original = *layer;
-  // Remove Object's dialog-free run at its defaults (best match, no tone match, no edge
-  // feather; docs/healing-remove-object.md), written into the layer without history so
-  // the one entry below holds the original.
-  CanvasWidget::RemoveObjectResult result;
-  {
-    QApplication::setOverrideCursor(Qt::WaitCursor);
-    const auto restore_cursor = qScopeGuard([] { QApplication::restoreOverrideCursor(); });
-    CanvasWidget::RemoveObjectOptions options;
-    options.attempt = 0;
-    options.record_history = false;
-    result = canvas_->remove_object_in_selection(options);
-  }
+  CanvasWidget::RemoveObjectOptions options;
+  options.attempt = 0;
+  options.record_history = false;
+  const auto revision = layer->render_revision();
+  const auto job = canvas_->prepare_remove_object(options);
+  if (!job.valid) return;
+  const auto computed = edit_fill_sampling(this, job);
+  if (!computed || !has_active_document() || session().session_id != session_id ||
+      std::as_const(document()).active_layer_id() != active_id) return;
+  const auto* current = std::as_const(document()).find_layer(active_id);
+  if (!current || current->render_revision() != revision) return;
+  const auto result = canvas_->commit_remove_object(job, *computed);
   if (!result.applied || canvas_ == nullptr || active_session() == nullptr ||
       active_session()->session_id != session_id || &document() != doc_before) {
     return;

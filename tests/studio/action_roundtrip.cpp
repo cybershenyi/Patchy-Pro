@@ -1,10 +1,15 @@
 #include <QDialogButtonBox>
+#include <QCheckBox>
+#include "ui/proof_watermark.hpp"
+#include "ui/ocr_clipboard.hpp"
+#include "ui/web_export.hpp"
 #include "ui/document_file_rename.hpp"
 #include "ui/image_document_io.hpp"
 #include "ui/document_recovery.hpp"
 #include "ui/scratch_location.hpp"
 #include <QWheelEvent>
 #include <QSlider>
+#include <QPainter>
 #include "ui/recent_file_list.hpp"
 #include "core/vector_shape.hpp"
 #include "ui/studio_workspace_backup.hpp"
@@ -73,6 +78,132 @@ static void require(bool ok, const char *why) {
 }
 class StudioActionTest {
 public:
+  // The test driver supplies a loopback fixture which waits for both requests before replying.
+  static void check_dispatch(const QString& dir) {
+    const QUrl url(qEnvironmentVariable("PATCHY_OPENAI_BASE_URL"));
+    require(url.host() == "127.0.0.1" && url.scheme() == "http", "loopback fixture required");
+    openai::set_key_store_factory_for_testing([dir] { return openai::make_file_key_store(dir + "/mock-keys"); });
+    MainWindow window;
+    QImage input(64,64,QImage::Format_RGB32);
+    input.fill(Qt::white);
+    const auto path = dir + "/dispatch.png";
+    require(input.save(path), "write dispatch fixture");
+    window.open_document_path(path);
+    const auto before = std::as_const(window.document()).layers().size();
+    OpenAiImagesDialog tool(&window, &window, true);
+    tool.show_operation(OpenAiImagesDialog::CreateTab);
+    tool.findChild<QLineEdit*>("openAiImagesKeyEdit")->setText("loopback-test");
+    tool.findChild<QPlainTextEdit*>("openAiImagesPromptEdit")->setPlainText("fixture prompt");
+    QTimer::singleShot(0, [] {
+      auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+      if (!dialog) return;
+      const auto checks = dialog->findChildren<QCheckBox*>();
+      const auto counts = dialog->findChildren<QSpinBox*>();
+      if (checks.size() < 2 || counts.size() < 2) { dialog->reject(); return; }
+      for (int i = 0; i < 2; ++i) {
+        checks[i]->setChecked(true);
+        counts[i]->setValue(i+1);
+      }
+      dialog->accept();
+    });
+    tool.findChild<QPushButton*>("imageDispatchModels")->click();
+    QElapsedTimer timer;
+    timer.start();
+    while (tool.busy() && timer.elapsed() < 15000)
+      QApplication::processEvents(QEventLoop::AllEvents, 50);
+    require(!tool.busy() && std::as_const(window.document()).layers().size() == before+2,
+            "separate result layer per model");
+    std::cout << "PASS concurrent model results on separate layers" << std::endl;
+  }
+  static void check_review(const QString& dir) {
+    MainWindow w;
+    w.show();
+    QImage ref(2532, 1170, QImage::Format_RGB32);
+    ref.fill(Qt::white);
+    const auto f = dir + "/sample.png";
+    require(ref.save(f), "write image");
+    w.open_document_path(f);
+    const auto original = qimage_from_document(w.document(), true);
+    bool drove = false;
+    QTimer::singleShot(0, [&] {
+      auto *dlg = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+      if (!dlg)
+        return;
+      auto *preset = dlg->findChild<QPushButton *>("imageSizeSet300Ppi");
+      auto *units = dlg->findChild<QComboBox *>("imageSizeResolutionUnitCombo");
+      dlg->findChild<QDoubleSpinBox *>("imageSizeWidthSpin")->setValue(800);
+      units->setCurrentIndex(units->findData(2.54));
+      preset->click();
+      drove =
+          !dlg->findChild<QCheckBox *>("imageSizeResampleCheck")->isChecked() &&
+          dlg->findChild<QDoubleSpinBox *>("imageSizeResolutionSpin")
+                  ->value() == 300 &&
+          units->currentData().toDouble() == 1;
+      dlg->accept();
+    });
+    w.findChild<QAction *>("imageSizeAction")->trigger();
+    require(drove && w.document().print_settings().horizontal_ppi == 300 &&
+                w.document().print_settings().vertical_ppi == 300 &&
+                w.document().width() == 2532 && w.document().height() == 1170 &&
+                qimage_from_document(w.document(), true) == original,
+            "300 PPI retains original pixels");
+    const auto saved = dir + "/resolution.psd";
+    require(w.save_document_to_path(saved), "write 300 PPI PSD");
+    w.open_document_path(saved);
+    auto roundtrip = psd::DocumentIo::read_file(saved.toStdString());
+    require(roundtrip.width() == 2532 && roundtrip.height() == 1170 &&
+                roundtrip.print_settings().horizontal_ppi == 300,
+            "reopen 300 PPI PSD");
+    auto *toggle = w.findChild<QToolButton *>("proofWatermarkToggle");
+    require(toggle && !toggle->isChecked(), "watermark initially off");
+    toggle->click();
+    auto mark = ProofWatermarks::instance().current();
+    require(mark.enabled && mark.angle == -45 && mark.opacity == 30 &&
+                mark.scale == 100,
+            "watermark controls");
+    const auto clean = WebExportPreviewEngine::prepare(
+        w.document(), ImageSaveOptions{}, false, nullptr);
+    for (const auto *id :
+         {"review", "type", "moon", "wave", "ticket", "frame", "orbit"}) {
+      mark.design = id;
+      WebExportSettings settings;
+      settings.proof = mark;
+      auto job = web_export_job(settings, WebExportFormat::Png, ref.size());
+      const auto tile = job.proof_tile;
+      require(!tile.isNull(), "built-in template exists");
+      auto result = WebExportPreviewEngine::encode(w.document(), job, clean);
+      require(!result.decoded.isNull() && result.decoded.size() == ref.size(),
+              "template encodes at original size");
+      const auto rgb = result.decoded.convertToFormat(QImage::Format_RGB32);
+      require(rgb != ref, "export contains visible marks");
+    }
+    require(qimage_from_document(w.document(), true) == original,
+            "live layers stay clean");
+    toggle->click();
+#ifdef Q_OS_MACOS
+    QImage receipt(700, 220, QImage::Format_RGB32);
+    receipt.fill(Qt::white);
+    {
+      QPainter p(&receipt);
+      QFont font;
+      font.setPixelSize(42);
+      p.setFont(font);
+      p.setPen(Qt::black);
+      p.drawText(25, 80, "支付成功");
+      p.drawText(25, 160, "Total 41.17");
+    }
+    QString error;
+    const auto text = mac_ocr_lines(receipt, &error).join(" ");
+    require(error.isEmpty() && text.contains("41.17") &&
+                text.contains("支付成功"),
+            "on-device Chinese and decimal OCR");
+    require(mac_word_tokens("支付成功 41.17").join("") == "支付成功 41.17",
+            "word splitting preserves punctuation");
+#endif
+    std::cout << "PASS 2532x1170 at 300 PPI, PSD readback, 7 watermark "
+                 "designs, OCR numbers and word tokens"
+              << std::endl;
+  }
   static void check_tab_image_name(const QString& dir, const QString& fixture) {
     MainWindow window;
     window.show();
@@ -308,7 +439,7 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
-      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.28 Beta");
+      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.29 Beta");
       require(w.windowTitle() == studioTitle, "welcome window title");
       {
         const QString folder = dir + "/Templates";
@@ -820,7 +951,19 @@ public:
     require(localFill && fill->x() < remove->x() && remove->x() < localFill->x(), "selection actions in order");
     const auto originalLayer = w.document().active_layer_id();
     const auto originalCount = std::as_const(w.document()).layers().size();
+    QTimer sampling;
+    QObject::connect(&sampling, &QTimer::timeout, [&] {
+      if (auto* modal = QApplication::activeModalWidget())
+        if (auto* apply = modal->findChild<QPushButton*>("applyFillSampling"); apply && apply->isEnabled()) apply->click();
+    });
+    sampling.start(20);
+    QTimer fill_timeout;
+    fill_timeout.setSingleShot(true);
+    QObject::connect(&fill_timeout,&QTimer::timeout,[] { if(auto* d=qobject_cast<QDialog*>(QApplication::activeModalWidget())) d->reject(); });
+    fill_timeout.start(10000);
     localFill->click();
+    sampling.stop();
+    fill_timeout.stop();
     require(std::as_const(w.document()).layers().size() == originalCount + 1, "local fill creates a result layer");
     w.undo();
     require(w.document().active_layer_id() == originalLayer, "undo local fill");
@@ -1345,6 +1488,11 @@ int main(int argc, char **argv) {
       std::cout << "anchored=" << anchored << " result=" << renamed.toStdString() << std::endl;
       return accepted && anchored && renamed.endsWith(".psd") ? 0 : 1;
     }
+    if (argc == 2 && QByteArray(argv[1]) == "--check-dispatch") {
+      patchy::ui::StudioActionTest::check_dispatch(tmp.path());
+      return 0;
+    }
+    if (argc == 2 && QByteArray(argv[1]) == "--check-review") { patchy::ui::StudioActionTest::check_review(tmp.path()); return 0; }
     if (argc == 3 && QByteArray(argv[1]) == "--image-name") {
       const auto stem = patchy::ui::suggested_image_stem(QImage(QString::fromLocal8Bit(argv[2])));
       std::cout << stem.toStdString() << std::endl;

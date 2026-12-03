@@ -138,6 +138,7 @@ constexpr std::size_t kCachedResults = 12;
 
 [[nodiscard]] QString compare_key(WebExportCompare compare) {
   switch (compare) {
+    case WebExportCompare::Single: return QStringLiteral("single");
     case WebExportCompare::SideBySide:
       return QStringLiteral("sideBySide");
     case WebExportCompare::ResultOnly:
@@ -151,6 +152,7 @@ constexpr std::size_t kCachedResults = 12;
 }
 
 [[nodiscard]] WebExportCompare compare_from_key(const QString& key) {
+  if (key == QStringLiteral("single")) return WebExportCompare::Single;
   if (key == QStringLiteral("sideBySide")) {
     return WebExportCompare::SideBySide;
   }
@@ -624,6 +626,8 @@ QString web_export_format_summary(const WebExportSettings& settings, WebExportFo
 WebExportJob web_export_job(const WebExportSettings& settings, WebExportFormat format, QSize document_size) {
   WebExportJob job;
   job.format = format;
+  job.proof = settings.proof;
+  if (job.proof.enabled) job.proof_tile = proof_watermark_tile(job.proof);
   job.geometry = web_export_geometry_options(settings, document_size);
   job.options = web_export_image_options(settings, format, document_size);
   job.convert_to_srgb = settings.convert_to_srgb;
@@ -637,6 +641,7 @@ WebExportJob web_export_job(const WebExportSettings& settings, WebExportFormat f
                    QStringLiteral("|f%1%2").arg(job.options.export_fill_transparent ? 1 : 0)
                        .arg(job.options.export_fill_transparent ? job.options.export_background_color.name(QColor::HexRgb)
                                                                 : QString());
+  if (job.proof.enabled) signature += QString::fromUtf8(QJsonDocument(job.proof.json()).toJson(QJsonDocument::Compact));
   if (job.animate) {
     signature += QStringLiteral("|d%1l%2.%3.%4")
                      .arg(job.options.animation_frame_delay_ms)
@@ -781,6 +786,7 @@ namespace {
 [[nodiscard]] QJsonObject web_export_preset_json(const WebExportPreset& preset) {
   const auto& values = preset.settings;
   QJsonObject json;
+  json.insert(QStringLiteral("proofWatermark"), values.proof.json());
   json.insert(QStringLiteral("name"), preset.name);
   json.insert(QStringLiteral("format"), web_export_format_key(values.format));
   switch (values.format) {
@@ -841,6 +847,7 @@ namespace {
     return std::nullopt;
   }
   auto& values = preset.settings;
+  values.proof = ProofWatermark::from_json(json.value("proofWatermark").toObject());
   values.format = *format;
   const auto number = [&json](const char* key, int fallback, int minimum, int maximum) {
     return std::clamp(json.value(QLatin1String(key)).toInt(fallback), minimum, maximum);
@@ -960,6 +967,7 @@ WebExportPreset make_web_export_preset(const QString& name, const WebExportSetti
 WebExportSettings apply_web_export_preset(const WebExportPreset& preset, WebExportSettings current,
                                           QSize document_size) {
   const auto& from = preset.settings;
+  if (!preset.built_in) current.proof = from.proof;
   current.format = from.format;
   switch (from.format) {
     case WebExportFormat::Jpeg:
@@ -1239,14 +1247,20 @@ WebExportResult WebExportPreviewEngine::encode(const Document& narrowed_source, 
   WebExportResult result;
   const auto extension = web_export_extension(job.format);
   std::vector<std::uint8_t> bytes;
+  const auto encode_with_proof = [&](const Document& source, const ImageSaveOptions& options) {
+    if (!job.proof.enabled) return encode_flat_image_bytes(source, extension, options, &result.notices);
+    Document marked = source;
+    add_proof_watermark(marked, job.proof, job.proof_tile, job.animate);
+    return encode_flat_image_bytes(marked, extension, options, &result.notices);
+  };
   if (job.animate) {
     // The animated writers read the layers: the whole document with every option.
     if (job.convert_to_srgb && rgb_profile_needs_conversion(narrowed_source.color_state().embedded_icc_profile)) {
       Document converted = narrowed_source;
       (void)convert_document_rgb_profile(converted, {}, RenderingIntent::RelativeColorimetric, true);
-      bytes = encode_flat_image_bytes(converted, extension, job.options, &result.notices);
+      bytes = encode_with_proof(converted, job.options);
     } else {
-      bytes = encode_flat_image_bytes(narrowed_source, extension, job.options, &result.notices);
+      bytes = encode_with_proof(narrowed_source, job.options);
     }
   } else {
     const Document& source = prepared != nullptr ? *prepared : narrowed_source;
@@ -1254,7 +1268,7 @@ WebExportResult WebExportPreviewEngine::encode(const Document& narrowed_source, 
     // The fill is the one transform applied to the prepared image (JPEG's background).
     options.export_fill_transparent = job.options.export_fill_transparent;
     options.export_background_color = job.options.export_background_color;
-    bytes = encode_flat_image_bytes(source, extension, options, &result.notices);
+    bytes = encode_with_proof(source, options);
   }
   if (job.animate) {
     // Every frame of the file as written, and the source frames the writer encoded, both
@@ -1786,6 +1800,8 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
   const bool non_srgb = web_export_has_non_srgb_profile(*document);
 
   auto settings = load_web_export_settings();
+  settings.proof = ProofWatermarks::instance().current();
+  auto proof = settings.proof;
   settings.metadata = default_export_metadata_policy();
   settings.width = document_size.width();
   settings.height = document_size.height();
@@ -1811,7 +1827,7 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
 
   QDialog dialog(parent);
   dialog.setObjectName(QStringLiteral("webExportDialog"));
-  auto* content = install_dark_dialog_chrome(dialog, new QVBoxLayout(&dialog), QObject::tr("Export for Web"));
+  auto* content = install_dark_dialog_chrome(dialog, new QVBoxLayout(&dialog), QObject::tr("Export Preview"));
   auto* body = new QHBoxLayout();
   body->setSpacing(12);
   content->addLayout(body, 1);
@@ -2269,6 +2285,13 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
   controls->addWidget(size_group);
 
   // Metadata and color.
+  auto* proof_row = new QHBoxLayout;
+  auto* proof_check = new QCheckBox(QObject::tr("Add watermark"), &dialog);
+  proof_check->setObjectName("webExportWatermarkCheck");
+  proof_check->setChecked(proof.enabled);
+  auto* proof_edit = new QPushButton(QObject::tr("Watermark settings"), &dialog);
+  proof_row->addWidget(proof_check); proof_row->addStretch(); proof_row->addWidget(proof_edit);
+  controls->addLayout(proof_row);
   auto* metadata_group = make_group(&dialog, QObject::tr("Metadata and color"), "webExportMetadataGroup");
   auto* metadata_form = make_form(metadata_group);
   auto* metadata_combo = new QComboBox(metadata_group);
@@ -2359,6 +2382,9 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
     view_row->addWidget(button);
     return button;
   };
+  auto* single = make_compare_button(QObject::tr("Single image"), "webExportCompareSingle", WebExportCompare::Single);
+  single->setToolTip(QObject::tr("Click again to switch between original and result"));
+  bool single_original = true;
   (void)make_compare_button(QObject::tr("Split"), "webExportCompareSplit", WebExportCompare::Split);
   (void)make_compare_button(QObject::tr("Side by side"), "webExportCompareSideBySide", WebExportCompare::SideBySide);
   (void)make_compare_button(QObject::tr("4-up"), "webExportCompareQuad", WebExportCompare::Quad)
@@ -2478,6 +2504,8 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
   };
   const auto read_settings = [&] {
     auto read = settings;
+    read.proof = proof;
+    read.proof.enabled = proof_check->isChecked();
     read.format = selected_format();
     read.jpeg_quality = jpeg_quality->value();
     read.jpeg_progressive = jpeg_progressive->isChecked();
@@ -2671,7 +2699,8 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
       }
     }
     main_pane->set_content(mode == WebExportCompare::Split ? WebExportPane::Content::Split
-                                                           : WebExportPane::Content::Result);
+                        : mode == WebExportCompare::Single && single_original ? WebExportPane::Content::Original
+                                                                              : WebExportPane::Content::Result);
     for (auto* pane : panes) {
       if (pane != main_pane && !pane->isHidden()) {
         pane->set_view_state(main_pane->view_state());
@@ -3028,6 +3057,8 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
         format_list->setCurrentItem(format_list->topLevelItem(row));
       }
     }
+    proof = values.proof;
+    proof_check->setChecked(proof.enabled);
     jpeg_quality->setValue(values.jpeg_quality);
     jpeg_progressive->setChecked(values.jpeg_progressive);
     jpeg_optimize->setChecked(values.jpeg_optimize);
@@ -3257,6 +3288,10 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
 
   QObject::connect(format_list, &QTreeWidget::currentItemChanged, &dialog,
                    [&](QTreeWidgetItem*, QTreeWidgetItem*) { on_changed(); });
+  QObject::connect(proof_check, &QCheckBox::toggled, &dialog, [&](bool on) { proof.enabled=on; on_changed(); });
+  QObject::connect(proof_edit, &QPushButton::clicked, &dialog, [&] {
+    if (edit_proof_watermark(&dialog,proof)) on_changed();
+  });
   QObject::connect(jpeg_quality, &QSpinBox::valueChanged, &dialog, [&](int) { on_changed(); });
   QObject::connect(webp_quality, &QSpinBox::valueChanged, &dialog, [&](int) { on_changed(); });
   QObject::connect(metadata_combo, &QComboBox::currentIndexChanged, &dialog, [&](int) { on_changed(); });
@@ -3300,6 +3335,9 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
   if (convert_check != nullptr) {
     QObject::connect(convert_check, &QCheckBox::toggled, &dialog, [&](bool) { on_changed(); });
   }
+  QObject::connect(single, &QPushButton::pressed, &dialog, [&] {
+    single_original = !single->isChecked() || !single_original;
+  });
   QObject::connect(compare_buttons, &QButtonGroup::idClicked, &dialog, [&](int) {
     refresh_compare();
     // 2 x 2 needs its tiles encoded; the other modes show what is cached.
@@ -3459,6 +3497,7 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
     result.bytes = cached->bytes;
     result.notices = cached->notices;
   }
+  ProofWatermarks::instance().apply(result.settings.proof);
   save_web_export_settings(result.settings);
   return result;
 }

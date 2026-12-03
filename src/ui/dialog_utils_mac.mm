@@ -10,6 +10,8 @@
 
 #include "ui/dialog_utils.hpp"
 
+#include <QAction>
+#include <QPointer>
 #include <QCursor>
 #include <QDialog>
 #include <QEvent>
@@ -59,14 +61,25 @@
 @end
 
 // Keeping the buttons in one accessory gives them a stable order across fullscreen changes.
-@interface PatchyTitleControls : NSView
+@interface PatchyTitleControls : NSView {
+@public
+  QPointer<QWidget> owner;
+}
 - (void)refresh;
 @end
 @implementation PatchyTitleControls
 - (instancetype)initWithFrame:(NSRect)frame {
   self = [super initWithFrame:frame];
   if (self) {
-    auto* themeButton = [[[NSButton alloc] initWithFrame:NSMakeRect(0, 0, 28, 24)] autorelease];
+    auto* settings = [[[NSButton alloc] initWithFrame:NSMakeRect(0, 0, 28, 24)] autorelease];
+    settings.identifier = @"patchy.title.settings";
+    settings.bezelStyle = NSBezelStyleRounded;
+    settings.imagePosition = NSImageOnly;
+    settings.image = [NSImage imageWithSystemSymbolName:@"slider.horizontal.3" accessibilityDescription:nil];
+    settings.target = self;
+    settings.action = @selector(interfaceSettings:);
+    [self addSubview:settings];
+    auto* themeButton = [[[NSButton alloc] initWithFrame:NSMakeRect(30, 0, 28, 24)] autorelease];
     themeButton.identifier = @"patchy.title.theme";
     themeButton.bezelStyle = NSBezelStyleRounded;
     themeButton.imagePosition = NSImageOnly;
@@ -75,7 +88,7 @@
     themeButton.action = @selector(toggleTheme:);
     [self addSubview:themeButton];
 
-    auto* locale = [[[PatchyLocaleButton alloc] initWithFrame:NSMakeRect(30, 0, 88, 24)] autorelease];
+    auto* locale = [[[PatchyLocaleButton alloc] initWithFrame:NSMakeRect(60, 0, 88, 24)] autorelease];
     locale.target = locale;
     locale.action = @selector(toggleLocale:);
     locale.bezelStyle = NSBezelStyleRounded;
@@ -88,6 +101,10 @@
   for (NSButton* button in self.subviews) {
     if ([button isKindOfClass:[PatchyLocaleButton class]]) {
       [(PatchyLocaleButton*)button refreshLanguage];
+    } else if ([button.identifier isEqualToString:@"patchy.title.settings"]) {
+      button.toolTip = patchy::ui::LocalizationManager::instance().current_language().startsWith("zh")
+                          ? @"界面设置 · 缩放和工具外观" : @"Interface settings";
+      [button setAccessibilityLabel:button.toolTip];
     } else {
       const bool dark = patchy::ui::active_color_scheme() == patchy::ui::ColorScheme::Dark;
       const bool chinese = patchy::ui::LocalizationManager::instance().current_language().startsWith("zh");
@@ -95,6 +112,12 @@
                                : (dark ? @"Switch to light theme" : @"Switch to dark theme");
       [button setAccessibilityLabel:button.toolTip];
     }
+  }
+}
+- (void)interfaceSettings:(id)sender {
+  if (owner) {
+    if (auto* action = owner->findChild<QAction*>("studioInterfaceSettings"))
+      QTimer::singleShot(0, action, &QAction::trigger);
   }
 }
 - (void)toggleTheme:(id)sender {
@@ -231,7 +254,9 @@ void install_title_language_button(QWidget* owner) {
         }
       }
       auto* accessory = [[[NSTitlebarAccessoryViewController alloc] init] autorelease];
-      accessory.view = [[[PatchyTitleControls alloc] initWithFrame:NSMakeRect(0, 0, 118, 24)] autorelease];
+      auto* controls = [[[PatchyTitleControls alloc] initWithFrame:NSMakeRect(0, 0, 148, 24)] autorelease];
+      controls->owner = owner_;
+      accessory.view = controls;
       accessory.layoutAttribute = NSLayoutAttributeRight;
       [window addTitlebarAccessoryViewController:accessory];
     }

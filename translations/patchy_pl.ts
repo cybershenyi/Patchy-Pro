@@ -13152,10 +13152,6 @@ Własne ustawienie każdego elementu w menu Widok nadal obowiązuje.</translatio
         <translation>Pełny kolor</translation>
     </message>
     <message>
-        <source>Export for Web</source>
-        <translation>Eksportuj dla sieci Web</translation>
-    </message>
-    <message>
         <source>Sizes are the real encoded files at each format&apos;s own settings and update as you change them.</source>
         <translation>Rozmiary to rzeczywiste zakodowane pliki przy ustawieniach każdego formatu; zmieniają się wraz z ustawieniami.</translation>
     </message>
@@ -16774,6 +16770,178 @@ Czy chcesz go zastąpić?</translation>
     <message>
         <source>Default export folder</source>
         <translation>Domyślny folder eksportu</translation>
+    </message>
+    <message>
+        <source>Could not read image.</source>
+        <translation>Nie można odczytać obrazu.</translation>
+    </message>
+    <message>
+        <source>Recognize and copy text</source>
+        <translation>Rozpoznaj i skopiuj tekst</translation>
+    </message>
+    <message>
+        <source>Hide export watermark</source>
+        <translation>Ukryj znak wodny eksportu</translation>
+    </message>
+    <message>
+        <source>Show export watermark</source>
+        <translation>Pokaż znak wodny eksportu</translation>
+    </message>
+    <message>
+        <source>Watermark settings</source>
+        <translation>Ustawienia znaku wodnego</translation>
+    </message>
+    <message>
+        <source>Split and copy</source>
+        <translation>Podziel i kopiuj</translation>
+    </message>
+    <message>
+        <source>By character</source>
+        <translation>Według znaków</translation>
+    </message>
+    <message>
+        <source>Copy selected</source>
+        <translation>Kopiuj zaznaczenie</translation>
+    </message>
+    <message>
+        <source>Recognized text</source>
+        <translation>Rozpoznany tekst</translation>
+    </message>
+    <message>
+        <source>Recognizing text…</source>
+        <translation>Rozpoznawanie tekstu…</translation>
+    </message>
+    <message>
+        <source>Copy all</source>
+        <translation>Kopiuj wszystko</translation>
+    </message>
+    <message>
+        <source>No text found.</source>
+        <translation>Nie znaleziono tekstu.</translation>
+    </message>
+    <message>
+        <source>Click a line to copy it. Right-click to select words.</source>
+        <translation>Kliknij wiersz, aby go skopiować. Kliknij prawym przyciskiem, aby wybrać słowa.</translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation>Skopiowano</translation>
+    </message>
+    <message>
+        <source>Original proof strip</source>
+        <translation>Pasek odbitki próbnej</translation>
+    </message>
+    <message>
+        <source>Minimal type</source>
+        <translation>Prosty napis</translation>
+    </message>
+    <message>
+        <source>Moon and stars</source>
+        <translation>Księżyc i gwiazdy</translation>
+    </message>
+    <message>
+        <source>Ripple lines</source>
+        <translation>Faliste linie</translation>
+    </message>
+    <message>
+        <source>Delivery ticket</source>
+        <translation>Kwit dostawy</translation>
+    </message>
+    <message>
+        <source>Crop marks</source>
+        <translation>Znaczniki cięcia</translation>
+    </message>
+    <message>
+        <source>Orbital seal</source>
+        <translation>Pieczęć orbitalna</translation>
+    </message>
+    <message>
+        <source>Template</source>
+        <translation>Szablon</translation>
+    </message>
+    <message>
+        <source>Watermark text:</source>
+        <translation>Tekst znaku wodnego:</translation>
+    </message>
+    <message>
+        <source>Import image</source>
+        <translation>Importuj obraz</translation>
+    </message>
+    <message>
+        <source>Save template</source>
+        <translation>Zapisz szablon</translation>
+    </message>
+    <message>
+        <source>Choose a different name.</source>
+        <translation>Wybierz inną nazwę.</translation>
+    </message>
+    <message>
+        <source>Could not save watermark image.</source>
+        <translation>Nie można zapisać obrazu znaku wodnego.</translation>
+    </message>
+    <message>
+        <source>Export Preview</source>
+        <translation>Podgląd eksportu</translation>
+    </message>
+    <message>
+        <source>Add watermark</source>
+        <translation>Dodaj znak wodny</translation>
+    </message>
+    <message>
+        <source>Single image</source>
+        <translation>Jeden obraz</translation>
+    </message>
+    <message>
+        <source>Click again to switch between original and result</source>
+        <translation>Kliknij ponownie, aby przełączyć między oryginałem a wynikiem</translation>
+    </message>
+    <message>
+        <source>Content-Aware Fill</source>
+        <translation>Wypełnianie z uwzględnieniem zawartości</translation>
+    </message>
+    <message>
+        <source>Brush over source pixels in green. The red selection is the area to fill.</source>
+        <translation>Zamaluj obszar źródłowy na zielono. Czerwone zaznaczenie zostanie wypełnione.</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Wyczyść</translation>
+    </message>
+    <message>
+        <source>Processing…</source>
+        <translation>Przetwarzanie…</translation>
+    </message>
+    <message>
+        <source>Add more source pixels and preview again.</source>
+        <translation>Powiększ obszar źródłowy i odśwież podgląd.</translation>
+    </message>
+    <message>
+        <source>Unsaved</source>
+        <translation>Niezapisany</translation>
+    </message>
+    <message>
+        <source>File %1   Scratch %2   CPU %3%   RAM %4 MB</source>
+        <translation>Plik %1   Tymcz. %2   CPU %3%   RAM %4 MB</translation>
+    </message>
+    <message>
+        <source>File: %1
+Scratch folder: %2
+Recovery folder: %3
+Patchy temporary and recovery files: %4
+Disk space available: %5</source>
+        <translation>Plik: %1
+Folder tymczasowy: %2
+Folder odzyskiwania: %3
+Pliki tymczasowe i odzyskiwania: %4
+Wolne miejsce: %5</translation>
+    </message>
+    <message>
+        <source>Set to 300 PPI</source>
+        <translation>Ustaw 300 PPI</translation>
+    </message>
+    <message>
+        <source>Set print resolution to 300 pixels/inch and keep the original pixel dimensions.</source>
+        <translation>Ustaw rozdzielczość druku na 300 pikseli na cal, zachowując wymiary w pikselach.</translation>
     </message>
 </context>
 <context>
@@ -38994,6 +39162,18 @@ Zablokowano: %1</translation>
     <message>
         <source>One output up to 2.61 MP: text only %1, editing one input image %2.</source>
         <translation>Jeden obraz do 2,61 MP: sam tekst %1, edycja jednego obrazu wejściowego %2.</translation>
+    </message>
+    <message>
+        <source>Send to models</source>
+        <translation>Wyślij do modeli</translation>
+    </message>
+    <message>
+        <source>Each selected model receives the same prompt and input images and returns its own result layer.</source>
+        <translation>Każdy model otrzyma te same dane i zwróci osobną warstwę.</translation>
+    </message>
+    <message>
+        <source>Configure the service and API key first.</source>
+        <translation>Najpierw skonfiguruj usługę i klucz API.</translation>
     </message>
 </context>
 <context>

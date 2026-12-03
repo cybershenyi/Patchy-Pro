@@ -227,6 +227,16 @@ void ui_image_size_dialog_unit_and_resolution_links_work() {
       QApplication::processEvents();
       CHECK(std::abs(resolution->value() - 200.0) < 0.05);
       CHECK(dimensions->text().contains(QStringLiteral("1024 px x 768 px")));
+      resample->setChecked(true);
+      resolution_unit->setCurrentIndex(resolution_unit->findData(2.54));
+      width->setValue(10.0);
+      auto* preset300 = dialog->findChild<QPushButton*>("imageSizeSet300Ppi");
+      CHECK(preset300 != nullptr);
+      preset300->click();
+      CHECK(!resample->isChecked());
+      CHECK(resolution_unit->currentData().toDouble() == 1.0);
+      CHECK(resolution->value() == 300.0);
+      CHECK(dimensions->text().contains(QStringLiteral("1024 px x 768 px")));
       widget->grab().save(QStringLiteral("test-artifacts/ui_image_size_dialog_units.png"));
       dialog->accept();
       return;
@@ -239,8 +249,8 @@ void ui_image_size_dialog_unit_and_resolution_links_work() {
   auto& document = patchy::ui::MainWindowTestAccess::document(window);
   CHECK(document.width() == 1024);
   CHECK(document.height() == 768);
-  CHECK(std::abs(document.print_settings().horizontal_ppi - 200.0) < 0.05);
-  CHECK(std::abs(document.print_settings().vertical_ppi - 200.0) < 0.05);
+  CHECK(std::abs(document.print_settings().horizontal_ppi - 300.0) < 0.05);
+  CHECK(std::abs(document.print_settings().vertical_ppi - 300.0) < 0.05);
 }
 
 // Canvas Size converts its fields like Image Size: pixels stay the truth, the two
@@ -1121,7 +1131,7 @@ void ui_dragged_image_file_opens_document_tab() {
   CHECK(saw_open_progress);
   CHECK(tabs->count() == 2);
   CHECK(tabs->tabText(tabs->currentIndex()) == QStringLiteral("drag-open.png"));
-  CHECK(window.windowTitle() == QStringLiteral("Patchy Pro 2026 · 1.44.28 Beta"));
+  CHECK(window.windowTitle() == QStringLiteral("Patchy Pro 2026 · 1.44.29 Beta"));
   canvas = require_canvas(window);
   auto* layer_list = window.findChild<QListWidget*>(QStringLiteral("layerList"));
   auto* active_layer_info = window.findChild<QLabel*>(QStringLiteral("activeLayerInfoLabel"));

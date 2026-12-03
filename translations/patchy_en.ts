@@ -13099,10 +13099,6 @@ Each item&apos;s own View setting still applies.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Export for Web</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Sizes are the real encoded files at each format&apos;s own settings and update as you change them.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -16698,6 +16694,174 @@ Do you want to replace it?</source>
     </message>
     <message>
         <source>Default export folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not read image.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recognize and copy text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hide export watermark</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show export watermark</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Watermark settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Split and copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>By character</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy selected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recognized text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recognizing text…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy all</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No text found.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Click a line to copy it. Right-click to select words.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Original proof strip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Minimal type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moon and stars</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ripple lines</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delivery ticket</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Crop marks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Orbital seal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Template</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Watermark text:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save template</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose a different name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not save watermark image.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export Preview</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add watermark</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Single image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Click again to switch between original and result</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Content-Aware Fill</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Brush over source pixels in green. The red selection is the area to fill.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Processing…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add more source pixels and preview again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unsaved</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>File %1   Scratch %2   CPU %3%   RAM %4 MB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>File: %1
+Scratch folder: %2
+Recovery folder: %3
+Patchy temporary and recovery files: %4
+Disk space available: %5</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set to 300 PPI</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set print resolution to 300 pixels/inch and keep the original pixel dimensions.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -38784,6 +38948,18 @@ Locked: %1</source>
     </message>
     <message>
         <source>One output up to 2.61 MP: text only %1, editing one input image %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Send to models</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Each selected model receives the same prompt and input images and returns its own result layer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Configure the service and API key first.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

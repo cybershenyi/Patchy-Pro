@@ -1,3 +1,4 @@
+#include "ui/proof_watermark.hpp"
 #include "ui/document_save_coordinator.hpp"
 #include "ui/save_progress.hpp"
 
@@ -240,10 +241,21 @@ void settle_unsupported_blend_modes(Document& snapshot, LayeredSaveFormat format
 std::optional<DocumentSaveResult> DocumentSaveCoordinator::write_prepared(
     std::int64_t session_id, const QString& path, const QString& extension,
     const ImageSaveOptions& effective_image_options, bool quiet, bool export_copy, bool discards_layers,
-    const std::optional<SaveWatermark>& watermark, bool stamp_save) {
+    const std::optional<SaveWatermark>& watermark, bool stamp_save, bool proof_export) {
   auto* target = host_.find_session(session_id);
   if (target == nullptr) return std::nullopt;
   std::vector<std::string> writer_notices;
+  std::optional<Document> proof_copy;
+  if (proof_export && !is_photoshop_document_extension(extension)) {
+    auto& proof = ProofWatermarks::instance();
+    if (proof.current().enabled) {
+      proof_copy.emplace(std::as_const(target->document));
+      const bool animated = effective_image_options.gif_animate || effective_image_options.webp_animate ||
+                            effective_image_options.jxl_animate || effective_image_options.apng_animate;
+      add_proof_watermark(*proof_copy, proof.current(), proof.tile(), animated);
+    }
+  }
+  const auto& export_source = proof_copy ? *proof_copy : std::as_const(target->document);
   if (is_photoshop_document_extension(extension)) {
     // Linked smart objects store their path relative to the document's folder, which
     // is only known here (a never-saved document has none, and Save As can move it).
@@ -292,7 +304,7 @@ std::optional<DocumentSaveResult> DocumentSaveCoordinator::write_prepared(
   } else if (extension == QStringLiteral("ora")) {
     // Layered OpenRaster save from a copy-on-write snapshot on a worker; the writer bakes
     // what ORA cannot hold (the save warned first) and reports it.
-    const Document snapshot = std::as_const(*target).document_for_write();
+    const Document snapshot = proof_copy ? *proof_copy : std::as_const(*target).document_for_write();
     host_.run_write(path, /*on_worker*/ true, !quiet, [&snapshot, &path, &writer_notices](SaveProgress& progress) {
       const ScopedSaveProgress scope(progress);
       ora::DocumentIo::write_file(snapshot, to_filesystem_path(path), &writer_notices);
@@ -301,7 +313,7 @@ std::optional<DocumentSaveResult> DocumentSaveCoordinator::write_prepared(
     // Structure-preserving vector write (never write_flat_image_file):
     // shape layers stay SVG vectors, the writer reports what it baked.
     std::optional<Document> narrowed;
-    svg::DocumentIo::write_file(document_for_8bit_writer(target->document, narrowed), to_filesystem_path(path),
+    svg::DocumentIo::write_file(document_for_8bit_writer(export_source, narrowed), to_filesystem_path(path),
                                 &writer_notices);
   } else {
     // A JPEG Save or Save As records itself like a PSD save (decided October 25, 2026); its
@@ -313,7 +325,7 @@ std::optional<DocumentSaveResult> DocumentSaveCoordinator::write_prepared(
     // Editable PDF keeps layers and reports what it baked, like the SVG writer. Every flat
     // format and PDF writes a copy-on-write snapshot on a worker (a one-page PDF of a grid
     // of scanned pages took 10 s on this thread); PDF reports its pages.
-    const Document snapshot = std::as_const(target->document);
+    const Document snapshot = export_source;
     // A layered TIFF carries Photoshop layer records; a flat one is the composite.
     const bool layered_tiff = is_tiff_extension(extension) && effective_image_options.tiff_layers.value_or(false);
     host_.run_write(path, /*on_worker*/ true, !quiet,

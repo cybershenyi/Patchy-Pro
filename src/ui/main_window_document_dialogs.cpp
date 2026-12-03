@@ -768,7 +768,12 @@ std::optional<ImageSizeSettings> request_image_size_settings(QWidget* parent, co
   hint_policy.setRetainSizeWhenHidden(true);
   resample_hint->setSizePolicy(hint_policy);
   resample_hint->setVisible(false);
-  controls_layout->addSpacing(26);
+  auto* print_300 = new QPushButton(QObject::tr("Set to 300 PPI"), &dialog);
+  print_300->setObjectName("imageSizeSet300Ppi");
+  print_300->setAutoDefault(false);
+  print_300->setToolTip(QObject::tr("Set print resolution to 300 pixels/inch and keep the original pixel dimensions."));
+  grid->addWidget(print_300, 7, 1, 1, 3, Qt::AlignLeft);
+  controls_layout->addSpacing(8);
   controls_layout->addWidget(resample_hint);
   controls_layout->addStretch(1);
 
@@ -937,6 +942,13 @@ std::optional<ImageSizeSettings> request_image_size_settings(QWidget* parent, co
     } else {
       refresh_all(nullptr);
     }
+  });
+
+  QObject::connect(print_300, &QPushButton::clicked, &dialog, [&] {
+    resample->setChecked(false);
+    resolution_unit->setCurrentIndex(resolution_unit->findData(1.0));
+    state.ppi = 300.0;
+    refresh_all(nullptr);
   });
 
   auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);

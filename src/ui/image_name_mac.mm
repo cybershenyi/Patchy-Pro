@@ -1,29 +1,67 @@
 #import <Vision/Vision.h>
 #include "ui/document_file_rename.hpp"
+#include "ui/ocr_clipboard.hpp"
 
 #include <QDateTime>
 #include <QHash>
 #include <QRegularExpression>
 #include <QSet>
+#include <QObject>
 
 namespace patchy::ui {
 
-QString suggested_image_stem(const QImage& image) {
-  @autoreleasepool {
+namespace {
+NSArray<VNRecognizedTextObservation*>* recognized_lines(const QImage& image, QString* error) {
     CGImageRef pixels = image.toCGImage();
-    if (!pixels) return {};
+    if (!pixels) { if(error) *error=QObject::tr("Could not read image."); return nil; }
     VNImageRequestHandler* reader = [[VNImageRequestHandler alloc] initWithCGImage:pixels options:@{}];
     CGImageRelease(pixels);
     VNRecognizeTextRequest* request = [[VNRecognizeTextRequest alloc] init];
     request.recognitionLevel = VNRequestTextRecognitionLevelAccurate;
     request.recognitionLanguages = @[@"zh-Hans", @"en-US"];
-    if (![reader performRequests:@[request] error:nil]) return {};
+    NSError* problem=nil;
+    if (![reader performRequests:@[request] error:&problem]) {
+      if(error) *error=QString::fromNSString(problem.localizedDescription);
+      return nil;
+    }
+    return request.results;
+}
+}
+QStringList mac_ocr_lines(const QImage& image, QString* error) {
+  @autoreleasepool {
+    QStringList lines;
+    for (VNRecognizedTextObservation* line in recognized_lines(image,error)) {
+      auto candidate=[line topCandidates:1].firstObject;
+      if (candidate) {
+        const auto text=QString::fromNSString(candidate.string).trimmed();
+        if(!text.isEmpty()) lines.push_back(text);
+      }
+    }
+    return lines;
+  }
+}
+QStringList mac_word_tokens(const QString& text) {
+  @autoreleasepool {
+    NSString* s=text.toNSString();
+    __block NSUInteger end=0;
+    __block QStringList tokens;
+    [s enumerateSubstringsInRange:NSMakeRange(0,s.length) options:NSStringEnumerationByWords|NSStringEnumerationLocalized
+       usingBlock:^(NSString* word, NSRange range, NSRange, BOOL*) {
+      if(range.location>end) tokens << text.mid(end,range.location-end);
+      tokens << QString::fromNSString(word); end=NSMaxRange(range);
+    }];
+    if(end<s.length) tokens << text.mid(end);
+    return tokens;
+  }
+}
+QString suggested_image_stem(const QImage& image) {
+  @autoreleasepool {
     QString title;
     double largest = 0;
     QStringList lines;
     const QRegularExpression letters(QStringLiteral("\\p{L}"));
     const QRegularExpression unsafe(QStringLiteral("[^\\p{L}\\p{N} _-]+"));
-    for (VNRecognizedTextObservation* line in request.results) {
+    for (VNRecognizedTextObservation* line in recognized_lines(image,nullptr)) {
       VNRecognizedText* candidate = [line topCandidates:1].firstObject;
       if (!candidate || candidate.confidence < 0.35) continue;
       QString text = QString::fromNSString(candidate.string).simplified();

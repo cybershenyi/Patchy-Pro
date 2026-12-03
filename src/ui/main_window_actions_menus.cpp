@@ -607,6 +607,11 @@ void MainWindow::build_menu_bar_actions(ActionBuildContext& ctx) {
   close_action->setObjectName(QStringLiteral("fileCloseAction"));
   close_all_action->setObjectName(QStringLiteral("fileCloseAllAction"));
   preferences_action->setObjectName(QStringLiteral("filePreferencesAction"));
+#ifdef Q_OS_MACOS
+  auto* interface_settings = new QAction(this);
+  interface_settings->setObjectName(QStringLiteral("studioInterfaceSettings"));
+  connect(interface_settings, &QAction::triggered, this, [this] { show_preferences(PreferencesPage::Application); });
+#endif
   new_action->setIcon(style()->standardIcon(QStyle::SP_FileIcon));
   open_action->setIcon(style()->standardIcon(QStyle::SP_DialogOpenButton));
   save_action->setIcon(style()->standardIcon(QStyle::SP_DialogSaveButton));

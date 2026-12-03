@@ -6,6 +6,7 @@
 
 #include "core/document.hpp"
 #include "ui/image_save_options.hpp"
+#include "ui/proof_watermark.hpp"
 
 #include <QColor>
 #include <QImage>
@@ -42,12 +43,13 @@ enum class WebExportFormat : std::uint8_t { Jpeg, Webp, Png, Gif, Avif, Jxl };
 
 enum class WebExportResample : std::uint8_t { Smooth, PixelArt };
 // Persisted as exportForWeb/compare ("split", "sideBySide", "result", "quad"). Append-only.
-enum class WebExportCompare : std::uint8_t { Split, SideBySide, ResultOnly, Quad };
+enum class WebExportCompare : std::uint8_t { Split, SideBySide, ResultOnly, Quad, Single };
 
 // Everything the dialog remembers (exportForWeb/* settings keys, docs/web-export.md),
 // plus the output size, which is per document and never persisted. Each format keeps its
 // own settings.
 struct WebExportSettings {
+  ProofWatermark proof;
   WebExportFormat format{WebExportFormat::Jpeg};
   int jpeg_quality{80};
   bool jpeg_progressive{true};
@@ -176,6 +178,8 @@ void save_web_export_user_presets(const std::vector<WebExportPreset>& presets);
 // One encode the engine runs: a format at a settings signature. `animate` encodes from the
 // whole document (the animated writers need the layers); otherwise from the prepared one.
 struct WebExportJob {
+  ProofWatermark proof;
+  QImage proof_tile;
   WebExportFormat format{WebExportFormat::Jpeg};
   ImageSaveOptions geometry;
   ImageSaveOptions options;

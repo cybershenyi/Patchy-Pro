@@ -13152,10 +13152,6 @@ Each item&apos;s own View setting still applies.</source>
         <translation>Полноцветный</translation>
     </message>
     <message>
-        <source>Export for Web</source>
-        <translation>Экспорт для веба</translation>
-    </message>
-    <message>
         <source>Sizes are the real encoded files at each format&apos;s own settings and update as you change them.</source>
         <translation>Размеры соответствуют реально закодированным файлам с настройками каждого формата и обновляются при их изменении.</translation>
     </message>
@@ -16774,6 +16770,178 @@ Do you want to replace it?</source>
     <message>
         <source>Default export folder</source>
         <translation>Папка экспорта по умолчанию</translation>
+    </message>
+    <message>
+        <source>Could not read image.</source>
+        <translation>Не удалось прочитать изображение.</translation>
+    </message>
+    <message>
+        <source>Recognize and copy text</source>
+        <translation>Распознать и скопировать текст</translation>
+    </message>
+    <message>
+        <source>Hide export watermark</source>
+        <translation>Скрыть водяной знак экспорта</translation>
+    </message>
+    <message>
+        <source>Show export watermark</source>
+        <translation>Показать водяной знак экспорта</translation>
+    </message>
+    <message>
+        <source>Watermark settings</source>
+        <translation>Настройки водяного знака</translation>
+    </message>
+    <message>
+        <source>Split and copy</source>
+        <translation>Разбить и скопировать</translation>
+    </message>
+    <message>
+        <source>By character</source>
+        <translation>По символам</translation>
+    </message>
+    <message>
+        <source>Copy selected</source>
+        <translation>Копировать выбранное</translation>
+    </message>
+    <message>
+        <source>Recognized text</source>
+        <translation>Распознанный текст</translation>
+    </message>
+    <message>
+        <source>Recognizing text…</source>
+        <translation>Распознавание текста…</translation>
+    </message>
+    <message>
+        <source>Copy all</source>
+        <translation>Копировать всё</translation>
+    </message>
+    <message>
+        <source>No text found.</source>
+        <translation>Текст не найден.</translation>
+    </message>
+    <message>
+        <source>Click a line to copy it. Right-click to select words.</source>
+        <translation>Щелчок копирует строку. Правая кнопка позволяет выбрать слова.</translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation>Скопировано</translation>
+    </message>
+    <message>
+        <source>Original proof strip</source>
+        <translation>Пробная полоса</translation>
+    </message>
+    <message>
+        <source>Minimal type</source>
+        <translation>Простой текст</translation>
+    </message>
+    <message>
+        <source>Moon and stars</source>
+        <translation>Луна и звёзды</translation>
+    </message>
+    <message>
+        <source>Ripple lines</source>
+        <translation>Волнистые линии</translation>
+    </message>
+    <message>
+        <source>Delivery ticket</source>
+        <translation>Талон выдачи</translation>
+    </message>
+    <message>
+        <source>Crop marks</source>
+        <translation>Метки обрезки</translation>
+    </message>
+    <message>
+        <source>Orbital seal</source>
+        <translation>Орбитальная печать</translation>
+    </message>
+    <message>
+        <source>Template</source>
+        <translation>Шаблон</translation>
+    </message>
+    <message>
+        <source>Watermark text:</source>
+        <translation>Текст водяного знака:</translation>
+    </message>
+    <message>
+        <source>Import image</source>
+        <translation>Импортировать изображение</translation>
+    </message>
+    <message>
+        <source>Save template</source>
+        <translation>Сохранить шаблон</translation>
+    </message>
+    <message>
+        <source>Choose a different name.</source>
+        <translation>Выберите другое имя.</translation>
+    </message>
+    <message>
+        <source>Could not save watermark image.</source>
+        <translation>Не удалось сохранить изображение водяного знака.</translation>
+    </message>
+    <message>
+        <source>Export Preview</source>
+        <translation>Предпросмотр экспорта</translation>
+    </message>
+    <message>
+        <source>Add watermark</source>
+        <translation>Добавить водяной знак</translation>
+    </message>
+    <message>
+        <source>Single image</source>
+        <translation>Одно изображение</translation>
+    </message>
+    <message>
+        <source>Click again to switch between original and result</source>
+        <translation>Нажмите снова для переключения между оригиналом и результатом</translation>
+    </message>
+    <message>
+        <source>Content-Aware Fill</source>
+        <translation>Заливка с учётом содержимого</translation>
+    </message>
+    <message>
+        <source>Brush over source pixels in green. The red selection is the area to fill.</source>
+        <translation>Отметьте зелёным область образца. Красным отмечена область заливки.</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Очистить</translation>
+    </message>
+    <message>
+        <source>Processing…</source>
+        <translation>Обработка…</translation>
+    </message>
+    <message>
+        <source>Add more source pixels and preview again.</source>
+        <translation>Расширьте область образца и повторите предпросмотр.</translation>
+    </message>
+    <message>
+        <source>Unsaved</source>
+        <translation>Не сохранён</translation>
+    </message>
+    <message>
+        <source>File %1   Scratch %2   CPU %3%   RAM %4 MB</source>
+        <translation>Файл %1   Врем. %2   CPU %3%   RAM %4 MB</translation>
+    </message>
+    <message>
+        <source>File: %1
+Scratch folder: %2
+Recovery folder: %3
+Patchy temporary and recovery files: %4
+Disk space available: %5</source>
+        <translation>Файл: %1
+Временная папка: %2
+Папка восстановления: %3
+Временные файлы и файлы восстановления: %4
+Свободное место: %5</translation>
+    </message>
+    <message>
+        <source>Set to 300 PPI</source>
+        <translation>Установить 300 PPI</translation>
+    </message>
+    <message>
+        <source>Set print resolution to 300 pixels/inch and keep the original pixel dimensions.</source>
+        <translation>Установить разрешение печати 300 пикселей на дюйм с сохранением размеров в пикселях.</translation>
     </message>
 </context>
 <context>
@@ -38994,6 +39162,18 @@ Locked: %1</source>
     <message>
         <source>One output up to 2.61 MP: text only %1, editing one input image %2.</source>
         <translation>Одно изображение до 2,61 Мп: только по тексту %1, с одним исходным изображением %2.</translation>
+    </message>
+    <message>
+        <source>Send to models</source>
+        <translation>Отправить моделям</translation>
+    </message>
+    <message>
+        <source>Each selected model receives the same prompt and input images and returns its own result layer.</source>
+        <translation>Каждая выбранная модель получит одинаковые входные данные и вернёт отдельный слой.</translation>
+    </message>
+    <message>
+        <source>Configure the service and API key first.</source>
+        <translation>Сначала настройте службу и ключ API.</translation>
     </message>
 </context>
 <context>

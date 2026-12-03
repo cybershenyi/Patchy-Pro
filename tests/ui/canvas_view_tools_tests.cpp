@@ -9308,6 +9308,17 @@ void ui_edit_fill_dialog_content_aware_fills_selection() {
     CHECK(layer != nullptr);
     return layer != nullptr ? layer->pixels() : patchy::PixelBuffer{};
   };
+  QTimer sampling_timer;
+  QObject::connect(&sampling_timer, &QTimer::timeout, [] {
+    auto* dialog = QApplication::activeModalWidget();
+    if (dialog != nullptr) {
+      auto* apply = dialog->findChild<QPushButton*>(QStringLiteral("applyFillSampling"));
+      if (apply != nullptr && apply->isEnabled()) {
+        apply->click();
+      }
+    }
+  });
+  sampling_timer.start(30);
   // Answers the dialog with Content-Aware, `new_layer` ticked or not. Mode and Opacity
   // follow Add to New Layer; with it ticked the dialog picks Multiply at 60%.
   const auto accept_content_aware = [&](bool new_layer, const char* artifact) {

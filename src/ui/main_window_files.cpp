@@ -6819,7 +6819,8 @@ bool MainWindow::save_document_to_path(QString path, std::optional<ImageSaveOpti
     const auto saved = DocumentSaveCoordinator(host).write_prepared(saving_session_id, path, extension,
                                                                     effective_image_options, quiet,
                                                                     policy.export_copy, discards_layers, watermark,
-                                                                    save_metadata_mode != SaveMetadataMode::None);
+                                                                    save_metadata_mode != SaveMetadataMode::None,
+                                                                    policy.export_copy && property("studioExportSaving").toBool());
     if (!saved.has_value()) {
       return false;
     }

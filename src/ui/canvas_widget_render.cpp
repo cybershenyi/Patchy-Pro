@@ -7,6 +7,7 @@
 // mask display overlay). Pure function moves from canvas_widget.cpp; behavior
 // must stay identical.
 
+#include "ui/proof_watermark.hpp"
 #include "ui/canvas_widget.hpp"
 
 #include "color/color_management.hpp"
@@ -1678,6 +1679,13 @@ void CanvasWidget::paintEvent(QPaintEvent* event) {
     painter.restore();
   }
 
+  const auto& proof = ProofWatermarks::instance();
+  if (proof.current().enabled) {
+    painter.save();
+    painter.setTransform(view_transform().to_widget(), true);
+    draw_proof_watermark(painter, QSize(document_->width(), document_->height()), proof.current(), proof.tile());
+    painter.restore();
+  }
   // Rect-based overlays compute in the upright frame and turn with a rotated view.
   std::optional<UprightOverlayScope> upright_overlays;
   upright_overlays.emplace(*this, &painter);

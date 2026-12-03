@@ -21,4 +21,5 @@
     <file alias="slab_tiles.png">textures/slab_tiles.png</file>
     <file alias="snow_02.png">textures/snow_02.png</file>
   </qresource>
+  <qresource prefix="/patchy/proofs"><file alias="review.png">watermark/review.png</file></qresource>
 </RCC>

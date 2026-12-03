@@ -1,3 +1,9 @@
+#include "ui/scratch_location.hpp"
+#include "ui/document_recovery.hpp"
+#include <QDirIterator>
+#include <QHelpEvent>
+#include <QToolTip>
+#include <future>
 #include <QInputDialog>
 #include <QElapsedTimer>
 #include <ctime>
@@ -5807,7 +5813,20 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     canvas_->document_changed();
   });
   statusBar()->addPermanentWidget(hdr_exposure_spin_);
-  auto* resources = new QLabel(this);
+  class ResourceLabel final : public QLabel {
+   public:
+    using QLabel::QLabel;
+    std::function<QString()> details;
+    bool event(QEvent* event) override {
+      if (event->type() == QEvent::ToolTip && details) {
+        auto* help = static_cast<QHelpEvent*>(event);
+        QToolTip::showText(help->globalPos(), details().toHtmlEscaped().replace("\n","<br>"), this);
+        return true;
+      }
+      return QLabel::event(event);
+    }
+  };
+  auto* resources = new ResourceLabel(this);
   resources->setObjectName("studioProcessUsage");
   resources->setToolTip(QStringLiteral("Patchy · CPU / RAM"));
   statusBar()->addPermanentWidget(resources);
@@ -5824,8 +5843,11 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     return double(std::clock()) / CLOCKS_PER_SEC;
 #endif
   };
+  struct DiskUsage { QString path, recovery; qint64 used{}, free{-1}; };
+  struct DiskSample { std::future<DiskUsage> pending; DiskUsage latest; int ticks{}; };
+  auto disk = std::make_shared<DiskSample>();
   connect(sampler, &QTimer::timeout, resources,
-          [resources, elapsed, process_seconds, previous = process_seconds()]() mutable {
+          [this, resources, disk, elapsed, process_seconds, previous = process_seconds()]() mutable {
             const auto current = process_seconds();
             const auto ms = elapsed.restart();
             const double cpu = ms > 0 ? 100000.0 * (current - previous) / ms : 0;
@@ -5844,9 +5866,50 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     QFile stat("/proc/self/statm");
     if (stat.open(QIODevice::ReadOnly)) bytes = stat.readLine().simplified().split(' ').value(1).toULongLong() * sysconf(_SC_PAGESIZE);
 #endif
-            if (bytes)
-              resources->setText(QStringLiteral("CPU %1%   %2 MB").arg(cpu, 0, 'f', 1).arg(bytes / 1048576));
+            if (disk->pending.valid() && disk->pending.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+              disk->latest = disk->pending.get();
+            if (!disk->pending.valid() && disk->ticks++ % 8 == 0) {
+              disk->pending = std::async(std::launch::async, [] {
+                DiskUsage usage;
+                usage.path = scratch_directory();
+#ifndef Q_OS_WASM
+                usage.recovery = RecoveryInstanceFolder::recovery_root();
+#endif
+                const QStorageInfo volume(usage.path);
+                if (volume.isReady()) usage.free = volume.bytesAvailable();
+                const auto count_folder = [&](const QString& path) {
+                  if (path.isEmpty() || QFileInfo(path).isSymLink()) return;
+                  QDirIterator it(path, QDir::Files | QDir::NoSymLinks | QDir::Hidden, QDirIterator::Subdirectories);
+                  while (it.hasNext()) usage.used += it.nextFileInfo().size();
+                };
+                count_folder(usage.recovery);
+                const QDir base(usage.path);
+                for (const auto& dir : base.entryInfoList({"patchy-encode-*","patchy-so-edit-*"}, QDir::Dirs | QDir::NoSymLinks))
+                  count_folder(dir.absoluteFilePath());
+                for (const auto& scan : base.entryInfoList({"patchy-scan-*"}, QDir::Files | QDir::NoSymLinks))
+                  usage.used += scan.size();
+                return usage;
+              });
+            }
+            const auto format = [](qint64 value) { return QLocale().formattedDataSize(value, 1); };
+            const QString path = has_active_document() ? session().path : QString();
+            QFileInfo file(path);
+            const auto size = path.isEmpty() ? (has_active_document() ? QObject::tr("Unsaved") : QStringLiteral("—"))
+                : file.isFile() ? format(file.size()) : QStringLiteral("—");
+            const auto scratch = disk->latest.path.isEmpty() ? QStringLiteral("…") : format(disk->latest.used);
+            resources->setText(QObject::tr("File %1   Scratch %2   CPU %3%   RAM %4 MB")
+              .arg(size,scratch,QString::number(cpu,'f',1),bytes ? QString::number(bytes / 1048576) : QStringLiteral("—")));
+
           });
+  resources->details = [this,disk] {
+    const QString path=has_active_document()?session().path:QString();
+    const QString size=has_active_document()?QObject::tr("Unsaved"):QStringLiteral("—");
+    const auto format=[](qint64 n){return QLocale().formattedDataSize(n,1);};
+    const auto scratch=disk->latest.path.isEmpty()?QStringLiteral("…"):format(disk->latest.used);
+            return QObject::tr("File: %1\nScratch folder: %2\nRecovery folder: %3\nPatchy temporary and recovery files: %4\nDisk space available: %5")
+              .arg(path.isEmpty()?size:path,disk->latest.path,disk->latest.recovery,scratch,
+                   disk->latest.free>=0 ? format(disk->latest.free) : QStringLiteral("—"));
+  };
   sampler->start(2000);
 
   hdr_exposure_spin_->hide();

@@ -77,3 +77,7 @@ A `patchy.*` scripting call and a Linux keyring (Secret Service) store in place 
 ## Related documents
 
 - [openai-images-tabs.md](openai-images-tabs.md): the Expand, Animate and Describe tabs.
+
+## Studio multi-model dispatch
+
+For Create, Edit and Remove, Send to models chooses configured providers and an output count per model. The dialog shows the destination and uses the corresponding provider key. Confirming sends parallel requests and shows each model's status and results independently. Results are written on separate model-named layers. Remove starts at one variation, and Edit remembers its last count. Stop cancels the outstanding requests.

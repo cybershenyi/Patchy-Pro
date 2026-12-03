@@ -1504,6 +1504,9 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       src/ui/image_save_option_keys.cpp
       src/ui/image_save_options_dialog.cpp
       src/ui/web_export.hpp
+      src/ui/ocr_clipboard.cpp
+      src/ui/proof_watermark.cpp
+      src/ui/proof_watermark.hpp
       src/ui/web_export.cpp
       src/ui/layer_style_dialog.cpp
       src/ui/layer_style_dialog_controls.cpp
@@ -1664,6 +1667,7 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       src/ui/mask_properties_dialog.hpp
       src/ui/mask_properties_dialog.cpp
       src/ui/fill_dialog.hpp
+      src/ui/fill_sampling.cpp
       src/ui/fill_dialog.cpp
       src/ui/layer_lock_dialog.hpp
       src/ui/layer_lock_dialog.cpp

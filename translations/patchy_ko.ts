@@ -13080,10 +13080,6 @@ Each item&apos;s own View setting still applies.</source>
         <translation>풀 컬러</translation>
     </message>
     <message>
-        <source>Export for Web</source>
-        <translation>웹용으로 내보내기</translation>
-    </message>
-    <message>
         <source>Sizes are the real encoded files at each format&apos;s own settings and update as you change them.</source>
         <translation>크기는 각 형식의 설정으로 실제 인코딩한 파일의 크기이며 설정을 바꾸면 업데이트됩니다.</translation>
     </message>
@@ -16660,6 +16656,178 @@ Do you want to replace it?</source>
     <message>
         <source>Default export folder</source>
         <translation>기본 내보내기 폴더</translation>
+    </message>
+    <message>
+        <source>Could not read image.</source>
+        <translation>이미지를 읽을 수 없습니다.</translation>
+    </message>
+    <message>
+        <source>Recognize and copy text</source>
+        <translation>텍스트 인식 및 복사</translation>
+    </message>
+    <message>
+        <source>Hide export watermark</source>
+        <translation>내보내기 워터마크 숨기기</translation>
+    </message>
+    <message>
+        <source>Show export watermark</source>
+        <translation>내보내기 워터마크 표시</translation>
+    </message>
+    <message>
+        <source>Watermark settings</source>
+        <translation>워터마크 설정</translation>
+    </message>
+    <message>
+        <source>Split and copy</source>
+        <translation>단어로 나누어 복사</translation>
+    </message>
+    <message>
+        <source>By character</source>
+        <translation>글자 단위</translation>
+    </message>
+    <message>
+        <source>Copy selected</source>
+        <translation>선택 항목 복사</translation>
+    </message>
+    <message>
+        <source>Recognized text</source>
+        <translation>인식된 텍스트</translation>
+    </message>
+    <message>
+        <source>Recognizing text…</source>
+        <translation>텍스트 인식 중…</translation>
+    </message>
+    <message>
+        <source>Copy all</source>
+        <translation>모두 복사</translation>
+    </message>
+    <message>
+        <source>No text found.</source>
+        <translation>텍스트를 찾지 못했습니다.</translation>
+    </message>
+    <message>
+        <source>Click a line to copy it. Right-click to select words.</source>
+        <translation>줄을 클릭하면 복사합니다. 오른쪽 클릭으로 단어를 선택하세요.</translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation>복사됨</translation>
+    </message>
+    <message>
+        <source>Original proof strip</source>
+        <translation>교정용 띠</translation>
+    </message>
+    <message>
+        <source>Minimal type</source>
+        <translation>간결한 글자</translation>
+    </message>
+    <message>
+        <source>Moon and stars</source>
+        <translation>달과 별</translation>
+    </message>
+    <message>
+        <source>Ripple lines</source>
+        <translation>물결선</translation>
+    </message>
+    <message>
+        <source>Delivery ticket</source>
+        <translation>납품 티켓</translation>
+    </message>
+    <message>
+        <source>Crop marks</source>
+        <translation>재단선</translation>
+    </message>
+    <message>
+        <source>Orbital seal</source>
+        <translation>궤도 인장</translation>
+    </message>
+    <message>
+        <source>Template</source>
+        <translation>템플릿</translation>
+    </message>
+    <message>
+        <source>Watermark text:</source>
+        <translation>워터마크 텍스트:</translation>
+    </message>
+    <message>
+        <source>Import image</source>
+        <translation>이미지 가져오기</translation>
+    </message>
+    <message>
+        <source>Save template</source>
+        <translation>템플릿 저장</translation>
+    </message>
+    <message>
+        <source>Choose a different name.</source>
+        <translation>다른 이름을 선택하세요.</translation>
+    </message>
+    <message>
+        <source>Could not save watermark image.</source>
+        <translation>워터마크 이미지를 저장할 수 없습니다.</translation>
+    </message>
+    <message>
+        <source>Export Preview</source>
+        <translation>내보내기 미리보기</translation>
+    </message>
+    <message>
+        <source>Add watermark</source>
+        <translation>워터마크 추가</translation>
+    </message>
+    <message>
+        <source>Single image</source>
+        <translation>단일 이미지</translation>
+    </message>
+    <message>
+        <source>Click again to switch between original and result</source>
+        <translation>다시 클릭하면 원본과 결과가 전환됩니다</translation>
+    </message>
+    <message>
+        <source>Content-Aware Fill</source>
+        <translation>내용 인식 채우기</translation>
+    </message>
+    <message>
+        <source>Brush over source pixels in green. The red selection is the area to fill.</source>
+        <translation>녹색 샘플 영역을 브러시로 조정하세요. 빨간색은 채울 영역입니다.</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>지우기</translation>
+    </message>
+    <message>
+        <source>Processing…</source>
+        <translation>처리 중…</translation>
+    </message>
+    <message>
+        <source>Add more source pixels and preview again.</source>
+        <translation>샘플 영역을 넓힌 후 다시 미리 보세요.</translation>
+    </message>
+    <message>
+        <source>Unsaved</source>
+        <translation>저장되지 않음</translation>
+    </message>
+    <message>
+        <source>File %1   Scratch %2   CPU %3%   RAM %4 MB</source>
+        <translation>파일 %1   임시 %2   CPU %3%   RAM %4 MB</translation>
+    </message>
+    <message>
+        <source>File: %1
+Scratch folder: %2
+Recovery folder: %3
+Patchy temporary and recovery files: %4
+Disk space available: %5</source>
+        <translation>파일 %1
+임시 폴더 %2
+복구 폴더 %3
+임시 및 복구 파일 %4
+디스크 여유 공간 %5</translation>
+    </message>
+    <message>
+        <source>Set to 300 PPI</source>
+        <translation>300 PPI로 설정</translation>
+    </message>
+    <message>
+        <source>Set print resolution to 300 pixels/inch and keep the original pixel dimensions.</source>
+        <translation>원래 픽셀 크기를 유지하고 인쇄 해상도를 300 PPI로 설정합니다.</translation>
     </message>
 </context>
 <context>
@@ -38744,6 +38912,18 @@ Locked: %1</source>
     <message>
         <source>One output up to 2.61 MP: text only %1, editing one input image %2.</source>
         <translation>261만 화소 이하 한 장 출력 시 텍스트만 입력하면 %1, 한 장을 입력해 편집하면 총 %2입니다.</translation>
+    </message>
+    <message>
+        <source>Send to models</source>
+        <translation>여러 모델에 전송</translation>
+    </message>
+    <message>
+        <source>Each selected model receives the same prompt and input images and returns its own result layer.</source>
+        <translation>선택한 모델마다 같은 지시와 이미지를 보내고 결과를 별도 레이어에 추가합니다.</translation>
+    </message>
+    <message>
+        <source>Configure the service and API key first.</source>
+        <translation>먼저 서비스와 API 키를 설정하세요.</translation>
     </message>
 </context>
 <context>

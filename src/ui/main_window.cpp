@@ -10,6 +10,9 @@
 #ifdef Q_OS_MACOS
 #include <mach/mach.h>
 #elif defined(Q_OS_WIN)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <windows.h>
 #include <psapi.h>
 #elif defined(Q_OS_LINUX)

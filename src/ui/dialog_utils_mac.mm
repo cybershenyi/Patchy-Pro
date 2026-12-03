@@ -386,6 +386,7 @@ void install_title_language_button(QWidget* owner) {
         [background setNeedsDisplay:YES];
       }
       if (qobject_cast<QDialog*>(owner_)) {
+        if (owner_->objectName() == "studioDealer") window.titleVisibility = NSWindowTitleHidden;
         if (host && owner_->objectName() == "patchyPreferencesDialog") {
           window.titleVisibility = NSWindowTitleHidden;
           NSStackView* group = nil;

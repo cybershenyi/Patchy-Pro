@@ -4,6 +4,7 @@
 #include <QRect>
 #include <array>
 #include <optional>
+#include <functional>
 
 #include "core/pattern_resource.hpp"
 #include "core/vector_shape.hpp"
@@ -26,7 +27,8 @@ struct InspectorPaint {
 
 std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget* canvas,
                                                    InspectorPaint initial, const PatternStore& patterns,
-                                                   QSize bounds, const QList<QColor>& documentColors);
+                                                   QRect area, const QList<QColor>& documentColors,
+                                                   std::function<void(std::optional<InspectorPaint>)> preview);
 std::vector<InspectorPaint> decode_inspector_paints(const VectorFill&, ScriptEngineHost&, const PatternStore&);
 bool encode_inspector_paints(const std::vector<InspectorPaint>&, QRect bounds, QPointF anchor,
                              const PatternStore& existing, PatternStore& added, VectorFill& result);

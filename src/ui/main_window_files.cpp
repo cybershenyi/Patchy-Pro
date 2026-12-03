@@ -7030,12 +7030,11 @@ class QuickExportCard final : public QFrame {
     setAccessibleName(file.fileName());
 
     hoverMotion_.setObjectName("quickExportHoverMotion");
-    hoverMotion_.setDuration(2600);
+    hoverMotion_.setDuration(17000);
     hoverMotion_.setStartValue(0.);
-    hoverMotion_.setKeyValueAt(.5,1.);
-    hoverMotion_.setEndValue(0.);
+    hoverMotion_.setEndValue(1.);
     hoverMotion_.setLoopCount(-1);
-    hoverMotion_.setEasingCurve(QEasingCurve::InOutSine);
+    hoverMotion_.setEasingCurve(QEasingCurve::Linear);
     connect(&hoverMotion_, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) {
       setLift(value.toReal());
     });
@@ -7106,7 +7105,17 @@ class QuickExportCard final : public QFrame {
     connect(folder, &QPushButton::clicked, this, [file] { QDesktopServices::openUrl(QUrl::fromLocalFile(file.absolutePath())); });
     close_ = new QToolButton(this);
     close_->setObjectName("quickExportClose");
-    close_->setText(QStringLiteral("×"));
+    QPixmap cross(40,40);
+    cross.fill(Qt::transparent);
+    {
+      QPainter painter(&cross);
+      painter.setRenderHint(QPainter::Antialiasing);
+      painter.setPen(QPen(Qt::white, 4, Qt::SolidLine, Qt::RoundCap));
+      painter.drawLine(QPointF(10,10), QPointF(30,30));
+      painter.drawLine(QPointF(30,10), QPointF(10,30));
+    }
+    close_->setIcon(QIcon(cross));
+    close_->setIconSize({20,20});
     close_->setAccessibleName(MainWindow::tr("Close"));
     close_->setToolTip(MainWindow::tr("Close"));
     close_->setCursor(Qt::PointingHandCursor);
@@ -7254,15 +7263,18 @@ class QuickExportCard final : public QFrame {
   }
   void setLift(qreal lift) {
     lift_ = lift;
-    const int offset = qRound(kLift*lift_);
-    move(x(),48-offset);
-    update();
+    reposition();
   }
-  static constexpr int kLift = 10;
+
 
   QVariantAnimation hoverMotion_;
   qreal lift_{};
-  void reposition() { move(std::max(0,parentWidget()->width()-width()-8),48-qRound(kLift*lift_)); }
+  void reposition() {
+    const double phase = lift_ * 2.0 * std::acos(-1.0);
+    const int dx = qRound(5 * std::sin(3 * phase) + 2 * std::sin(7 * phase));
+    const int dy = qRound(7 * std::sin(4 * phase) - 3 * std::sin(phase));
+    move(std::max(0, parentWidget()->width() - width() - 8 + dx), 48 + dy);
+  }
   QString path_;
   QPixmap thumb_;
   QPoint origin_;

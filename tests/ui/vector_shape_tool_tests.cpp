@@ -478,7 +478,7 @@ void ui_eyedropper_pick_recolors_selected_shape() {
 // GitHub issue 67: a color chosen in the Foreground color panel while a shape
 // tool is active recolors the options-bar Fill and the selected shape, debounced
 // so a drag through the picker is one undo step; gradient fills are left alone.
-void ui_foreground_panel_color_recolors_selected_shape() {
+void ui_foreground_panel_color_follows_new_shapes() {
   VectorSettingsGuard settings_guard;
   auto&& [window, canvas] = ShownWindowFixture{};
   auto& document = patchy::ui::MainWindowTestAccess::document(window);
@@ -517,22 +517,22 @@ void ui_foreground_panel_color_recolors_selected_shape() {
     return;
   }
 
-  // The Fill box follows at once; the layer follows after the debounce, as one step.
+  const auto originalColor = shape()->fill.color;
   const auto depth = patchy::ui::MainWindowTestAccess::active_session_undo_depth(window);
   picker->setCurrentColor(QColor(200, 100, 50));
   QApplication::processEvents();
   CHECK(canvas->primary_color() == QColor(200, 100, 50));
-  CHECK(fill.color == (patchy::RgbColor{200, 100, 50}));
+  CHECK(patchy::ui::MainWindowTestAccess::current_shape_appearance(window).fill.color == (patchy::RgbColor{200, 100, 50}));
   process_events_for(400);
-  CHECK(shape()->fill.color == (patchy::RgbColor{200, 100, 50}));
-  CHECK(patchy::ui::MainWindowTestAccess::active_session_undo_depth(window) == depth + 1);
+  CHECK(shape()->fill.color == originalColor);
+  CHECK(patchy::ui::MainWindowTestAccess::active_session_undo_depth(window) == depth);
 
-  // Two quick changes (a drag through the picker) coalesce into one undo step.
+  // Scrubbing the foreground leaves the selected shape and its history intact.
   picker->setCurrentColor(QColor(10, 200, 10));
   picker->setCurrentColor(QColor(20, 160, 90));
   process_events_for(400);
-  CHECK(shape()->fill.color == (patchy::RgbColor{20, 160, 90}));
-  CHECK(patchy::ui::MainWindowTestAccess::active_session_undo_depth(window) == depth + 2);
+  CHECK(shape()->fill.color == originalColor);
+  CHECK(patchy::ui::MainWindowTestAccess::active_session_undo_depth(window) == depth);
 
   // Gradient fill: the paint kind is an explicit choice, so the color is ignored.
   fill.kind = patchy::VectorFillKind::Gradient;
@@ -9209,7 +9209,7 @@ void ui_shape_pixels_mode_paints_a_saved_stroke_preset() {
 
 // One paint picker and one remembered paint everywhere: Pixels mode paints the bar's gradient
 // and pattern, as a fill and as a stroke, through the shape layer's own rendering over the
-// shape's box. Foreground Color in the menus is a one-time pick in both modes.
+// shape's box. Foreground Color links both modes to the foreground.
 void ui_shape_pixels_mode_paints_gradient_pattern_and_foreground() {
   using patchy::ui::MainWindowTestAccess;
   VectorSettingsGuard settings_guard;
@@ -9323,8 +9323,7 @@ void ui_shape_pixels_mode_paints_gradient_pattern_and_foreground() {
   CHECK(color_close(canvas_pixel(*canvas, QPoint(304, 44)), Qt::white, 12));  // outside the ellipse
   save_widget_artifact("issue_716_pixels_gradient_and_pattern", *canvas);
 
-  // Foreground Color in the Fill menu is a one-time pick, in both modes: the fill becomes the
-  // foreground color as it is now, one paint for Shape and Pixels modes.
+  // Link the fill to the foreground in both modes.
   require_action(window, "toolRectAction")->trigger();
   QApplication::processEvents();
   auto* fill_swatch = window.findChild<QToolButton*>(QStringLiteral("vectorFillSwatchButton"));
@@ -9351,30 +9350,30 @@ void ui_shape_pixels_mode_paints_gradient_pattern_and_foreground() {
   CHECK(color_close(swatch_color(), teal, 12));
   shape_drag(*canvas, QPoint(300, 200), QPoint(499, 299));
   CHECK(color_close(canvas_pixel(*canvas, QPoint(400, 250)), teal, 12));
-  // It does not follow the foreground color afterwards.
+  // Subsequent foreground changes affect both shape and pixel creation.
   const QColor orange(200, 120, 20);
   canvas->set_secondary_color(orange);
   require_action(window, "colorSwapAction")->trigger();
   QApplication::processEvents();
   CHECK(canvas->primary_color() == orange);
-  CHECK(MainWindowTestAccess::current_shape_appearance(window).fill.color == (patchy::RgbColor{20, 150, 140}));
-  CHECK(color_close(swatch_color(), teal, 12));
+  CHECK(MainWindowTestAccess::current_shape_appearance(window).fill.color == (patchy::RgbColor{200, 120, 20}));
+  CHECK(color_close(swatch_color(), orange, 12));
   // Shape mode shows the same paint and the same menu entry, and a new shape layer takes it.
   mode->setCurrentIndex(0);
   QApplication::processEvents();
-  CHECK(color_close(swatch_color(), teal, 12));
+  CHECK(color_close(swatch_color(), orange, 12));
   shape_drag(*canvas, QPoint(560, 200), QPoint(700, 299));
   const auto shape = document.active_layer_id();
   CHECK(document.layers().size() == layer_count + 1);
   if (!shape.has_value() || document.layers().size() != layer_count + 1) {
     return;
   }
-  CHECK(shape_content_of(document, *shape).fill.color == (patchy::RgbColor{20, 150, 140}));
+  CHECK(shape_content_of(document, *shape).fill.color == (patchy::RgbColor{200, 120, 20}));
   // Picked with the shape selected, the entry recolors it (one undo step) and sets the bar.
   const auto depth_before_pick = MainWindowTestAccess::active_session_undo_depth(window);
   pick_paint_menu_entry(window, false, "vectorFillForegroundAction");
   CHECK(shape_content_of(document, *shape).fill.color == (patchy::RgbColor{200, 120, 20}));
-  CHECK(MainWindowTestAccess::active_session_undo_depth(window) == depth_before_pick + 1);
+  CHECK(MainWindowTestAccess::active_session_undo_depth(window) == depth_before_pick);
   CHECK(color_close(swatch_color(), orange, 12));
   // Pixels mode paints with that same paint.
   mode->setCurrentIndex(2);
@@ -12151,7 +12150,7 @@ std::vector<patchy::test::TestCase> vector_shape_tool_tests() {
       {"ui_shape_tool_path_mode_populates_work_path", ui_shape_tool_path_mode_populates_work_path},
       {"ui_palette_swatch_click_recolors_selected_shape", ui_palette_swatch_click_recolors_selected_shape},
       {"ui_eyedropper_pick_recolors_selected_shape", ui_eyedropper_pick_recolors_selected_shape},
-      {"ui_foreground_panel_color_recolors_selected_shape", ui_foreground_panel_color_recolors_selected_shape},
+      {"ui_foreground_panel_color_follows_new_shapes", ui_foreground_panel_color_follows_new_shapes},
       {"ui_shape_tool_pixels_mode_keeps_raster_commit", ui_shape_tool_pixels_mode_keeps_raster_commit},
       {"ui_line_shape_layer_uses_weight_and_stroke_settings",
        ui_line_shape_layer_uses_weight_and_stroke_settings},

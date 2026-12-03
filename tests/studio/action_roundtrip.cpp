@@ -191,9 +191,13 @@ public:
             "large thumbnail retains source aspect ratio");
     require(card->findChild<QWidget*>("quickExportTools")->isHidden(),"idle photo has no controls or backing plate");
     motion->setCurrentTime(0);
-    const auto rest=thumb->mapTo(&window,QPoint()).y();
-    motion->setCurrentTime(motion->duration()/2);
-    require(rest-thumb->mapTo(&window,QPoint()).y()>=9,"idle lift is visible");
+    const auto rest=card->pos();
+    QRect range(rest,QSize(1,1));
+    for (int t=0; t<motion->duration(); t+=150) {
+      motion->setCurrentTime(t);
+      range=range.united(QRect(card->pos(),QSize(1,1)));
+    }
+    require(range.width()>=10 && range.height()>=14 && range.contains(rest),"idle drift travels on both axes");
     const int baseWidth=thumb->width();
     QApplication::sendEvent(card,&enter);
     require(!close->isHidden(),"hover close action visible");
@@ -422,6 +426,12 @@ public:
         auto* tabs=dlg->findChild<QTabWidget*>("paintModes");
         if(!tabs || tabs->count()!=3 || dlg->isModal()){dlg->reject();return;}
         tabs->setCurrentIndex(tab);
+        if(tab==1) {
+          QEventLoop previewLoop;
+          QTimer::singleShot(160,&previewLoop,&QEventLoop::quit);
+          previewLoop.exec();
+          require(content()->fill.kind==VectorFillKind::Gradient,"gradient appears on canvas before acceptance");
+        }
         if(sample){
           auto* canvas=w.canvas_;
           QPoint pos=canvas->widget_position_for_document_point(QPoint(3,3));
@@ -524,7 +534,7 @@ public:
       const auto anchor = dealer->mapToGlobal(QPoint(dealer->width()-1, dealer->height()));
       auto* credit = dialog->findChild<QLabel*>("dealerCredit");
       verifiedDesign = !dialog->isModal() && dialog->windowFlags().testFlag(Qt::WindowCloseButtonHint) && area.intersects(QRect(anchor-QPoint(40,60),QSize(81,121))) && !credit && dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->text() == QCoreApplication::translate("patchy::ui::OpenAiImagesDialog","Deal") &&
-                       dialog->windowTitle() == dealer->text();
+                       (dialog->windowTitle() == dealer->text() || dialog->accessibleName() == dealer->text());
       const auto checks = dialog->findChildren<QCheckBox*>();
       const auto cards = dialog->findChildren<QFrame*>("dealerModel");
       auto* prompt=dialog->findChild<QPlainTextEdit*>("dealerPrompt");
@@ -1008,7 +1018,7 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
-      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.40 Beta");
+      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.41 Beta");
       require(w.windowTitle() == studioTitle, "welcome window title");
       {
         const QString folder = dir + "/Templates";

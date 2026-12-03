@@ -1,3 +1,5 @@
+#include <QTextLayout>
+#include <QDir>
 #include "ui/zoomable_image_preview.hpp"
 #include "ui/studio_controls.hpp"
 #include "ui/openai_images_dialog.hpp"
@@ -110,7 +112,7 @@ constexpr char kSizeAuto[] = "auto";
 
 constexpr int kDialogFloorHeight = 480;  // the shortest the dialog gets (Seth, 2026-11-06)
 constexpr int kReferenceIconSize = 48;
-constexpr int kReferenceListHeight = kReferenceIconSize + 40;
+constexpr int kReferenceListHeight = kReferenceIconSize + 64;
 constexpr int kReferenceLabelRole = Qt::UserRole + 1;  // the reference's name, without its number
 
 // The GPT Image 2.6 models the dialog offers (the only family it supports).
@@ -238,22 +240,36 @@ class ReferenceDelegate final : public QStyledItemDelegate {
   ReferenceDelegate(QObject* parent, std::function<void(int)> remove)
       : QStyledItemDelegate(parent), remove_(std::move(remove)) {}
 
-  QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex&) const override { return {104, 75}; }
+  QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex&) const override { return {104, 54 + 2 * QFontMetrics(qApp->font()).height()}; }
 
   static QRect close_rect(const QRect& item) { return QRect(item.right() - 17, item.top() + 2, 16, 16); }
 
   void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
     painter->save();
     const auto tile = option.rect.adjusted(2, 2, -2, -2);
-    const QRect photo(tile.x(), tile.y(), tile.width(), tile.height() - option.fontMetrics.height() - 4);
+    const QRect photo(tile.x(), tile.y(), tile.width(), tile.height() - 2 * option.fontMetrics.height() - 4);
     painter->setPen(Qt::NoPen);
     painter->setBrush(theme().field_bg);
     painter->drawRoundedRect(photo, 4, 4);
     const auto icon = qvariant_cast<QIcon>(index.data(Qt::DecorationRole));
     icon.paint(painter, photo.adjusted(3, 3, -3, -3), Qt::AlignCenter);
-    const auto text = option.fontMetrics.elidedText(index.data().toString(), Qt::ElideMiddle, tile.width());
-    painter->setPen(theme().text_primary);
-    painter->drawText(tile.adjusted(0, photo.height() + 2, 0, 0), Qt::AlignHCenter | Qt::AlignVCenter, text);
+    const auto name = index.data().toString();
+    QTextLayout lines(name, option.font);
+    QTextOption wrap;
+    wrap.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+    lines.setTextOption(wrap);
+    lines.beginLayout();
+    auto first = lines.createLine();
+    if (first.isValid()) {
+      first.setLineWidth(tile.width());
+      const auto split = first.textLength();
+      QRect line(tile.x(), photo.bottom()+3, tile.width(), option.fontMetrics.height());
+      painter->setPen(theme().text_primary);
+      painter->drawText(line, Qt::AlignCenter, name.left(split));
+      line.translate(0,line.height());
+      painter->drawText(line, Qt::AlignCenter, option.fontMetrics.elidedText(name.mid(split), Qt::ElideRight, line.width()));
+    }
+    lines.endLayout();
     painter->restore();
     const auto& palette = theme();
     const auto rect = close_rect(option.rect);
@@ -2689,6 +2705,15 @@ void OpenAiImagesDialog::dispatch_models() {
   auto* layout = new QVBoxLayout(&dialog);
   layout->setContentsMargins(16, 14, 16, 12);
   layout->setSpacing(7);
+  auto* heading = new QLabel(dialog.windowTitle());
+  heading->setObjectName("dealerHeading");
+  heading->setStyleSheet("QLabel#dealerHeading {font-size:22px;font-weight:bold;}");
+  heading->setAlignment(Qt::AlignCenter);
+  layout->addWidget(heading);
+#ifndef Q_OS_MACOS
+  dialog.setAccessibleName(dialog.windowTitle());
+  dialog.setWindowTitle({});
+#endif
   auto* hint = new QLabel(
       tr("Each selected model receives the same prompt and input images and returns its own result layer."));
   hint->setWordWrap(true);
@@ -2708,12 +2733,12 @@ void OpenAiImagesDialog::dispatch_models() {
   layout->addWidget(scroll,1);
   auto* source = new QLabel;
   source->setAlignment(Qt::AlignCenter);
-  const auto snapshot = window_->openai_selection_snapshot();
+  auto selection = std::make_shared<QRegion>(window_->openai_selection_snapshot().selection);
   const auto canvasSize = window_->openai_canvas_size();
-  const auto originalBounds = snapshot.selection.boundingRect();
+  std::vector<std::function<void()>> refreshScopeHints;
   const QRect canvasRect(QPoint(), canvasSize);
-  auto frame = window_->dealer_canvas_frame();
-  if (frame.isNull()) frame = window_->openai_reference_from_visible_image(nullptr);
+  auto frame = std::make_shared<QImage>(window_->dealer_canvas_frame());
+  if (frame->isNull()) *frame = window_->openai_reference_from_visible_image(nullptr);
   auto* sample = new QVBoxLayout;
   sample->setSpacing(5);
   sample->addWidget(new QLabel(tr("Current selection")));
@@ -2738,7 +2763,7 @@ void OpenAiImagesDialog::dispatch_models() {
     expandLayout->addWidget(choice);
     choice->setChecked(i == selection_expansion());
   }
-  expandControls->setVisible(operation != CreateTab && !originalBounds.isEmpty());
+  expandControls->setVisible(operation != CreateTab && !selection->isEmpty());
   expandControls->setProperty("dealerLock",true);
   auto* growHint = new QLabel(expandControls);
   expandLayout->addWidget(growHint);
@@ -2748,6 +2773,7 @@ void OpenAiImagesDialog::dispatch_models() {
   legend->setVisible(operation != CreateTab);
   sample->addWidget(legend);
   const auto editArea = [=] {
+    const auto originalBounds = selection->boundingRect();
     if (originalBounds.isEmpty() || operation == CreateTab) return canvasRect;
     const int grow = openai::selection_expansion_pixels(originalBounds.size(), expand->checkedId());
     return originalBounds.adjusted(-grow,-grow,grow,grow).intersected(canvasRect);
@@ -2783,7 +2809,7 @@ void OpenAiImagesDialog::dispatch_models() {
   refs->setMovement(QListView::Static);
   refs->setWrapping(false);
   refs->setIconSize({92,52});
-  refs->setGridSize({104,75});
+  refs->setGridSize({104,54 + 2 * refs->fontMetrics().height()});
   refs->setUniformItemSizes(true);
   refs->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
   refs->setModel(references_list_->model());
@@ -2955,6 +2981,7 @@ void OpenAiImagesDialog::dispatch_models() {
     };
     connect(scope,&QButtonGroup::idToggled,scopeHint,[showScope](int id,bool on){if(on)showScope(id);});
     connect(expand,&QButtonGroup::idToggled,scopeHint,[scope,showScope](int,bool on){if(on)showScope(scope->checkedId());});
+    refreshScopeHints.emplace_back([scope,showScope]{ showScope(scope->checkedId()); });
     showScope(initial);
     settingsColumn->addWidget(scopeHint);
     scopeHint->setVisible(operation==EditTab || operation==RemoveTab);
@@ -3033,10 +3060,12 @@ void OpenAiImagesDialog::dispatch_models() {
   add(1, current == 1 ? service_model_->text()
                       : settings.value("imageServices/arkModel", openai::kSeedreamModel).toString());
   add(2, current == 2 ? service_model_->text() : settings.value("imageServices/customModel").toString());
-  QPainterPath selectionPath;
-  selectionPath.addRegion(snapshot.selection);
-  selectionPath = selectionPath.simplified();
   const auto refreshPreview = [=] {
+    const auto originalBounds = selection->boundingRect();
+    QPainterPath selectionPath;
+    selectionPath.addRegion(*selection);
+    selectionPath = selectionPath.simplified();
+    expandControls->setVisible(operation != CreateTab && !selection->isEmpty());
     const auto edit = editArea();
     growHint->setText(tr("%1 px per side").arg(openai::selection_expansion_pixels(originalBounds.size(),expand->checkedId())));
     QRect shown = edit;
@@ -3045,7 +3074,7 @@ void OpenAiImagesDialog::dispatch_models() {
         shown = shown.united(openai::surrounding_region(edit,canvasSize,r.scope->checkedId()-1));
     const int margin = std::max(4, std::max(shown.width(),shown.height())/12);
     shown = shown.adjusted(-margin,-margin,margin,margin).intersected(canvasRect);
-    if (shown.isEmpty() || frame.isNull()) return;
+    if (shown.isEmpty() || frame->isNull()) return;
     const auto size = shown.size().scaled(source->size(), Qt::KeepAspectRatio).expandedTo({1,1});
     const auto dpr = source->devicePixelRatioF();
     QPixmap photo(size*dpr);
@@ -3054,14 +3083,14 @@ void OpenAiImagesDialog::dispatch_models() {
     QPainter painter(&photo);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     const QRectF dest(QPointF(),size);
-    painter.drawImage(dest,frame,shown);
+    painter.drawImage(dest,*frame,shown);
     const auto mapped = [&](QRect area) {
       return QRectF((area.x()-shown.x())*double(size.width())/shown.width(),
                     (area.y()-shown.y())*double(size.height())/shown.height(),
                     area.width()*double(size.width())/shown.width(),
                     area.height()*double(size.height())/shown.height()).intersected(dest.adjusted(1,1,-1,-1));
     };
-    if (!originalBounds.isEmpty() && operation != CreateTab) {
+    if (!selection->isEmpty() && operation != CreateTab) {
       painter.setPen(QPen(Qt::white,1));
       QTransform transform;
       transform.scale(double(size.width())/shown.width(), double(size.height())/shown.height());
@@ -3092,6 +3121,17 @@ void OpenAiImagesDialog::dispatch_models() {
     connect(row.scope,&QButtonGroup::idToggled,source,[refreshPreview](int,bool checked){if(checked)refreshPreview();});
   }
   connect(expand,&QButtonGroup::idToggled,source,[refreshPreview](int,bool checked){if(checked)refreshPreview();});
+  auto* selectionTimer = new QTimer(board);
+  connect(selectionTimer, &QTimer::timeout, board, [=,this] {
+    if (!board->isVisible() || operation == CreateTab || window_->openai_target_session_id() != sourceSession) return;
+    auto next = window_->openai_selection_snapshot().selection;
+    if (next == *selection) return;
+    *selection = std::move(next);
+    *frame = window_->dealer_canvas_frame();
+    for (const auto& update : refreshScopeHints) update();
+    refreshPreview();
+  });
+  selectionTimer->start(100);
   refreshPreview();
   auto* more=new QPushButton(surface);
   more->setObjectName("dealerAddModel");
@@ -3241,7 +3281,6 @@ void OpenAiImagesDialog::dispatch_models() {
     }
     if (operation!=RemoveTab) composer->setPlainText(sharedPrompt->toPlainText());
     else edit_prompt_edit_->setPlainText(sharedPrompt->toPlainText());
-    if (operation!=CreateTab) window_->recall_openai_selection(sourceSession,snapshot);
     for (const auto& r : rows) {
       r.tiles->clear();
       r.tiles->hide();
@@ -3937,8 +3976,12 @@ void OpenAiImagesDialog::add_reference_from_visible() {
 }
 
 void OpenAiImagesDialog::add_reference_from_file() {
+  constexpr auto directoryKey = "imageServices/referenceImageDirectory";
+  auto directory = app_settings().value(directoryKey).toString();
+  if (directory.isEmpty() || !QDir(directory).exists())
+    directory = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
   const auto paths = get_open_file_names(
-      dispatch_results_ && dispatch_results_->isVisible() ? static_cast<QWidget*>(dispatch_results_) : this, tr("Add Reference Images"), QStandardPaths::writableLocation(QStandardPaths::PicturesLocation),
+      dispatch_results_ && dispatch_results_->isVisible() ? static_cast<QWidget*>(dispatch_results_) : this, tr("Add Reference Images"), directory,
       tr("Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff)"), nullptr,
       QStringLiteral("openAiImagesReferenceFileDialog"));
   for (const auto& path : paths) {
@@ -3948,6 +3991,7 @@ void OpenAiImagesDialog::add_reference_from_file() {
       show_status(error, true);
       continue;
     }
+    app_settings().setValue(directoryKey, QFileInfo(path).absolutePath());
     add_reference(image, QFileInfo(path).completeBaseName());
   }
 }

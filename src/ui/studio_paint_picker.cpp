@@ -23,6 +23,7 @@
 #include <cmath>
 
 #include "core/blend_math.hpp"
+#include "core/gradient_fill_drag.hpp"
 #include "psd/psd_patterns.hpp"
 #include "ui/canvas_widget.hpp"
 #include "ui/color_field_widgets.hpp"
@@ -340,9 +341,48 @@ QSpinBox* percent_spin(int maximum = 100) {
 }
 }  // namespace
 
+namespace {
+class GradientRail final : public QWidget {
+ public:
+  GradientRail(CanvasWidget* canvas, const LayerStyleGradient& gradient, Rect bounds)
+      : QWidget(canvas), canvas_(canvas), gradient_(gradient), bounds_(bounds) {
+    setAttribute(Qt::WA_TransparentForMouseEvents);
+    setAttribute(Qt::WA_NoSystemBackground);
+    setGeometry(canvas->rect());
+  }
+  QLineF rail() const {
+    const auto l = gradient_fill_line(gradient_,bounds_);
+    return {canvas_->widget_position_f({l.start_x,l.start_y}),canvas_->widget_position_f({l.end_x,l.end_y})};
+  }
+  QPointF stopPosition(float t) const { return rail().pointAt(gradient_.reverse ? 1-t : t) + QPointF(0,16); }
+ protected:
+  void paintEvent(QPaintEvent*) override {
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    const auto line = rail();
+    p.setPen(QPen(Qt::black,3));
+    p.drawLine(line);
+    p.setPen(QPen(Qt::white,1));
+    p.drawLine(line);
+    p.setBrush(Qt::black);
+    for (auto pt : {line.p1(),line.p2()}) p.drawEllipse(pt,5,5);
+    for (const auto& stop : gradient_.color_stops) {
+      p.setBrush(color(stop.color));
+      p.drawEllipse(stopPosition(stop.location),5,5);
+    }
+  }
+ private:
+  CanvasWidget* canvas_;
+  const LayerStyleGradient& gradient_;
+  Rect bounds_;
+};
+}  // namespace
+
 std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget* canvas, InspectorPaint row,
-                                                   const PatternStore& patterns, QSize bounds,
-                                                   const QList<QColor>& documentColors) {
+                                                   const PatternStore& patterns, QRect area,
+                                                   const QList<QColor>& documentColors,
+                                                   std::function<void(std::optional<InspectorPaint>)> livePreview) {
+  const auto bounds = area.size();
   QDialog dialog(anchor->window(), Qt::Tool | Qt::WindowTitleHint | Qt::WindowCloseButtonHint);
   dialog.setObjectName("inspectorPaintPicker");
   dialog.setWindowTitle(caption("Shape paint", "形状颜色"));
@@ -445,7 +485,25 @@ std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget
   gradientLayout->addWidget(stopEditor);
   gradientLayout->addStretch();
   int selected = 0;
+  const Rect gradientBounds{area.x(),area.y(),area.width(),area.height()};
+  GradientRail rail(canvas,g,gradientBounds);
+  rail.hide();
+  QTimer previewTimer;
+  previewTimer.setSingleShot(true);
+  QObject::connect(&previewTimer,&QTimer::timeout,&dialog,[&] {
+    if (tabs->currentIndex()!=1) { livePreview(std::nullopt); return; }
+    auto draft=row;
+    draft.value.kind=VectorFillKind::Gradient;
+    livePreview(draft);
+  });
+  const auto refreshCanvas = [&] {
+    rail.setGeometry(canvas->rect());
+    rail.setVisible(tabs->currentIndex()==1);
+    if (rail.isVisible()) { rail.raise(); rail.update(); }
+    if (!previewTimer.isActive()) previewTimer.start(24);
+  };
   const auto redraw = [&] {
+    refreshCanvas();
     QPixmap swatch(300, 30);
     QPainter painter(&swatch);
     for (int x = 0; x < 300; ++x) {
@@ -495,8 +553,8 @@ std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget
     redraw();
   };
   QObject::connect(type, &QComboBox::currentIndexChanged, &dialog,
-                   [&](int index) { g.type = LayerStyleGradientType(index); });
-  QObject::connect(angle, &QSpinBox::valueChanged, &dialog, [&](int degrees) { g.angle_degrees = degrees; });
+                   [&](int index) { g.type = LayerStyleGradientType(index); refreshCanvas(); });
+  QObject::connect(angle, &QSpinBox::valueChanged, &dialog, [&](int degrees) { g.angle_degrees = degrees; refreshCanvas(); });
   QObject::connect(reverse, &QToolButton::toggled, &dialog, [&](bool on) {
     g.reverse = on;
     redraw();
@@ -662,6 +720,7 @@ std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget
   };
   QObject::connect(tabs, &QTabWidget::currentChanged, &dialog, [&] {
     redrawImage();
+    refreshCanvas();
     fitPage();
   });
   tabs->setCurrentIndex(row.value.kind == VectorFillKind::Gradient  ? 1
@@ -671,12 +730,56 @@ std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget
   QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
   QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
   QPointer<CanvasWidget> target(canvas);
+  enum class Drag { None, Start, End, Rail, Stop };
+  Drag drag=Drag::None;
+  QPoint press;
+  GradientFillLine initialLine{};
   if (target)
     target->set_transient_read_interaction(
         [&](const CanvasReadGesture& event) {
           if (event.phase == CanvasReadPhase::Dismiss) {
             dialog.reject();
             return;
+          }
+          if (target && tabs->currentIndex()==1) {
+            const auto pt=QPointF(target->mapFromGlobal(event.global_position));
+            const auto line=rail.rail();
+            const auto delta=line.p2()-line.p1();
+            const auto length2=QPointF::dotProduct(delta,delta);
+            const auto t=length2>0 ? std::clamp(QPointF::dotProduct(pt-line.p1(),delta)/length2,0.,1.) : 0.;
+            if (event.phase==CanvasReadPhase::Press) {
+              press=event.document_position;
+              initialLine=gradient_fill_line(g,gradientBounds);
+              if (QLineF(pt,line.p1()).length()<9) drag=Drag::Start;
+              else if (QLineF(pt,line.p2()).length()<9) drag=Drag::End;
+              else {
+                for (int i=0; i<int(g.color_stops.size()); ++i)
+                  if (QLineF(pt,rail.stopPosition(g.color_stops[i].location)).length()<9) {
+                    selected=i; which->setCurrentItem(which->topLevelItem(i)); drag=Drag::Stop; break;
+                  }
+                if (drag==Drag::None && QLineF(pt,line.pointAt(t)).length()<6) drag=Drag::Rail;
+              }
+              if (drag!=Drag::None) return;
+            } else if (drag!=Drag::None) {
+              if (event.phase==CanvasReadPhase::Release) { drag=Drag::None; return; }
+              if (event.phase!=CanvasReadPhase::Drag) return;
+              if (drag==Drag::Stop) {
+                const auto stop=g.color_stops[selected];
+                auto c=color(stop.color); c.setAlphaF(gradient_stop_opacity(g,stop.location));
+                const auto stopT=length2>0 ? QPointF::dotProduct(pt-QPointF(0,16)-line.p1(),delta)/length2 : 0.;
+                editStop(std::clamp(g.reverse ? 1.-stopT : stopT,0.,1.),c);
+              } else {
+                auto moved=initialLine;
+                const auto d=event.document_position-press;
+                if (drag!=Drag::End) { moved.start_x+=d.x(); moved.start_y+=d.y(); }
+                if (drag!=Drag::Start) { moved.end_x+=d.x(); moved.end_y+=d.y(); }
+                place_gradient_fill_line(g,gradientBounds,moved);
+                const QSignalBlocker block(angle);
+                angle->setValue(qRound(g.angle_degrees));
+                refreshCanvas();
+              }
+              return;
+            }
           }
           if (!target || event.phase != CanvasReadPhase::Press || tabs->currentIndex() == 2) return;
           QString error;

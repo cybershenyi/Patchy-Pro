@@ -19,6 +19,7 @@
 #include <QEventLoop>
 #include <QDockWidget>
 #include <QImage>
+#include <QFontInfo>
 #include <QProcess>
 #include <QTimer>
 #include <QWindow>
@@ -42,8 +43,21 @@ void check_native_dealer(const QString& temp) {
   QEventLoop loop;
   QTimer::singleShot(250,&loop,&QEventLoop::quit);
   loop.exec();
+  int titles = 0;
   for (auto* label : board->findChildren<QLabel*>())
-    if (label->text() == board->windowTitle()) throw std::runtime_error("duplicate dealer title");
+    if (label->text() == board->windowTitle() && QFontInfo(label->font()).pixelSize() >= 22) ++titles;
+  if (titles != 1 || reinterpret_cast<NSView*>(board->winId()).window.titleVisibility != NSWindowTitleHidden)
+    throw std::runtime_error("dealer must have one large visible title");
+  auto* thumbnail = board->findChild<QLabel*>("dealerRangePreview");
+  if (!thumbnail) throw std::runtime_error("missing selection preview");
+  const auto initialPreview = thumbnail->pixmap().cacheKey();
+  SelectionSnapshot selection;
+  selection.selection = QRegion(QRect(30,15,68,32));
+  window.recall_openai_selection(window.openai_target_session_id(),selection);
+  QTimer::singleShot(250,&loop,&QEventLoop::quit);
+  loop.exec();
+  if (thumbnail->pixmap().cacheKey() == initialPreview || !board->isVisible())
+    throw std::runtime_error("live selection preview did not refresh");
   QImage reference(80,40,QImage::Format_RGB32);
   reference.fill(Qt::gray);
   panel.add_reference_for_testing(reference, "border-check");

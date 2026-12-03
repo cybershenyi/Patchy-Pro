@@ -2600,7 +2600,7 @@ void MainWindow::apply_foreground_color(QColor color) {
   // paint take the foreground the user sees, not the raw pick.
   const auto foreground = canvas_->primary_color();
   apply_primary_color_to_active_text_editor(foreground);
-  apply_foreground_color_to_shape_paint(foreground);
+
 }
 
 // Swap and Default Colors recolor an open text session's selection like any foreground pick,
@@ -2637,6 +2637,7 @@ void MainWindow::refresh_color_buttons() {
   stash_active_colors();
   const auto primary_color = canvas_ != nullptr ? canvas_->primary_color() : foreground_color_;
   const auto secondary_color = canvas_ != nullptr ? canvas_->secondary_color() : background_color_;
+  if (vector_fill_swatch_button_) apply_foreground_color_to_shape_paint(primary_color);
   if (gradient_library_ != nullptr) {
     gradient_library_->set_preview_colors(gradient_preview_colors(primary_color, secondary_color));
   }

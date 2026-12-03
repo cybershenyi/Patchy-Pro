@@ -742,6 +742,11 @@ LiveShapeParams MainWindow::polygon_live_shape_params(QRectF box, double angle_r
 VectorShapeContent MainWindow::current_shape_appearance_content(bool line) const {
   VectorShapeContent content;
   content.fill = current_vector_fill_;
+  if (content.fill.kind != VectorFillKind::None && app_settings().value("shape/followForeground", current_vector_fill_.kind == VectorFillKind::Solid).toBool()) {
+    const auto color = canvas_ ? canvas_->primary_color() : foreground_color_;
+    content.fill.kind = VectorFillKind::Solid;
+    content.fill.color = {quint8(color.red()), quint8(color.green()), quint8(color.blue())};
+  }
   content.stroke.enabled = current_vector_stroke_enabled_;
   content.stroke.width = current_vector_stroke_width_;
   // New shapes: the stroke hugs the inside of the path, unless the bar's alignment list set
@@ -2807,7 +2812,7 @@ QIcon MainWindow::options_bar_swatch_icon(const VectorFill& paint, const QToolBu
 
 void MainWindow::update_vector_swatch_icons() {
   if (vector_fill_swatch_button_ != nullptr) {
-    vector_fill_swatch_button_->setIcon(options_bar_swatch_icon(current_vector_fill_, *vector_fill_swatch_button_));
+    vector_fill_swatch_button_->setIcon(options_bar_swatch_icon(current_shape_appearance_content(false).fill, *vector_fill_swatch_button_));
   }
   if (vector_stroke_swatch_button_ != nullptr) {
     vector_stroke_swatch_button_->setIcon(
@@ -4438,7 +4443,7 @@ void MainWindow::show_vector_paint_menu(bool for_stroke) {
     auto* action = menu.addAction(label);
     action->setObjectName(QLatin1String(object_name));
     action->setCheckable(true);
-    action->setChecked(paint.kind == kind);
+    action->setChecked(paint.kind == kind && (for_stroke || kind != VectorFillKind::Solid || !app_settings().value("shape/followForeground", current_vector_fill_.kind == VectorFillKind::Solid).toBool()));
     connect(action, &QAction::triggered, this, callback);
     return action;
   };
@@ -4458,14 +4463,14 @@ void MainWindow::show_vector_paint_menu(bool for_stroke) {
       apply_options_bar_appearance_to_active_shape({"fill.kind"});
     });
   }
-  // Foreground Color (GitHub issue 716): a one-time pick. The paint becomes a solid color,
-  // the foreground color as it is now, in the selected shapes too; it does not follow later
-  // changes of the foreground color, so Shape and Pixels modes keep one paint.
   {
     auto* action = menu.addAction(tr("Foreground Color"));
     action->setObjectName(for_stroke ? QStringLiteral("vectorStrokeForegroundAction")
                                      : QStringLiteral("vectorFillForegroundAction"));
+    action->setCheckable(!for_stroke);
+    action->setChecked(!for_stroke && paint.kind != VectorFillKind::None && app_settings().value("shape/followForeground", current_vector_fill_.kind == VectorFillKind::Solid).toBool());
     connect(action, &QAction::triggered, this, [this, for_stroke] {
+      if (!for_stroke) app_settings().setValue("shape/followForeground", true);
       finish_pending_shape_appearance_edit();
       const QColor foreground = canvas_ != nullptr ? canvas_->primary_color() : foreground_color_;
       auto& target = for_stroke ? current_vector_stroke_paint_ : current_vector_fill_;
@@ -4498,6 +4503,7 @@ void MainWindow::pick_vector_solid_color(bool for_stroke) {
   const QColor initial(paint.color.red, paint.color.green, paint.color.blue);
   const auto title = for_stroke ? tr("Shape Stroke Color") : tr("Shape Fill Color");
   const auto commit_mirror = [&](QColor color) {
+    if (!for_stroke) app_settings().setValue("shape/followForeground", false);
     auto& target = for_stroke ? current_vector_stroke_paint_ : current_vector_fill_;
     target.kind = VectorFillKind::Solid;
     target.color = {static_cast<std::uint8_t>(color.red()), static_cast<std::uint8_t>(color.green()),
@@ -4555,11 +4561,8 @@ void MainWindow::apply_picked_color_to_selected_shapes(QColor color) {
 }
 
 void MainWindow::apply_foreground_color_to_shape_paint(QColor color) {
-  // The Foreground color panel while the shape controls are live (GitHub issue
-  // 67): the same rule as a swatch click, debounced because the panel reports
-  // every step of a drag through the picker and each commit is an undo step.
-  if (!vector_appearance_controls_live() || preview_dialog_edit_locked()) return;
-  apply_solid_color_to_shape_paint(color, /*debounce=*/true);
+  Q_UNUSED(color);
+  if (app_settings().value("shape/followForeground", current_vector_fill_.kind == VectorFillKind::Solid).toBool()) update_vector_swatch_icons();
 }
 
 void MainWindow::apply_solid_color_to_shape_paint(QColor color, bool debounce, bool fill_layers_too) {
@@ -4606,6 +4609,7 @@ void MainWindow::pick_vector_gradient(bool for_stroke) {
   const auto foreground = canvas_ != nullptr ? canvas_->primary_color() : QColor(Qt::black);
   const auto background = canvas_ != nullptr ? canvas_->secondary_color() : QColor(Qt::white);
   const bool was_gradient = paint.kind == VectorFillKind::Gradient;
+  if (!for_stroke) app_settings().setValue("shape/followForeground", false);
   paint.kind = VectorFillKind::Gradient;
   // Presets replace the definition; existing placement (type/angle/scale/
   // reverse) is the user's and stays - fresh gradients start linear at 90.
@@ -4674,6 +4678,7 @@ void MainWindow::pick_vector_pattern(bool for_stroke) {
       settings.edits = std::move(edits);
       preview(settings);
       (for_stroke ? current_vector_stroke_paint_ : current_vector_fill_) = paint;
+    if (!for_stroke) app_settings().setValue("shape/followForeground", false);
       if (shape_pixel_options_ != nullptr && !for_stroke) {
         shape_pixel_options_->fill_restore_kind = VectorFillKind::Pattern;
       }
@@ -4694,6 +4699,7 @@ void MainWindow::pick_vector_pattern(bool for_stroke) {
     return;
   }
   const bool was_pattern = paint.kind == VectorFillKind::Pattern;
+  if (!for_stroke) app_settings().setValue("shape/followForeground", false);
   paint.kind = VectorFillKind::Pattern;
   paint.pattern_id = resource->id;
   paint.pattern_name = resource->name;
@@ -5593,8 +5599,35 @@ QWidget* MainWindow::build_studio_shape_properties() {
           std::optional<InspectorPaint> picked;
           {
             auto lock=lock_preview_dialog_edits();
-            picked=pick_inspector_paint(color,canvas_,current[i],patterns,
-                QSize(std::max(1,qCeil(bounds->right-bounds->left)),std::max(1,qCeil(bounds->bottom-bounds->top))),documentColors);
+            const Layer original = *layer;
+            bool previewed = false;
+            const auto restore = [&] {
+              if (!previewed || !has_active_document() || session().session_id != sid) return;
+              if (auto* target = document().find_layer(id)) *target = original;
+              document().metadata().patterns = patterns;
+              canvas_->document_changed();
+              previewed = false;
+            };
+            auto cleanup = qScopeGuard(restore);
+            const auto preview = [&](const std::optional<InspectorPaint>& value) {
+              if (!value) { restore(); return; }
+              if (!has_active_document() || session().session_id != sid) return;
+              auto paints = current;
+              paints[i] = *value;
+              auto state = shape_appearance_settings(original);
+              if (!write_inspector_paints(state,isStroke,paints,original,patterns)) return;
+              document().metadata().patterns = patterns;
+              if (state.paint_resources) for (const auto& resource : state.paint_resources->patterns)
+                document().metadata().patterns.adopt(resource);
+              auto changed = shape_appearance_edit_layers({&original},state,true);
+              if (!changed.empty()) {
+                if (auto* target = document().find_layer(id)) *target = std::move(changed.front());
+                previewed = true;
+                canvas_->document_changed();
+              }
+            };
+            const QRect area = QRectF(QPointF(bounds->left,bounds->top),QPointF(bounds->right,bounds->bottom)).toAlignedRect();
+            picked=pick_inspector_paint(color,canvas_,current[i],patterns,area,documentColors,preview);
           }
           if(picked && has_active_document() && session().session_id==sid && selected() && selected()->id()==id)
             editPaint([&](auto& list){if(i<int(list.size()))list[i]=*picked;});

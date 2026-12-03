@@ -4764,7 +4764,7 @@ bool same_stored_path(const QString& left, const QString& right) {
 
 }  // namespace
 
-void MainWindow::rename_document_file(std::int64_t session_id) {
+void MainWindow::rename_document_file(std::int64_t session_id, bool start_image_naming) {
   const auto* target_session = session_with_id(session_id);
   if (!target_session) return;
   QRect anchor;
@@ -4787,7 +4787,7 @@ void MainWindow::rename_document_file(std::int64_t session_id) {
         refresh_document_tab_titles();
       }
       return {};
-    }, anchor, snapshot);
+    }, anchor, snapshot, start_image_naming);
     return;
   }
   const auto old_path = QFileInfo(target_session->path).absoluteFilePath();
@@ -4813,7 +4813,7 @@ void MainWindow::rename_document_file(std::int64_t session_id) {
         break;
     }
     return tr("Could not rename the file: %1").arg(result.detail);
-  }, anchor, snapshot);
+  }, anchor, snapshot, start_image_naming);
 }
 
 void MainWindow::adopt_renamed_document_path(const QString& old_path, const QString& new_path) {

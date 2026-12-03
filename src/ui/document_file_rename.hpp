@@ -51,7 +51,8 @@ struct FileRenameResult {
 // for another name. Returns true once `attempt` succeeded.
 bool request_file_rename(QWidget* parent, const QString& current_path,
                          const std::function<QString(const QString& new_path)>& attempt,
-                         QRect tab_anchor = {}, std::function<QImage()> source_image = {});
+                         QRect tab_anchor = {}, std::function<QImage()> source_image = {},
+                         bool start_image_naming = false);
 #ifdef Q_OS_MACOS
 QString suggested_image_stem(const QImage& image);
 #endif

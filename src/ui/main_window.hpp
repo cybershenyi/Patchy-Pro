@@ -1494,7 +1494,7 @@ private:
   // Rename File on the document tab menu (docs/document-tabs.md): asks for a new name
   // and renames the session's file on disk in its folder, never over another file.
   // Unsaved edits stay unsaved; the next Save writes to the new name.
-  void rename_document_file(std::int64_t session_id);
+  void rename_document_file(std::int64_t session_id, bool start_image_naming = false);
   // After the file at `old_path` became `new_path`: every session on that file takes
   // the new path and title, plus recent files, the recovery sidecar and the titles.
   void adopt_renamed_document_path(const QString& old_path, const QString& new_path);

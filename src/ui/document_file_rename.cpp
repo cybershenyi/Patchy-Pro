@@ -7,6 +7,7 @@
 #include <QCoreApplication>
 #include <QDialog>
 #include <QThread>
+#include <QTimer>
 #include <memory>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -210,7 +211,7 @@ FileRenameResult rename_file_without_replacing(const QString& from, const QStrin
 
 bool request_file_rename(QWidget* parent, const QString& current_path,
                          const std::function<QString(const QString& new_path)>& attempt,
-                         QRect tab_anchor, std::function<QImage()> source_image) {
+                         QRect tab_anchor, std::function<QImage()> source_image, bool start_image_naming) {
   const QFileInfo current(current_path);
   const auto current_name = current.fileName();
   const auto parts = split_file_name(current_name);
@@ -269,12 +270,14 @@ bool request_file_rename(QWidget* parent, const QString& current_path,
     suggest->setAutoDefault(false);
     field_row->addWidget(suggest);
     QObject::connect(suggest, &QPushButton::clicked, &dialog, [=, &dialog] {
+      const auto initial_name = name_edit->text();
       const auto image = source_image();
       suggest->setEnabled(false);
       auto result = std::make_shared<QString>();
       auto* worker = QThread::create([image, result] { *result = suggested_image_stem(image); });
       QObject::connect(worker, &QThread::finished, &dialog, [=] {
         suggest->setEnabled(true);
+        if (name_edit->text() != initial_name) return;
         if (result->isEmpty()) {
           show_problem(QCoreApplication::translate("patchy::ui::MainWindow", "No text was recognized"), false);
           return;
@@ -286,9 +289,11 @@ bool request_file_rename(QWidget* parent, const QString& current_path,
       QObject::connect(worker, &QThread::finished, worker, &QObject::deleteLater);
       worker->start();
     });
+    if (start_image_naming) QTimer::singleShot(0, suggest, &QPushButton::click);
   }
 #else
   Q_UNUSED(source_image);
+  Q_UNUSED(start_image_naming);
 #endif
   if (tab_anchor.isValid()) dialog.setProperty("documentTabAnchor", tab_anchor);
   bool renamed = false;

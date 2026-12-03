@@ -61,6 +61,7 @@
 #include <QStringLiteral>
 #include <QTabBar>
 #include <QToolButton>
+#include "ui/action_icons.hpp"
 #include <QTimer>
 #include <QWidget>
 #include <Qt>
@@ -316,11 +317,6 @@ void MainWindow::add_document_session(Document document, QString title, QString 
     const QSignalBlocker blocker(document_tabs_);
     const auto tab_index = document_tabs_->addTab(canvas, tab_title);
     set_document_tab_label(tab_index, *session);
-    for (const auto side : {QTabBar::LeftSide, QTabBar::RightSide}) {
-      if (auto* button = document_tabs_->tabBar()->tabButton(tab_index, side)) {
-        bind_tooltip(button, QT_TR_NOOP("Close Tab"));
-      }
-    }
     if (!background) {
       document_tabs_->setCurrentIndex(tab_index);
     }
@@ -1607,6 +1603,23 @@ void MainWindow::set_document_tab_label(int tab_index, const DocumentSession& ta
       }
     });
     bar->setTabButton(tab_index, QTabBar::LeftSide, close);
+#ifdef Q_OS_MACOS
+    auto* suggest = new QToolButton(bar);
+    suggest->setObjectName("documentTabNameFromImage");
+    suggest->setAutoRaise(true);
+    suggest->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    suggest->setIcon(simple_icon(QStringLiteral("rename")));
+    suggest->setIconSize(QSize(14, 14));
+    suggest->setFixedSize(20, 20);
+    suggest->setCursor(Qt::PointingHandCursor);
+    suggest->setFocusPolicy(Qt::TabFocus);
+    bind_tooltip(suggest, QT_TR_NOOP("Name from image"));
+    suggest->setAccessibleName(tr("Name from image"));
+    connect(suggest, &QToolButton::clicked, bar, [this, id = target_session.session_id] {
+      rename_document_file(id, true);
+    });
+    bar->setTabButton(tab_index, QTabBar::RightSide, suggest);
+#endif
   }
   const auto title = session_display_title(target_session);
   if (document_tabs_->tabText(tab_index) != title) {
@@ -1689,7 +1702,7 @@ void MainWindow::refresh_document_window_title() {
   setWindowFilePath(active ? active->path : QString());
   setWindowModified(active && session_is_modified(*active));
 #endif
-  setWindowTitle(QStringLiteral("Patchy Pro 2026 · 1.44.26 Beta"));
+  setWindowTitle(QStringLiteral("Patchy Pro 2026 · 1.44.27 Beta"));
 }
 
 void MainWindow::set_session_saved(DocumentSession& target_session) {

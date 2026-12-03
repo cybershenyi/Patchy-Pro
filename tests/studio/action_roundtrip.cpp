@@ -15,6 +15,7 @@
 #include "core/smart_object.hpp"
 #include "ui/openai_images_dialog.hpp"
 #include <QTabWidget>
+#include <QTabBar>
 #include <QScrollArea>
 #include <QScrollBar>
 #include "psd/psd_document_io.hpp"
@@ -71,6 +72,58 @@ static void require(bool ok, const char *why) {
 }
 class StudioActionTest {
 public:
+  static void check_tab_image_name(const QString& dir, const QString& fixture) {
+    MainWindow window;
+    window.show();
+    window.open_document_path(fixture);
+    const QString original = dir + "/before.psd";
+    require(window.save_document_to_path(original), "save disposable PSD for tab naming");
+    auto* canvas = window.canvas_;
+    QImage plain(24, 24, QImage::Format_RGB32);
+    plain.fill(Qt::white);
+    const QString other = dir + "/other.png";
+    require(plain.save(other), "save blank document");
+    window.open_document_path(other);
+    auto* tabs = window.document_tabs_;
+    auto* bar = tabs->tabBar();
+    const int index = tabs->indexOf(canvas);
+    require(index >= 0 && tabs->currentIndex() != index, "inactive document tab");
+    auto* icon = qobject_cast<QToolButton*>(bar->tabButton(index, QTabBar::RightSide));
+    require(icon && icon->isVisible() && !icon->icon().isNull() &&
+            icon->toolButtonStyle() == Qt::ToolButtonIconOnly && !icon->toolTip().isEmpty(),
+            "visible icon-only tab action with hover guidance");
+    for (const bool confirm : {false, true}) {
+      bool received = false;
+      QTimer poll;
+      QObject::connect(&poll, &QTimer::timeout, [&] {
+        auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        if (!dialog) return;
+        auto* edit = dialog->findChild<QLineEdit*>("renameFileNameEdit");
+        if (!edit || !edit->text().startsWith("支付成功_充电_")) return;
+        received = QFileInfo::exists(original);
+        if (confirm) {
+          edit->setText("reviewed");
+          dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+        } else {
+          dialog->reject();
+        }
+      });
+      poll.start(50);
+      QTimer timeout;
+      timeout.setSingleShot(true);
+      QObject::connect(&timeout, &QTimer::timeout, [] {
+        if (auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget())) dialog->reject();
+      });
+      timeout.start(20000);
+      icon->click();
+      require(received, "tab icon automatically recognizes its own canvas before confirmation");
+      require(QFileInfo::exists(original) == !confirm && QFileInfo::exists(dir + "/reviewed.psd") == confirm,
+              "cancel preserves the name and confirmation applies the edited name");
+    }
+    require(QFileInfo::exists(other), "other open file preserved");
+    std::cout << "PASS tab image naming, inactive PSD, cancel and confirm" << std::endl;
+  }
+
   static void run(QString dir) {
     {
       TextToolSettings type;
@@ -154,7 +207,7 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
-      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.26 Beta");
+      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.27 Beta");
       require(w.windowTitle() == studioTitle, "welcome window title");
       {
         const QString folder = dir + "/Templates";
@@ -1146,6 +1199,10 @@ int main(int argc, char **argv) {
   patchy::ui::set_app_settings_root(tmp.path());
   patchy::ui::LocalizationManager::instance().set_language(qEnvironmentVariable("PATCHY_TEST_LANGUAGE", QStringLiteral("en")), false);
   try {
+    if (argc == 3 && QByteArray(argv[1]) == "--check-tab-name") {
+      patchy::ui::StudioActionTest::check_tab_image_name(tmp.path(), QFileInfo(QString::fromLocal8Bit(argv[2])).absoluteFilePath());
+      return 0;
+    }
     if (argc == 3 && QByteArray(argv[1]) == "--check-name-dialog") {
       using namespace patchy::ui;
       QWidget owner;

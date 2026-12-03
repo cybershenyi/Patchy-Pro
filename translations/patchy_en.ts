@@ -979,14 +979,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Add fill</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Remove fill</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Visible</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1080,10 +1072,6 @@
     </message>
     <message>
         <source>Bottom left</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Fill </source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -39108,6 +39096,18 @@ Locked: %1</source>
     </message>
     <message>
         <source>Cancel all</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Whole image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds about %1% of the selection bounds as surrounding area.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add model</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

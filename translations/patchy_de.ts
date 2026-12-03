@@ -979,14 +979,6 @@
         <translation>Fläche</translation>
     </message>
     <message>
-        <source>Add fill</source>
-        <translation>Füllung hinzufügen</translation>
-    </message>
-    <message>
-        <source>Remove fill</source>
-        <translation>Füllung entfernen</translation>
-    </message>
-    <message>
         <source>Visible</source>
         <translation>Sichtbar</translation>
     </message>
@@ -1081,10 +1073,6 @@
     <message>
         <source>Bottom left</source>
         <translation>Unten links</translation>
-    </message>
-    <message>
-        <source>Fill </source>
-        <translation>Fläche </translation>
     </message>
     <message>
         <source>Change color…</source>
@@ -39197,6 +39185,18 @@ Fixiert: %1</translation>
     <message>
         <source>Cancel all</source>
         <translation>Alle abbrechen</translation>
+    </message>
+    <message>
+        <source>Whole image</source>
+        <translation>Gesamtes Bild</translation>
+    </message>
+    <message>
+        <source>Adds about %1% of the selection bounds as surrounding area.</source>
+        <translation>Zusätzlicher Rand von etwa %1% der Auswahlfläche</translation>
+    </message>
+    <message>
+        <source>Add model</source>
+        <translation>Modell hinzufügen</translation>
     </message>
 </context>
 <context>

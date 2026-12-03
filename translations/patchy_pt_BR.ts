@@ -979,14 +979,6 @@
         <translation>Preench</translation>
     </message>
     <message>
-        <source>Add fill</source>
-        <translation>Adicionar preenchimento</translation>
-    </message>
-    <message>
-        <source>Remove fill</source>
-        <translation>Remover preenchimento</translation>
-    </message>
-    <message>
         <source>Visible</source>
         <translation>Visível</translation>
     </message>
@@ -1081,10 +1073,6 @@
     <message>
         <source>Bottom left</source>
         <translation>Inferior Esquerdo</translation>
-    </message>
-    <message>
-        <source>Fill </source>
-        <translation>Preench </translation>
     </message>
     <message>
         <source>Change color…</source>
@@ -39197,6 +39185,18 @@ Bloqueado: %1</translation>
     <message>
         <source>Cancel all</source>
         <translation>Cancelar todas</translation>
+    </message>
+    <message>
+        <source>Whole image</source>
+        <translation>Imagem inteira</translation>
+    </message>
+    <message>
+        <source>Adds about %1% of the selection bounds as surrounding area.</source>
+        <translation>Acrescenta uma margem de cerca de %1% da área delimitada.</translation>
+    </message>
+    <message>
+        <source>Add model</source>
+        <translation>Adicionar modelo</translation>
     </message>
 </context>
 <context>

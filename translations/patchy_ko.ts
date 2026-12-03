@@ -978,14 +978,6 @@
         <translation>칠</translation>
     </message>
     <message>
-        <source>Add fill</source>
-        <translation>채우기 추가</translation>
-    </message>
-    <message>
-        <source>Remove fill</source>
-        <translation>채우기 제거</translation>
-    </message>
-    <message>
         <source>Visible</source>
         <translation>보이는 이미지</translation>
     </message>
@@ -1080,10 +1072,6 @@
     <message>
         <source>Bottom left</source>
         <translation>왼쪽 하단</translation>
-    </message>
-    <message>
-        <source>Fill </source>
-        <translation>칠 </translation>
     </message>
     <message>
         <source>Change color…</source>
@@ -39072,6 +39060,18 @@ Locked: %1</source>
     <message>
         <source>Cancel all</source>
         <translation>모두 취소</translation>
+    </message>
+    <message>
+        <source>Whole image</source>
+        <translation>전체 이미지</translation>
+    </message>
+    <message>
+        <source>Adds about %1% of the selection bounds as surrounding area.</source>
+        <translation>선택 경계 면적의 약 %1%를 주변 영역으로 추가</translation>
+    </message>
+    <message>
+        <source>Add model</source>
+        <translation>모델 추가</translation>
     </message>
 </context>
 <context>

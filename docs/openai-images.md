@@ -89,3 +89,5 @@ In the AI Image Tools panel, Edit and Remove keep a selection task for each subm
 Task history lasts while its document is open. When another document is in front, a finished selection edit waits until its own document is active to place the result. Revisions and results targeting a layer that has since changed go on a new layer.
 
 AI image submissions, including retries and descriptions, wait three seconds by default. Application preferences can turn the countdown off or set it to two through five seconds. Each model card and the dealer footer can cancel pending work. Cancelling during the countdown sends nothing. After dispatch, cancellation stops local work and the provider may already have processed the request.
+
+The dealer shows one to four outputs per model as numbered buttons. Medium and large context add a uniform border whose area is approximately 20% or 50% of the selection bounding box, clipped at the document boundary. The card shows the effective crop dimensions. Extra large uses the entire canvas. The shared prompt accommodates multiline composition and hides its placeholder during IME preedit.

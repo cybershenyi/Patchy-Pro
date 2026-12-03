@@ -980,14 +980,6 @@
         <translation>Wypełnienie</translation>
     </message>
     <message>
-        <source>Add fill</source>
-        <translation>Dodaj wypełnienie</translation>
-    </message>
-    <message>
-        <source>Remove fill</source>
-        <translation>Usuń wypełnienie</translation>
-    </message>
-    <message>
         <source>Visible</source>
         <translation>Widoczne</translation>
     </message>
@@ -1082,10 +1074,6 @@
     <message>
         <source>Bottom left</source>
         <translation>Dolny lewy</translation>
-    </message>
-    <message>
-        <source>Fill </source>
-        <translation>Wypełnienie </translation>
     </message>
     <message>
         <source>Change color…</source>
@@ -39322,6 +39310,18 @@ Zablokowano: %1</translation>
     <message>
         <source>Cancel all</source>
         <translation>Anuluj wszystkie</translation>
+    </message>
+    <message>
+        <source>Whole image</source>
+        <translation>Cały obraz</translation>
+    </message>
+    <message>
+        <source>Adds about %1% of the selection bounds as surrounding area.</source>
+        <translation>Dodaje otoczenie o powierzchni około %1% prostokąta zaznaczenia.</translation>
+    </message>
+    <message>
+        <source>Add model</source>
+        <translation>Dodaj model</translation>
     </message>
 </context>
 <context>

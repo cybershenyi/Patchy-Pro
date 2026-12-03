@@ -364,7 +364,7 @@ QImage selection_thumbnail(const CanvasWidget& canvas, const QImage& composite, 
   QPainter painter(&preview);
   for (int y = 0; y < size.height(); y += 8)
     for (int x = 0; x < size.width(); x += 8)
-      painter.fillRect(x, y, 8, 8, (x / 8 + y / 8) % 2 ? QColor(189,189,189) : QColor(225,225,225));
+      painter.fillRect(x, y, 8, 8, (x / 8 + y / 8) % 2 ? QColor(189,189,189) : QColor(225,225,225));  // color-literal-ok: Neutral transparency checkerboard within the image preview.
   painter.setRenderHint(QPainter::SmoothPixmapTransform);
   painter.drawImage(preview.rect(), composite, crop);
   painter.end();
@@ -872,9 +872,7 @@ bool MainWindow::openai_masked_source(std::int64_t* session_id, QRect* region, Q
       : openai::context_region(selected ? *bounds : canvas_rect, canvas_rect.size(), whole_when_none);
   if (selected && include_surroundings) {
     const int scope = scope_override >= 0 ? scope_override : std::clamp(app_settings().value("imageServices/removeScope",0).toInt(),0,2);
-    const int span = std::max(bounds->width(), bounds->height());
-    const int margin = std::max(12, span / 4) * (1 << scope);
-    area = scope == 2 ? canvas_rect : bounds->adjusted(-margin,-margin,margin,margin).intersected(canvas_rect);
+    area = openai::surrounding_region(*bounds,canvas_rect.size(),scope);
   }
   if (area.isEmpty()) {
     return fail(tr("The selection is outside the canvas."));

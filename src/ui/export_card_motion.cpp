@@ -74,11 +74,11 @@ void ExportCardMotion::paintEvent(QPaintEvent*) {
   box.translate(0,-std::sin(travel*3.14159265)*std::min(36.,from_.height()*.1));
   p.setPen(Qt::NoPen);
   for(int ring=12;ring>0;--ring) {
-    p.setPen(QPen(QColor(0,0,0,5+(12-ring)*2),1.5));
+    p.setPen(QPen(QColor(0,0,0,5+(12-ring)*2),1.5));  // color-literal-ok: Optical shadow cast by the lifted photograph.
     p.setBrush(Qt::NoBrush);
     p.drawRoundedRect(box.adjusted(-ring,4-ring,ring,8+ring),ring,ring);
   }
   p.drawPixmap(box,picture_,interpolate(source_,picture_.rect(),travel));
-  if(t<.16) p.fillRect(box,QColor(255,255,255,qRound(34*(1-t/.16))));
+  if(t<.16) p.fillRect(box,QColor(255,255,255,qRound(34*(1-t/.16))));  // color-literal-ok: White camera flash across the exported photograph.
 }
 }

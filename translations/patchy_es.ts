@@ -979,14 +979,6 @@
         <translation>Relleno</translation>
     </message>
     <message>
-        <source>Add fill</source>
-        <translation>Añadir relleno</translation>
-    </message>
-    <message>
-        <source>Remove fill</source>
-        <translation>Quitar relleno</translation>
-    </message>
-    <message>
         <source>Visible</source>
         <translation>Visible</translation>
     </message>
@@ -1081,10 +1073,6 @@
     <message>
         <source>Bottom left</source>
         <translation>Inferior izquierda</translation>
-    </message>
-    <message>
-        <source>Fill </source>
-        <translation>Relleno </translation>
     </message>
     <message>
         <source>Change color…</source>
@@ -39197,6 +39185,18 @@ Bloqueada: %1</translation>
     <message>
         <source>Cancel all</source>
         <translation>Cancelar todas</translation>
+    </message>
+    <message>
+        <source>Whole image</source>
+        <translation>Toda la imagen</translation>
+    </message>
+    <message>
+        <source>Adds about %1% of the selection bounds as surrounding area.</source>
+        <translation>Añade un margen de aproximadamente el %1% del área delimitada.</translation>
+    </message>
+    <message>
+        <source>Add model</source>
+        <translation>Añadir modelo</translation>
     </message>
 </context>
 <context>

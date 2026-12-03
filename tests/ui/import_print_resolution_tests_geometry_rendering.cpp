@@ -20,6 +20,7 @@
 #include <QDir>
 #include <QFontMetrics>
 #include <QPainter>
+#include <QPushButton>
 #include <QDoubleSpinBox>
 #include <QDragEnterEvent>
 #include <QDragMoveEvent>

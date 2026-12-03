@@ -621,6 +621,17 @@ std::vector<GifFrame> sheet_frames(const QImage& sheet, SheetLayout layout, int 
   return frames;
 }
 
+QRect surrounding_region(QRect bounds, QSize canvas, int scope) {
+  const QRect image(QPoint(),canvas);
+  if (scope>=2 || bounds.isEmpty()) return image;
+  if (scope<0) return bounds.intersected(image);
+  // Solve (width + 2m)(height + 2m) for a uniform border of the requested area.
+  const double sum=double(bounds.width())+bounds.height();
+  const double extra=double(bounds.width())*bounds.height()*(scope==0 ? .2 : .5);
+  const int margin=std::max(1,qRound(extra/(sum+std::sqrt(sum*sum+4*extra))));
+  return bounds.adjusted(-margin,-margin,margin,margin).intersected(image);
+}
+
 QRect context_region(QRect selection_bounds, QSize canvas, bool tight) {
   const QRect canvas_rect(QPoint(0, 0), canvas);
   const auto bounds = selection_bounds.intersected(canvas_rect);

@@ -978,14 +978,6 @@
         <translation>塗りつぶし</translation>
     </message>
     <message>
-        <source>Add fill</source>
-        <translation>塗りを追加</translation>
-    </message>
-    <message>
-        <source>Remove fill</source>
-        <translation>塗りを削除</translation>
-    </message>
-    <message>
         <source>Visible</source>
         <translation>表示画像</translation>
     </message>
@@ -1080,10 +1072,6 @@
     <message>
         <source>Bottom left</source>
         <translation>左下</translation>
-    </message>
-    <message>
-        <source>Fill </source>
-        <translation>塗りつぶし </translation>
     </message>
     <message>
         <source>Change color…</source>
@@ -39072,6 +39060,18 @@ Locked: %1</source>
     <message>
         <source>Cancel all</source>
         <translation>すべてキャンセル</translation>
+    </message>
+    <message>
+        <source>Whole image</source>
+        <translation>画像全体</translation>
+    </message>
+    <message>
+        <source>Adds about %1% of the selection bounds as surrounding area.</source>
+        <translation>選択範囲の外接矩形の面積に対して約 %1% を周囲に追加</translation>
+    </message>
+    <message>
+        <source>Add model</source>
+        <translation>モデルを追加</translation>
     </message>
 </context>
 <context>

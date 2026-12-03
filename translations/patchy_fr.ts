@@ -979,14 +979,6 @@
         <translation>Fond</translation>
     </message>
     <message>
-        <source>Add fill</source>
-        <translation>Ajouter un fond</translation>
-    </message>
-    <message>
-        <source>Remove fill</source>
-        <translation>Supprimer le fond</translation>
-    </message>
-    <message>
         <source>Visible</source>
         <translation>Visible</translation>
     </message>
@@ -1081,10 +1073,6 @@
     <message>
         <source>Bottom left</source>
         <translation>Inférieur gauche</translation>
-    </message>
-    <message>
-        <source>Fill </source>
-        <translation>Fond </translation>
     </message>
     <message>
         <source>Change color…</source>
@@ -39197,6 +39185,18 @@ Verrouillé : %1</translation>
     <message>
         <source>Cancel all</source>
         <translation>Tout annuler</translation>
+    </message>
+    <message>
+        <source>Whole image</source>
+        <translation>Image entière</translation>
+    </message>
+    <message>
+        <source>Adds about %1% of the selection bounds as surrounding area.</source>
+        <translation>Ajoute une marge d’environ %1% de la surface délimitée.</translation>
+    </message>
+    <message>
+        <source>Add model</source>
+        <translation>Ajouter un modèle</translation>
     </message>
 </context>
 <context>

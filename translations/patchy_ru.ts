@@ -980,14 +980,6 @@
         <translation>Заливка</translation>
     </message>
     <message>
-        <source>Add fill</source>
-        <translation>Добавить заливку</translation>
-    </message>
-    <message>
-        <source>Remove fill</source>
-        <translation>Удалить заливку</translation>
-    </message>
-    <message>
         <source>Visible</source>
         <translation>Видимое</translation>
     </message>
@@ -1082,10 +1074,6 @@
     <message>
         <source>Bottom left</source>
         <translation>Внизу слева</translation>
-    </message>
-    <message>
-        <source>Fill </source>
-        <translation>Заливка </translation>
     </message>
     <message>
         <source>Change color…</source>
@@ -39322,6 +39310,18 @@ Locked: %1</source>
     <message>
         <source>Cancel all</source>
         <translation>Отменить все</translation>
+    </message>
+    <message>
+        <source>Whole image</source>
+        <translation>Всё изображение</translation>
+    </message>
+    <message>
+        <source>Adds about %1% of the selection bounds as surrounding area.</source>
+        <translation>Добавляет по краям около %1% площади рамки выделения.</translation>
+    </message>
+    <message>
+        <source>Add model</source>
+        <translation>Добавить модель</translation>
     </message>
 </context>
 <context>

@@ -311,7 +311,7 @@ void CanvasWidget::stamp_quick_select_segment(QPoint from, QPoint to) {
   }
   // Tiny brushes can rasterise to nothing with antialiasing off; pin the endpoints.
   painter.setPen(Qt::NoPen);
-  painter.fillRect(QRect(from, QSize(1, 1)), Qt::white);
+  painter.fillRect(QRect(from, QSize(1, 1)), Qt::white);  // color-literal-ok: Opaque white denotes full coverage in the selection mask.
   painter.fillRect(QRect(to, QSize(1, 1)), Qt::white);
   painter.end();
   const auto pad = size / 2 + 2;

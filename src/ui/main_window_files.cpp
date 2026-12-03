@@ -7062,7 +7062,7 @@ class QuickExportCard final : public QFrame {
     auto* shadow=new QGraphicsDropShadowEffect(image);
     shadow->setBlurRadius(14);
     shadow->setOffset(0,4);
-    shadow->setColor(QColor(0,0,0,155));
+    shadow->setColor(QColor(0,0,0,155));  // color-literal-ok: Shadow cast by the floating photo over arbitrary image content.
     image->setGraphicsEffect(shadow);
     controls_=new QWidget(this);
     controls_->setObjectName("quickExportTools");

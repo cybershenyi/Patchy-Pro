@@ -978,14 +978,6 @@
         <translation>填充</translation>
     </message>
     <message>
-        <source>Add fill</source>
-        <translation>添加填充</translation>
-    </message>
-    <message>
-        <source>Remove fill</source>
-        <translation>移除填充</translation>
-    </message>
-    <message>
         <source>Visible</source>
         <translation>显示</translation>
     </message>
@@ -1080,10 +1072,6 @@
     <message>
         <source>Bottom left</source>
         <translation>左下</translation>
-    </message>
-    <message>
-        <source>Fill </source>
-        <translation>填充 </translation>
     </message>
     <message>
         <source>Change color…</source>
@@ -39072,6 +39060,18 @@ Locked: %1</source>
     <message>
         <source>Cancel all</source>
         <translation>全部取消</translation>
+    </message>
+    <message>
+        <source>Whole image</source>
+        <translation>整幅图像</translation>
+    </message>
+    <message>
+        <source>Adds about %1% of the selection bounds as surrounding area.</source>
+        <translation>向外增加约相当于选区外框面积 %1% 的区域</translation>
+    </message>
+    <message>
+        <source>Add model</source>
+        <translation>添加模型</translation>
     </message>
 </context>
 <context>

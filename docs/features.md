@@ -124,3 +124,5 @@ Photoshop features not supported yet, or only partly:
 - Photoshop's own automation surfaces: Actions (.atn), UXP/JSX panels, and scripts written for Photoshop (Patchy has its own JavaScript scripting and batch processing)
 - High-fidelity PSD/PSB edge cases and byte-perfect preservation of every Photoshop-only metadata block
 - Performance: Patchy is slower than Photoshop, especially on large documents, and has no GPU acceleration (layer styles are not rendered in pixel shaders, for example). Rendering only on the CPU helps porting, keeps output the same on every platform, and adds stability, so it is a deliberate trade-off for now. Canvas compositing and image flattening are multithreaded, splitting large images (4 Mpx and up) into strips rendered on all CPU cores
+
+In Shape Properties, fills and strokes have separate color rows with visibility, opacity and removal controls. Stroke paints share the displayed width and alignment. Solid-color stacks retain their editable entries when saved as PSD. Click on the canvas while the shape color picker is open to sample the composite.

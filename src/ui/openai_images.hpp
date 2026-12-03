@@ -167,6 +167,7 @@ struct ExpandFrame {
 // Edit (`tight`, the markup outline): the selection's bounds grown by its longer side, at
 // least 160 px, each way. Measured live (docs/openai-images.md#edit-lab), that crop came back
 // sharper inside the selection and changed less around it than the whole picture did.
+[[nodiscard]] QRect surrounding_region(QRect bounds,QSize canvas,int scope);
 [[nodiscard]] QRect context_region(QRect selection_bounds, QSize canvas, bool tight = false);
 
 // The request images for a masked edit. `context` is the visible image over the region and

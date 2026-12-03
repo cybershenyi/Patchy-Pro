@@ -365,11 +365,24 @@ public:
       verifiedDesign = area.intersects(QRect(anchor-QPoint(40,60),QSize(81,121))) && !credit && dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->text() == QCoreApplication::translate("patchy::ui::OpenAiImagesDialog","Deal") &&
                        dialog->windowTitle() == dealer->text();
       const auto checks = dialog->findChildren<QCheckBox*>();
-      const auto counts = dialog->findChildren<QSpinBox*>();
-      if (checks.size() < 2 || counts.size() < 2) { dialog->reject(); return; }
+      const auto cards = dialog->findChildren<QFrame*>("dealerModel");
+      auto* prompt=dialog->findChild<QPlainTextEdit*>("dealerPrompt");
+      const auto original=prompt->toPlainText();
+      prompt->clear();
+      QInputMethodEvent compose(QStringLiteral("pin"),{});
+      QApplication::sendEvent(prompt,&compose);
+      require(prompt->height()>=100 && prompt->placeholderText().isEmpty(),"dealer prompt reserves space and hides the IME hint");
+      QInputMethodEvent commit;
+      commit.setCommitString(QStringLiteral("拼"));
+      QApplication::sendEvent(prompt,&commit);
+      require(!prompt->placeholderText().isEmpty() && prompt->toPlainText()==QStringLiteral("拼"),"IME commits and restores prompt hint");
+      prompt->setPlainText(original);
+      const auto capture=qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+      if (!capture.isEmpty()) dialog->grab().save(capture+"/dealer.png");
+      if (checks.size() < 2 || cards.size() < 2) { dialog->reject(); return; }
       for (int i = 0; i < 2; ++i) {
         checks[i]->setChecked(true);
-        counts[i]->setValue(i+1);
+        cards[i]->findChild<QPushButton*>(QStringLiteral("dealerCount%1").arg(i+1))->click();
       }
       auto* submit=dialog->findChild<QPushButton*>("dealerSubmit");
       submit->click();
@@ -814,7 +827,7 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
-      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.35 Beta");
+      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.36 Beta");
       require(w.windowTitle() == studioTitle, "welcome window title");
       {
         const QString folder = dir + "/Templates";
@@ -869,7 +882,7 @@ public:
         QApplication::sendEvent(fileList->viewport(), &zoom);
         require(slider->value() == oldZoom + slider->singleStep(), "wheel updates this card's slider");
         const auto* fork = restored.findChild<QLabel*>("startPanelFork");
-        require(fork && fork->text().contains("https://github.com/ikun2027/Patchy-Pro") && fork->text().contains("67 additional features"), "fork credit and feature count");
+        require(fork && fork->text().contains("https://github.com/ikun2027/Patchy-Pro") && fork->text().contains("69 additional features"), "fork credit and feature count");
         slider->setValue(256);
         const int largeCell = fileList->grid_cell_size().width();
         slider->setValue(68);
@@ -1394,6 +1407,12 @@ public:
     QApplication::sendEvent(prompt, &commit);
     require(prompt->toPlainText()==QStringLiteral("拼") && prompt->placeholderText()==placeholder, "IME commit retains text and restores hint");
     prompt->clear();
+    auto* configButton=toolsDock->findChild<QToolButton*>(QStringLiteral("openAiOperation%1").arg(OpenAiImagesDialog::ConfigTab));
+    auto* createButton=toolsDock->findChild<QToolButton*>(QStringLiteral("openAiOperation%1").arg(OpenAiImagesDialog::CreateTab));
+    auto* blend=toolsDock->findChild<QSlider*>("openAiImagesEdgeBlendSlider");
+    require(configButton && createButton && configButton->geometry().center().x()==createButton->geometry().center().x(),
+            "config and create share the same header column");
+    require(blend && blend->parentWidget()->height()<60,"edge blend stays compact in a tall dock");
     const int belowPrompt = tabs->mapToGlobal(QPoint(0,tabs->height())).y()
                             - prompt->mapToGlobal(QPoint(0,prompt->height())).y();
     require(belowPrompt>=0 && belowPrompt<16, "no empty band after prompt in tall dock");
@@ -1805,6 +1824,13 @@ public:
       std::int64_t session;
       QString error;
       const auto count = w.document().layers().size();
+      const QRect square(100,100,100,100);
+      require(openai::surrounding_region(square,{400,400},0).size()==QSize(110,110) &&
+              openai::surrounding_region(square,{400,400},1).size()==QSize(122,122) &&
+              openai::surrounding_region(square,{400,400},2)==QRect(0,0,400,400),
+              "medium and large percentages describe additional area, extra large uses the canvas");
+      require(openai::surrounding_region({0,0,100,100},{150,150},0)==QRect(0,0,105,105),
+              "reported crop clips at document edges");
       require(w.openai_masked_source(&session, &region, &source, &coverage, &error) &&
               region == QRect(20, 20, 8, 8) && coverage.constScanLine(2)[2] == 0 &&
               source.pixelColor(0, 0) == qimage_from_document(w.document(), true).pixelColor(20, 20),
@@ -1850,11 +1876,41 @@ public:
       const auto name = content()->fill.gradient.name;
       require(name.starts_with("Patchy.Fills.v1:") && name.find(",40,1") != std::string::npos,
               "second editable fill");
+      inspector->findChild<QToolButton*>("studioAddStroke")->click();
+      auto strokeRows=inspector->findChildren<QDoubleSpinBox*>("studioStrokeOpacity");
+      require(strokeRows.size()==2,"inspector exposes both stroke paints");
+      strokeRows.back()->setValue(55);
+      auto* strokeRow=strokeRows.back()->parentWidget();
+      auto* eye=strokeRow->findChild<QToolButton*>("paintVisibility");
+      eye->click();
+      auto strokeName=content()->stroke.content.gradient.name;
+      require(strokeName.starts_with("Patchy.Strokes.v1:") && strokeName.find(",55,0")!=std::string::npos,"hide one translucent stroke");
+      eye->click();
+      strokeName=content()->stroke.content.gradient.name;
+      require(strokeName.find(",55,1")!=std::string::npos,"show one translucent stroke");
+      QApplication::processEvents();
+      require(!strokeRows[0]->parentWidget()->isHidden() && !strokeRows[1]->parentWidget()->isHidden()
+              && strokeRows[0]->parentWidget()->geometry().top()!=strokeRows[1]->parentWidget()->geometry().top(),
+              "each stroke has its own visible row");
+      const auto inspectorCapture=qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+      if (!inspectorCapture.isEmpty()) inspector->grab().save(inspectorCapture+"/shape.png");
+      QColor sample;
+      const QPoint point(20,20);
+      QString sampleError;
+      const auto expected=w.canvas_->automatic_selection_source(true,&sampleError).pixelColor(point);
+      QTimer::singleShot(40,&w,[&] {
+        const auto pos=w.canvas_->widget_position_for_document_point(point);
+        QMouseEvent press(QEvent::MouseButtonPress,pos,w.canvas_->mapToGlobal(pos),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
+        QApplication::sendEvent(w.canvas_,&press);
+        if(auto* dialog=w.findChild<QDialog*>("patchyColorDialog")) dialog->accept();
+      });
+      sample=w.studio_request_paint_color(expected==Qt::red ? Qt::green : Qt::red);
+      require(sample.isValid() && sample.rgb()==expected.rgb(),"sample canvas directly in the shape color picker");
       const auto shapeFile = dir + "/studio-shape.psd";
       require(w.save_document_to_path(shapeFile), "save multilayer fill");
       const auto restored = psd::DocumentIo::read_file(shapeFile.toStdString());
       const auto* shape = restored.layers().back().vector_shape();
-      require(shape && shape->fill.gradient.name == name && shape->stroke.enabled,
+      require(shape && shape->fill.gradient.name == name && shape->stroke.enabled && shape->stroke.content.gradient.name == strokeName,
               "PSD restores fill stack and stroke");
       for (int i=1;i<=4;++i) {
         const auto baseCount=w.document().layers().size();

@@ -57,7 +57,7 @@ const Design designs[] = {
     {"orbit", QT_TRANSLATE_NOOP("QObject", "Orbital seal"), "仅供预览",
      "REVIEW EDITION"},
     {"corner", QT_TRANSLATE_NOOP("QObject", "Teaching sample"), "无效样本", "仅作为教学模拟"}};
-const QColor inks[] = {Qt::black, QColor("#16784f"), QColor("#2664bb"), QColor("#c83b32"), Qt::white};
+const QColor inks[] = {Qt::black, QColor("#16784f"), QColor("#2664bb"), QColor("#c83b32"), Qt::white};  // color-literal-ok: User-selectable inks in the exported watermark.
 int design_inks(const QString& id) {
   if(id=="ticket" || id=="review") return 8;
   if(id=="moon" || id=="orbit") return 4;
@@ -139,10 +139,10 @@ static QImage base_tile(const ProofWatermark &m) {
   image.fill(Qt::transparent);
   QPainter p(&image);
   p.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
-  const QColor ink = m.design == "ticket" ? QColor("#a83d32")
-                     : m.design == "moon" ? QColor("#8066a2")
-                     : m.design == "wave" ? QColor("#326e7c")
-                                          : QColor("#656978");
+  const QColor ink = m.design == "ticket" ? QColor("#a83d32")  // color-literal-ok: Ticket design ink.
+                     : m.design == "moon" ? QColor("#8066a2")  // color-literal-ok: Moon design ink.
+                     : m.design == "wave" ? QColor("#326e7c")  // color-literal-ok: Wave design ink.
+                                          : QColor("#656978");  // color-literal-ok: Default proof ink.
   p.setPen(QPen(ink, 2));
   if (m.design == "corner") {
     const auto title = m.text.isEmpty() ? QString::fromUtf8(d.title) : m.text;
@@ -228,7 +228,7 @@ QImage proof_watermark_tile(const ProofWatermark& m) {
   if(tile.isNull())return {};
   QList<QColor> selected;
   for(int i=0;i<5;++i) if(m.inks & (1<<i)) selected<<inks[i];
-  if(selected.isEmpty())selected<<Qt::black;
+  if(selected.isEmpty())selected<<Qt::black;  // color-literal-ok: Default black ink when no user colors are selected.
   const int n=m.design=="corner" ? 1 : selected.size();
   const bool corner=m.design=="corner";
   QImage result(tile.width(),tile.height()*(corner?1:n),QImage::Format_ARGB32_Premultiplied);
@@ -438,7 +438,7 @@ bool edit_proof_watermark(QWidget *parent, ProofWatermark &mark) {
     QSignalBlocker block(gallery);gallery->clear();
     for(int i=0;i<templates->count();++i) {
       auto m=ProofWatermark::from_json(QJsonObject::fromVariantMap(templates->itemData(i).toMap()));
-      QPixmap thumb(90,27);thumb.fill(QColor("#d7d5cf"));QPainter p(&thumb);
+      QPixmap thumb(90,27);thumb.fill(QColor("#d7d5cf"));QPainter p(&thumb);  // color-literal-ok: Sample paper behind the template artwork.
       p.setRenderHint(QPainter::SmoothPixmapTransform);p.drawImage(thumb.rect(),proof_watermark_tile(m));p.end();
       auto* item=new QListWidgetItem(QIcon(thumb),templates->itemText(i),gallery);
       item->setToolTip(templates->itemText(i));

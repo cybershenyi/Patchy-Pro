@@ -33,7 +33,7 @@ public:
     if (!empty) {
       QPainter p(&mask);
       p.fillRect(job.bounds.adjusted(-96, -96, 96, 96),
-                 QColor(30, 194, 133, 105));
+                 QColor(30, 194, 133, 105));  // color-literal-ok: Sampling-area overlay ink on the artwork.
     }
     update();
     if (changed)
@@ -78,7 +78,7 @@ private:
     p.setCompositionMode(QPainter::CompositionMode_Source);
     const auto color = (subtract != e->modifiers().testFlag(Qt::AltModifier))
                            ? QColor(Qt::transparent)
-                           : QColor(30, 194, 133, 105);
+                           : QColor(30, 194, 133, 105);  // color-literal-ok: Sampling-area overlay ink on the artwork.
     p.setPen(QPen(color, diameter, Qt::SolidLine, Qt::RoundCap));
     if (first)
       p.drawPoint(point);

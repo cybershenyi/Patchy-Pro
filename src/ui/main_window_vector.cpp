@@ -1,4 +1,6 @@
 #include "ui/theme_manager.hpp"
+#include "ui/tool_cursors.hpp"
+#include "ui/action_icons.hpp"
 #include "ui/color_panel.hpp"
 #include <QPainterPath>
 #include <QButtonGroup>
@@ -5242,27 +5244,35 @@ QColor studio_qcolor(RgbColor c) { return QColor(c.red, c.green, c.blue); }
 
 // A stack of constant source-over paints is itself a constant RGBA paint. PSD can store
 // this exactly in a uniform gradient with alpha stops, independently of the vector stroke.
-std::vector<StudioFill> studio_fills(const ShapeAppearanceSettings& s) {
+std::vector<StudioFill> studio_paints(const ShapeAppearanceSettings& s, bool stroke) {
+  const auto& paint = stroke ? s.stroke.content : s.fill;
+  const auto prefix = stroke ? std::string_view("Patchy.Strokes.v1:") : studio_fill_prefix;
   std::vector<StudioFill> fills;
-  if (s.fill.kind == VectorFillKind::Gradient && s.fill.gradient.name.starts_with(studio_fill_prefix)) {
+  if (paint.kind == VectorFillKind::Gradient && paint.gradient.name.starts_with(prefix)) {
     for (const auto& record :
-         QString::fromStdString(s.fill.gradient.name.substr(studio_fill_prefix.size())).split('|')) {
+         QString::fromStdString(paint.gradient.name.substr(prefix.size())).split('|')) {
       const auto parts = record.split(',');
       if (parts.size() != 3 || !QColor(parts[0]).isValid()) return {};
       fills.push_back({QColor(parts[0]), std::clamp(parts[1].toInt(), 0, 100), parts[2] == "1"});
     }
-  } else if (s.fill.kind == VectorFillKind::Solid || s.fill.kind == VectorFillKind::None) {
+  } else if (paint.kind == VectorFillKind::Solid || paint.kind == VectorFillKind::None) {
     fills.push_back(
-        {studio_qcolor(s.fill.color), 100, s.fill.kind != VectorFillKind::None && s.stroke.fill_enabled});
+        {studio_qcolor(paint.color), stroke ? qRound(s.stroke.opacity*100) : 100, paint.kind != VectorFillKind::None && (stroke ? s.stroke.enabled : s.stroke.fill_enabled)});
   }
   return fills;
 }
-void set_studio_fills(ShapeAppearanceSettings& s, const std::vector<StudioFill>& fills) {
-  if (fills.empty()) return;
+void set_studio_paints(ShapeAppearanceSettings& s, bool stroke, const std::vector<StudioFill>& fills) {
+  auto& paint=stroke ? s.stroke.content : s.fill;
+  auto& enabled=stroke ? s.stroke.enabled : s.stroke.fill_enabled;
+  const auto prefix=stroke ? std::string_view("Patchy.Strokes.v1:") : studio_fill_prefix;
+  if (stroke) {
+    s.stroke.opacity=1;
+    if (!fills.empty() && s.stroke.width<=0) s.stroke.width=1;
+  }
   if (fills.size() == 1 && fills[0].opacity == 100) {
-    s.fill.kind = VectorFillKind::Solid;
-    s.fill.color = studio_rgb(fills[0].color);
-    s.stroke.fill_enabled = fills[0].visible;
+    paint.kind = VectorFillKind::Solid;
+    paint.color = studio_rgb(fills[0].color);
+    enabled = fills[0].visible;
     return;
   }
   QStringList records;
@@ -5280,43 +5290,52 @@ void set_studio_fills(ShapeAppearanceSettings& s, const std::vector<StudioFill>&
     out = studio_rgb(QColor::fromRgbF(std::clamp(premultiplied[0] / alpha, 0., 1.),
                                       std::clamp(premultiplied[1] / alpha, 0., 1.),
                                       std::clamp(premultiplied[2] / alpha, 0., 1.)));
-  s.stroke.fill_enabled = true;
-  s.fill.kind = VectorFillKind::Gradient;
-  s.fill.gradient = {};
-  s.fill.gradient.name = std::string(studio_fill_prefix) + records.join('|').toStdString();
-  s.fill.gradient.color_stops = {{0, out}, {1, out}};
-  s.fill.gradient.alpha_stops = {{0, static_cast<float>(alpha)}, {1, static_cast<float>(alpha)}};
+  enabled = !fills.empty();
+  paint.kind = VectorFillKind::Gradient;
+  paint.gradient = {};
+  paint.gradient.name = std::string(prefix) + records.join('|').toStdString();
+  paint.gradient.color_stops = {{0, out}, {1, out}};
+  paint.gradient.alpha_stops = {{0, static_cast<float>(alpha)}, {1, static_cast<float>(alpha)}};
 }
 }  // namespace
 
+QColor MainWindow::studio_request_paint_color(QColor initial) {
+  if (!canvas_ || open_color_picker_dialog()) return {};
+  QPointer<CanvasWidget> canvas=canvas_;
+  auto lock=lock_preview_dialog_edits();
+  canvas->set_transient_read_interaction([canvas](const CanvasReadGesture& event) {
+    if (event.phase==CanvasReadPhase::Dismiss) {
+      if (auto* dialog=open_color_picker_dialog()) dialog->reject();
+    } else if (canvas && event.phase==CanvasReadPhase::Press) {
+      QString error;
+      const auto image=canvas->automatic_selection_source(true,&error);
+      if (image.rect().contains(event.document_position))
+        apply_color_to_open_color_picker(image.pixelColor(event.document_position));
+    }
+  },eyedropper_cursor());
+  auto picked=request_patchy_color(this,initial,tr("Color"));
+  if (canvas) canvas->clear_transient_read_interaction();
+  return picked.value_or(QColor());
+}
+
 void MainWindow::studio_pick_shape_color(LayerId id, bool stroke, QColor sampled) {
   if (!has_active_document() || preview_dialog_edit_locked() || layer_id_locks_image_pixels(id)) return;
-  const auto* layer = std::as_const(document()).find_layer(id);
+  auto* layer = std::as_const(document()).find_layer(id);
   if (!layer || !layer->vector_shape() || layer_is_fill_layer(*layer)) return;
-  const auto session_id = session().session_id;
-  auto s = shape_appearance_settings(*layer);
-  auto fills = studio_fills(s);
-  auto initial = stroke          ? studio_qcolor(s.stroke.content.color)
-                 : fills.empty() ? studio_qcolor(s.fill.color)
-                                 : fills.back().color;
-  if (!sampled.isValid()) sampled = request_patchy_color(this, initial, tr("Color")).value_or(QColor());
-  if (!sampled.isValid() || !has_active_document() || session().session_id != session_id) return;
-  layer = std::as_const(document()).find_layer(id);
-  if (!layer || !layer->vector_shape() || layer_is_fill_layer(*layer) || layer_id_locks_image_pixels(id)) return;
-  s = shape_appearance_settings(*layer);
-  fills = studio_fills(s);
-  if (stroke) {
-    s.stroke.enabled = true;
-    if (s.stroke.width <= 0) s.stroke.width = 1;
-    s.stroke.content.kind = VectorFillKind::Solid;
-    s.stroke.content.color = studio_rgb(sampled);
-  } else {
-    if (fills.empty()) fills.push_back({sampled});
-    fills.back().color = sampled;
-    fills.back().visible = true;
-    set_studio_fills(s, fills);
-  }
-  commit_shape_appearance_edit({id}, s);
+  const auto sid=session().session_id;
+  auto s=shape_appearance_settings(*layer);
+  auto paints=studio_paints(s,stroke);
+  if (!sampled.isValid()) sampled=studio_request_paint_color(paints.empty() ? Qt::black : paints.back().color);  // color-literal-ok: Default document paint for an empty shape.
+  if (!sampled.isValid() || !has_active_document() || sid!=session().session_id) return;
+  layer=std::as_const(document()).find_layer(id);
+  if (!layer || !layer->vector_shape() || layer_id_locks_image_pixels(id)) return;
+  s=shape_appearance_settings(*layer);
+  paints=studio_paints(s,stroke);
+  if (paints.empty()) paints.push_back({sampled});
+  paints.back().color=sampled;
+  paints.back().visible=true;
+  set_studio_paints(s,stroke,paints);
+  commit_shape_appearance_edit({id},s);
   refresh_layer_controls();
 }
 
@@ -5432,33 +5451,101 @@ QWidget* MainWindow::build_studio_shape_properties() {
     if (opacity_spin_ && opacity_spin_->isEnabled()) opacity_spin_->setValue(percent);
   });
   auto* fill = section();
-  auto* select = new QComboBox;
-  auto* add = new QToolButton;
-  add->setText("+");
-  auto* remove = new QToolButton;
-  remove->setText("−");
-  auto* fillList = new QHBoxLayout;
-  fillList->addWidget(select, 1);
-  fillList->addWidget(add);
-  fillList->addWidget(remove);
-  fill->addRow(fillList);
-  auto* fillColor = new QPushButton;
-  auto* fillVisible = new QCheckBox;
-  auto* fillOpacity = number(100, " %");
-  auto* paint = new QHBoxLayout;
-  paint->addWidget(fillColor, 1);
-  paint->addWidget(fillOpacity);
-  paint->addWidget(fillVisible);
-  fill->addRow(paint);
   auto* stroke = section();
-  auto* strokeColor = new QPushButton;
-  auto* strokeVisible = new QCheckBox;
-  auto* strokeOpacity = number(100, " %");
-  auto* outline = new QHBoxLayout;
-  outline->addWidget(strokeColor, 1);
-  outline->addWidget(strokeOpacity);
-  outline->addWidget(strokeVisible);
-  stroke->addRow(outline);
+  const auto paintList=[=,this](QFormLayout* form,bool isStroke) {
+    auto* header=new QHBoxLayout;
+    auto* title=new QLabel;
+    auto* add=new QToolButton;
+    add->setObjectName(isStroke ? "studioAddStroke" : "studioAddFill");
+    add->setText("+"); add->setAutoRaise(true);
+    header->addWidget(title); header->addStretch(); header->addWidget(add);
+    form->addRow(header);
+    register_retranslation([=] {
+      title->setText(isStroke ? QCoreApplication::translate("PatchyStudio","Stroke") : QCoreApplication::translate("PatchyStudio","Fill"));
+      add->setAccessibleName(QStringLiteral("+ ")+title->text());
+    });
+    auto* host=new QWidget;
+    auto* rows=new QVBoxLayout(host);
+    rows->setContentsMargins(0,0,0,0); rows->setSpacing(3);
+    form->addRow(host);
+    const auto editPaint=[=](auto edit) {
+      change([=](auto& s) {
+        auto paints=studio_paints(s,isStroke);
+        edit(paints);
+        set_studio_paints(s,isStroke,paints);
+      });
+    };
+    connect(add,&QToolButton::clicked,panel,[=] {
+      editPaint([](auto& paints){paints.push_back({paints.empty() ? QColor(Qt::black) : paints.back().color,100,true});});  // color-literal-ok: Default document paint for a new color stack.
+    });
+    return [=,this](const ShapeAppearanceSettings& s) {
+      const auto& paint=isStroke ? s.stroke.content : s.fill;
+      const auto paints=studio_paints(s,isStroke);
+      const bool externalPaint=paints.empty() && (paint.kind==VectorFillKind::Pattern ||
+          (paint.kind==VectorFillKind::Gradient && !paint.gradient.name.starts_with("Patchy.")));
+      const int count=externalPaint ? 1 : int(paints.size());
+      add->setEnabled(!externalPaint);
+      while(rows->count()>count) {
+        auto* item=rows->takeAt(0);
+        item->widget()->hide();item->widget()->deleteLater();delete item;
+      }
+      while(rows->count()<count) {
+        const int i=rows->count();
+        auto* row=new QWidget(host);
+        auto* strip=new QHBoxLayout(row);
+        strip->setContentsMargins(0,0,0,0);strip->setSpacing(2);
+        auto* color=new QPushButton(row);
+        color->setObjectName("paintColor");
+        color->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
+        auto* opacity=number(100," %");
+        opacity->setDecimals(0);
+        opacity->setObjectName(isStroke ? "studioStrokeOpacity" : "studioFillOpacity");
+        auto* eye=new QToolButton(row);eye->setObjectName("paintVisibility");eye->setAutoRaise(true);
+        auto* remove=new QToolButton(row);remove->setText("−");remove->setAutoRaise(true);
+        remove->setAccessibleName(tr("Remove"));
+        strip->addWidget(color,1);strip->addWidget(opacity);strip->addWidget(eye);strip->addWidget(remove);
+        rows->insertWidget(0,row);
+        connect(color,&QPushButton::clicked,row,[=,this] {
+          const auto* layer=selected();
+          if(!layer) return;
+          const auto id=layer->id(); const auto sid=session().session_id;
+          const auto current=studio_paints(shape_appearance_settings(*layer),isStroke);
+          if (i>=int(current.size())) {studio_pick_shape_color(id,isStroke); return;}
+          const QColor c=studio_request_paint_color(current[i].color);
+          if(c.isValid() && has_active_document() && session().session_id==sid && selected() && selected()->id()==id)
+            editPaint([=](auto& list){if(i<int(list.size()))list[i].color=c;});
+        });
+        connect(opacity,&QDoubleSpinBox::valueChanged,row,[=](double value) {
+          editPaint([=](auto& list){if(i<int(list.size()))list[i].opacity=qRound(value);});
+        });
+        connect(eye,&QToolButton::clicked,row,[=]{
+          change([=](auto& state) {
+            auto list=studio_paints(state,isStroke);
+            if(i<int(list.size())) {list[i].visible=!list[i].visible;set_studio_paints(state,isStroke,list);}
+            else {auto& on=isStroke ? state.stroke.enabled : state.stroke.fill_enabled; on=!on;}
+          });
+        });
+        connect(remove,&QToolButton::clicked,row,[=]{editPaint([=](auto& list){
+          if(i<int(list.size()))list.erase(list.begin()+i);
+        });});
+      }
+      for(int i=0;i<count;++i) {
+        auto* row=rows->itemAt(count-1-i)->widget();
+        auto* color=row->findChild<QPushButton*>("paintColor");
+        auto* opacity=row->findChild<QDoubleSpinBox*>();
+        auto* eye=row->findChild<QToolButton*>("paintVisibility");
+        const auto entry=externalPaint ? StudioFill{studio_qcolor(paint.color),100,isStroke?s.stroke.enabled:s.stroke.fill_enabled} : paints[i];
+        color->setText(externalPaint ? QCoreApplication::translate("PatchyStudio","Change color…") : entry.color.name().mid(1).toUpper());
+        QPixmap chip(15,15);chip.fill(entry.color);color->setIcon(QIcon(chip));
+        const QSignalBlocker block(opacity);
+        opacity->setValue(entry.opacity);opacity->setEnabled(!externalPaint);
+        eye->setIcon(simple_icon(entry.visible ? "eye" : "eyeOff"));
+        eye->setAccessibleName(QCoreApplication::translate("PatchyStudio","Visible"));
+      }
+    };
+  };
+  auto syncFill=paintList(fill,false);
+  auto syncStroke=paintList(stroke,true);
   auto* width = number(10000, " px");
   auto* position = new QComboBox;
   position->addItems({QString(), QString(), QString()});
@@ -5504,16 +5591,8 @@ QWidget* MainWindow::build_studio_shape_properties() {
   corners->hide();
   connect(separate, &QCheckBox::toggled, corners, &QWidget::setVisible);
   register_retranslation([=] {
-    static_cast<QGroupBox*>(fill->parentWidget())
-        ->setTitle(QCoreApplication::translate("PatchyStudio", "Fill"));
-    static_cast<QGroupBox*>(stroke->parentWidget())
-        ->setTitle(QCoreApplication::translate("PatchyStudio", "Stroke"));
     static_cast<QGroupBox*>(radius->parentWidget())
         ->setTitle(QCoreApplication::translate("PatchyStudio", "Corner radius"));
-    add->setToolTip(QCoreApplication::translate("PatchyStudio", "Add fill"));
-    remove->setToolTip(QCoreApplication::translate("PatchyStudio", "Remove fill"));
-    for (auto* visibility : {strokeVisible, fillVisible})
-      visibility->setText(QCoreApplication::translate("PatchyStudio", "Visible"));
     separate->setText(QCoreApplication::translate("PatchyStudio", "Individual corners"));
     advanced->setText(QCoreApplication::translate("PatchyStudio", "Stroke settings…"));
     const auto items = [](QComboBox* combo, QStringList captions) {
@@ -5542,8 +5621,6 @@ QWidget* MainWindow::build_studio_shape_properties() {
                               QCoreApplication::translate("PatchyStudio", "Bottom right"),
                               QCoreApplication::translate("PatchyStudio", "Bottom left")};
     for (int n = 0; n < 4; ++n) radii[n]->setPrefix(corners[n] + " ");
-    for (int i = 0; i < select->count(); ++i)
-      select->setItemText(i, QCoreApplication::translate("PatchyStudio", "Fill ") + QString::number(i + 1));
   });
   auto changeRadius = [change](int n, double v) {
     change([=](ShapeAppearanceSettings& s) {
@@ -5566,27 +5643,9 @@ QWidget* MainWindow::build_studio_shape_properties() {
     const QSignalBlocker guard(field);
     field->setValue(value);
   };
-  const auto checked = [](auto* field, bool on) {
-    const QSignalBlocker guard(field);
-    field->setChecked(on);
-  };
   const auto index = [](auto* field, int n) {
     const QSignalBlocker guard(field);
     field->setCurrentIndex(n);
-  };
-  const auto swatch = [](QPushButton* button, QColor c) {
-    button->setText(c.name().toUpper());
-    QPixmap tile(32,32);
-    tile.setDevicePixelRatio(2);
-    tile.fill(Qt::transparent);
-    QPainter painter(&tile);
-    painter.setRenderHint(QPainter::Antialiasing);
-    painter.setBrush(c);
-    painter.setPen(QPen(button->palette().color(QPalette::Mid),1));
-    painter.drawRoundedRect(QRectF(1,1,14,14),3,3);
-    painter.end();
-    button->setIcon(QIcon(tile));
-    button->setIconSize({16,16});
   };
   const auto sync = [=, this] {
     const auto* layer = selected();
@@ -5598,34 +5657,7 @@ QWidget* MainWindow::build_studio_shape_properties() {
       layerOpacity->setValue(qRound(100.*layer->opacity()));
     }
     auto s = shape_appearance_settings(*layer);
-    auto fills = studio_fills(s);
-    const bool same = select->property("layerId").toULongLong() == layer->id();
-    int current = same ? select->currentIndex() : int(fills.size()) - 1;
-    select->setProperty("layerId", qulonglong(layer->id()));
-    {
-      const QSignalBlocker block(select);
-      while (select->count() > int(fills.size())) select->removeItem(select->count() - 1);
-      while (select->count() < int(fills.size()))
-        select->addItem(QCoreApplication::translate("PatchyStudio", "Fill ") +
-                        QString::number(select->count() + 1));
-      current = std::clamp(current, 0, std::max(0, int(fills.size()) - 1));
-      select->setCurrentIndex(current);
-    }
-    fillOpacity->setEnabled(!fills.empty());
-    add->setEnabled(!fills.empty());
-    remove->setEnabled(fills.size() > 1);
-    if (!fills.empty()) {
-      swatch(fillColor, fills[current].color);
-      setValue(fillOpacity, fills[current].opacity);
-      checked(fillVisible, fills[current].visible);
-    } else {
-      fillColor->setStyleSheet({});
-      fillColor->setText(QCoreApplication::translate("PatchyStudio", "Change color…"));
-      checked(fillVisible, s.stroke.fill_enabled);
-    }
-    checked(strokeVisible, s.stroke.enabled);
-    swatch(strokeColor, studio_qcolor(s.stroke.content.color));
-    setValue(strokeOpacity, s.stroke.opacity * 100);
+    syncFill(s); syncStroke(s);
     setValue(width, s.stroke.width);
     index(position, int(s.stroke.alignment));
     index(join, int(s.stroke.join));
@@ -5641,62 +5673,12 @@ QWidget* MainWindow::build_studio_shape_properties() {
     }
   };
   color_properties_sync_.push_back(sync);
-  connect(select, &QComboBox::currentIndexChanged, panel, [sync] { sync(); });
-  const auto editFill = [=](auto edit) {
-    change([=](auto& s) {
-      auto fills = studio_fills(s);
-      const auto n = select->currentIndex();
-      if (n < 0 || n >= int(fills.size())) return;
-      edit(fills, n);
-      set_studio_fills(s, fills);
-    });
-  };
-  connect(add, &QToolButton::clicked, panel, [=] {
-    editFill([](auto& f, int n) { f.push_back({f[n].color, 100, true}); });
-    select->setCurrentIndex(select->count() - 1);
-  });
-  connect(remove, &QToolButton::clicked, panel, [=] {
-    editFill([](auto& f, int n) {
-      if (f.size() > 1) f.erase(f.begin() + n);
-    });
-  });
-  connect(fillColor, &QPushButton::clicked, panel, [=, this] {
-    auto* layer = selected();
-    if (!layer) return;
-    const auto id = layer->id();
-    const auto sid = session().session_id;
-    auto fills = studio_fills(shape_appearance_settings(*layer));
-    const auto n = select->currentIndex();
-    if (n < 0 || n >= static_cast<int>(fills.size())) {
-      studio_pick_shape_color(id, false);
-      return;
-    }
-    const QColor c = request_patchy_color(this, fills[n].color, tr("Color")).value_or(QColor());
-    if (c.isValid() && has_active_document() && session().session_id == sid && selected() &&
-        selected()->id() == id && select->currentIndex() == n)
-      editFill([c](auto& f, int i) { f[i].color = c; });
-  });
-  connect(fillVisible, &QCheckBox::clicked, panel, [=](bool on) {
-    if (select->count())
-      editFill([=](auto& f, int i) { f[i].visible = on; });
-    else
-      change([=](auto& s) { s.stroke.fill_enabled = on; });
-  });
-  connect(fillOpacity, &QDoubleSpinBox::valueChanged, panel,
-          [=](double v) { editFill([=](auto& f, int i) { f[i].opacity = qRound(v); }); });
-  connect(strokeColor, &QPushButton::clicked, panel, [=, this] {
-    if (auto* l = selected()) studio_pick_shape_color(l->id(), true);
-  });
-  connect(strokeVisible, &QCheckBox::clicked, panel,
-          [=](bool v) { change([=](auto& s) { s.stroke.enabled = v; }); });
   connect(width, &QDoubleSpinBox::valueChanged, panel, [=](double v) {
     change([=](auto& s) {
       s.stroke.width = v;
       s.stroke.enabled = v > 0;
     });
   });
-  connect(strokeOpacity, &QDoubleSpinBox::valueChanged, panel,
-          [=](double v) { change([=](auto& s) { s.stroke.opacity = v / 100; }); });
   connect(position, &QComboBox::activated, panel,
           [=](int v) { change([=](auto& s) { s.stroke.alignment = VectorStrokeAlignment(v); }); });
   connect(join, &QComboBox::activated, panel,
@@ -5714,9 +5696,7 @@ QWidget* MainWindow::build_studio_shape_properties() {
       pattern->setText(dash_pattern_text(shape_appearance_settings(*l).stroke.dashes));
   });
   panel->setObjectName("studioShapeInspector");
-  add->setObjectName("studioAddFill");
   uniform->setObjectName("studioRadius");
-  fillOpacity->setObjectName("studioFillOpacity");
   panel->hide();
   return panel;
 }

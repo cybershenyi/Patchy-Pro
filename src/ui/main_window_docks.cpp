@@ -1,3 +1,4 @@
+#include "ui/font_picker.hpp"
 #include "ui/icon_theme.hpp"
 #include <QDockWidget>
 #include <QPainter>
@@ -3078,6 +3079,7 @@ void MainWindow::create_docks() {
   const auto appearance = section(properties_layout, "Appearance","外观",{properties_edit_appearance_button_,active_layer_mask_label_,active_layer_adjustment_label_,active_layer_shape_label_});
   auto addTypography = [&](const InspectorSection& typography, const InspectorSection& fillSection) {
   auto *family = new QFontComboBox(typography.body);
+  select_font_name_on_click(family);
   family->setObjectName("studioInspectorFont");
   family->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
   family->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);

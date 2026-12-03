@@ -38204,6 +38204,14 @@ Locked: %1</source>
         <source>View preview</source>
         <translation>Предпросмотр</translation>
     </message>
+    <message>
+        <source>Delay sending AI tasks</source>
+        <translation>Отложить отправку задач ИИ</translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation>%1 с</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39282,6 +39290,38 @@ Locked: %1</source>
     <message>
         <source>Resubmit</source>
         <translation>Отправить снова</translation>
+    </message>
+    <message>
+        <source>Delete task and output layers</source>
+        <translation>Удалить задачу и созданные слои</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Нет</translation>
+    </message>
+    <message>
+        <source>Ready</source>
+        <translation>Готово</translation>
+    </message>
+    <message>
+        <source>Waiting for results…</source>
+        <translation>Ожидание результатов…</translation>
+    </message>
+    <message>
+        <source>Sending in %1 s…</source>
+        <translation>Отправка через %1 с…</translation>
+    </message>
+    <message>
+        <source>Cancelled before sending</source>
+        <translation>Отменено до отправки</translation>
+    </message>
+    <message>
+        <source>Cancel task</source>
+        <translation>Отменить задачу</translation>
+    </message>
+    <message>
+        <source>Cancel all</source>
+        <translation>Отменить все</translation>
     </message>
 </context>
 <context>

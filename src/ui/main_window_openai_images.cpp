@@ -1,3 +1,4 @@
+#include "ui/font_picker.hpp"
 #include <QApplication>
 // Plugins > OpenAI Image Tools (docs/openai-images.md): the window side of the dialog. Results are
 // plain pixel layers; nothing about the request is kept on them for regeneration
@@ -283,16 +284,14 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
     if (canvas != canvas_ || !has_active_document() || preview_dialog_edit_locked() || canvas->quick_mask_active() ||
         canvas->free_transform_active() || canvas->layer_edit_target() != CanvasWidget::LayerEditTarget::Content)
       return false;
-    const auto& doc = std::as_const(*this).document();
-    const auto id = doc.active_layer_id();
-    const auto* layer = id ? doc.find_layer(*id) : nullptr;
-    return layer != nullptr;
+    return true;
   }, [this] { content_aware_fill_selection(true); });
   auto* tools = new QWidget(bar);
   auto* row = new QHBoxLayout(tools);
   row->setContentsMargins(4,3,4,2);
   row->setSpacing(3);
   auto* family = new QFontComboBox(tools);
+  select_font_name_on_click(family);
   family->setMaximumWidth(138);
   row->addWidget(family);
   auto* size = new QSpinBox(tools);
@@ -448,19 +447,18 @@ void MainWindow::install_openai_docks() {
       if (shutting_down_) return;
       const auto* doc = has_active_document() ? &std::as_const(*this).document() : nullptr;
       const auto layer = doc ? doc->active_layer_id() : std::nullopt;
-      if (canvas_ && layer && dialog->wants_selection_preview() && canvas_->has_selection() &&
-          !canvas_->quick_mask_active() && canvas_->layer_edit_target() == CanvasWidget::LayerEditTarget::Content &&
-          doc->find_layer(*layer) != nullptr) {
+      if (canvas_ && doc && dialog->wants_selection_preview() && canvas_->has_selection() &&
+          !canvas_->quick_mask_active() && canvas_->layer_edit_target() == CanvasWidget::LayerEditTarget::Content) {
         if (canvas_->pointer_gesture_active()) return;
         const auto frame = canvas_->current_composite();
         const auto selection = canvas_->capture_selection_snapshot();
         if (!frame.isNull() && !selection.selection.isEmpty()) {
-          if (lastSession != session().session_id || lastLayer != *layer || lastRegion != selection.selection ||
+          if (lastSession != session().session_id || lastLayer != layer.value_or(0) || lastRegion != selection.selection ||
               lastMask != selection.mask_alpha.cacheKey() || lastFrame != frame.cacheKey() ||
               lastMaskBounds != selection.mask_bounds) {
             dialog->set_selection_preview(selection_thumbnail(*canvas_, frame, selection.selection.boundingRect()));
             lastSession = session().session_id;
-            lastLayer = *layer;
+            lastLayer = layer.value_or(0);
             lastRegion = selection.selection;
             lastMask = selection.mask_alpha.cacheKey();
             lastMaskBounds = selection.mask_bounds;
@@ -826,8 +824,32 @@ int MainWindow::add_openai_generated_layers(std::int64_t session_id, const std::
   return count;
 }
 
+SelectionSnapshot MainWindow::openai_selection_snapshot(QImage* preview) const {
+  if (!canvas_) return {};
+  const auto snapshot=canvas_->capture_selection_snapshot();
+  if (preview) {
+    const auto frame=canvas_->current_composite();
+    *preview=snapshot.selection.isEmpty() ? frame.scaled(192,92,Qt::KeepAspectRatio,Qt::SmoothTransformation) :
+        selection_thumbnail(*canvas_,frame,snapshot.selection.boundingRect());
+  }
+  return snapshot;
+}
+
+void MainWindow::recall_openai_selection(std::int64_t owner, const SelectionSnapshot& snapshot) {
+  if (openai_target_session_id()==owner && openai_can_place_selection()) canvas_->apply_selection_snapshot(snapshot);
+}
+
+void MainWindow::remove_openai_outputs(std::int64_t owner, const std::vector<LayerId>& outputs) {
+  if (owner != openai_target_session_id() || !openai_can_place_selection()) return;
+  std::vector<LayerId> ids;
+  for (auto id : outputs) if (std::as_const(document()).find_layer(id)) ids.push_back(id);
+  if (ids.empty()) return;
+  push_undo_snapshot(tr("Delete layer"));
+  remove_layers_in_open_undo_step(std::move(ids));
+}
+
 bool MainWindow::openai_masked_source(std::int64_t* session_id, QRect* region, QImage* context, QImage* coverage,
-                                      QString* error, bool whole_when_none, bool include_surroundings) const {
+                                      QString* error, bool whole_when_none, bool include_surroundings, int scope_override) const {
   const auto fail = [error](const QString& message) {
     if (error != nullptr) {
       *error = message;
@@ -848,11 +870,11 @@ bool MainWindow::openai_masked_source(std::int64_t* session_id, QRect* region, Q
   // Edit (whole_when_none) sends a crop around the selection, Remove the wider context.
   auto area = selected && !include_surroundings ? bounds->intersected(canvas_rect)
       : openai::context_region(selected ? *bounds : canvas_rect, canvas_rect.size(), whole_when_none);
-  if (selected && include_surroundings && !whole_when_none) {
-    const int scope = std::clamp(app_settings().value("imageServices/removeScope",0).toInt(),0,2);
+  if (selected && include_surroundings) {
+    const int scope = scope_override >= 0 ? scope_override : std::clamp(app_settings().value("imageServices/removeScope",0).toInt(),0,2);
     const int span = std::max(bounds->width(), bounds->height());
     const int margin = std::max(12, span / 4) * (1 << scope);
-    area = bounds->adjusted(-margin,-margin,margin,margin).intersected(canvas_rect);
+    area = scope == 2 ? canvas_rect : bounds->adjusted(-margin,-margin,margin,margin).intersected(canvas_rect);
   }
   if (area.isEmpty()) {
     return fail(tr("The selection is outside the canvas."));
@@ -1205,6 +1227,7 @@ bool MainWindow::openai_active_layer_region(QRect region, std::int64_t* session_
     return fail(tr("The active layer is not a pixel layer; choose New layer as the target."));
   }
   if (!layer) {
+    if (composite_target) *composite_target=true;
     return fail(tr("The active layer is not a pixel layer; choose New layer as the target."));
   }
   if (doc.color_state().bit_depth != BitDepth::UInt8) {

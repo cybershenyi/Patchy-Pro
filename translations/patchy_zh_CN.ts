@@ -37960,6 +37960,14 @@ Locked: %1</source>
         <source>View preview</source>
         <translation>查看预览</translation>
     </message>
+    <message>
+        <source>Delay sending AI tasks</source>
+        <translation>延迟提交 AI 任务</translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation>%1 秒</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39015,7 +39023,7 @@ Locked: %1</source>
     </message>
     <message>
         <source>Extra large area</source>
-        <translation>特大范围</translation>
+        <translation>超大范围</translation>
     </message>
     <message>
         <source>Larger areas include more background but may leave fewer output pixels for the selection.</source>
@@ -39032,6 +39040,38 @@ Locked: %1</source>
     <message>
         <source>Resubmit</source>
         <translation>重新提交</translation>
+    </message>
+    <message>
+        <source>Delete task and output layers</source>
+        <translation>移除任务及其生成的图层</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>无</translation>
+    </message>
+    <message>
+        <source>Ready</source>
+        <translation>就绪</translation>
+    </message>
+    <message>
+        <source>Waiting for results…</source>
+        <translation>等待返图…</translation>
+    </message>
+    <message>
+        <source>Sending in %1 s…</source>
+        <translation>%1 秒后提交…</translation>
+    </message>
+    <message>
+        <source>Cancelled before sending</source>
+        <translation>已取消，尚未提交</translation>
+    </message>
+    <message>
+        <source>Cancel task</source>
+        <translation>取消任务</translation>
+    </message>
+    <message>
+        <source>Cancel all</source>
+        <translation>全部取消</translation>
     </message>
 </context>
 <context>

@@ -6962,9 +6962,9 @@ void MainWindow::content_aware_fill_selection(bool to_new_layer, BlendMode blend
   const auto& source_doc = std::as_const(document());
   const auto id = source_doc.active_layer_id();
   const auto* source_layer = id ? source_doc.find_layer(*id) : nullptr;
-  if (source_layer && (source_layer->kind() != LayerKind::Pixel || layer_is_text(*source_layer) ||
+  if (!source_layer || source_layer->kind() != LayerKind::Pixel || layer_is_text(*source_layer) ||
       layer_is_smart_object(*source_layer) || layer_is_vector_shape(*source_layer) ||
-      layer_is_fill_layer(*source_layer) || layer_is_adjustment(*source_layer))) {
+      layer_is_fill_layer(*source_layer) || layer_is_adjustment(*source_layer)) {
     const auto session_id = session().session_id;
     CanvasWidget::RemoveObjectJob job;
     job.snapshot = qimage_from_document(source_doc,true).convertToFormat(QImage::Format_RGBA8888);

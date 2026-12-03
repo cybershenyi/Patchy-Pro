@@ -37994,6 +37994,14 @@ Locked: %1</source>
         <source>View preview</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Delay sending AI tasks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39068,6 +39076,38 @@ Locked: %1</source>
     </message>
     <message>
         <source>Resubmit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete task and output layers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ready</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Waiting for results…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sending in %1 s…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancelled before sending</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel task</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel all</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

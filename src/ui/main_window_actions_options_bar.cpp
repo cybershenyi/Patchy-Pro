@@ -5370,11 +5370,13 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     vector_combine_combo_pointer->setItemText(3, MainWindow::tr("Intersect"));
     vector_combine_combo_pointer->setItemText(4, MainWindow::tr("Exclude"));
   });
-  add_option_widget(vector_combine_combo,
+  vector_combine_combo->hide();
+  auto* boolean_strip = shape_boolean_buttons(toolbar,vector_combine_combo);
+  add_option_widget(boolean_strip,
                     {CanvasTool::Line, CanvasTool::Rectangle, CanvasTool::Ellipse, CanvasTool::Pen,
                      CanvasTool::Polygon, CanvasTool::CustomShape,
                      CanvasTool::PathSelect, CanvasTool::DirectSelect});
-  vector_vector_mode_option_widgets_.push_back(vector_combine_combo);
+  vector_vector_mode_option_widgets_.push_back(boolean_strip);
   // Path Select / Direct Select: apply the combine to the geometry (GitHub #555; the reporter's
   // "Apply operation"). A button, not a mode: the live combine stays the default and one click bakes it.
   // A framed push button like the bar's other text buttons: a text QToolButton takes the generic

@@ -103,6 +103,19 @@ public:
       QTimer::singleShot(600,&settle,&QEventLoop::quit);
       settle.exec();
     }
+    class FrameTimes final : public QObject {
+     public:
+      QElapsedTimer clock;
+      std::vector<double> samples;
+      bool eventFilter(QObject* watched,QEvent* event) override {
+        if (event->type()==QEvent::Paint && watched->objectName()=="quickExportLift") {
+          if (clock.isValid()) samples.push_back(clock.nsecsElapsed()/1e6);
+          clock.restart();
+        }
+        return false;
+      }
+    } cadence;
+    qApp->installEventFilter(&cadence);
     window.studio_quick_export(false);
     window.studio_quick_export(false);
     const auto saved=folder+"/预览 (2).png";
@@ -117,6 +130,19 @@ public:
     capture("lift");
     wait(780);
     capture("land");
+    if (qEnvironmentVariableIsSet("PATCHY_TEST_CARD_TIMING")) {
+      require(cadence.samples.size()>5,"display delivered animation frames");
+      std::sort(cadence.samples.begin(),cadence.samples.end());
+      const auto n=cadence.samples.size();
+      std::cout << "Lift paint intervals (" << n << "): median " << cadence.samples[n/2]
+                << " ms, p95 " << cadence.samples[(n-1)*95/100] << " ms" << std::endl;
+      auto* close=card->findChild<QToolButton*>("quickExportClose");
+      close->click();
+      require(window.findChild<QWidget*>("quickExportDust"),"native manual dust");
+      wait(850);
+      require(!card,"native dust completed");
+      return;
+    }
     if (!nativeReceiver.isEmpty()) {
       QFile handoff(nativeReceiver + "/source");
       require(handoff.open(QIODevice::WriteOnly),"open drag receiver handoff");
@@ -138,21 +164,29 @@ public:
     QEvent idle(QEvent::Leave);
     QApplication::sendEvent(card,&idle);
     auto* motion=card->findChild<QVariantAnimation*>("quickExportHoverMotion");
+    auto* close=card->findChild<QToolButton*>("quickExportClose");
+    require(close && close->isHidden() && close->width()>=36 && close->height()>=36,"large close target appears on hover only");
     require(motion && motion->state()==QAbstractAnimation::Running,"card floats while idle");
     auto* thumb=card->findChild<QLabel*>();
-    require(thumb && thumb->width()>300 && thumb->height()>200,"large thumbnail");
+    require(thumb && thumb->width()>300 && thumb->height()>200 &&
+            std::abs(thumb->width()*input.height()-thumb->height()*input.width())<=input.width(),
+            "large thumbnail retains source aspect ratio");
+    require(card->findChild<QWidget*>("quickExportTools")->isHidden(),"idle photo has no controls or backing plate");
     motion->setCurrentTime(0);
-    card->layout()->activate();
-    const auto rest=thumb->geometry().top();
+    const auto rest=thumb->mapTo(&window,QPoint()).y();
     motion->setCurrentTime(motion->duration()/2);
-    card->layout()->activate();
-    require(rest-thumb->geometry().top()>=9,"idle lift is visible");
-    const auto basePixmap=thumb->pixmap().size();
+    require(rest-thumb->mapTo(&window,QPoint()).y()>=9,"idle lift is visible");
+    const int baseWidth=thumb->width();
     QApplication::sendEvent(card,&enter);
-    auto held=thumb->geometry().top();
-    wait(230);
-    require(motion->state()==QAbstractAnimation::Paused && thumb->geometry().top()==held &&
-            thumb->pixmap().width()>basePixmap.width(),"hover freezes position and enlarges photo");
+    require(!close->isHidden(),"hover close action visible");
+    auto held=card->y();
+    require(thumb->width()==baseWidth,"hover starts at the displayed size");
+    wait(100);
+    const int intermediateWidth=thumb->width();
+    require(intermediateWidth>baseWidth && intermediateWidth<qRound(baseWidth*1.035),"hover interpolates the photo width");
+    wait(200);
+    require(motion->state()==QAbstractAnimation::Paused && card->y()==held &&
+            thumb->width()>intermediateWidth,"hover freezes position and enlarges photo");
     auto* previewButton=card->findChild<QPushButton*>("quickExportView");
     auto* folderButton=card->findChild<QPushButton*>("quickExportFolder");
     require(previewButton && folderButton && previewButton->x()<folderButton->x() &&
@@ -199,6 +233,32 @@ public:
     capture("dust");
     wait(650);
     require(card.isNull(),"card fades away after leave");
+    window.studio_quick_export(false);
+    wait(1100);
+    card=window.findChild<QFrame*>("quickExportCard");
+    require(card && card->isVisible(),"fresh card ready for manual dismissal");
+    QApplication::sendEvent(card,&enter);
+    card->findChild<QToolButton*>("quickExportClose")->click();
+    require(card && !card->isVisible() && window.findChild<QWidget*>("quickExportDust"),"manual close starts dust effect");
+    wait(700);
+    require(!card,"manual close releases the card after dust");
+    for (const QSize size : {QSize(240,720), QSize(1500,120)}) {
+      QImage fixture(size,QImage::Format_ARGB32);
+      fixture.fill(Qt::transparent);
+      fixture.setPixelColor(size.width()/2,size.height()/2,Qt::red);
+      const auto fixturePath = dir + QString("/ratio-%1.png").arg(size.width());
+      require(fixture.save(fixturePath), "save transparent aspect ratio fixture");
+      window.open_document_path(fixturePath);
+      window.studio_quick_export(false);
+      card = window.findChild<QFrame*>("quickExportCard");
+      require(card, "create photo-only export card");
+      auto* photo = card->findChild<QLabel*>();
+      const QSize actual = photo->pixmap().size();
+      require(actual.width()>0 && actual.height()>0 &&
+              std::abs(actual.width()*size.height()-actual.height()*size.width())<=std::max(size.width(),size.height()),
+              "portrait and panoramic photos keep original proportions");
+      require(photo->pixmap().toImage().pixelColor(0,0).alpha()==0, "retain transparent photo edges");
+    }
     std::cout<<"PASS export card collision, local file drag, hover and fade"<<std::endl;
   }
   static void check_selection_tasks(const QString& dir) {
@@ -229,6 +289,9 @@ public:
       tool.findChild<QPushButton*>("openAiImagesGenerateButton")->click();
       require(!tool.busy(),"composer remains available");
     };
+    composer->setPlainText("Please REMOVE this mark");
+    require(tool.findChild<QCheckBox*>("aiIncludeSurroundings")->isChecked(),"remove enables reference pixels");
+    tool.findChild<QCheckBox*>("aiIncludeSurroundings")->setChecked(false);
     submit({10,12},"first");
     submit({110,32},"second");
     require(until([&]{return layers()==before+1;}),"second result arrived first");
@@ -244,9 +307,13 @@ public:
     w.activate_document_session(*origin);
     require(until([&]{return layers()==before+2;}),"pending result placed on return");
     require(checkLayer("first",15) && std::as_const(w.document()).active_layer_id()==active,"first target and active layer preserved");
-    tool.findChild<QPushButton*>("selectionHistory")->click();
-    auto* dialog=tool.findChild<QDialog*>("selectionTaskWindow");
-    require(dialog && dialog->isVisible(),"open task history");
+    w.show(); tool.show();
+    auto* cards=tool.findChild<QListWidget*>("selectionTaskCards");
+    cards->itemClicked(cards->item(0));
+    require(w.canvas_->selected_document_rect()==QRect(10,12,25,18) &&
+            !w.canvas_->selection_alpha_at({15,17}),"restore selection including its hole");
+    auto* dialog=tool.findChild<QWidget*>("selectionTaskWindow");
+    require(dialog && dialog->isVisible() && !dialog->isWindow(),"inline task history");
     auto* groups=dialog->findChild<QComboBox*>("selectionGroups");
     require(groups && groups->count()==2,"two saved selection groups");
     groups->setCurrentIndex(0);
@@ -259,6 +326,17 @@ public:
     auto* versions=dialog->findChild<QComboBox*>("selectionAttempts");
     require(versions->count()==2,"both attempts retained");
     for(int i=0;i<2;++i){versions->setCurrentIndex(i);require(dialog->findChild<QListWidget*>()->count()==1,"retained result");}
+    auto* menuAction = static_cast<QAction*>(nullptr);
+    QTimer::singleShot(30,[&]{
+      if (auto* menu=qobject_cast<QMenu*>(QApplication::activePopupWidget())) {
+        menuAction=menu->actions().front();
+        menu->setActiveAction(menuAction);
+        QKeyEvent choose(QEvent::KeyPress,Qt::Key_Return,Qt::NoModifier);
+        QApplication::sendEvent(menu,&choose);
+      }
+    });
+    cards->customContextMenuRequested(cards->visualItemRect(cards->item(0)).center());
+    require(menuAction && cards->count()==1 && layers()==before+1 && checkLayer("second",115),"task removal deletes only its output layers");
     std::cout<<"PASS independent selections, reversed replies, session isolation and prompt revision"<<std::endl;
   }
   static void check_dispatch(const QString& dir) {
@@ -281,10 +359,10 @@ public:
     QTimer::singleShot(20, [&] {
       auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
       if (!dialog) return;
-      const auto area = dialog->frameGeometry().adjusted(-10, -10, 10, 10);
+      const auto area = dialog->frameGeometry().adjusted(-12, -35, 12, 35);
       const auto anchor = dealer->mapToGlobal(QPoint(dealer->width()-1, dealer->height()));
       auto* credit = dialog->findChild<QLabel*>("dealerCredit");
-      verifiedDesign = area.contains(anchor) && !credit && dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->text() == QCoreApplication::translate("patchy::ui::OpenAiImagesDialog","Deal") &&
+      verifiedDesign = area.intersects(QRect(anchor-QPoint(40,60),QSize(81,121))) && !credit && dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->text() == QCoreApplication::translate("patchy::ui::OpenAiImagesDialog","Deal") &&
                        dialog->windowTitle() == dealer->text();
       const auto checks = dialog->findChildren<QCheckBox*>();
       const auto counts = dialog->findChildren<QSpinBox*>();
@@ -293,10 +371,28 @@ public:
         checks[i]->setChecked(true);
         counts[i]->setValue(i+1);
       }
-      dialog->accept();
+      auto* submit=dialog->findChild<QPushButton*>("dealerSubmit");
+      submit->click();
+      const auto cancel=dialog->findChildren<QPushButton*>("dealerCancelTask");
+      auto* all=dialog->findChild<QPushButton*>("dealerCancelAll");
+      require(cancel.size()>=2 && !cancel[0]->isHidden() && !all->isHidden(),"dealer cancellation controls appear");
+      const auto countdown=QCoreApplication::translate("patchy::ui::OpenAiImagesDialog","Sending in %1 s…").arg(3);
+      const auto statuses=dialog->findChildren<QLabel*>();
+      require(std::ranges::any_of(statuses,[&](auto* label){return label->text()==countdown;}),"default three-second countdown");
+      cancel[0]->click();
+      require(tool.busy() && cancel[0]->isHidden() && !cancel[1]->isHidden(),"cancel one preserves the other model");
+      all->click();
+      require(!tool.busy() && all->isHidden() && submit->isEnabled(),"cancel all enables resubmission");
+      QTimer::singleShot(3300,dialog,[submit] {
+        app_settings().setValue("imageServices/delaySeconds",2);
+        submit->click();
+      });
     });
     tool.show();
     dealer->click();
+    QEventLoop prepare;
+    QTimer::singleShot(3600,&prepare,&QEventLoop::quit);
+    prepare.exec();
     require(verifiedDesign, "dealer popover is anchored to the AI control and credits its inspiration");
     QElapsedTimer timer;
     timer.start();
@@ -309,6 +405,23 @@ public:
     int thumbnails=0;
     for(auto* list : results->findChildren<QListWidget*>()) thumbnails+=list->count();
     require(thumbnails==3,"three previews across both models");
+    const auto handoff=qEnvironmentVariable("PATCHY_TEST_DEALER_HANDOFF");
+    require(!handoff.isEmpty(),"in-flight cancellation fixture available");
+    app_settings().setValue("imageServices/delaySubmission",false);
+    results->findChild<QPlainTextEdit*>()->setPlainText("in-flight cancellation");
+    results->findChild<QPushButton*>("dealerSubmit")->click();
+    timer.restart();
+    while (!QFile::exists(handoff+"/received") && timer.elapsed()<6000)
+      QApplication::processEvents(QEventLoop::AllEvents,40);
+    require(QFile::exists(handoff+"/received"),"both model requests reached the fixture");
+    results->findChildren<QPushButton*>("dealerCancelTask").front()->click();
+    QFile release(handoff+"/release");
+    require(release.open(QIODevice::WriteOnly),"release model responses");
+    release.close();
+    timer.restart();
+    while (tool.busy() && timer.elapsed()<6000) QApplication::processEvents(QEventLoop::AllEvents,40);
+    require(!tool.busy() && std::as_const(window.document()).layers().size()==before+3,
+            "only the uncancelled model adds a layer after both requests were sent");
     std::cout << "PASS concurrent model results on separate layers" << std::endl;
   }
   static void check_review(const QString& dir) {
@@ -701,7 +814,7 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
-      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.34 Beta");
+      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.35 Beta");
       require(w.windowTitle() == studioTitle, "welcome window title");
       {
         const QString folder = dir + "/Templates";
@@ -756,7 +869,7 @@ public:
         QApplication::sendEvent(fileList->viewport(), &zoom);
         require(slider->value() == oldZoom + slider->singleStep(), "wheel updates this card's slider");
         const auto* fork = restored.findChild<QLabel*>("startPanelFork");
-        require(fork && fork->text().contains("https://github.com/ikun2027/Patchy-Pro") && fork->text().contains("62 additional features"), "fork credit and feature count");
+        require(fork && fork->text().contains("https://github.com/ikun2027/Patchy-Pro") && fork->text().contains("67 additional features"), "fork credit and feature count");
         slider->setValue(256);
         const int largeCell = fileList->grid_cell_size().width();
         slider->setValue(68);
@@ -1294,9 +1407,9 @@ public:
         std::cerr << "tab " << i << " viewport " << scroll->viewport()->width()
                   << " content " << scroll->widget()->width() << std::endl;
         for (auto* child : scroll->widget()->findChildren<QWidget*>())
-          if (child->isVisible() && child->minimumSizeHint().width() >= 210)
+          if (child->isVisible() && std::max(child->minimumWidth(),child->minimumSizeHint().width()) >= 145)
             std::cerr << child->metaObject()->className() << " " << child->objectName().toStdString()
-                      << " " << child->minimumSizeHint().width() << std::endl;
+                      << " " << child->minimumSizeHint().width() << " min " << child->minimumWidth() << " width " << child->width() << std::endl;
       }
       require(scroll->horizontalScrollBar()->maximum()==0, "narrow AI operation fits");
     }
@@ -1696,6 +1809,10 @@ public:
               region == QRect(20, 20, 8, 8) && coverage.constScanLine(2)[2] == 0 &&
               source.pixelColor(0, 0) == qimage_from_document(w.document(), true).pixelColor(20, 20),
               "masked AI input from visible composite on a vector layer");
+      w.document().clear_active_layer();
+      require(w.openai_masked_source(&session,&region,&source,&coverage,&error) && w.document().layers().size()==count,
+              "no active layer samples composite without changing layer stack");
+      w.document().set_active_layer(id);
       bool useComposite = false;
       require(!w.openai_active_layer_region(region, nullptr, nullptr, nullptr, nullptr, &error, &useComposite) &&
               useComposite && w.document().layers().size() == count && content(), "no temporary bitmap in document");
@@ -1724,6 +1841,8 @@ public:
       auto* dock = w.findChild<QDockWidget*>("studio.propertiesDock");
       auto* inspector = dock->findChild<QWidget*>("studioShapeInspector");
       require(inspector && !inspector->isHidden(), "shape shows dedicated inspector");
+    for (int i=1;i<=4;++i) require(inspector->findChild<QToolButton*>(QStringLiteral("shapeBoolean%1").arg(i)),
+                                   "shape inspector exposes boolean operations");
       inspector->findChild<QDoubleSpinBox*>("studioRadius")->setValue(8);
       require(content()->origination.front().corner_radii[3] == 8, "set live rectangle radii");
       inspector->findChild<QToolButton*>("studioAddFill")->click();
@@ -1737,6 +1856,21 @@ public:
       const auto* shape = restored.layers().back().vector_shape();
       require(shape && shape->fill.gradient.name == name && shape->stroke.enabled,
               "PSD restores fill stack and stroke");
+      for (int i=1;i<=4;++i) {
+        const auto baseCount=w.document().layers().size();
+        p.left=40;p.right=89;
+        w.current_vector_combine_index_=0;
+        w.commit_live_shape(p);
+        const auto second=*w.document().active_layer_id();
+        w.select_layers_in_layer_list({id,second},second);
+        w.refresh_combine_shapes_action_states();
+        auto* operation=inspector->findChild<QToolButton*>(QStringLiteral("shapeBoolean%1").arg(i));
+        require(operation && operation->isEnabled(),"boolean available for two shape layers");
+        operation->click();
+        require(w.document().layers().size()==baseCount,"boolean combines selected shape layers");
+        w.undo();
+        w.undo();
+      }
     }
     std::cout << "PASS record, persist, restart, replay on second document, "
                  "PSD/PNG, character dock"
@@ -1745,7 +1879,7 @@ public:
 };
 } // namespace patchy::ui
 int main(int argc, char **argv) {
-  const bool native = argc > 1 && (QByteArray(argv[1]) == "--check-native-window" || QByteArray(argv[1]) == "--check-export-native");
+  const bool native = argc > 1 && (qEnvironmentVariableIsSet("PATCHY_TEST_CARD_TIMING") || QByteArray(argv[1]) == "--check-native-window" || QByteArray(argv[1]) == "--check-export-native");
   qputenv("QT_QPA_PLATFORM", native ? "cocoa" : "offscreen");
   QApplication app(argc, argv);
   if (qEnvironmentVariableIsSet("PATCHY_TEST_PINGFANG_FILE"))

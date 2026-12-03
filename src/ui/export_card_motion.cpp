@@ -22,7 +22,9 @@ ExportCardMotion::ExportCardMotion(QWidget* window, QPixmap picture, QRectF from
     // Snapshot colours stay on the grains, including filename glyphs and button outlines.
     unsigned seed=19;
     auto sample=[&] { seed=1664525u*seed+1013904223u; return (seed>>8)/16777216.; };
-    constexpr int cell=4;
+    constexpr int cell=6;
+    setGeometry(from.adjusted(-70,-80,70,12).toAlignedRect().intersected(window->rect()));
+    from_.translate(-pos());
     for (int y=0;y<picture_.height();y+=cell) for(int x=0;x<picture_.width();x+=cell) {
       const auto tile=QRect(x,y,cell,cell).intersected(picture_.rect());
       grains_.push_back({tile,{(sample()-.38)*70,-12-sample()*66},
@@ -32,23 +34,36 @@ ExportCardMotion::ExportCardMotion(QWidget* window, QPixmap picture, QRectF from
   clock_.setStartValue(0.);
   clock_.setEndValue(1.);
   clock_.setDuration(dust ? 560 : 780);
-  connect(&clock_,&QVariantAnimation::valueChanged,this,[this]{update();});
-  connect(&clock_,&QVariantAnimation::finished,this,[this,done=std::move(done)]{
+  auto finish=[this,done=std::move(done)]{
     hide(); deleteLater(); if(done) done();
-  });
-  show(); raise(); clock_.start();
+  };
+  show(); raise();
+#ifdef Q_OS_MACOS
+  if (follow_export_display(this,[this,finish,start=-1.](double now) mutable {
+    if (start<0.) start=now;
+    progress_=std::min(1.,1000.*(now-start)/clock_.duration());
+    if (progress_>=1.) {finish();return false;}
+    update();
+    return true;
+  })) return;
+#endif
+  connect(&clock_,&QVariantAnimation::valueChanged,this,[this](const QVariant& value){progress_=value.toReal();update();});
+  connect(&clock_,&QVariantAnimation::finished,this,finish);
+  clock_.start();
 }
 void ExportCardMotion::paintEvent(QPaintEvent*) {
   QPainter p(this);
-  const qreal t=clock_.currentValue().toReal();
+  const qreal t=progress_;
   if (dust_) {
+    std::vector<QPainter::PixmapFragment> fragments;
+    fragments.reserve(grains_.size());
     for (const auto& g : grains_) {
       const qreal age=std::clamp((t-g.delay)/(1.-g.delay),0.,1.);
       const auto d=from_.topLeft()+g.patch.center()+g.travel*(age*age);
-      const QSizeF size=g.patch.size()*(1.-age*.9);
-      p.setOpacity(1.-age);
-      p.drawPixmap(QRectF(d-QPointF(size.width()/2,size.height()/2),size),picture_,g.patch);
+      const qreal scale=1.-age*.9;
+      fragments.push_back(QPainter::PixmapFragment::create(d,g.patch,scale,scale,0.,1.-age));
     }
+    p.drawPixmapFragments(fragments.data(),static_cast<int>(fragments.size()),picture_);
     return;
   }
   p.setRenderHints(QPainter::SmoothPixmapTransform|QPainter::Antialiasing);
@@ -59,7 +74,8 @@ void ExportCardMotion::paintEvent(QPaintEvent*) {
   box.translate(0,-std::sin(travel*3.14159265)*std::min(36.,from_.height()*.1));
   p.setPen(Qt::NoPen);
   for(int ring=12;ring>0;--ring) {
-    p.setBrush(QColor(0,0,0,6));
+    p.setPen(QPen(QColor(0,0,0,5+(12-ring)*2),1.5));
+    p.setBrush(Qt::NoBrush);
     p.drawRoundedRect(box.adjusted(-ring,4-ring,ring,8+ring),ring,ring);
   }
   p.drawPixmap(box,picture_,interpolate(source_,picture_.rect(),travel));

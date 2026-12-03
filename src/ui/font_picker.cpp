@@ -1333,7 +1333,12 @@ public:
 
 }  // namespace
 
+void select_font_name_on_click(QFontComboBox* combo) {
+  if (auto* edit=combo->lineEdit()) select_all_on_focus(*edit);
+}
+
 FontPickerCombo::FontPickerCombo(QWidget* parent) : QFontComboBox(parent) {
+  select_font_name_on_click(this);
   // Before any connection below: QFontComboBox repopulates a QStringListModel subclass as its own
   // (on setCurrentFont, writing-system changes and fontDatabaseChanged). Refilling it lets the
   // current font take the plain name of its row.

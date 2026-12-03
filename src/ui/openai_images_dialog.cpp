@@ -1,5 +1,7 @@
+#include "ui/zoomable_image_preview.hpp"
 #include "ui/studio_controls.hpp"
 #include "ui/openai_images_dialog.hpp"
+#include "ui/options_flow_layout.hpp"
 
 #include "ui/action_icons.hpp"
 #include "core/layer.hpp"
@@ -17,6 +19,7 @@
 #include <QCheckBox>
 #include <QClipboard>
 #include <QComboBox>
+#include <QRegularExpression>
 #include <QDir>
 #include <QDragEnterEvent>
 #include <QDropEvent>
@@ -583,13 +586,32 @@ void OpenAiImagesDialog::build_ui() {
   provider_combo_->addItem(QStringLiteral("OpenAI"));
   provider_combo_->addItem(tr("Volcengine · Seedream"));
   provider_combo_->addItem(tr("Custom · OpenAI Images API"));
-  auto* service_row = new QHBoxLayout();
-  service_row->addWidget(provider_combo_, 1);
+  auto* service_strip = new QWidget(this);
+  auto* service_row = new FlowLayout(service_strip, 5, 3);
+  service_row->setContentsMargins(0,0,0,0);
+  provider_combo_->hide();
+  auto* services = new QButtonGroup(this);
+  for (int i=0;i<2;++i) {
+    auto* choice = new QCheckBox(i == 0 ? QStringLiteral("OpenAI") : QStringLiteral("Seedream"),this);
+    choice->setToolTip(provider_combo_->itemText(i));
+    services->addButton(choice,i);
+    service_row->addWidget(choice);
+  }
+  services->button(0)->setChecked(true);
+  connect(services,&QButtonGroup::idClicked,provider_combo_,&QComboBox::setCurrentIndex);
+  connect(provider_combo_,&QComboBox::currentIndexChanged,services,[services](int i) {
+    if (auto* choice=services->button(i)) choice->setChecked(true);
+    else {
+      services->setExclusive(false);
+      if (auto* choice=services->checkedButton()) choice->setChecked(false);
+      services->setExclusive(true);
+    }
+  });
   dispatch_button_=new QPushButton(tr("Send to models"),this);
   dispatch_button_->setObjectName("imageDispatchModels");
   service_row->addWidget(dispatch_button_);
   connect(dispatch_button_,&QPushButton::clicked,this,&OpenAiImagesDialog::dispatch_models);
-  content->addLayout(service_row);
+  content->addWidget(service_strip);
   openai_url_ = client_->base_url();
   auto* config_page = new QWidget(this);
   config_page->setObjectName(QStringLiteral("openAiImagesConfigPage"));
@@ -621,6 +643,8 @@ void OpenAiImagesDialog::build_ui() {
   key_row->addWidget(key_edit_, 1);
   key_row->addWidget(check_button_);
   if (docked_) key_row->setDirection(QBoxLayout::TopToBottom);
+  provider_combo_->show();
+  config_layout->addWidget(provider_combo_);
   config_layout->addLayout(key_row);
   key_state_ = new QLabel(config_page);
   key_state_->setObjectName("aiKeyState");
@@ -649,6 +673,12 @@ void OpenAiImagesDialog::build_ui() {
                              QStringLiteral("openAiImagesKeyStorageMessage"));
   });
   connect(remember_check_, &QCheckBox::toggled, this, [this](bool remember) {
+    if (client_->provider() == openai::Provider::Seedream && ark_store_) {
+      app_settings().setValue("imageServices/rememberArk",remember);
+      if (remember) save_ark_key();
+      else if (!ark_store_->clear()) show_status(tr("The key could not be saved on this computer; it is used for this session only."),true);
+      return;
+    }
     if (remember && key_store_->unencrypted_file()) {
       // No system keyring here: say plainly where the key goes and that it is not encrypted.
       show_status(tr("The key will be saved unencrypted in %1. Only your user account can open the file, but "
@@ -1275,6 +1305,7 @@ void OpenAiImagesDialog::build_ui() {
   auto* count_label = new QLabel(tr("Variations:"), this);
   count_label->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
   count_label->setFixedHeight(22);
+  count_label->setContentsMargins(0, 3, 0, 0);
   count_row->setContentsMargins(0, 0, 0, 0);
   count_row->insertWidget(0, count_label);
   count_row->setContentsMargins(0, 0, 0, 6);
@@ -1355,17 +1386,36 @@ void OpenAiImagesDialog::build_ui() {
   edge_slider_->setToolTip(tr("Start at 0% for text. Increase to 10–30% if the join is visible."));
   edge_value_label_->setToolTip(edge_slider_->toolTip());
   shared_options->addRow(include_surroundings_);
-  auto* scope = new QComboBox(this);
+  auto* scope = new QWidget(this);
   scope->setObjectName("removeReferenceScope");
-  scope->addItems({tr("Medium area"), tr("Large area"), tr("Extra large area")});
+  auto* scopeRow = new FlowLayout(scope, 4, 3);
+  scopeRow->setContentsMargins(0,0,0,0);
+  auto* ranges = new QButtonGroup(scope);
+  for (const auto& label : {tr("Medium area"), tr("Large area"), tr("Extra large area")}) {
+    auto* button = new QPushButton(label, scope);
+    button->setCheckable(true);
+    const int index = ranges->buttons().size();
+    ranges->addButton(button,index);
+    button->setChecked(index == std::clamp(app_settings().value("imageServices/removeScope",0).toInt(),0,2));
+    scopeRow->addWidget(button);
+  }
   scope->setToolTip(tr("Larger areas include more background but may leave fewer output pixels for the selection."));
-  scope->setCurrentIndex(std::clamp(app_settings().value("imageServices/removeScope",0).toInt(),0,2));
   shared_options->addRow(scope);
   auto updateScope = [this, scope, shared_options] {
-    shared_options->setRowVisible(scope, mode_tabs_->currentIndex()==RemoveTab && include_surroundings_->isChecked());
+    const int tab = mode_tabs_->currentIndex();
+    shared_options->setRowVisible(scope, tab == RemoveTab || tab == EditTab);
   };
-  connect(scope,&QComboBox::currentIndexChanged,this,[](int index){app_settings().setValue("imageServices/removeScope",index);});
-  connect(include_surroundings_, &QCheckBox::toggled, this, updateScope);
+  connect(ranges,&QButtonGroup::idClicked,this,[this](int index){
+    app_settings().setValue("imageServices/removeScope",index);
+    include_surroundings_->setChecked(true);
+  });
+  connect(edit_prompt_edit_, &QPlainTextEdit::textChanged, this, [this, previouslyMatched=false]() mutable {
+    const auto text = edit_prompt_edit_->toPlainText();
+    const bool matched = text.contains(QStringLiteral("移除")) ||
+        text.contains(QRegularExpression(QStringLiteral("\\bremove\\b"), QRegularExpression::CaseInsensitiveOption));
+    if (matched && !previouslyMatched) include_surroundings_->setChecked(true);
+    previouslyMatched = matched;
+  });
   connect(mode_tabs_, &QTabWidget::currentChanged, this, updateScope);
   updateScope();
   content->addLayout(shared_options);
@@ -1504,11 +1554,28 @@ void OpenAiImagesDialog::build_ui() {
   cards->hide();
   content->addWidget(cards);
   connect(cards,&QListWidget::itemClicked,this,[this](QListWidgetItem* item){
+    const int id = item->data(Qt::UserRole).toInt();
+    for (const auto& g : selections_) if (g->id==id && g->session==window_->openai_target_session_id()) {
+      window_->recall_openai_selection(g->session,g->snapshot);
+      recalled_group_=id;
+      show_operation(g->remove ? RemoveTab : EditTab);
+      set_selection_preview(g->original_preview);
+      break;
+    }
     open_selection_history();
     if (history_dialog_) {
       auto* groups=history_dialog_->findChild<QComboBox*>("selectionGroups");
       groups->setCurrentIndex(groups->findData(item->data(Qt::UserRole)));
     }
+  });
+  cards->setContextMenuPolicy(Qt::CustomContextMenu);
+  connect(cards,&QWidget::customContextMenuRequested,this,[this,cards](QPoint pos){
+    auto* item=cards->itemAt(pos);
+    if (!item || !window_->openai_can_place_selection()) return;
+    const int id=item->data(Qt::UserRole).toInt();
+    QMenu menu(cards);
+    auto* remove=menu.addAction(tr("Delete task and output layers"));
+    if (menu.exec(cards->viewport()->mapToGlobal(pos))==remove) remove_selection_group(id);
   });
   connect(selection_history_, &QPushButton::clicked, this, &OpenAiImagesDialog::open_selection_history);
   auto* history_timer = new QTimer(this);
@@ -1521,7 +1588,7 @@ void OpenAiImagesDialog::build_ui() {
     references_box_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     selection_preview_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     selection_caption_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
-    content->addStretch(1);
+    content->setAlignment(Qt::AlignTop);
   }
 
   spinner_timer_ = new QTimer(this);
@@ -1530,7 +1597,7 @@ void OpenAiImagesDialog::build_ui() {
   busy_timer_ = new QTimer(this);
   busy_timer_->setInterval(1000);
   connect(busy_timer_, &QTimer::timeout, this, [this] {
-    show_status(tr("%1 (%2 s)").arg(busy_message_).arg(elapsed_.elapsed() / 1000));
+    show_status(submission_status(*client_,tr("%1 (%2 s)").arg(busy_message_).arg(elapsed_.elapsed() / 1000)));
   });
   update_reference_buttons();
   clear_results();
@@ -1557,6 +1624,7 @@ void OpenAiImagesDialog::build_ui() {
       provider_combo_->setCurrentIndex(static_cast<int>(old));
       return;
     }
+    if (old == openai::Provider::OpenAI) remember_openai_ = remember_check_->isChecked();
     service_keys_[static_cast<int>(old)] = key_edit_->text();
     const auto provider = static_cast<openai::Provider>(index);
     client_->set_api_key({});
@@ -1580,6 +1648,11 @@ void OpenAiImagesDialog::build_ui() {
     if (auto* hint=findChild<QLabel*>("openAiImagesConfigHint")) hint->setVisible(original);
     for (auto* field : {static_cast<QWidget*>(remember_check_), static_cast<QWidget*>(storage_info),
                         static_cast<QWidget*>(key_link), static_cast<QWidget*>(check_button_)}) field->setVisible(original);
+    if (ark && ark_store_) { remember_check_->show(); storage_info->show(); }
+    {
+      QSignalBlocker guard(remember_check_);
+      remember_check_->setChecked(original ? remember_openai_ : ark && ark_store_ && settings.value("imageServices/rememberArk",true).toBool());
+    }
     refresh_key_state();
     auto* alt_note = config_page->findChild<QLabel*>("imageServiceKeyNote");
     if (!alt_note) {
@@ -1588,7 +1661,7 @@ void OpenAiImagesDialog::build_ui() {
       alt_note->setWordWrap(true);
       config_layout->insertWidget(config_layout->indexOf(key_state_) + 1, alt_note);
     }
-    alt_note->setVisible(!original);
+    alt_note->setVisible(!original && !(ark && ark_store_));
     for (int tab : {AnimateTab, DescribeTab}) {
       mode_tabs_->setTabEnabled(tab, original);
       if (auto* button=findChild<QToolButton*>(QStringLiteral("openAiOperation%1").arg(tab))) button->setEnabled(original);
@@ -1640,6 +1713,9 @@ void OpenAiImagesDialog::load_settings() {
     expand_blend_label_->setText(tr("%1%").arg(expand_blend_slider_->value()));
   }
 
+  if (ark_store_ && settings.value("imageServices/rememberArk",true).toBool())
+    service_keys_[1] = ark_store_->load();
+  connect(key_edit_, &QLineEdit::editingFinished, this, &OpenAiImagesDialog::save_ark_key);
   stored_key_ = key_store_->available() ? key_store_->load() : QString();
   const QSignalBlocker block(remember_check_);
   if (!stored_key_.isEmpty()) {
@@ -1650,6 +1726,13 @@ void OpenAiImagesDialog::load_settings() {
     show_status(tr("Using the key from the OPENAI_API_KEY environment variable."));
   }
   provider_combo_->setCurrentIndex(std::clamp(settings.value("imageServices/provider", 0).toInt(), 0, 2));
+}
+
+void OpenAiImagesDialog::save_ark_key() {
+  if (client_->provider() != openai::Provider::Seedream || !ark_store_ || !remember_check_->isChecked()) return;
+  const QString key = key_edit_->text().trimmed();
+  if (!key.isEmpty() && !ark_store_->save(key))
+    show_status(tr("The key could not be saved on this computer; it is used for this session only."),true);
 }
 
 void OpenAiImagesDialog::save_settings() const {
@@ -1691,6 +1774,7 @@ QString OpenAiImagesDialog::take_api_key() {
       show_status(tr("The key could not be saved on this computer; it is used for this session only."), true);
     }
   }
+  save_ark_key();
   client_->set_api_key(key);
   return key;
 }
@@ -2082,9 +2166,9 @@ void OpenAiImagesDialog::generate_masked(bool remove, DispatchLane* lane) {
   QRect region;
   QImage context;
   QImage coverage;
-  const bool selection_only = !include_surroundings_->isChecked();
+  const bool selection_only = lane ? lane->scope<0 : !include_surroundings_->isChecked();
   if (window_ == nullptr ||
-      !window_->openai_masked_source(&session_id, &region, &context, &coverage, &error, /*whole_when_none=*/!remove, !selection_only)) {
+      !window_->openai_masked_source(&session_id, &region, &context, &coverage, &error, /*whole_when_none=*/!remove, !selection_only, lane ? lane->scope : -1)) {
     show_status(error.isEmpty() ? tr("Open a document first.") : error, true);
     return;
   }
@@ -2168,6 +2252,7 @@ void OpenAiImagesDialog::generate_masked(bool remove, DispatchLane* lane) {
     request.edit_mask = {};
     if (remove) request.prompt = QStringLiteral("Remove the object inside the red outline. Reconstruct the surrounding background naturally, remove the outline and preserve everything outside it.");
   }
+  if (remove && lane && !typed.isEmpty()) request.prompt += QStringLiteral("\n\n") + typed;
   if (!request.references.empty()) {
     request.prompt += QStringLiteral("\n\n") + QString::fromLatin1(openai::kEditReferencesNote);
   }
@@ -2179,7 +2264,8 @@ void OpenAiImagesDialog::generate_masked(bool remove, DispatchLane* lane) {
   const auto model = request.model;
   const auto provider = outgoing->provider();
   const double submitted_blend = edge_amount();
-  auto apply = [this, session_id, context, coverage, ring, band, keep, layer_region, sent, into_active, whole,
+  auto group = independent ? std::make_unique<SelectionGroup>() : nullptr;
+  auto apply = [this, owner=group.get(), session_id, context, coverage, ring, band, keep, layer_region, sent, into_active, whole,
                 active_session, active_layer, active_revision, original, selection_only, remove, model, provider,
                 independent, dispatched = lane != nullptr, submitted_blend](openai::GenerateResult result,
                 const QString& words, bool retry) {
@@ -2252,25 +2338,19 @@ void OpenAiImagesDialog::generate_masked(bool remove, DispatchLane* lane) {
         }
         set.session_id = session_id;
         set.layer_id = layer_id;
+        if (owner) owner->output_layers.push_back(layer_id);
         present_results(std::move(set));
         report_added(added, result.total_tokens, result.partial_error, static_cast<int>(result.images.size()));
       };
   if (independent) {
-    auto group = std::make_unique<SelectionGroup>();
+    group->snapshot = window_->openai_selection_snapshot(&group->original_preview);
+
     group->id = next_selection_++;
     group->session = session_id;
     group->bounds = openai::coverage_bounds(coverage).translated(region.topLeft());
-    auto small = context.scaled(120, 82, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-    QPainter marker(&small);
-    marker.setPen(QPen(palette().highlight(), 2));
-    const auto b = group->bounds.translated(-region.topLeft());
-    marker.scale(double(small.width()) / context.width(), double(small.height()) / context.height());
-    QPen outline(palette().highlight(), 2);
-    outline.setCosmetic(true);
-    marker.setPen(outline);
-    marker.drawRect(b.adjusted(0,0,-1,-1));
-    marker.end();
-    group->thumbnail = QIcon(QPixmap::fromImage(small));
+    if (group->original_preview.isNull())
+      group->original_preview=context.scaled(192,92,Qt::KeepAspectRatio,Qt::SmoothTransformation);
+    group->thumbnail=QIcon(QPixmap::fromImage(group->original_preview));
     group->provider = provider;
     group->endpoint = outgoing->base_url();
     group->key = key_edit_->text().trimmed();
@@ -2292,79 +2372,42 @@ void OpenAiImagesDialog::generate_masked(bool remove, DispatchLane* lane) {
   });
 }
 
-void OpenAiImagesDialog::open_dispatch_results() {
-  auto* dialog = new QDialog(this, Qt::Window);
-  dispatch_results_ = dialog;
-  dialog->setObjectName("dealerResults");
-  dialog->setWindowTitle(tr("Model results"));
-  studio_dialog_title(dialog);
-  auto* outer = new QVBoxLayout(dialog);
-  outer->setContentsMargins(12,12,12,12);
-  auto* scroll = new QScrollArea;
-  scroll->setFrameShape(QFrame::NoFrame);
-  scroll->setWidgetResizable(true);
-  outer->addWidget(scroll);
-  auto* host = new QWidget;
-  scroll->setWidget(host);
-  auto* grid = new QGridLayout(host);
-  grid->setAlignment(Qt::AlignTop);
-  grid->setSpacing(10);
-  const auto room = dispatch_button_->screen()->availableGeometry();
-  const int columns = lanes_.size() > 1 && room.width() >= 570 ? 2 : 1;
-  for (size_t i=0;i<lanes_.size();++i) {
-    auto& lane = *lanes_[i];
-    auto* card = new QFrame;
-    card->setObjectName("dealResultCard");
-    card->setStyleSheet(QStringLiteral("QFrame#dealResultCard {background:%1;border:1px solid %2;border-radius:8px;}")
-                        .arg(theme().field_bg.name(),theme().field_inset_border.name()));
-    auto* layout = new QVBoxLayout(card);
-    auto* title = new QLabel(lane.model);
-    title->setTextFormat(Qt::PlainText); title->setWordWrap(true);
-    auto font=title->font(); font.setBold(true); title->setFont(font);
-    layout->addWidget(title);
-    auto* tiles = new QListWidget;
-    lane.previews = tiles;
-    tiles->setViewMode(QListView::IconMode);
-    tiles->setMovement(QListView::Static); tiles->setResizeMode(QListView::Adjust);
-    tiles->setIconSize(QSize(155,125)); tiles->setSpacing(3);
-    tiles->setMinimumHeight(160);
-    tiles->setFrameShape(QFrame::NoFrame);
-    layout->addWidget(tiles,1);
-    connect(tiles,&QListWidget::itemClicked,dialog,[dialog](QListWidgetItem* item){
-      const auto pixmap=item->data(Qt::UserRole).value<QPixmap>();
-      if(pixmap.isNull()) return;
-      auto* enlarged=new QDialog(dialog,Qt::Window);
-      enlarged->setAttribute(Qt::WA_DeleteOnClose); enlarged->setWindowTitle(item->text());
-      studio_dialog_title(enlarged);
-      auto* body=new QVBoxLayout(enlarged);
-      auto* image=new QLabel;
-      image->setAlignment(Qt::AlignCenter);
-      const auto limit=enlarged->screen()->availableGeometry().size()*0.78;
-      image->setPixmap(pixmap.scaled(pixmap.size().boundedTo(limit),Qt::KeepAspectRatio,Qt::SmoothTransformation));
-      body->addWidget(image); enlarged->show();
-    });
-    lane.progress = new QLabel(lane.status);
-    lane.progress->setTextFormat(Qt::PlainText); lane.progress->setWordWrap(true);
-    layout->addWidget(lane.progress);
-    grid->addWidget(card,int(i)/columns,int(i)%columns);
-  }
-  dialog->resize(std::min(room.width()-12, columns*300),std::min(room.height()-50,lanes_.size()>2?570:340));
-  const auto anchor=dispatch_button_->mapToGlobal(QPoint(dispatch_button_->width(),dispatch_button_->height()));
-  dialog->move(std::clamp(anchor.x()-dialog->width(),room.left(),std::max(room.left(),room.right()-dialog->width()+1)),
-               std::clamp(anchor.y()+4,room.top()+22,std::max(room.top()+22,room.bottom()-dialog->height()-24)));
-  dialog->show();
+QString OpenAiImagesDialog::submission_status(const openai::Client& client, const QString& fallback) {
+  const int seconds = client.countdown_seconds();
+  return seconds ? tr("Sending in %1 s…").arg(seconds) : fallback;
 }
+
+void OpenAiImagesDialog::cancel_lane(DispatchLane& lane) {
+  if (lane.finished) return;
+  const bool queued = lane.client.countdown_seconds() > 0;
+  lane.finished = true;
+  lane.client.cancel();
+  lane.status = queued ? tr("Cancelled before sending") : tr("Stopped");
+}
+
 void OpenAiImagesDialog::update_dispatch() {
   QStringList lines;
   bool waiting=false;
   for(const auto& lane:lanes_) {
-    if (lane->progress) lane->progress->setText(lane->status);
+    if (lane->progress) lane->progress->setText(submission_status(lane->client,lane->status));
+    if (lane->cancel_button) lane->cancel_button->setVisible(!lane->finished);
     lines << lane->model;
     waiting |= !lane->finished;
   }
   view_dispatch_results_->setToolTip(lines.join(QStringLiteral("\n")));
   view_dispatch_results_->show();
+  if (dispatch_results_) {
+    if (auto* cancel=dispatch_results_->findChild<QPushButton*>("dealerCancelAll")) cancel->setVisible(waiting);
+  }
   if (!waiting) {
+    if (dispatch_results_) {
+      if (auto* deal=dispatch_results_->findChild<QPushButton*>("dealerSubmit")) {
+        deal->setText(tr("Deal")); deal->setEnabled(true);
+      }
+      for (auto* field:dispatch_results_->findChildren<QWidget*>())
+        if (field->property("dealerLock").toBool()) field->setEnabled(true);
+      dispatch_results_->adjustSize();
+    }
     dispatching_=false;
     set_busy(false);
     show_status({});
@@ -2373,6 +2416,8 @@ void OpenAiImagesDialog::update_dispatch() {
 void OpenAiImagesDialog::send_image_request(DispatchLane* lane,const openai::GenerateRequest& request,
       std::function<void(openai::GenerateResult)> done,std::function<void(QString)> failed) {
   if (!lane) { client_->generate(request,std::move(done),std::move(failed)); return; }
+  lane->elapsed.start();
+  lane->request_size=request.edit_image.isNull() ? request.size : request.edit_image.size();
   const int inputs=static_cast<int>(request.references.size())+!request.edit_image.isNull();
   lane->client.generate(request,[this,lane,inputs,done=std::move(done)](openai::GenerateResult result) {
     task_provider_=lane->client.provider(); task_model_=lane->model; task_requested_=lane->count;
@@ -2384,9 +2429,12 @@ void OpenAiImagesDialog::send_image_request(DispatchLane* lane,const openai::Gen
       auto* item = new QListWidgetItem(QIcon(preview), tr("Result %1").arg(lane->previews->count()+1), lane->previews);
       item->setData(Qt::UserRole, preview);
     }
+    const auto dimensions=count ? result.images.front().size() : QSize();
+    const double seconds=lane->elapsed.elapsed()/1000.;
     latest_status_.clear(); task_cost_.clear();
     done(std::move(result));
     lane->status=QStringLiteral("%1/%2 · %3\n%4").arg(count).arg(lane->count).arg(task_cost_,latest_status_);
+    lane->status += QStringLiteral("\n%1 s   ·   %2 × %3 px").arg(seconds,0,'f',1).arg(dimensions.width()).arg(dimensions.height());
     lane->finished=true; update_dispatch();
   },[this,lane](const QString& error) {
     lane->status=tr("Failed")+QStringLiteral(" · ")+error;
@@ -2399,7 +2447,14 @@ void OpenAiImagesDialog::dispatch_models() {
     show_status(tr("Open a document first."), true);
     return;
   }
-  QDialog dialog(this);
+  if (dispatch_results_) delete dispatch_results_;
+  lanes_.clear();
+  auto* board = new QDialog(this, Qt::Window);
+  dispatch_results_ = board;
+  auto& dialog = *board;
+  const auto sourceSession = window_->openai_target_session_id();
+  const int operation = mode_tabs_->currentIndex();
+  dialog.setWindowModality(Qt::WindowModal);
   dialog.setObjectName("studioDealer");
   dialog.setWindowTitle(tr("Send to models"));
   dialog.setMinimumWidth(350);
@@ -2417,6 +2472,43 @@ void OpenAiImagesDialog::dispatch_models() {
       tr("Each selected model receives the same prompt and input images and returns its own result layer."));
   hint->setWordWrap(true);
   layout->addWidget(hint);
+  auto* deck = new QHBoxLayout;
+  auto* scroll = new QScrollArea(board);
+  auto* surface = new QWidget(scroll);
+  surface->setLayout(deck);
+  scroll->setWidgetResizable(true);
+  scroll->setFrameShape(QFrame::NoFrame);
+  scroll->setWidget(surface);
+  layout->addWidget(scroll,1);
+  auto* source = new QLabel;
+  source->setAlignment(Qt::AlignCenter);
+  QImage original;
+  const auto snapshot = window_->openai_selection_snapshot(&original);
+  auto thumbnail=QPixmap::fromImage(original);
+  auto sourceSize=snapshot.selection.boundingRect().size();
+  if (sourceSize.isEmpty()) sourceSize=window_->openai_canvas_size();
+  if (thumbnail.isNull()) {
+    QString label,error;
+    const auto image=window_->openai_reference_from_active_layer(&label,&error);
+    if (!image.isNull()) thumbnail=QPixmap::fromImage(image.scaled(148,110,Qt::KeepAspectRatio,Qt::SmoothTransformation));
+  }
+  auto* sample=new QVBoxLayout;
+  auto* sourceTitle=new QLabel(tr("Current selection"));
+  sample->addWidget(sourceTitle);
+  source->setPixmap(thumbnail.scaled(148,110,Qt::KeepAspectRatio,Qt::SmoothTransformation));
+  sample->addWidget(source);
+  sample->addWidget(new QLabel(QStringLiteral("%1 × %2 px\n%3 MP").arg(sourceSize.width()).arg(sourceSize.height())
+      .arg(double(sourceSize.width())*sourceSize.height()/1e6,0,'f',2)));
+  sample->addStretch();
+  deck->addLayout(sample);
+  auto* sharedPrompt=new QPlainTextEdit;
+  sharedPrompt->setMaximumHeight(72);
+  auto* composer=operation==EditTab ? edit_prompt_edit_ : prompt_edit_;
+  sharedPrompt->setPlainText(operation==RemoveTab ? QString() : composer->toPlainText());
+  sharedPrompt->setPlaceholderText(tr("Prompt"));
+  sharedPrompt->setAccessibleName(tr("Prompt"));
+  sharedPrompt->setProperty("dealerLock",true);
+  layout->addWidget(sharedPrompt);
   struct Row {
     int provider;
     QString model, key;
@@ -2424,6 +2516,12 @@ void OpenAiImagesDialog::dispatch_models() {
     QCheckBox* check;
     QSpinBox* count;
     QString setting;
+    QButtonGroup* scope;
+    QWidget* scopeRow;
+    QListWidget* tiles;
+    QLabel* status;
+    QPushButton* cancel;
+    QFrame* card;
   };
   std::vector<Row> rows;
   const auto settings = app_settings();
@@ -2446,6 +2544,7 @@ void OpenAiImagesDialog::dispatch_models() {
                        !url.hasQuery() && !url.hasFragment() && (url.scheme() == "https" || local);
     auto* card = new QFrame(&dialog);
     card->setObjectName("dealerModel");
+    card->setMinimumWidth(225);
     const auto highlight = [card](bool selected) {
       const auto& palette = theme();
       card->setStyleSheet(
@@ -2482,68 +2581,162 @@ void OpenAiImagesDialog::dispatch_models() {
     connect(check, &QCheckBox::toggled, card, highlight);
     if (!valid) check->setToolTip(tr("Configure the service and API key first."));
     connect(check, &QCheckBox::toggled, count, &QSpinBox::setEnabled);
+    column->addWidget(detail);
     row->addWidget(check, 1);
     row->addWidget(count);
     column->addLayout(row);
-    column->addWidget(detail);
-    layout->addWidget(card);
-    rows.push_back({index, model, key, url, check, count, setting});
+    auto* scopeRow = new QWidget(card);
+    auto* scopes=new QHBoxLayout(scopeRow);
+    scopes->setContentsMargins(0,0,0,0);scopes->setSpacing(2);
+    auto* scope=new QButtonGroup(scopeRow);
+    const int initial=include_surroundings_->isChecked() ? settings.value("imageServices/removeScope",0).toInt()+1 : 0;
+    const QStringList captions={tr("None"),tr("Medium area"),tr("Large area"),tr("Extra large area")};
+    for (int i=0;i<captions.size();++i) {
+      auto* option=new QToolButton(scopeRow);
+      option->setText(captions[i]);option->setCheckable(true);
+      option->setToolTip(include_surroundings_->text()+QStringLiteral(" · ")+captions[i]);
+      scope->addButton(option,i);option->setChecked(i==initial);scopes->addWidget(option);
+    }
+    column->addWidget(scopeRow);
+    scopeRow->setVisible(operation==EditTab || operation==RemoveTab);
+    connect(sharedPrompt,&QPlainTextEdit::textChanged,scope,[scope,sharedPrompt,matched=false]() mutable {
+      const auto text=sharedPrompt->toPlainText();
+      const bool current=text.contains(QStringLiteral("移除")) ||
+          text.contains(QRegularExpression(QStringLiteral("\\bremove\\b"),QRegularExpression::CaseInsensitiveOption));
+      if (current && !matched && scope->checkedId()==0) scope->button(1)->setChecked(true);
+      matched=current;
+    });
+    auto* tiles=new QListWidget(card);
+    tiles->setViewMode(QListView::IconMode);
+    tiles->setMovement(QListView::Static);
+    tiles->setResizeMode(QListView::Adjust);
+    tiles->setIconSize({92,74});
+    tiles->setGridSize({104,99});
+    tiles->setFixedHeight(108);
+    tiles->setMinimumWidth(218);
+    tiles->hide();
+    column->addWidget(tiles);
+    connect(tiles,&QListWidget::itemClicked,board,[board](QListWidgetItem* item){
+      auto* enlarged=new QDialog(board,Qt::Window);
+      enlarged->setAttribute(Qt::WA_DeleteOnClose);
+      enlarged->setWindowTitle(item->text());
+      auto* box=new QVBoxLayout(enlarged);
+      auto* view=new ZoomableImagePreview(enlarged);
+      view->set_image(item->data(Qt::UserRole).value<QPixmap>().toImage());
+      box->addWidget(view); enlarged->resize(640,460); enlarged->show();
+    });
+    auto* status=new QLabel(card);
+    status->setWordWrap(true); status->setTextFormat(Qt::PlainText);
+    status->setText(valid ? tr("Ready") : tr("Configure the service and API key first."));
+    column->addWidget(status);
+    column->addStretch();
+    auto* cancel = new QPushButton(tr("Cancel task"),card);
+    cancel->setObjectName("dealerCancelTask");
+    cancel->setAutoDefault(false);
+    cancel->setCursor(Qt::PointingHandCursor);
+    column->addWidget(cancel,0,Qt::AlignRight);
+    cancel->hide();
+    connect(cancel,&QPushButton::clicked,board,[this,cancel] {
+      for (auto& lane : lanes_) if (lane->cancel_button==cancel) {
+        cancel_lane(*lane);
+        update_dispatch();
+        break;
+      }
+    });
+    deck->addWidget(card);
+    rows.push_back({index,model,key,url,check,count,setting,scope,scopeRow,tiles,status,cancel,card});
   };
   for (const auto* model : kModelIds) add(0, QString::fromLatin1(model));
   add(1, current == 1 ? service_model_->text()
                       : settings.value("imageServices/arkModel", openai::kSeedreamModel).toString());
   add(2, current == 2 ? service_model_->text() : settings.value("imageServices/customModel").toString());
-  auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+  auto* more=new QToolButton(surface);
+  more->setText(QStringLiteral("+"));
+  auto* choices=new QMenu(more);
+  for (auto& r : rows) {
+    if ((r.provider==0 && r.model!=model_combo_->currentData().toString()) || (r.provider==2 && current!=2)) {
+      r.card->hide();
+      auto* action=choices->addAction(r.model);
+      connect(action,&QAction::triggered,board,[card=r.card,action,board]{card->show();action->setEnabled(false);board->adjustSize();});
+    }
+  }
+  more->setMenu(choices);more->setPopupMode(QToolButton::InstantPopup);
+  if (!choices->isEmpty()) deck->addWidget(more,0,Qt::AlignTop);
+  auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Close);
   layout->addWidget(buttons);
+  auto* cancelAll = buttons->addButton(tr("Cancel all"),QDialogButtonBox::ActionRole);
+  cancelAll->setObjectName("dealerCancelAll");
+  cancelAll->setAutoDefault(false);
+  cancelAll->setCursor(Qt::PointingHandCursor);
+  cancelAll->hide();
+  connect(cancelAll,&QPushButton::clicked,board,[this] { if (dispatching_) cancel_request(); });
+  auto* submit=buttons->button(QDialogButtonBox::Ok);
+  submit->setObjectName("dealerSubmit");
+  scroll->setMinimumWidth(std::min(800,board->screen()->availableGeometry().width()-56));
+  scroll->setMinimumHeight(170);
   buttons->button(QDialogButtonBox::Ok)->setText(tr("Deal"));
   buttons->button(QDialogButtonBox::Ok)->setDefault(true);
-  const auto ready = [&] {
+  const auto ready = [rows,buttons] {
     buttons->button(QDialogButtonBox::Ok)->setEnabled(std::ranges::any_of(rows, [](const auto& r) {
       return r.check->isChecked();
     }));
   };
   for (const auto& r : rows) connect(r.check, &QCheckBox::toggled, &dialog, ready);
   ready();
-  connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-  connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-  dialog.adjustSize();
-  const auto anchor = dispatch_button_->mapToGlobal(QPoint(0, dispatch_button_->height()));
-  if (auto* screen = dispatch_button_->screen()) {
-    const auto room = screen->availableGeometry();
-    const auto place = [&, anchor, room] {
-      const auto size = dialog.frameGeometry().size();
-      dialog.move(
-          std::clamp(anchor.x() + dispatch_button_->width() - size.width(), room.left(),
-                     std::max(room.left(), room.right() - size.width() + 1)),
-          std::clamp(anchor.y() + 4, room.top(), std::max(room.top(), room.bottom() - size.height() + 1)));
-    };
-    place();
-    QTimer::singleShot(0, &dialog, place);
-  }
-  if (dialog.exec() != QDialog::Accepted) return;
-  delete dispatch_results_;
-  dispatch_results_ = nullptr;
-  lanes_.clear();
-  for (const auto& r : rows)
-    if (r.check->isChecked()) {
-      auto lane = std::make_unique<DispatchLane>();
+  connect(buttons,&QDialogButtonBox::rejected,board,&QDialog::hide);
+  connect(submit,&QPushButton::clicked,board,[=,this]{
+    if (busy()) return;
+    if (sourceSession!=window_->openai_target_session_id() || operation!=mode_tabs_->currentIndex()) {
+      board->close();
+      return;
+    }
+    if (operation!=RemoveTab) composer->setPlainText(sharedPrompt->toPlainText());
+    else edit_prompt_edit_->setPlainText(sharedPrompt->toPlainText());
+    lanes_.clear();
+    for (const auto& r:rows) {
+      if (!r.key.isEmpty()) r.check->setProperty("dealerLock", r.check->isEnabled());
+      if (!r.check->isChecked() || !r.check->isEnabled()) continue;
+      auto lane=std::make_unique<DispatchLane>();
       lane->client.set_provider(static_cast<openai::Provider>(r.provider));
-      lane->client.set_base_url(r.url);
-      lane->client.set_api_key(r.key);
-      lane->model = r.model;
-      lane->count = r.count->value();
-      lane->status = tr("Preparing the request...");
-      app_settings().setValue(r.setting, lane->count);
+      lane->client.set_base_url(r.url); lane->client.set_api_key(r.key);
+      lane->model=r.model; lane->count=r.count->value(); lane->scope=r.scope->checkedId()-1;
+      lane->previews=r.tiles; lane->progress=r.status; lane->cancel_button=r.cancel;
+      lane->status=tr("Preparing the request...");
+      r.count->setProperty("dealerLock",true); r.scopeRow->setProperty("dealerLock",true);
+      r.tiles->clear(); r.tiles->setVisible(true);r.tiles->setFixedHeight(lane->count>2?205:108);
+      app_settings().setValue(r.setting,lane->count);
       lanes_.push_back(std::move(lane));
     }
-  open_dispatch_results();
-  task_timer_.invalidate(); task_sent_=false;
-  set_busy(true,tr("Send to models"));dispatching_=true;
-  for(auto& lane:lanes_) {
-    latest_status_.clear(); start_request(lane.get());
-    if(!lane->client.busy() && !lane->finished) {lane->status=latest_status_;lane->finished=true;}
-  }
-  update_dispatch();
+    if (lanes_.empty()) return;
+    for (auto* field:board->findChildren<QWidget*>()) if(field->property("dealerLock").toBool()) field->setEnabled(false);
+    board->setObjectName("dealerResults");
+    submit->setText(tr("Waiting for results…"));submit->setEnabled(false);
+    scroll->setMinimumHeight(std::min(surface->layout()->sizeHint().height()+30,board->screen()->availableGeometry().height()/2));
+    board->adjustSize();
+    task_timer_.invalidate(); task_sent_=false;
+    set_busy(true,tr("Send to models")); dispatching_=true;
+    for (auto& lane:lanes_) {
+      latest_status_.clear(); start_request(lane.get());
+      if (!lane->client.busy() && !lane->finished) { lane->status=latest_status_;lane->finished=true; }
+    }
+    update_dispatch();
+  });
+  auto* timer=new QTimer(board);
+  connect(timer,&QTimer::timeout,board,[this]{
+    if (!dispatching_) return;
+    for (auto& lane:lanes_) if (!lane->finished && lane->elapsed.isValid()) {
+      const auto size=lane->request_size;
+      lane->progress->setText(submission_status(lane->client,tr("Waiting for results…")+QStringLiteral("  %1 s\n%2")
+          .arg(lane->elapsed.elapsed()/1000).arg(openai::size_parameter(size))));
+    }
+  });
+  timer->start(500);
+  board->adjustSize();
+  const auto room=dispatch_button_->screen()->availableGeometry();
+  const auto anchor=dispatch_button_->mapToGlobal(QPoint(dispatch_button_->width(),dispatch_button_->height()));
+  board->move(std::clamp(anchor.x()-board->width(),room.left(),std::max(room.left(),room.right()-board->width())),
+              std::clamp(anchor.y()+4,room.top()+24,std::max(room.top()+24,room.bottom()-board->height()-24)));
+  board->show();
 }
 
 void OpenAiImagesDialog::generate() {
@@ -2569,6 +2762,7 @@ void OpenAiImagesDialog::generate() {
   generate_button_->repaint();
   status_label_->repaint();
   start_request();
+  if (client_->countdown_seconds()) show_status(submission_status(*client_,{}));
   if (!client_->busy()) {
     task_timer_.invalidate();
     set_busy(false);  // stopped before sending (no selection, no key): the button as it was
@@ -2663,18 +2857,17 @@ void OpenAiImagesDialog::start_request(DispatchLane* lane) {
 
 void OpenAiImagesDialog::cancel_request() {
   if (dispatching_) {
-    for (auto& lane:lanes_) if (!lane->finished) {
-      lane->client.cancel(); lane->status=tr("Stopped"); lane->finished=true;
-    }
+    for (auto& lane : lanes_) cancel_lane(*lane);
     update_dispatch(); return;
   }
   if (!client_->busy()) {
     return;
   }
+  const bool queued = client_->countdown_seconds() > 0;
   finish_task(TaskOutcome::Stopped);
   client_->cancel();
   set_busy(false);
-  show_status(tr("Stopped. OpenAI may still bill a request it had already started."));
+  show_status(queued ? tr("Cancelled before sending") : tr("Stopped. OpenAI may still bill a request it had already started."));
 }
 
 void OpenAiImagesDialog::set_busy(bool busy, const QString& message, const QString& button_text) {
@@ -2805,6 +2998,17 @@ bool OpenAiImagesDialog::wants_selection_preview() const {
 }
 
 void OpenAiImagesDialog::set_selection_preview(const QImage& image) {
+  if (recalled_group_ && window_) {
+    const auto snapshot=window_->openai_selection_snapshot();
+    for (const auto& g : selections_) if (g->id==recalled_group_ && g->session==window_->openai_target_session_id() &&
+        snapshot.selection==g->snapshot.selection && snapshot.mask_bounds==g->snapshot.mask_bounds &&
+        snapshot.mask_alpha==g->snapshot.mask_alpha && !image.isNull()) {
+      selection_preview_->setPixmap(QPixmap::fromImage(g->original_preview));
+      selection_preview_->show(); selection_caption_->show();
+      return;
+    }
+    recalled_group_=0;
+  }
   selection_preview_->setPixmap(QPixmap::fromImage(image));
   selection_preview_->setVisible(!image.isNull());
   selection_caption_->setVisible(!image.isNull());

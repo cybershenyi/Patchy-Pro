@@ -2068,6 +2068,7 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       # AVFoundation: AVAudioEngine plays the gapless looping theme sounds.
       target_link_libraries(patchy_ui PUBLIC
         "-framework AppKit"
+        "-framework QuartzCore"
         "-framework AVFoundation"
         "-framework Quartz"
         "-framework Vision"

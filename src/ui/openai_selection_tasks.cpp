@@ -4,6 +4,7 @@
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QListWidget>
 #include <QPlainTextEdit>
 #include <QPushButton>
@@ -32,7 +33,10 @@ void OpenAiImagesDialog::send_selection(SelectionGroup& group, QString prompt) {
   attempt.elapsed.start();
   attempt.client.set_provider(group.provider);
   attempt.client.set_base_url(group.endpoint);
-  attempt.client.set_api_key(group.key);
+  auto key=group.key;
+  if (retry && client_->provider()==group.provider && client_->base_url()==group.endpoint &&
+      !key_edit_->text().trimmed().isEmpty()) key=key_edit_->text().trimmed();
+  attempt.client.set_api_key(key);
   attempt.client.generate(request, [this, &attempt](openai::GenerateResult result) {
     attempt.images = result.images;
     attempt.pending = std::move(result);
@@ -52,7 +56,7 @@ void OpenAiImagesDialog::send_selection(SelectionGroup& group, QString prompt) {
 void OpenAiImagesDialog::refresh_selection_tasks() {
   if (!window_) return;
   const auto session = window_->openai_target_session_id();
-  if (history_dialog_ && history_session_ != session) history_dialog_->close();
+  if (history_dialog_ && history_session_ != session) delete history_dialog_.data();
   std::erase_if(selections_, [this](const auto& g) { return !window_->openai_session_exists(g->session); });
   auto* cards=selection_history_->parentWidget()->findChild<QListWidget*>("selectionTaskCards");
   int count = 0;
@@ -64,12 +68,13 @@ void OpenAiImagesDialog::refresh_selection_tasks() {
     const auto& latest = *group->attempts.back();
     const auto caption = QStringLiteral("#%1   %2\n%3").arg(group->id)
         .arg(latest.prompt.isEmpty() ? (group->remove ? tr("Remove") : tr("Edit")) : latest.prompt.simplified(),
-             latest.status.section(QLatin1Char('\n'),0,0));
+             submission_status(latest.client,latest.status.section(QLatin1Char('\n'),0,0)));
     if (row->text()!=caption || row->data(Qt::UserRole)!=group->id) {
       row->setText(caption);
       row->setIcon(group->thumbnail);
       row->setData(Qt::UserRole,group->id);
-      row->setToolTip(latest.status);
+      row->setToolTip(submission_status(latest.client,latest.status));
+      if (history_dialog_) emit selection_history_changed();
     }
     for (const auto& item : group->attempts) {
       running += item->running;
@@ -93,16 +98,28 @@ void OpenAiImagesDialog::refresh_selection_tasks() {
   }
   while (cards->count()>count) delete cards->takeItem(cards->count()-1);
   cards->setVisible(count>0);
-  if (count) cards->setFixedHeight(std::min(3,count)*std::max(39,cards->sizeHintForRow(0))+2*cards->frameWidth());
+  if (count) cards->setFixedHeight(std::min(9,count)*std::max(39,cards->sizeHintForRow(0))+2*cards->frameWidth());
   selection_history_->setVisible(count > 0);
   if (count) selection_history_->setText(tr("Selection tasks") + QStringLiteral("  %1").arg(count)
       + (running ? QStringLiteral("  ·  %1 ⏳").arg(running) : QString()));
 }
 
+void OpenAiImagesDialog::remove_selection_group(int id) {
+  auto it=std::ranges::find_if(selections_,[&](const auto& g){return g->id==id && g->session==window_->openai_target_session_id();});
+  if (it==selections_.end() || !window_->openai_can_place_selection()) return;
+  if (history_dialog_) {delete history_dialog_.data(); history_dialog_=nullptr;}
+  for (auto& a : (*it)->attempts) if (a->running) a->client.cancel();
+  window_->remove_openai_outputs((*it)->session,(*it)->output_layers);
+  selections_.erase(it);
+  refresh_selection_tasks();
+}
+
 void OpenAiImagesDialog::open_selection_history() {
   if (!window_) return;
-  if (history_dialog_) { history_dialog_->raise(); history_dialog_->activateWindow(); return; }
-  auto* dialog = new QDialog(this, Qt::Window);
+  if (history_dialog_) {history_dialog_->show(); return;}
+  auto* dialog = new QWidget(selection_history_->parentWidget());
+  auto* stack=qobject_cast<QVBoxLayout*>(selection_history_->parentWidget()->layout());
+  stack->insertWidget(stack->indexOf(selection_history_)+2,dialog);
   history_dialog_ = dialog;
   history_session_ = window_->openai_target_session_id();
   dialog->setObjectName("selectionTaskWindow");
@@ -124,7 +141,7 @@ void OpenAiImagesDialog::open_selection_history() {
   results->setViewMode(QListView::IconMode);
   results->setIconSize({124,88});
   results->setResizeMode(QListView::Adjust);
-  results->setMinimumHeight(118);
+  results->setFixedHeight(118);
   layout->addWidget(results);
   auto* note = new QLabel(dialog);
   note->setWordWrap(true);
@@ -148,7 +165,8 @@ void OpenAiImagesDialog::open_selection_history() {
     if (!g || index < 0 || size_t(index) >= g->attempts.size()) return;
     const auto& attempt = *g->attempts[index];
     if (restorePrompt) prompt->setPlainText(attempt.prompt);
-    note->setText(attempt.status);
+    note->setText(submission_status(attempt.client,attempt.status));
+    results->setVisible(!attempt.images.empty());
     stop->setEnabled(attempt.running);
     retry->setEnabled(!g->whole || g->remove || !prompt->toPlainText().trimmed().isEmpty());
     const auto key = QStringLiteral("%1/%2/%3").arg(g->id).arg(index).arg(attempt.images.size());
@@ -186,7 +204,12 @@ void OpenAiImagesDialog::open_selection_history() {
   connect(stop,&QPushButton::clicked,dialog,[=,this]{
     if (auto* g = selected()) {
       auto& item = *g->attempts.at(versions->currentIndex());
-      if (item.running) { item.client.cancel(); item.running=false; item.status=tr("Stopped"); emit selection_history_changed(); }
+      if (item.running) {
+        item.status=item.client.countdown_seconds() ? tr("Cancelled before sending") : tr("Stopped");
+        item.client.cancel();
+        item.running=false;
+        emit selection_history_changed();
+      }
     }
   });
   connect(retry,&QPushButton::clicked,dialog,[=,this]{
@@ -209,7 +232,7 @@ void OpenAiImagesDialog::open_selection_history() {
     preview->show();
   });
   refresh(true);
-  dialog->resize(470,400);
+  dialog->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
   dialog->show();
 }
 } // namespace patchy::ui

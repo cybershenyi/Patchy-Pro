@@ -37960,6 +37960,14 @@ Locked: %1</source>
         <source>View preview</source>
         <translation>미리 보기</translation>
     </message>
+    <message>
+        <source>Delay sending AI tasks</source>
+        <translation>AI 작업 전송 지연</translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation>%1초</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39032,6 +39040,38 @@ Locked: %1</source>
     <message>
         <source>Resubmit</source>
         <translation>다시 제출</translation>
+    </message>
+    <message>
+        <source>Delete task and output layers</source>
+        <translation>작업과 생성된 레이어 삭제</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>없음</translation>
+    </message>
+    <message>
+        <source>Ready</source>
+        <translation>준비됨</translation>
+    </message>
+    <message>
+        <source>Waiting for results…</source>
+        <translation>결과를 기다리는 중…</translation>
+    </message>
+    <message>
+        <source>Sending in %1 s…</source>
+        <translation>%1초 후 전송…</translation>
+    </message>
+    <message>
+        <source>Cancelled before sending</source>
+        <translation>전송 전에 취소됨</translation>
+    </message>
+    <message>
+        <source>Cancel task</source>
+        <translation>작업 취소</translation>
+    </message>
+    <message>
+        <source>Cancel all</source>
+        <translation>모두 취소</translation>
     </message>
 </context>
 <context>

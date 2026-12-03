@@ -1,5 +1,6 @@
 #include "ui/openai_images.hpp"
 #include "ui/localization.hpp"
+#include "ui/app_settings.hpp"
 
 #include <QBuffer>
 #include <QCoreApplication>
@@ -91,19 +92,21 @@ class WindowsKeyStore final : public KeyStore {
 };
 #elif defined(Q_OS_MACOS)
 // Persisted identifiers: the keychain generic item a remembered key lives in.
-CFMutableDictionaryRef keychain_query() {
+CFMutableDictionaryRef keychain_query(CFStringRef service) {
   auto* query = CFDictionaryCreateMutable(nullptr, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
   CFDictionarySetValue(query, kSecClass, kSecClassGenericPassword);
-  CFDictionarySetValue(query, kSecAttrService, CFSTR("com.rtsoft.patchy.openai"));
+  CFDictionarySetValue(query, kSecAttrService, service);
   CFDictionarySetValue(query, kSecAttrAccount, CFSTR("api-key"));
   return query;
 }
 
 class MacKeyStore final : public KeyStore {
+  CFStringRef service_;
  public:
+  explicit MacKeyStore(CFStringRef service = CFSTR("com.rtsoft.patchy.openai")) : service_(service) {}
   [[nodiscard]] bool available() const override { return true; }
   [[nodiscard]] QString load() const override {
-    auto* query = keychain_query();
+    auto* query = keychain_query(service_);
     CFDictionarySetValue(query, kSecReturnData, kCFBooleanTrue);
     CFDictionarySetValue(query, kSecMatchLimit, kSecMatchLimitOne);
     CFTypeRef result = nullptr;
@@ -119,18 +122,24 @@ class MacKeyStore final : public KeyStore {
     return key.trimmed();
   }
   bool save(const QString& key) override {
-    (void)clear();
     const auto bytes = key.trimmed().toUtf8();
-    auto* query = keychain_query();
+    auto* query = keychain_query(service_);
     auto* data = CFDataCreate(nullptr, reinterpret_cast<const UInt8*>(bytes.constData()), bytes.size());
-    CFDictionarySetValue(query, kSecValueData, data);
-    const auto status = SecItemAdd(query, nullptr);
+    const void* keys[] = {kSecValueData};
+    const void* values[] = {data};
+    auto* changes = CFDictionaryCreate(nullptr,keys,values,1,&kCFTypeDictionaryKeyCallBacks,&kCFTypeDictionaryValueCallBacks);
+    auto status = SecItemUpdate(query,changes);
+    if (status == errSecItemNotFound) {
+      CFDictionarySetValue(query,kSecValueData,data);
+      status = SecItemAdd(query,nullptr);
+    }
+    CFRelease(changes);
     CFRelease(data);
     CFRelease(query);
     return status == errSecSuccess;
   }
   bool clear() override {
-    auto* query = keychain_query();
+    auto* query = keychain_query(service_);
     const auto status = SecItemDelete(query);
     CFRelease(query);
     return status == errSecSuccess || status == errSecItemNotFound;
@@ -1254,6 +1263,13 @@ std::unique_ptr<KeyStore> make_key_store() {
   return make_system_key_store();
 }
 
+std::unique_ptr<KeyStore> make_seedream_key_store() {
+#if defined(Q_OS_MACOS)
+  if (!key_store_factory()) return std::make_unique<MacKeyStore>(CFSTR("com.rtsoft.patchy.seedream"));
+#endif
+  return {};
+}
+
 QString environment_api_key() {
   return QProcessEnvironment::systemEnvironment().value(QStringLiteral("OPENAI_API_KEY")).trimmed();
 }
@@ -1267,7 +1283,7 @@ Client::Client(QObject* owner) : owner_(owner), manager_(new QNetworkAccessManag
 
 Client::~Client() { cancel(); }
 
-bool Client::busy() const { return preparing_ || !reply_.isNull(); }
+bool Client::busy() const { return submission_timer_.isActive() || preparing_ || !reply_.isNull(); }
 
 QNetworkRequest Client::make_request(const QString& path) const {
   QUrl url = base_url_;
@@ -1367,7 +1383,31 @@ void Client::list_models(std::function<void(QStringList)> done, std::function<vo
         failed);
 }
 
+int Client::countdown_seconds() const {
+  return submission_timer_.isActive() ? std::max(1,(submission_timer_.remainingTime()+999)/1000) : 0;
+}
+
+void Client::schedule_submission(std::function<void()> send) {
+  cancel();
+  const auto settings = app_settings();
+  if (!settings.value("imageServices/delaySubmission",true).toBool()) {
+    send();
+    return;
+  }
+  submission_timer_.setSingleShot(true);
+  submission_timer_.setTimerType(Qt::PreciseTimer);
+  QObject::connect(&submission_timer_, &QTimer::timeout, &submission_timer_, std::move(send), Qt::SingleShotConnection);
+  submission_timer_.start(1000 * std::clamp(settings.value("imageServices/delaySeconds",3).toInt(),2,5));
+}
+
 void Client::generate(const GenerateRequest& request, std::function<void(GenerateResult)> done,
+                      std::function<void(QString)> failed) {
+  schedule_submission([this, request, done=std::move(done), failed=std::move(failed)]() mutable {
+    generate_now(request,std::move(done),std::move(failed));
+  });
+}
+
+void Client::generate_now(const GenerateRequest& request, std::function<void(GenerateResult)> done,
                       std::function<void(QString)> failed) {
   if (provider_ == Provider::Seedream) {
     if (request.references.size() + !request.edit_image.isNull() > 10) {
@@ -1456,6 +1496,13 @@ void Client::generate_seedream(QByteArray body, int remaining, GenerateResult co
 
 void Client::describe(const QImage& image, std::function<void(DescribeResult)> done,
                       std::function<void(QString)> failed) {
+  schedule_submission([this, image, done=std::move(done), failed=std::move(failed)]() mutable {
+    describe_now(image,std::move(done),std::move(failed));
+  });
+}
+
+void Client::describe_now(const QImage& image, std::function<void(DescribeResult)> done,
+                      std::function<void(QString)> failed) {
   post_prepared(QStringLiteral("/responses"), QByteArrayLiteral("application/json"),
                 [image] {
                   return QJsonDocument(describe_request_json(image, QString::fromLatin1(kDescribeModel)))
@@ -1474,6 +1521,8 @@ void Client::describe(const QImage& image, std::function<void(DescribeResult)> d
 }
 
 void Client::cancel() {
+  submission_timer_.stop();
+  QObject::disconnect(&submission_timer_, nullptr, &submission_timer_, nullptr);
   ++generation_;  // a body still being built is dropped when it finishes
   preparing_ = false;
   if (reply_.isNull()) {

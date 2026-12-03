@@ -38082,6 +38082,14 @@ Verrouillé : %1</translation>
         <source>View preview</source>
         <translation>Afficher l’aperçu</translation>
     </message>
+    <message>
+        <source>Delay sending AI tasks</source>
+        <translation>Différer l’envoi des tâches IA</translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation>%1 s</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39157,6 +39165,38 @@ Verrouillé : %1</translation>
     <message>
         <source>Resubmit</source>
         <translation>Renvoyer</translation>
+    </message>
+    <message>
+        <source>Delete task and output layers</source>
+        <translation>Supprimer la tâche et ses calques générés</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Aucun</translation>
+    </message>
+    <message>
+        <source>Ready</source>
+        <translation>Prêt</translation>
+    </message>
+    <message>
+        <source>Waiting for results…</source>
+        <translation>En attente des résultats…</translation>
+    </message>
+    <message>
+        <source>Sending in %1 s…</source>
+        <translation>Envoi dans %1 s…</translation>
+    </message>
+    <message>
+        <source>Cancelled before sending</source>
+        <translation>Annulée avant l’envoi</translation>
+    </message>
+    <message>
+        <source>Cancel task</source>
+        <translation>Annuler la tâche</translation>
+    </message>
+    <message>
+        <source>Cancel all</source>
+        <translation>Tout annuler</translation>
     </message>
 </context>
 <context>

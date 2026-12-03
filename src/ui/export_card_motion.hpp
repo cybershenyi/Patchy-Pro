@@ -6,6 +6,10 @@
 #include <vector>
 
 namespace patchy::ui {
+#ifdef Q_OS_MACOS
+bool follow_export_display(QWidget* owner, std::function<bool(double)> frame);
+#endif
+
 // A transient, click-through layer. All coordinates are local to the editor window.
 class ExportCardMotion final : public QWidget {
  public:
@@ -18,6 +22,7 @@ class ExportCardMotion final : public QWidget {
   QPixmap picture_;
   QRectF from_, to_, source_;
   bool dust_;
+  qreal progress_{};
   std::vector<Grain> grains_;
   QVariantAnimation clock_;
 };

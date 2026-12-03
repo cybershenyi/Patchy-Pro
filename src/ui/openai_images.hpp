@@ -7,6 +7,7 @@
 // from image content or metadata, and no mask is derived from a result. Requests carry no
 // mask; combining one with references or transparency is an open decision recorded there.
 #include <QByteArray>
+#include <QTimer>
 #include <QImage>
 #include <QJsonObject>
 #include <QMargins>
@@ -343,6 +344,7 @@ class KeyStore {
 // Tests replace the store the dialog uses; pass nullptr to restore the system one.
 void set_key_store_factory_for_testing(std::function<std::unique_ptr<KeyStore>()> factory);
 [[nodiscard]] std::unique_ptr<KeyStore> make_key_store();
+[[nodiscard]] std::unique_ptr<KeyStore> make_seedream_key_store();
 // OPENAI_API_KEY from the environment, trimmed.
 [[nodiscard]] QString environment_api_key();
 
@@ -382,6 +384,7 @@ class Client final {
   // POST /responses: a written description of `image` (Describe).
   void describe(const QImage& image, std::function<void(DescribeResult)> done, std::function<void(QString)> failed);
   void cancel();
+  [[nodiscard]] int countdown_seconds() const;
   // The last request's path and body, for tests (the key is never kept here).
   [[nodiscard]] QString last_request_path() const { return last_path_; }
   // The help link for the last failure (api_error_help), empty when none applies.
@@ -398,6 +401,10 @@ class Client final {
 
   void generate_seedream(QByteArray body, int remaining, GenerateResult collected,
                          std::function<void(GenerateResult)> done, std::function<void(QString)> failed);
+  void schedule_submission(std::function<void()> send);
+  void generate_now(const GenerateRequest& request, std::function<void(GenerateResult)> done, std::function<void(QString)> failed);
+  void describe_now(const QImage& image, std::function<void(DescribeResult)> done, std::function<void(QString)> failed);
+  QTimer submission_timer_;
   Provider provider_{Provider::OpenAI};
   QObject* owner_;
   QNetworkAccessManager* manager_;

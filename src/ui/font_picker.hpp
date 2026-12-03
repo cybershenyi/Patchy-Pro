@@ -129,6 +129,8 @@ private:
 // shows a searchable family list (live substring filter, Style and Language filters, a Recent
 // section on top) with a hover/keyboard preview pane instead of the stock dropdown. Selection commits through setCurrentIndex, so
 // currentFontChanged fires exactly like the stock combo and existing wiring keeps working.
+void select_font_name_on_click(QFontComboBox* combo);
+
 class FontPickerCombo : public QFontComboBox {
   Q_OBJECT
 

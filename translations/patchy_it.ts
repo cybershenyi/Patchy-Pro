@@ -38082,6 +38082,14 @@ Bloccato: %1</translation>
         <source>View preview</source>
         <translation>Mostra anteprima</translation>
     </message>
+    <message>
+        <source>Delay sending AI tasks</source>
+        <translation>Ritarda l’invio delle attività IA</translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation>%1 s</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39157,6 +39165,38 @@ Bloccato: %1</translation>
     <message>
         <source>Resubmit</source>
         <translation>Invia di nuovo</translation>
+    </message>
+    <message>
+        <source>Delete task and output layers</source>
+        <translation>Elimina attività e livelli generati</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Nessuno</translation>
+    </message>
+    <message>
+        <source>Ready</source>
+        <translation>Pronto</translation>
+    </message>
+    <message>
+        <source>Waiting for results…</source>
+        <translation>In attesa dei risultati…</translation>
+    </message>
+    <message>
+        <source>Sending in %1 s…</source>
+        <translation>Invio tra %1 s…</translation>
+    </message>
+    <message>
+        <source>Cancelled before sending</source>
+        <translation>Annullata prima dell’invio</translation>
+    </message>
+    <message>
+        <source>Cancel task</source>
+        <translation>Annulla attività</translation>
+    </message>
+    <message>
+        <source>Cancel all</source>
+        <translation>Annulla tutte</translation>
     </message>
 </context>
 <context>

@@ -38082,6 +38082,14 @@ Fixiert: %1</translation>
         <source>View preview</source>
         <translation>Vorschau anzeigen</translation>
     </message>
+    <message>
+        <source>Delay sending AI tasks</source>
+        <translation>KI-Aufträge verzögert senden</translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation>%1 s</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39157,6 +39165,38 @@ Fixiert: %1</translation>
     <message>
         <source>Resubmit</source>
         <translation>Erneut senden</translation>
+    </message>
+    <message>
+        <source>Delete task and output layers</source>
+        <translation>Aufgabe und erzeugte Ebenen löschen</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Keiner</translation>
+    </message>
+    <message>
+        <source>Ready</source>
+        <translation>Bereit</translation>
+    </message>
+    <message>
+        <source>Waiting for results…</source>
+        <translation>Auf Ergebnisse warten…</translation>
+    </message>
+    <message>
+        <source>Sending in %1 s…</source>
+        <translation>Senden in %1 s…</translation>
+    </message>
+    <message>
+        <source>Cancelled before sending</source>
+        <translation>Vor dem Senden abgebrochen</translation>
+    </message>
+    <message>
+        <source>Cancel task</source>
+        <translation>Auftrag abbrechen</translation>
+    </message>
+    <message>
+        <source>Cancel all</source>
+        <translation>Alle abbrechen</translation>
     </message>
 </context>
 <context>

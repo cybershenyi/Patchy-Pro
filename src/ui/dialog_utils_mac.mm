@@ -24,9 +24,46 @@
 #include <QWindow>
 
 #import <AppKit/AppKit.h>
+#import <QuartzCore/CADisplayLink.h>
+#include "ui/export_card_motion.hpp"
 #include "ui/localization.hpp"
 #include "ui/theme_manager.hpp"
 #include "ui/theme_palette.hpp"
+
+API_AVAILABLE(macos(14.0))
+@interface PatchyExportFrames : NSObject {
+@public
+  std::function<bool(double)> frame;
+}
+- (void)tick:(CADisplayLink*)link;
+@end
+
+@implementation PatchyExportFrames
+- (void)tick:(CADisplayLink*)link {
+  if (!frame(link.targetTimestamp)) [link invalidate];
+}
+@end
+
+bool patchy::ui::follow_export_display(QWidget* owner,std::function<bool(double)> frame) {
+  if (@available(macOS 14.0, *)) {
+    if (QGuiApplication::platformName()!=QStringLiteral("cocoa")) return false;
+    auto* view=reinterpret_cast<NSView*>(owner->window()->winId());
+    if (!view.window.screen) return false;
+    auto* target=[[[PatchyExportFrames alloc] init] autorelease];
+    target->frame=[guard=QPointer<QWidget>(owner),frame=std::move(frame)](double t) {
+      return guard && frame(t);
+    };
+    auto* link=[view displayLinkWithTarget:target selector:@selector(tick:)];
+    const float hz=MAX(1,view.window.screen.maximumFramesPerSecond);
+    link.preferredFrameRateRange=CAFrameRateRangeMake(MIN(60.f,hz),hz,hz);
+    [link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+    // Keep the link valid for disconnect even when its final frame invalidated it earlier.
+    [link retain];
+    QObject::connect(owner,&QObject::destroyed,[link]{[link invalidate]; [link release];});
+    return true;
+  }
+  return false;
+}
 
 // The traffic lights can live in a frame view as large as the entire window.
 // Give the tint its own title-height frame and clip every fill to the chrome.
@@ -53,7 +90,7 @@
 @implementation PatchyLocaleButton
 - (void)refreshLanguage {
   bool chinese = patchy::ui::LocalizationManager::instance().current_language() == "zh_CN";
-  self.title = chinese ? @"🇨🇳 简中" : @"🇺🇸 EN";
+  self.title = chinese ? @" 简中" : @" EN";
   self.toolTip = chinese ? @"切换到 English" : @"Switch to 简体中文";
 }
 - (void)toggleLocale:(id)sender {
@@ -81,6 +118,9 @@
       [zoom addItemWithTitle:[NSString stringWithFormat:@"%d%%",percent]];
       zoom.lastItem.tag=percent;
     }
+    zoom.bezelStyle = NSBezelStyleRounded;
+    zoom.showsBorderOnlyWhileMouseInside = YES;
+    zoom.font = [NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightMedium];
     zoom.target=self; zoom.action=@selector(changeScale:); [self addSubview:zoom];
     auto* settings = [[[NSButton alloc] initWithFrame:NSMakeRect(77, 0, 34, 24)] autorelease];
     settings.identifier = @"patchy.title.settings";
@@ -105,6 +145,10 @@
     locale.target = locale;
     locale.action = @selector(toggleLocale:);
     locale.bezelStyle = NSBezelStyleRounded;
+    locale.showsBorderOnlyWhileMouseInside = YES;
+    locale.imagePosition = NSImageLeading;
+    locale.image = [NSImage imageWithSystemSymbolName:@"globe" accessibilityDescription:nil];
+    locale.font = [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
     [self addSubview:locale];
     [self refresh];
   }

@@ -567,8 +567,11 @@ public:
   // context area (openai::context_region), `context` the visible image over it (RGBA8) and
   // `coverage` the selection over it (Grayscale8). With no selection, `whole_when_none` takes
   // the whole canvas (Edit), else it fails with *error (Remove); no document always fails.
+  SelectionSnapshot openai_selection_snapshot(QImage* preview=nullptr) const;
+  void recall_openai_selection(std::int64_t owner, const SelectionSnapshot& snapshot);
+  void remove_openai_outputs(std::int64_t owner, const std::vector<LayerId>& ids);
   bool openai_masked_source(std::int64_t* session_id, QRect* region, QImage* context, QImage* coverage,
-                            QString* error, bool whole_when_none = false, bool include_surroundings = false) const;
+                            QString* error, bool whole_when_none = false, bool include_surroundings = false, int scope_override = -1) const;
   // Adds each region-sized image as a new pixel layer at `region` in the document with
   // `session_id`, masked by `coverage` when it is not null (otherwise the image's transparency
   // is the shape), as one undo step. Returns the layers added; 0 when that document has closed.
@@ -2024,6 +2027,7 @@ private:
   void reveal_color_properties();
   QWidget* build_color_properties();
   QWidget* build_studio_shape_properties();
+  QWidget* shape_boolean_buttons(QWidget* parent, QComboBox* draw_mode = nullptr);
   void studio_pick_shape_color(LayerId id, bool stroke, QColor sampled = QColor{});
   bool studio_pick_stroke_{false};
   std::vector<std::function<void()>> color_properties_sync_;

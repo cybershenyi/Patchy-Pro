@@ -1702,7 +1702,7 @@ void MainWindow::refresh_document_window_title() {
   setWindowFilePath(active ? active->path : QString());
   setWindowModified(active && session_is_modified(*active));
 #endif
-  setWindowTitle(QStringLiteral("Patchy Pro 2026 · 1.44.34 Beta"));
+  setWindowTitle(QStringLiteral("Patchy Pro 2026 · 1.44.35 Beta"));
 }
 
 void MainWindow::set_session_saved(DocumentSession& target_session) {

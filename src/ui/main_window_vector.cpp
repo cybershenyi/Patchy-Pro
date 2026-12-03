@@ -1,4 +1,7 @@
-#include <QColorDialog>
+#include "ui/theme_manager.hpp"
+#include "ui/color_panel.hpp"
+#include <QPainterPath>
+#include <QButtonGroup>
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QGroupBox>
@@ -5296,8 +5299,12 @@ void MainWindow::studio_pick_shape_color(LayerId id, bool stroke, QColor sampled
   auto initial = stroke          ? studio_qcolor(s.stroke.content.color)
                  : fills.empty() ? studio_qcolor(s.fill.color)
                                  : fills.back().color;
-  if (!sampled.isValid()) sampled = QColorDialog::getColor(initial, this);
+  if (!sampled.isValid()) sampled = request_patchy_color(this, initial, tr("Color")).value_or(QColor());
   if (!sampled.isValid() || !has_active_document() || session().session_id != session_id) return;
+  layer = std::as_const(document()).find_layer(id);
+  if (!layer || !layer->vector_shape() || layer_is_fill_layer(*layer) || layer_id_locks_image_pixels(id)) return;
+  s = shape_appearance_settings(*layer);
+  fills = studio_fills(s);
   if (stroke) {
     s.stroke.enabled = true;
     if (s.stroke.width <= 0) s.stroke.width = 1;
@@ -5313,10 +5320,77 @@ void MainWindow::studio_pick_shape_color(LayerId id, bool stroke, QColor sampled
   refresh_layer_controls();
 }
 
+QWidget* MainWindow::shape_boolean_buttons(QWidget* parent, QComboBox* draw_mode) {
+  auto* strip = new QWidget(parent);
+  auto* row = new QHBoxLayout(strip);
+  row->setContentsMargins(0,0,0,0);
+  row->setSpacing(2);
+  QPainterPath back, front;
+  back.addRoundedRect(2,2,11,11,1.5,1.5);
+  front.addRoundedRect(8,8,11,11,1.5,1.5);
+  const QPainterPath shapes[] = {back,back.united(front),back.subtracted(front),back.intersected(front),
+                                back.united(front).subtracted(back.intersected(front))};
+  const char* labels[] = {QT_TR_NOOP("New Layer"),QT_TR_NOOP("Unite Shapes"),QT_TR_NOOP("Subtract Front Shape"),
+                          QT_TR_NOOP("Intersect Shapes"),QT_TR_NOOP("Exclude Overlapping Shapes")};
+  for (int i=draw_mode ? 0 : 1; i<5; ++i) {
+    auto* button = new QToolButton(strip);
+    button->setAutoRaise(true);
+    button->setIconSize({20,20});
+    button->setObjectName(QStringLiteral("shapeBoolean%1").arg(i));
+    auto render = [button, outline=back.united(front), shape=shapes[i], i] {
+      const auto ink=button->palette().color(QPalette::WindowText);
+      QPixmap image(44,44);
+      image.fill(Qt::transparent);
+      image.setDevicePixelRatio(2);
+      QPainter p(&image);
+      p.setRenderHint(QPainter::Antialiasing);
+      if (i) {
+        auto faint=ink; faint.setAlpha(95);
+        p.setPen(QPen(faint,1));
+        p.drawPath(outline);
+      }
+      p.fillPath(shape,ink);
+      p.end();
+      button->setIcon(QIcon(image));
+    };
+    render();
+    connect(&ThemeManager::instance(),&ThemeManager::color_scheme_changed,button,render);
+    register_retranslation([button,label=labels[i]] {button->setToolTip(tr(label));button->setAccessibleName(tr(label));});
+    if (draw_mode) {
+      button->setCheckable(true);
+      button->setChecked(i==draw_mode->currentIndex());
+      connect(draw_mode,&QComboBox::currentIndexChanged,button,[button,i](int index){button->setChecked(index==i);});
+    }
+    connect(button,&QToolButton::clicked,this,[this,i,draw_mode,button]{
+      if (i>0) {
+        refresh_combine_shapes_action_states();
+        auto* action=layer_combine_actions_[i-1];
+        if (action && action->isEnabled()) { action->trigger(); if(draw_mode) button->setChecked(i==draw_mode->currentIndex()); return; }
+      }
+      if (draw_mode) {
+        const bool repeat = draw_mode->currentIndex()==i;
+        draw_mode->setCurrentIndex(i);
+        button->setChecked(true);
+        if (repeat && i && canvas_ && canvas_->path_edit_has_selection() &&
+            (canvas_->tool()==CanvasTool::PathSelect || canvas_->tool()==CanvasTool::DirectSelect))
+          canvas_->set_selected_subpaths_combine_op(i==4 ? PathCombineOp::Xor : static_cast<PathCombineOp>(i));
+      }
+    });
+    if (!draw_mode) {
+      auto sync=[this,button,i]{auto* a=layer_combine_actions_[i-1];button->setEnabled(a && a->isEnabled());};
+      color_properties_sync_.push_back(sync);
+      if (auto* a=layer_combine_actions_[i-1]) connect(a,&QAction::changed,button,sync);
+    }
+    row->addWidget(button);
+  }
+  return strip;
+}
+
 QWidget* MainWindow::build_studio_shape_properties() {
   auto* panel = new QWidget;
   auto* layout = new QVBoxLayout(panel);
-  layout->setContentsMargins(3, 3, 3, 3);
+  layout->setContentsMargins(5, 5, 5, 5);
+  layout->addWidget(shape_boolean_buttons(panel));
   const auto selected = [this]() -> const Layer* {
     if (!has_active_document()) return nullptr;
     auto id = document().active_layer_id();
@@ -5347,6 +5421,16 @@ QWidget* MainWindow::build_studio_shape_properties() {
     spin->setKeyboardTracking(false);
     return spin;
   };
+  auto* appearance = section();
+  auto* layerOpacity = new QSpinBox;
+  layerOpacity->setRange(0,100); layerOpacity->setSuffix(QStringLiteral(" %"));
+  layerOpacity->setKeyboardTracking(false);
+  auto* opacityLabel=new QLabel;
+  bind_widget_text(opacityLabel,QT_TR_NOOP("Opacity:"));
+  appearance->addRow(opacityLabel,layerOpacity);
+  connect(layerOpacity,&QSpinBox::valueChanged,panel,[this](int percent){
+    if (opacity_spin_ && opacity_spin_->isEnabled()) opacity_spin_->setValue(percent);
+  });
   auto* fill = section();
   auto* select = new QComboBox;
   auto* add = new QToolButton;
@@ -5415,6 +5499,8 @@ QWidget* MainWindow::build_studio_shape_properties() {
     four->addWidget(radii[n], n / 2, (n == 2 || n == 3) ? 3 - n : n);
   }
   radius->addRow(corners);
+  layout->insertWidget(1,appearance->parentWidget());
+  layout->insertWidget(2,radius->parentWidget());
   corners->hide();
   connect(separate, &QCheckBox::toggled, corners, &QWidget::setVisible);
   register_retranslation([=] {
@@ -5490,15 +5576,27 @@ QWidget* MainWindow::build_studio_shape_properties() {
   };
   const auto swatch = [](QPushButton* button, QColor c) {
     button->setText(c.name().toUpper());
-    button->setStyleSheet(
-        QStringLiteral("QPushButton{background:%1;color:%2;border:1px solid palette(mid);padding:3px}")
-            .arg(c.name(), qGray(c.rgb()) > 138 ? "#151515" : "#ffffff"));
+    QPixmap tile(32,32);
+    tile.setDevicePixelRatio(2);
+    tile.fill(Qt::transparent);
+    QPainter painter(&tile);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setBrush(c);
+    painter.setPen(QPen(button->palette().color(QPalette::Mid),1));
+    painter.drawRoundedRect(QRectF(1,1,14,14),3,3);
+    painter.end();
+    button->setIcon(QIcon(tile));
+    button->setIconSize({16,16});
   };
   const auto sync = [=, this] {
     const auto* layer = selected();
     panel->setVisible(layer != nullptr);
     if (!layer) return;
     panel->setEnabled(!layer_id_locks_image_pixels(layer->id()));
+    {
+      QSignalBlocker guard(layerOpacity);
+      layerOpacity->setValue(qRound(100.*layer->opacity()));
+    }
     auto s = shape_appearance_settings(*layer);
     auto fills = studio_fills(s);
     const bool same = select->property("layerId").toULongLong() == layer->id();
@@ -5569,13 +5667,13 @@ QWidget* MainWindow::build_studio_shape_properties() {
     const auto sid = session().session_id;
     auto fills = studio_fills(shape_appearance_settings(*layer));
     const auto n = select->currentIndex();
-    if (fills.empty() || n < 0) {
+    if (n < 0 || n >= static_cast<int>(fills.size())) {
       studio_pick_shape_color(id, false);
       return;
     }
-    const QColor c = QColorDialog::getColor(fills[n].color, this);
+    const QColor c = request_patchy_color(this, fills[n].color, tr("Color")).value_or(QColor());
     if (c.isValid() && has_active_document() && session().session_id == sid && selected() &&
-        selected()->id() == id)
+        selected()->id() == id && select->currentIndex() == n)
       editFill([c](auto& f, int i) { f[i].color = c; });
   });
   connect(fillVisible, &QCheckBox::clicked, panel, [=](bool on) {

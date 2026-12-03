@@ -3,6 +3,7 @@
 // prompt, and optional reference images, to OpenAI's Images API with the user's own API key
 // and adds each returned image to the document as a new pixel layer.
 #include "ui/openai_images.hpp"
+#include "ui/canvas_types.hpp"
 
 #include <QDialog>
 #include <QElapsedTimer>
@@ -135,14 +136,18 @@ class OpenAiImagesDialog final : public QDialog {
     openai::Client client{&owner};
     QString model;
     int count{1};
+    int scope{-1};
+    QElapsedTimer elapsed;
+    QSize request_size;
     bool finished{};
     QString status;
     QLabel* progress{};
+    QPushButton* cancel_button{};
     QListWidget* previews{};
   };
   QDialog* dispatch_results_{};
   QPushButton* view_dispatch_results_{};
-  void open_dispatch_results();
+
   std::vector<std::unique_ptr<DispatchLane>> lanes_;
   bool dispatching_{};
   QPushButton* dispatch_button_{};
@@ -150,6 +155,8 @@ class OpenAiImagesDialog final : public QDialog {
   QString latest_status_;
   void dispatch_models();
   void update_dispatch();
+  void cancel_lane(DispatchLane& lane);
+  static QString submission_status(const openai::Client& client, const QString& fallback);
   void send_image_request(DispatchLane*, const openai::GenerateRequest&,
                           std::function<void(openai::GenerateResult)>, std::function<void(QString)>);
   void generate_masked(bool remove, DispatchLane* lane = nullptr);
@@ -166,6 +173,9 @@ class OpenAiImagesDialog final : public QDialog {
     int id{};
     std::int64_t session{};
     QRect bounds;
+    SelectionSnapshot snapshot;
+    QImage original_preview;
+    std::vector<LayerId> output_layers;
     QIcon thumbnail;
     openai::Provider provider{};
     QUrl endpoint;
@@ -178,9 +188,11 @@ class OpenAiImagesDialog final : public QDialog {
   std::vector<std::unique_ptr<SelectionGroup>> selections_;
   int next_selection_{1};
   QPushButton* selection_history_{};
-  QPointer<QDialog> history_dialog_;
+  QPointer<QWidget> history_dialog_;
   std::int64_t history_session_{-1};
   void open_selection_history();
+  void remove_selection_group(int id);
+  int recalled_group_{};
   void refresh_selection_tasks();
   void send_selection(SelectionGroup&, QString);
  signals:
@@ -280,6 +292,9 @@ class OpenAiImagesDialog final : public QDialog {
   QLineEdit* endpoint_edit_{nullptr};
   QLineEdit* service_model_{nullptr};
   QString service_keys_[3];
+  std::unique_ptr<openai::KeyStore> ark_store_{openai::make_seedream_key_store()};
+  bool remember_openai_{};
+  void save_ark_key();
   QUrl openai_url_;
   QLineEdit* key_edit_{nullptr};
   QLabel* key_state_{nullptr};

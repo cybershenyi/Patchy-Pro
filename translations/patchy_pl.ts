@@ -38204,6 +38204,14 @@ Zablokowano: %1</translation>
         <source>View preview</source>
         <translation>Pokaż podgląd</translation>
     </message>
+    <message>
+        <source>Delay sending AI tasks</source>
+        <translation>Opóźnij wysyłanie zadań AI</translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation>%1 s</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39282,6 +39290,38 @@ Zablokowano: %1</translation>
     <message>
         <source>Resubmit</source>
         <translation>Wyślij ponownie</translation>
+    </message>
+    <message>
+        <source>Delete task and output layers</source>
+        <translation>Usuń zadanie i wygenerowane warstwy</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Brak</translation>
+    </message>
+    <message>
+        <source>Ready</source>
+        <translation>Gotowy</translation>
+    </message>
+    <message>
+        <source>Waiting for results…</source>
+        <translation>Oczekiwanie na wyniki…</translation>
+    </message>
+    <message>
+        <source>Sending in %1 s…</source>
+        <translation>Wysyłanie za %1 s…</translation>
+    </message>
+    <message>
+        <source>Cancelled before sending</source>
+        <translation>Anulowano przed wysłaniem</translation>
+    </message>
+    <message>
+        <source>Cancel task</source>
+        <translation>Anuluj zadanie</translation>
+    </message>
+    <message>
+        <source>Cancel all</source>
+        <translation>Anuluj wszystkie</translation>
     </message>
 </context>
 <context>

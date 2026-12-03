@@ -365,12 +365,11 @@ void ui_crop_tool_frames_canvas_and_fits_ratio() {
        canvas->widget_position_for_document_point(QPoint(220, 170)));
   CHECK(canvas->crop_session_rect() == QRect(120, -30, 201, 402));
 
-  // Enter on the untouched frame is a no-op (no undo step); the options-bar
-  // buttons are disabled for it.
+  // Enter leaves an untouched frame ready for another crop. The checkmark also lets the user finish.
   send_key(*canvas, Qt::Key_Escape);
   auto* apply = window.findChild<QPushButton*>(QStringLiteral("cropApplyButton"));
   CHECK(apply != nullptr);
-  CHECK(!apply->isEnabled());
+  CHECK(apply->isEnabled());
   send_key(*canvas, Qt::Key_Return);
   QApplication::processEvents();
   CHECK(canvas->crop_session_rect() == QRect(0, 0, 1024, 768));
@@ -1106,11 +1105,23 @@ void ui_crop_apply_cancel_buttons_follow_session() {
   CHECK(apply != nullptr);
   CHECK(cancel != nullptr);
   CHECK(apply->isVisible());
-  // The untouched canvas frame has nothing to apply or reset.
+  // Finishing an untouched canvas frame returns to Move without creating history.
   CHECK(canvas->crop_session_active());
-  CHECK(!apply->isEnabled());
+  CHECK(apply->isEnabled());
   CHECK(!cancel->isEnabled());
 
+  const auto clickCheck = [&] {
+    const auto point = apply->rect().center();
+    send_mouse(*apply, QEvent::MouseButtonPress, point, Qt::LeftButton, Qt::LeftButton);
+    send_mouse(*apply, QEvent::MouseButtonRelease, point, Qt::LeftButton, Qt::NoButton);
+    QApplication::processEvents();
+  };
+  clickCheck();
+  CHECK(!canvas->crop_session_active());
+  CHECK(canvas->tool() == patchy::ui::CanvasTool::Move);
+  CHECK(!require_action_by_text(window, QStringLiteral("Undo"))->isEnabled());
+  require_action(window, "toolCropAction")->trigger();
+  QApplication::processEvents();
   drag(*canvas, canvas->widget_position_for_document_point(QPoint(100, 100)),
        canvas->widget_position_for_document_point(QPoint(400, 300)));
   CHECK(canvas->crop_session_has_changes());
@@ -1121,17 +1132,17 @@ void ui_crop_apply_cancel_buttons_follow_session() {
   cancel->click();
   QApplication::processEvents();
   CHECK(canvas->crop_session_rect() == QRect(0, 0, 1024, 768));
-  CHECK(!apply->isEnabled());
+  CHECK(apply->isEnabled());
   CHECK(!cancel->isEnabled());
 
-  drag(*canvas, canvas->widget_position_for_document_point(QPoint(100, 100)),
-       canvas->widget_position_for_document_point(QPoint(400, 300)));
+  canvas->zoom_to_document_rect(QRect(850, 650, 320, 220));
+  drag(*canvas, canvas->widget_position_for_document_point(QPoint(900, 700)),
+       canvas->widget_position_for_document_point(QPoint(1100, 800)));
   const auto committed = canvas->crop_session_rect();
-  CHECK(committed.has_value());
-  apply->click();
-  QApplication::processEvents();
-  CHECK(canvas->crop_session_rect() == QRect(0, 0, committed->width(), committed->height()));
-  CHECK(!apply->isEnabled());
+  CHECK(committed.has_value() && committed->right() > 1024 && committed->bottom() > 768);
+  clickCheck();
+  CHECK(!canvas->crop_session_active());
+  CHECK(canvas->tool() == patchy::ui::CanvasTool::Move);
   CHECK(info_label->text().contains(
       QStringLiteral("%1 x %2 px").arg(committed->width()).arg(committed->height())));
 
@@ -1143,7 +1154,7 @@ void ui_crop_apply_cancel_buttons_follow_session() {
 // With a ratio set the automatic frame is smaller than the canvas: Apply crops
 // to it, but the X has nothing to reset and stays off, also right after a reset
 // through the X or Esc (GitHub issue 318). Size style frames the whole canvas,
-// so both buttons start off there.
+// so only Finish is available there.
 void ui_crop_cancel_button_off_for_ratio_frame() {
   SettingsValueRestorer saved_style(QStringLiteral("tools/cropStyle"));
   SettingsValueRestorer saved_ratio_w(QStringLiteral("tools/cropRatioWidth"));
@@ -1209,7 +1220,7 @@ void ui_crop_cancel_button_off_for_ratio_frame() {
   style->setCurrentIndex(crop_preset_index(*style, CropKind::FreeSize));
   QApplication::processEvents();
   CHECK(canvas->crop_session_rect() == QRect(0, 0, 1024, 768));
-  CHECK(!apply->isEnabled());
+  CHECK(apply->isEnabled());
   CHECK(!cancel->isEnabled());
   drag(*canvas, canvas->widget_position_for_document_point(QPoint(1024, 384)),
        canvas->widget_position_for_document_point(QPoint(824, 384)));
@@ -1218,7 +1229,7 @@ void ui_crop_cancel_button_off_for_ratio_frame() {
   cancel->click();
   QApplication::processEvents();
   CHECK(canvas->crop_session_rect() == QRect(0, 0, 1024, 768));
-  CHECK(!apply->isEnabled());
+  CHECK(apply->isEnabled());
   CHECK(!cancel->isEnabled());
   CHECK(!cancel->isDown());
 }

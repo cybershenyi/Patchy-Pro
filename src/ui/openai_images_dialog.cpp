@@ -2688,18 +2688,11 @@ void OpenAiImagesDialog::dispatch_models() {
   auto* layout = new QVBoxLayout(&dialog);
   layout->setContentsMargins(16, 14, 16, 12);
   layout->setSpacing(7);
-  auto* heading = new QLabel(dialog.windowTitle());
-  QFont headingFont = heading->font();
-  headingFont.setBold(true);
-  headingFont.setPointSizeF(std::max(15., headingFont.pointSizeF() + 4));
-  heading->setFont(headingFont);
-  heading->setAlignment(Qt::AlignHCenter);
-  set_themed_style(*heading, QStringLiteral("QLabel {font-size:20px;font-weight:700;color:@text_primary;padding:2px;}"));
-  layout->addWidget(heading);
   auto* hint = new QLabel(
       tr("Each selected model receives the same prompt and input images and returns its own result layer."));
   hint->setWordWrap(true);
   hint->setAlignment(Qt::AlignHCenter);
+  set_themed_style(*hint, QStringLiteral("QLabel {color:@text_secondary;}"));
   layout->addWidget(hint);
   const bool narrowScreen = board->screen()->availableGeometry().width() < 950;
   auto* deck = new QHBoxLayout;
@@ -2774,7 +2767,16 @@ void OpenAiImagesDialog::dispatch_models() {
   referenceHeader->addWidget(addReference);
   referenceHeader->addWidget(pasteReference);
   referenceLayout->addLayout(referenceHeader);
-  auto* refs = new QListView(referenceBox);
+  auto* referenceFrame = new QFrame(referenceBox);
+  referenceFrame->setObjectName("dealerReferenceFrame");
+  set_themed_style(*referenceFrame, QStringLiteral(
+      "QFrame#dealerReferenceFrame {border:1px solid @field_border; border-radius:7px; background:@field_bg_large;}"));
+  auto* referenceInset = new QVBoxLayout(referenceFrame);
+  referenceInset->setContentsMargins(5,5,5,5);
+  auto* refs = new QListView(referenceFrame);
+  refs->setFrameShape(QFrame::NoFrame);
+  refs->setStyleSheet(QStringLiteral("QListView#dealerReferences {border:0; background:transparent;}"));
+  referenceInset->addWidget(refs);
   refs->setObjectName("dealerReferences");
   refs->setViewMode(QListView::IconMode);
   refs->setMovement(QListView::Static);
@@ -2785,11 +2787,11 @@ void OpenAiImagesDialog::dispatch_models() {
   refs->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
   refs->setModel(references_list_->model());
   refs->setItemDelegate(new ReferenceDelegate(refs, [this](int row) { remove_reference(row); }));
-  referenceLayout->addWidget(refs);
+  referenceLayout->addWidget(referenceFrame);
   layout->addWidget(referenceBox);
   const auto fitReferences = [=, this] {
-    refs->setVisible(reference_count() > 0);
-    refs->setFixedHeight(kReferenceListHeight);
+    referenceFrame->setVisible(reference_count() > 0);
+    refs->setFixedHeight(refs->gridSize().height() + refs->style()->pixelMetric(QStyle::PM_ScrollBarExtent));
     const bool room = reference_count() < openai::kMaxReferenceImages - (operation != CreateTab);
     addReference->setEnabled(room);
     pasteReference->setEnabled(room && clipboard_offers_reference());

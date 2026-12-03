@@ -10,6 +10,17 @@ QRectF interpolate(QRectF a, QRectF b, qreal t) {
   return QRectF(a.topLeft()*(1-t)+b.topLeft()*t, a.size()*(1-t)+b.size()*t);
 }
 }
+ExportPhotoFrame export_photo_frame(QRectF from, QRectF to, qreal progress) {
+  // Lift on the canvas, hold the shadow briefly, then travel directly to the card.
+  const auto elevation = QEasingCurve(QEasingCurve::OutCubic).valueForProgress(
+      std::clamp(progress / .24, 0., 1.));
+  const auto travel = QEasingCurve(QEasingCurve::InOutCubic).valueForProgress(
+      std::clamp((progress - .32) / .68, 0., 1.));
+  auto raised = from.adjusted(-from.width()*.025, -from.height()*.025,
+                               from.width()*.025,  from.height()*.025);
+  raised.translate(0, -std::min(8., from.height()*.02));
+  return {interpolate(interpolate(from, raised, elevation), to, travel), travel, elevation};
+}
 ExportCardMotion::ExportCardMotion(QWidget* window, QPixmap picture, QRectF from, QRectF to,
                                    QRectF source, bool dust, std::function<void()> done)
     : QWidget(window), picture_(std::move(picture)), from_(from), to_(to), source_(source), dust_(dust) {
@@ -34,14 +45,14 @@ ExportCardMotion::ExportCardMotion(QWidget* window, QPixmap picture, QRectF from
   }
   clock_.setStartValue(0.);
   clock_.setEndValue(1.);
-  clock_.setDuration(dust ? 560 : 780);
+  clock_.setDuration(dust ? 560 : 900);
   auto finish=[this,done=std::move(done)]{
     hide(); deleteLater(); if(done) done();
   };
 #ifdef Q_OS_MACOS
   if (!dust && animate_export_photo(this, picture_, from_, to_, source_, clock_.duration())) {
     setProperty("nativeExportLift",true);
-    QTimer::singleShot(clock_.duration(), this, finish);
+    QTimer::singleShot(clock_.duration(), Qt::PreciseTimer, this, finish);
     return;
   }
 #endif
@@ -75,14 +86,10 @@ void ExportCardMotion::paintEvent(QPaintEvent*) {
     return;
   }
   p.setRenderHints(QPainter::SmoothPixmapTransform|QPainter::Antialiasing);
-  const auto lifted=from_.adjusted(-from_.width()*.025,-from_.height()*.025,from_.width()*.025,from_.height()*.025);
-  const auto travel=QEasingCurve(QEasingCurve::InOutCubic).valueForProgress(std::clamp((t-.23)/.77,0.,1.));
-  auto box=t<.23 ? interpolate(from_,lifted,QEasingCurve(QEasingCurve::OutCubic).valueForProgress(t/.23))
-                 : interpolate(lifted,to_,travel);
-  box.translate(0,-std::sin(travel*3.14159265)*std::min(36.,from_.height()*.1));
+  const auto [box, travel, elevation] = export_photo_frame(from_, to_, t);
   p.setPen(Qt::NoPen);
   for(int ring=12;ring>0;--ring) {
-    p.setPen(QPen(QColor(0,0,0,5+(12-ring)*2),1.5));  // color-literal-ok: Optical shadow cast by the lifted photograph.
+    p.setPen(QPen(QColor(0,0,0,qRound((5+(12-ring)*2)*elevation)),1.5));  // color-literal-ok: Optical shadow cast by the lifted photograph.
     p.setBrush(Qt::NoBrush);
     p.drawRoundedRect(box.adjusted(-ring,4-ring,ring,8+ring),ring,ring);
   }

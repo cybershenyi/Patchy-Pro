@@ -79,7 +79,9 @@ Color Master is one clip-able adjustment layer. Properties shows white balance, 
 
 On a vector shape, Properties offers solid fill stacks, stroke opacity and alignment, dash and join settings, and separate live rectangle radii. Double-click its thumbnail to choose a fill color, or Shift-double-click for the stroke. I picks a fill from the canvas and Shift+I targets the stroke.
 
-F12 writes an image to the desktop’s PS导出 folder. F10 writes a dated PSD archive as well and closes the document after both files succeed. The receipt names each file and links to its folder.
+F12 writes an image to the desktop’s PS导出 folder. F10 writes a dated PSD archive as well and closes the document after both files succeed. The export preview lifts 5% from the visible image before flying directly to its card at the top right of the application window, including at custom interface scales. The receipt names each file and links to its folder.
+
+The Crop toolbar checkmark finishes the crop and returns to Move. Finishing the original frame leaves the image dimensions and undo history intact.
 
 Filter > Percentage Quality Copy (Shift+F11) stamps the visible canvas into an aligned top layer at 60%, 40%, 30%, or 10% JPEG quality. Its editable mask comes from the current selection, including partial coverage. The dialog remembers the last successful quality.
 

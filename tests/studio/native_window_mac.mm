@@ -8,6 +8,9 @@
 #include "ui/openai_images_dialog.hpp"
 #include <QPushButton>
 #include "ui/theme_manager.hpp"
+#include "ui/theme_palette.hpp"
+#include <QLabel>
+#include <QFrame>
 #include <QAction>
 #include <QDialog>
 #include <QSpinBox>
@@ -39,6 +42,31 @@ void check_native_dealer(const QString& temp) {
   QEventLoop loop;
   QTimer::singleShot(250,&loop,&QEventLoop::quit);
   loop.exec();
+  for (auto* label : board->findChildren<QLabel*>())
+    if (label->text() == board->windowTitle()) throw std::runtime_error("duplicate dealer title");
+  QImage reference(80,40,QImage::Format_RGB32);
+  reference.fill(Qt::gray);
+  panel.add_reference_for_testing(reference, "border-check");
+  auto* tray = board->findChild<QFrame*>("dealerReferenceFrame");
+  if (!tray || !tray->isVisible()) throw std::runtime_error("missing reference frame");
+  for (auto mode : {ColorSchemePreference::Light, ColorSchemePreference::Dark}) {
+    ThemeManager::instance().set_preference(mode, true);
+    QApplication::processEvents();
+    const QImage pixels = tray->grab().toImage();
+    const int x = pixels.width()/2, y = pixels.height()/2;
+    if (qEnvironmentVariableIsSet("PATCHY_TEST_CAPTURE_DIR")) pixels.save(qEnvironmentVariable("PATCHY_TEST_CAPTURE_DIR") + (mode == ColorSchemePreference::Dark ? "/tray-dark.png" : "/tray-light.png"));
+    const auto edge = theme().field_border;
+    const auto distance = [edge](QColor c) {
+      return std::abs(c.red()-edge.red()) + std::abs(c.green()-edge.green()) + std::abs(c.blue()-edge.blue());
+    };
+    const int tolerance = std::max(3, distance(theme().field_bg_large)/3);
+    // At fractional scale the outer stroke covers adjacent physical pixels.
+    for (const QPoint at : {QPoint(x,0), QPoint(0,y), QPoint(x,pixels.height()-1), QPoint(pixels.width()-1,y)}) {
+      const QPoint inward((at.x()==0)-(at.x()==pixels.width()-1), (at.y()==0)-(at.y()==pixels.height()-1));
+      if (std::min(distance(pixels.pixelColor(at)), distance(pixels.pixelColor(at+inward))) > tolerance)
+        throw std::runtime_error("incomplete themed reference border");
+    }
+  }
   NSWindow* floating = reinterpret_cast<NSView*>(board->winId()).window;
   NSButton* close = [floating standardWindowButton:NSWindowCloseButton];
   if (!floating || !floating.movable || floating.sheetParent || !close || close.hidden || !close.enabled ||
@@ -50,6 +78,40 @@ void check_native_dealer(const QString& temp) {
   QApplication::processEvents();
   if (board->isVisible()) throw std::runtime_error("native dealer close");
   std::puts("PASS native movable non-modal dealer and system close");
+}
+void check_export_lift_path(QWidget* window, QRect canvas, QRect landing) {
+  NSView* host = reinterpret_cast<NSView*>(window->winId());
+  for (NSView* view in [host.subviews reverseObjectEnumerator]) {
+    for (CALayer* layer in view.layer.sublayers) {
+      if (![layer.name isEqual:@"patchy.export.lift"]) continue;
+      NSArray* positions = ((CAKeyframeAnimation*)[layer animationForKey:@"position"]).values;
+      NSArray* sizes = ((CAKeyframeAnimation*)[layer animationForKey:@"bounds"]).values;
+      auto frame = [&](NSUInteger i) {
+        const auto center = [positions[i] pointValue];
+        const auto size = [sizes[i] rectValue].size;
+        NSRect local = NSMakeRect(center.x-size.width/2, center.y-size.height/2, size.width, size.height);
+        NSRect inHost = [view convertRect:local toView:host];
+        const double scale = window->devicePixelRatioF() / host.window.backingScaleFactor;
+        double top = host.isFlipped ? NSMinY(inHost)-NSMinY(host.bounds) : NSMaxY(host.bounds)-NSMaxY(inHost);
+        return QRectF((NSMinX(inHost)-NSMinX(host.bounds))/scale, top/scale,
+                      NSWidth(inHost)/scale, NSHeight(inHost)/scale);
+      };
+      auto aligned = [](QRectF a,QRectF b) {
+        return QLineF(a.topLeft(),b.topLeft()).length()<3 && QLineF(a.bottomRight(),b.bottomRight()).length()<3;
+      };
+      if (!aligned(frame(0),canvas)) throw std::runtime_error("native lift did not start on visible canvas pixels");
+      bool lifted = false;
+      for (NSUInteger i=1; i<positions.count/2; ++i) {
+        const auto box = frame(i);
+        if (box.width() >= canvas.width()*1.048 &&
+            std::abs(box.center().x()-QRectF(canvas).center().x())<2) lifted = true;
+      }
+      if (!lifted) throw std::runtime_error("missing in-place five percent lift");
+      if (!aligned(frame(positions.count-1),landing)) throw std::runtime_error("native landing missed actual window card");
+      return;
+    }
+  }
+  throw std::runtime_error("missing native export trajectory");
 }
 double export_lift_position(QWidget* window) {
   NSView* host = reinterpret_cast<NSView*>(window->winId());

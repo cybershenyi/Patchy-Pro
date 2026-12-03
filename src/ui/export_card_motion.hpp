@@ -6,6 +6,12 @@
 #include <vector>
 
 namespace patchy::ui {
+struct ExportPhotoFrame {
+  QRectF box;
+  qreal travel;
+  qreal elevation;
+};
+ExportPhotoFrame export_photo_frame(QRectF from, QRectF to, qreal progress);
 #ifdef Q_OS_MACOS
 bool animate_export_photo(QWidget* owner, const QPixmap& picture, QRectF from, QRectF to, QRectF source, int duration);
 bool follow_export_display(QWidget* owner, std::function<bool(double)> frame);

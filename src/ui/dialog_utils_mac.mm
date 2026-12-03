@@ -62,18 +62,20 @@ bool patchy::ui::animate_export_photo(QWidget* owner, const QPixmap& picture, QR
   auto* sizes = [NSMutableArray array];
   auto* crops = [NSMutableArray array];
   auto* shadows = [NSMutableArray array];
-  const QRectF lifted = from.adjusted(-from.width()*.025,-from.height()*.025,from.width()*.025,from.height()*.025);
+  // Qt coordinates include the user's interface scale; AppKit points do not.
+  const qreal pointsPerQtUnit = owner->window()->devicePixelRatioF() / parent.window.backingScaleFactor;
+  auto* opacities = [NSMutableArray array];
   const QRectF normalized(source.x()/picture.width(),source.y()/picture.height(),
                           source.width()/picture.width(),source.height()/picture.height());
   const auto mix=[](QRectF a,QRectF b,double t){return QRectF(a.topLeft()*(1-t)+b.topLeft()*t,a.size()*(1-t)+b.size()*t);};
   for (int i=0;i<=48;++i) {
     const double t=i/48.;
-    const double travel=QEasingCurve(QEasingCurve::InOutCubic).valueForProgress(std::clamp((t-.23)/.77,0.,1.));
-    QRectF rect=t<.23 ? mix(from,lifted,QEasingCurve(QEasingCurve::OutCubic).valueForProgress(t/.23)) : mix(lifted,to,travel);
-    rect.translate(0,-std::sin(travel*3.14159265)*std::min(36.,from.height()*.1));
-    const auto center=rect.center();
-    const auto bounds=CGRectMake(0,0,rect.width(),rect.height());
-    [positions addObject:[NSValue valueWithPoint:NSMakePoint(center.x(),CGRectGetHeight(root.bounds)-center.y())]];
+    const auto [rect, travel, elevation] = export_photo_frame(from,to,t);
+    const QPointF center = rect.center()*pointsPerQtUnit;
+    const auto bounds=CGRectMake(0,0,rect.width()*pointsPerQtUnit,rect.height()*pointsPerQtUnit);
+    const CGFloat y = overlay.isFlipped ? NSMinY(overlay.bounds)+center.y() : NSMaxY(overlay.bounds)-center.y();
+    [positions addObject:[NSValue valueWithPoint:NSMakePoint(NSMinX(overlay.bounds)+center.x(),y)]];
+    [opacities addObject:@(.42*elevation)];
     [sizes addObject:[NSValue valueWithRect:bounds]];
     const auto crop=mix(normalized,QRectF(0,0,1,1),travel);
     [crops addObject:[NSValue valueWithRect:NSMakeRect(crop.x(),crop.y(),crop.width(),crop.height())]];
@@ -87,10 +89,10 @@ bool patchy::ui::animate_export_photo(QWidget* owner, const QPixmap& picture, QR
   photo.bounds=[[sizes lastObject] rectValue];
   photo.shadowPath=(CGPathRef)[shadows lastObject];
   [root addSublayer:photo];
-  for (NSString* key in @[@"position",@"bounds",@"contentsRect",@"shadowPath"]) {
+  for (NSString* key in @[@"position",@"bounds",@"contentsRect",@"shadowPath",@"shadowOpacity"]) {
     CAKeyframeAnimation* animation=[CAKeyframeAnimation animationWithKeyPath:key];
     animation.values=([key isEqual:@"position"] ? positions : [key isEqual:@"bounds"] ? sizes :
-                      [key isEqual:@"contentsRect"] ? crops : shadows);
+                      [key isEqual:@"contentsRect"] ? crops : [key isEqual:@"shadowOpacity"] ? opacities : shadows);
     animation.duration=duration/1000.;
     [photo addAnimation:animation forKey:key];
   }

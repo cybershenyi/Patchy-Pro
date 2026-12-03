@@ -2914,9 +2914,14 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     }
   });
   connect(crop_apply_button_, &QPushButton::clicked, this, [this] {
-    if (canvas_ != nullptr) {
+    if (!canvas_ || !canvas_->crop_session_active()) return;
+    if (canvas_->crop_session_has_changes()) {
+      // Refused edits leave the crop frame available for correction.
+      const auto previousState = session().history.current_state_id();
       canvas_->commit_crop_session();
+      if (session().history.current_state_id() == previousState) return;
     }
+    activate_tool(CanvasTool::Move);
   });
   connect(crop_cancel_button_, &QPushButton::clicked, this, [this] {
     if (canvas_ != nullptr) {

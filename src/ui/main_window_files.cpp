@@ -7127,9 +7127,7 @@ class QuickExportCard final : public QFrame {
     controls_->hide();
     arrangePhoto();
     reposition();
-    const QSize photo=thumb_.deviceIndependentSize().toSize();
-    QRect landing(QPoint(),photo);
-    landing.moveCenter(pos()+image_->geometry().center());
+    const QRect landing(image_->mapTo(window, QPoint()), image_->size());
     auto land=[self=QPointer(this)] {
       if (!self || self->retired_) return;
       self->show(); self->raise();

@@ -78,6 +78,7 @@
 
 namespace patchy::ui {
 double export_lift_position(QWidget* window);
+void check_export_lift_path(QWidget* window, QRect canvas, QRect landing);
 void check_native_dealer(const QString& temp);
 void verify_native_studio_window(const QString& temp);
 static void require(bool ok, const char *why) {
@@ -120,6 +121,12 @@ public:
       });
       sampleFrames.start(6);
     }
+    QApplication::processEvents();
+    auto* canvas = window.canvas_;
+    const QRect imageBounds(canvas->widget_position_for_document_point({0,0}),
+                            canvas->widget_position_for_document_point({1200,800}));
+    const QRect visible = imageBounds.intersected(canvas->visibleRegion().boundingRect());
+    const QRect liftOrigin(canvas->mapTo(&window, visible.topLeft()), visible.size());
     window.studio_quick_export(false);
     window.studio_quick_export(false);
     const auto saved=folder+"/预览 (2).png";
@@ -127,12 +134,16 @@ public:
     require(card && card->accessibleName()==QFileInfo(saved).fileName() && QFileInfo::exists(saved),
             "card follows actual collision-safe filename");
     require(card->x()>window.width()/2 && card->y()<100,"card in upper right");
+    if (qEnvironmentVariableIsSet("PATCHY_TEST_CARD_TIMING")) {
+      auto* photo = card->findChild<QLabel*>(QString(), Qt::FindDirectChildrenOnly);
+      check_export_lift_path(&window, liftOrigin, QRect(photo->mapTo(&window, QPoint()), photo->size()));
+    }
     auto wait=[](int ms){QEventLoop loop;QTimer::singleShot(ms,&loop,&QEventLoop::quit);loop.exec();};
     const auto captureDir=qEnvironmentVariable("PATCHY_TEST_CAPTURE_DIR");
     auto capture=[&](const char* name){if(!captureDir.isEmpty()) window.grab().save(captureDir+"/"+name+".png");};
     wait(120);
     capture("lift");
-    wait(780);
+    wait(900);
     capture("land");
     if (qEnvironmentVariableIsSet("PATCHY_TEST_CARD_TIMING")) {
       require(samples.size()>5,"display delivered animation frames");
@@ -894,7 +905,7 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
-      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.38 Beta");
+      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.39 Beta");
       require(w.windowTitle() == studioTitle, "welcome window title");
       {
         const QString folder = dir + "/Templates";

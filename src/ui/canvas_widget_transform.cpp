@@ -213,10 +213,19 @@ bool layer_has_visible_content_above(const Document& document, LayerId id) {
   return visible_content_composites_above(document.layers(), id, found);
 }
 
+bool has_styled_ancestor(const Document& document, LayerId id) {
+  std::vector<LayerId> ancestors;
+  (void)collect_layer_ancestor_groups(document.layers(), id, ancestors);
+  return std::any_of(ancestors.begin(), ancestors.end(), [&](LayerId group_id) {
+    const auto* group = document.find_layer(group_id);
+    return group && group->layer_style().effects_visible && !group->layer_style().empty();
+  });
+}
+
 bool transform_preview_needs_compositing(const Document& document, const Layer& layer) {
   // A layer on an artboard clips to it (docs/artboards.md): the raw blit has no clip.
   return layer_needs_composited_transform_preview(layer) || layer_has_visible_content_above(document, layer.id()) ||
-         artboard_owning_layer(document, layer.id()) != nullptr;
+         artboard_owning_layer(document, layer.id()) != nullptr || has_styled_ancestor(document, layer.id());
 }
 
 // The sibling list holding `id`, searched depth-first; nullptr when absent.
@@ -3099,6 +3108,12 @@ bool CanvasWidget::transform_drag_should_use_proxy_preview() const {
   }
   const auto* layer = std::as_const(*document_).find_layer(*transform_layer_id_);
   if (layer == nullptr) {
+    return false;
+  }
+  // An isolated glyph proxy cannot reproduce a style on the group's merged
+  // silhouette. Keep compositing the drag until release for styled text.
+  if (layer_is_text(*layer) && ((layer->layer_style().effects_visible && !layer->layer_style().empty()) ||
+                               has_styled_ancestor(std::as_const(*document_), layer->id()))) {
     return false;
   }
   // Time escape hatch: the area gates below cannot price the stack the

@@ -5,6 +5,8 @@ Character and both Properties inspectors offer Auto width, Auto height and Fixed
 
 The Home button at the left of Tool Options opens the welcome screen. Return to editor resumes the current document with its unsaved edits and open tabs.
 
+A bitmap selection offers AI fill, AI removal and local Content-Aware Fill on the canvas. The local action places the filled area on a new layer and supports Undo.
+
 For editing tools, files and formats, see the [full feature list](features.md).
 
 ## Platforms, privacy and updates

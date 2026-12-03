@@ -122,7 +122,8 @@ class ResultsPanel final : public QWidget {
 
 class SelectionBar final : public QFrame {
  public:
-  SelectionBar(CanvasWidget* canvas, MainWindow* window, std::function<bool()> eligible)
+  SelectionBar(CanvasWidget* canvas, MainWindow* window, std::function<bool()> eligible,
+               std::function<void()> content_fill)
       : QFrame(canvas), canvas_(canvas), eligible_(std::move(eligible)) {
     setObjectName(QStringLiteral("openAiSelectionBar"));
     setAttribute(Qt::WA_NoMousePropagation);
@@ -143,6 +144,13 @@ class SelectionBar final : public QFrame {
         if (eligible_() && canvas_->has_selection()) window->open_openai_images_dialog(edit);
       });
     }
+    auto* local = new QPushButton(MainWindow::tr("Content-Aware Fill"), this);
+    local->setObjectName("selectionContentAwareFill");
+    local->setFocusPolicy(Qt::NoFocus);
+    row->addWidget(local);
+    connect(local, &QPushButton::clicked, this, [this, fill = std::move(content_fill)] {
+      if (eligible_() && canvas_->has_selection()) fill();
+    });
     grip_ = new QToolButton(this);
     grip_->setObjectName("selectionBarHandle");
     grip_->setText(QStringLiteral("⠿"));
@@ -271,7 +279,7 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
     const auto id = doc.active_layer_id();
     const auto* layer = id ? doc.find_layer(*id) : nullptr;
     return is_bitmap_layer(layer);
-  });
+  }, [this] { content_aware_fill_selection(true); });
 }
 
 namespace {
@@ -334,6 +342,8 @@ void MainWindow::install_openai_docks() {
     for (auto* button : findChildren<QPushButton*>("openAiSelectionFill")) button->setText(tr("Fill with AI"));
     for (auto* button : findChildren<QPushButton*>("openAiSelectionRemove"))
       button->setText(tr("Remove selection with AI"));
+    for (auto* button : findChildren<QPushButton*>("selectionContentAwareFill"))
+      button->setText(tr("Content-Aware Fill"));
   });
   auto* properties = findChild<QDockWidget*>("studio.propertiesDock");
   if (properties) tabifyDockWidget(properties, tools);

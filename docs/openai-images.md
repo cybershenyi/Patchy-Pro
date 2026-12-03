@@ -10,7 +10,7 @@ The service selector offers OpenAI, Volcengine Ark (Seedream) and an OpenAI Imag
 
 With a selection, Edit and Remove send just its bounding rectangle. All four channels of unselected pixels inside it are cleared before encoding. Include surrounding pixels opts into the wider context described below. The default layer mask feathers inward and keeps holes clear.
 
-Edit and Remove preview the current bitmap selection, including holes, over a local thumbnail of the visible composite. Drag the handle at the right of the selection bar to move it. Pin it to keep its canvas position across selections. While the Selection Brush is active the selected area has a translucent lavender overlay.
+Edit and Remove preview the current bitmap selection, including holes, over a local thumbnail of the visible composite. The first two selection-bar buttons open Edit and Remove in the AI panel. The third runs Content-Aware Fill locally on a new layer. Drag the handle at the right of the selection bar to move it. Pin it to keep its canvas position across selections. While the Selection Brush is active the selected area has a translucent lavender overlay.
 
 Last task records the operation, outcome, applied result count and elapsed seconds, from the click to placing the result. The model, OpenAI request size and quality, and the first returned image’s dimensions appear below it. This summary is stored locally and survives restart.
 

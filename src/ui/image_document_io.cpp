@@ -645,6 +645,9 @@ std::uint64_t style_mask_revision(const Layer& layer) noexcept {
   if (layer.kind() == LayerKind::Group) {
     const auto include_children = [&](auto&& self, const Layer& parent) -> void {
       for (const auto& child : parent.children()) {
+        // A child's visibility switch leaves its pixel and render revisions intact.
+        // Only visible subtrees contribute to the merged group image.
+        if (!child.visible()) continue;
         revision ^= child.render_revision() + 0x9e3779b97f4a7c15ULL + (revision << 6U) + (revision >> 2U);
         self(self, child);
       }

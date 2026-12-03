@@ -1,5 +1,7 @@
 # Free Transform drag preview
 
+A text layer with a visible style on itself or a containing group uses composited patches throughout a single-layer drag so its color overlay follows the glyphs. Styled ancestors also require compositing when the transformed layer is the top visible child.
+
 Split from [free-transform.md](free-transform.md): the drag preview (base cache, region patches, clip-group blits, banding, the proxy latch, masked layers) and the commit hold; the selected-pixel and multi-target previews are in [free-transform-targets.md](free-transform-targets.md).
 
 ## Free-transform preview: base cache + region patches

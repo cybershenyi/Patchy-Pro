@@ -37642,11 +37642,11 @@ Locked: %1</source>
     </message>
     <message>
         <source>Fill with AI</source>
-        <translation>透過 AI 模型填滿</translation>
+        <translation>AI生成式填色</translation>
     </message>
     <message>
         <source>Remove selection with AI</source>
-        <translation>移除</translation>
+        <translation>AI移除</translation>
     </message>
     <message>
         <source>Alternative results</source>

@@ -1,5 +1,6 @@
 #include <QDialogButtonBox>
 #include "ui/document_file_rename.hpp"
+#include "ui/image_document_io.hpp"
 #include "ui/document_recovery.hpp"
 #include "ui/scratch_location.hpp"
 #include <QWheelEvent>
@@ -124,6 +125,106 @@ public:
     std::cout << "PASS tab image naming, inactive PSD, cancel and confirm" << std::endl;
   }
 
+  static void check_layer_display(const QString& fixture) {
+    MainWindow window;
+    window.resize(1400, 1000);
+    window.show();
+    window.open_document_path(fixture);
+    auto* canvas = window.canvas_;
+    require(window.has_active_document(), "open layered PSD");
+    auto& doc = window.document();
+    const auto& layers = std::as_const(doc).layers();
+    const auto group = std::find_if(layers.begin(), layers.end(), [](const Layer& layer) {
+      return layer.kind() == LayerKind::Group && !layer.layer_style().empty();
+    });
+    require(group != layers.end(), "fixture contains styled group");
+    LayerId target = 0;
+    int widest = 0;
+    for (const auto& child : group->children()) {
+      if (child.visible() && layer_is_text(child) && child.bounds().width > widest) {
+        target = child.id();
+        widest = child.bounds().width;
+      }
+    }
+    require(target != 0, "visible text layer in styled group");
+    const auto group_id = group->id();
+    const auto bounds = std::as_const(doc).find_layer(target)->bounds();
+    auto settle = [](int ms) {
+      QEventLoop loop;
+      QTimer::singleShot(ms, &loop, &QEventLoop::quit);
+      loop.exec();
+    };
+    canvas->fit_to_view();
+    canvas->set_show_transform_controls(false);
+    const auto top = canvas->widget_position_for_document_point(QPoint(bounds.x, bounds.y));
+    const auto bottom = canvas->widget_position_for_document_point(QPoint(bounds.x + bounds.width, bounds.y + bounds.height));
+    const QRect area = QRect(top, bottom).normalized().intersected(canvas->rect());
+    require(!area.isEmpty(), "target visible on canvas");
+    const auto red = [&](QRect sample) {
+      const auto image = canvas->grab(sample).toImage().convertToFormat(QImage::Format_RGB32);
+      int count = 0;
+      for (int y = 0; y < image.height(); ++y) {
+        const auto* line = reinterpret_cast<const QRgb*>(image.constScanLine(y));
+        for (int x = 0; x < image.width(); ++x)
+          count += qRed(line[x]) > 180 && qGreen(line[x]) < 90 && qBlue(line[x]) < 90;
+      }
+      return count;
+    };
+    window.set_layer_visibility(group_id, true);
+    window.set_layer_visibility(target, true);
+    settle(400);
+    const int shown = red(area);
+    const auto revision = [&] { return style_mask_cache_revision(*std::as_const(doc).find_layer(group_id)); };
+    const auto visibleRevision = revision();
+    window.set_layer_visibility(target, false);
+    require(revision() != visibleRevision, "cached group silhouette follows child visibility");
+    settle(400);
+    const int hidden = red(area);
+    std::cout << "red pixels shown=" << shown << " hidden=" << hidden << std::endl;
+    require(shown > hidden + 5, "hiding the text updates canvas pixels");
+    for (const auto id : {target, group_id}) {
+      window.set_layer_visibility(id, true);
+      window.set_layer_visibility(id, false);
+      window.set_layer_visibility(id, true);
+      settle(400);
+      require(red(area) == shown, "rapid eye toggles restore canvas colors");
+    }
+    doc.set_active_layer(target);
+    window.select_layers_in_layer_list({target}, target);
+    const auto check_drag = [&] {
+      require(canvas->begin_free_transform(), "enter text transform");
+      settle(300);
+      require(red(area) > hidden + 5, "entry preview keeps red overlay");
+      const auto quad = canvas->free_transform_quad();
+      const auto center = (quad[0] + quad[2]) * 0.5;
+      const QPoint shift(0, bounds.height + 20);
+      const auto down = canvas->widget_position_for_document_point(center.toPoint());
+      const auto moved = canvas->widget_position_for_document_point(center.toPoint() + shift);
+      auto send = [&](QEvent::Type type, QPoint pos, Qt::MouseButton button, Qt::MouseButtons buttons) {
+        QMouseEvent event(type, pos, canvas->mapToGlobal(pos), button, buttons, Qt::NoModifier);
+        QApplication::sendEvent(canvas, &event);
+        QApplication::processEvents();
+      };
+      send(QEvent::MouseButtonPress, down, Qt::LeftButton, Qt::LeftButton);
+      send(QEvent::MouseMove, moved, Qt::NoButton, Qt::LeftButton);
+      settle(250);
+      const int dragged = red(area.translated(moved - down));
+      std::cout << "red pixels during drag=" << dragged << std::endl;
+      require(dragged > shown / 2 && red(area) < shown / 2, "styled glyphs follow the drag before release");
+      send(QEvent::MouseButtonRelease, moved, Qt::LeftButton, Qt::NoButton);
+      canvas->cancel_free_transform();
+    };
+    check_drag();
+    // Exercise the other common PSD layout: put the overlay on the text itself.
+    const auto style = std::as_const(doc).find_layer(group_id)->layer_style();
+    doc.find_layer(group_id)->layer_style() = {};
+    doc.find_layer(target)->layer_style() = style;
+    canvas->document_changed();
+    settle(400);
+    check_drag();
+    std::cout << "PASS layer display and styled transform" << std::endl;
+  }
+
   static void run(QString dir) {
     {
       TextToolSettings type;
@@ -207,7 +308,7 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
-      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.27 Beta");
+      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.28 Beta");
       require(w.windowTitle() == studioTitle, "welcome window title");
       {
         const QString folder = dir + "/Templates";
@@ -715,6 +816,14 @@ public:
     auto* remove = canvas->findChild<QPushButton*>("openAiSelectionRemove");
     QApplication::processEvents();
     require(bar && bar->isVisible() && fill && remove, "bitmap selection shows contextual actions");
+    auto* localFill = canvas->findChild<QPushButton*>("selectionContentAwareFill");
+    require(localFill && fill->x() < remove->x() && remove->x() < localFill->x(), "selection actions in order");
+    const auto originalLayer = w.document().active_layer_id();
+    const auto originalCount = std::as_const(w.document()).layers().size();
+    localFill->click();
+    require(std::as_const(w.document()).layers().size() == originalCount + 1, "local fill creates a result layer");
+    w.undo();
+    require(w.document().active_layer_id() == originalLayer, "undo local fill");
     openai::set_key_store_factory_for_testing([dir] { return openai::make_file_key_store(dir + "/test-store"); });
     fill->click();
     QApplication::processEvents();
@@ -1199,6 +1308,10 @@ int main(int argc, char **argv) {
   patchy::ui::set_app_settings_root(tmp.path());
   patchy::ui::LocalizationManager::instance().set_language(qEnvironmentVariable("PATCHY_TEST_LANGUAGE", QStringLiteral("en")), false);
   try {
+    if (argc == 3 && QByteArray(argv[1]) == "--check-layer-display") {
+      patchy::ui::StudioActionTest::check_layer_display(QFileInfo(QString::fromLocal8Bit(argv[2])).absoluteFilePath());
+      return 0;
+    }
     if (argc == 3 && QByteArray(argv[1]) == "--check-tab-name") {
       patchy::ui::StudioActionTest::check_tab_image_name(tmp.path(), QFileInfo(QString::fromLocal8Bit(argv[2])).absoluteFilePath());
       return 0;

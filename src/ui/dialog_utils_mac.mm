@@ -162,7 +162,8 @@ bool patchy::ui::follow_export_display(QWidget* owner,std::function<bool(double)
 @implementation PatchyLocaleButton
 - (void)refreshLanguage {
   bool chinese = patchy::ui::LocalizationManager::instance().current_language() == "zh_CN";
-  self.title = chinese ? @" 简中" : @" EN";
+  self.title = chinese ? @"🇨🇳 简中" : @"🇺🇸 EN";
+  [self setAccessibilityLabel:chinese ? @"简体中文" : @"English"];
   self.toolTip = chinese ? @"切换到 English" : @"Switch to 简体中文";
 }
 - (void)toggleLocale:(id)sender {
@@ -218,8 +219,7 @@ bool patchy::ui::follow_export_display(QWidget* owner,std::function<bool(double)
     locale.action = @selector(toggleLocale:);
     locale.bezelStyle = NSBezelStyleRounded;
     locale.showsBorderOnlyWhileMouseInside = YES;
-    locale.imagePosition = NSImageLeading;
-    locale.image = [NSImage imageWithSystemSymbolName:@"globe" accessibilityDescription:nil];
+    locale.imagePosition = NSNoImage;
     locale.font = [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
     [self addSubview:locale];
     [self refresh];

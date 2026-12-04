@@ -13638,7 +13638,8 @@ void MainWindow::sync_text_options_from_active_editor() {
 }
 
 void MainWindow::show_text_family_in_options_bar(const QString& family) {
-  if (text_font_combo_ == nullptr) {
+  if (text_font_combo_ == nullptr || (text_font_combo_->lineEdit()->hasFocus() &&
+                                       text_font_combo_->lineEdit()->isModified())) {
     return;
   }
   {

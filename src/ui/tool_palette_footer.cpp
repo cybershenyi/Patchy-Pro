@@ -1,6 +1,11 @@
 #include "ui/tool_palette_footer.hpp"
 
 #include "ui/theme_palette.hpp"
+#include "ui/icon_theme.hpp"
+#include "ui/theme_qss.hpp"
+#include <QDesktopServices>
+#include <QHBoxLayout>
+#include <QUrl>
 
 #include <QAction>
 #include <QCoreApplication>
@@ -21,6 +26,7 @@ constexpr int kSwatchSize = 22;
 constexpr int kGlyphSize = 14;
 // QToolBar#toolPalette's border-right (main_window_theme.cpp).
 constexpr int kPaletteBorder = 1;
+constexpr int kProfileRowHeight = 21;
 
 QColor ink_for(const QWidget& widget) {
   const auto& palette = theme();
@@ -176,6 +182,31 @@ ToolPaletteFooter::ToolPaletteFooter(QAction* default_colors, QAction* swap_colo
   quick_mask_->setIconSize(QSize(22, 22));
   // The QSS polish resizes the button after construction.
   quick_mask_->installEventFilter(this);
+  profile_links_ = new QWidget(this);
+  profile_links_->setObjectName(QStringLiteral("studioProfileLinks"));
+  auto* profiles = new QHBoxLayout(profile_links_);
+  profiles->setContentsMargins(0,0,0,0);
+  profiles->setSpacing(0);
+  const auto addProfile = [this,profiles](const QString& platform,const QString& icon) {
+    auto* button=new QToolButton(profile_links_);
+    button->setObjectName(icon);
+    button->setIcon(themed_svg_icon(icon));
+    button->setToolTip(platform);
+    button->setAccessibleName(platform);
+    button->setCursor(Qt::PointingHandCursor);
+    button->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Ignored);
+    set_themed_style(*button, QStringLiteral(
+        "QToolButton{background:transparent;border:0;min-width:0;min-height:0;padding:0;}"
+        "QToolButton:hover,QToolButton:pressed{background:@button_hover_bg;border-radius:3px;}"));
+    profiles->addWidget(button,1);
+    connect(button,&QToolButton::clicked,this,[button] {
+      const auto url=button->property("profileUrl").toUrl();
+      if (url.isValid() && url.scheme()==QStringLiteral("https")) QDesktopServices::openUrl(url);
+    });
+  };
+  addProfile(QStringLiteral("GitHub"), QStringLiteral("profile-github"));
+  addProfile(QStringLiteral("小红书"), QStringLiteral("profile-rednote"));
+  addProfile(QStringLiteral("哔哩哔哩"), QStringLiteral("profile-bilibili"));
   set_scale(1.0);
 }
 
@@ -219,7 +250,7 @@ void ToolPaletteFooter::apply_rows() {
     screen_mode_->setVisible(screen_mode_shown);
   }
   height_ = (shows_colors_ ? well_height_ : 0) + (shows_quick_mask_ ? length(kQuickMaskRowHeight) : 0) +
-            (screen_mode_shown ? length(kScreenModeRowHeight) : 0);
+            (screen_mode_shown ? length(kScreenModeRowHeight) : 0) + length(kProfileRowHeight);
   setFixedHeight(height_);
   place_controls();
   updateGeometry();
@@ -273,8 +304,15 @@ void ToolPaletteFooter::place_controls() {
     const auto mode_size = screen_mode_->size();
     const int row_top = quick_mask_top + quick_mask_row;
     screen_mode_->move(left + std::max(0, (cell - mode_size.width()) / 2),
-                       row_top + std::max(0, (height_ - row_top - mode_size.height()) / 2));
+                       row_top + std::max(0, (length(kScreenModeRowHeight) - mode_size.height()) / 2));
   }
+  const auto profile_height=length(kProfileRowHeight);
+  const auto profile_width=std::max(1,std::min(width()-4,length(58)));
+  profile_links_->setGeometry(std::max(0,(width()-profile_width)/2),height_-profile_height,
+                              profile_width,profile_height);
+  const auto icon_size=std::min(length(15),profile_width/3);
+  for (auto* button : profile_links_->findChildren<QToolButton*>())
+    button->setIconSize(QSize(icon_size,icon_size));
 }
 
 void ToolPaletteFooter::set_screen_mode_button(QToolButton* button) {

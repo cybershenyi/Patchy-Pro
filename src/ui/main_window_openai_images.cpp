@@ -374,7 +374,7 @@ class SelectionBar final : public QFrame {
     QPolygon outline;
     for (auto corner : {bounds->topLeft(), bounds->topRight(), bounds->bottomRight(), bounds->bottomLeft()})
       outline << canvas_->widget_position_for_document_point(corner);
-    const auto viewport = canvas_->rect();
+    const auto viewport = canvas_->view_content_rect().toAlignedRect();
     const auto visible = outline.boundingRect().intersected(viewport);
     // Consult shared preferences on re-entry so a pin follows the user between documents.
     if (isHidden() || reloadPin_) {
@@ -390,8 +390,10 @@ class SelectionBar final : public QFrame {
     }
     adjustSize();
     const int top = visible.top() - height() - 7;
-    const int x = std::clamp(visible.center().x() - width() / 2, 0, std::max(0, viewport.width() - width()));
-    const int y = std::clamp(top >= 0 ? top : visible.bottom() + 7, 0, std::max(0, viewport.height() - height()));
+    const int x = std::clamp(visible.center().x() - width() / 2, viewport.left(),
+                             std::max(viewport.left(), viewport.right() - width() + 1));
+    const int y = std::clamp(top >= viewport.top() ? top : visible.bottom() + 7, viewport.top(),
+                             std::max(viewport.top(), viewport.bottom() - height() + 1));
     anchor_ = canvas_->mapToGlobal(QPoint(x,y));
     const QPoint target = clampPosition(pin_->isChecked()
         ? pinnedPosition_ : anchor_ + offset_);
@@ -505,6 +507,7 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
   row->setContentsMargins(2,2,0,2);
   row->setSpacing(2);
   auto* family = make_character_font_combo(tools);
+  family->setObjectName("floatingTextFamily");
   family->setFixedWidth(ui_text_length(185));
   row->addWidget(family);
   auto* face = new QComboBox(tools);

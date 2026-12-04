@@ -7,6 +7,7 @@
 #include "ui/assistant_date_edit.hpp"
 #include "ui/photo_critique.hpp"
 #include "ui/theme_qss.hpp"
+#include "ui/icon_theme.hpp"
 #include "ui/theme_manager.hpp"
 #include "ui/mist_surface.hpp"
 #include <QtWidgets>
@@ -14,6 +15,8 @@
 #include <QNetworkReply>
 #include <QJsonDocument>
 #include <QElapsedTimer>
+#include <QtMath>
+#include <algorithm>
 
 namespace patchy::ui {
 namespace {
@@ -533,6 +536,10 @@ public:
     refs=new QToolButton(composer);
     refs->setToolTip("添加或移除参考图");
     refs->setAccessibleName(refs->toolTip());
+    refs->setObjectName("canvasAssistantAddReference");
+    refs->setIcon(themed_svg_icon(QStringLiteral("assistant-add")));
+    refs->setIconSize({16,16});
+    refs->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     auto* menu=new QMenu(refs);refs->setMenu(menu);refs->setPopupMode(QToolButton::InstantPopup);
     connect(menu,&QMenu::aboutToShow,this,[=,this]{
       menu->clear();menu->addAction("添加参考图",this,[this]{
@@ -553,14 +560,15 @@ public:
         tiles<<new ReferenceTile(image.scaled(170,120,Qt::KeepAspectRatio,Qt::SmoothTransformation),i,composer,[this,i]{panel->removeReference(i);});
       }
       countLabel->setText(QString("%1 张参考图").arg(list.size()));
-      refs->setText(list.isEmpty() || expanded?QStringLiteral("＋"):QString("＋%1").arg(list.size()));
       position();
     };
-    refs->setText("＋");
     entry->attach=[this](QImage image){panel->addReference(image);};
     connect(entry,&QPlainTextEdit::textChanged,this,[this]{if(panel->prompt()->toPlainText()!=entry->toPlainText())panel->prompt()->setPlainText(entry->toPlainText());});
     connect(panel->prompt(),&QPlainTextEdit::textChanged,this,[this]{if(entry->toPlainText()!=panel->prompt()->toPlainText()){QSignalBlocker block(entry);entry->setPlainText(panel->prompt()->toPlainText());}});
     micButton=new QPushButton(composer);
+    micButton->setObjectName("canvasAssistantMicrophone");
+    micButton->setIcon(themed_svg_icon(QStringLiteral("assistant-microphone")));
+    micButton->setIconSize({18,18});
     micButton->setToolTip("语音输入");micButton->setAccessibleName(micButton->toolTip());
     sendButton=new QPushButton("发送",composer);
     critique=new GlassButton("☆  锐评照片",canvas);
@@ -600,13 +608,15 @@ public:
     connect(&ThemeManager::instance(),&ThemeManager::color_scheme_changed,this,[this]{restyle();});
     restyle();
     canvas->installEventFilter(this);
+    if(auto* documentCanvas=qobject_cast<CanvasWidget*>(canvas))
+      connect(documentCanvas,&CanvasWidget::rulers_visibility_changed,this,&Launcher::position);
     position();
-    show();critique->show();
   }
   void restyle(){
-    const bool dark=active_color_scheme()==ColorScheme::Dark;
     const QString ink=theme().text_primary.name();
-    const QString hover=dark?"rgba(255,255,255,34)":"rgba(30,40,33,20)";
+    auto hoverColor=theme().text_primary;
+    hoverColor.setAlpha(27);
+    const auto hover=QStringLiteral("rgba(%1,%2,%3,%4)").arg(hoverColor.red()).arg(hoverColor.green()).arg(hoverColor.blue()).arg(hoverColor.alpha());
     const QString base=QString("color:%1; margin:0; padding:0;").arg(ink);
     integrated=expanded;
     for (QWidget* widget : QList<QWidget*>{this,critique,composer}) {
@@ -618,11 +628,6 @@ public:
     QPalette pal=entry->palette();
     pal.setColor(QPalette::Text,QColor(ink));pal.setColor(QPalette::PlaceholderText,theme().text_secondary);
     entry->setPalette(pal);
-    QPixmap icon(40,40);icon.fill(Qt::transparent);
-    QPainter painter(&icon);painter.setRenderHint(QPainter::Antialiasing);painter.scale(2,2);
-    painter.setPen(QPen(QColor(ink),1.5,Qt::SolidLine,Qt::RoundCap));painter.drawRoundedRect(QRectF(7,2,6,10),3,3);
-    painter.drawArc(QRectF(4.5,5,11,10),180*16,180*16);painter.drawLine(QPointF(10,15),QPointF(10,18));painter.end();
-    icon.setDevicePixelRatio(2);micButton->setIcon(icon);micButton->setIconSize({18,18});
     composer->setAttribute(Qt::WA_StyledBackground,false);
     composer->setAutoFillBackground(false);
     entry->viewport()->setAutoFillBackground(false);
@@ -638,13 +643,16 @@ public:
   }
   void open(){panel->show();panel->raise();panel->activateWindow();}
   void position(){
-    const int right=std::max(0,parentWidget()->width()-10);
-    const int top=10;
+    const auto* canvas=qobject_cast<CanvasWidget*>(parentWidget());
+    const QRectF content=canvas?canvas->view_content_rect():QRectF(parentWidget()->rect());
+    const int left=qCeil(content.left())+6;
+    const int right=qFloor(content.right())-10;
+    const int top=qCeil(content.top())+10;
     critique->setGeometry(right-94,top,94,32);
     const int edge=critique->x()-6;
     const int chipWidth=78;
     const int available=expanded?edge:edge-chipWidth-6;
-    const int w=std::max(0,std::min(available-6,expanded?316:310));
+    const int w=std::clamp(available-left,0,expanded?316:310);
     const bool recording=recordingUI||transcribing;
     const int thumbHeight=tiles.isEmpty()?0:62;
     const int h=32+qRound(progress*(82+thumbHeight));
@@ -654,7 +662,7 @@ public:
       tiles[i]->setVisible(expanded);
     }
     refs->setVisible(!recording);
-    refs->setText(!expanded && !tiles.isEmpty()?QString("＋%1").arg(tiles.size()):QStringLiteral("＋"));
+    refs->setText(!expanded && !tiles.isEmpty()?QString::number(tiles.size()):QString{});
     micButton->setVisible(!recording);sendButton->setVisible(!recording);
     countLabel->setVisible(expanded&&!recording&&!tiles.isEmpty());
     countLabel->setGeometry(76,h-30,90,26);
@@ -664,6 +672,8 @@ public:
     cancelRecording->setVisible(recordingUI);finishRecording->setVisible(recordingUI);
     composer->setVisible(w>=(expanded?125:175));
     composer->setGeometry(available-w,top,w,h);
+    critique->setVisible(right-94>=left);
+    setVisible(edge-chipWidth>=left || (expanded && composer->isVisible()));
     if(expanded && composer->isVisible()){
       setGeometry(composer->x()+7,top+3,chipWidth,25);
       entry->setGeometry(13,31,std::max(1,w-26),std::max(1,h-63-thumbHeight));

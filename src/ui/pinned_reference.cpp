@@ -89,11 +89,16 @@ protected:
     p.drawImage(rect(),backdrop);
     QColor tint=active ? (close_ ? colors.icon_danger : colors.accent) : palette().color(QPalette::Base);
     QLinearGradient glass(lens.topLeft(),lens.bottomLeft());
-    tint.setAlpha(isDown()?245:220); glass.setColorAt(0,tint);
-    tint.setAlpha(active?215:165); glass.setColorAt(1,tint);
+    tint.setAlpha(isDown()?226:active?194:150); glass.setColorAt(0,tint);
+    tint.setAlpha(active?204:130); glass.setColorAt(.55,tint);
+    tint.setAlpha(active?225:177); glass.setColorAt(1,tint);
     p.fillRect(rect(),glass); p.restore();
-    auto edge=palette().color(QPalette::Light); edge.setAlpha(175);
-    p.setPen(QPen(edge,.8)); p.setBrush(Qt::NoBrush); p.drawEllipse(lens);
+    auto edge=palette().color(QPalette::Light); edge.setAlpha(220);
+    auto clear=edge;clear.setAlpha(0);
+    QLinearGradient rim(lens.topLeft(),lens.bottomRight());
+    rim.setColorAt(0,edge);rim.setColorAt(.64,clear);
+    edge.setAlpha(135);rim.setColorAt(1,edge);
+    p.setPen(QPen(rim,1)); p.setBrush(Qt::NoBrush); p.drawEllipse(lens);
     p.translate(0,isDown() ? 1 : 0);
     p.setBrush(Qt::NoBrush);
     p.setPen(QPen(active ? colors.text_on_accent : colors.text_primary, 1.7,

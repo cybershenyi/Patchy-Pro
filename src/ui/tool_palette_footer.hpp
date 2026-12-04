@@ -129,6 +129,7 @@ private:
   ColorWellGlyphButton* default_{nullptr};
   QToolButton* quick_mask_{nullptr};
   QToolButton* screen_mode_{nullptr};
+  QWidget* profile_links_{nullptr};
   double scale_{1.0};
   double center_x_{-1.0};
   int cell_width_{kWidth};

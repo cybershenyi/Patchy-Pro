@@ -1,6 +1,7 @@
 #pragma once
 #include "ui/file_info_dialog.hpp"
 #include "ui/ui_text_size.hpp"
+#include "ui/theme_qss.hpp"
 #include <QToolButton>
 #include <QMenu>
 #include <QScreen>
@@ -52,6 +53,29 @@ inline bool edit_export_metadata(QWidget* parent, Document& doc, QSize size, QSt
   presets->setObjectName("exportCameraPreset");
   presets->setText(title("选择机型…", "Choose a camera…"));
   presets->setPopupMode(QToolButton::InstantPopup);
+  presets->setToolButtonStyle(Qt::ToolButtonTextOnly);
+  presets->setCursor(Qt::PointingHandCursor);
+  set_themed_style(*presets, QStringLiteral(R"(
+    QToolButton#exportCameraPreset {
+      padding: 4px 23px 4px 8px;
+      text-align: left;
+      color: @text_primary;
+      background: @field_bg;
+      border: 1px solid @field_border;
+      border-radius: 4px;
+    }
+    QToolButton#exportCameraPreset:hover, QToolButton#exportCameraPreset:focus {
+      border-color: @icon_accent;
+    }
+    QToolButton#exportCameraPreset::menu-indicator {
+      image: url(@icon(chevron-down));
+      subcontrol-origin: border;
+      subcontrol-position: right center;
+      right: 6px;
+      width: 14px;
+      height: 14px;
+    }
+  )"));
   auto* cameraMenu = new QMenu(presets);
   presets->setMenu(cameraMenu);
   form.addRow(title("机型预设", "Camera preset"), presets);

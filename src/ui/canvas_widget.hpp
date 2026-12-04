@@ -1772,6 +1772,7 @@ public:
   [[nodiscard]] bool selection_edges_drawn() const noexcept;
   void set_rulers_visible(bool visible) noexcept;
   [[nodiscard]] bool rulers_visible() const noexcept;
+  Q_SIGNAL void rulers_visibility_changed();
   // Display unit for the ruler tick marks (the app-wide "view/rulerUnits" preference,
   // pushed in by MainWindow). Physical units derive tick geometry from the document's
   // per-axis print PPI.

@@ -51,13 +51,13 @@ QString photoshop_style_template() {
       border: none;
     }
     QWidget#studioPanelTitle { border-bottom: 1px solid @panel_border_strong; }
-    QLabel#studioPanelName, QToolButton#studioTitleTab {
+    QLabel#studioPanelName, QTabBar#studioTitleTabs::tab {
       font-size: 11px; font-weight: normal; padding: 0px 6px;
       background: @panel_title_bg; color: @text_secondary;
       border: 0; border-right: 1px solid @panel_border_strong;
       min-height: 20px;
     }
-    QLabel#studioPanelName, QToolButton#studioTitleTab:checked {
+    QLabel#studioPanelName, QTabBar#studioTitleTabs::tab:selected {
       background: @window_bg; color: @text_bright;
     }
     QWidget#studioPanelTitle QToolButton::menu-indicator { width: 0px; }

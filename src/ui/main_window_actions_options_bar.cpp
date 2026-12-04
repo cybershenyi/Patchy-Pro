@@ -483,7 +483,7 @@ class FeatureButtonLayout final : public QObject {
     const bool compact = bar_->width() < 1650;
     for (auto* button : bar_->findChildren<QToolButton*>(Qt::FindDirectChildrenOnly)) {
       if (!button->property("studioFeatureButton").toBool()) continue;
-      const bool icon = compact || button->objectName() == QStringLiteral("proofWatermarkSettings");
+      const bool icon = compact || button->property("studioAlwaysIconOnly").toBool();
       button->setToolButtonStyle(icon ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
     }
   }
@@ -1389,7 +1389,8 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   for (auto* button : {eye, settings}) {
     button->setAutoRaise(true);
     align_feature_button(button);
-    if (button == settings) button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    button->setProperty("studioAlwaysIconOnly", true);
+    button->setToolButtonStyle(Qt::ToolButtonIconOnly);
     toolbar->addWidget(button);
   }
   if (auto* action = findChild<QAction*>("filterQualityCopyAction")) {
@@ -1400,7 +1401,8 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
       const auto language = LocalizationManager::instance().current_language();
       quality->setText(language == "zh_TW" ? QStringLiteral("區域壓縮") :
                        language.startsWith("zh") ? QStringLiteral("区域压缩") : QStringLiteral("Area Compress"));
-      quality->setIcon(QIcon(QStringLiteral(":/patchy/studio/area-compress.svg")));
+      quality->setIcon(themed_svg_icon(QStringLiteral("area-compress")));
+      quality->setAccessibleName(quality->text());
       quality->setToolTip(action->text() + "  " + action->shortcut().toString(QKeySequence::NativeText));
     };
     connect(action,&QAction::changed,quality,refresh);
@@ -1408,6 +1410,8 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     refresh();
     quality->setAutoRaise(true);
     align_feature_button(quality);
+    quality->setProperty("studioAlwaysIconOnly", true);
+    quality->setToolButtonStyle(Qt::ToolButtonIconOnly);
     toolbar->addWidget(quality);
   }
   export_button(QT_TR_NOOP("Save PSD, export and close"), "studio-export-archive", [this] { studio_quick_export(true); },
@@ -6682,11 +6686,23 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   text_paragraph_button_->setProperty(kOptionsBarCollapsibleProperty, true);
   add_option_widget(text_paragraph_button_, {CanvasTool::Text, CanvasTool::TypeMask});
   connect(text_paragraph_button_, &QPushButton::clicked, this, [this] { open_text_paragraph_dialog(); });
-  connect(text_font_combo_, &QFontComboBox::currentFontChanged, this, [this](const QFont& chosen) {
-    // Repopulate before applying: apply_text_family_to_active_editor renders with the style the
-    // combo is showing, and the outgoing family's style list may not contain it.
+  const auto applyFamily = [this](const QFont& chosen) {
     refresh_text_style_combo(chosen.family(), current_text_style_name());
     apply_text_family_to_active_editor();
+  };
+  connect(text_font_combo_, &QFontComboBox::currentFontChanged, this, [this, applyFamily](const QFont& chosen) {
+    auto* field = text_font_combo_->lineEdit();
+    if (field->hasFocus() && field->isModified()) {
+      text_font_combo_->setProperty("fontDraftPending", true);
+      return;
+    }
+    text_font_combo_->setProperty("fontDraftPending", false);
+    applyFamily(chosen);
+  });
+  connect(text_font_combo_, &QComboBox::activated, this, [this, applyFamily](int) {
+    if (!text_font_combo_->property("fontDraftPending").toBool()) return;
+    text_font_combo_->setProperty("fontDraftPending", false);
+    applyFamily(text_font_combo_->currentFont());
   });
   connect(text_style_combo_, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
           [this](int) { apply_text_style_to_active_editor(); });

@@ -193,6 +193,7 @@ void CanvasWidget::set_rulers_visible(bool visible) noexcept {
   }
   rulers_visible_ = visible;
   update();
+  emit rulers_visibility_changed();
 }
 
 bool CanvasWidget::rulers_visible() const noexcept {

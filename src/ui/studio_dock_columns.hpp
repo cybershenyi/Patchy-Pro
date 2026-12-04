@@ -1,7 +1,10 @@
 #pragma once
 
 #include "ui/app_settings.hpp"
+#include "ui/localization.hpp"
 #include <QDockWidget>
+#include <QApplication>
+#include <functional>
 #include <QPainter>
 #include <QStyleOptionToolButton>
 #include <QEvent>
@@ -10,6 +13,8 @@
 #include <QMainWindow>
 #include <QTimer>
 #include <QTabBar>
+#include <QSet>
+#include <QSignalBlocker>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QStyle>
@@ -51,6 +56,48 @@ class StudioHeaderButton final : public QToolButton {
     }
   }
 };
+class StudioTitleTabBar final : public QTabBar {
+public:
+  using QTabBar::QTabBar;
+  std::function<void(int)> activateTab;
+  std::function<void()> finishedGesture;
+  [[nodiscard]] bool pressed() const noexcept { return pressed_; }
+
+protected:
+  void mousePressEvent(QMouseEvent* event) override {
+    if (event->button()==Qt::LeftButton && tabAt(event->position().toPoint())>=0) {
+      press_=event->globalPosition().toPoint();
+      pressed_=true;
+      moved_=false;
+    }
+    QTabBar::mousePressEvent(event);
+  }
+  void mouseMoveEvent(QMouseEvent* event) override {
+    if (pressed_ && (event->globalPosition().toPoint()-press_).manhattanLength()>=QApplication::startDragDistance())
+      moved_=true;
+    QTabBar::mouseMoveEvent(event);
+  }
+  void mouseReleaseEvent(QMouseEvent* event) override {
+    const bool completed=pressed_ && event->button()==Qt::LeftButton;
+    if (completed) pressed_=false;
+    QTabBar::mouseReleaseEvent(event);
+    if (!completed) return;
+    const int index=tabAt(event->position().toPoint());
+    if (!moved_ && index>=0 && activateTab) activateTab(index);
+    if (finishedGesture) finishedGesture();
+  }
+  bool event(QEvent* event) override {
+    if (event->type()==QEvent::UngrabMouse && pressed_) {
+      pressed_=false;
+      if (finishedGesture) finishedGesture();
+    }
+    return QTabBar::event(event);
+  }
+private:
+  QPoint press_;
+  bool pressed_{}, moved_{};
+};
+
 // Follow the current Qt layout, including tab groups. A panel moved by the
 // user belongs to the column it actually occupies, regardless of its tool.
 class StudioDockColumns final : public QObject {
@@ -59,6 +106,7 @@ public:
                     QDockWidget *paragraph)
       : QObject(window), window_(window), character_(character),
         paragraph_(paragraph) {
+    tabOrders_=app_settings().value(QStringLiteral("studio/dockTabOrder")).toMap();
     refresh_.setSingleShot(true);
     connect(&refresh_, &QTimer::timeout, this, [this] { refreshHeaders(); });
     for (auto *d : window_->findChildren<QDockWidget *>(
@@ -73,11 +121,37 @@ public:
       auto *row = new QHBoxLayout(title);
       row->setContentsMargins(3, 0, 3, 0);
       row->setSpacing(0);
-      auto* tabs = new QWidget(title);
+      auto* tabs = new StudioTitleTabBar(title);
       tabs->setObjectName("studioTitleTabs");
-      auto* tabRow = new QHBoxLayout(tabs);
-      tabRow->setContentsMargins(0, 0, 0, 0);
-      tabRow->setSpacing(0);
+      tabs->setMovable(true);
+      tabs->setExpanding(false);
+      tabs->setUsesScrollButtons(true);
+      tabs->setContextMenuPolicy(Qt::CustomContextMenu);
+      tabs->finishedGesture=[this]{refresh_.start(0);};
+      tabs->activateTab=[this,tabs](int index) {
+        const auto id=tabs->tabData(index).toString();
+        for (auto* panel : panels_)
+          if (panel->objectName()==id) { panel->raise(); break; }
+      };
+      connect(tabs, &QTabBar::tabMoved, this, [this, tabs](int,int) {
+        QStringList order;
+        for (int i=0; i<tabs->count(); ++i) order.append(tabs->tabData(i).toString());
+        tabOrders_.insert(tabs->property("group").toString(),order);
+        app_settings().setValue(QStringLiteral("studio/dockTabOrder"),tabOrders_);
+        refresh_.start(0);
+      });
+      connect(tabs, &QTabBar::customContextMenuRequested, tabs, [tabs](const QPoint& pos) {
+        const int index=tabs->tabAt(pos);
+        if (index<0 || tabs->count()<2) return;
+        const bool chinese=LocalizationManager::instance().current_language().startsWith("zh");
+        QMenu menu(tabs);
+        auto* left=menu.addAction(chinese ? QStringLiteral("标签左移") : QStringLiteral("Move Tab Left"));
+        auto* right=menu.addAction(chinese ? QStringLiteral("标签右移") : QStringLiteral("Move Tab Right"));
+        left->setEnabled(index>0);
+        right->setEnabled(index+1<tabs->count());
+        auto* chosen=menu.exec(tabs->mapToGlobal(pos));
+        if (chosen==left || chosen==right) tabs->moveTab(index,index+(chosen==left ? -1 : 1));
+      });
       row->addWidget(tabs);
       auto *name = new QLabel(d->windowTitle(), title);
       name->setObjectName("studioPanelName");
@@ -178,6 +252,7 @@ protected:
   }
 
 private:
+  QVariantMap tabOrders_;
   static constexpr int minWidth = 280, preferredWidth = 280;
   static QString key(QDockWidget *d) {
     return "studio/fold5/" + d->objectName();
@@ -278,48 +353,48 @@ private:
   }
   void syncTabs(QDockWidget* dock) {
     auto* title = dock->titleBarWidget();
-    auto* tabs = title->findChild<QWidget*>("studioTitleTabs");
+    auto* tabs = static_cast<StudioTitleTabBar*>(title->findChild<QTabBar*>("studioTitleTabs"));
     auto* label = title->findChild<QLabel*>("studioPanelName");
-    if (collapsed(dock))
-      return;
-    QList<QDockWidget*> members = window_->tabifiedDockWidgets(dock);
-    members.removeIf([](auto* member) { return member->isHidden(); });
-    if (!members.isEmpty() && !dock->isFloating()) {
-      members.append(dock);
-      std::sort(members.begin(), members.end(), [this](auto* a, auto* b) {
-        // Registration order is stable, including Character / Paragraph.
-        return panels_.indexOf(a) < panels_.indexOf(b);
-      });
-    } else {
-      members.clear();
-    }
-    QStringList ids;
-    for (auto* member : members)
-      ids.append(member->objectName());
-    if (tabs->property("members").toStringList() != ids) {
-      tabs->setProperty("members", ids);
-      auto* layout = tabs->layout();
-      while (auto* item = layout->takeAt(0)) {
-        delete item->widget();
-        delete item;
-      }
-      for (auto* member : members) {
-        auto* tab = new QToolButton(tabs);
-        tab->setObjectName("studioTitleTab");
-        tab->setText(member->windowTitle());
-        tab->setCheckable(true);
-        tab->setChecked(member == dock);
-        tab->setFocusPolicy(Qt::NoFocus);
-        // Drag the active title like an ungrouped dock. Clicking a neighbour raises it.
-        tab->setAttribute(Qt::WA_TransparentForMouseEvents, member == dock);
-        connect(member, &QWidget::windowTitleChanged, tab, &QToolButton::setText);
-        connect(tab, &QToolButton::clicked, member, &QWidget::raise);
-        layout->addWidget(tab);
-      }
-    }
-    tabs->setVisible(!ids.isEmpty());
-    label->setVisible(ids.isEmpty());
+    if (collapsed(dock) || tabs->pressed()) return;
 
+    auto members=window_->tabifiedDockWidgets(dock);
+    members.removeIf([](auto* member) { return member->isHidden(); });
+    if (members.isEmpty() || dock->isFloating()) {
+      tabs->hide();
+      label->show();
+      return;
+    }
+
+    members.append(dock);
+    std::sort(members.begin(),members.end(),[this](auto* a,auto* b) {
+      return panels_.indexOf(a)<panels_.indexOf(b);
+    });
+    QStringList groupIds;
+    for (auto* member : members) groupIds.append(member->objectName());
+    auto groupKey=groupIds;
+    groupKey.sort(Qt::CaseSensitive);
+    const auto key=groupKey.join(u',');
+    auto order=tabOrders_.value(key).toStringList();
+    if (order.size()!=groupIds.size() || QSet<QString>(order.begin(),order.end())!=
+                                         QSet<QString>(groupIds.begin(),groupIds.end()))
+      order=groupIds;
+
+    QStringList existing;
+    for (int i=0;i<tabs->count();++i) existing.append(tabs->tabData(i).toString());
+    const QSignalBlocker blocked(tabs);
+    if (existing!=order) {
+      while (tabs->count()) tabs->removeTab(tabs->count()-1);
+      for (const auto& id : order) tabs->setTabData(tabs->addTab(QString{}),id);
+    }
+    tabs->setProperty("group",key);
+    for (int i=0;i<order.size();++i) {
+      const auto index=groupIds.indexOf(order[i]);
+      const auto text=members[index]->windowTitle();
+      if (tabs->tabText(i)!=text) tabs->setTabText(i,text);
+    }
+    tabs->setCurrentIndex(order.indexOf(dock->objectName()));
+    tabs->show();
+    label->hide();
   }
   void refreshHeaders() {
     // QMainWindow creates these tab bars lazily. The visible switchers share

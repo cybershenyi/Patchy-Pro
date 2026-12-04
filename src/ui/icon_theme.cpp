@@ -240,7 +240,8 @@ QStringList literal_color_icon_names() {
   // The Quick Mask tint is the mask overlay's own red, which does not change
   // with the scheme either; its frame and diagonal are icon ink.
   return {QStringLiteral("default-colors"), QStringLiteral("swap-colors"), QStringLiteral("quick-mask"),
-          QStringLiteral("quick-mask-on")};
+          QStringLiteral("quick-mask-on"), QStringLiteral("profile-rednote"),
+          QStringLiteral("profile-bilibili")};
 }
 
 QStringList stylesheet_referenced_icon_names() {

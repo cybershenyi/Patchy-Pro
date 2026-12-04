@@ -1339,6 +1339,7 @@ void select_font_name_on_click(QFontComboBox* combo) {
 
 FontPickerCombo::FontPickerCombo(QWidget* parent) : QFontComboBox(parent) {
   select_font_name_on_click(this);
+  setInsertPolicy(QComboBox::NoInsert);
   // Before any connection below: QFontComboBox repopulates a QStringListModel subclass as its own
   // (on setCurrentFont, writing-system changes and fontDatabaseChanged). Refilling it lets the
   // current font take the plain name of its row.
@@ -1369,7 +1370,9 @@ FontPickerCombo::FontPickerCombo(QWidget* parent) : QFontComboBox(parent) {
           [this] { show_row_display_name(true); });
   // Any pick replaces a missing family (GitHub issue 652). Connected before the Recent recorder
   // so row_family() there is the picked row, not the missing name.
-  connect(this, &QFontComboBox::currentFontChanged, this, [this] { set_missing_family(QString()); });
+  connect(this, &QFontComboBox::currentFontChanged, this, [this] {
+    if (!lineEdit()->hasFocus() || !lineEdit()->isModified()) set_missing_family(QString());
+  });
   connect(this, &QComboBox::activated, this, [this] {
     set_missing_family(QString());
     show_row_display_name(false);  // a family name typed in full leaves the edit modified
@@ -1422,14 +1425,17 @@ bool FontPickerCombo::eventFilter(QObject* watched, QEvent* event) {
       // English name would be added as a row of its own and become the font's family.
       const auto typed = lineEdit()->text();
       const auto family = font_display_names().family_for_display_name(typed);
-      if (family != typed) {
-        if (const int row = findText(family, Qt::MatchExactly | Qt::MatchCaseSensitive); row >= 0) {
-          setCurrentIndex(row);
-          show_row_display_name(true);
-          emit activated(row);
-          return true;
-        }
+      if (const int row = findText(family.trimmed(), Qt::MatchFixedString); row >= 0) {
+        const auto chosen = itemText(row);
+        lineEdit()->setModified(false);
+        setCurrentIndex(row);
+        if (currentFont().family() != chosen) setCurrentFont(QFont(chosen));
+        lineEdit()->setText(font_display_names().display_name(chosen));
+        lineEdit()->setModified(false);
+        emit activated(row);
+        return true;
       }
+      if (lineEdit()->isModified()) return true;
     }
   }
   return QFontComboBox::eventFilter(watched, event);
@@ -1806,6 +1812,7 @@ void FontPickerCombo::showPopup() {
     // signal, and this slot, were freed under it (a crash on Return in the search field).
     const QPointer<QWidget> alive(popup);
     popup->hide();
+    lineEdit()->setModified(false);
     setCurrentIndex(source_row);  // fires currentFontChanged through the stock combo path
     // ... unless the control was ALREADY parked on that row while its current font named a
     // different family. A missing font cannot be a row (it is not in the database), so a type

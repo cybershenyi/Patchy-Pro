@@ -13,7 +13,7 @@ inline bool workspace_backup_key(const QString& key) {
       "hotkeySets/active", "hotkeySets/toolModifiers", "window/panelLayoutVersion",
       "window/hiddenPanels", "window/collapsedPanels", "window/frontPanel", "window/frontPanels",
       "window/panelOrder", "window/panelGroups", "window/panelSplitterState", "window/showPanelTitles",
-      "window/panelColumnWidth", "customActions/library", "customActions/colors", "customActions/groups", "studio/dockLayout5"};
+      "window/panelColumnWidth", "customActions/library", "customActions/colors", "customActions/groups", "studio/dockLayout5", "studio/dockTabOrder"};
   return fields.contains(key) || key.startsWith("hotkeys/") || key.startsWith("hotkeySets/user/") ||
          key.startsWith("studio/fold5/") || key.startsWith("studio/workspaces/");
 }

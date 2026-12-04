@@ -819,7 +819,7 @@ public:
     auto* disk = w.findChild<QAbstractButton*>("welcomeScratchSettings");
     auto* capacity = disk->findChild<QLabel*>("welcomeScratchCapacity");
     auto* usage = disk->findChild<QProgressBar*>("welcomeScratchUsage");
-    require(title && title->isVisible() && title->text().contains("1.46.45"), "current release at startup");
+    require(title && title->isVisible() && title->text().contains("1.46.47"), "current release at startup");
     require(title->mapTo(&w, QPoint(0,0)).x()<w.width()/3, "release at top left");
     require(history && previous && previous->isHidden(), "history initially folded");
     require(capacity->text().contains('\n') && capacity->height() >= capacity->sizeHint().height()
@@ -1389,8 +1389,11 @@ public:
         stamp->grab().save(dir+"/watermark-"+suffix+".png");
       }
     }
-    QTimer::singleShot(0,[] {
+    QTimer::singleShot(0,[dir] {
       auto* panel=qobject_cast<QDialog*>(QApplication::activeModalWidget());
+      auto* preset=panel->findChild<QToolButton*>("exportCameraPreset");
+      require(preset && preset->menu(), "camera presets retain the model menu");
+      if (!dir.isEmpty()) preset->grab().save(dir+"/metadata-preset-dark.png");
       auto fields=panel->findChildren<QLineEdit*>(QString(),Qt::FindDirectChildrenOnly);
       require(fields.size()>=7,"editable EXIF controls");
       for(auto [i,value] : std::array<std::pair<int,const char*>,3>{{{1,"Test camera"},{5,"-31.25"},{6,"121.5"}}}){
@@ -1488,6 +1491,19 @@ public:
     window.switch_studio_workspace("author");
     QApplication::processEvents();
     require(layers->x()<properties->x(),"recommended workspace restored");
+    window.switch_studio_workspace("graphics");
+    QApplication::processEvents();
+    QTabBar* layerTabs=nullptr;
+    for (auto* tabs : window.findChildren<QTabBar*>("studioTitleTabs")) {
+      if (tabs->isVisible() && tabs->count()==3) layerTabs=tabs;
+    }
+    require(layerTabs && layerTabs->isMovable(),"layer, channel and path tabs are reorderable");
+    const QString first=layerTabs->tabText(0);
+    layerTabs->moveTab(0,2);
+    QApplication::processEvents();
+    require(layerTabs->tabText(2)==first,"tab move reorders the three panels");
+    require(app_settings().value("studio/dockTabOrder").toMap().value(layerTabs->property("group").toString()).toStringList().size()==3,
+            "tab order is saved for the group");
     std::cout<<"PASS workspaces, partial migration, default view, two embedded profiles and date components"<<std::endl;
   }
   static void check_action_row_edits() {
@@ -1592,6 +1608,35 @@ public:
       surface->set_tool(tool);surface->update();settle();
       require(!fill->isVisible(),"other tools hide pinned selection actions");
     }
+    const auto assertAssistantBounds = [surface] {
+      const auto bounds = surface->view_content_rect();
+      for (const auto* name : {"assistantComposer", "canvasAssistantLaunch", "canvasCritique"}) {
+        auto* control = surface->findChild<QWidget*>(name);
+        require(control && control->isVisible() && bounds.contains(QRectF(control->geometry())),
+                "canvas assistant controls stay inside the artwork viewport");
+      }
+    };
+    surface->set_rulers_visible(false);
+    settle();
+    assertAssistantBounds();
+    const int unruledTop = surface->findChild<QWidget*>("assistantComposer")->y();
+    surface->set_rulers_visible(true);
+    settle();
+    assertAssistantBounds();
+    require(surface->findChild<QWidget*>("assistantComposer")->y() > unruledTop,
+            "showing rulers immediately moves all canvas assistant controls down");
+    const auto out = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+    for (const auto scheme : {ColorSchemePreference::Light, ColorSchemePreference::Dark}) {
+      ThemeManager::instance().set_preference(scheme, false);
+      settle();
+      for (const auto* name : {"canvasAssistantAddReference", "canvasAssistantMicrophone"}) {
+        auto* button = surface->findChild<QAbstractButton*>(name);
+        require(button && !button->icon().pixmap(QSize(36,36), 3.0).isNull(),
+                "canvas assistant glyph renders at high pixel density");
+      }
+      if (!out.isEmpty()) surface->grab(QRect(0,0,surface->width(),100)).save(
+          out + (scheme == ColorSchemePreference::Light ? "/assistant-ruler-light.png" : "/assistant-ruler-dark.png"));
+    }
     surface->set_tool(CanvasTool::Text);
     w.add_text_at({12,24});
     auto* inlineText=surface->findChild<QTextEdit*>("inlineTextEditor");
@@ -1601,7 +1646,29 @@ public:
     settle();
     require(toolbar->isVisible() && toolbar->findChild<QComboBox*>("floatingTextFace")->isVisible() && !fill->isVisible(),
             "text toolbar shows typography without selection actions");
+    auto* font=w.text_font_combo_;
+    w.activateWindow();
+    font->lineEdit()->setFocus();
+    settle();
+    require(font->lineEdit()->hasFocus(), "font name field takes keyboard focus");
+    font->lineEdit()->selectAll();
+    QKeyEvent backspace(QEvent::KeyPress,Qt::Key_Backspace,Qt::NoModifier);
+    QApplication::sendEvent(font->lineEdit(),&backspace);
+    settle();
+    require(font->lineEdit()->text().isEmpty(),"font field stays empty after deleting the name");
+    const auto chosenRow=std::max(0,font->currentIndex()+1)%font->count();
+    const auto chosenName=font->itemText(chosenRow);
+    font->lineEdit()->insert(chosenName);
+    QKeyEvent enter(QEvent::KeyPress,Qt::Key_Return,Qt::NoModifier);
+    QApplication::sendEvent(font->lineEdit(),&enter);
+    settle();
+    require(font->currentFont().family()==chosenName,"an installed font can be picked by typing and pressing Enter");
     const auto capture=qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+    for (auto* id : {"profile-github","profile-rednote","profile-bilibili"}) {
+      auto* profile=w.findChild<QToolButton*>(id);
+      require(profile && !profile->icon().isNull() && profile->property("profileUrl").toUrl().isEmpty(),
+              "footer profile icons exist and await links");
+    }
     if(!capture.isEmpty())toolbar->grab().save(capture+"/text-mist-dark.png");
     QWidget bar;auto* flow=new FlowLayout(&bar,0,0);flow->setContentsMargins(0,0,0,0);
     QSet<QWidget*> widgets;

@@ -91,6 +91,7 @@
 #include <QSpinBox>
 #include <QStandardPaths>
 #include <QTabBar>
+#include <QVersionNumber>
 #include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTextBlock>
@@ -819,7 +820,9 @@ public:
     auto* disk = w.findChild<QAbstractButton*>("welcomeScratchSettings");
     auto* capacity = disk->findChild<QLabel*>("welcomeScratchCapacity");
     auto* usage = disk->findChild<QProgressBar*>("welcomeScratchUsage");
-    require(title && title->isVisible() && title->text().contains("1.46.47"), "current release at startup");
+    require(title && title->isVisible(), "current release at startup");
+    const auto current=QVersionNumber::fromString(title->text().section(u' ', -1));
+    require(!current.isNull(), "welcome panel shows a release version");
     require(title->mapTo(&w, QPoint(0,0)).x()<w.width()/3, "release at top left");
     require(history && previous && previous->isHidden(), "history initially folded");
     require(capacity->text().contains('\n') && capacity->height() >= capacity->sizeHint().height()
@@ -852,10 +855,15 @@ public:
     notes->setMaximumWidth(QWIDGETSIZE_MAX);
     history->click();
     const auto past = previous->findChildren<QToolButton*>("welcomePastRelease");
-    require(previous->isVisible() && past.size()==5 && past.front()->text()=="1.46.43"
-            && past.back()->text()=="1.44.39","five latest prior releases in order");
+    require(previous->isVisible() && past.size()==5,"five prior releases are available");
+    auto prior=current;
+    for (auto* release : past) {
+      const auto version=QVersionNumber::fromString(release->text());
+      require(!version.isNull() && version<prior,"prior releases are in descending version order");
+      prior=version;
+    }
     past.front()->click();
-    require(previous->findChild<QTextBrowser*>()->toPlainText().contains("1.46.43"),"offline history text");
+    require(previous->findChild<QTextBrowser*>()->toPlainText().contains(past.front()->text()),"offline history text");
     history->click();
     auto* welcome=w.findChild<QPushButton*>("welcomeHotkeys");
     auto* menu=welcome->menu();

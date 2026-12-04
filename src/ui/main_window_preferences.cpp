@@ -56,6 +56,7 @@
 #include "ui/layer_list_widget.hpp"
 #include "ui/localization.hpp"
 #include "ui/measurement_units.hpp"
+#include "ui/start_panel.hpp"
 #include "ui/stress_test.hpp"
 #include "ui/theme_file.hpp"
 #include "ui/theme_manager.hpp"
@@ -389,12 +390,15 @@ void keep_preferences_fields_compact(QWidget& pages) {
       combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
       combo->setMinimumContentsLength(kPreferencesComboMinimumCharacters);
     }
-    // An explicit minimum replaces the size hint's in the layout: keep the larger.
-    combo->setMinimumWidth(std::max(combo->minimumSizeHint().width(), kPreferencesComboMinWidth));
+    // An explicit minimum replaces the size hint's in the layout: keep the larger. A minimum
+    // the page set itself stays too (the CMYK profile list at a larger text size: this pass
+    // used to put it back to 24 characters and clip the entry the page had made room for).
+    const int minimum =
+        std::max({combo->minimumSizeHint().width(), kPreferencesComboMinWidth, combo->minimumWidth()});
+    combo->setMinimumWidth(minimum);
     combo->setMaximumWidth(combo->sizeAdjustPolicy() == QComboBox::AdjustToMinimumContentsLengthWithIcon
-                               ? std::max(kPreferencesFieldMaxWidth, combo->minimumSizeHint().width())
-                               : std::max({combo->sizeHint().width(), combo->minimumSizeHint().width(),
-                                           kPreferencesComboMinWidth}));
+                               ? std::max(kPreferencesFieldMaxWidth, minimum)
+                               : std::max(combo->sizeHint().width(), minimum));
     // The open list shows every entry whole, however compact the box (GitHub issue 489).
     fit_combo_popup_to_entries(*combo);
   }
@@ -874,6 +878,28 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
   recovery_layout->addWidget(recovery_combo);
   recovery_layout->addStretch(1);
   application_form->addRow(recovery_row);
+  // The Home Screen's list deletes the grid's cached thumbnails at quit unless this is on
+  // (GitHub issue 750; docs/ui-conventions-menus.md, "Recent file thumbnails"). Off by
+  // default: the list is how a user keeps no pictures of their files on disk.
+  auto* keep_recent_thumbnails_check =
+      new WrappingCheckBox(tr("Keep Home Screen thumbnails in List view"), application_group);
+  keep_recent_thumbnails_check->setObjectName(QStringLiteral("preferencesKeepRecentThumbnailsInListCheck"));
+  keep_recent_thumbnails_check->setToolTip(
+      tr("When disabled, quitting with Recent Files in List view deletes the thumbnails made for Grid view. "
+         "When enabled, they are kept, so Grid view shows them again without making them."));
+  keep_recent_thumbnails_check->setChecked(stored_start_panel_keep_thumbnails_in_list_view());
+  application_form->addRow(keep_recent_thumbnails_check);
+  // Recent files on a network location are read in the background for their grid thumbnails
+  // unless this is off (docs/ui-conventions-menus.md, "Network locations").
+  auto* network_recent_thumbnails_check =
+      new WrappingCheckBox(tr("Make Home Screen thumbnails for files on network locations"), application_group);
+  network_recent_thumbnails_check->setObjectName(QStringLiteral("preferencesNetworkRecentThumbnailsCheck"));
+  network_recent_thumbnails_check->setToolTip(
+      tr("When enabled, Patchy reads recent files on network locations in the background to make their "
+         "thumbnails, and leaves a location that does not answer alone for a few minutes. "
+         "When disabled, such a file gets its thumbnail only when you open or save it in Patchy."));
+  network_recent_thumbnails_check->setChecked(stored_start_panel_network_thumbnails());
+  application_form->addRow(network_recent_thumbnails_check);
 #endif
   auto* psd_import_warnings_check =
       new WrappingCheckBox(tr("Show import warnings and notes in a popup (status bar otherwise)"), application_group);
@@ -1177,6 +1203,11 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
         text_width = std::max(text_width, metrics.horizontalAdvance(cmyk_profile_combo->itemText(row)));
       }
     }
+    // The theme's style sheet reaches the combo only once it sits in the dialog, and its
+    // padding and drop-down button take about 15 pixels more than the base style
+    // allows for here. Without them the widest entry was clipped whenever it was the
+    // selected one (the Hebrew Automatic entry at 125%: 317 px of text in a 302 px field).
+    text_width += ui_text_length(15);
     QStyleOptionComboBox option;
     option.initFrom(cmyk_profile_combo);
     const auto fitted = cmyk_profile_combo->style()->sizeFromContents(
@@ -1411,14 +1442,26 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
   // Object Selection's downloaded High Quality model (docs/ai-selection-models.md): its status
   // and a way to delete it (exactly its own files; Object Selection falls back to Standard).
   configure_automatic_selection_models();
+  // The status line of a downloadable model's row. While the model is not downloaded it
+  // names the release the download comes from as a link to that release's page
+  // (model_download_source_link, GitHub issue 764), so it is rich text: every text it shows
+  // goes through set_themed_label_text, escaped.
+  const auto make_model_status_label = [](QWidget* parent, const char* name) {
+    auto* label = new QLabel(parent);
+    label->setObjectName(QLatin1String(name));
+    label->setWordWrap(true);
+    label->setTextFormat(Qt::RichText);
+    // The link by mouse and by keyboard; the text itself stays as it was, not selectable.
+    label->setTextInteractionFlags(Qt::LinksAccessibleByMouse | Qt::LinksAccessibleByKeyboard);
+    label->setOpenExternalLinks(true);
+    return label;
+  };
   if (patchy::ai::segmentation_available()) {
     auto* model_group = new QFrame(tools_page);
     model_group->setObjectName(QStringLiteral("preferencesObjectSelectionModelGroup"));
     configure_panel(model_group);
     auto* model_layout = new QHBoxLayout(model_group);
-    auto* model_status = new QLabel(model_group);
-    model_status->setObjectName(QStringLiteral("preferencesObjectSelectionModelStatus"));
-    model_status->setWordWrap(true);
+    auto* model_status = make_model_status_label(model_group, "preferencesObjectSelectionModelStatus");
     const auto model_megabytes = static_cast<int>((high_quality_model_download_bytes() + 500000) / 1000000);
     auto* download_model_button = new QPushButton(tr("Download"), model_group);
     download_model_button->setObjectName(QStringLiteral("preferencesDownloadObjectSelectionModelButton"));
@@ -1436,10 +1479,13 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
     model_layout->addWidget(delete_model_button);
     const auto refresh_model_status = [model_status, download_model_button, delete_model_button, model_megabytes] {
       const bool present = downloaded_high_quality_model_present(downloaded_models_folder());
-      model_status->setText(present ? tr("High Quality Object Selection model: downloaded (%1 MB)").arg(model_megabytes)
-                                    : tr("High Quality Object Selection model: not downloaded (%1 MB from %2)")
-                                          .arg(model_megabytes)
-                                          .arg(model_download_source_text(high_quality_model_files())));
+      set_themed_label_text(
+          *model_status,
+          present ? tr("High Quality Object Selection model: downloaded (%1 MB)").arg(model_megabytes).toHtmlEscaped()
+                  : tr("High Quality Object Selection model: not downloaded (%1 MB from %2)")
+                        .toHtmlEscaped()
+                        .arg(model_megabytes)
+                        .arg(model_download_source_link(high_quality_model_files())));
       download_model_button->setEnabled(!present);
       delete_model_button->setEnabled(present);
     };
@@ -1486,12 +1532,13 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
     ocr_layout->addWidget(ocr_heading);
     ocr_picker = new OcrEnginePicker(QStringLiteral("preferencesOcr"), ocr_group);
     ocr_layout->addWidget(ocr_picker);
-    // The PP-OCR models: status, Download and Delete (exactly their files).
+    // The PP-OCR models: status, Download and Delete (exactly their files). This row is the
+    // one place Preferences downloads them from, so the picker above leaves its own Download
+    // button out and its note says neither the size nor the source (GitHub issue 764).
     if (patchy::ai::ocr_models_supported()) {
+      ocr_picker->set_owner_offers_download(true);
       auto* ocr_models_row = new QHBoxLayout();
-      auto* ocr_models_status = new QLabel(ocr_group);
-      ocr_models_status->setObjectName(QStringLiteral("preferencesOcrModelsStatus"));
-      ocr_models_status->setWordWrap(true);
+      auto* ocr_models_status = make_model_status_label(ocr_group, "preferencesOcrModelsStatus");
       auto* download_ocr_button = new QPushButton(tr("Download"), ocr_group);
       download_ocr_button->setObjectName(QStringLiteral("preferencesDownloadOcrModelsButton"));
       download_ocr_button->setToolTip(
@@ -1507,10 +1554,13 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
       ocr_layout->addLayout(ocr_models_row);
       const auto refresh_ocr_models = [ocr_models_status, download_ocr_button, delete_ocr_button, ocr_picker] {
         const bool present = downloaded_ocr_models_present(downloaded_models_folder());
-        ocr_models_status->setText(present ? tr("PP-OCR text recognition models: downloaded (%1 MB)")
-                                                 .arg(ocr_model_download_megabytes())
-                                           : tr("PP-OCR text recognition models: not downloaded (%1)")
-                                                 .arg(ocr_model_download_summary()));
+        set_themed_label_text(*ocr_models_status,
+                              present ? tr("PP-OCR text recognition models: downloaded (%1 MB)")
+                                            .arg(ocr_model_download_megabytes())
+                                            .toHtmlEscaped()
+                                      : tr("PP-OCR text recognition models: not downloaded (%1)")
+                                            .toHtmlEscaped()
+                                            .arg(ocr_model_download_summary_link()));
         download_ocr_button->setEnabled(!present);
         delete_ocr_button->setEnabled(present);
         ocr_picker->refresh();
@@ -1736,9 +1786,7 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
     configure_panel(models_group);
     auto* models_layout = new QVBoxLayout(models_group);
     auto* models_row = new QHBoxLayout();
-    auto* watermark_status = new QLabel(models_group);
-    watermark_status->setObjectName(QStringLiteral("preferencesWatermarkModelsStatus"));
-    watermark_status->setWordWrap(true);
+    auto* watermark_status = make_model_status_label(models_group, "preferencesWatermarkModelsStatus");
     const auto watermark_megabytes = watermark_model_download_megabytes();
     auto* download_watermark_button = new QPushButton(tr("Download"), models_group);
     download_watermark_button->setObjectName(QStringLiteral("preferencesDownloadWatermarkModelsButton"));
@@ -1783,10 +1831,13 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
     refresh_watermark_page = [watermark_status, download_watermark_button, delete_watermark_button,
                               watermark_megabytes] {
       const bool present = downloaded_watermark_models_present(downloaded_models_folder());
-      watermark_status->setText(present ? tr("TrustMark watermark models: downloaded (%1 MB)").arg(watermark_megabytes)
-                                        : tr("TrustMark watermark models: not downloaded (%1 MB from %2)")
-                                              .arg(watermark_megabytes)
-                                              .arg(model_download_source_text(watermark_model_files())));
+      set_themed_label_text(
+          *watermark_status,
+          present ? tr("TrustMark watermark models: downloaded (%1 MB)").arg(watermark_megabytes).toHtmlEscaped()
+                  : tr("TrustMark watermark models: not downloaded (%1 MB from %2)")
+                        .toHtmlEscaped()
+                        .arg(watermark_megabytes)
+                        .arg(model_download_source_link(watermark_model_files())));
       download_watermark_button->setEnabled(!present);
       delete_watermark_button->setEnabled(present);
     };
@@ -2591,6 +2642,14 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
     set_stored_recovery_enabled(recovery_check->isChecked());
     set_stored_recovery_interval_minutes(recovery_combo->currentData().toInt());
     apply_recovery_preferences();
+    set_stored_start_panel_keep_thumbnails_in_list_view(keep_recent_thumbnails_check->isChecked());
+    if (const bool network_thumbnails = network_recent_thumbnails_check->isChecked();
+        network_thumbnails != stored_start_panel_network_thumbnails()) {
+      set_stored_start_panel_network_thumbnails(network_thumbnails);
+      if (start_panel_ != nullptr) {
+        start_panel_->set_network_thumbnails_enabled(network_thumbnails);
+      }
+    }
 #endif
 #ifdef Q_OS_WIN
     {
@@ -3216,15 +3275,19 @@ void MainWindow::new_guide_layout_dialog() {
     if (exec_dialog(input) != QDialog::Accepted) {
       return;
     }
-    const auto name = input.textValue().simplified();
+    // A preset name is saved with the settings, so it is taken without a direction isolate, and
+    // compared with the plain text of the translated built-in names (an isolated name never
+    // equals a typed one).
+    const auto name = without_direction_isolates(input.textValue()).simplified();
     if (name.isEmpty()) {
       (void)show_warning_message(&dialog, title, tr("Enter a name for the preset."), QMessageBox::Ok, QMessageBox::Ok,
                                  QStringLiteral("newGuideLayoutPresetNameMessageBox"));
       return;
     }
-    bool builtin = name.compare(tr("Custom"), Qt::CaseInsensitive) == 0;
+    bool builtin = name.compare(without_direction_isolates(tr("Custom")), Qt::CaseInsensitive) == 0;
     for (const auto& preset : presets) {
-      builtin = builtin || name.compare(translate_data_text(preset.name), Qt::CaseInsensitive) == 0 ||
+      builtin = builtin ||
+                name.compare(without_direction_isolates(translate_data_text(preset.name)), Qt::CaseInsensitive) == 0 ||
                 name.compare(QLatin1String(preset.name), Qt::CaseInsensitive) == 0;
     }
     if (builtin) {

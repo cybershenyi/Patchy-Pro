@@ -876,7 +876,7 @@ void ui_document_tab_scroll_arrows_render_inside_the_bar() {
 
   std::vector<QToolButton*> arrows;
   for (auto* button : tab_bar->findChildren<QToolButton*>()) {
-    if (button->isVisible()) {
+    if (button->isVisible() && (button->arrowType() == Qt::LeftArrow || button->arrowType() == Qt::RightArrow)) {
       arrows.push_back(button);
     }
   }

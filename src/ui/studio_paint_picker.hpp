@@ -15,7 +15,7 @@ class CanvasWidget;
 class ScriptEngineHost;
 
 struct InspectorPaint {
-  QColor color{Qt::black};
+  QColor color{Qt::black};  // color-literal-ok: initial document paint color
   int opacity{100};
   bool visible{true};
   VectorFill value{};

@@ -59,13 +59,19 @@ class StartPanel final : public QWidget {
 
   // Recent Files as a grid of thumbnails or as the list (GitHub issue 750). The two buttons
   // beside the filter switch it; the choice is stored (`startPanel/recentFilesGridView`,
-  // app_settings.hpp) and the grid is the default. Choosing the list deletes the cached
-  // thumbnails. The browser build keeps no recent files, so it has the list only and no buttons.
+  // app_settings.hpp) and the grid is the default. Choosing the list keeps the cached
+  // thumbnails while Patchy runs, so going back to the grid shows them at once; MainWindow
+  // deletes them when it quits with the list still chosen, unless Preferences keeps them
+  // (stored_start_panel_keep_thumbnails_in_list_view). The browser build keeps no recent
+  // files, so it has the list only and no buttons.
   [[nodiscard]] bool recent_grid_view() const noexcept { return recent_grid_view_; }
   void set_recent_grid_view(bool grid);
   // The pictures behind the grid. MainWindow gives it the composite of a document it just
   // opened or saved and tells it which entries left the stored recent list.
   [[nodiscard]] RecentThumbnailCache& recent_thumbnails() { return *recent_thumbnails_; }
+  // Preferences changed whether recent files on network locations are read for their pictures:
+  // every cell gets another look under the new rule.
+  void set_network_thumbnails_enabled(bool enabled);
   // New, Clipboard and Open stand in a column beside the header while the panel has the room
   // for both side by side, else in a row under the header (GitHub issue 750 follow-up).
   [[nodiscard]] bool buttons_beside_header() const noexcept { return buttons_beside_header_; }
@@ -87,6 +93,8 @@ class StartPanel final : public QWidget {
   void recent_file_context_menu_requested(const QString& path, const QPoint& global_position);
   // The remove (x) button on a hovered recent row (GitHub issue 157).
   void recent_file_remove_requested(const QString& path);
+  // The Clear button beside the Recent Files heading; MainWindow asks before it clears.
+  void clear_recent_files_requested();
   // The user switched between the list and the grid.
   void recent_grid_view_changed(bool grid);
   // minimumSizeHint() changed (a language, the text size, the recent files appearing).
@@ -113,6 +121,8 @@ class StartPanel final : public QWidget {
   // Sets how wide the Recent Files section may grow: by view, and in the grid by how many
   // entries there are to fill a row.
   void update_recent_section_width();
+  // Keeps Clear, List and Grid as wide as their text in a narrow panel.
+  void pin_recent_header_buttons();
   // Puts the buttons beside the header or under it, by the panel's width.
   void update_buttons_placement();
   [[nodiscard]] bool buttons_fit_beside_header() const;
@@ -131,6 +141,7 @@ class StartPanel final : public QWidget {
   QLineEdit* recent_filter_edit_{nullptr};
   QWidget* recent_section_{nullptr};
   RecentFileList* recent_list_{nullptr};
+  QToolButton* recent_clear_button_{nullptr};
   QToolButton* recent_list_view_button_{nullptr};
   QToolButton* recent_grid_view_button_{nullptr};
   RecentThumbnailCache* recent_thumbnails_{nullptr};

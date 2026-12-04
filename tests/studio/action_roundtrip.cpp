@@ -98,6 +98,32 @@ static void require(bool ok, const char *why) {
 class StudioActionTest {
 public:
   // The test driver supplies a loopback fixture which waits for both requests before replying.
+  static void time_export(const QString& dir, const QString& path) {
+    MainWindow window;
+    window.show();
+    app_settings().setValue("studio/imageExportRoot", dir);
+    window.open_document_path(path);
+    require(window.has_active_document(),"open performance fixture");
+    QApplication::processEvents();
+    QElapsedTimer clock;
+    qint64 first=-1, landing=-1;
+    QTimer probe;
+    probe.setTimerType(Qt::PreciseTimer);
+    QObject::connect(&probe,&QTimer::timeout,&window,[&] {
+      if (first<0 && export_lift_position(&window)>=0) first=clock.elapsed();
+      auto* card=window.findChild<QFrame*>("quickExportCard");
+      if (landing<0 && card && card->isVisible()) landing=clock.elapsed();
+    });
+    clock.start();
+    probe.start(8);
+    window.studio_quick_export(false);
+    const auto written=clock.elapsed();
+    QEventLoop finish;
+    QTimer::singleShot(1200,&finish,&QEventLoop::quit);
+    finish.exec();
+    require(first>=0 && landing>=0,"observed native flight and landing");
+    std::cout<<"First observed flight "<<first<<" ms, landed "<<landing<<" ms, export returned "<<written<<" ms\n";
+  }
   static void check_export_card(const QString& dir, const QString& nativeReceiver = {}) {
     MainWindow window;
     window.resize(1000,760);
@@ -155,6 +181,12 @@ public:
     capture("lift");
     wait(900);
     capture("land");
+    auto* landedImage = card->findChild<QLabel*>(QString(), Qt::FindDirectChildrenOnly);
+    require(landedImage, "landed image exists");
+    const QImage enabledFrame = landedImage->grab().toImage();
+    card->setEnabled(false);
+    require(landedImage->grab().toImage() == enabledFrame, "export photo retains its pixels during save");
+    card->setEnabled(true);
     if (qEnvironmentVariableIsSet("PATCHY_TEST_CARD_TIMING")) {
       require(samples.size()>5,"display delivered animation frames");
       std::sort(samples.begin(),samples.end());
@@ -593,6 +625,27 @@ public:
     require(width() > first + 20, "background grew after editing text");
     w.undo();
     require(std::abs(width() - first) < 1, "one undo restores text and layout");
+    {
+      Document previous=w.document(), current=previous, local=previous;
+      local.find_layer(text)->set_name("Instance caption");
+      auto* newShape=current.find_layer(shape);
+      auto v=*newShape->vector_shape();
+      v.fill.color={34,180,87};
+      newShape->set_vector_shape(v);
+      require(inherit_component_properties(local,previous,current),"instance inherited the master fill");
+      require(local.find_layer(shape)->vector_shape()->fill.color==v.fill.color &&
+              local.find_layer(text)->name()=="Instance caption","local override and inherited paint coexist");
+      auto* inner=local.find_layer(frame);
+      auto cfg=studio_layer_settings(*inner,"paut"); cfg["widthMode"]=2;
+      set_studio_layer_settings(*inner,"paut",cfg);
+      Layer outer(local.allocate_layer_id(),"Outer",LayerKind::Group);
+      outer.children().push_back(local.find_layer(shape)->clone_with_id(local.allocate_layer_id()));
+      outer.children().push_back(*inner);
+      set_studio_layer_settings(outer,"paut",{{"widthMode",1},{"width",310},{"left",25},{"right",15}});
+      require(reflow_studio_group(local,outer),"reflow nested container");
+      const auto b=outer.children()[1].children()[0].vector_shape()->path.bounds();
+      require(b && std::abs(b->right-b->left-270)<1,"nested Fill uses the parent inner width");
+    }
     w.select_layers_in_layer_list({frame}, frame);
     button("Create component")->click();
     const auto main = *w.document().active_layer_id();
@@ -1327,7 +1380,7 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
-      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.44.41 Beta");
+      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.46.42 Beta");
       require(w.windowTitle() == studioTitle, "welcome window title");
       {
         const QString folder = dir + "/Templates";
@@ -2518,6 +2571,7 @@ int main(int argc, char **argv) {
       patchy::ui::StudioActionTest::check_dispatch(tmp.path());
       return 0;
     }
+    if (argc == 3 && QByteArray(argv[1]) == "--time-export") {patchy::ui::StudioActionTest::time_export(tmp.path(),QString::fromLocal8Bit(argv[2]));return 0;}
     if (argc == 3 && QByteArray(argv[1]) == "--check-export-native") { patchy::ui::StudioActionTest::check_export_card(tmp.path(),QString::fromLocal8Bit(argv[2])); return 0; }
     if (argc == 2 && QByteArray(argv[1]) == "--check-selection-tasks") {patchy::ui::StudioActionTest::check_selection_tasks(tmp.path());return 0;}
     if (argc == 2 && QByteArray(argv[1]) == "--check-export-card") {patchy::ui::StudioActionTest::check_export_card(tmp.path());return 0;}

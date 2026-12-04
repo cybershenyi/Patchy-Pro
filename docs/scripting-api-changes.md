@@ -1,21 +1,19 @@
 # Scripting API compatibility
 
 `app.apiVersion` is 1. Bump it only for breaking API changes. Every addition and
-behavioral change is recorded here, newest first, in the same change that makes it; the
-entries are a permanent record. Earlier entries are in four archives:
+behavioral change is recorded here, newest first, in the same change that makes it.
 
-- [Through September 30, 2026](scripting-api-changes-through-2026-09-30.md)
-- [October 1 to 19](scripting-api-changes-2026-10-01-to-19.md)
-- [October 20 to 28](scripting-api-changes-2026-10-20-to-28.md)
-- [October 28 to November 10](scripting-api-changes-2026-10-28-to-11-10.md)
+Related documents:
 
-Rollover: once this file passes 27,000 bytes, move its oldest entries, unchanged and in order,
-out of it until about 12,000 bytes remain, so the next rollover is weeks away. They go into the
-newest archive (the last one named above) until that archive nears 27,000 bytes, then into a new
-archive. Renaming the newest archive for its new end date changes one link in each file that
-links it. Archives are frozen records: when entries move into one, links to them from other
-documents point at the archive file without a `#anchor`, and an archived file is edited only
-when `python scripts/check-docs.py` reports a broken link in it.
+- [scripting-api-changes-earlier.md](scripting-api-changes-earlier.md): behavioral changes before the entries below, one line each.
+
+Rollover: once this file passes 27,000 bytes, take its oldest entries out until about 12,000
+bytes remain, so the next rollover is weeks away. An additive entry is dropped: `patchy.d.ts` and
+the scripting guide describe the current API, and the tests pin its identifiers. An entry that
+changed what an existing call does becomes one line at the top of
+[scripting-api-changes-earlier.md](scripting-api-changes-earlier.md): the date, the call, what it
+does now and what it did before. Code and docs that point at an entry cite its pinning test or the
+feature's doc, never "the change log, <date>", so a rollover breaks nothing.
 
 Every entry below is API 1.
 
@@ -56,13 +54,23 @@ Background Eraser's Protect Foreground Color for scripts
 that color as to the sampled color is not erased, and one only slightly closer to the sampled
 color is erased in part. Without the option nothing is protected, as before. The key is permanent, as is the settings key
 `tools/backgroundEraserProtectForeground`.
+
 2026-11-17 (behavioral change): `recognizeText` with `grouping: "blocks"` never puts two lines of
 one row into one text layer. Lines that sit side by side (a title and a label beside it, a row of
 buttons, two columns under a line that spans them) used to become separate lines of one layer
 when each was close to the same line above or below; now each such line is its own layer on its
-own place ([ocr.md](ocr-blocks.md#one-line-per-row)). With `layers: "replace"` the Paper layer is white as before,
+own place ([ocr-blocks.md](ocr-blocks.md#one-line-per-row)). With `layers: "replace"` the Paper layer is white as before,
 except over a dark image, where it takes that image's background color so the light text sampled
 from it shows.
+
+2026-12-02 (behavioral change): `app.buildBookPdf` with `pageSize: "median"` (also the default of a
+book that saved that policy) writes pages large enough for every clearly larger page of the book.
+The size is still the median of the measured pages, but a page more than 2% (and at least 0.04
+inch) larger on an axis grows that axis, so one tall or wide page in a book is no longer cut to
+the median; the smaller pages keep their size with white around them
+([book-scan-page-sizes.md](book-scan-page-sizes.md)). A book whose pages are one size exports the size
+it did. With every `pageSize`, a page smaller than the page size is white beside its own box where
+it showed the scanner's background. The token `"median"` is unchanged.
 
 2026-11-17 (addition): `app.buildBookPdf` options `searchable` (boolean; default: the choice
 saved in the book project), `ocrEngine` and `ocrLanguage` (strings; default: the stored picks,
@@ -135,6 +143,7 @@ keys and tokens, the hotkey command ids `tools.color_replacement` and `tools.cyc
 settings keys `tools/colorReplaceMode`, `tools/colorReplaceSampling`, `tools/colorReplaceLimits`,
 `tools/colorReplaceTolerance`, `tools/colorReplaceAntiAlias`. Works at 8, 16 and 32 bits. Pinned by
 `ui_script_replace_color_strokes_and_validation`.
+
 2026-11-13 (addition): text on a path (GitHub issue 717, [path-text.md](path-text.md#scripting)).
 `doc.addTextLayer(text, {path, pathRange})` sets the text along a copy of one open or closed
 `PatchyVectorPath` contour in document pixels; `pathRange` is `{start, end}` in segment units
@@ -145,6 +154,7 @@ snapshot of the contour or `null` and is assignable (`null` leaves a rectangular
 `layer.flipTextPath()` reverses the contour. Each throws before any change on a contour that is
 not one subpath of at least two anchors, on a range outside the contour, and on a layer that is
 not editable text. Pinned by `ui_text_path_script_creation_range_flip_and_undo`.
+
 2026-11-12 (addition): `doc.selection.selectColorRange(options)` is Select > Color Range (GitHub
 issue 709, [color-range.md](color-range.md)): a soft selection from each pixel's own color.
 Options: `range` (`"sampled"`, the default, or `"reds"`, `"yellows"`, `"greens"`, `"cyans"`,
@@ -154,6 +164,7 @@ color), `fuzziness` (whole number 0 to 200, default 40), `invert`, `operation` (
 `"subtract"`, `"intersect"`) and `sampleAllLayers` (default true). It throws on an unknown option,
 range or color and on a value out of range, before the selection changes. Works at 8, 16 and 32
 bits. Pinned by `ui_script_select_color_range_selects_by_color`.
+
 2026-11-11 (behavioral): `doc.resizeCanvas` no longer leaves the Background's name and locks on a
 layer that stopped being the Background (GitHub issue 701,
 [background-layer.md](background-layer.md#canvas-changes)). With options, a resize that leaves the
@@ -163,6 +174,7 @@ only grows the canvas keeps the Background and fills as before, now whatever the
 named. Without options, any new size releases it the same way. Documents made by
 `app.newDocument` have no Background and are unchanged. Pinned by
 `ui_script_resize_canvas_keeping_pixels_turns_background_into_layer_0`.
+
 2026-11-10 (behavioral): `addShape` with a `line` geometry centers the line's stroke unless the
 appearance names an `alignment`; it was inside, where the stroke never showed past the line's
 weight (local-051, [vector-tools-lines.md](vector-tools-lines.md#a-lines-stroke)). The other shapes keep

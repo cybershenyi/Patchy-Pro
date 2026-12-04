@@ -451,19 +451,19 @@ protected:
       path.lineTo(center - side);
       path.closeSubpath();
     }
-    p.setPen(QPen(QColor(0, 0, 0, 135), 3));
+    p.setPen(QPen(QColor(0, 0, 0, 135), 3));  // color-literal-ok: contrast shadow over artwork
     p.drawPath(path);
-    p.setPen(QPen(Qt::white,1));
+    p.setPen(QPen(Qt::white,1));  // color-literal-ok: paired light gradient guide over artwork
     p.drawPath(path);
-    p.setBrush(Qt::white);
+    p.setBrush(Qt::white);  // color-literal-ok: gradient endpoint over artwork
     for (auto pt : {line.p1(), line.p2()})
       p.drawEllipse(pt, 4, 4);
     for (int i = 1; i < int(gradient_.color_stops.size()); ++i) {
       p.save();
       p.translate(pointAt(midpoint(i)));
       p.rotate(45);
-      p.setBrush(Qt::white);
-      p.setPen(Qt::darkGray);
+      p.setBrush(Qt::white);  // color-literal-ok: gradient center handle over artwork
+      p.setPen(palette().mid().color());
       p.drawRect(QRectF(-3, -3, 6, 6));
       p.restore();
     }
@@ -471,16 +471,16 @@ protected:
       const auto &stop = gradient_.color_stops[i];
       const auto rect =
           QRectF(stopPosition(stop.location) - QPointF(7, 7), QSizeF(14, 14));
-      p.fillRect(rect, Qt::white);
+      p.fillRect(rect, Qt::white);  // color-literal-ok: transparency swatch base
       for (int y = 0; y < 2; ++y)
         for (int x = 0; x < 2; ++x)
           p.fillRect(QRectF(rect.x() + 7 * x, rect.y() + 7 * y, 7, 7),
-                     (x + y) % 2 ? Qt::white : Qt::lightGray);
+                     (x + y) % 2 ? Qt::white : Qt::lightGray);  // color-literal-ok: transparency checkerboard
       auto c = color(stop.color);
       c.setAlphaF(gradient_stop_opacity(gradient_, stop.location));
       p.fillRect(rect, c);
       p.setPen(QPen(i == activeStop ? palette().highlight().color()
-                                    : QColor(Qt::white),
+                                    : QColor(Qt::white),  // color-literal-ok: outline against gradient stop colors
                     2));
       p.setBrush(Qt::NoBrush);
       p.drawRect(rect);

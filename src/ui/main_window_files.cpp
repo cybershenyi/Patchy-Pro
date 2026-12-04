@@ -50,6 +50,7 @@
 #include "ui/network_mounts.hpp"
 #include "ui/model_download_dialog.hpp"
 #include "ui/object_selection_model_download.hpp"
+#include "ui/file_stamp.hpp"
 #include "ui/qt_paths.hpp"
 #include "ui/clipboard_text_paths.hpp"
 #include "ui/clipboard_format_probe.hpp"
@@ -873,10 +874,12 @@ QString open_file_filter() {
                                                             visible_pattern_hint(entry.open_extensions),
                                                             extension_patterns(entry.open_extensions)));
   }
+  // Sorted by the bare names: the order must not depend on how a collator treats the
+  // direction isolate a right-to-left name starts with.
   QCollator collator;
   collator.setCaseSensitivity(Qt::CaseInsensitive);
   std::stable_sort(format_rows.begin(), format_rows.end(), [&collator](const QString& left, const QString& right) {
-    return collator.compare(left, right) < 0;
+    return collator.compare(without_direction_isolates(left), without_direction_isolates(right)) < 0;
   });
   QStringList filters;
   filters.push_back(QStringLiteral("%1 (%2)").arg(supported_name, extension_patterns(all_extensions)));
@@ -939,6 +942,13 @@ QString extension_for_path(const QString& path) {
     return QStringLiteral("xcf");
   }
   return QFileInfo(path).suffix().toLower();
+}
+
+// The base name an export suggests for a document: its title without the extension, or the
+// translated `untitled`. A file name is data, so it carries no direction isolate
+// (docs/localization.md, "Right-to-left languages").
+QString suggested_file_base_name(const QString& title, const QString& untitled) {
+  return without_direction_isolates(QFileInfo(title.isEmpty() ? untitled : title).completeBaseName());
 }
 
 QString save_file_filter_for_path(const QString& path) {
@@ -1261,40 +1271,6 @@ std::vector<std::uint8_t> read_all_file_bytes(const QString& path) {
   const auto data = file.readAll();
   const auto* bytes = reinterpret_cast<const std::uint8_t*>(data.constData());
   return std::vector<std::uint8_t>(bytes, bytes + data.size());
-}
-
-// A 12-bit or lossless JPEG (jpeg_deep_reader.hpp) as a gray or RGB QImage at 8 or 16 bits,
-// which the ordinary import path then opens as a document of that depth (#438).
-QImage qimage_from_deep_jpeg(const jpeg_deep::Image& decoded) {
-  const bool deep = decoded.output_bits == 16;
-  const bool gray = decoded.channels == 1;
-  QImage image(decoded.width, decoded.height,
-               gray ? (deep ? QImage::Format_Grayscale16 : QImage::Format_Grayscale8)
-                    : (deep ? QImage::Format_RGBX64 : QImage::Format_RGB888));
-  if (image.isNull()) {
-    return image;
-  }
-  const auto row_samples = static_cast<std::size_t>(decoded.width) * static_cast<std::size_t>(decoded.channels);
-  for (int y = 0; y < decoded.height; ++y) {
-    const auto* source = decoded.samples.data() + static_cast<std::size_t>(y) * row_samples;
-    if (gray && deep) {
-      std::memcpy(image.scanLine(y), source, row_samples * sizeof(std::uint16_t));
-    } else if (deep) {
-      auto* row = reinterpret_cast<std::uint16_t*>(image.scanLine(y));
-      for (int x = 0; x < decoded.width; ++x) {
-        row[x * 4] = source[x * 3];
-        row[x * 4 + 1] = source[x * 3 + 1];
-        row[x * 4 + 2] = source[x * 3 + 2];
-        row[x * 4 + 3] = 0xffff;
-      }
-    } else {
-      auto* row = image.scanLine(y);
-      for (std::size_t i = 0; i < row_samples; ++i) {
-        row[i] = static_cast<uchar>(source[i]);
-      }
-    }
-  }
-  return image;
 }
 
 // Qt reports every decode failure as "Unable to read image data" or "Unsupported image
@@ -1776,7 +1752,7 @@ bool open_tiff_pages(const QString& path, TiffPagesChoice choice, Document& open
   for (std::size_t index = 0; index < pages.size(); ++index) {
     const auto number = index + 1U;
     const auto layer_name = pages[index].name.empty()
-                                ? QObject::tr("Page %1").arg(static_cast<qulonglong>(number)).toStdString()
+                                ? plain_utf8(QObject::tr("Page %1").arg(static_cast<qulonglong>(number)))
                                 : pages[index].name;
     bool cmyk = false;
     auto document = decode_tiff_page(path, bytes, pages[index], layer_name, notices, cmyk);
@@ -2863,6 +2839,7 @@ int MainWindow::open_folder_path(const QString& directory) {
     try {
       const bool allow_raw_dialog = !script_engine_host_ || !script_engine_host_->run_active() ||
                                     script_engine_host_->manual_edit_pause();
+      const auto disk_stamp = file_stamp(path);
       auto loaded = load_document_interactive(this, path, !unattended_automation(), allow_raw_dialog);
       if (!loaded.has_value()) {
         continue;  // cancelled in a per-file dialog (a raw develop, say)
@@ -2876,6 +2853,7 @@ int MainWindow::open_folder_path(const QString& directory) {
       record_text_layout_metrics_for_reopened_text(loaded->document);
       add_document_session(std::move(loaded->document), loaded->file_name, path, tr("Open"),
                            SessionActivation::Background);
+      (**sessions_.rbegin()).disk_stamp = disk_stamp;
       (**sessions_.rbegin()).content_extension = loaded->content_extension;
       (**sessions_.rbegin()).import_requires_save_as = loaded->import_requires_save_as;
       offer_painted_gimp_text_conversion(**sessions_.rbegin(), loaded->import_notices);
@@ -3110,7 +3088,7 @@ MainWindow::AddFilesAsLayersResult MainWindow::add_files_as_layers(
         // A multi-layer file (a PSD, GIF frames, a layered SVG) stays one unit: a
         // pass-through folder named after the file with its layers inside, in
         // their own order.
-        Layer folder(document.allocate_layer_id(), layer_name.empty() ? tr("Folder").toStdString() : layer_name,
+        Layer folder(document.allocate_layer_id(), layer_name.empty() ? plain_utf8(tr("Folder")) : layer_name,
                      LayerKind::Group);
         folder.set_blend_mode(BlendMode::PassThrough);
         for (auto& layer : document.layers()) {
@@ -3886,10 +3864,13 @@ void MainWindow::run_or_hold_open_prompts(std::int64_t session_id, std::function
 // A batch's prompts run in open order, each with its own file's tab active (the notes
 // and questions are about that file, and the palette, missing-link and missing-font
 // dialogs act on the active document), then the tab the batch ended on is active again.
+// They are a batch themselves: the notices of a file one of them reloads wait for the rest.
 void MainWindow::run_held_open_prompts(std::vector<std::pair<std::int64_t, std::function<void()>>> held) {
   if (shutting_down_) {
     return;
   }
+  begin_open_batch();
+  const auto open_batch = qScopeGuard([this] { end_open_batch(); });
   const auto* landed = active_session();
   const auto landed_id = landed != nullptr ? landed->session_id : 0;
   bool switched = false;
@@ -3938,12 +3919,27 @@ void MainWindow::open_document_path(QString path, OpenExisting existing, PdfOpen
   constexpr bool browser_transfer = false;
 #endif
   // A file that is already open switches to its document instead of loading a second
-  // copy (GitHub issue 560), unsaved changes and all: no reload prompt.
+  // copy (GitHub issue 560), unsaved changes and all. Only when the disk copy changed since
+  // Patchy loaded or saved it does the user get to choose Reload or Keep.
   if (existing == OpenExisting::Activate && !browser_transfer) {
     if (auto* open_session = session_for_file_path(path); open_session != nullptr) {
+      bool changed = changed_file_prompt_allowed() && session_file_changed_on_disk(*open_session);
+      if (changed) {
+        if (auto* current = session_matching_disk(*open_session); current != nullptr) {
+          open_session = current;
+          changed = false;
+        }
+      }
+      const auto open_session_id = open_session->session_id;
       activate_document_session(*open_session);
       add_recent_file(open_session->path);
       statusBar()->showMessage(tr("%1 is already open").arg(QFileInfo(open_session->path).fileName()));
+      if (changed) {
+        // Like an open's own prompts: once the document is in front, and after the rest of
+        // a batch is open.
+        run_or_hold_open_prompts(open_session_id,
+                                 [this, open_session_id] { ask_to_reload_changed_file(open_session_id); });
+      }
 #ifdef Q_OS_WASM
       wasm_files::publish_open_probe(QStringLiteral("opened"), path);
 #endif
@@ -3957,6 +3953,8 @@ void MainWindow::open_document_path(QString path, OpenExisting existing, PdfOpen
     // The Import PDF dialog's text recognition options start on the Type tool's font.
     PdfImportDialogStart pdf_start = pdf_import_start_ != nullptr ? *pdf_import_start_ : PdfImportDialogStart{};
     pdf_start.type_tool_family = default_ocr_layer_style().family;
+    // Before the read, so a write while it runs still counts as a change.
+    const auto disk_stamp = browser_transfer ? std::nullopt : file_stamp(path);
     auto loaded = load_document_interactive(dialog_parent, path, !unattended_automation(), allow_raw_dialog,
                                             &pdf_start);
     if (!loaded.has_value()) {
@@ -4026,6 +4024,7 @@ void MainWindow::open_document_path(QString path, OpenExisting existing, PdfOpen
       const UiProfileScope profile_scope("open.add_session");
       add_document_session(std::move(loaded->document), first_title, session_path, tr("Open"));
     }
+    session().disk_stamp = disk_stamp;
     session().content_extension = loaded->content_extension;
     session().import_requires_save_as = loaded->import_requires_save_as;
     {
@@ -4190,9 +4189,139 @@ void MainWindow::refresh_revert_action() {
   }
 }
 
-// Revert (GitHub issue 584; document tab menu since issue 619). The file is loaded as a new session first, so a file
-// that no longer opens leaves the document as it was; then the old session closes without
-// a save prompt and the new tab takes its place. The file on disk is only read.
+// The reload Revert and the changed-file prompt share, once the user has agreed to it. The
+// file is loaded as a new session first, so a file that no longer opens, or an import the
+// user cancels, leaves the document as it was; then the old session closes without a save
+// prompt and the new tab takes its place. The file on disk is only read.
+bool MainWindow::replace_session_with_its_file(std::int64_t session_id) {
+  auto* current = session_with_id(session_id);
+  if (current == nullptr) {
+    return false;
+  }
+  const auto path = current->path;
+  const int tab_index =
+      current->float_window == nullptr && document_tabs_ != nullptr ? document_tabs_->indexOf(current->canvas) : -1;
+  const auto first_new_id = next_session_id_;
+  open_document_path(path, OpenExisting::LoadCopy);
+  // Found by id and file, not by what is active: a dialog the load showed may have let
+  // another file open, and that one must never stand in for a load that failed.
+  const auto reloaded = std::find_if(sessions_.begin(), sessions_.end(), [&](const auto& candidate) {
+    return candidate != nullptr && candidate->session_id >= first_new_id && same_stored_path(candidate->path, path);
+  });
+  if (reloaded == sessions_.end()) {
+    return false;  // the file did not open (the reader said why): keep the document
+  }
+  auto* reloaded_canvas = (*reloaded)->canvas;
+  if (auto* old_session = session_with_id(session_id); old_session != nullptr) {
+    (void)close_document_session(*old_session, CloseConfirmation::AlreadyConfirmed);
+  }
+  if (tab_index >= 0 && document_tabs_ != nullptr) {
+    if (const auto new_index = document_tabs_->indexOf(reloaded_canvas); new_index >= 0 && new_index != tab_index) {
+      document_tabs_->tabBar()->moveTab(new_index, std::min(tab_index, document_tabs_->count() - 1));
+    }
+  }
+  return true;
+}
+
+bool MainWindow::changed_file_prompt_allowed() const {
+  // Nobody may be there to answer an unattended run, and a script's documents are its own.
+  // Reload closes a document: never under a dialog or a save or filter wait that may go on
+  // with it once its nested event loop ends.
+  return !shutting_down_ && !unattended_automation() &&
+         (script_engine_host_ == nullptr || !script_engine_host_->run_active()) && !preview_dialog_edit_locked() &&
+         !document_processing_wait_active() && QApplication::activeModalWidget() == nullptr;
+}
+
+bool MainWindow::session_file_changed_on_disk(const DocumentSession& target_session) const {
+  if (!target_session.disk_stamp.has_value() || !session_can_revert(target_session)) {
+    return false;
+  }
+  const auto on_disk = file_stamp(target_session.path);
+  if (!on_disk.has_value() || *on_disk == *target_session.disk_stamp) {
+    return false;
+  }
+  // Locked by the program writing it, or not ours to read: nothing a Reload could load.
+  QFile readable(target_session.path);
+  return readable.open(QIODevice::ReadOnly);
+}
+
+MainWindow::DocumentSession* MainWindow::session_matching_disk(const DocumentSession& stale_session) {
+  const auto on_disk = file_stamp(stale_session.path);
+  if (!on_disk.has_value()) {
+    return nullptr;
+  }
+  for (const auto& candidate : sessions_) {
+    if (candidate != nullptr && candidate->disk_stamp == on_disk &&
+        same_stored_path(candidate->path, stale_session.path)) {
+      return candidate.get();
+    }
+  }
+  return nullptr;
+}
+
+void MainWindow::ask_to_reload_changed_file(std::int64_t session_id) {
+  auto* target = session_with_id(session_id);
+  // Asked an event-loop turn (or a whole batch) after the open: a save may have caught up with
+  // the file, or a dialog or a script may have started.
+  if (target == nullptr || !changed_file_prompt_allowed() || !session_file_changed_on_disk(*target)) {
+    return;
+  }
+  if (target != active_session()) {
+    activate_document_session(*target);
+  }
+  finish_pending_shape_appearance_edit();
+  finish_active_text_editor();
+  target = session_with_id(session_id);
+  if (target == nullptr) {
+    return;
+  }
+  const auto path = target->path;
+  const auto file_name = QFileInfo(path).fileName();
+  if (!open_smart_object_child_sessions(session_id).empty()) {
+    show_status_error(
+        tr("%1 changed on disk. To reload it, close its open smart object contents, then open the file again")
+            .arg(file_name));
+    return;
+  }
+  const bool modified = session_is_modified(*target);
+  bool reload = false;
+  {
+    QMessageBox box(this);
+    box.setObjectName(QStringLiteral("changedFileMessageBox"));
+    box.setIcon(modified ? QMessageBox::Warning : QMessageBox::Question);
+    box.setWindowTitle(tr("File Changed on Disk"));
+    box.setTextFormat(Qt::PlainText);  // a file name may look like markup
+    box.setText(tr("%1 was changed on disk while it was open in Patchy.").arg(file_name));
+    box.setInformativeText(
+        modified ? tr("This document has unsaved changes. Reload shows the version on disk, and your unsaved "
+                      "changes will be lost. Keep leaves the open document as it is.")
+                 : tr("Reload shows the version on disk. Keep leaves the open document as it is."));
+    auto* reload_button = box.addButton(tr("Reload"), QMessageBox::DestructiveRole);
+    auto* keep_button = box.addButton(tr("Keep"), QMessageBox::RejectRole);
+    // Keep even without unsaved changes: a reload cannot be undone, and the Enter that opened
+    // the file can still be down.
+    box.setDefaultButton(keep_button);
+    box.setEscapeButton(keep_button);
+    exec_dialog(box);
+    reload = box.clickedButton() == reload_button;
+  }
+  if (!reload) {
+    return;
+  }
+  target = session_with_id(session_id);
+  if (target == nullptr || !changed_file_prompt_allowed()) {
+    return;
+  }
+  if (!QFileInfo::exists(path)) {
+    show_status_error(tr("%1 is no longer on disk").arg(QDir::toNativeSeparators(path)));
+    return;
+  }
+  if (replace_session_with_its_file(session_id)) {
+    statusBar()->showMessage(tr("Reloaded %1").arg(file_name));
+  }
+}
+
+// Revert (GitHub issue 584; F12 and the document tab's menu since issue 619).
 void MainWindow::revert_active_document() {
   if (preview_dialog_edit_locked()) {
     show_preview_dialog_edit_lock_message();
@@ -4226,27 +4355,9 @@ void MainWindow::revert_active_document() {
       return;
     }
   }
-  current = session_with_id(old_id);
-  if (current == nullptr) {
-    return;
+  if (replace_session_with_its_file(old_id)) {
+    statusBar()->showMessage(tr("Reverted %1").arg(file_name));
   }
-  const int tab_index =
-      current->float_window == nullptr && document_tabs_ != nullptr ? document_tabs_->indexOf(current->canvas) : -1;
-  open_document_path(path, OpenExisting::LoadCopy);
-  const auto* reloaded = active_session();
-  if (reloaded == nullptr || reloaded->session_id == old_id) {
-    return;  // the file did not open (the reader said why): keep the document
-  }
-  auto* reloaded_canvas = reloaded->canvas;
-  if (auto* old_session = session_with_id(old_id); old_session != nullptr) {
-    (void)close_document_session(*old_session, CloseConfirmation::AlreadyConfirmed);
-  }
-  if (tab_index >= 0 && document_tabs_ != nullptr) {
-    if (const auto new_index = document_tabs_->indexOf(reloaded_canvas); new_index >= 0 && new_index != tab_index) {
-      document_tabs_->tabBar()->moveTab(new_index, std::min(tab_index, document_tabs_->count() - 1));
-    }
-  }
-  statusBar()->showMessage(tr("Reverted %1").arg(file_name));
 }
 
 namespace {
@@ -4671,6 +4782,7 @@ void MainWindow::reopen_document_session(DocumentSession& target_session) {
                                   script_engine_host_->manual_edit_pause();
     PdfImportDialogStart pdf_start;
     pdf_start.type_tool_family = default_ocr_layer_style().family;
+    const auto disk_stamp = file_stamp(path);  // before the read, as in open_document_path
     auto loaded = load_document_interactive(this, path, !unattended_automation(), allow_raw_dialog, &pdf_start);
     if (!loaded.has_value()) {
       return;
@@ -4719,6 +4831,7 @@ void MainWindow::reopen_document_session(DocumentSession& target_session) {
     channel_thumbnail_cache_.clear();
     target_session.document = std::move(loaded->document);
     (void)adopt_library_patterns(target_session.document);  // as add_document_session does
+    target_session.disk_stamp = disk_stamp;
     target_session.content_extension = loaded->content_extension;
     target_session.import_requires_save_as = loaded->import_requires_save_as;
     target_session.import_notes = loaded->import_notices;
@@ -4761,23 +4874,6 @@ void MainWindow::reopen_document_session(DocumentSession& target_session) {
     show_open_failed_message_box(this, translated_file_message(error.what()), QDir::toNativeSeparators(path));
   }
 }
-
-namespace {
-
-// Two spellings of one stored path. Windows and macOS volumes compare names without
-// case, so a session or recent entry saved as "photo.psd" is the file a case-only
-// rename moved.
-bool same_stored_path(const QString& left, const QString& right) {
-#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
-  constexpr auto sensitivity = Qt::CaseInsensitive;
-#else
-  constexpr auto sensitivity = Qt::CaseSensitive;
-#endif
-  return !left.isEmpty() && !right.isEmpty() &&
-         QFileInfo(left).absoluteFilePath().compare(QFileInfo(right).absoluteFilePath(), sensitivity) == 0;
-}
-
-}  // namespace
 
 void MainWindow::rename_document_file(std::int64_t session_id, bool start_image_naming) {
   const auto* target_session = session_with_id(session_id);
@@ -5338,6 +5434,7 @@ bool MainWindow::run_divide_photos_flow(std::shared_ptr<const PixelBuffer> sourc
         // real file name.
         add_document_session(std::move(photo_document), QFileInfo(path).fileName(), path,
                              tr("Divide scanned photos"));
+        session().disk_stamp = file_stamp(path);
         canvas_->fit_to_view_without_enlarging();
       }
       refresh_layer_list();
@@ -5438,7 +5535,7 @@ std::optional<QStringList> MainWindow::save_divided_photos_to_folder(
     progress.setValue(0);
     // Captured by value where UI state would otherwise be read (the wasm
     // worker rule); the save modes are desktop-only but the rule holds.
-    const std::string background_name = tr("Background").toStdString();
+    const std::string background_name = plain_utf8(tr("Background"));
     run_filter_compute_with_progress(
         progress, [](const QString& detail) { return tr("Saving photos...\n%1").arg(detail); }, {},
         [&photos, &targets, &extension, &image_options, &print_settings,
@@ -5558,7 +5655,7 @@ void MainWindow::export_sprite_sheet() {
   }
 
   QString selected_filter;
-  const auto base_name = QFileInfo(session().title.isEmpty() ? tr("Untitled") : session().title).completeBaseName();
+  const auto base_name = suggested_file_base_name(session().title, tr("Untitled"));
   auto path = get_save_file_name(this, tr("Export Sprite Sheet"),
                                  file_dialog_initial_path(QString(), base_name + QStringLiteral("-sheet.png")),
                                  export_image_filter(), &selected_filter,
@@ -5577,7 +5674,7 @@ void MainWindow::export_sprite_sheet() {
     // The sheet routes through the normal export machinery (export transforms, indexed GIF/PCX
     // quantization, ...) as a flat document. It inherits the source document's print
     // resolution (the composed QImage would otherwise contribute Qt's screen default).
-    auto sheet_document = document_from_qimage(sheet, tr("Sprite Sheet").toStdString());
+    auto sheet_document = document_from_qimage(sheet, plain_utf8(tr("Sprite Sheet")));
     sheet_document.print_settings() = document().print_settings();
     write_flat_image_file(sheet_document, path, extension, *image_options);
     offer_browser_download_for_saved_file(path);
@@ -5660,7 +5757,7 @@ void MainWindow::export_image_sequence() {
   }
 
   QString selected_filter;
-  const auto base_name = QFileInfo(session().title.isEmpty() ? tr("Untitled") : session().title).completeBaseName();
+  const auto base_name = suggested_file_base_name(session().title, tr("Untitled"));
   auto path = get_save_file_name(this, tr("Export Image Sequence"),
                                  file_dialog_initial_path(QString(), base_name + QStringLiteral("_001.png")),
                                  export_image_filter(), &selected_filter,
@@ -5712,7 +5809,7 @@ void MainWindow::export_image_sequence() {
       }
       // Each frame routes through the normal export machinery as a flat document and
       // inherits the source document's print resolution (same as the sprite sheet).
-      auto frame_document = document_from_qimage(render_layer_isolated(document(), layer), tr("Frame").toStdString());
+      auto frame_document = document_from_qimage(render_layer_isolated(document(), layer), plain_utf8(tr("Frame")));
       frame_document.print_settings() = document().print_settings();
       write_flat_image_file(frame_document, directory.filePath(file_names[frame_index]), extension, *image_options);
       ++frame_index;
@@ -5841,10 +5938,12 @@ void MainWindow::export_selected_layers(bool choose_format, LayerExportSource so
     }
     layers.push_back(layer);
     const auto name = QString::fromStdString(layer->name());
-    // A mask file is named after its layer and kind.
+    // A mask file is named after its layer and kind. These become file names, so the
+    // translated text loses its direction isolate.
     layer_names.push_back(!mask_export ? name
-                          : source == LayerExportSource::VectorMask ? tr("%1 vector mask").arg(name)
-                                                                    : tr("%1 mask").arg(name));
+                          : without_direction_isolates(source == LayerExportSource::VectorMask
+                                                           ? tr("%1 vector mask").arg(name)
+                                                           : tr("%1 mask").arg(name)));
   }
   if (layers.empty()) {
     show_status_error(!mask_export ? tr("Select a layer to export")
@@ -6276,6 +6375,32 @@ void MainWindow::run_save_write(const QString& path, bool on_worker, bool show_p
   future.get();  // rethrows the writer's failure
 }
 
+QString MainWindow::duplicate_document_title(const DocumentSession& source) const {
+  // "photo.psd" keeps its extension, so Save As suggests the same format: the copy is
+  // "photo copy.psd". A title that does not end in a format Patchy knows ("Untitled-1",
+  // "photo.psd (Recovered)") takes " copy" at its end.
+  const auto split = [](const QString& title) {
+    const auto dot = title.lastIndexOf(QLatin1Char('.'));
+    if (dot > 0 && (is_photoshop_document_extension(title.mid(dot + 1).toLower()) ||
+                    is_supported_image_extension(title.mid(dot + 1).toLower()))) {
+      return std::pair<QString, QString>{title.left(dot), title.mid(dot)};
+    }
+    return std::pair<QString, QString>{title, QString()};
+  };
+  // A title is data (it names the tab and the suggested file), so the translated fallback is
+  // taken bare.
+  const auto source_title = without_direction_isolates(source.title.isEmpty() ? tr("Untitled") : source.title);
+  const auto [stem, extension] = split(source_title);
+  // Numbered against every open tab, as Duplicate Layer numbers against every layer.
+  std::set<std::string> open_names;
+  for (const auto& candidate : sessions_) {
+    if (candidate != nullptr) {
+      open_names.insert(split(candidate->title).first.toStdString());
+    }
+  }
+  return QString::fromStdString(next_duplicate_name(stem.toStdString(), open_names)) + extension;
+}
+
 bool MainWindow::save_document() {
   if (!has_active_document()) {
     show_status_error(tr("No document"));
@@ -6296,7 +6421,9 @@ bool MainWindow::save_document_as() {
   const auto still_saving_same_session = [this, saving_session_id] {
     return has_active_document() && session().session_id == saving_session_id;
   };
-  const auto fallback_name = session().title.isEmpty() ? tr("Untitled.psd") : session().title;
+  // Bare: a direction isolate after ".psd" would hide the extension from the checks below.
+  const auto fallback_name =
+      without_direction_isolates(session().title.isEmpty() ? tr("Untitled.psd") : session().title);
   auto initial_path = file_dialog_initial_path(session().path, fallback_name);
   if (const auto content_extension = session().content_extension; !content_extension.isEmpty()) {
     // A file opened by its content (GitHub issue 362) suggests the extension of what it
@@ -6915,7 +7042,7 @@ void MainWindow::export_flat_image() {
   finish_active_text_editor();
   if (animation_preview_window_ != nullptr) animation_preview_window_->stop_playback_for(&document());
   QString selected_filter;
-  const auto base_name = QFileInfo(session().title.isEmpty() ? tr("Untitled") : session().title).completeBaseName();
+  const auto base_name = suggested_file_base_name(session().title, tr("Untitled"));
   auto path =
       get_save_file_name(this, tr("Export Flat Image"),
                          file_dialog_initial_path(QString(), base_name + QStringLiteral(".png")),
@@ -7015,6 +7142,20 @@ static void show_quick_export_preview(QWidget* owner, const QString& path) {
   run_non_modal_dialog(dialog);
 }
 
+// A progress dialog may disable the editor while a large file finishes writing.
+// QLabel normally asks the style for a disabled (dimmed) version of its pixmap.
+class ExportPhotoLabel final : public QLabel {
+public:
+  using QLabel::QLabel;
+protected:
+  void paintEvent(QPaintEvent*) override {
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    const auto photo = pixmap();
+    painter.drawPixmap(rect(), photo, photo.rect());
+  }
+};
+
 class QuickExportCard final : public QFrame {
  public:
   QuickExportCard(QWidget* window, const QString& path, const QPixmap& preview, QRect canvas, QRect visible) : QFrame(window), hoverMotion_(this), path_(QFileInfo(path).absoluteFilePath()) {
@@ -7042,8 +7183,8 @@ class QuickExportCard final : public QFrame {
     const qreal dpr = devicePixelRatioF();
     thumb_ = preview.scaled(thumbnailBox*dpr, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     thumb_.setDevicePixelRatio(dpr);
-    setEnabled(false);
-    auto* image = image_ = new QLabel(this);
+    setAttribute(Qt::WA_TransparentForMouseEvents);
+    auto* image = image_ = new ExportPhotoLabel(this);
     image->setAlignment(Qt::AlignCenter);
     image->setFixedSize(thumb_.deviceIndependentSize().toSize().expandedTo({1,1}));
     image->setPixmap(thumb_);
@@ -7110,7 +7251,7 @@ class QuickExportCard final : public QFrame {
     {
       QPainter painter(&cross);
       painter.setRenderHint(QPainter::Antialiasing);
-      painter.setPen(QPen(Qt::white, 4, Qt::SolidLine, Qt::RoundCap));
+      painter.setPen(QPen(theme().canvas_hud_text, 4, Qt::SolidLine, Qt::RoundCap));
       painter.drawLine(QPointF(10,10), QPointF(30,30));
       painter.drawLine(QPointF(30,10), QPointF(10,30));
     }
@@ -7159,7 +7300,8 @@ class QuickExportCard final : public QFrame {
       image_->setPixmap(thumb_);
       arrangePhoto();
     }
-    setEnabled(true);
+    ready_ = true;
+    setAttribute(Qt::WA_TransparentForMouseEvents, false);
     if (isVisible()) setHover(underMouse());
   }
 
@@ -7237,7 +7379,7 @@ class QuickExportCard final : public QFrame {
   }
  private:
   void setHover(bool on) {
-    if (!isEnabled() || dragging_ || pressed_ || retired_ || dissolving_) return;
+    if (!ready_ || dragging_ || pressed_ || retired_ || dissolving_) return;
     hovered_=on;
     arrangePhoto();
     controls_->setVisible(on);
@@ -7309,7 +7451,7 @@ class QuickExportCard final : public QFrame {
   qreal zoomAmount_{};
   bool hovered_{};
   QLabel* image_{};
-  bool pressed_{}, dragging_{}, retired_{}, dissolving_{};
+  bool ready_{}, pressed_{}, dragging_{}, retired_{}, dissolving_{};
 };
 
 static void show_export_receipt(QWidget* window, const QStringList& paths) {
@@ -7505,7 +7647,7 @@ void MainWindow::export_for_web(const WebExportOpening* opening) {
   const auto filter = job.format == WebExportFormat::Jpeg
                           ? QStringLiteral("%1 (*.jpg *.jpeg)").arg(QCoreApplication::translate("QObject", filter_name))
                           : QStringLiteral("%1 (*.%2)").arg(QCoreApplication::translate("QObject", filter_name), extension);
-  const auto base_name = QFileInfo(session().title.isEmpty() ? tr("Untitled") : session().title).completeBaseName();
+  const auto base_name = suggested_file_base_name(session().title, tr("Untitled"));
   const auto folder = studio_export_folder();
   if (!QDir().mkpath(folder)) { show_status_error(QCoreApplication::translate("ThemeFile", "Could not create the folder \"%1\".").arg(folder)); return; }
   auto path = get_save_file_name(this, tr("Export for Web"), QDir(folder).filePath(base_name + '.' + extension), filter,
@@ -7574,7 +7716,7 @@ void MainWindow::export_multipage_pdf() {
   }
   finish_active_text_editor();
   // The file first, then PDF Options, the same order as Save As.
-  const auto base_name = QFileInfo(session().title.isEmpty() ? tr("Untitled") : session().title).completeBaseName();
+  const auto base_name = suggested_file_base_name(session().title, tr("Untitled"));
   auto path = get_save_file_name(this, tr("Export Multi-Page PDF"),
                                  file_dialog_initial_path(QString(), base_name + QStringLiteral(".pdf")),
                                  QStringLiteral("%1 (*.pdf)").arg(QCoreApplication::translate("QObject", "PDF Document")),
@@ -7722,9 +7864,10 @@ void MainWindow::export_artboards_to_files() {
     entries.push_back({QString::fromStdString(artboard->name()), static_cast<std::int64_t>(artboard->id())});
   }
   // "Poster - Artboard 1.png": the document's name, then the artboard's.
-  auto base = QFileInfo(session().title).completeBaseName();
+  // The prefix becomes part of each file name, so it carries no direction isolate.
+  auto base = without_direction_isolates(QFileInfo(session().title).completeBaseName());
   if (base.isEmpty()) {
-    base = tr("Untitled");
+    base = without_direction_isolates(tr("Untitled"));
   }
   const auto active = canvas_ != nullptr ? canvas_->selected_root_artboard_id() : std::nullopt;
   const auto choice = run_export_documents_folder_dialog(
@@ -8487,8 +8630,54 @@ void MainWindow::capture_recent_thumbnail(const QString& path, int attempt) {
   }
   // The canvas composite is the display image (8-bit, a deep document already encoded), and
   // the reduced copy costs about a megapixel however large the document is.
-  start_panel_->recent_thumbnails().store(path, recent_thumbnail_source(composite));
+  // With the version of the file this document shows: not its picture once another program
+  // has saved the file.
+  start_panel_->recent_thumbnails().store(path, recent_thumbnail_source(composite), session->disk_stamp);
 #endif
+}
+
+void MainWindow::delete_recent_thumbnails_for_list_view() {
+#ifndef Q_OS_WASM
+  // Never from an unattended run: it may end while the user's own Patchy still shows them.
+  if (start_panel_ == nullptr || start_panel_->recent_grid_view() || unattended_automation()) {
+    return;
+  }
+  // Another Patchy may have chosen the grid since this one chose the list: the stored choice
+  // is the latest, and its pictures stay. (Deleting them under another process that still
+  // shows its own copies costs it a new picture per cell, nothing else.)
+  auto settings = app_settings();
+  settings.sync();
+  if (stored_start_panel_recent_grid_view()) {
+    return;
+  }
+  // Preferences > Application > Keep Home Screen thumbnails in List view: the user chose to
+  // keep them. Read now, not when the window was built, for the same reason.
+  if (stored_start_panel_keep_thumbnails_in_list_view()) {
+    return;
+  }
+  start_panel_->recent_thumbnails().clear();
+#endif
+}
+
+void MainWindow::clear_recent_files() {
+  set_recent_files_from_stored(update_recent_history(QStringLiteral("recentFiles"), kMaxRecentFiles,
+      [](QStringList& paths) { paths.clear(); }));
+  rebuild_recent_files_menu();
+}
+
+void MainWindow::confirm_clear_recent_files() {
+  QMessageBox box(QMessageBox::Question, tr("Clear Recent Files"),
+                  tr("Remove every file from the Recent Files list?\n\n"
+                     "This cannot be undone. The files themselves are not deleted."),
+                  QMessageBox::NoButton, this);
+  box.setObjectName(QStringLiteral("clearRecentFilesMessageBox"));
+  auto* clear_button = box.addButton(tr("Clear Recent Files"), QMessageBox::AcceptRole);
+  clear_button->setObjectName(QStringLiteral("clearRecentFilesConfirmButton"));
+  box.setDefaultButton(box.addButton(QMessageBox::Cancel));
+  exec_dialog(box);
+  if (box.clickedButton() == clear_button) {
+    clear_recent_files();
+  }
 }
 
 void MainWindow::replace_recent_file(const QString& old_path, const QString& new_path) {
@@ -8561,11 +8750,7 @@ void MainWindow::rebuild_recent_files_menu() {
     recent_files_menu_->addSeparator();
     auto* clear_action = recent_files_menu_->addAction(tr("Clear Recent Files"));
     clear_action->setObjectName(QStringLiteral("fileClearRecentAction"));
-    connect(clear_action, &QAction::triggered, this, [this] {
-      set_recent_files_from_stored(update_recent_history(QStringLiteral("recentFiles"), kMaxRecentFiles,
-          [](QStringList& paths) { paths.clear(); }));
-      rebuild_recent_files_menu();
-    });
+    connect(clear_action, &QAction::triggered, this, [this] { clear_recent_files(); });
   }
 }
 

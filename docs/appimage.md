@@ -29,7 +29,9 @@ provides compatible ones.
 `packaging/linux/make-appimage.sh` on the linux build host (prerequisite: `sudo apt-get
 install -y podman uidmap`, one time). It builds the image from
 `packaging/linux/appimage/Containerfile` on first use (tag = hash of the Containerfile and
-`scripts/setup-ai-deps.sh`, so editing either rebuilds it), then runs
+`scripts/setup-ai-deps.sh`, so editing either rebuilds it; the ONNX Runtime archive in the
+Flatpak build's download cache, or any file in `PATCHY_AI_DEPS_ARCHIVES`, is handed to the
+image build so it needs no upstream download, still checked against its pinned SHA-256), then runs
 `appimage/build-in-container.sh` in rootless podman with the repository mounted at `/src`
 (read-write, `--userns=keep-id`, so outputs belong to the host user):
 
@@ -265,7 +267,7 @@ Code: `ui/appimage_menu_entry.{hpp,cpp}` (files), `main_window_appimage_menu_ent
 - App-side unit tests: the `appimage_menu_entry` group (above), `appimage_environment_names_the_appimage_file`,
   `ui_update_available_dialog_offers_appimage_download` (Linux only),
   `ui_ai_setup_blurb_reports_missing_and_flatpak_forms`, and the `appimage_url` cases in
-  `update_manifest_parser_handles_supported_cases` (app_shell_tests.cpp).
+  `update_manifest_parser_handles_supported_cases` (app_shell_tests_updates_preferences.cpp).
 
 ## Release
 

@@ -269,6 +269,12 @@ class MainWindow final : public QMainWindow {
   friend class MainWindowSaveHost;
   Q_OBJECT
 
+  // The open-document record lives in ui/document_session.hpp; the alias keeps the
+  // MainWindow::DocumentSession spelling every TU and friend uses. It stays private and above
+  // every use: GCC rejects a class that uses a name and then redeclares it (-Wchanges-meaning,
+  // an error in the AppImage's GCC 12), which MSVC and clang accept.
+  using DocumentSession = patchy::ui::DocumentSession;
+
 public:
   // What a layer export writes (#462): the layer as composited, or its layer mask or vector
   // mask as a canvas-size grayscale image (the mask thumbnails' Export submenus).
@@ -323,9 +329,13 @@ public:
   // after the first, where activating 84 documents only to land back on page 1 was pure
   // cost. The session fits its view the first time it IS activated.
   enum class SessionActivation { Activate, Background };
+  // `before_activation` runs on the new session once its history is initialized and before
+  // its tab exists and its panels are built: Duplicate Document hands over the copied
+  // history and panel state there, so the rows are built once, from the final state.
   void add_document_session(Document document, QString title, QString path = {},
                             QString initial_history_label = {},
-                            SessionActivation activation = SessionActivation::Activate);
+                            SessionActivation activation = SessionActivation::Activate,
+                            const std::function<void(DocumentSession&)>& before_activation = {});
   // The opening view for a session just added outside the open paths (recovery, Edit
   // Contents, documents made from history, layers or patterns): fitted when larger than the
   // view, 100% otherwise (GitHub issue 247), again once the event loop has laid the page out.
@@ -666,6 +676,19 @@ public:
   void revert_active_document();
   // The same rule for any open document (the document tab's Revert, issue 619).
   [[nodiscard]] bool session_can_revert(const DocumentSession& target_session) const;
+  // Opening a file again after its disk copy changed (docs/document-tabs.md, "A file that
+  // changed on disk"). False for a script, an unattended run, and while a dialog, a preview
+  // or a save or filter wait is up: the open then only switches to the document.
+  [[nodiscard]] bool changed_file_prompt_allowed() const;
+  // Whether a document that can reload shows another version of its file than the disk
+  // holds. Stats and opens that file, so only for a file the user is opening.
+  [[nodiscard]] bool session_file_changed_on_disk(const DocumentSession& target_session) const;
+  // Another document of `stale_session`'s file that does match the disk, else null.
+  [[nodiscard]] DocumentSession* session_matching_disk(const DocumentSession& stale_session);
+  void ask_to_reload_changed_file(std::int64_t session_id);
+  // Revert's and Reload's shared steps after the question. False when the file did not
+  // open, with the document untouched.
+  bool replace_session_with_its_file(std::int64_t session_id);
 
   // The first show starts the Home Screen's hiding (home_screen_chrome_ready_).
   void setVisible(bool visible) override;
@@ -682,10 +705,6 @@ protected:
   void dropEvent(QDropEvent* event) override;
 
 private:
-  // The open-document record lives in ui/document_session.hpp; the alias keeps the
-  // MainWindow::DocumentSession spelling every TU and friend uses.
-  using DocumentSession = patchy::ui::DocumentSession;
-
   struct ClipboardPayload {
     PixelBuffer pixels;
     QPoint origin;
@@ -1006,6 +1025,8 @@ private:
                               CloseConfirmation confirmation = CloseConfirmation::Ask);
   bool close_active_document();
   void close_other_document_tabs(int index);
+  // Close Others for any document, tabbed or floated: every other session closes.
+  void close_other_document_sessions(std::int64_t keep_id);
   void close_all_document_tabs();
   // Float in Window / Dock to Tabs: moves the session's canvas between the tab
   // widget and its own DocumentFloatWindow. Refused while the preview-dialog
@@ -1050,6 +1071,14 @@ private:
   [[nodiscard]] CanvasWidget* fallback_active_canvas() noexcept;
   [[nodiscard]] bool any_document_floated() const noexcept;
   void show_document_tab_context_menu(const QPoint& position);
+  // The document menu of a floated document, opened at `global_position` (a right-click on
+  // its window's title bar, Windows only: docs/float-windows.md). Activates the document
+  // first, as any click on a float does.
+  void show_float_window_context_menu(DocumentFloatWindow* window, QPoint global_position);
+  // The one list both menus show (docs/document-tabs.md): a tab's entries, with Dock to
+  // Tabs in place of Float in Window for a floated document. Every entry acts on that
+  // session, found by id when it runs.
+  void populate_document_context_menu(QMenu& menu, std::int64_t session_id);
   [[nodiscard]] bool confirm_close_session(DocumentSession& target_session);
   // A close that walks several documents (quit, Close All, Close Others) runs inside a
   // batch: while two or more of its documents still have unsaved changes, the Save
@@ -1229,8 +1258,8 @@ private:
   void rerender_text_layers_through_transforms(DocumentSession& target);
   void open_document();
   // What open_document_path does with a file a document already shows (GitHub issue 560):
-  // switch to that document (File > Open, Open Recent, drops, a second launch), or load
-  // another copy (app.open in scripts, which returns a new document, and Edit Contents).
+  // switch to that document, asking Reload or Keep when the file changed on disk (File >
+  // Open, Open Recent, drops, a second launch), or load another copy (app.open in scripts, which returns a new document, and Edit Contents).
   enum class OpenExisting { Activate, LoadCopy };
   // A PDF opened interactively shows in the PDF viewer (docs/pdf-viewer.md) unless `pdf`
   // is Import (Open Folder, tests that drive the Import PDF dialog, the viewer's Edit...)
@@ -1819,6 +1848,16 @@ private:
   void cut_selection();
   void copy_selection();
   void copy_merged();
+  // Copy Image to Clipboard (the document tab menu and Edit): the whole canvas of that
+  // document as all its visible layers show it, whatever is selected, as Copy Merged
+  // without a selection would copy it. The document need not be the active one, and
+  // nothing about the active document, tool or selection changes (docs/document-tabs.md).
+  void copy_document_image_to_clipboard(std::int64_t session_id);
+  // The shared end of Copy Merged and Copy Image to Clipboard: composites `copy_rect` of
+  // the session's document, cuts it to `selection_canvas`'s selection when one is given,
+  // and puts it on Patchy's clipboard and the system's. False, with nothing changed, when
+  // no pixel in it is visible.
+  bool copy_composite_to_clipboard(DocumentSession& source, Rect copy_rect, const CanvasWidget* selection_canvas);
   // Copy's work after the picker and Palette routing; false when nothing reached the
   // clipboard (a marquee over transparent pixels keeps the previous clipboard, as in
   // Photoshop). `cutting` only picks the refusal's wording.
@@ -3744,6 +3783,14 @@ private:
   // the canvas's own composite (GitHub issue 750). Tries again a few times while the first
   // render is still on its way; nothing happens while Recent Files is in list view.
   void capture_recent_thumbnail(const QString& path, int attempt = 0);
+  // Deletes the grid's cached pictures (on their worker) when Recent Files is in list view:
+  // as Patchy quits, or after the next start in list view when that quit never came. Does
+  // nothing while Preferences keeps them (stored_start_panel_keep_thumbnails_in_list_view).
+  void delete_recent_thumbnails_for_list_view();
+  // File > Open Recent File > Clear Recent Files, and the Home Screen's Clear button, which
+  // asks first.
+  void clear_recent_files();
+  void confirm_clear_recent_files();
   // A renamed file: its entry takes the new path where it stands (no move to the top).
   void replace_recent_file(const QString& old_path, const QString& new_path);
   void rebuild_recent_files_menu();
@@ -3818,6 +3865,12 @@ private:
   // the deep copy (copy-on-write pixels), so edits cannot leak between the
   // documents.
   void open_history_state_as_new_document(std::int64_t state_id);
+  // Duplicate Document (the document tab menu and Image): a new tab with an independent
+  // copy of that session's document, its undo history and its selection. The copy has no
+  // file, so Save asks for a name, and it starts modified (docs/document-tabs.md).
+  void duplicate_document_session(std::int64_t session_id);
+  // "photo.psd" -> "photo copy.psd", then "photo copy 2.psd" while a tab has that name.
+  [[nodiscard]] QString duplicate_document_title(const DocumentSession& source) const;
   // Centralized undo-stack push: cap eviction, redo clear, coalescing reset,
   // and the label/id handoff from the live state to the stored snapshot.
   void record_history_push(DocumentSession& target_session, DocumentSession::HistoryState state,

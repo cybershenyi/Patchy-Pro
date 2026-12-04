@@ -5247,9 +5247,12 @@ std::optional<Layer> renderable_merge_layer_copy(const Layer& source) {
 
 QString rasterized_text_layer_name(const Layer& layer) {
   auto name = QString::fromStdString(layer.name()).trimmed();
+  // Layer names are stored bare, so the translated prefix is compared without its direction
+  // isolate.
   const QStringList prefixes = {
       QStringLiteral("Text: "),
-      QCoreApplication::translate(kMainWindowTranslationContext, "Text: %1").arg(QString()),
+      without_direction_isolates(
+          QCoreApplication::translate(kMainWindowTranslationContext, "Text: %1").arg(QString())),
   };
   for (const auto& prefix : prefixes) {
     if (prefix.isEmpty() || !name.startsWith(prefix, Qt::CaseInsensitive)) {
@@ -5293,9 +5296,11 @@ bool text_layer_name_is_auto(const Layer& layer) {
   if (current == auto_name) {
     return true;
   }
+  // As in rasterized_text_layer_name: stored names are bare, so the prefix is too.
   const QStringList prefixes = {
       QStringLiteral("Text: "),
-      QCoreApplication::translate(kMainWindowTranslationContext, "Text: %1").arg(QString()),
+      without_direction_isolates(
+          QCoreApplication::translate(kMainWindowTranslationContext, "Text: %1").arg(QString())),
   };
   for (const auto& prefix : prefixes) {
     if (!prefix.isEmpty() && current.compare(prefix + auto_name, Qt::CaseInsensitive) == 0) {
@@ -5612,6 +5617,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
           });
   connect(start_panel_, &StartPanel::recent_file_remove_requested, this,
           [this](const QString& path) { remove_recent_path(path, /*is_folder=*/false); });
+  connect(start_panel_, &StartPanel::clear_recent_files_requested, this, [this] { confirm_clear_recent_files(); });
   // Turning the grid on sweeps the thumbnail folder down to the stored recent entries: what
   // another process removed, or a session that ended early left, goes.
   connect(start_panel_, &StartPanel::recent_grid_view_changed, this, [this](bool grid) {
@@ -5685,10 +5691,23 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
   QTimer::singleShot(0, this, [this] { schedule_recent_history_check(true); });
   // The sweep of the thumbnail folder (the same one as turning the grid on) is housekeeping: it
   // waits until startup is well over, so no worker starts and no folder is listed while the
-  // window is being built or painting for the first time (docs/startup-performance.md).
+  // window is being built or painting for the first time (docs/startup-performance.md). With
+  // the list chosen it deletes the pictures a quit should have (a crash, a killed process),
+  // unless the grid was shown since this start: those pictures stay until quit. When
+  // Preferences keeps the pictures in list view, the list gets the grid's sweep instead, so
+  // a picture no stored entry owns still goes.
   QTimer::singleShot(kRecentThumbnailSweepDelayMs, this, [this] {
-    if (start_panel_ != nullptr && start_panel_->recent_grid_view()) {
+    if (start_panel_ == nullptr) {
+      return;
+    }
+    if (start_panel_->recent_grid_view()) {
       start_panel_->recent_thumbnails().retain_only(recent_files_stored_);
+    } else if (stored_start_panel_keep_thumbnails_in_list_view()) {
+      if (!unattended_automation()) {  // an unattended run in list view deletes nothing
+        start_panel_->recent_thumbnails().retain_only(recent_files_stored_);
+      }
+    } else if (start_panel_->recent_thumbnails().requests_made() == 0) {
+      delete_recent_thumbnails_for_list_view();
     }
   });
   auto* recent_history_timer = new QTimer(this);
@@ -7320,6 +7339,11 @@ void MainWindow::closeEvent(QCloseEvent* event) {
       target_session->float_window->hide();
     }
   }
+  // The quit is settled. Queued on the thumbnail worker, which still runs its deletions while
+  // quit waits for the tracked workers; a quit that never gets here is made up for after the
+  // next start (the sweep in the constructor). Nothing is deleted while Preferences keeps the
+  // pictures in list view.
+  delete_recent_thumbnails_for_list_view();
   event->accept();
 }
 
@@ -8665,7 +8689,7 @@ void MainWindow::add_text_at(QPoint document_point, QRect requested_text_box, bo
     if (type_mask) {
       // The preview takes the provisional's opacity: at zero the letters only cut the clear
       // shape out of the tint (CanvasWidget::draw_type_mask_overlay), showing the image.
-      provisional.set_name(tr("Type Mask").toStdString());
+      provisional.set_name(plain_utf8(tr("Type Mask")));
       provisional.set_opacity(0.0F);
     }
     provisional_layer = provisional.id();
@@ -11923,19 +11947,16 @@ void MainWindow::render_pending_svg_text_layers(Document& target) {
         continue;  // stays an empty text layer; the text tool can still edit it
       }
       auto pixels = std::optional<PixelBuffer>(std::move(rendered_text->pixels));
-      const auto inputs = text_render_inputs_from_layer(layer);
-      double ascent = inputs.has_value() ? static_cast<double>(inputs->settings.size) : 0.0;
-      if (inputs.has_value()) {
-        QFont font(inputs->settings.family);
-        font.setPixelSize(std::max(1, inputs->settings.size));
-        font.setBold(inputs->settings.bold);
-        font.setItalic(inputs->settings.italic);
-        ascent = QFontMetricsF(font).ascent();
-      }
+      // The baseline of the line that was drawn. Asking the requested family for its ascent
+      // instead placed text too high when that font is missing, because the render draws
+      // with another one (GitHub issue 760). SVG text is point text, so the baseline is
+      // measured from the text origin, like local_rect.
+      const double first_baseline = rendered_text->metrics.first_baseline.value_or(0.0);
       const double shift = anchor == "middle" ? pixels->width() / 2.0 : anchor == "end" ? pixels->width() : 0.0;
       // The buffer starts local_rect.topLeft() from the text origin (overhanging glyph ink).
       const Rect placed{static_cast<std::int32_t>(std::lround(baseline_x - shift + rendered_text->local_rect.left())),
-                        static_cast<std::int32_t>(std::lround(baseline_y - ascent + rendered_text->local_rect.top())),
+                        static_cast<std::int32_t>(
+                            std::lround(baseline_y - first_baseline + rendered_text->local_rect.top())),
                         pixels->width(), pixels->height()};
       // set_pixels resets bounds to the buffer at the origin, so the bounds
       // must follow it (the text-commit ordering convention).
@@ -12447,7 +12468,7 @@ std::optional<Layer> MainWindow::make_recognized_text_group(Document& document, 
     return std::nullopt;
   }
   const auto depth = document.color_state().bit_depth;
-  Layer group(document.allocate_layer_id(), tr("Recognized Text").toStdString(), LayerKind::Group);
+  Layer group(document.allocate_layer_id(), plain_utf8(tr("Recognized Text")), LayerKind::Group);
   group.set_blend_mode(BlendMode::PassThrough);
   group.metadata()[kLayerMetadataOcrGroup] = std::string(engine_id) + ' ' + std::string(language);
   if (replace) {
@@ -12469,7 +12490,7 @@ std::optional<Layer> MainWindow::make_recognized_text_group(Document& document, 
         }
       }
     }
-    Layer paper_layer(document.allocate_layer_id(), tr("Paper").toStdString(), LayerKind::Pixel);
+    Layer paper_layer(document.allocate_layer_id(), plain_utf8(tr("Paper")), LayerKind::Pixel);
     paper_layer.set_pixels(convert_pixel_buffer_depth(paper, depth, SampleKind::Color));
     paper_layer.set_bounds(Rect{source.origin.x(), source.origin.y(), source.image.width(), source.image.height()});
     group.add_child(std::move(paper_layer));
@@ -14891,7 +14912,7 @@ void MainWindow::update_text_editor_preview(QTextEdit* editor) {
     editor->setProperty("patchy.textPreviewLayerId", QVariant());
   }
 
-  Layer preview(doc.allocate_layer_id(), tr("Text Preview").toStdString(), std::move(pixels));
+  Layer preview(doc.allocate_layer_id(), plain_utf8(tr("Text Preview")), std::move(pixels));
   preview.set_bounds(preview_bounds);
   preview.metadata()["patchy.internal.text_preview"] = "true";
   preview.set_opacity(source->opacity());

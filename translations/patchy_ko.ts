@@ -1115,10 +1115,97 @@
     </message>
 </context>
 <context>
+    <name>QAbstractSpinBox</name>
+    <message>
+        <source>&amp;Select All</source>
+        <translation>모두 선택(&amp;S)</translation>
+    </message>
+    <message>
+        <source>&amp;Step up</source>
+        <translation>한 단계 위로(&amp;S)</translation>
+    </message>
+    <message>
+        <source>Step &amp;down</source>
+        <translation>한 단계 아래로(&amp;D)</translation>
+    </message>
+</context>
+<context>
+    <name>QCocoaTheme</name>
+    <message>
+        <source>Don&apos;t Save</source>
+        <translation>저장하지 않음</translation>
+    </message>
+</context>
+<context>
     <name>QFileDialog</name>
     <message>
         <source>Parent Directory</source>
         <translation>상위 폴더</translation>
+    </message>
+</context>
+<context>
+    <name>QGnomeTheme</name>
+    <message>
+        <source>&amp;OK</source>
+        <translation>확인(&amp;O)</translation>
+    </message>
+    <message>
+        <source>&amp;Save</source>
+        <translation>저장(&amp;S)</translation>
+    </message>
+    <message>
+        <source>&amp;Cancel</source>
+        <translation>취소(&amp;C)</translation>
+    </message>
+    <message>
+        <source>&amp;Close</source>
+        <translation>닫기(&amp;C)</translation>
+    </message>
+    <message>
+        <source>Close without Saving</source>
+        <translation>저장하지 않고 닫기</translation>
+    </message>
+</context>
+<context>
+    <name>QLineEdit</name>
+    <message>
+        <source>&amp;Undo</source>
+        <translation>실행 취소(&amp;U)</translation>
+    </message>
+    <message>
+        <source>&amp;Redo</source>
+        <translation>다시 실행(&amp;R)</translation>
+    </message>
+    <message>
+        <source>Cu&amp;t</source>
+        <translation>잘라내기(&amp;T)</translation>
+    </message>
+    <message>
+        <source>&amp;Copy</source>
+        <translation>복사(&amp;C)</translation>
+    </message>
+    <message>
+        <source>&amp;Paste</source>
+        <translation>붙여넣기(&amp;P)</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>삭제</translation>
+    </message>
+    <message>
+        <source>Select All</source>
+        <translation>모두 선택</translation>
+    </message>
+</context>
+<context>
+    <name>QMessageBox</name>
+    <message>
+        <source>Show Details...</source>
+        <translation>자세한 정보 표시...</translation>
+    </message>
+    <message>
+        <source>Hide Details...</source>
+        <translation>자세한 정보 숨기기...</translation>
     </message>
 </context>
 <context>
@@ -9232,10 +9319,6 @@ RGB: %2, %3, %4</translation>
         <translation>중심 또는 반경 핸들을 드래그하여 필터를 배치합니다. 이동하려면 다른 곳으로 드래그하세요. 마우스 휠이 확대됩니다.</translation>
     </message>
     <message>
-        <source>UI language for this run only, not saved: en, de, es, fr, it, ja, ko, pl, pt_BR, ru, zh_CN, or zh_TW.</source>
-        <translation>이번 실행에만 적용할 UI 언어(저장되지 않음): en, de, es, fr, it, ja, ko, pl, pt_BR, ru, zh_CN 또는 zh_TW.</translation>
-    </message>
-    <message>
         <source>Invalid or damaged animated WebP.</source>
         <translation>애니메이션 WebP가 잘못되었거나 손상되었습니다.</translation>
     </message>
@@ -16646,6 +16729,74 @@ Do you want to replace it?</source>
         <translation>이제부터 캔버스에 놓은 파일을 이 방식으로 처리합니다. 환경설정 &gt; 애플리케이션에서 질문을 다시 켤 수 있습니다.</translation>
     </message>
     <message>
+        <source>A gradient or pattern that SVG marker content takes from a &lt;use&gt; was approximated</source>
+        <translation>SVG 마커 콘텐츠가 &lt;use&gt;에서 가져오는 그레이디언트 또는 패턴을 근사치로 처리했습니다.</translation>
+    </message>
+    <message>
+        <source>An SVG marker from another file was skipped</source>
+        <translation>다른 파일의 SVG 마커를 건너뛰었습니다.</translation>
+    </message>
+    <message>
+        <source>SVG markers inside a mask or a pattern were skipped</source>
+        <translation>마스크 또는 패턴 안의 SVG 마커를 건너뛰었습니다.</translation>
+    </message>
+    <message>
+        <source>An SVG marker length in an unsupported unit was replaced with its default</source>
+        <translation>지원되지 않는 단위의 SVG 마커 길이를 기본값으로 대체했습니다.</translation>
+    </message>
+    <message>
+        <source>SVG marker nesting is too deep; the deepest markers were skipped</source>
+        <translation>SVG 마커 중첩이 너무 깊습니다. 가장 깊은 마커를 건너뛰었습니다.</translation>
+    </message>
+    <message>
+        <source>A cyclic SVG marker reference was skipped</source>
+        <translation>순환 SVG 마커 참조를 건너뛰었습니다.</translation>
+    </message>
+    <message>
+        <source>The SVG draws too many markers; the rest were skipped</source>
+        <translation>SVG에 그려지는 마커가 너무 많습니다. 나머지는 건너뛰었습니다.</translation>
+    </message>
+    <message>
+        <source>Text inside an SVG marker was placed without turning it</source>
+        <translation>SVG 마커 안의 텍스트를 회전하지 않고 배치했습니다.</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline Options</source>
+        <translation>칠한 픽셀 윤곽선 옵션</translation>
+    </message>
+    <message>
+        <source>The outline only shows on screen. It is never part of the image.</source>
+        <translation>윤곽선은 화면에만 표시되며 이미지에는 포함되지 않습니다.</translation>
+    </message>
+    <message>
+        <source>Outline color</source>
+        <translation>윤곽선 색상</translation>
+    </message>
+    <message>
+        <source>Width on screen, the same at every zoom</source>
+        <translation>화면에서의 너비, 모든 확대 비율에서 동일</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline Color</source>
+        <translation>칠한 픽셀 윤곽선 색상</translation>
+    </message>
+    <message>
+        <source>Painted pixel outline</source>
+        <translation>칠한 픽셀 윤곽선</translation>
+    </message>
+    <message>
+        <source>Drag a box, an edge or a line to move it. The mouse wheel zooms at the pointer, and a drag with the middle or right mouse button moves the view.</source>
+        <translation>상자, 가장자리 또는 선을 드래그하여 이동합니다. 마우스 휠은 포인터 위치에서 확대하거나 축소하고, 마우스 가운데 버튼이나 오른쪽 버튼으로 드래그하면 화면이 이동합니다.</translation>
+    </message>
+    <message>
+        <source>UI language for this run only, not saved: %1.</source>
+        <translation>이번 실행에만 적용할 UI 언어(저장되지 않음): %1.</translation>
+    </message>
+    <message>
+        <source>PP-OCR reads Japanese, Chinese, Korean, English and many other languages on any system. It needs its models first, a one-time download. They are PaddlePaddle&apos;s PP-OCR models, under the Apache License 2.0.</source>
+        <translation>PP-OCR은 모든 시스템에서 일본어, 중국어, 한국어, 영어 및 기타 여러 언어를 읽습니다. 먼저 모델이 필요합니다(한 번만 다운로드). PaddlePaddle의 PP-OCR 모델이며 Apache License 2.0이 적용됩니다.</translation>
+    </message>
+    <message>
         <source>Default export folder</source>
         <translation>기본 내보내기 폴더</translation>
     </message>
@@ -16869,29 +17020,115 @@ Disk space available: %5</source>
         <source>Interface Scale</source>
         <translation>화면 배율</translation>
     </message>
+</context>
+<context>
+    <name>QPlatformTheme</name>
     <message>
-        <source>Painted Pixel Outline Options</source>
-        <translation>칠한 픽셀 윤곽선 옵션</translation>
+        <source>OK</source>
+        <translation>확인</translation>
     </message>
     <message>
-        <source>The outline only shows on screen. It is never part of the image.</source>
-        <translation>윤곽선은 화면에만 표시되며 이미지에는 포함되지 않습니다.</translation>
+        <source>Save</source>
+        <translation>저장</translation>
     </message>
     <message>
-        <source>Outline color</source>
-        <translation>윤곽선 색상</translation>
+        <source>Save All</source>
+        <translation>모두 저장</translation>
     </message>
     <message>
-        <source>Width on screen, the same at every zoom</source>
-        <translation>화면에서의 너비, 모든 확대 비율에서 동일</translation>
+        <source>Open</source>
+        <translation>열기</translation>
     </message>
     <message>
-        <source>Painted Pixel Outline Color</source>
-        <translation>칠한 픽셀 윤곽선 색상</translation>
+        <source>&amp;Yes</source>
+        <translation>예(&amp;Y)</translation>
     </message>
     <message>
-        <source>Painted pixel outline</source>
-        <translation>칠한 픽셀 윤곽선</translation>
+        <source>Yes to &amp;All</source>
+        <translation>모두 예(&amp;A)</translation>
+    </message>
+    <message>
+        <source>&amp;No</source>
+        <translation>아니요(&amp;N)</translation>
+    </message>
+    <message>
+        <source>N&amp;o to All</source>
+        <translation>모두 아니요(&amp;O)</translation>
+    </message>
+    <message>
+        <source>Abort</source>
+        <translation>중단</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>다시 시도</translation>
+    </message>
+    <message>
+        <source>Ignore</source>
+        <translation>무시</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>닫기</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>취소</translation>
+    </message>
+    <message>
+        <source>Discard</source>
+        <translation>무시</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>도움말</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>적용</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>초기화</translation>
+    </message>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>기본값 복원</translation>
+    </message>
+</context>
+<context>
+    <name>QWidgetTextControl</name>
+    <message>
+        <source>&amp;Undo</source>
+        <translation>실행 취소(&amp;U)</translation>
+    </message>
+    <message>
+        <source>&amp;Redo</source>
+        <translation>다시 실행(&amp;R)</translation>
+    </message>
+    <message>
+        <source>Cu&amp;t</source>
+        <translation>잘라내기(&amp;T)</translation>
+    </message>
+    <message>
+        <source>&amp;Copy</source>
+        <translation>복사(&amp;C)</translation>
+    </message>
+    <message>
+        <source>&amp;Paste</source>
+        <translation>붙여넣기(&amp;P)</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>삭제</translation>
+    </message>
+    <message>
+        <source>Select All</source>
+        <translation>모두 선택</translation>
+    </message>
+    <message>
+        <source>Copy &amp;Link Location</source>
+        <translation>링크 주소 복사(&amp;L)</translation>
     </message>
 </context>
 <context>
@@ -18009,10 +18246,6 @@ Disk space available: %5</source>
         <translation>오른쪽 페이지만</translation>
     </message>
     <message>
-        <source>Leave out a blank inside cover or the empty side of the last spread</source>
-        <translation>빈 속표지나 마지막 펼침면의 빈 쪽을 제외합니다</translation>
-    </message>
-    <message>
         <source>Use:</source>
         <translation>사용:</translation>
     </message>
@@ -18055,10 +18288,6 @@ Disk space available: %5</source>
     <message>
         <source>Insert Blank Page</source>
         <translation>빈 페이지 삽입</translation>
-    </message>
-    <message>
-        <source>Measured (median)</source>
-        <translation>측정값(중앙값)</translation>
     </message>
     <message>
         <source>Largest measured page</source>
@@ -18291,14 +18520,6 @@ Disk space available: %5</source>
         <translation>스캔 %1 완료.</translation>
     </message>
     <message>
-        <source>Each scan now holds one page.</source>
-        <translation>이제 각 스캔에 1페이지가 들어갑니다.</translation>
-    </message>
-    <message>
-        <source>Each scan now holds two pages.</source>
-        <translation>이제 각 스캔에 2페이지가 들어갑니다.</translation>
-    </message>
-    <message>
         <source>One page per scan: lay the first page face down on the glass, then press Scan (or Space).</source>
         <translation>스캔당 1페이지: 첫 페이지를 유리면에 엎어 놓은 다음 &apos;스캔&apos;(또는 Space)을 누르세요.</translation>
     </message>
@@ -18361,20 +18582,12 @@ Disk space available: %5</source>
         <translation>PDF를 썼습니다. 나중에 페이지를 바꾸고 다시 내보낼 수 있도록 스캔 프로젝트 폴더(%1)를 유지하시겠습니까?</translation>
     </message>
     <message>
-        <source>Click a page to adjust or rescan its scan</source>
-        <translation>페이지를 클릭하면 해당 스캔을 조정하거나 다시 스캔할 수 있습니다</translation>
-    </message>
-    <message>
         <source>Back to Next Pages</source>
         <translation>다음 페이지로 돌아가기</translation>
     </message>
     <message>
         <source>Edit Scan</source>
         <translation>스캔 편집</translation>
-    </message>
-    <message>
-        <source>Show this page&apos;s scan with its boxes, to adjust them or scan it again</source>
-        <translation>이 페이지의 스캔을 상자와 함께 표시하여 조정하거나 다시 스캔합니다</translation>
     </message>
     <message>
         <source>The cover was scanned again.</source>
@@ -18685,10 +18898,6 @@ Disk space available: %5</source>
         <translation>새 스캔은 바로 앞 스캔의 상자를 사용합니다.</translation>
     </message>
     <message>
-        <source>Leaves out a strip this wide on each side of the divider on every scan of the book, so the dark area by the binding stays off the pages.</source>
-        <translation>책의 모든 스캔에서 구분선 양쪽으로 이 너비의 띠를 제외하여, 제본 부분의 어두운 영역이 페이지에 들어가지 않게 합니다.</translation>
-    </message>
-    <message>
         <source>The scanner&apos;s Scan button starts a scan</source>
         <translation>스캐너의 스캔 버튼으로 스캔 시작</translation>
     </message>
@@ -18699,6 +18908,390 @@ Disk space available: %5</source>
     <message>
         <source>The scanner&apos;s own Scan button starts the scan too.</source>
         <translation>스캐너 자체의 스캔 버튼으로도 스캔을 시작할 수 있습니다.</translation>
+    </message>
+    <message>
+        <source>Mixed</source>
+        <comment>the highlighted scans differ in pages per scan</comment>
+        <translation>혼합</translation>
+    </message>
+    <message>
+        <source>Select All Scans</source>
+        <translation>모든 스캔 선택</translation>
+    </message>
+    <message>
+        <source>The next scans hold one page each. Earlier scans were not changed.</source>
+        <translation>다음 스캔에는 각각 1페이지가 들어갑니다. 이전 스캔은 변경되지 않았습니다.</translation>
+    </message>
+    <message>
+        <source>The next scans hold two pages each. Earlier scans were not changed.</source>
+        <translation>다음 스캔에는 각각 2페이지가 들어갑니다. 이전 스캔은 변경되지 않았습니다.</translation>
+    </message>
+    <message>
+        <source>Scan %1 now holds one page.</source>
+        <translation>이제 스캔 %1에 1페이지가 들어갑니다.</translation>
+    </message>
+    <message>
+        <source>Scan %1 now holds two pages.</source>
+        <translation>이제 스캔 %1에 2페이지가 들어갑니다.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n highlighted scan(s) now hold one page each.</source>
+        <translation>
+            <numerusform>이제 강조 표시된 스캔 %n개에 각각 1페이지가 들어갑니다.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n highlighted scan(s) now hold two pages each.</source>
+        <translation>
+            <numerusform>이제 강조 표시된 스캔 %n개에 각각 2페이지가 들어갑니다.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Sets the scans you make next. The scans made so far keep their own.</source>
+        <translation>다음에 하는 스캔에 적용됩니다. 지금까지의 스캔은 각자의 설정을 유지합니다.</translation>
+    </message>
+    <message>
+        <source>Changes scan %1 only. The next scans keep their setting.</source>
+        <translation>스캔 %1만 변경합니다. 다음 스캔은 설정을 유지합니다.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Changes the %n highlighted scan(s). The next scans keep their setting.</source>
+        <translation>
+            <numerusform>강조 표시된 스캔 %n개를 변경합니다. 다음 스캔은 설정을 유지합니다.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>How much of the glass the next scans take. Choose Whole glass for pages that reach past the book area. Earlier scans keep their own.</source>
+        <translation>다음 스캔이 유리면의 어느 정도를 스캔할지 정합니다. 책 영역을 벗어나는 페이지에는 &apos;유리면 전체&apos;를 선택하세요. 이전 스캔은 각자의 영역을 유지합니다.</translation>
+    </message>
+    <message>
+        <source>Turn Left</source>
+        <translation>왼쪽으로 회전</translation>
+    </message>
+    <message>
+        <source>Turn Right</source>
+        <translation>오른쪽으로 회전</translation>
+    </message>
+    <message>
+        <source>Measured (fits larger pages)</source>
+        <translation>측정값(큰 페이지에 맞춤)</translation>
+    </message>
+    <message>
+        <source>Measured: the usual size of the scanned pages. A page that is clearly larger makes every page of the PDF large enough to hold it, and the smaller pages get white around them. Any other size cuts off what does not fit on it.</source>
+        <translation>측정값: 스캔한 페이지의 일반적인 크기입니다. 확실히 더 큰 페이지가 있으면 그 페이지가 들어가도록 PDF의 모든 페이지가 커지고, 작은 페이지 주위는 흰색이 됩니다. 다른 크기는 들어가지 않는 부분을 잘라냅니다.</translation>
+    </message>
+    <message>
+        <source>Scan %1 done. The book&apos;s pages are now %2 to fit it.</source>
+        <translation>스캔 %1 완료. 이 스캔이 들어가도록 책의 페이지가 이제 %2입니다.</translation>
+    </message>
+    <message>
+        <source>Scan %1 was turned. The other scans were not changed.</source>
+        <translation>스캔 %1을(를) 회전했습니다. 다른 스캔은 변경되지 않았습니다.</translation>
+    </message>
+    <message>
+        <source>The page reaches the edge of the scan. If part of it is missing, scan it again with a larger area, or lay it the other way and turn that scan with Turn Left or Turn Right.</source>
+        <translation>페이지가 스캔 가장자리에 닿아 있습니다. 일부가 빠졌다면 더 넓은 영역으로 다시 스캔하거나, 방향을 바꿔 놓고 &apos;왼쪽으로 회전&apos; 또는 &apos;오른쪽으로 회전&apos;으로 그 스캔을 회전하세요.</translation>
+    </message>
+    <message>
+        <source>The page reaches the edge of the glass. If part of it is missing, it is longer than the glass that way: lay it along the other side of the glass, scan it again, then turn that scan with Turn Left or Turn Right.</source>
+        <translation>페이지가 유리면 가장자리에 닿아 있습니다. 일부가 빠졌다면 그 방향으로 페이지가 유리면보다 깁니다. 유리면의 다른 변을 따라 놓고 다시 스캔한 다음 &apos;왼쪽으로 회전&apos; 또는 &apos;오른쪽으로 회전&apos;으로 그 스캔을 회전하세요.</translation>
+    </message>
+    <message>
+        <source>Pages cut off by this page size: %1. Largest measured page keeps every page whole.</source>
+        <translation>이 페이지 크기로 잘리는 페이지: %1. &apos;측정된 가장 큰 페이지&apos;를 선택하면 모든 페이지가 온전히 유지됩니다.</translation>
+    </message>
+    <message>
+        <source>Click a page to adjust or rescan its scan. %CTRL%+click or Shift+click highlights several scans, and %CTRL%+A all of them: Pages then changes the highlighted scans, and Delete deletes them.</source>
+        <translation>페이지를 클릭하면 해당 스캔을 조정하거나 다시 스캔할 수 있습니다. %CTRL%-클릭 또는 Shift-클릭으로 여러 스캔을, %CTRL%+A로 모든 스캔을 강조 표시합니다. 그러면 페이지 설정이 강조 표시된 스캔을 변경하고 삭제가 그 스캔을 삭제합니다.</translation>
+    </message>
+    <message>
+        <source>Delete Last</source>
+        <translation>마지막 스캔 삭제</translation>
+    </message>
+    <message>
+        <source>Highlights every scan (%CTRL%+A), so that Pages changes them all or Delete deletes them all. The covers are not included.</source>
+        <translation>모든 스캔을 강조 표시하여(%CTRL%+A) 페이지 설정이 모두 변경하거나 삭제가 모두 삭제하도록 합니다. 표지는 포함되지 않습니다.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n Scans</source>
+        <translation>
+            <numerusform>스캔 %n개 삭제</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Delete This Scan</source>
+        <translation>이 스캔 삭제</translation>
+    </message>
+    <message>
+        <source>Delete scan %1?</source>
+        <translation>스캔 %1을(를) 삭제할까요?</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n scans?</source>
+        <translation>
+            <numerusform>스캔 %n개를 삭제할까요?</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Scan %1: no page left in the book</source>
+        <translation>스캔 %1: 책에 남은 페이지 없음</translation>
+    </message>
+    <message>
+        <source>Scan %1: page %2</source>
+        <translation>스캔 %1: %2페이지</translation>
+    </message>
+    <message>
+        <source>Scan %1: pages %2 and %3</source>
+        <translation>스캔 %1: %2페이지와 %3페이지</translation>
+    </message>
+    <message>
+        <source>Scan %1: pages %2</source>
+        <translation>스캔 %1: %2페이지</translation>
+    </message>
+    <message numerus="yes">
+        <source>Together they hold %n page(s) of the book.</source>
+        <translation>
+            <numerusform>모두 합쳐 책의 %n페이지입니다.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The scan files are deleted from the book&apos;s folder. This cannot be undone: to get the pages back, scan them again.</source>
+        <translation>스캔 파일이 책 폴더에서 삭제됩니다. 이 작업은 되돌릴 수 없습니다. 페이지를 되찾으려면 다시 스캔하세요.</translation>
+    </message>
+    <message>
+        <source>Nothing was deleted, because the book could not be saved: %1</source>
+        <translation>책을 저장할 수 없어서 아무것도 삭제하지 않았습니다: %1</translation>
+    </message>
+    <message>
+        <source>Scan %1 was deleted.</source>
+        <translation>스캔 %1을(를) 삭제했습니다.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n scans were deleted.</source>
+        <translation>
+            <numerusform>스캔 %n개를 삭제했습니다.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The book&apos;s pages are now %1.</source>
+        <translation>책의 페이지가 이제 %1입니다.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n scan file(s) could not be deleted and stay in the book&apos;s folder.</source>
+        <translation>
+            <numerusform>스캔 파일 %n개를 삭제할 수 없어 책 폴더에 남아 있습니다.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Leaves out a strip this wide next to each spine line, on the front cover and on the back cover, so the edge of the spine stays off the cover pages. The pages have their own binding margin.</source>
+        <translation>앞표지와 뒤표지에서 각 책등 선 옆으로 이 너비의 띠를 제외하여, 책등 가장자리가 표지 페이지에 들어가지 않게 합니다. 본문 페이지에는 별도의 제본 여백이 있습니다.</translation>
+    </message>
+    <message>
+        <source>Leaves out a strip this wide on each side of the divider on every scan that holds two pages, so the dark area by the binding stays off the pages. A cover scanned in one piece has its own margin, set while the cover is shown.</source>
+        <translation>2페이지가 담긴 모든 스캔에서 구분선 양쪽으로 이 너비의 띠를 제외하여, 제본 부분의 어두운 영역이 페이지에 들어가지 않게 합니다. 한 번에 스캔한 표지에는 별도의 여백이 있으며, 표지가 표시되어 있을 때 설정합니다.</translation>
+    </message>
+    <message>
+        <source>Closes this window. Everything scanned so far stays in the book&apos;s folder, and Continue This Book in the first step opens it again. A scan that is running is cancelled.</source>
+        <translation>이 창을 닫습니다. 지금까지 스캔한 것은 모두 책 폴더에 남으며, 첫 단계의 이 책 계속하기로 다시 열 수 있습니다. 진행 중인 스캔은 취소됩니다.</translation>
+    </message>
+    <message>
+        <source>Scans the next pages in grayscale. The scans made so far stay as they are.</source>
+        <translation>다음 페이지를 회색조로 스캔합니다. 지금까지의 스캔은 그대로 유지됩니다.</translation>
+    </message>
+    <message>
+        <source>Plays the system sound when a scan is done, so you need not watch the screen.</source>
+        <translation>스캔이 끝나면 시스템 소리를 재생하므로 화면을 보고 있지 않아도 됩니다.</translation>
+    </message>
+    <message>
+        <source>A click on empty space in the strip clears the highlight.</source>
+        <translation>스트립의 빈 곳을 클릭하면 강조 표시가 해제됩니다.</translation>
+    </message>
+    <message>
+        <source>Asks the scanner to stop. It stops as soon as it can, and the book stays as it was before this scan.</source>
+        <translation>스캐너에 중지를 요청합니다. 스캐너는 가능한 즉시 멈추며, 책은 이 스캔 전 상태로 유지됩니다.</translation>
+    </message>
+    <message>
+        <source>Clears the highlight, so Pages, Resolution, Mode and Scan area set the next scans again. A click on empty space in the page strip does the same.</source>
+        <translation>강조 표시를 해제하여 페이지, 해상도, 모드, 스캔 영역이 다시 다음 스캔에 적용되게 합니다. 페이지 스트립의 빈 곳을 클릭해도 같습니다.</translation>
+    </message>
+    <message>
+        <source>Goes to the review step: page order, page size, output and the PDF. Back there returns to scanning.</source>
+        <translation>검토 단계로 이동합니다. 페이지 순서, 페이지 크기, 출력, PDF를 정합니다. 거기서 뒤로를 누르면 스캔으로 돌아옵니다.</translation>
+    </message>
+    <message>
+        <source>Scans the next pages, whatever is highlighted in the strip. The Space key does the same.</source>
+        <translation>스트립에서 무엇이 강조 표시되어 있든 다음 페이지를 스캔합니다. 스페이스바도 같은 작업을 합니다.</translation>
+    </message>
+    <message>
+        <source>The scan changes only when it is scanned again, and the next scans keep their setting.</source>
+        <translation>이 스캔은 다시 스캔할 때만 바뀌며, 다음 스캔은 설정을 유지합니다.</translation>
+    </message>
+    <message>
+        <source>The resolution Rescan This Scan uses for scan %1.</source>
+        <translation>이 스캔 다시 하기가 스캔 %1에 사용하는 해상도입니다.</translation>
+    </message>
+    <message>
+        <source>Color or grayscale for Rescan This Scan on scan %1.</source>
+        <translation>이 스캔 다시 하기가 스캔 %1에 사용하는 컬러 또는 회색조입니다.</translation>
+    </message>
+    <message>
+        <source>How much of the glass Rescan This Scan takes for scan %1.</source>
+        <translation>이 스캔 다시 하기가 스캔 %1에서 읽는 유리면 범위입니다.</translation>
+    </message>
+    <message>
+        <source>How many pages the highlighted scans hold. A change finds their pages again and resets their Use choice and box edits. The next scans keep their setting.</source>
+        <translation>강조 표시된 스캔에 들어가는 페이지 수입니다. 변경하면 해당 스캔의 페이지를 다시 감지하고 사용 선택과 상자 편집을 초기화합니다. 다음 스캔은 설정을 유지합니다.</translation>
+    </message>
+    <message>
+        <source>How many pages each of the next scans holds. The scans made so far keep their own.</source>
+        <translation>다음 스캔 각각에 들어가는 페이지 수입니다. 지금까지의 스캔은 각자의 설정을 유지합니다.</translation>
+    </message>
+    <message>
+        <source>Changes scan %1, the scan shown.</source>
+        <translation>표시된 스캔인 스캔 %1을(를) 변경합니다.</translation>
+    </message>
+    <message>
+        <source>Changes scan %1, the newest scan. It is not a setting for the next scans.</source>
+        <translation>가장 최근 스캔인 스캔 %1을(를) 변경합니다. 다음 스캔을 위한 설정이 아닙니다.</translation>
+    </message>
+    <message>
+        <source>Leaves out a page of this scan, such as a blank inside cover or the empty side of the last spread.</source>
+        <translation>빈 속표지나 마지막 펼침면의 빈 쪽처럼 이 스캔의 한 페이지를 제외합니다.</translation>
+    </message>
+    <message>
+        <source>The angle of the cover&apos;s outline, for a cover that lies at an angle on the glass.</source>
+        <translation>표지 윤곽선의 각도입니다. 유리면에 비스듬히 놓인 표지에 맞춥니다.</translation>
+    </message>
+    <message>
+        <source>The angle of the page boxes, for pages that lie at an angle on the glass.</source>
+        <translation>페이지 상자의 각도입니다. 유리면에 비스듬히 놓인 페이지에 맞춥니다.</translation>
+    </message>
+    <message>
+        <source>A quarter turn, for a page that was laid along the other side of the glass. Its pages are found again.</source>
+        <translation>유리면의 다른 변을 따라 놓은 페이지를 위해 90도 회전합니다. 페이지를 다시 감지합니다.</translation>
+    </message>
+    <message>
+        <source>Turns the scan upside down, for a book that was laid the other way round.</source>
+        <translation>책을 반대 방향으로 놓은 경우를 위해 스캔을 위아래로 뒤집습니다.</translation>
+    </message>
+    <message>
+        <source>It keeps its place in the book, its pages per scan, its Use choice and, on the same scan area, boxes you moved. If the scan fails, the old one stays.</source>
+        <translation>책에서의 위치, 스캔당 페이지 수, 사용 선택을 유지하며, 스캔 영역이 같으면 옮긴 상자도 유지합니다. 스캔에 실패하면 이전 스캔이 남습니다.</translation>
+    </message>
+    <message>
+        <source>Scans the cover shown again and replaces it. Its outline is found again. The page scans stay as they are.</source>
+        <translation>표시된 표지를 다시 스캔하여 교체합니다. 윤곽선을 다시 찾습니다. 페이지 스캔은 그대로 유지됩니다.</translation>
+    </message>
+    <message>
+        <source>Scans scan %1 again and replaces it.</source>
+        <translation>스캔 %1을(를) 다시 스캔하여 교체합니다.</translation>
+    </message>
+    <message>
+        <source>Scans the newest scan again and replaces it.</source>
+        <translation>가장 최근 스캔을 다시 스캔하여 교체합니다.</translation>
+    </message>
+    <message>
+        <source>Deletes every highlighted scan from the book and from its folder. It asks first. The Delete key does the same.</source>
+        <translation>강조 표시된 모든 스캔을 책과 책 폴더에서 삭제합니다. 삭제하기 전에 확인합니다. Delete 키도 같은 작업을 합니다.</translation>
+    </message>
+    <message>
+        <source>Deletes scan %1 from the book and from its folder. It asks first. The Delete key does the same.</source>
+        <translation>스캔 %1을(를) 책과 책 폴더에서 삭제합니다. 삭제하기 전에 확인합니다. Delete 키도 같은 작업을 합니다.</translation>
+    </message>
+    <message>
+        <source>Deletes the newest scan from the book and from its folder. It asks first.</source>
+        <translation>가장 최근 스캔을 책과 책 폴더에서 삭제합니다. 삭제하기 전에 확인합니다.</translation>
+    </message>
+    <message>
+        <source>Zooms out of the scan. The mouse wheel zooms too, at the pointer.</source>
+        <translation>스캔을 축소합니다. 마우스 휠로도 포인터 위치에서 확대하거나 축소할 수 있습니다.</translation>
+    </message>
+    <message>
+        <source>Zooms in on the scan to see it better. The mouse wheel zooms too, at the pointer.</source>
+        <translation>스캔을 확대하여 더 잘 볼 수 있습니다. 마우스 휠로도 포인터 위치에서 확대하거나 축소할 수 있습니다.</translation>
+    </message>
+    <message>
+        <source>Shows the scan at its real size: one scan pixel for each screen pixel. Drag with the middle or right mouse button to move the view.</source>
+        <translation>스캔을 실제 크기로 표시합니다. 스캔의 1픽셀이 화면의 1픽셀이 됩니다. 마우스 가운데 버튼이나 오른쪽 버튼으로 드래그하면 화면이 이동합니다.</translation>
+    </message>
+    <message>
+        <source>Fits the whole scan in the view, and its boxes where they reach past it. Another scan starts fitted.</source>
+        <translation>스캔 전체를 화면에 맞춥니다. 상자가 스캔 밖으로 나간 경우 상자도 함께 맞춥니다. 다른 스캔은 맞춤 상태로 시작합니다.</translation>
+    </message>
+    <message>
+        <source>How large the scan is shown. The mouse wheel zooms at the pointer, and a drag with the middle or right mouse button moves the view.</source>
+        <translation>스캔이 표시되는 크기입니다. 마우스 휠은 포인터 위치에서 확대하거나 축소하고, 마우스 가운데 버튼이나 오른쪽 버튼으로 드래그하면 화면이 이동합니다.</translation>
+    </message>
+    <message>
+        <source>Mixed</source>
+        <comment>the highlighted scans differ in their Use choice</comment>
+        <translation>혼합</translation>
+    </message>
+    <message>
+        <source>Show this page&apos;s scan with its boxes, to adjust them or scan it again. With several pages selected, their scans are highlighted together.</source>
+        <translation>이 페이지의 스캔을 상자와 함께 표시하여 조정하거나 다시 스캔합니다. 여러 페이지를 선택한 경우 해당 스캔이 함께 강조 표시됩니다.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Turn %n Scans 180 Degrees</source>
+        <translation>
+            <numerusform>스캔 %n개를 180도 회전</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Leaves out a page of each highlighted scan that holds two pages, such as a blank inside cover or the empty side of the last spread. Scans that hold one page stay as they are.</source>
+        <translation>빈 속표지나 마지막 펼침면의 빈 쪽처럼, 강조 표시된 스캔 중 두 페이지가 들어 있는 각 스캔의 한 페이지를 제외합니다. 한 페이지짜리 스캔은 그대로 둡니다.</translation>
+    </message>
+    <message>
+        <source>Each scan lies at its own angle, so the other highlighted scans keep theirs.</source>
+        <translation>스캔마다 각도가 다르므로 강조 표시된 다른 스캔은 각도를 유지합니다.</translation>
+    </message>
+    <message>
+        <source>A quarter turn of every highlighted scan, each from the way it lies now, for pages that were laid along the other side of the glass. Their pages are found again.</source>
+        <translation>유리면의 다른 변을 따라 놓은 페이지를 위해 강조 표시된 모든 스캔을 각각 현재 방향에서 90도 회전합니다. 페이지를 다시 감지합니다.</translation>
+    </message>
+    <message>
+        <source>Turns every highlighted scan upside down, for pages that were laid the other way round.</source>
+        <translation>페이지를 반대 방향으로 놓은 경우를 위해 강조 표시된 모든 스캔을 위아래로 뒤집습니다.</translation>
+    </message>
+    <message>
+        <source>Only the scan shown is scanned again: each scan needs its own pages on the glass.</source>
+        <translation>표시된 스캔만 다시 스캔합니다. 스캔마다 해당 페이지를 유리면에 놓아야 합니다.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n highlighted scans were turned, each from the way it lay. The other scans were not changed.</source>
+        <translation>
+            <numerusform>강조 표시된 스캔 %n개를 각각 현재 방향에서 회전했습니다. 다른 스캔은 변경되지 않았습니다.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Left page only is now set for %n of the highlighted scans.</source>
+        <translation>
+            <numerusform>이제 강조 표시된 스캔 %n개가 왼쪽 페이지만 사용합니다.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Right page only is now set for %n of the highlighted scans.</source>
+        <translation>
+            <numerusform>이제 강조 표시된 스캔 %n개가 오른쪽 페이지만 사용합니다.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Both pages is now set for %n of the highlighted scans.</source>
+        <translation>
+            <numerusform>이제 강조 표시된 스캔 %n개가 양쪽 페이지를 사용합니다.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n scans are highlighted: Pages, Use and the turns change all of them, and Delete deletes all of them. The boxes, Tilt and Rescan act on scan %1, the one shown.</source>
+        <translation>
+            <numerusform>스캔 %n개가 강조 표시되어 있습니다. 페이지, 사용, 회전은 모두를 변경하고 삭제는 모두를 삭제합니다. 상자, 기울기, 다시 스캔은 표시된 스캔인 스캔 %1에 적용됩니다.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Changes the %n highlighted scans.</source>
+        <translation>
+            <numerusform>강조 표시된 스캔 %n개를 변경합니다.</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -23113,16 +23706,24 @@ Disk space available: %5</source>
         <translation>저장하거나 가져온 레이어 스타일 적용</translation>
     </message>
     <message>
-        <source>Compress visible layers and mask the copy to the selection</source>
-        <translation>표시 레이어를 압축하고 선택 영역으로 복사본을 마스킹합니다</translation>
-    </message>
-    <message>
         <source>Outline every pixel on the layer that is not fully transparent, to find stray pixels</source>
         <translation>레이어에서 완전히 투명하지 않은 모든 픽셀에 윤곽선을 표시하여 불필요한 픽셀 찾기</translation>
     </message>
     <message>
         <source>Choose the color and width of the painted pixel outline</source>
         <translation>칠한 픽셀 윤곽선의 색상과 너비 선택</translation>
+    </message>
+    <message>
+        <source>Copy the whole picture to paste into another program</source>
+        <translation>전체 이미지를 복사하여 다른 프로그램에 붙여넣기</translation>
+    </message>
+    <message>
+        <source>Clone the file into a new tab to try changes on a spare</source>
+        <translation>파일을 새 탭에 복제하여 여벌에서 변경 사항 시험하기</translation>
+    </message>
+    <message>
+        <source>Compress visible layers and mask the copy to the selection</source>
+        <translation>표시 레이어를 압축하고 선택 영역으로 복사본을 마스킹합니다</translation>
     </message>
 </context>
 <context>
@@ -26193,10 +26794,6 @@ Disk space available: %5</source>
     <message>
         <source>Magic Wand</source>
         <translation>자동 선택</translation>
-    </message>
-    <message>
-        <source>Selection Brush</source>
-        <translation>Selection Brush</translation>
     </message>
     <message>
         <source>Quick Select</source>
@@ -37861,6 +38458,110 @@ Locked: %1</source>
         <translation>문서의 캔버스에 놓은 이미지를 처리하는 방법입니다. &apos;스마트 개체로 배치&apos;는 파일 &gt; 배치 &gt; 포함하여 가져오기와 같은 방식으로 해당 문서에 포함하고, &apos;매번 물어보세요&apos;는 둘 중 하나를 묻습니다. 문서 탭에 놓은 파일은 계속 새 탭에서 열리며, PDF와 Camera Raw 파일도 마찬가지입니다.</translation>
     </message>
     <message>
+        <source>Remove every file from the Recent Files list?
+
+This cannot be undone. The files themselves are not deleted.</source>
+        <translation>최근 파일 목록에서 모든 파일을 제거할까요?
+
+이 작업은 되돌릴 수 없습니다. 파일 자체는 삭제되지 않습니다.</translation>
+    </message>
+    <message>
+        <source>%1 changed on disk. To reload it, close its open smart object contents, then open the file again</source>
+        <translation>%1이(가) 디스크에서 변경되었습니다. 새로고침하려면 열려 있는 스마트 개체 콘텐츠를 닫은 다음 파일을 다시 여십시오</translation>
+    </message>
+    <message>
+        <source>File Changed on Disk</source>
+        <translation>디스크에서 파일이 변경됨</translation>
+    </message>
+    <message>
+        <source>%1 was changed on disk while it was open in Patchy.</source>
+        <translation>%1이(가) Patchy에서 열려 있는 동안 디스크에서 변경되었습니다.</translation>
+    </message>
+    <message>
+        <source>This document has unsaved changes. Reload shows the version on disk, and your unsaved changes will be lost. Keep leaves the open document as it is.</source>
+        <translation>이 문서에 저장하지 않은 변경 내용이 있습니다. &quot;새로고침&quot;을 선택하면 디스크에 있는 버전이 표시되고 저장하지 않은 변경 내용은 사라집니다. &quot;유지&quot;를 선택하면 열려 있는 문서가 그대로 유지됩니다.</translation>
+    </message>
+    <message>
+        <source>Reload shows the version on disk. Keep leaves the open document as it is.</source>
+        <translation>&quot;새로고침&quot;을 선택하면 디스크에 있는 버전이 표시됩니다. &quot;유지&quot;를 선택하면 열려 있는 문서가 그대로 유지됩니다.</translation>
+    </message>
+    <message>
+        <source>Reload</source>
+        <translation>새로고침</translation>
+    </message>
+    <message>
+        <source>Keep</source>
+        <translation>유지</translation>
+    </message>
+    <message>
+        <source>Reloaded %1</source>
+        <translation>%1을(를) 새로고침했습니다</translation>
+    </message>
+    <message>
+        <source>&amp;Painted Pixel Outline</source>
+        <translation>칠한 픽셀 윤곽선(&amp;P)</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline &amp;Options...</source>
+        <translation>칠한 픽셀 윤곽선 옵션(&amp;O)...</translation>
+    </message>
+    <message>
+        <source>Copy Image to Clipboard</source>
+        <translation>이미지를 클립보드에 복사</translation>
+    </message>
+    <message>
+        <source>Copy the whole image, as all visible layers show it, for pasting into another program</source>
+        <translation>보이는 모든 레이어가 나타내는 그대로 전체 이미지를 복사하여 다른 프로그램에 붙여넣을 수 있게 합니다</translation>
+    </message>
+    <message>
+        <source>D&amp;uplicate Document</source>
+        <translation>문서 복제(&amp;U)</translation>
+    </message>
+    <message>
+        <source>Open a copy of this document in a new tab, with its layers and history, to save under a new name</source>
+        <translation>이 문서의 사본을 레이어와 작업 내역과 함께 새 탭에서 엽니다. 새 이름으로 저장할 수 있습니다</translation>
+    </message>
+    <message>
+        <source>Could not copy the image because nothing in it is visible.</source>
+        <translation>보이는 내용이 없어 이미지를 복사할 수 없습니다.</translation>
+    </message>
+    <message>
+        <source>Copied the image of %1 to the clipboard, %2 x %3 px</source>
+        <translation>%1의 이미지를 클립보드에 복사했습니다. %2 x %3픽셀</translation>
+    </message>
+    <message>
+        <source>Duplicated %1 as %2</source>
+        <translation>%1을(를) %2(으)로 복제했습니다.</translation>
+    </message>
+    <message>
+        <source>Duplicate Document</source>
+        <translation>문서 복제</translation>
+    </message>
+    <message>
+        <source>Dock to Tabs</source>
+        <translation>탭에 고정</translation>
+    </message>
+    <message>
+        <source>Keep Home Screen thumbnails in List view</source>
+        <translation>목록 보기에서도 홈 화면 축소판 유지</translation>
+    </message>
+    <message>
+        <source>When disabled, quitting with Recent Files in List view deletes the thumbnails made for Grid view. When enabled, they are kept, so Grid view shows them again without making them.</source>
+        <translation>끄면 최근 파일이 목록 보기인 상태로 Patchy를 종료할 때 격자 보기용으로 만든 축소판이 삭제됩니다. 켜면 축소판이 유지되어 격자 보기에서 다시 만들지 않고 바로 표시됩니다.</translation>
+    </message>
+    <message>
+        <source>Make Home Screen thumbnails for files on network locations</source>
+        <translation>네트워크 위치에 있는 파일의 홈 화면 축소판 만들기</translation>
+    </message>
+    <message>
+        <source>When enabled, Patchy reads recent files on network locations in the background to make their thumbnails, and leaves a location that does not answer alone for a few minutes. When disabled, such a file gets its thumbnail only when you open or save it in Patchy.</source>
+        <translation>사용하면 Patchy가 네트워크 위치에 있는 최근 파일을 백그라운드에서 읽어 축소판을 만들고, 응답하지 않는 위치는 몇 분 동안 건너뜁니다. 사용하지 않으면 그런 파일의 축소판은 Patchy에서 열거나 저장할 때만 만들어집니다.</translation>
+    </message>
+    <message>
+        <source>Selection Brush</source>
+        <translation>Selection Brush</translation>
+    </message>
+    <message>
         <source>Result %1</source>
         <translation>결과 %1</translation>
     </message>
@@ -37995,14 +38696,6 @@ Locked: %1</source>
     <message>
         <source>%1 s</source>
         <translation>%1초</translation>
-    </message>
-    <message>
-        <source>&amp;Painted Pixel Outline</source>
-        <translation>칠한 픽셀 윤곽선(&amp;P)</translation>
-    </message>
-    <message>
-        <source>Painted Pixel Outline &amp;Options...</source>
-        <translation>칠한 픽셀 윤곽선 옵션(&amp;O)...</translation>
     </message>
 </context>
 <context>
@@ -38326,22 +39019,6 @@ Locked: %1</source>
         <translation>
             <numerusform>레이어 %n개를 추가했습니다.</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>Estimated US$%1 (standard rates before discounts)</source>
-        <translation>예상 US$%1 (할인 전 표준 요금)</translation>
-    </message>
-    <message>
-        <source>Estimated ¥%1 (%2 input images, %3 output images)</source>
-        <translation>예상 ¥%1 (입력 이미지 %2장, 출력 이미지 %3장)</translation>
-    </message>
-    <message>
-        <source>See provider bill for cost.</source>
-        <translation>요금은 제공업체 청구서를 확인하세요.</translation>
-    </message>
-    <message>
-        <source>Usage not reported.</source>
-        <translation>사용량이 제공되지 않았습니다.</translation>
     </message>
     <message>
         <source>%1 tokens used.</source>
@@ -38896,6 +39573,22 @@ Locked: %1</source>
     <message>
         <source>Full color (experimental)</source>
         <translation>풀 컬러 (실험적)</translation>
+    </message>
+    <message>
+        <source>Estimated US$%1 (standard rates before discounts)</source>
+        <translation>예상 US$%1 (할인 전 표준 요금)</translation>
+    </message>
+    <message>
+        <source>Estimated ¥%1 (%2 input images, %3 output images)</source>
+        <translation>예상 ¥%1 (입력 이미지 %2장, 출력 이미지 %3장)</translation>
+    </message>
+    <message>
+        <source>See provider bill for cost.</source>
+        <translation>요금은 제공업체 청구서를 확인하세요.</translation>
+    </message>
+    <message>
+        <source>Usage not reported.</source>
+        <translation>사용량이 제공되지 않았습니다.</translation>
     </message>
     <message>
         <source>Each generated result is billed separately</source>
@@ -39836,6 +40529,29 @@ Locked: %1</source>
     <message>
         <source>Stop Recognizing</source>
         <translation>인식 중지</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::RecentThumbnailCache</name>
+    <message>
+        <source>No thumbnail: the file is on a network location. One is made when you open the file in Patchy.</source>
+        <translation>축소판 없음: 파일이 네트워크 위치에 있습니다. Patchy에서 파일을 열면 만들어집니다.</translation>
+    </message>
+    <message>
+        <source>No thumbnail: the file was not found.</source>
+        <translation>축소판 없음: 파일을 찾을 수 없습니다.</translation>
+    </message>
+    <message>
+        <source>No thumbnail: the file could not be read just now.</source>
+        <translation>축소판 없음: 지금은 파일을 읽을 수 없습니다.</translation>
+    </message>
+    <message>
+        <source>No thumbnail: the file is too large, damaged or not a kind that can be previewed.</source>
+        <translation>축소판 없음: 파일이 너무 크거나 손상되었거나 미리 볼 수 없는 종류입니다.</translation>
+    </message>
+    <message>
+        <source>No thumbnail: the network location is not reachable.</source>
+        <translation>축소판 없음: 네트워크 위치에 연결할 수 없습니다.</translation>
     </message>
 </context>
 <context>
@@ -41892,6 +42608,14 @@ Locked: %1</source>
     <message>
         <source>Show the recent files as a grid of thumbnails</source>
         <translation>최근 파일을 축소판 격자로 표시</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>지우기</translation>
+    </message>
+    <message>
+        <source>Clear Recent Files</source>
+        <translation>최근 파일 지우기</translation>
     </message>
     <message>
         <source>Return to editor</source>

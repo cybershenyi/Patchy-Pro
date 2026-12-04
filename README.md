@@ -2,7 +2,7 @@
 
 Patchy Pro 是基于开源图像编辑器 Patchy 的中文 PSD 编辑器。你可以在同一张画布上圈选多处交给 AI 修图，并排比较不同模型的返图，再把导出的成品直接拖进聊天窗口。
 
-**1.44.41 Beta** · [下载 macOS 版（Apple 芯片）](https://github.com/ikun2027/Patchy-Pro/releases/download/studio-v1.44.41/Patchy-Pro-1.44.41-Beta-arm64.dmg) · [下载 Windows 版（x64 便携包）](https://github.com/ikun2027/Patchy-Pro/releases/download/studio-v1.44.41/Patchy-Pro-1.44.41-Beta-windows-x64.zip) · [版本记录](https://github.com/ikun2027/Patchy-Pro/releases)
+**1.46.42 Beta** · [下载 macOS 版（Apple 芯片）](https://github.com/ikun2027/Patchy-Pro/releases/download/studio-v1.46.42/Patchy-Pro-1.46.42-Beta-arm64.dmg) · [下载 Windows 版（x64 便携包）](https://github.com/ikun2027/Patchy-Pro/releases/download/studio-v1.46.42/Patchy-Pro-1.46.42-Beta-windows-x64.zip) · [本版更新](docs/releases/studio-v1.46.42-zh-CN.md) · [版本记录](https://github.com/ikun2027/Patchy-Pro/releases)
 
 Mac 打开 DMG 后将 App 拖入「应用程序」。此测试版使用本地签名，尚未经过 Apple 公证。Windows 请完整解压 ZIP，再运行 `patchy.exe`。
 
@@ -22,7 +22,7 @@ Mac 打开 DMG 后将 App 拖入「应用程序」。此测试版使用本地签
 
 - **大爆炸（Big Bang）**　在顶部工具栏识别图中文字，点击复制一个词，或拖过多个词一起复制。想挑单个字时，可把词块再拆开。
 - **审稿水印**　在工具栏用印章按钮切换导出水印，点「水印设置」调整模板、墨色和角落标记。导出前可以对照原图检查水印效果。
-- **欢迎页**　固定常用文件夹，直接浏览子目录和当天归档的 PSD／PSB。切回画布处理图片，再回欢迎页时，各浏览区会记住自己的视图、缩略图尺寸和高度。
+- **欢迎页**　可查看暂存盘占用和可用空间。固定常用文件夹，直接浏览子目录和当天归档的 PSD／PSB。切回画布处理图片，再回欢迎页时，各浏览区会记住自己的视图、缩略图尺寸和高度。
 
 ![工具栏上的大爆炸、水印开关和水印设置](docs/images/studio-overview/toolbar.png)
 
@@ -39,6 +39,14 @@ Mac 打开 DMG 后将 App 拖入「应用程序」。此测试版使用本地签
 **F10** 按日期归档 PSD、导出图片，成功后关闭文档，同样提供可拖动浮窗。两种快捷键共用「导出前预览」设置的图片目录，PSD 归档目录可单独指定。支持完成提示音和默认元数据策略。
 
 ![快速导出实录：山景从画布抬起，在右上角停靠，悬停后显示文件操作](docs/images/studio-overview/quick-export.gif)
+
+## 组件、自动布局与快捷键
+
+多选图层创建组件，统一更新多个实例；用自动布局让按钮跟随文字伸缩。欢迎页可以预览「超好用的推荐快捷键」与默认键的逐项差异，再决定是否切换。[1.46.42 图文更新日志](docs/releases/studio-v1.46.42-zh-CN.md)
+
+![欢迎页快捷键方案中的逐项改键对照](docs/images/studio-overview/recommended.png)
+
+![组件与实例操作](docs/images/studio-overview/component.png)
 
 ## Figma 式形状与文字编辑
 
@@ -64,16 +72,8 @@ Mac 打开 DMG 后将 App 拖入「应用程序」。此测试版使用本地签
 - **工作区**　可选 Photoshop 式或 Figma 式属性面板，左右侧栏独立调宽或折叠。支持界面缩放、单双列工具栏、滚轮微调、文档标签改名；Mac 标题栏可直接切换主题和缩放。
 - **存储与性能**　暂存文件和恢复副本可指定磁盘；状态栏显示文件大小、暂存占用、可用空间及进程 CPU、内存用量。
 
-[分支功能清单](docs/studio-feature-inventory.md) · [1.44.41 详细更新日志](docs/releases/studio-v1.44.41-zh-CN.md)
+[分支功能清单](docs/studio-feature-inventory.md) · [1.46.42 详细更新日志](docs/releases/studio-v1.46.42-zh-CN.md)
 
 ## 项目来源
 
 感谢原作者 **Seth A. Robinson** 和所有贡献者。Patchy 提供了 PSD 编辑、绘图和扩展能力，本分支在此基础上定制中文工作区与日常修图流程。[原版 Patchy](https://github.com/SethRobinson/Patchy) · [MIT 许可证](LICENSE) · [第三方组件声明](NOTICE-THIRD-PARTY.md)
-
-### 本地测试中的组件、自动布局与快捷键
-
-多选图层创建组件，统一更新多个实例；用自动布局让按钮跟随文字伸缩。欢迎页可以预览「超好用的推荐快捷键」与默认键的逐项差异，再决定是否切换。[本地测试版图文记录](docs/releases/local-outline-mask-zh-CN.md)
-
-![欢迎页快捷键方案中的逐项改键对照](docs/images/studio-overview/recommended.png)
-
-![组件与实例操作](docs/images/studio-overview/component.png)

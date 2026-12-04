@@ -7,6 +7,7 @@
 #include "ui/background_workers.hpp"
 #include "ui/edit_conversions.hpp"
 #include "ui/network_mounts.hpp"
+#include "ui/network_probe.hpp"
 #include "ui/qt_paths.hpp"
 #include "ui/recent_thumbnail_sources.hpp"
 
@@ -30,6 +31,8 @@
 #include <QTimer>
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <deque>
 #include <exception>
@@ -110,21 +113,89 @@ QImage fitted(const QImage& image, QSize box) {
   return image.scaled(box, Qt::KeepAspectRatio, Qt::SmoothTransformation);
 }
 
-struct SourceStamp {
-  qint64 bytes{0};
-  qint64 modified_ms{0};
-};
-
-// Whether a thumbnail may be made for `path` at all: a network or device location never is.
-bool source_location_allowed(const QString& path, const std::vector<MountEntry>& mounts) {
-  if (path_is_on_network_location(path, mounts) ||
-      path_is_on_network_location(QDir::toNativeSeparators(path), mounts)) {
-    return false;
+// The picture as the list draws it: premultiplied with its alpha when a pixel lets anything
+// through, else without an alpha channel, so a cell knows from the format alone whether to
+// draw the checkerboard behind it.
+QImage drawable_image(const QImage& image) {
+  if (!image.hasAlphaChannel()) {
+    return image.convertToFormat(QImage::Format_RGB32);
   }
-  return classify_path_location(path_to_utf8(to_filesystem_path(path))).kind == PathLocationKind::Local;
+  auto drawable = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+  for (int y = 0; y < drawable.height(); ++y) {
+    const auto* row = reinterpret_cast<const QRgb*>(drawable.constScanLine(y));
+    if (std::any_of(row, row + drawable.width(), [](QRgb pixel) { return qAlpha(pixel) != 255; })) {
+      return drawable;
+    }
+  }
+  return drawable.convertToFormat(QImage::Format_RGB32);
 }
 
-bool write_cache_file(const QString& directory, const QString& file, const QImage& image, const SourceStamp& stamp) {
+// What the tests set (recent_thumbnails.hpp).
+std::mutex& test_roots_mutex() {
+  static std::mutex mutex;
+  return mutex;
+}
+
+QStringList& test_network_roots() {
+  static QStringList roots;
+  return roots;
+}
+
+std::atomic<int> g_network_probe_wait_ms{kRecentThumbnailNetworkProbeWaitMs};
+std::atomic<int> g_network_backoff_ms{kRecentThumbnailNetworkBackoffMs};
+std::atomic<int> g_network_recheck_ms{kRecentThumbnailNetworkRecheckMs};
+
+enum class SourceLocation {
+  local,
+  network,  // a server's share, a mapped network drive, a network mount
+  device,   // a device path, or a spelling that is neither plainly local nor a server: never touched
+};
+
+// Where `path` (a clean absolute path) is, from its text and the mount table alone: nothing
+// here contacts a server. `server` gets a name for what a network path depends on (the host,
+// the drive, the mount point): what one reachability check stands for.
+SourceLocation source_location(const QString& path, const std::vector<MountEntry>& mounts, QString* server = nullptr) {
+  const auto name_server = [server](const QString& name) {
+    if (server != nullptr) {
+      *server = name;
+    }
+  };
+  {
+    const std::lock_guard<std::mutex> lock(test_roots_mutex());
+    for (const auto& folder : std::as_const(test_network_roots())) {
+      if (path.startsWith(folder + QLatin1Char('/'), Qt::CaseInsensitive)) {
+        name_server(folder);
+        return SourceLocation::network;
+      }
+    }
+  }
+  const auto location = classify_path_location(path_to_utf8(to_filesystem_path(path)));
+  if (location.kind == PathLocationKind::Device) {
+    return SourceLocation::device;
+  }
+  if (location.kind == PathLocationKind::NetworkServer) {
+    name_server(QString::fromStdString(location.server));
+    return SourceLocation::network;
+  }
+  if (!path_is_on_network_location(path, mounts) &&
+      !path_is_on_network_location(QDir::toNativeSeparators(path), mounts)) {
+    return SourceLocation::local;
+  }
+  // A long-path spelling of a local drive: local by its text, and not a form this cache reads.
+  if (path.startsWith(QStringLiteral("//"))) {
+    return SourceLocation::device;
+  }
+  if (path.size() >= 2 && path[1] == QLatin1Char(':')) {
+    name_server(path.left(2).toUpper());  // a mapped network drive
+  } else if (const auto* mount = mount_for_path(path, mounts); mount != nullptr) {
+    name_server(mount->mount_point);
+  } else {
+    name_server(path);
+  }
+  return SourceLocation::network;
+}
+
+bool write_cache_file(const QString& directory, const QString& file, const QImage& image, const FileStamp& stamp) {
   QByteArray bytes;
   {
     QBuffer buffer(&bytes);
@@ -155,10 +226,13 @@ bool write_cache_file(const QString& directory, const QString& file, const QImag
 }
 
 // A marker's first line. A build that can picture more kinds, or has other caps, raises the
-// number, and every older marker stops counting.
-constexpr auto kMarkerVersionLine = "PatchyNoThumbnail 1";
+// number, and every older marker stops counting. "1" had no JPEG-compressed TIFFs (GitHub
+// issue 759) and no 12-bit or lossless JPEGs. "2" was also written for a JPEG, PNG or other
+// image Qt reads, a PDF and an SVG that merely did not open at that moment (locked by another
+// program), which then kept no picture for as long as the file stayed the same.
+constexpr auto kMarkerVersionLine = "PatchyNoThumbnail 3";
 
-bool marker_matches(const QString& file, const SourceStamp& stamp) {
+bool marker_matches(const QString& file, const FileStamp& stamp) {
   QFile marker(file);
   if (!marker.open(QIODevice::ReadOnly)) {
     return false;
@@ -168,7 +242,7 @@ bool marker_matches(const QString& file, const SourceStamp& stamp) {
          lines[2] == QByteArray::number(stamp.modified_ms);
 }
 
-void write_marker(const QString& directory, const QString& file, const SourceStamp& stamp) {
+void write_marker(const QString& directory, const QString& file, const FileStamp& stamp) {
   const QByteArray bytes = QByteArray(kMarkerVersionLine) + '\n' + QByteArray::number(stamp.bytes) + '\n' +
                            QByteArray::number(stamp.modified_ms) + '\n';
   if (!QDir().mkpath(directory)) {
@@ -190,7 +264,7 @@ struct CachedPicture {
   bool current{false};  // written at the current stored size
 };
 
-CachedPicture read_cache_file(const QString& file, const SourceStamp& stamp) {
+CachedPicture read_cache_file(const QString& file, const FileStamp& stamp) {
   QImage image;
   if (!QFileInfo::exists(file) || !image.load(file, "PNG")) {
     return {};
@@ -204,6 +278,19 @@ CachedPicture read_cache_file(const QString& file, const SourceStamp& stamp) {
     return {image, true};
   }
   return version == QString::fromLatin1(kOlderVersionValue) ? CachedPicture{image, false} : CachedPicture{};
+}
+
+// The stored picture of a path whose file is never looked at (a network location): any
+// picture this cache wrote for it, whatever the file is by now.
+QImage read_cache_file_unchecked(const QString& file) {
+  QImage image;
+  if (!QFileInfo::exists(file) || !image.load(file, "PNG")) {
+    return {};
+  }
+  const auto version = image.text(QString::fromLatin1(kVersionKey));
+  return version == QString::fromLatin1(kVersionValue) || version == QString::fromLatin1(kOlderVersionValue)
+             ? image
+             : QImage();
 }
 
 }  // namespace
@@ -242,11 +329,13 @@ QImage recent_thumbnail_source(const QImage& composite) {
 struct RecentThumbnailCache::Job {
   enum class Kind { load, store, forget, retain };
   Kind kind{Kind::load};
-  bool slow{false};   // load: the quick pass found no picture; this is the slow pass
+  bool slow{false};   // load, or store of a file the worker draws: this is the slow pass
   QString key;        // load, store: the clean absolute path
   QImage image;       // store
+  std::optional<FileStamp> pictured;  // store: the version of the file `image` shows, when known
   QStringList keys;   // forget, retain
   QSize display_box;  // load, store
+  QString server;     // a load the network worker has: what its path depends on (source_location)
 };
 
 struct RecentThumbnailCache::Shared {
@@ -259,6 +348,24 @@ struct RecentThumbnailCache::Shared {
   bool running{false};
   bool closed{false};  // the owner is gone: only the deletions still matter
   QString directory;
+
+  // The loads of files on network locations, which a worker of their own takes: a server that
+  // is slow, or gone, never holds a local picture, a stored picture or a deletion. The first
+  // worker puts a load here once it has answered with what the cache folder holds.
+  std::deque<Job> network_jobs;
+  std::deque<Job> network_slow_jobs;  // as slow_jobs: taken only while network_jobs is empty
+  bool network_running{false};
+  bool network_reads{true};  // Preferences: off, the network worker contacts nothing
+  // The path the network worker is on, and whether a deletion that names it arrived meanwhile:
+  // what it wrote for that path is then deleted again.
+  QString network_active_key;
+  bool network_active_dropped{false};
+  struct ServerHealth {
+    bool reachable{false};                                     // the last check got an answer
+    std::chrono::steady_clock::time_point checked;             // when it did
+    std::chrono::steady_clock::time_point unreachable_until;   // no check and no read before this
+  };
+  QHash<QString, ServerHealth> servers;
 };
 
 namespace {
@@ -268,33 +375,89 @@ struct LoadResult {
   bool available{false};
   bool reduced{false};     // the stored picture is larger than `image`
   bool needs_slow{false};  // no answer yet: the slow pass has to look
+  RecentThumbnailReason reason{RecentThumbnailReason::none};  // why there is no picture
 };
+
+LoadResult no_thumbnail(RecentThumbnailReason reason) {
+  LoadResult result;
+  result.reason = reason;
+  return result;
+}
+
+// What the cache folder holds for a file on a network location, with no look at the file:
+// touching it contacts its server, and a server that is gone would hold the caller for the
+// length of its timeout. The picture of the document Patchy has open is stored here: the user
+// opened or saved that file, the pixels are in memory, and `pictured` is the stamp that open or
+// save took. A stored picture is returned as it is; whether the file changed since is the
+// network worker's question, asked afterwards and only when Preferences allows.
+LoadResult network_thumbnail(const QString& directory, const QString& key, const QImage& composite,
+                             const std::optional<FileStamp>& pictured, QSize display_box) {
+  const auto file = QDir(directory).filePath(cache_file_name(key));
+  QImage image;
+  if (!composite.isNull()) {
+    image = fitted(display_image(composite), {kRecentThumbnailStoredSide, kRecentThumbnailStoredSide});
+    write_cache_file(directory, file, image, pictured.value_or(FileStamp{}));  // shown now even if not written
+  } else {
+    image = read_cache_file_unchecked(file);
+  }
+  if (image.isNull()) {
+    return no_thumbnail(RecentThumbnailReason::network);
+  }
+  auto shown = fitted(image, display_box);
+  const bool reduced = shown.size() != image.size();
+  return {drawable_image(shown), true, reduced, false};
+}
 
 // Runs on the worker. Returns the picture for the grid, no picture, or (from the quick pass
 // only) the word that the slow pass has to look.
-LoadResult make_thumbnail(const QString& directory, const QString& key, const QImage& stored_source,
-                          QSize display_box, const std::vector<MountEntry>& mounts, RecentThumbnailPass pass) {
-  if (directory.isEmpty() || !source_location_allowed(key, mounts)) {
+// `network_read` is the network worker's call: a file on a network location is then looked at
+// like a local one, within the network limits. Any other call leaves such a file alone and
+// answers with what the cache folder holds.
+LoadResult make_thumbnail(const QString& directory, const QString& key, const QImage& composite,
+                          const std::optional<FileStamp>& pictured, QSize display_box,
+                          const std::vector<MountEntry>& mounts, RecentThumbnailPass pass, bool network_read) {
+  if (directory.isEmpty()) {
     return {};
   }
+  const auto location = source_location(key, mounts);
+  if (location != SourceLocation::local && !(network_read && location == SourceLocation::network)) {
+    return network_thumbnail(directory, key, composite, pictured, display_box);
+  }
+  const RecentThumbnailLimits limits =
+      location == SourceLocation::network ? kRecentThumbnailNetworkLimits : RecentThumbnailLimits{};
   const QFileInfo info(key);
   if (!info.isFile()) {
-    return {};
+    return no_thumbnail(RecentThumbnailReason::missing);
   }
-  const SourceStamp stamp{info.size(), info.lastModified().toMSecsSinceEpoch()};
+  const auto stamp = stamp_of(info);
+  // Another program saved the file after Patchy loaded or saved it: the open document shows an
+  // older version, which must not become this one's picture.
+  const QImage stored_source = !pictured.has_value() || *pictured == stamp ? composite : QImage();
   const QDir folder(directory);
   const auto file = folder.filePath(cache_file_name(key));
   const auto marker = folder.filePath(marker_file_name(key));
+  // The canvas picture of an opened document is the file's picture, except for a file the
+  // worker draws (an SVG): its drawing fills the cell however small the document is, so the
+  // canvas picture is kept only when it cannot be drawn (GitHub issue 750).
+  const bool drawn = recent_thumbnail_is_drawn(key);
+  const bool store_composite = !stored_source.isNull() && !drawn;
   CachedPicture cached;
-  if (stored_source.isNull()) {
+  if (!store_composite) {
     cached = read_cache_file(file, stamp);
+    // A drawing always has the stored size on its long side. A smaller picture is a canvas
+    // picture: one an earlier build stored over the drawing, which is drawn again here, or
+    // the stand-in for a file that cannot be drawn, whose marker says so.
+    cached.current = cached.current &&
+                     (!drawn || std::max(cached.image.width(), cached.image.height()) >= kRecentThumbnailStoredSide);
   }
   QImage image = cached.current ? cached.image : QImage();
   if (image.isNull()) {
-    if (!stored_source.isNull()) {
+    // A matching marker says the file has no picture; the read below may say otherwise.
+    auto reason = RecentThumbnailReason::no_picture;
+    if (store_composite) {
       image = stored_source;
     } else if (!marker_matches(marker, stamp)) {
-      auto read = read_recent_thumbnail(key, stamp.bytes, pass);
+      auto read = read_recent_thumbnail(key, stamp.bytes, pass, limits);
       switch (read.outcome) {
         case RecentThumbnailOutcome::picture:
           image = std::move(read.image);
@@ -311,12 +474,19 @@ LoadResult make_thumbnail(const QString& directory, const QString& key, const QI
           write_marker(directory, marker, stamp);
           break;
         case RecentThumbnailOutcome::unreadable:
+          reason = RecentThumbnailReason::unreadable;
           break;  // locked or gone just now: the next look tries again
       }
     }
+    // A stand-in keeps the marker, so the file is not drawn in vain at every look.
+    const bool stand_in = image.isNull() && !stored_source.isNull();
+    if (stand_in) {
+      image = stored_source;
+    }
     if (!image.isNull()) {
       image = fitted(display_image(std::move(image)), {kRecentThumbnailStoredSide, kRecentThumbnailStoredSide});
-      if (write_cache_file(directory, file, image, stamp)) {  // one file per path: an older picture is replaced
+      // One file per path: an older picture is replaced.
+      if (write_cache_file(directory, file, image, stamp) && !stand_in) {
         QFile::remove(marker);
       }
     } else {
@@ -325,12 +495,12 @@ LoadResult make_thumbnail(const QString& directory, const QString& key, const QI
       image = cached.image;
     }
     if (image.isNull()) {
-      return {};
+      return no_thumbnail(reason);
     }
   }
   auto shown = fitted(image, display_box);
   const bool reduced = shown.size() != image.size();
-  return {shown.convertToFormat(QImage::Format_ARGB32_Premultiplied), true, reduced, false};
+  return {drawable_image(shown), true, reduced, false};
 }
 
 void delete_cache_files(const QString& directory, const QStringList& keys) {
@@ -344,6 +514,36 @@ void delete_cache_files(const QString& directory, const QStringList& keys) {
       QFile::remove(folder.filePath(marker_file_name(key)));
     }
   }
+}
+
+// Whether the network worker may look at a file of `server` now. A server in its back-off time
+// is not asked. One that has not answered lately is asked first, through a stat of `key` on a
+// thread of its own (network_probe.hpp), so a server that is gone costs the wait and no more,
+// once per back-off time, however many of its files are queued.
+template <typename Shared>
+bool network_server_reachable(Shared& shared, const QString& server, const QString& key) {
+  using Clock = std::chrono::steady_clock;
+  {
+    const std::lock_guard<std::mutex> lock(shared.mutex);
+    const auto health = shared.servers.value(server);
+    const auto now = Clock::now();
+    if (health.unreachable_until > now) {
+      return false;
+    }
+    if (health.reachable && now - health.checked < std::chrono::milliseconds(g_network_recheck_ms.load())) {
+      return true;
+    }
+  }
+  const auto answer = probe_network_path(to_filesystem_path(key), std::chrono::milliseconds(g_network_probe_wait_ms.load()),
+                                         [] { return background_workers_stop_requested(); });
+  const std::lock_guard<std::mutex> lock(shared.mutex);
+  auto& health = shared.servers[server];
+  const auto now = Clock::now();
+  health.reachable = answer == NetworkProbeAnswer::reachable;
+  health.checked = now;
+  health.unreachable_until =
+      health.reachable ? Clock::time_point{} : now + std::chrono::milliseconds(g_network_backoff_ms.load());
+  return health.reachable;
 }
 
 void delete_cache_files_except(const QString& directory, const QStringList& keys) {
@@ -378,6 +578,31 @@ RecentThumbnailCache::~RecentThumbnailCache() {
 RecentThumbnailState RecentThumbnailCache::state(const QString& path) const {
   const auto found = entries_.constFind(thumbnail_key(path));
   return found == entries_.constEnd() ? RecentThumbnailState::unknown : found->state;
+}
+
+RecentThumbnailReason RecentThumbnailCache::reason(const QString& path) const {
+  const auto found = entries_.constFind(thumbnail_key(path));
+  return found == entries_.constEnd() || found->state != RecentThumbnailState::unavailable
+             ? RecentThumbnailReason::none
+             : found->reason;
+}
+
+QString RecentThumbnailCache::reason_text(const QString& path) const {
+  switch (reason(path)) {
+    case RecentThumbnailReason::network:
+      return tr("No thumbnail: the file is on a network location. One is made when you open the file in Patchy.");
+    case RecentThumbnailReason::missing:
+      return tr("No thumbnail: the file was not found.");
+    case RecentThumbnailReason::unreadable:
+      return tr("No thumbnail: the file could not be read just now.");
+    case RecentThumbnailReason::no_picture:
+      return tr("No thumbnail: the file is too large, damaged or not a kind that can be previewed.");
+    case RecentThumbnailReason::server_unreachable:
+      return tr("No thumbnail: the network location is not reachable.");
+    case RecentThumbnailReason::none:
+      break;
+  }
+  return {};
 }
 
 const QImage* RecentThumbnailCache::image(const QString& path) const {
@@ -422,7 +647,7 @@ void RecentThumbnailCache::set_display_box(QSize device_pixels) {
                        (device_pixels.height() + kStep - 1) / kStep * kStep);
 }
 
-void RecentThumbnailCache::store(const QString& path, const QImage& composite) {
+void RecentThumbnailCache::store(const QString& path, const QImage& composite, std::optional<FileStamp> pictured) {
   const auto key = thumbnail_key(path);
   if (key.isEmpty() || composite.isNull()) {
     return;
@@ -432,6 +657,7 @@ void RecentThumbnailCache::store(const QString& path, const QImage& composite) {
   job.kind = Job::Kind::store;
   job.key = key;
   job.image = composite;
+  job.pictured = pictured;
   job.display_box = display_box_;
   enqueue(std::move(job));
 }
@@ -497,9 +723,20 @@ void RecentThumbnailCache::refresh_all() {
   }
 }
 
+void RecentThumbnailCache::set_network_reads_enabled(bool enabled) {
+  const std::lock_guard<std::mutex> lock(shared_->mutex);
+  shared_->network_reads = enabled;
+}
+
+bool RecentThumbnailCache::network_reads_enabled() const {
+  const std::lock_guard<std::mutex> lock(shared_->mutex);
+  return shared_->network_reads;
+}
+
 bool RecentThumbnailCache::busy() const {
   const std::lock_guard<std::mutex> lock(shared_->mutex);
-  return shared_->running || !shared_->jobs.empty() || !shared_->slow_jobs.empty() || !held_.empty();
+  return shared_->running || !shared_->jobs.empty() || !shared_->slow_jobs.empty() || !held_.empty() ||
+         shared_->network_running || !shared_->network_jobs.empty() || !shared_->network_slow_jobs.empty();
 }
 
 void RecentThumbnailCache::trim_loaded() {
@@ -526,8 +763,24 @@ void RecentThumbnailCache::trim_loaded() {
   }
 }
 
+void RecentThumbnailCache::handed_to_network(const QString& key, QImage image, bool available, bool reduced,
+                                             QSize box) {
+  load_answered();
+  const auto found = entries_.find(key);
+  if (!available || found == entries_.end() || found->state == RecentThumbnailState::unknown) {
+    return;  // nothing stored: the cell stays empty until the network worker answers
+  }
+  // The stored picture, shown while the file is looked at. The state stays pending: the
+  // network worker's answer settles it.
+  found->image = std::move(image);
+  found->reduced = reduced;
+  found->loaded_box = box;
+  trim_loaded();
+  emit thumbnail_changed(key);
+}
+
 void RecentThumbnailCache::finish(const QString& key, bool was_load, QImage image, bool available, bool reduced,
-                                  QSize box) {
+                                  QSize box, RecentThumbnailReason reason) {
   if (was_load) {
     load_answered();
   }
@@ -542,6 +795,7 @@ void RecentThumbnailCache::finish(const QString& key, bool was_load, QImage imag
   found->image = available ? std::move(image) : QImage();
   found->reduced = available && reduced;
   found->loaded_box = box;
+  found->reason = available ? RecentThumbnailReason::none : reason;
   trim_loaded();
   emit thumbnail_changed(key);
 }
@@ -590,10 +844,20 @@ void RecentThumbnailCache::send_to_worker(std::vector<Job> jobs) {
       if (job.kind == Job::Kind::forget || job.kind == Job::Kind::retain) {
         const QSet<QString> named(job.keys.cbegin(), job.keys.cend());
         const bool deletes_named = job.kind == Job::Kind::forget;
-        const auto before = shared_->slow_jobs.size();
-        std::erase_if(shared_->slow_jobs,
-                      [&](const Job& slow) { return named.contains(slow.key) == deletes_named; });
-        dropped_loads += static_cast<int>(before - shared_->slow_jobs.size());
+        std::erase_if(shared_->slow_jobs, [&](const Job& slow) {
+          const bool dropped = named.contains(slow.key) == deletes_named;
+          dropped_loads += dropped && slow.kind == Job::Kind::load ? 1 : 0;
+          return dropped;
+        });
+        // The network worker's loads leave the same way (they were answered when it got
+        // them), and the file it is on is marked: what it writes for it is deleted again.
+        const auto deleted = [&](const Job& later) { return named.contains(later.key) == deletes_named; };
+        std::erase_if(shared_->network_jobs, deleted);
+        std::erase_if(shared_->network_slow_jobs, deleted);
+        if (!shared_->network_active_key.isEmpty() &&
+            named.contains(shared_->network_active_key) == deletes_named) {
+          shared_->network_active_dropped = true;
+        }
       }
       shared_->jobs.push_back(std::move(job));
     }
@@ -656,8 +920,54 @@ void RecentThumbnailCache::send_to_worker(std::vector<Job> jobs) {
           break;
         case Job::Kind::load:
         case Job::Kind::store: {
-          auto result = make_thumbnail(shared->directory, job.key, job.image, job.display_box, mounts,
-                                       job.slow ? RecentThumbnailPass::slow : RecentThumbnailPass::quick);
+          auto result = make_thumbnail(shared->directory, job.key, job.image, job.pictured, job.display_box, mounts,
+                                       job.slow ? RecentThumbnailPass::slow : RecentThumbnailPass::quick, false);
+          // A load of a file on a network location: `result` is what the cache folder holds.
+          // The network worker takes the load from here, unless Preferences keeps it off, the
+          // process is quitting or a deletion queued meanwhile names the path.
+          if (QString server; job.kind == Job::Kind::load &&
+                              source_location(job.key, mounts, &server) == SourceLocation::network) {
+            bool handed = false;
+            bool start_network = false;
+            const auto key = job.key;
+            const auto box = job.display_box;
+            {
+              const std::lock_guard<std::mutex> lock(shared->mutex);
+              const bool wanted =
+                  shared->network_reads && !shared->closed && !background_workers_stop_requested() &&
+                  std::none_of(shared->jobs.cbegin(), shared->jobs.cend(), [&key](const Job& queued) {
+                    return (queued.kind == Job::Kind::forget && queued.keys.contains(key)) ||
+                           (queued.kind == Job::Kind::retain && !queued.keys.contains(key));
+                  });
+              if (wanted) {
+                // Posted before the network worker can take the load (it takes one under this
+                // lock), so the stored picture never arrives after that worker's answer.
+                if (app != nullptr) {
+                  QMetaObject::invokeMethod(
+                      app,
+                      [owner, key, box, result = std::move(result)]() mutable {
+                        if (owner != nullptr) {
+                          owner->handed_to_network(key, std::move(result.image), result.available, result.reduced,
+                                                   box);
+                        }
+                      },
+                      Qt::QueuedConnection);
+                }
+                job.server = server;
+                job.slow = false;
+                shared->network_jobs.push_back(std::move(job));
+                handed = true;
+                start_network = !shared->network_running;
+                shared->network_running = true;
+              }
+            }
+            if (handed) {
+              if (start_network) {
+                start_network_worker(shared, app, owner);
+              }
+              break;
+            }
+          }
           if (result.needs_slow) {
             // Asked again after everything quick. A deletion queued since this load was taken
             // may name the path, or a quit: then the worker answers "no picture" instead.
@@ -683,7 +993,8 @@ void RecentThumbnailCache::send_to_worker(std::vector<Job> jobs) {
               [owner, key = job.key, was_load = job.kind == Job::Kind::load, box = job.display_box,
                result = std::move(result)]() mutable {
                 if (owner != nullptr) {
-                  owner->finish(key, was_load, std::move(result.image), result.available, result.reduced, box);
+                  owner->finish(key, was_load, std::move(result.image), result.available, result.reduced, box,
+                                result.reason);
                 }
               },
               Qt::QueuedConnection);
@@ -692,6 +1003,114 @@ void RecentThumbnailCache::send_to_worker(std::vector<Job> jobs) {
       }
     }
   });
+}
+
+// The worker of the files on network locations. It drains its two queues and ends, like the
+// first worker, and is tracked like it: quit waits for it within the usual bound. It checks
+// that a file's server answers before it looks at the file, so a server that is gone costs one
+// short wait; a server that dies in the middle of a read holds only this worker.
+void RecentThumbnailCache::start_network_worker(std::shared_ptr<Shared> shared, QCoreApplication* app,
+                                                QPointer<RecentThumbnailCache> owner) {
+  run_tracked_background_worker([shared = std::move(shared), app, owner] {
+    if (auto* thread = QThread::currentThread(); thread != nullptr) {
+      thread->setPriority(QThread::LowPriority);
+    }
+    QString directory;
+    {
+      const std::lock_guard<std::mutex> lock(shared->mutex);
+      directory = shared->directory;
+    }
+    const auto mounts = read_system_mounts();  // cached kernel data; contacts nothing
+    for (;;) {
+      Job job;
+      bool reads = false;
+      {
+        const std::lock_guard<std::mutex> lock(shared->mutex);
+        shared->network_active_key.clear();
+        shared->network_active_dropped = false;
+        if (shared->closed || background_workers_stop_requested()) {
+          shared->network_jobs.clear();
+          shared->network_slow_jobs.clear();
+        }
+        auto& queue = shared->network_jobs.empty() ? shared->network_slow_jobs : shared->network_jobs;
+        if (queue.empty()) {
+          shared->network_running = false;
+          return;
+        }
+        job = std::move(queue.front());
+        queue.pop_front();
+        reads = shared->network_reads;
+        shared->network_active_key = job.key;
+      }
+      const auto key = job.key;
+      const auto box = job.display_box;
+      LoadResult result;
+      if (reads && network_server_reachable(*shared, job.server, key)) {
+        result = make_thumbnail(directory, key, QImage(), std::nullopt, box, mounts,
+                                job.slow ? RecentThumbnailPass::slow : RecentThumbnailPass::quick, true);
+      } else {
+        // Preferences turned the reads off meanwhile, or the server does not answer: the stored
+        // picture stays, and a file without one says why. No marker: it is looked at again.
+        result = network_thumbnail(directory, key, QImage(), std::nullopt, box);
+        if (reads && !result.available) {
+          result.reason = RecentThumbnailReason::server_unreachable;
+        }
+      }
+      bool dropped = false;
+      bool closed = false;
+      bool waits_for_slow_pass = false;
+      {
+        const std::lock_guard<std::mutex> lock(shared->mutex);
+        dropped = shared->network_active_dropped;
+        closed = shared->closed;
+        if (!dropped && result.needs_slow) {
+          const bool still_wanted =
+              !closed && !background_workers_stop_requested() &&
+              std::none_of(shared->jobs.cbegin(), shared->jobs.cend(), [&key](const Job& queued) {
+                return (queued.kind == Job::Kind::forget && queued.keys.contains(key)) ||
+                       (queued.kind == Job::Kind::retain && !queued.keys.contains(key));
+              });
+          if (still_wanted) {
+            job.slow = true;
+            shared->network_slow_jobs.push_back(std::move(job));
+            waits_for_slow_pass = true;
+          } else {
+            result = {};
+          }
+        }
+      }
+      if (waits_for_slow_pass) {
+        continue;
+      }
+      if (dropped) {
+        // The entry was removed while its file was looked at: nothing of it stays on disk.
+        delete_cache_files(directory, {key});
+        continue;
+      }
+      if (closed || app == nullptr) {
+        continue;  // nobody to tell; what was stored stays for the next start
+      }
+      QMetaObject::invokeMethod(
+          app,
+          [owner, key, box, result = std::move(result)]() mutable {
+            if (owner != nullptr) {
+              owner->finish(key, false, std::move(result.image), result.available, result.reduced, box, result.reason);
+            }
+          },
+          Qt::QueuedConnection);
+    }
+  });
+}
+
+void set_recent_thumbnail_network_roots_for_testing(const QStringList& roots) {
+  const std::lock_guard<std::mutex> lock(test_roots_mutex());
+  test_network_roots() = roots;
+}
+
+void set_recent_thumbnail_network_timing_for_testing(int probe_wait_ms, int backoff_ms, int recheck_ms) {
+  g_network_probe_wait_ms.store(probe_wait_ms > 0 ? probe_wait_ms : kRecentThumbnailNetworkProbeWaitMs);
+  g_network_backoff_ms.store(backoff_ms > 0 ? backoff_ms : kRecentThumbnailNetworkBackoffMs);
+  g_network_recheck_ms.store(recheck_ms > 0 ? recheck_ms : kRecentThumbnailNetworkRecheckMs);
 }
 
 }  // namespace patchy::ui

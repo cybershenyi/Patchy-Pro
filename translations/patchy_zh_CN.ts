@@ -1115,6 +1115,28 @@
     </message>
 </context>
 <context>
+    <name>QAbstractSpinBox</name>
+    <message>
+        <source>&amp;Select All</source>
+        <translation>全选(&amp;S)</translation>
+    </message>
+    <message>
+        <source>&amp;Step up</source>
+        <translation>升高(&amp;S)</translation>
+    </message>
+    <message>
+        <source>Step &amp;down</source>
+        <translation>降低(&amp;D)</translation>
+    </message>
+</context>
+<context>
+    <name>QCocoaTheme</name>
+    <message>
+        <source>Don&apos;t Save</source>
+        <translation>不保存</translation>
+    </message>
+</context>
+<context>
     <name>QFileDialog</name>
     <message>
         <source>Parent Directory</source>
@@ -1122,11 +1144,72 @@
     </message>
 </context>
 <context>
-    <name>QObject</name>
+    <name>QGnomeTheme</name>
     <message>
-        <source>Default export folder</source>
-        <translation>默认导出文件夹</translation>
+        <source>&amp;OK</source>
+        <translation>确定(&amp;O)</translation>
     </message>
+    <message>
+        <source>&amp;Save</source>
+        <translation>保存(&amp;S)</translation>
+    </message>
+    <message>
+        <source>&amp;Cancel</source>
+        <translation>取消(&amp;C)</translation>
+    </message>
+    <message>
+        <source>&amp;Close</source>
+        <translation>关闭(&amp;C)</translation>
+    </message>
+    <message>
+        <source>Close without Saving</source>
+        <translation>关闭且不保存</translation>
+    </message>
+</context>
+<context>
+    <name>QLineEdit</name>
+    <message>
+        <source>&amp;Undo</source>
+        <translation>撤消(&amp;U)</translation>
+    </message>
+    <message>
+        <source>&amp;Redo</source>
+        <translation>重做(&amp;R)</translation>
+    </message>
+    <message>
+        <source>Cu&amp;t</source>
+        <translation>剪切(&amp;T)</translation>
+    </message>
+    <message>
+        <source>&amp;Copy</source>
+        <translation>复制(&amp;C)</translation>
+    </message>
+    <message>
+        <source>&amp;Paste</source>
+        <translation>粘贴(&amp;P)</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>删除</translation>
+    </message>
+    <message>
+        <source>Select All</source>
+        <translation>全选</translation>
+    </message>
+</context>
+<context>
+    <name>QMessageBox</name>
+    <message>
+        <source>Show Details...</source>
+        <translation>显示详情...</translation>
+    </message>
+    <message>
+        <source>Hide Details...</source>
+        <translation>隐藏详情...</translation>
+    </message>
+</context>
+<context>
+    <name>QObject</name>
     <message>
         <source>Patchy raster image editor.</source>
         <translation>Patchy 光栅图像编辑器。</translation>
@@ -9236,10 +9319,6 @@ RGB：%2, %3, %4</translation>
         <translation>以下字体没有其文字所需的字形：%1。编辑此 PSD 栅格预览将替换为其他字体。是否继续？</translation>
     </message>
     <message>
-        <source>UI language for this run only, not saved: en, de, es, fr, it, ja, ko, pl, pt_BR, ru, zh_CN, or zh_TW.</source>
-        <translation>仅本次运行使用的界面语言，不会保存：en、de、es、fr、it、ja、ko、pl、pt_BR、ru、zh_CN 或 zh_TW。</translation>
-    </message>
-    <message>
         <source>Invalid or damaged animated WebP.</source>
         <translation>动画 WebP 无效或已损坏。</translation>
     </message>
@@ -16650,6 +16729,78 @@ Do you want to replace it?</source>
         <translation>今后拖放到画布上的文件都这样处理。可在“首选项 &gt; 应用程序”中重新开启此询问。</translation>
     </message>
     <message>
+        <source>A gradient or pattern that SVG marker content takes from a &lt;use&gt; was approximated</source>
+        <translation>SVG 标记内容从 &lt;use&gt; 获取的渐变或图案已做近似处理</translation>
+    </message>
+    <message>
+        <source>An SVG marker from another file was skipped</source>
+        <translation>来自其他文件的 SVG 标记已被跳过</translation>
+    </message>
+    <message>
+        <source>SVG markers inside a mask or a pattern were skipped</source>
+        <translation>蒙版或图案中的 SVG 标记已被跳过</translation>
+    </message>
+    <message>
+        <source>An SVG marker length in an unsupported unit was replaced with its default</source>
+        <translation>使用不支持单位的 SVG 标记长度已替换为默认值</translation>
+    </message>
+    <message>
+        <source>SVG marker nesting is too deep; the deepest markers were skipped</source>
+        <translation>SVG 标记嵌套过深；最深层的标记已被跳过</translation>
+    </message>
+    <message>
+        <source>A cyclic SVG marker reference was skipped</source>
+        <translation>一个循环的 SVG 标记引用已被跳过</translation>
+    </message>
+    <message>
+        <source>The SVG draws too many markers; the rest were skipped</source>
+        <translation>此 SVG 绘制的标记过多；其余标记已被跳过</translation>
+    </message>
+    <message>
+        <source>Text inside an SVG marker was placed without turning it</source>
+        <translation>SVG 标记中的文字在放置时未旋转</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline Options</source>
+        <translation>已绘制像素轮廓选项</translation>
+    </message>
+    <message>
+        <source>The outline only shows on screen. It is never part of the image.</source>
+        <translation>轮廓仅显示在屏幕上,绝不会成为图像的一部分。</translation>
+    </message>
+    <message>
+        <source>Outline color</source>
+        <translation>轮廓颜色</translation>
+    </message>
+    <message>
+        <source>Width on screen, the same at every zoom</source>
+        <translation>屏幕上的宽度,在任何缩放级别下都相同</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline Color</source>
+        <translation>已绘制像素轮廓颜色</translation>
+    </message>
+    <message>
+        <source>Painted pixel outline</source>
+        <translation>已绘制像素轮廓</translation>
+    </message>
+    <message>
+        <source>Drag a box, an edge or a line to move it. The mouse wheel zooms at the pointer, and a drag with the middle or right mouse button moves the view.</source>
+        <translation>拖动框、边或线可移动它。鼠标滚轮以指针位置为中心缩放，用鼠标中键或右键拖动可移动视图。</translation>
+    </message>
+    <message>
+        <source>UI language for this run only, not saved: %1.</source>
+        <translation>仅本次运行使用的界面语言，不会保存：%1。</translation>
+    </message>
+    <message>
+        <source>PP-OCR reads Japanese, Chinese, Korean, English and many other languages on any system. It needs its models first, a one-time download. They are PaddlePaddle&apos;s PP-OCR models, under the Apache License 2.0.</source>
+        <translation>PP-OCR 可在任何系统上读取日语、中文、韩语、英语和许多其他语言。它需要先下载模型（一次性下载）。这些是 PaddlePaddle 的 PP-OCR 模型，采用 Apache License 2.0。</translation>
+    </message>
+    <message>
+        <source>Default export folder</source>
+        <translation>默认导出文件夹</translation>
+    </message>
+    <message>
         <source>Could not read image.</source>
         <translation>无法读取图像。</translation>
     </message>
@@ -16869,29 +17020,115 @@ Patchy 临时文件和恢复文件 %4
         <source>Interface Scale</source>
         <translation>界面缩放</translation>
     </message>
+</context>
+<context>
+    <name>QPlatformTheme</name>
     <message>
-        <source>Painted Pixel Outline Options</source>
-        <translation>已绘制像素轮廓选项</translation>
+        <source>OK</source>
+        <translation>确定</translation>
     </message>
     <message>
-        <source>The outline only shows on screen. It is never part of the image.</source>
-        <translation>轮廓仅显示在屏幕上,绝不会成为图像的一部分。</translation>
+        <source>Save</source>
+        <translation>保存</translation>
     </message>
     <message>
-        <source>Outline color</source>
-        <translation>轮廓颜色</translation>
+        <source>Save All</source>
+        <translation>全部保存</translation>
     </message>
     <message>
-        <source>Width on screen, the same at every zoom</source>
-        <translation>屏幕上的宽度,在任何缩放级别下都相同</translation>
+        <source>Open</source>
+        <translation>打开</translation>
     </message>
     <message>
-        <source>Painted Pixel Outline Color</source>
-        <translation>已绘制像素轮廓颜色</translation>
+        <source>&amp;Yes</source>
+        <translation>是(&amp;Y)</translation>
     </message>
     <message>
-        <source>Painted pixel outline</source>
-        <translation>已绘制像素轮廓</translation>
+        <source>Yes to &amp;All</source>
+        <translation>全是(&amp;A)</translation>
+    </message>
+    <message>
+        <source>&amp;No</source>
+        <translation>否(&amp;N)</translation>
+    </message>
+    <message>
+        <source>N&amp;o to All</source>
+        <translation>全否(&amp;O)</translation>
+    </message>
+    <message>
+        <source>Abort</source>
+        <translation>中止</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>重试</translation>
+    </message>
+    <message>
+        <source>Ignore</source>
+        <translation>忽略</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Discard</source>
+        <translation>丢弃</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>帮助</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>应用</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>重置</translation>
+    </message>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>恢复默认值</translation>
+    </message>
+</context>
+<context>
+    <name>QWidgetTextControl</name>
+    <message>
+        <source>&amp;Undo</source>
+        <translation>撤消(&amp;U)</translation>
+    </message>
+    <message>
+        <source>&amp;Redo</source>
+        <translation>重做(&amp;R)</translation>
+    </message>
+    <message>
+        <source>Cu&amp;t</source>
+        <translation>剪切(&amp;T)</translation>
+    </message>
+    <message>
+        <source>&amp;Copy</source>
+        <translation>复制(&amp;C)</translation>
+    </message>
+    <message>
+        <source>&amp;Paste</source>
+        <translation>粘贴(&amp;P)</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>删除</translation>
+    </message>
+    <message>
+        <source>Select All</source>
+        <translation>全选</translation>
+    </message>
+    <message>
+        <source>Copy &amp;Link Location</source>
+        <translation>复制链接地址(&amp;L)</translation>
     </message>
 </context>
 <context>
@@ -18009,10 +18246,6 @@ Patchy 临时文件和恢复文件 %4
         <translation>仅右页</translation>
     </message>
     <message>
-        <source>Leave out a blank inside cover or the empty side of the last spread</source>
-        <translation>略去空白的封面内页或最后一个跨页的空白面</translation>
-    </message>
-    <message>
         <source>Use:</source>
         <translation>使用:</translation>
     </message>
@@ -18055,10 +18288,6 @@ Patchy 临时文件和恢复文件 %4
     <message>
         <source>Insert Blank Page</source>
         <translation>插入空白页</translation>
-    </message>
-    <message>
-        <source>Measured (median)</source>
-        <translation>测量值（中位数）</translation>
     </message>
     <message>
         <source>Largest measured page</source>
@@ -18291,14 +18520,6 @@ Patchy 临时文件和恢复文件 %4
         <translation>第 %1 次扫描完成。</translation>
     </message>
     <message>
-        <source>Each scan now holds one page.</source>
-        <translation>现在每次扫描包含一页。</translation>
-    </message>
-    <message>
-        <source>Each scan now holds two pages.</source>
-        <translation>现在每次扫描包含两页。</translation>
-    </message>
-    <message>
         <source>One page per scan: lay the first page face down on the glass, then press Scan (or Space).</source>
         <translation>每次扫描一页：将第一页正面朝下放在玻璃板上，然后按“扫描”（或空格键）。</translation>
     </message>
@@ -18361,20 +18582,12 @@ Patchy 临时文件和恢复文件 %4
         <translation>PDF 已写入。是否保留扫描项目文件夹（%1），以便以后更改页面并再次导出？</translation>
     </message>
     <message>
-        <source>Click a page to adjust or rescan its scan</source>
-        <translation>单击页面可调整或重新扫描其扫描</translation>
-    </message>
-    <message>
         <source>Back to Next Pages</source>
         <translation>返回下一页</translation>
     </message>
     <message>
         <source>Edit Scan</source>
         <translation>编辑扫描</translation>
-    </message>
-    <message>
-        <source>Show this page&apos;s scan with its boxes, to adjust them or scan it again</source>
-        <translation>显示此页的扫描及其框，以便调整或重新扫描</translation>
     </message>
     <message>
         <source>The cover was scanned again.</source>
@@ -18685,10 +18898,6 @@ Patchy 临时文件和恢复文件 %4
         <translation>新扫描沿用上一次扫描的框。</translation>
     </message>
     <message>
-        <source>Leaves out a strip this wide on each side of the divider on every scan of the book, so the dark area by the binding stays off the pages.</source>
-        <translation>在这本书的每次扫描中，略去分隔线两侧各这么宽的一条，使装订处附近的暗部不出现在页面上。</translation>
-    </message>
-    <message>
         <source>The scanner&apos;s Scan button starts a scan</source>
         <translation>扫描仪上的扫描按钮可开始扫描</translation>
     </message>
@@ -18699,6 +18908,390 @@ Patchy 临时文件和恢复文件 %4
     <message>
         <source>The scanner&apos;s own Scan button starts the scan too.</source>
         <translation>按扫描仪上的扫描按钮也可以开始扫描。</translation>
+    </message>
+    <message>
+        <source>Mixed</source>
+        <comment>the highlighted scans differ in pages per scan</comment>
+        <translation>混合</translation>
+    </message>
+    <message>
+        <source>Select All Scans</source>
+        <translation>选择所有扫描</translation>
+    </message>
+    <message>
+        <source>The next scans hold one page each. Earlier scans were not changed.</source>
+        <translation>后续扫描每次包含一页。之前的扫描未更改。</translation>
+    </message>
+    <message>
+        <source>The next scans hold two pages each. Earlier scans were not changed.</source>
+        <translation>后续扫描每次包含两页。之前的扫描未更改。</translation>
+    </message>
+    <message>
+        <source>Scan %1 now holds one page.</source>
+        <translation>第 %1 次扫描现在包含一页。</translation>
+    </message>
+    <message>
+        <source>Scan %1 now holds two pages.</source>
+        <translation>第 %1 次扫描现在包含两页。</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n highlighted scan(s) now hold one page each.</source>
+        <translation>
+            <numerusform>突出显示的 %n 个扫描现在各包含一页。</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n highlighted scan(s) now hold two pages each.</source>
+        <translation>
+            <numerusform>突出显示的 %n 个扫描现在各包含两页。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Sets the scans you make next. The scans made so far keep their own.</source>
+        <translation>应用于接下来的扫描。已完成的扫描保留各自的设置。</translation>
+    </message>
+    <message>
+        <source>Changes scan %1 only. The next scans keep their setting.</source>
+        <translation>仅更改第 %1 次扫描。后续扫描保留其设置。</translation>
+    </message>
+    <message numerus="yes">
+        <source>Changes the %n highlighted scan(s). The next scans keep their setting.</source>
+        <translation>
+            <numerusform>更改突出显示的 %n 个扫描。后续扫描保留其设置。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>How much of the glass the next scans take. Choose Whole glass for pages that reach past the book area. Earlier scans keep their own.</source>
+        <translation>后续扫描读取玻璃板的范围。页面超出书本区域时，请选择“整个玻璃板”。之前的扫描保持各自的范围。</translation>
+    </message>
+    <message>
+        <source>Turn Left</source>
+        <translation>向左旋转</translation>
+    </message>
+    <message>
+        <source>Turn Right</source>
+        <translation>向右旋转</translation>
+    </message>
+    <message>
+        <source>Measured (fits larger pages)</source>
+        <translation>测量值（适应较大页面）</translation>
+    </message>
+    <message>
+        <source>Measured: the usual size of the scanned pages. A page that is clearly larger makes every page of the PDF large enough to hold it, and the smaller pages get white around them. Any other size cuts off what does not fit on it.</source>
+        <translation>测量值：已扫描页面的常见尺寸。如果有明显更大的页面，PDF 的每一页都会放大到能容纳它，较小的页面四周留白。其他尺寸会裁掉放不下的部分。</translation>
+    </message>
+    <message>
+        <source>Scan %1 done. The book&apos;s pages are now %2 to fit it.</source>
+        <translation>第 %1 次扫描完成。为容纳它，书中页面现在是 %2。</translation>
+    </message>
+    <message>
+        <source>Scan %1 was turned. The other scans were not changed.</source>
+        <translation>第 %1 次扫描已旋转。其他扫描未更改。</translation>
+    </message>
+    <message>
+        <source>The page reaches the edge of the scan. If part of it is missing, scan it again with a larger area, or lay it the other way and turn that scan with Turn Left or Turn Right.</source>
+        <translation>页面到达了扫描的边缘。如果缺少一部分，请用更大的区域重新扫描，或者换个方向放置，然后用“向左旋转”或“向右旋转”旋转该扫描。</translation>
+    </message>
+    <message>
+        <source>The page reaches the edge of the glass. If part of it is missing, it is longer than the glass that way: lay it along the other side of the glass, scan it again, then turn that scan with Turn Left or Turn Right.</source>
+        <translation>页面到达了玻璃板的边缘。如果缺少一部分，说明页面在这个方向上比玻璃板长：请沿玻璃板的另一边放置并重新扫描，然后用“向左旋转”或“向右旋转”旋转该扫描。</translation>
+    </message>
+    <message>
+        <source>Pages cut off by this page size: %1. Largest measured page keeps every page whole.</source>
+        <translation>被此页面尺寸裁掉的页面：%1。“测得的最大页面”可保留每一页的完整内容。</translation>
+    </message>
+    <message>
+        <source>Click a page to adjust or rescan its scan. %CTRL%+click or Shift+click highlights several scans, and %CTRL%+A all of them: Pages then changes the highlighted scans, and Delete deletes them.</source>
+        <translation>单击页面可调整或重新扫描其扫描。%CTRL%+单击或 Shift+单击可突出显示多个扫描，%CTRL%+A 可突出显示全部：此时“页面”将更改突出显示的扫描，“删除”则将其删除。</translation>
+    </message>
+    <message>
+        <source>Delete Last</source>
+        <translation>删除上一张</translation>
+    </message>
+    <message>
+        <source>Highlights every scan (%CTRL%+A), so that Pages changes them all or Delete deletes them all. The covers are not included.</source>
+        <translation>突出显示所有扫描 (%CTRL%+A)，以便“页面”更改全部扫描或“删除”删除全部扫描。不包括封面。</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n Scans</source>
+        <translation>
+            <numerusform>删除 %n 个扫描</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Delete This Scan</source>
+        <translation>删除此扫描</translation>
+    </message>
+    <message>
+        <source>Delete scan %1?</source>
+        <translation>删除第 %1 次扫描？</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n scans?</source>
+        <translation>
+            <numerusform>删除 %n 个扫描？</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Scan %1: no page left in the book</source>
+        <translation>第 %1 次扫描：书中已没有它的页面</translation>
+    </message>
+    <message>
+        <source>Scan %1: page %2</source>
+        <translation>第 %1 次扫描：第 %2 页</translation>
+    </message>
+    <message>
+        <source>Scan %1: pages %2 and %3</source>
+        <translation>第 %1 次扫描：第 %2 页和第 %3 页</translation>
+    </message>
+    <message>
+        <source>Scan %1: pages %2</source>
+        <translation>第 %1 次扫描：第 %2 页</translation>
+    </message>
+    <message numerus="yes">
+        <source>Together they hold %n page(s) of the book.</source>
+        <translation>
+            <numerusform>它们共包含书中的 %n 页。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The scan files are deleted from the book&apos;s folder. This cannot be undone: to get the pages back, scan them again.</source>
+        <translation>扫描文件将从书的文件夹中删除。此操作无法撤消：要找回这些页面，请重新扫描。</translation>
+    </message>
+    <message>
+        <source>Nothing was deleted, because the book could not be saved: %1</source>
+        <translation>未删除任何内容，因为无法保存书籍：%1</translation>
+    </message>
+    <message>
+        <source>Scan %1 was deleted.</source>
+        <translation>已删除第 %1 次扫描。</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n scans were deleted.</source>
+        <translation>
+            <numerusform>已删除 %n 个扫描。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The book&apos;s pages are now %1.</source>
+        <translation>书中页面现在是 %1。</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n scan file(s) could not be deleted and stay in the book&apos;s folder.</source>
+        <translation>
+            <numerusform>有 %n 个扫描文件无法删除，仍留在书的文件夹中。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Leaves out a strip this wide next to each spine line, on the front cover and on the back cover, so the edge of the spine stays off the cover pages. The pages have their own binding margin.</source>
+        <translation>在封面和封底上，略去每条书脊线旁这么宽的一条，使书脊的边缘不出现在封面页上。内页有自己的装订边距。</translation>
+    </message>
+    <message>
+        <source>Leaves out a strip this wide on each side of the divider on every scan that holds two pages, so the dark area by the binding stays off the pages. A cover scanned in one piece has its own margin, set while the cover is shown.</source>
+        <translation>在每次含两页的扫描中，略去分隔线两侧各这么宽的一条，使装订处附近的暗部不出现在页面上。一次扫描的封面有自己的边距，在显示封面时设置。</translation>
+    </message>
+    <message>
+        <source>Closes this window. Everything scanned so far stays in the book&apos;s folder, and Continue This Book in the first step opens it again. A scan that is running is cancelled.</source>
+        <translation>关闭此窗口。到目前为止扫描的所有内容都保留在书的文件夹中，第一步中的“继续这本书”可再次打开它。正在进行的扫描会被取消。</translation>
+    </message>
+    <message>
+        <source>Scans the next pages in grayscale. The scans made so far stay as they are.</source>
+        <translation>以灰度扫描后续页面。已完成的扫描保持不变。</translation>
+    </message>
+    <message>
+        <source>Plays the system sound when a scan is done, so you need not watch the screen.</source>
+        <translation>扫描完成时播放系统提示音，这样就不必一直看着屏幕。</translation>
+    </message>
+    <message>
+        <source>A click on empty space in the strip clears the highlight.</source>
+        <translation>单击页面条中的空白处可取消突出显示。</translation>
+    </message>
+    <message>
+        <source>Asks the scanner to stop. It stops as soon as it can, and the book stays as it was before this scan.</source>
+        <translation>请求扫描仪停止。扫描仪会尽快停止，书保持此次扫描之前的状态。</translation>
+    </message>
+    <message>
+        <source>Clears the highlight, so Pages, Resolution, Mode and Scan area set the next scans again. A click on empty space in the page strip does the same.</source>
+        <translation>取消突出显示，使“页面”“分辨率”“模式”和“扫描区域”重新用于后续扫描。单击页面条中的空白处也有同样的效果。</translation>
+    </message>
+    <message>
+        <source>Goes to the review step: page order, page size, output and the PDF. Back there returns to scanning.</source>
+        <translation>进入检查步骤：页面顺序、页面大小、输出和 PDF。在那里按“返回”可回到扫描。</translation>
+    </message>
+    <message>
+        <source>Scans the next pages, whatever is highlighted in the strip. The Space key does the same.</source>
+        <translation>无论页面条中突出显示了什么，都扫描后续页面。空格键也有同样的效果。</translation>
+    </message>
+    <message>
+        <source>The scan changes only when it is scanned again, and the next scans keep their setting.</source>
+        <translation>只有重新扫描时该扫描才会改变，后续扫描保留其设置。</translation>
+    </message>
+    <message>
+        <source>The resolution Rescan This Scan uses for scan %1.</source>
+        <translation>“重新扫描此扫描”对第 %1 次扫描使用的分辨率。</translation>
+    </message>
+    <message>
+        <source>Color or grayscale for Rescan This Scan on scan %1.</source>
+        <translation>“重新扫描此扫描”对第 %1 次扫描使用彩色还是灰度。</translation>
+    </message>
+    <message>
+        <source>How much of the glass Rescan This Scan takes for scan %1.</source>
+        <translation>“重新扫描此扫描”对第 %1 次扫描读取玻璃板的范围。</translation>
+    </message>
+    <message>
+        <source>How many pages the highlighted scans hold. A change finds their pages again and resets their Use choice and box edits. The next scans keep their setting.</source>
+        <translation>突出显示的扫描包含的页数。更改后会重新检测它们的页面，并重置它们的“使用”选择和对框的修改。后续扫描保留其设置。</translation>
+    </message>
+    <message>
+        <source>How many pages each of the next scans holds. The scans made so far keep their own.</source>
+        <translation>后续每次扫描包含的页数。已完成的扫描保留各自的设置。</translation>
+    </message>
+    <message>
+        <source>Changes scan %1, the scan shown.</source>
+        <translation>更改第 %1 次扫描，即当前显示的扫描。</translation>
+    </message>
+    <message>
+        <source>Changes scan %1, the newest scan. It is not a setting for the next scans.</source>
+        <translation>更改第 %1 次扫描，即最新的扫描。这不是后续扫描的设置。</translation>
+    </message>
+    <message>
+        <source>Leaves out a page of this scan, such as a blank inside cover or the empty side of the last spread.</source>
+        <translation>略去此扫描中的一页，例如空白的封面内页或最后一个跨页的空白面。</translation>
+    </message>
+    <message>
+        <source>The angle of the cover&apos;s outline, for a cover that lies at an angle on the glass.</source>
+        <translation>封面轮廓的角度，用于在玻璃板上放斜了的封面。</translation>
+    </message>
+    <message>
+        <source>The angle of the page boxes, for pages that lie at an angle on the glass.</source>
+        <translation>页面框的角度，用于在玻璃板上放斜了的页面。</translation>
+    </message>
+    <message>
+        <source>A quarter turn, for a page that was laid along the other side of the glass. Its pages are found again.</source>
+        <translation>旋转四分之一圈，用于沿玻璃板另一边放置的页面。会重新检测其页面。</translation>
+    </message>
+    <message>
+        <source>Turns the scan upside down, for a book that was laid the other way round.</source>
+        <translation>将扫描上下颠倒，用于反向放置的书。</translation>
+    </message>
+    <message>
+        <source>It keeps its place in the book, its pages per scan, its Use choice and, on the same scan area, boxes you moved. If the scan fails, the old one stays.</source>
+        <translation>它保留在书中的位置、每次扫描的页数和“使用”选择；扫描区域相同时，还保留您移动过的框。如果扫描失败，则保留原来的扫描。</translation>
+    </message>
+    <message>
+        <source>Scans the cover shown again and replaces it. Its outline is found again. The page scans stay as they are.</source>
+        <translation>重新扫描所显示的封面并替换它。会重新检测其轮廓。页面扫描保持不变。</translation>
+    </message>
+    <message>
+        <source>Scans scan %1 again and replaces it.</source>
+        <translation>重新扫描第 %1 次扫描并替换它。</translation>
+    </message>
+    <message>
+        <source>Scans the newest scan again and replaces it.</source>
+        <translation>重新扫描最新的扫描并替换它。</translation>
+    </message>
+    <message>
+        <source>Deletes every highlighted scan from the book and from its folder. It asks first. The Delete key does the same.</source>
+        <translation>从书和书的文件夹中删除所有突出显示的扫描。删除前会先询问。Delete 键也有同样的效果。</translation>
+    </message>
+    <message>
+        <source>Deletes scan %1 from the book and from its folder. It asks first. The Delete key does the same.</source>
+        <translation>从书和书的文件夹中删除第 %1 次扫描。删除前会先询问。Delete 键也有同样的效果。</translation>
+    </message>
+    <message>
+        <source>Deletes the newest scan from the book and from its folder. It asks first.</source>
+        <translation>从书和书的文件夹中删除最新的扫描。删除前会先询问。</translation>
+    </message>
+    <message>
+        <source>Zooms out of the scan. The mouse wheel zooms too, at the pointer.</source>
+        <translation>缩小扫描的显示。鼠标滚轮也可以指针位置为中心缩放。</translation>
+    </message>
+    <message>
+        <source>Zooms in on the scan to see it better. The mouse wheel zooms too, at the pointer.</source>
+        <translation>放大扫描的显示以便看得更清楚。鼠标滚轮也可以指针位置为中心缩放。</translation>
+    </message>
+    <message>
+        <source>Shows the scan at its real size: one scan pixel for each screen pixel. Drag with the middle or right mouse button to move the view.</source>
+        <translation>按实际大小显示扫描：扫描的一个像素对应屏幕的一个像素。用鼠标中键或右键拖动可移动视图。</translation>
+    </message>
+    <message>
+        <source>Fits the whole scan in the view, and its boxes where they reach past it. Another scan starts fitted.</source>
+        <translation>使整个扫描适合视图，框超出扫描的部分也包括在内。显示其他扫描时先以适合视图的方式显示。</translation>
+    </message>
+    <message>
+        <source>How large the scan is shown. The mouse wheel zooms at the pointer, and a drag with the middle or right mouse button moves the view.</source>
+        <translation>扫描的显示大小。鼠标滚轮以指针位置为中心缩放，用鼠标中键或右键拖动可移动视图。</translation>
+    </message>
+    <message>
+        <source>Mixed</source>
+        <comment>the highlighted scans differ in their Use choice</comment>
+        <translation>混合</translation>
+    </message>
+    <message>
+        <source>Show this page&apos;s scan with its boxes, to adjust them or scan it again. With several pages selected, their scans are highlighted together.</source>
+        <translation>显示此页的扫描及其框，以便调整或重新扫描。选中多页时，会同时突出显示它们的扫描。</translation>
+    </message>
+    <message numerus="yes">
+        <source>Turn %n Scans 180 Degrees</source>
+        <translation>
+            <numerusform>将 %n 个扫描旋转 180 度</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Leaves out a page of each highlighted scan that holds two pages, such as a blank inside cover or the empty side of the last spread. Scans that hold one page stay as they are.</source>
+        <translation>略去每个突出显示的两页扫描中的一页，例如空白的封面内页或最后一个跨页的空白面。只有一页的扫描保持不变。</translation>
+    </message>
+    <message>
+        <source>Each scan lies at its own angle, so the other highlighted scans keep theirs.</source>
+        <translation>每个扫描的角度各不相同，因此其他突出显示的扫描保留各自的角度。</translation>
+    </message>
+    <message>
+        <source>A quarter turn of every highlighted scan, each from the way it lies now, for pages that were laid along the other side of the glass. Their pages are found again.</source>
+        <translation>将每个突出显示的扫描从其当前方向旋转四分之一圈，用于沿玻璃板另一边放置的页面。会重新检测它们的页面。</translation>
+    </message>
+    <message>
+        <source>Turns every highlighted scan upside down, for pages that were laid the other way round.</source>
+        <translation>将每个突出显示的扫描上下颠倒，用于反向放置的页面。</translation>
+    </message>
+    <message>
+        <source>Only the scan shown is scanned again: each scan needs its own pages on the glass.</source>
+        <translation>只重新扫描当前显示的扫描：每个扫描都需要把自己的页面放在玻璃板上。</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n highlighted scans were turned, each from the way it lay. The other scans were not changed.</source>
+        <translation>
+            <numerusform>突出显示的 %n 个扫描已各自从原来的方向旋转。其他扫描未更改。</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Left page only is now set for %n of the highlighted scans.</source>
+        <translation>
+            <numerusform>突出显示的 %n 个扫描现在仅使用左页。</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Right page only is now set for %n of the highlighted scans.</source>
+        <translation>
+            <numerusform>突出显示的 %n 个扫描现在仅使用右页。</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Both pages is now set for %n of the highlighted scans.</source>
+        <translation>
+            <numerusform>突出显示的 %n 个扫描现在使用两页。</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n scans are highlighted: Pages, Use and the turns change all of them, and Delete deletes all of them. The boxes, Tilt and Rescan act on scan %1, the one shown.</source>
+        <translation>
+            <numerusform>已突出显示 %n 个扫描：“页面”、“使用”和旋转更改全部，“删除”删除全部。框、“倾斜”和重新扫描作用于第 %1 次扫描，即当前显示的扫描。</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Changes the %n highlighted scans.</source>
+        <translation>
+            <numerusform>更改突出显示的 %n 个扫描。</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -23113,16 +23706,24 @@ Patchy 临时文件和恢复文件 %4
         <translation>应用已保存或导入的图层样式</translation>
     </message>
     <message>
-        <source>Compress visible layers and mask the copy to the selection</source>
-        <translation>压缩可见图层，并用当前选区建立副本蒙版</translation>
-    </message>
-    <message>
         <source>Outline every pixel on the layer that is not fully transparent, to find stray pixels</source>
         <translation>为图层上所有并非完全透明的像素显示轮廓,以便查找杂散像素</translation>
     </message>
     <message>
         <source>Choose the color and width of the painted pixel outline</source>
         <translation>选择已绘制像素轮廓的颜色和宽度</translation>
+    </message>
+    <message>
+        <source>Copy the whole picture to paste into another program</source>
+        <translation>复制整幅图像，以便粘贴到其他程序</translation>
+    </message>
+    <message>
+        <source>Clone the file into a new tab to try changes on a spare</source>
+        <translation>将文件克隆到新标签页，在备份上尝试修改</translation>
+    </message>
+    <message>
+        <source>Compress visible layers and mask the copy to the selection</source>
+        <translation>压缩可见图层，并用当前选区建立副本蒙版</translation>
     </message>
 </context>
 <context>
@@ -23926,22 +24527,6 @@ Patchy 临时文件和恢复文件 %4
 </context>
 <context>
     <name>patchy::ui::MainWindow</name>
-    <message>
-        <source>Default export folder</source>
-        <translation>默认导出文件夹</translation>
-    </message>
-    <message>
-        <source>Save PSD, export and close</source>
-        <translation>保存 PSD、导出并关闭</translation>
-    </message>
-    <message>
-        <source>Export preview</source>
-        <translation>导出前预览</translation>
-    </message>
-    <message>
-        <source>Quick export source format</source>
-        <translation>快速导出源格式</translation>
-    </message>
     <message>
         <source>Editing layer mask (click to exit)</source>
         <translation>正在编辑图层蒙版(单击退出)</translation>
@@ -25793,10 +26378,6 @@ Patchy 临时文件和恢复文件 %4
     <message>
         <source>Magic Wand</source>
         <translation>魔棒</translation>
-    </message>
-    <message>
-        <source>Selection Brush</source>
-        <translation>选区画笔工具</translation>
     </message>
     <message>
         <source>Quick Select</source>
@@ -37877,6 +38458,126 @@ Locked: %1</source>
         <translation>拖放到文档画布上的图像如何处理。“置入为智能对象”会将其嵌入该文档，与“文件 &gt; 置入 &gt; 置入嵌入对象”相同；“每次询问”会让你选择。拖放到文档标签页上的文件仍会在新标签页中打开，PDF 和相机原始数据文件也是如此。</translation>
     </message>
     <message>
+        <source>Remove every file from the Recent Files list?
+
+This cannot be undone. The files themselves are not deleted.</source>
+        <translation>要从最近使用的文件列表中移除所有文件吗？
+
+此操作无法撤销。文件本身不会被删除。</translation>
+    </message>
+    <message>
+        <source>%1 changed on disk. To reload it, close its open smart object contents, then open the file again</source>
+        <translation>%1 在磁盘上已更改。要重新载入，请先关闭其打开的智能对象内容，然后再次打开该文件</translation>
+    </message>
+    <message>
+        <source>File Changed on Disk</source>
+        <translation>磁盘上的文件已更改</translation>
+    </message>
+    <message>
+        <source>%1 was changed on disk while it was open in Patchy.</source>
+        <translation>%1 在 Patchy 中打开期间，磁盘上的文件已被更改。</translation>
+    </message>
+    <message>
+        <source>This document has unsaved changes. Reload shows the version on disk, and your unsaved changes will be lost. Keep leaves the open document as it is.</source>
+        <translation>此文档有未存储的更改。“重新载入”会显示磁盘上的版本，未存储的更改将会丢失。“保留”会让打开的文档保持原样。</translation>
+    </message>
+    <message>
+        <source>Reload shows the version on disk. Keep leaves the open document as it is.</source>
+        <translation>“重新载入”会显示磁盘上的版本。“保留”会让打开的文档保持原样。</translation>
+    </message>
+    <message>
+        <source>Reload</source>
+        <translation>重新载入</translation>
+    </message>
+    <message>
+        <source>Keep</source>
+        <translation>保留</translation>
+    </message>
+    <message>
+        <source>Reloaded %1</source>
+        <translation>已重新载入 %1</translation>
+    </message>
+    <message>
+        <source>&amp;Painted Pixel Outline</source>
+        <translation>已绘制像素轮廓(&amp;P)</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline &amp;Options...</source>
+        <translation>已绘制像素轮廓选项(&amp;O)...</translation>
+    </message>
+    <message>
+        <source>Copy Image to Clipboard</source>
+        <translation>复制图像到剪贴板</translation>
+    </message>
+    <message>
+        <source>Copy the whole image, as all visible layers show it, for pasting into another program</source>
+        <translation>按所有可见图层的显示效果复制整幅图像，以便粘贴到其他程序</translation>
+    </message>
+    <message>
+        <source>D&amp;uplicate Document</source>
+        <translation>复制文档(&amp;U)</translation>
+    </message>
+    <message>
+        <source>Open a copy of this document in a new tab, with its layers and history, to save under a new name</source>
+        <translation>在新标签页中打开此文档的副本，包含图层和历史记录，可另存为新名称</translation>
+    </message>
+    <message>
+        <source>Could not copy the image because nothing in it is visible.</source>
+        <translation>无法复制图像，因为其中没有可见内容。</translation>
+    </message>
+    <message>
+        <source>Copied the image of %1 to the clipboard, %2 x %3 px</source>
+        <translation>已将 %1 的图像复制到剪贴板，%2 x %3 px</translation>
+    </message>
+    <message>
+        <source>Duplicated %1 as %2</source>
+        <translation>已将 %1 复制为 %2</translation>
+    </message>
+    <message>
+        <source>Duplicate Document</source>
+        <translation>复制文档</translation>
+    </message>
+    <message>
+        <source>Dock to Tabs</source>
+        <translation>停靠到选项卡</translation>
+    </message>
+    <message>
+        <source>Keep Home Screen thumbnails in List view</source>
+        <translation>在列表视图中保留主屏幕缩略图</translation>
+    </message>
+    <message>
+        <source>When disabled, quitting with Recent Files in List view deletes the thumbnails made for Grid view. When enabled, they are kept, so Grid view shows them again without making them.</source>
+        <translation>关闭后，在最近使用的文件处于列表视图时退出 Patchy，会删除为网格视图生成的缩略图。开启后会保留这些缩略图，网格视图无需重新生成即可再次显示。</translation>
+    </message>
+    <message>
+        <source>Make Home Screen thumbnails for files on network locations</source>
+        <translation>为网络位置上的文件生成主屏幕缩略图</translation>
+    </message>
+    <message>
+        <source>When enabled, Patchy reads recent files on network locations in the background to make their thumbnails, and leaves a location that does not answer alone for a few minutes. When disabled, such a file gets its thumbnail only when you open or save it in Patchy.</source>
+        <translation>启用后，Patchy 会在后台读取网络位置上的最近文件以生成缩略图，并在几分钟内不再访问没有响应的位置。禁用后，此类文件只有在 Patchy 中打开或保存时才会获得缩略图。</translation>
+    </message>
+    <message>
+        <source>Default export folder</source>
+        <translation>默认导出文件夹</translation>
+    </message>
+    <message>
+        <source>Save PSD, export and close</source>
+        <translation>保存 PSD、导出并关闭</translation>
+    </message>
+    <message>
+        <source>Export preview</source>
+        <translation>导出前预览</translation>
+    </message>
+    <message>
+        <source>Quick export source format</source>
+        <translation>快速导出源格式</translation>
+    </message>
+    <message>
+        <source>Selection Brush</source>
+        <translation>选区画笔工具</translation>
+    </message>
+    <message>
         <source>Result %1</source>
         <translation>结果 %1</translation>
     </message>
@@ -37995,14 +38696,6 @@ Locked: %1</source>
     <message>
         <source>%1 s</source>
         <translation>%1 秒</translation>
-    </message>
-    <message>
-        <source>&amp;Painted Pixel Outline</source>
-        <translation>已绘制像素轮廓(&amp;P)</translation>
-    </message>
-    <message>
-        <source>Painted Pixel Outline &amp;Options...</source>
-        <translation>已绘制像素轮廓选项(&amp;O)...</translation>
     </message>
 </context>
 <context>
@@ -38326,22 +39019,6 @@ Locked: %1</source>
         <translation>
             <numerusform>已添加 %n 个图层。</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>Estimated US$%1 (standard rates before discounts)</source>
-        <translation>参考费用约 US$%1（标准价，折扣前）</translation>
-    </message>
-    <message>
-        <source>See provider bill for cost.</source>
-        <translation>费用请查看服务商账单。</translation>
-    </message>
-    <message>
-        <source>Usage not reported.</source>
-        <translation>服务商未返回用量。</translation>
-    </message>
-    <message>
-        <source>Estimated ¥%1 (%2 input images, %3 output images)</source>
-        <translation>参考费用约 ¥%1（累计输入 %2 张，输出 %3 张）</translation>
     </message>
     <message>
         <source>%1 tokens used.</source>
@@ -38896,6 +39573,22 @@ Locked: %1</source>
     <message>
         <source>Full color (experimental)</source>
         <translation>全彩（实验性）</translation>
+    </message>
+    <message>
+        <source>Estimated US$%1 (standard rates before discounts)</source>
+        <translation>参考费用约 US$%1（标准价，折扣前）</translation>
+    </message>
+    <message>
+        <source>See provider bill for cost.</source>
+        <translation>费用请查看服务商账单。</translation>
+    </message>
+    <message>
+        <source>Usage not reported.</source>
+        <translation>服务商未返回用量。</translation>
+    </message>
+    <message>
+        <source>Estimated ¥%1 (%2 input images, %3 output images)</source>
+        <translation>参考费用约 ¥%1（累计输入 %2 张，输出 %3 张）</translation>
     </message>
     <message>
         <source>Each generated result is billed separately</source>
@@ -39836,6 +40529,29 @@ Locked: %1</source>
     <message>
         <source>Stop Recognizing</source>
         <translation>停止识别</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::RecentThumbnailCache</name>
+    <message>
+        <source>No thumbnail: the file is on a network location. One is made when you open the file in Patchy.</source>
+        <translation>无缩略图：文件位于网络位置。在 Patchy 中打开该文件时会生成缩略图。</translation>
+    </message>
+    <message>
+        <source>No thumbnail: the file was not found.</source>
+        <translation>无缩略图：未找到文件。</translation>
+    </message>
+    <message>
+        <source>No thumbnail: the file could not be read just now.</source>
+        <translation>无缩略图：暂时无法读取文件。</translation>
+    </message>
+    <message>
+        <source>No thumbnail: the file is too large, damaged or not a kind that can be previewed.</source>
+        <translation>无缩略图：文件过大、已损坏或属于无法预览的类型。</translation>
+    </message>
+    <message>
+        <source>No thumbnail: the network location is not reachable.</source>
+        <translation>无缩略图：无法访问该网络位置。</translation>
     </message>
 </context>
 <context>
@@ -41892,6 +42608,14 @@ Locked: %1</source>
     <message>
         <source>Show the recent files as a grid of thumbnails</source>
         <translation>以缩略图网格显示最近使用的文件</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>清除</translation>
+    </message>
+    <message>
+        <source>Clear Recent Files</source>
+        <translation>清除最近使用的文件</translation>
     </message>
     <message>
         <source>Return to editor</source>

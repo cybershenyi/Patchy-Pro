@@ -30,6 +30,13 @@ Six of these captures (`smart_filters`, `layer_styles`, `vector_tools`, `warp_te
 `python scripts/release/check-metainfo.py --version <next release> --fix` so the pins move
 to the release that will ship them ([packaging/linux/README.md](../packaging/linux/README.md)).
 
+The driver does not rebuild the theme guide's pictures (`docs/images/themes/`), which show the same
+interface: regenerate them too, as [theme-files.md](theme-files.md) describes.
+
+A passing scene can still be a wrong picture, so look at every changed image, and at the first
+frame of each animation. A scene that shows the Home Screen empties the recent files first
+(`EmptyRecentFiles`, created before the window): the list shows local paths, and these pictures are public.
+
 The driver accepts image base names or full `shot_readme_*` names. `-Scene hero`
 regenerates `smart_filters.png`, which the README uses directly. Missing local
 fixtures are reported as skips during a full run; an explicitly selected script
@@ -46,7 +53,7 @@ or `-Scene plugin_kpt5`. It requires the Windows 32-bit legacy helper.
 | [8bf plug-in dialog](images/screenshots/plugin_dialog.png) (reference capture) | `scripts/dev/readme-shots/plugin-dialog.js` | `local-test-fixtures/photoshop-plugins/mehdi` (Mehdi's Absolute Color, not committed; skipped when absent) and the CC0 city photograph |
 | `object_select.png` | `scripts/dev/readme-shots/object-select.js` | `test-fixtures/readme/havana_vintage_car_cc0.jpg` (CC0), cropped in the script; needs the High Quality model (the script downloads it when missing) |
 | `artboards.png` | `scripts/dev/readme-shots/artboards.js`, with isolated Light settings | `test-fixtures/readme/havana_vintage_car_cc0.jpg` (CC0), placed as a smart object on each artboard; generated type and vector shapes |
-| `layered_import.png` | `scripts/dev/readme-shots/layered-import.js` | Existing local `psd/mow_master.psd` and `af-spike/corpus/tips.af`; local CC0 corpus files `kra-corpus/gdquest-dan.kra` (GDquest) and `xcf-corpus/opengameart/gas-giant-rings.xcf`; committed `test-fixtures/pdn/demo.pdn`; generated ORA, layered TIFF, and Aseprite files |
+| `layered_import.png` | `scripts/dev/readme-shots/layered-import.js` | Machine-local, untracked files under `local-test-fixtures/`: `psd/mow_master.psd`, `af-spike/corpus/tips.af`, and the CC0 corpus files `kra-corpus/gdquest-dan.kra` (GDquest) and `xcf-corpus/opengameart/gas-giant-rings.xcf`; committed `test-fixtures/pdn/demo.pdn`; generated ORA, layered TIFF, and Aseprite files |
 | `smart_objects.png` | `shot_readme_smart_objects` | Local PSD fixtures used by the existing scene |
 | `vector_tools.png` | `shot_readme_vector_tools` | Generated vector artwork with gradient fill, rounded corners, and a dashed pattern stroke |
 | `warp_text.png` | `shot_readme_warp_text` | Generated editable type; Japanese-capable font required |
@@ -60,7 +67,7 @@ or `-Scene plugin_kpt5`. It requires the Windows 32-bit legacy helper.
 | `quick_mask.png` | `shot_readme_quick_mask` | `test-fixtures/readme/san_francisco_cityscape_cc0.jpg`; Magic Wand clicks select the sky, then Quick Mask |
 | `tile_preview.png` | `shot_readme_tile_preview` | One 50 x 50 grass tile, cell (7, 4) of `test-fixtures/readme/dink_tiles_ts02.png` (Dink Smallwood, zlib-style license), with a red squiggle painted across its edges |
 | `mcp_isometric.webp` (animated) | `shot_readme_mcp_isometric` | Recorded MCP calls, `test-fixtures/readme/mcp_isometric_calls.json` (from `scripts/dev/readme-shots/make-mcp-isometric-calls.py`) |
-| `dink_theme.png` | `shot_readme_dink_theme` | The bundled `themes/bundled/dink-smallwood` package, applied untrusted, its walk sprite played and frozen mid-walk |
+| `dink_theme.png` | `shot_readme_dink_theme` | The bundled `themes/bundled/dink-smallwood` package, applied untrusted, around `stylized_sunset_cc0.png`; its Take a Walk sprite played and frozen mid-walk |
 | `material_styles.png` | `shot_readme_material_styles` | Generated backdrop and Arial Black lettering; Riveted Steel picked in the Style Presets grid |
 | `divide_photos.png` | `shot_readme_divide_photos` | Eight prints cropped from the committed CC0 photos, composed onto a scanner bed |
 | `book_scan.png`, `book_scan_review.png` | `shot_readme_book_scan` | A sample book drawn in the scene (Georgia text, the CC0 sunset as cover art and plate), fed to the fake book scanner |
@@ -229,8 +236,8 @@ Only task-owned processes may be stopped after a timeout. Never close a user's
 documents or attach this capture workflow to an unrelated running instance.
 
 Capture conventions, fixture requirements, and the separate Mehdi plug-in recipe are in
-"README screenshots: capture conventions" below. The photograph's source and
-license are recorded in [NOTICE-THIRD-PARTY.md](../NOTICE-THIRD-PARTY.md).
+"README screenshots: capture conventions" below. The committed CC0 photographs' sources and
+licenses are recorded in [NOTICE-THIRD-PARTY.md](../NOTICE-THIRD-PARTY.md).
 
 ## The video poster
 

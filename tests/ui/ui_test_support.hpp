@@ -555,6 +555,10 @@ QImage image_from_pixels_for_visuals(const patchy::PixelBuffer& pixels);
 
 QImage flattened_on_white(const patchy::PixelBuffer& pixels);
 
+// The image turned half a turn (flipped both ways). QImage::mirrored is deprecated from Qt 6.9
+// (the Flatpak runtime's Qt) and its replacement, flipped, does not exist in 6.8.3.
+QImage turned_half(const QImage& image);
+
 patchy::PixelBuffer make_filter_stroke_source();
 
 patchy::Document make_filter_gallery_document(patchy::LayerId& layer_id, patchy::Rect& bounds,
@@ -788,6 +792,13 @@ void cleanup_after_visual_test();
 // runtime, and permanently registering the inventory in the suite process changes Qt's
 // missing-family fallback for every later test. Returns a process exit code.
 int run_bundled_web_fonts_probe();
+
+// Child-process body of ui_script_fallback_fonts_draw_hebrew_and_arabic
+// (--script-fallback-fonts-probe): a font database holding only a Latin interface font, the
+// fonts every platform registers and the Hebrew fallback Linux adds, then one Hebrew and one
+// Arabic word laid out in the Latin font. Prints the family that drew each word and its
+// count of missing glyphs.
+int run_script_fallback_fonts_probe();
 
 bool color_close(QColor actual, QColor expected, int tolerance);
 

@@ -1115,10 +1115,97 @@
     </message>
 </context>
 <context>
+    <name>QAbstractSpinBox</name>
+    <message>
+        <source>&amp;Select All</source>
+        <translation>すべてを選択(&amp;S)</translation>
+    </message>
+    <message>
+        <source>&amp;Step up</source>
+        <translation>上(&amp;S)</translation>
+    </message>
+    <message>
+        <source>Step &amp;down</source>
+        <translation>下(&amp;D)</translation>
+    </message>
+</context>
+<context>
+    <name>QCocoaTheme</name>
+    <message>
+        <source>Don&apos;t Save</source>
+        <translation>保存しない</translation>
+    </message>
+</context>
+<context>
     <name>QFileDialog</name>
     <message>
         <source>Parent Directory</source>
         <translation>親フォルダー</translation>
+    </message>
+</context>
+<context>
+    <name>QGnomeTheme</name>
+    <message>
+        <source>&amp;OK</source>
+        <translation>&amp;OK</translation>
+    </message>
+    <message>
+        <source>&amp;Save</source>
+        <translation>保存(&amp;S)</translation>
+    </message>
+    <message>
+        <source>&amp;Cancel</source>
+        <translation>キャンセル(&amp;C)</translation>
+    </message>
+    <message>
+        <source>&amp;Close</source>
+        <translation>閉じる(&amp;C)</translation>
+    </message>
+    <message>
+        <source>Close without Saving</source>
+        <translation>保存せずに閉じる</translation>
+    </message>
+</context>
+<context>
+    <name>QLineEdit</name>
+    <message>
+        <source>&amp;Undo</source>
+        <translation>元に戻す(&amp;U)</translation>
+    </message>
+    <message>
+        <source>&amp;Redo</source>
+        <translation>やり直す(&amp;R)</translation>
+    </message>
+    <message>
+        <source>Cu&amp;t</source>
+        <translation>切り取り(&amp;T)</translation>
+    </message>
+    <message>
+        <source>&amp;Copy</source>
+        <translation>コピー(&amp;C)</translation>
+    </message>
+    <message>
+        <source>&amp;Paste</source>
+        <translation>貼り付け(&amp;P)</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>削除</translation>
+    </message>
+    <message>
+        <source>Select All</source>
+        <translation>すべてを選択</translation>
+    </message>
+</context>
+<context>
+    <name>QMessageBox</name>
+    <message>
+        <source>Show Details...</source>
+        <translation>詳細を表示...</translation>
+    </message>
+    <message>
+        <source>Hide Details...</source>
+        <translation>詳細を隠す...</translation>
     </message>
 </context>
 <context>
@@ -9232,10 +9319,6 @@ Mixed selection</source>
         <translation>次のフォントにはテキストのグリフがありません: %1。この PSD ラスタープレビューを編集すると別のフォントで代用します。続行しますか?</translation>
     </message>
     <message>
-        <source>UI language for this run only, not saved: en, de, es, fr, it, ja, ko, pl, pt_BR, ru, zh_CN, or zh_TW.</source>
-        <translation>この実行のみに適用される UI 言語 (保存されません): en、de、es、fr、it、ja、ko、pl、pt_BR、ru、zh_CN、zh_TW。</translation>
-    </message>
-    <message>
         <source>Invalid or damaged animated WebP.</source>
         <translation>アニメーションWebPが無効または破損しています。</translation>
     </message>
@@ -16646,6 +16729,74 @@ Do you want to replace it?</source>
         <translation>今後キャンバスにドロップしたファイルはこの方法で扱います。「環境設定 &gt; アプリケーション」で確認を再び有効にできます。</translation>
     </message>
     <message>
+        <source>A gradient or pattern that SVG marker content takes from a &lt;use&gt; was approximated</source>
+        <translation>SVG マーカーの内容が &lt;use&gt; から受け継ぐグラデーションまたはパターンは近似されました</translation>
+    </message>
+    <message>
+        <source>An SVG marker from another file was skipped</source>
+        <translation>別のファイルの SVG マーカーはスキップされました</translation>
+    </message>
+    <message>
+        <source>SVG markers inside a mask or a pattern were skipped</source>
+        <translation>マスクまたはパターン内の SVG マーカーはスキップされました</translation>
+    </message>
+    <message>
+        <source>An SVG marker length in an unsupported unit was replaced with its default</source>
+        <translation>対応していない単位の SVG マーカーの長さは、既定値に置き換えられました</translation>
+    </message>
+    <message>
+        <source>SVG marker nesting is too deep; the deepest markers were skipped</source>
+        <translation>SVG マーカーのネストが深すぎるため、最も深いマーカーはスキップされました</translation>
+    </message>
+    <message>
+        <source>A cyclic SVG marker reference was skipped</source>
+        <translation>循環している SVG マーカーの参照はスキップされました</translation>
+    </message>
+    <message>
+        <source>The SVG draws too many markers; the rest were skipped</source>
+        <translation>SVG のマーカーが多すぎるため、残りはスキップされました</translation>
+    </message>
+    <message>
+        <source>Text inside an SVG marker was placed without turning it</source>
+        <translation>SVG マーカー内のテキストは回転せずに配置されました</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline Options</source>
+        <translation>描画ピクセルの輪郭オプション</translation>
+    </message>
+    <message>
+        <source>The outline only shows on screen. It is never part of the image.</source>
+        <translation>輪郭は画面にだけ表示され、画像には含まれません。</translation>
+    </message>
+    <message>
+        <source>Outline color</source>
+        <translation>輪郭の色</translation>
+    </message>
+    <message>
+        <source>Width on screen, the same at every zoom</source>
+        <translation>画面上の幅(どのズームでも同じ)</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline Color</source>
+        <translation>描画ピクセルの輪郭の色</translation>
+    </message>
+    <message>
+        <source>Painted pixel outline</source>
+        <translation>描画ピクセルの輪郭</translation>
+    </message>
+    <message>
+        <source>Drag a box, an edge or a line to move it. The mouse wheel zooms at the pointer, and a drag with the middle or right mouse button moves the view.</source>
+        <translation>枠、辺、線をドラッグして移動します。マウスホイールでポインターの位置を中心にズームし、マウスの中ボタンまたは右ボタンでドラッグすると表示位置を移動できます。</translation>
+    </message>
+    <message>
+        <source>UI language for this run only, not saved: %1.</source>
+        <translation>この実行のみに適用される UI 言語 (保存されません): %1。</translation>
+    </message>
+    <message>
+        <source>PP-OCR reads Japanese, Chinese, Korean, English and many other languages on any system. It needs its models first, a one-time download. They are PaddlePaddle&apos;s PP-OCR models, under the Apache License 2.0.</source>
+        <translation>PP-OCR は、どのシステムでも日本語、中国語、韓国語、英語、その他多くの言語を読み取ります。最初にモデルが必要です (1 回限りのダウンロード)。PaddlePaddle の PP-OCR モデルで、Apache License 2.0 で提供されています。</translation>
+    </message>
+    <message>
         <source>Default export folder</source>
         <translation>既定の書き出し先</translation>
     </message>
@@ -16869,29 +17020,115 @@ Disk space available: %5</source>
         <source>Interface Scale</source>
         <translation>UI の拡大率</translation>
     </message>
+</context>
+<context>
+    <name>QPlatformTheme</name>
     <message>
-        <source>Painted Pixel Outline Options</source>
-        <translation>描画ピクセルの輪郭オプション</translation>
+        <source>OK</source>
+        <translation>OK</translation>
     </message>
     <message>
-        <source>The outline only shows on screen. It is never part of the image.</source>
-        <translation>輪郭は画面にだけ表示され、画像には含まれません。</translation>
+        <source>Save</source>
+        <translation>保存</translation>
     </message>
     <message>
-        <source>Outline color</source>
-        <translation>輪郭の色</translation>
+        <source>Save All</source>
+        <translation>すべて保存</translation>
     </message>
     <message>
-        <source>Width on screen, the same at every zoom</source>
-        <translation>画面上の幅(どのズームでも同じ)</translation>
+        <source>Open</source>
+        <translation>開く</translation>
     </message>
     <message>
-        <source>Painted Pixel Outline Color</source>
-        <translation>描画ピクセルの輪郭の色</translation>
+        <source>&amp;Yes</source>
+        <translation>はい(&amp;Y)</translation>
     </message>
     <message>
-        <source>Painted pixel outline</source>
-        <translation>描画ピクセルの輪郭</translation>
+        <source>Yes to &amp;All</source>
+        <translation>全てはい(&amp;A)</translation>
+    </message>
+    <message>
+        <source>&amp;No</source>
+        <translation>いいえ(&amp;N)</translation>
+    </message>
+    <message>
+        <source>N&amp;o to All</source>
+        <translation>全ていいえ(&amp;O)</translation>
+    </message>
+    <message>
+        <source>Abort</source>
+        <translation>中止</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>再試行</translation>
+    </message>
+    <message>
+        <source>Ignore</source>
+        <translation>無視</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>閉じる</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+    <message>
+        <source>Discard</source>
+        <translation>変更を破棄</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>ヘルプ</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>適用</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>リセット</translation>
+    </message>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>デフォルトに戻す</translation>
+    </message>
+</context>
+<context>
+    <name>QWidgetTextControl</name>
+    <message>
+        <source>&amp;Undo</source>
+        <translation>元に戻す(&amp;U)</translation>
+    </message>
+    <message>
+        <source>&amp;Redo</source>
+        <translation>やり直す(&amp;R)</translation>
+    </message>
+    <message>
+        <source>Cu&amp;t</source>
+        <translation>切り取り(&amp;T)</translation>
+    </message>
+    <message>
+        <source>&amp;Copy</source>
+        <translation>コピー(&amp;C)</translation>
+    </message>
+    <message>
+        <source>&amp;Paste</source>
+        <translation>貼り付け(&amp;P)</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>削除</translation>
+    </message>
+    <message>
+        <source>Select All</source>
+        <translation>すべてを選択</translation>
+    </message>
+    <message>
+        <source>Copy &amp;Link Location</source>
+        <translation>リンクの場所をコピー(&amp;L)</translation>
     </message>
 </context>
 <context>
@@ -18009,10 +18246,6 @@ Disk space available: %5</source>
         <translation>右ページのみ</translation>
     </message>
     <message>
-        <source>Leave out a blank inside cover or the empty side of the last spread</source>
-        <translation>空白の見返しや、最後の見開きの空白側を除外します</translation>
-    </message>
-    <message>
         <source>Use:</source>
         <translation>使用:</translation>
     </message>
@@ -18055,10 +18288,6 @@ Disk space available: %5</source>
     <message>
         <source>Insert Blank Page</source>
         <translation>空白ページを挿入</translation>
-    </message>
-    <message>
-        <source>Measured (median)</source>
-        <translation>測定値 (中央値)</translation>
     </message>
     <message>
         <source>Largest measured page</source>
@@ -18291,14 +18520,6 @@ Disk space available: %5</source>
         <translation>スキャン %1 が完了しました。</translation>
     </message>
     <message>
-        <source>Each scan now holds one page.</source>
-        <translation>各スキャンは 1 ページになりました。</translation>
-    </message>
-    <message>
-        <source>Each scan now holds two pages.</source>
-        <translation>各スキャンは 2 ページになりました。</translation>
-    </message>
-    <message>
         <source>One page per scan: lay the first page face down on the glass, then press Scan (or Space).</source>
         <translation>1 回のスキャンで 1 ページ: 最初のページをガラス面に伏せて置き、「スキャン」(または Space キー) を押してください。</translation>
     </message>
@@ -18361,20 +18582,12 @@ Disk space available: %5</source>
         <translation>PDF を書き出しました。後でページを変更して再度書き出せるように、スキャンのプロジェクトフォルダー (%1) を残しますか?</translation>
     </message>
     <message>
-        <source>Click a page to adjust or rescan its scan</source>
-        <translation>ページをクリックすると、そのスキャンを調整または再スキャンできます</translation>
-    </message>
-    <message>
         <source>Back to Next Pages</source>
         <translation>次のページに戻る</translation>
     </message>
     <message>
         <source>Edit Scan</source>
         <translation>スキャンを編集</translation>
-    </message>
-    <message>
-        <source>Show this page&apos;s scan with its boxes, to adjust them or scan it again</source>
-        <translation>このページのスキャンを枠付きで表示し、枠を調整したり再スキャンしたりします</translation>
     </message>
     <message>
         <source>The cover was scanned again.</source>
@@ -18685,10 +18898,6 @@ Disk space available: %5</source>
         <translation>新しいスキャンは直前のスキャンの枠を使います。</translation>
     </message>
     <message>
-        <source>Leaves out a strip this wide on each side of the divider on every scan of the book, so the dark area by the binding stays off the pages.</source>
-        <translation>本のすべてのスキャンで、区切り線の両側からこの幅の帯を除外します。とじ目付近の暗い部分がページに入らなくなります。</translation>
-    </message>
-    <message>
         <source>The scanner&apos;s Scan button starts a scan</source>
         <translation>スキャナー本体のスキャンボタンでスキャンを開始する</translation>
     </message>
@@ -18699,6 +18908,390 @@ Disk space available: %5</source>
     <message>
         <source>The scanner&apos;s own Scan button starts the scan too.</source>
         <translation>スキャナー本体のスキャンボタンでもスキャンを開始できます。</translation>
+    </message>
+    <message>
+        <source>Mixed</source>
+        <comment>the highlighted scans differ in pages per scan</comment>
+        <translation>混在</translation>
+    </message>
+    <message>
+        <source>Select All Scans</source>
+        <translation>すべてのスキャンを選択</translation>
+    </message>
+    <message>
+        <source>The next scans hold one page each. Earlier scans were not changed.</source>
+        <translation>次のスキャンはそれぞれ 1 ページになります。以前のスキャンは変更されていません。</translation>
+    </message>
+    <message>
+        <source>The next scans hold two pages each. Earlier scans were not changed.</source>
+        <translation>次のスキャンはそれぞれ 2 ページになります。以前のスキャンは変更されていません。</translation>
+    </message>
+    <message>
+        <source>Scan %1 now holds one page.</source>
+        <translation>スキャン %1 は 1 ページになりました。</translation>
+    </message>
+    <message>
+        <source>Scan %1 now holds two pages.</source>
+        <translation>スキャン %1 は 2 ページになりました。</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n highlighted scan(s) now hold one page each.</source>
+        <translation>
+            <numerusform>強調表示された %n 件のスキャンはそれぞれ 1 ページになりました。</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n highlighted scan(s) now hold two pages each.</source>
+        <translation>
+            <numerusform>強調表示された %n 件のスキャンはそれぞれ 2 ページになりました。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Sets the scans you make next. The scans made so far keep their own.</source>
+        <translation>次に行うスキャンに適用されます。これまでのスキャンはそれぞれの設定のままです。</translation>
+    </message>
+    <message>
+        <source>Changes scan %1 only. The next scans keep their setting.</source>
+        <translation>スキャン %1 のみを変更します。次のスキャンの設定は変わりません。</translation>
+    </message>
+    <message numerus="yes">
+        <source>Changes the %n highlighted scan(s). The next scans keep their setting.</source>
+        <translation>
+            <numerusform>強調表示された %n 件のスキャンを変更します。次のスキャンの設定は変わりません。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>How much of the glass the next scans take. Choose Whole glass for pages that reach past the book area. Earlier scans keep their own.</source>
+        <translation>次のスキャンでガラス面のどの範囲を読み取るかを設定します。本の範囲からはみ出すページには「ガラス面全体」を選んでください。これまでのスキャンは元の範囲のままです。</translation>
+    </message>
+    <message>
+        <source>Turn Left</source>
+        <translation>左に回転</translation>
+    </message>
+    <message>
+        <source>Turn Right</source>
+        <translation>右に回転</translation>
+    </message>
+    <message>
+        <source>Measured (fits larger pages)</source>
+        <translation>測定値 (大きいページに合わせる)</translation>
+    </message>
+    <message>
+        <source>Measured: the usual size of the scanned pages. A page that is clearly larger makes every page of the PDF large enough to hold it, and the smaller pages get white around them. Any other size cuts off what does not fit on it.</source>
+        <translation>測定値: スキャンしたページの通常のサイズです。明らかに大きいページがあると、それが収まるように PDF の全ページが大きくなり、小さいページの周囲は白になります。ほかのサイズでは、収まらない部分が切り取られます。</translation>
+    </message>
+    <message>
+        <source>Scan %1 done. The book&apos;s pages are now %2 to fit it.</source>
+        <translation>スキャン %1 が完了しました。収まるように、本のページが %2 になりました。</translation>
+    </message>
+    <message>
+        <source>Scan %1 was turned. The other scans were not changed.</source>
+        <translation>スキャン %1 を回転しました。ほかのスキャンは変更していません。</translation>
+    </message>
+    <message>
+        <source>The page reaches the edge of the scan. If part of it is missing, scan it again with a larger area, or lay it the other way and turn that scan with Turn Left or Turn Right.</source>
+        <translation>ページがスキャンの端に達しています。一部が欠けている場合は、範囲を広げて再スキャンするか、向きを変えて置き、「左に回転」または「右に回転」でそのスキャンを回転してください。</translation>
+    </message>
+    <message>
+        <source>The page reaches the edge of the glass. If part of it is missing, it is longer than the glass that way: lay it along the other side of the glass, scan it again, then turn that scan with Turn Left or Turn Right.</source>
+        <translation>ページがガラス面の端に達しています。一部が欠けている場合は、その方向でページがガラス面より長くなっています。ガラス面のもう一方の辺に沿って置いて再スキャンし、「左に回転」または「右に回転」でそのスキャンを回転してください。</translation>
+    </message>
+    <message>
+        <source>Pages cut off by this page size: %1. Largest measured page keeps every page whole.</source>
+        <translation>このページ サイズで切り取られるページ: %1。「測定した最大のページ」ならすべてのページが収まります。</translation>
+    </message>
+    <message>
+        <source>Click a page to adjust or rescan its scan. %CTRL%+click or Shift+click highlights several scans, and %CTRL%+A all of them: Pages then changes the highlighted scans, and Delete deletes them.</source>
+        <translation>ページをクリックすると、そのスキャンを調整または再スキャンできます。%CTRL%+クリックまたは Shift+クリックで複数のスキャンを、%CTRL%+A ですべてのスキャンを強調表示します。その状態では [ページ] は強調表示されたスキャンを変更し、[削除] はそれらを削除します。</translation>
+    </message>
+    <message>
+        <source>Delete Last</source>
+        <translation>直前を削除</translation>
+    </message>
+    <message>
+        <source>Highlights every scan (%CTRL%+A), so that Pages changes them all or Delete deletes them all. The covers are not included.</source>
+        <translation>すべてのスキャンを強調表示し (%CTRL%+A)、[ページ] ですべて変更、または [削除] ですべて削除できるようにします。表紙は含まれません。</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n Scans</source>
+        <translation>
+            <numerusform>%n 件のスキャンを削除</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Delete This Scan</source>
+        <translation>このスキャンを削除</translation>
+    </message>
+    <message>
+        <source>Delete scan %1?</source>
+        <translation>スキャン %1 を削除しますか?</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n scans?</source>
+        <translation>
+            <numerusform>%n 件のスキャンを削除しますか?</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Scan %1: no page left in the book</source>
+        <translation>スキャン %1: 本に残っているページはありません</translation>
+    </message>
+    <message>
+        <source>Scan %1: page %2</source>
+        <translation>スキャン %1: ページ %2</translation>
+    </message>
+    <message>
+        <source>Scan %1: pages %2 and %3</source>
+        <translation>スキャン %1: ページ %2 と %3</translation>
+    </message>
+    <message>
+        <source>Scan %1: pages %2</source>
+        <translation>スキャン %1: ページ %2</translation>
+    </message>
+    <message numerus="yes">
+        <source>Together they hold %n page(s) of the book.</source>
+        <translation>
+            <numerusform>合わせて本の %n ページ分です。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The scan files are deleted from the book&apos;s folder. This cannot be undone: to get the pages back, scan them again.</source>
+        <translation>スキャンファイルは本のフォルダーから削除されます。この操作は元に戻せません: ページを戻すには、もう一度スキャンしてください。</translation>
+    </message>
+    <message>
+        <source>Nothing was deleted, because the book could not be saved: %1</source>
+        <translation>本を保存できなかったため、何も削除されませんでした: %1</translation>
+    </message>
+    <message>
+        <source>Scan %1 was deleted.</source>
+        <translation>スキャン %1 を削除しました。</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n scans were deleted.</source>
+        <translation>
+            <numerusform>%n 件のスキャンを削除しました。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The book&apos;s pages are now %1.</source>
+        <translation>本のページが %1 になりました。</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n scan file(s) could not be deleted and stay in the book&apos;s folder.</source>
+        <translation>
+            <numerusform>%n 個のスキャンファイルを削除できず、本のフォルダーに残っています。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Leaves out a strip this wide next to each spine line, on the front cover and on the back cover, so the edge of the spine stays off the cover pages. The pages have their own binding margin.</source>
+        <translation>表表紙と裏表紙のそれぞれで、背の線の外側からこの幅の帯を除外します。背の端が表紙のページに入らなくなります。本文のページには別のとじしろがあります。</translation>
+    </message>
+    <message>
+        <source>Leaves out a strip this wide on each side of the divider on every scan that holds two pages, so the dark area by the binding stays off the pages. A cover scanned in one piece has its own margin, set while the cover is shown.</source>
+        <translation>2 ページを含むすべてのスキャンで、区切り線の両側からこの幅の帯を除外します。とじ目付近の暗い部分がページに入らなくなります。1 回でスキャンした表紙には別のとじしろがあり、表紙を表示しているときに設定します。</translation>
+    </message>
+    <message>
+        <source>Closes this window. Everything scanned so far stays in the book&apos;s folder, and Continue This Book in the first step opens it again. A scan that is running is cancelled.</source>
+        <translation>このウィンドウを閉じます。これまでにスキャンしたものはすべて本のフォルダーに残り、最初の手順の [この本を続ける] で再び開けます。実行中のスキャンはキャンセルされます。</translation>
+    </message>
+    <message>
+        <source>Scans the next pages in grayscale. The scans made so far stay as they are.</source>
+        <translation>次のページからグレースケールでスキャンします。これまでのスキャンは変わりません。</translation>
+    </message>
+    <message>
+        <source>Plays the system sound when a scan is done, so you need not watch the screen.</source>
+        <translation>スキャンが完了するとシステム音を鳴らします。画面を見ていなくても完了がわかります。</translation>
+    </message>
+    <message>
+        <source>A click on empty space in the strip clears the highlight.</source>
+        <translation>ストリップの空いている場所をクリックすると、強調表示が解除されます。</translation>
+    </message>
+    <message>
+        <source>Asks the scanner to stop. It stops as soon as it can, and the book stays as it was before this scan.</source>
+        <translation>スキャナーに停止を要求します。スキャナーは可能になり次第停止し、本はこのスキャンの前の状態のままです。</translation>
+    </message>
+    <message>
+        <source>Clears the highlight, so Pages, Resolution, Mode and Scan area set the next scans again. A click on empty space in the page strip does the same.</source>
+        <translation>強調表示を解除します。[ページ]、[解像度]、[モード]、[スキャン範囲] は再び次のスキャンの設定になります。ページのストリップの空いている場所をクリックしても同じです。</translation>
+    </message>
+    <message>
+        <source>Goes to the review step: page order, page size, output and the PDF. Back there returns to scanning.</source>
+        <translation>確認の手順に進みます。ページの順序、ページサイズ、出力、PDF を設定します。そこで [戻る] を押すとスキャンに戻ります。</translation>
+    </message>
+    <message>
+        <source>Scans the next pages, whatever is highlighted in the strip. The Space key does the same.</source>
+        <translation>ストリップで何が強調表示されていても、次のページをスキャンします。スペースキーでも同じです。</translation>
+    </message>
+    <message>
+        <source>The scan changes only when it is scanned again, and the next scans keep their setting.</source>
+        <translation>このスキャンは再スキャンするまで変わりません。次のスキャンの設定も変わりません。</translation>
+    </message>
+    <message>
+        <source>The resolution Rescan This Scan uses for scan %1.</source>
+        <translation>[このスキャンを再スキャン] がスキャン %1 に使う解像度です。</translation>
+    </message>
+    <message>
+        <source>Color or grayscale for Rescan This Scan on scan %1.</source>
+        <translation>[このスキャンを再スキャン] がスキャン %1 に使うカラーまたはグレースケールです。</translation>
+    </message>
+    <message>
+        <source>How much of the glass Rescan This Scan takes for scan %1.</source>
+        <translation>[このスキャンを再スキャン] がスキャン %1 で読み取るガラス面の範囲です。</translation>
+    </message>
+    <message>
+        <source>How many pages the highlighted scans hold. A change finds their pages again and resets their Use choice and box edits. The next scans keep their setting.</source>
+        <translation>強調表示されたスキャンに含まれるページ数です。変更するとページが検出し直され、[使用] の選択と枠の編集がリセットされます。次のスキャンの設定は変わりません。</translation>
+    </message>
+    <message>
+        <source>How many pages each of the next scans holds. The scans made so far keep their own.</source>
+        <translation>次の各スキャンに含まれるページ数です。これまでのスキャンはそれぞれの設定のままです。</translation>
+    </message>
+    <message>
+        <source>Changes scan %1, the scan shown.</source>
+        <translation>表示中のスキャン %1 を変更します。</translation>
+    </message>
+    <message>
+        <source>Changes scan %1, the newest scan. It is not a setting for the next scans.</source>
+        <translation>最新のスキャン %1 を変更します。次のスキャンの設定ではありません。</translation>
+    </message>
+    <message>
+        <source>Leaves out a page of this scan, such as a blank inside cover or the empty side of the last spread.</source>
+        <translation>空白の見返しや最後の見開きの空白側など、このスキャンの 1 ページを除外します。</translation>
+    </message>
+    <message>
+        <source>The angle of the cover&apos;s outline, for a cover that lies at an angle on the glass.</source>
+        <translation>表紙の輪郭の角度です。ガラス面に斜めに置かれた表紙に合わせます。</translation>
+    </message>
+    <message>
+        <source>The angle of the page boxes, for pages that lie at an angle on the glass.</source>
+        <translation>ページの枠の角度です。ガラス面に斜めに置かれたページに合わせます。</translation>
+    </message>
+    <message>
+        <source>A quarter turn, for a page that was laid along the other side of the glass. Its pages are found again.</source>
+        <translation>ガラス面のもう一方の辺に沿って置いたページ用に 90 度回転します。ページは検出し直されます。</translation>
+    </message>
+    <message>
+        <source>Turns the scan upside down, for a book that was laid the other way round.</source>
+        <translation>本を逆向きに置いた場合のために、スキャンを上下逆さまに回転します。</translation>
+    </message>
+    <message>
+        <source>It keeps its place in the book, its pages per scan, its Use choice and, on the same scan area, boxes you moved. If the scan fails, the old one stays.</source>
+        <translation>本の中の位置、スキャンあたりのページ数、[使用] の選択は保たれます。スキャン範囲が同じなら、動かした枠も保たれます。スキャンに失敗した場合は、元のスキャンが残ります。</translation>
+    </message>
+    <message>
+        <source>Scans the cover shown again and replaces it. Its outline is found again. The page scans stay as they are.</source>
+        <translation>表示中の表紙を再スキャンして置き換えます。輪郭は検出し直されます。ページのスキャンは変わりません。</translation>
+    </message>
+    <message>
+        <source>Scans scan %1 again and replaces it.</source>
+        <translation>スキャン %1 を再スキャンして置き換えます。</translation>
+    </message>
+    <message>
+        <source>Scans the newest scan again and replaces it.</source>
+        <translation>最新のスキャンを再スキャンして置き換えます。</translation>
+    </message>
+    <message>
+        <source>Deletes every highlighted scan from the book and from its folder. It asks first. The Delete key does the same.</source>
+        <translation>強調表示されたすべてのスキャンを本とそのフォルダーから削除します。削除の前に確認します。Delete キーでも同じです。</translation>
+    </message>
+    <message>
+        <source>Deletes scan %1 from the book and from its folder. It asks first. The Delete key does the same.</source>
+        <translation>スキャン %1 を本とそのフォルダーから削除します。削除の前に確認します。Delete キーでも同じです。</translation>
+    </message>
+    <message>
+        <source>Deletes the newest scan from the book and from its folder. It asks first.</source>
+        <translation>最新のスキャンを本とそのフォルダーから削除します。削除の前に確認します。</translation>
+    </message>
+    <message>
+        <source>Zooms out of the scan. The mouse wheel zooms too, at the pointer.</source>
+        <translation>スキャンをズームアウトします。マウスホイールでもポインターの位置を中心にズームできます。</translation>
+    </message>
+    <message>
+        <source>Zooms in on the scan to see it better. The mouse wheel zooms too, at the pointer.</source>
+        <translation>スキャンをズームインして見やすくします。マウスホイールでもポインターの位置を中心にズームできます。</translation>
+    </message>
+    <message>
+        <source>Shows the scan at its real size: one scan pixel for each screen pixel. Drag with the middle or right mouse button to move the view.</source>
+        <translation>スキャンを実寸で表示します。スキャンの 1 ピクセルが画面の 1 ピクセルになります。マウスの中ボタンまたは右ボタンでドラッグすると表示位置を移動できます。</translation>
+    </message>
+    <message>
+        <source>Fits the whole scan in the view, and its boxes where they reach past it. Another scan starts fitted.</source>
+        <translation>スキャン全体を表示範囲に収めます。枠がスキャンの外に出ている場合は枠も収めます。別のスキャンは全体表示から始まります。</translation>
+    </message>
+    <message>
+        <source>How large the scan is shown. The mouse wheel zooms at the pointer, and a drag with the middle or right mouse button moves the view.</source>
+        <translation>スキャンの表示倍率です。マウスホイールでポインターの位置を中心にズームし、マウスの中ボタンまたは右ボタンでドラッグすると表示位置を移動できます。</translation>
+    </message>
+    <message>
+        <source>Mixed</source>
+        <comment>the highlighted scans differ in their Use choice</comment>
+        <translation>混在</translation>
+    </message>
+    <message>
+        <source>Show this page&apos;s scan with its boxes, to adjust them or scan it again. With several pages selected, their scans are highlighted together.</source>
+        <translation>このページのスキャンを枠付きで表示し、枠を調整したり再スキャンしたりします。複数のページを選択している場合は、それらのスキャンがまとめて強調表示されます。</translation>
+    </message>
+    <message numerus="yes">
+        <source>Turn %n Scans 180 Degrees</source>
+        <translation>
+            <numerusform>%n 件のスキャンを 180 度回転</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Leaves out a page of each highlighted scan that holds two pages, such as a blank inside cover or the empty side of the last spread. Scans that hold one page stay as they are.</source>
+        <translation>空白の見返しや最後の見開きの空白側など、強調表示された 2 ページのスキャンそれぞれの 1 ページを除外します。1 ページのスキャンはそのままです。</translation>
+    </message>
+    <message>
+        <source>Each scan lies at its own angle, so the other highlighted scans keep theirs.</source>
+        <translation>スキャンごとに角度が異なるため、強調表示されたほかのスキャンの角度は変わりません。</translation>
+    </message>
+    <message>
+        <source>A quarter turn of every highlighted scan, each from the way it lies now, for pages that were laid along the other side of the glass. Their pages are found again.</source>
+        <translation>ガラス面のもう一方の辺に沿って置いたページ用に、強調表示されたすべてのスキャンをそれぞれの現在の向きから 90 度回転します。ページは検出し直されます。</translation>
+    </message>
+    <message>
+        <source>Turns every highlighted scan upside down, for pages that were laid the other way round.</source>
+        <translation>ページを逆向きに置いた場合のために、強調表示されたすべてのスキャンを上下逆さまに回転します。</translation>
+    </message>
+    <message>
+        <source>Only the scan shown is scanned again: each scan needs its own pages on the glass.</source>
+        <translation>再スキャンされるのは表示中のスキャンだけです。スキャンごとに、そのページをガラス面に置く必要があります。</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n highlighted scans were turned, each from the way it lay. The other scans were not changed.</source>
+        <translation>
+            <numerusform>強調表示された %n 件のスキャンを、それぞれの現在の向きから回転しました。ほかのスキャンは変更していません。</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Left page only is now set for %n of the highlighted scans.</source>
+        <translation>
+            <numerusform>強調表示された %n 件のスキャンは左ページのみを使用するようになりました。</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Right page only is now set for %n of the highlighted scans.</source>
+        <translation>
+            <numerusform>強調表示された %n 件のスキャンは右ページのみを使用するようになりました。</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Both pages is now set for %n of the highlighted scans.</source>
+        <translation>
+            <numerusform>強調表示された %n 件のスキャンは両方のページを使用するようになりました。</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n scans are highlighted: Pages, Use and the turns change all of them, and Delete deletes all of them. The boxes, Tilt and Rescan act on scan %1, the one shown.</source>
+        <translation>
+            <numerusform>%n 件のスキャンが強調表示されています: [ページ]、[使用]、回転はすべてを変更し、[削除] はすべてを削除します。枠、[傾き]、再スキャンは表示中のスキャン %1 に適用されます。</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Changes the %n highlighted scans.</source>
+        <translation>
+            <numerusform>強調表示された %n 件のスキャンを変更します。</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -23113,16 +23706,24 @@ Disk space available: %5</source>
         <translation>保存またはインポートしたレイヤースタイルを適用</translation>
     </message>
     <message>
-        <source>Compress visible layers and mask the copy to the selection</source>
-        <translation>表示レイヤーを圧縮し、選択範囲から複製のマスクを作成</translation>
-    </message>
-    <message>
         <source>Outline every pixel on the layer that is not fully transparent, to find stray pixels</source>
         <translation>レイヤーの完全に透明ではないピクセルをすべて輪郭で囲み、不要なピクセルを見つけます</translation>
     </message>
     <message>
         <source>Choose the color and width of the painted pixel outline</source>
         <translation>描画ピクセルの輪郭の色と幅を選択</translation>
+    </message>
+    <message>
+        <source>Copy the whole picture to paste into another program</source>
+        <translation>画像全体をコピーして他のアプリに貼り付ける</translation>
+    </message>
+    <message>
+        <source>Clone the file into a new tab to try changes on a spare</source>
+        <translation>ファイルを新しいタブに複製し、控えで変更を試す</translation>
+    </message>
+    <message>
+        <source>Compress visible layers and mask the copy to the selection</source>
+        <translation>表示レイヤーを圧縮し、選択範囲から複製のマスクを作成</translation>
     </message>
 </context>
 <context>
@@ -25335,10 +25936,6 @@ Either way Patchy writes a copy; the open document keeps its layers and unsaved 
     <message>
         <source>Width: %1 px | Contrast: %2% | Frequency: %3</source>
         <translation>幅: %1 px | コントラスト: %2% | 頻度: %3</translation>
-    </message>
-    <message>
-        <source>Selection Brush</source>
-        <translation>Selection Brush</translation>
     </message>
     <message>
         <source>Quick Select</source>
@@ -37861,6 +38458,110 @@ Locked: %1</source>
         <translation>ドキュメントのキャンバスにドロップした画像の扱いです。「スマートオブジェクトとして配置」は、「ファイル &gt; 配置 &gt; 埋め込みを配置」と同じようにそのドキュメントに埋め込みます。「毎回確認する」はどちらにするかを確認します。ドキュメントのタブにドロップしたファイルは、これまでどおり新しいタブで開きます。PDF とカメラ Raw ファイルも同様です。</translation>
     </message>
     <message>
+        <source>Remove every file from the Recent Files list?
+
+This cannot be undone. The files themselves are not deleted.</source>
+        <translation>最近使用したファイルのリストからすべてのファイルを削除しますか?
+
+この操作は取り消せません。ファイル自体は削除されません。</translation>
+    </message>
+    <message>
+        <source>%1 changed on disk. To reload it, close its open smart object contents, then open the file again</source>
+        <translation>%1 はディスク上で変更されています。再読み込みするには、開いているスマートオブジェクトの内容を閉じてから、ファイルをもう一度開いてください</translation>
+    </message>
+    <message>
+        <source>File Changed on Disk</source>
+        <translation>ディスク上のファイルの変更</translation>
+    </message>
+    <message>
+        <source>%1 was changed on disk while it was open in Patchy.</source>
+        <translation>%1 は Patchy で開いている間にディスク上で変更されました。</translation>
+    </message>
+    <message>
+        <source>This document has unsaved changes. Reload shows the version on disk, and your unsaved changes will be lost. Keep leaves the open document as it is.</source>
+        <translation>このドキュメントには未保存の変更があります。「再読み込み」を選ぶとディスク上のバージョンが表示され、未保存の変更は失われます。「保持」を選ぶと、開いているドキュメントはそのまま残ります。</translation>
+    </message>
+    <message>
+        <source>Reload shows the version on disk. Keep leaves the open document as it is.</source>
+        <translation>「再読み込み」を選ぶとディスク上のバージョンが表示されます。「保持」を選ぶと、開いているドキュメントはそのまま残ります。</translation>
+    </message>
+    <message>
+        <source>Reload</source>
+        <translation>再読み込み</translation>
+    </message>
+    <message>
+        <source>Keep</source>
+        <translation>保持</translation>
+    </message>
+    <message>
+        <source>Reloaded %1</source>
+        <translation>%1 を再読み込みしました</translation>
+    </message>
+    <message>
+        <source>&amp;Painted Pixel Outline</source>
+        <translation>描画ピクセルの輪郭(&amp;P)</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline &amp;Options...</source>
+        <translation>描画ピクセルの輪郭オプション(&amp;O)...</translation>
+    </message>
+    <message>
+        <source>Copy Image to Clipboard</source>
+        <translation>画像をクリップボードにコピー</translation>
+    </message>
+    <message>
+        <source>Copy the whole image, as all visible layers show it, for pasting into another program</source>
+        <translation>表示中の全レイヤーの見た目どおりに画像全体をコピーし、他のアプリに貼り付けられるようにします</translation>
+    </message>
+    <message>
+        <source>D&amp;uplicate Document</source>
+        <translation>ドキュメントを複製(&amp;U)</translation>
+    </message>
+    <message>
+        <source>Open a copy of this document in a new tab, with its layers and history, to save under a new name</source>
+        <translation>このドキュメントのコピーをレイヤーと履歴ごと新しいタブで開きます。別の名前で保存できます</translation>
+    </message>
+    <message>
+        <source>Could not copy the image because nothing in it is visible.</source>
+        <translation>表示されているものがないため、画像をコピーできませんでした。</translation>
+    </message>
+    <message>
+        <source>Copied the image of %1 to the clipboard, %2 x %3 px</source>
+        <translation>%1 の画像をクリップボードにコピーしました (%2 x %3 px)</translation>
+    </message>
+    <message>
+        <source>Duplicated %1 as %2</source>
+        <translation>%1 を %2 として複製しました</translation>
+    </message>
+    <message>
+        <source>Duplicate Document</source>
+        <translation>ドキュメントを複製</translation>
+    </message>
+    <message>
+        <source>Dock to Tabs</source>
+        <translation>タブにドッキング</translation>
+    </message>
+    <message>
+        <source>Keep Home Screen thumbnails in List view</source>
+        <translation>リスト表示でもホーム画面のサムネイルを保持する</translation>
+    </message>
+    <message>
+        <source>When disabled, quitting with Recent Files in List view deletes the thumbnails made for Grid view. When enabled, they are kept, so Grid view shows them again without making them.</source>
+        <translation>オフにすると、最近使用したファイルがリスト表示のままPatchyを終了したときに、グリッド表示用に作成されたサムネイルが削除されます。オンにすると保持され、グリッド表示で作り直さずに再び表示されます。</translation>
+    </message>
+    <message>
+        <source>Make Home Screen thumbnails for files on network locations</source>
+        <translation>ネットワーク上の場所にあるファイルのホーム画面サムネイルを作成する</translation>
+    </message>
+    <message>
+        <source>When enabled, Patchy reads recent files on network locations in the background to make their thumbnails, and leaves a location that does not answer alone for a few minutes. When disabled, such a file gets its thumbnail only when you open or save it in Patchy.</source>
+        <translation>有効にすると、Patchy はネットワーク上の場所にある最近使ったファイルをバックグラウンドで読み込んでサムネイルを作成し、応答しない場所には数分間アクセスしません。無効にすると、そのようなファイルのサムネイルは Patchy で開くか保存したときにだけ作成されます。</translation>
+    </message>
+    <message>
+        <source>Selection Brush</source>
+        <translation>Selection Brush</translation>
+    </message>
+    <message>
         <source>Result %1</source>
         <translation>結果 %1</translation>
     </message>
@@ -37995,14 +38696,6 @@ Locked: %1</source>
     <message>
         <source>%1 s</source>
         <translation>%1 秒</translation>
-    </message>
-    <message>
-        <source>&amp;Painted Pixel Outline</source>
-        <translation>描画ピクセルの輪郭(&amp;P)</translation>
-    </message>
-    <message>
-        <source>Painted Pixel Outline &amp;Options...</source>
-        <translation>描画ピクセルの輪郭オプション(&amp;O)...</translation>
     </message>
 </context>
 <context>
@@ -38326,22 +39019,6 @@ Locked: %1</source>
         <translation>
             <numerusform>%n 個のレイヤーを追加しました。</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>Estimated US$%1 (standard rates before discounts)</source>
-        <translation>概算 US$%1（割引前の標準料金）</translation>
-    </message>
-    <message>
-        <source>Estimated ¥%1 (%2 input images, %3 output images)</source>
-        <translation>概算 ¥%1（入力 %2 枚、出力 %3 枚）</translation>
-    </message>
-    <message>
-        <source>See provider bill for cost.</source>
-        <translation>料金は提供元の請求をご確認ください。</translation>
-    </message>
-    <message>
-        <source>Usage not reported.</source>
-        <translation>使用量の報告なし。</translation>
     </message>
     <message>
         <source>%1 tokens used.</source>
@@ -38896,6 +39573,22 @@ Locked: %1</source>
     <message>
         <source>Full color (experimental)</source>
         <translation>フルカラー (試験的)</translation>
+    </message>
+    <message>
+        <source>Estimated US$%1 (standard rates before discounts)</source>
+        <translation>概算 US$%1（割引前の標準料金）</translation>
+    </message>
+    <message>
+        <source>Estimated ¥%1 (%2 input images, %3 output images)</source>
+        <translation>概算 ¥%1（入力 %2 枚、出力 %3 枚）</translation>
+    </message>
+    <message>
+        <source>See provider bill for cost.</source>
+        <translation>料金は提供元の請求をご確認ください。</translation>
+    </message>
+    <message>
+        <source>Usage not reported.</source>
+        <translation>使用量の報告なし。</translation>
     </message>
     <message>
         <source>Each generated result is billed separately</source>
@@ -39836,6 +40529,29 @@ Locked: %1</source>
     <message>
         <source>Stop Recognizing</source>
         <translation>認識を停止</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::RecentThumbnailCache</name>
+    <message>
+        <source>No thumbnail: the file is on a network location. One is made when you open the file in Patchy.</source>
+        <translation>サムネイルなし: ファイルはネットワーク上の場所にあります。Patchy でファイルを開くと作成されます。</translation>
+    </message>
+    <message>
+        <source>No thumbnail: the file was not found.</source>
+        <translation>サムネイルなし: ファイルが見つかりませんでした。</translation>
+    </message>
+    <message>
+        <source>No thumbnail: the file could not be read just now.</source>
+        <translation>サムネイルなし: 現在ファイルを読み取れませんでした。</translation>
+    </message>
+    <message>
+        <source>No thumbnail: the file is too large, damaged or not a kind that can be previewed.</source>
+        <translation>サムネイルなし: ファイルが大きすぎるか、破損しているか、プレビューできない種類です。</translation>
+    </message>
+    <message>
+        <source>No thumbnail: the network location is not reachable.</source>
+        <translation>サムネイルなし: ネットワーク上の場所に接続できません。</translation>
     </message>
 </context>
 <context>
@@ -41892,6 +42608,14 @@ Locked: %1</source>
     <message>
         <source>Show the recent files as a grid of thumbnails</source>
         <translation>最近使用したファイルをサムネイルのグリッドで表示</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>クリア</translation>
+    </message>
+    <message>
+        <source>Clear Recent Files</source>
+        <translation>最近使ったファイルをクリア</translation>
     </message>
     <message>
         <source>Return to editor</source>

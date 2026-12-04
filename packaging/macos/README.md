@@ -9,6 +9,10 @@ code-signs and notarizes when the environment is configured (see below), runs a
 `hdiutil`.
 `scripts/remote/release-mac.ps1` drives the whole flow from the Windows machine.
 
+`PATCHY_MAC_PRESET=mac-x86_64-release` packages the unsupported Intel test build instead,
+into `build/package-intel/PatchyMacOSIntel.dmg` (its permanent download name), never into
+`build/package` ([platform.md](../../docs/platform.md#intel-mac-test-build)).
+
 Run the staged connector's `--check` after code signing, like the headless app
 check. `macdeployqt` rewrites Mach-O load commands and invalidates existing
 signatures; executing that intermediate connector can be killed by macOS.
@@ -17,9 +21,11 @@ Bundle metadata lives in `Info.plist.in` (configured through CMake's
 `MACOSX_BUNDLE_*` properties; the version comes from the CMake project version).
 Its `CFBundleDocumentTypes` list the formats Finder offers Patchy for; keep them in
 step with File > Open (rules in [file-formats.md](../../docs/file-formats.md)).
-`patchy.icns` contains native and Retina representations up to 1024 px, rendered
-from the folded SVG source. Regenerate all platform icons together with
-`scripts/dev/generate-branding.py`; see [branding](../branding/README.md).
+`patchy.icns` holds PNG entries up to 1024 px, rendered from
+`patchy-icon-ios-folded.svg` as a full rounded square. Its shape and its missing
+non-Retina 16 and 32 px entries are deliberate. Regenerate all platform icons together
+with `scripts/dev/generate-branding.py`; see
+[macOS app icon](../branding/README.md#macos-app-icon).
 
 ## One-time signing setup
 

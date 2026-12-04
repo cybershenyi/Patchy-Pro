@@ -1164,28 +1164,65 @@ void MainWindow::copy_merged() {
     return;
   }
 
-  const auto depth = std::as_const(document()).color_state().bit_depth;
+  if (!copy_composite_to_clipboard(session(), copy_rect, canvas_)) {
+    report_empty();
+    return;
+  }
+  statusBar()->showMessage(tr("Copied merged %1 x %2 px").arg(copy_rect.width).arg(copy_rect.height));
+}
+
+bool MainWindow::copy_composite_to_clipboard(DocumentSession& source, Rect copy_rect,
+                                             const CanvasWidget* selection_canvas) {
+  const auto& source_document = std::as_const(source.document);
+  const auto depth = source_document.color_state().bit_depth;
   QImage image;
   {
     const ScopedDocumentDepthRender depth_render;
     // Only the selected rect: compositing the whole canvas first took 20 s on a grid of
     // imported PDF pages as artboards.
-    image = qimage_from_document_rect(document(), QRect(copy_rect.x, copy_rect.y, copy_rect.width, copy_rect.height),
-                                      true);
+    image = qimage_from_document_rect(source_document,
+                                      QRect(copy_rect.x, copy_rect.y, copy_rect.width, copy_rect.height), true);
   }
   auto copied = pixels_from_image_at_depth(image, depth);
-  // The selection's shape, not just its bounding box (a lasso or Object Selection), with soft
-  // edges kept: the same mask Copy applies.
-  apply_selection_mask(copied, copy_rect, *canvas_);
+  if (selection_canvas != nullptr) {
+    // The selection's shape, not just its bounding box (a lasso or Object Selection), with soft
+    // edges kept: the same mask Copy applies.
+    apply_selection_mask(copied, copy_rect, *selection_canvas);
+  }
   if (!has_visible_pixels(copied)) {
-    report_empty();
-    return;
+    return false;
   }
   clipboard_ = ClipboardPayload{std::move(copied), QPoint(copy_rect.x, copy_rect.y)};
-  clipboard_->source_artboard_origin = artboard_origin_at(std::as_const(document()), copy_rect);
-  clipboard_->source_session_id = session().session_id;
+  clipboard_->source_artboard_origin = artboard_origin_at(source_document, copy_rect);
+  clipboard_->source_session_id = source.session_id;
+  // 16 and 32-bit pixels go out encoded for display, 8 bits a channel with their alpha.
   set_system_clipboard_image(display_qimage_from_pixel_buffer(clipboard_->pixels));
-  statusBar()->showMessage(tr("Copied merged %1 x %2 px").arg(copy_rect.width).arg(copy_rect.height));
+  return true;
+}
+
+void MainWindow::copy_document_image_to_clipboard(std::int64_t session_id) {
+  auto* source = session_with_id(session_id);
+  if (source == nullptr || preview_dialog_edit_locked()) {
+    return;
+  }
+  // What the tab shows, as Copy Merged settles a pending transform before it copies.
+  if (source->canvas != nullptr) {
+    source->canvas->finish_free_transform();
+  }
+  source = session_with_id(session_id);
+  if (source == nullptr) {
+    return;
+  }
+  const auto copy_rect = Rect::from_size(source->document.width(), source->document.height());
+  if (copy_rect.empty() || !copy_composite_to_clipboard(*source, copy_rect, nullptr)) {
+    report_empty_copy_area(tr("Copy Image to Clipboard"),
+                           tr("Could not copy the image because nothing in it is visible."));
+    return;
+  }
+  statusBar()->showMessage(tr("Copied the image of %1 to the clipboard, %2 x %3 px")
+                               .arg(source->title.isEmpty() ? tr("Untitled") : source->title)
+                               .arg(copy_rect.width)
+                               .arg(copy_rect.height));
 }
 
 bool MainWindow::paste_svg_from_clipboard() {
@@ -1498,7 +1535,7 @@ void MainWindow::paste_clipboard(bool in_place) {
   // The marquee that produced the copy must not stay live over the new layer
   // (Photoshop parity); Undo of the paste brings it back.
   canvas_->clear_selection();
-  Layer pasted(document().allocate_layer_id(), tr("Pasted Layer").toStdString(), std::move(pixels));
+  Layer pasted(document().allocate_layer_id(), plain_utf8(tr("Pasted Layer")), std::move(pixels));
   pasted.set_bounds(Rect{origin.x(), origin.y(), std::as_const(pasted).pixels().width(),
                          std::as_const(pasted).pixels().height()});
   const auto pasted_id = pasted.id();
@@ -2066,7 +2103,7 @@ void MainWindow::create_layer_folder_from_layers(std::vector<LayerId> ids) {
   int suffix = 1;
   std::string name;
   do {
-    name = tr("Folder %1").arg(suffix++).toStdString();
+    name = plain_utf8(tr("Folder %1").arg(suffix++));
   } while (existing_names.contains(name));
 
   auto grouped_ids = root_drop_layer_ids(doc.layers(), ids);
@@ -2149,7 +2186,7 @@ void MainWindow::layer_via_copy() {
   // A copy taken from one layer is named as Duplicate Layer names it ("Photo copy", then
   // "Photo copy 2"), so both commands agree (#752); one from several layers has no single
   // source to name it after.
-  auto copied_name = tr("Layer Via Copy").toStdString();
+  auto copied_name = plain_utf8(tr("Layer Via Copy"));
   if (payload->source_layer_ids.size() == 1U) {
     if (const auto* source = std::as_const(doc).find_layer(payload->source_layer_ids.front()); source != nullptr) {
       std::set<std::string> existing_names;
@@ -2213,7 +2250,7 @@ void MainWindow::layer_via_cut() {
     affected = unite_rect(affected, patchy::clear_rect(doc, id, clear_area, options));
   }
 
-  Layer cut_layer(doc.allocate_layer_id(), tr("Layer Via Cut").toStdString(), std::move(payload->pixels));
+  Layer cut_layer(doc.allocate_layer_id(), plain_utf8(tr("Layer Via Cut")), std::move(payload->pixels));
   cut_layer.set_bounds(Rect{payload->origin.x(), payload->origin.y(), cut_layer.pixels().width(), cut_layer.pixels().height()});
   const auto cut_id = cut_layer.id();
   insert_layer_after_anchor(doc, std::move(cut_layer), payload->source_layer_ids.back());
@@ -5648,7 +5685,7 @@ void MainWindow::merge_visible_to_new_layer() {
       const auto& content = std::as_const(group).children().size() == 1 ? std::as_const(group).children().front() : group;
       auto copy = clone_layer_tree_with_document_ids(prepared, content);
       if (!copy) { throw std::runtime_error("Could not duplicate merged layer resources"); }
-      copy->set_name(tr("Merged Visible (Copy)").toStdString());
+      copy->set_name(plain_utf8(tr("Merged Visible (Copy)")));
       copy_id = copy->id();
       if (options.hide_originals) {
         for (auto& layer : prepared.layers()) { if (layer.visible()) { layer.set_visible(false); } }
@@ -5666,7 +5703,7 @@ void MainWindow::merge_visible_to_new_layer() {
         });
       }
       auto pixels = future.get();
-      copy_id = prepared.add_pixel_layer(tr("Merged Visible (Copy)").toStdString(), std::move(pixels)).id();
+      copy_id = prepared.add_pixel_layer(plain_utf8(tr("Merged Visible (Copy)")), std::move(pixels)).id();
     }
   } catch (const std::exception&) {
     show_status_error(tr("Could not copy the visible layers. The original layers are unchanged."));
@@ -5713,7 +5750,7 @@ void MainWindow::merge_selected_to_new_layer() {
     return;
   }
   const auto anchor_id = top->id();
-  const auto name = tr("%1 (merged)").arg(QString::fromStdString(top->name())).toStdString();
+  const auto name = plain_utf8(tr("%1 (merged)").arg(QString::fromStdString(top->name())));
   auto edit_lock = lock_preview_dialog_edits();
   const QPointer<CanvasWidget> target(canvas_);
   if (target) { target->begin_processing_operation(tr("Merging layers...")); }
@@ -7073,7 +7110,7 @@ void MainWindow::content_aware_fill_selection(bool to_new_layer, BlendMode blend
     canvas_->document_changed(changed);
     return;
   }
-  Layer copied(doc.allocate_layer_id(), tr("Content-Aware Fill").toStdString(),
+  Layer copied(doc.allocate_layer_id(), plain_utf8(tr("Content-Aware Fill")),
                copy_pixels_from_layer(filled, copy_rect, canvas_));
   copied.set_bounds(Rect{copy_rect.x, copy_rect.y, copied.pixels().width(), copied.pixels().height()});
   copied.set_blend_mode(blend_mode_supported_at_depth(blend, document_bit_depth(doc)) ? blend : BlendMode::Normal);

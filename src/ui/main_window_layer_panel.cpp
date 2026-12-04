@@ -1829,14 +1829,14 @@ QPixmap layer_content_thumbnail(const Layer& layer, int document_width, int docu
     if (side >= 6) {
       const QRect badge(tile.width() - side - 1, tile.height() - side - 1, side,
                         side);
-      painter.fillRect(badge, QColor(42, 44, 48));
+      painter.fillRect(badge, theme().canvas_hud_bg);
       const auto box = badge.adjusted(2, 2, -2, -2);
       painter.setBrush(Qt::NoBrush);
-      painter.setPen(Qt::white);
+      painter.setPen(theme().canvas_hud_text);
       painter.drawRect(box);
       for (auto pt :
            {box.topLeft(), box.topRight(), box.bottomLeft(), box.bottomRight()})
-        painter.fillRect(QRect(pt - QPoint(1, 1), QSize(2, 2)), Qt::white);
+        painter.fillRect(QRect(pt - QPoint(1, 1), QSize(2, 2)), theme().canvas_hud_text);
     }
   }
   return pixmap;

@@ -62,6 +62,7 @@
 #include "ui/stroke_preset_manager_dialog.hpp"
 #include "ui/text_font_service.hpp"
 #include "ui/theme_palette.hpp"
+#include "ui/theme_qss.hpp"
 #include "ui/tile_preview_window.hpp"
 #include "ui/unit_spin_box.hpp"
 #include "ui/warp_text_dialog.hpp"
@@ -967,9 +968,11 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   const auto export_button = [&](const char* label, const char* glyph, auto callback, const char* command = nullptr, QKeySequence shortcut = {}) {
     auto* button = new ExportToolButton(toolbar);
     button->setAutoRaise(false);
-    button->setStyleSheet(QStringLiteral("QToolButton {background:palette(button);color:palette(button-text);"
-      "border:1px solid palette(mid);border-radius:4px;padding:3px 8px;margin:0 2px;}"
-      "QToolButton:hover {border-color:palette(highlight);} QToolButton:pressed {background:palette(mid);}"));
+    set_themed_style(*button, QStringLiteral(
+        "QToolButton {background:@button_bg;color:@text_primary;border:1px solid @button_border;"
+        "border-radius:4px;padding:3px 8px;margin:0 2px;}"
+        "QToolButton:hover {border-color:@button_hover_border_strong;}"
+        "QToolButton:pressed {background:@button_hover_bg;}"));
     auto* action = new QAction(this);
     bind_action_text(action, label);
     addAction(action);

@@ -8,7 +8,7 @@ from pathlib import Path
 import struct
 
 from PySide6.QtCore import QByteArray, QBuffer, QIODevice, QRectF, Qt
-from PySide6.QtGui import QImage, QPainter
+from PySide6.QtGui import QImage, QPainter, QPainterPath
 from PySide6.QtSvg import QSvgRenderer
 
 
@@ -17,11 +17,15 @@ BRANDING = ROOT / "packaging/branding"
 WEB = ROOT / "packaging/web/icons"
 
 
-# Apple's icon grid: the tile is the middle 824 of a 1024 canvas.
+# The Mac tile is the middle 824 of a 1024 canvas, with 185.4 px corners. macOS 27 puts an
+# icon whose tile is not a full rounded square on a gray one (packaging/branding/README.md).
 MAC_TILE = 824 / 1024
+MAC_CORNER = 185.4 / 824
+# Enlarges the artwork about the tile's center: the P becomes about 70% of the tile's width.
+MAC_ART = 1.13
 
 
-def png(source, size, fill=1.0):
+def png(source, size, fill=1.0, corner=0.0, zoom=1.0):
     renderer = QSvgRenderer(str(source))
     if not renderer.isValid():
         raise ValueError(f"Invalid SVG: {source}")
@@ -31,7 +35,15 @@ def png(source, size, fill=1.0):
     painter = QPainter(image)
     side = size * 4 * fill
     origin = (size * 4 - side) / 2
-    renderer.render(painter, QRectF(origin, origin, side, side))
+    tile = QRectF(origin, origin, side, side)
+    if corner:
+        shape = QPainterPath()
+        shape.addRoundedRect(tile, side * corner, side * corner)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setClipPath(shape)
+    # A zoom above 1 needs the corner clip, which cuts the enlarged background to the tile.
+    grow = side * (zoom - 1) / 2
+    renderer.render(painter, tile.adjusted(-grow, -grow, grow, grow))
     painter.end()
     image = image.scaled(size, size, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
     data = QByteArray()
@@ -62,11 +74,13 @@ def main():
         offset += len(data)
     write(ROOT / "src/app/patchy.ico", directory + b"".join(images[size] for size in ico_sizes))
 
-    types = {"icp4": 16, "icp5": 32, "icp6": 64, "ic07": 128, "ic08": 256,
-             "ic09": 512, "ic10": 1024, "ic11": 32, "ic12": 64, "ic13": 256, "ic14": 512}
-    # Modern PNG-backed ICNS entries, including Retina representations. The logo
-    # fills its canvas, so macOS alone gets the margin its Dock icons carry.
-    mac = {size: png(logo, size, MAC_TILE) for size in set(types.values())}
+    # PNG-backed ICNS entries, including the Retina ones (ic11 to ic14, and ic10). No
+    # non-Retina 16 or 32 px entry: macOS 27 drew PNG ones (icp4, icp5) as noise and put
+    # ARGB or classic ones on gray. Without them it scales down a larger entry.
+    types = {"ic07": 128, "ic08": 256, "ic09": 512, "ic10": 1024,
+             "ic11": 32, "ic12": 64, "ic13": 256, "ic14": 512}
+    # The Mac alone gets the full-bleed artwork cut to a rounded square, with a margin.
+    mac = {size: png(full_bleed, size, MAC_TILE, MAC_CORNER, MAC_ART) for size in set(types.values())}
     chunks = b"".join(key.encode("ascii") + struct.pack(">I", len(mac[size]) + 8) + mac[size]
                       for key, size in types.items())
     write(ROOT / "packaging/macos/patchy.icns", b"icns" + struct.pack(">I", len(chunks) + 8) + chunks)

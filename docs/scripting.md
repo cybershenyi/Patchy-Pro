@@ -13,7 +13,7 @@ change, and every change gets an entry in [scripting-api-changes.md](scripting-a
 Related documents:
 
 - [scripting-engine.md](scripting-engine.md): the binding engine design rules.
-- [scripting-api-changes.md](scripting-api-changes.md): the API change log and its archives.
+- [scripting-api-changes.md](scripting-api-changes.md): the API change log, and the one-line list of earlier behavioral changes it rolls into.
 
 ## Where things live
 
@@ -275,8 +275,7 @@ decides the mode and handles the requests.
   otherwise listens. Exactly one process becomes the instance; the others, queued on the
   lock, forward to it and exit without building a window. A socket nothing answers on (a
   crashed instance's, Unix only) is removed only inside the claim: outside the lock a
-  starting process could delete the socket another had just made, which is how every
-  process used to stay.
+  starting process could delete the socket another had just made.
 - **Lock rules.** It is held for milliseconds. A lock not taken within `lock_wait_ms` (6 s)
   is skipped and the claim goes on without it, so a start is delayed at worst, never
   blocked. A lock older than `stale_lock_ms` whose owner is gone is removed; a live owner

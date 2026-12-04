@@ -41,7 +41,7 @@ protected:
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     p.setPen(QPen(palette().highlight().color(),1.5));
-    p.setBrush(Qt::white);
+    p.setBrush(palette().highlightedText());
     p.drawEllipse(QPointF(8,8),4.5,4.5);
   }
   void mousePressEvent(QMouseEvent* e) override {

@@ -1238,7 +1238,8 @@ std::shared_ptr<const Document> WebExportPreviewEngine::prepare(const Document& 
   auto prepared = std::make_shared<Document>(export_transformed_document(narrowed_source, geometry, notices));
   if (convert_to_srgb && rgb_profile_needs_conversion(prepared->color_state().embedded_icc_profile)) {
     // The stand-in is one pixel layer, so every pixel converts (no stored colors stay).
-    (void)convert_document_rgb_profile(*prepared, {}, RenderingIntent::RelativeColorimetric, true);
+    (void)convert_document_rgb_profile(*prepared, {}, RenderingIntent::RelativeColorimetric, true,
+                                       TextRasters::Convert);
   }
   return prepared;
 }
@@ -1257,8 +1258,10 @@ WebExportResult WebExportPreviewEngine::encode(const Document& narrowed_source, 
   if (job.animate) {
     // The animated writers read the layers: the whole document with every option.
     if (job.convert_to_srgb && rgb_profile_needs_conversion(narrowed_source.color_state().embedded_icc_profile)) {
+      // This copy keeps its layers but is only flattened, so its text converts too.
       Document converted = narrowed_source;
-      (void)convert_document_rgb_profile(converted, {}, RenderingIntent::RelativeColorimetric, true);
+      (void)convert_document_rgb_profile(converted, {}, RenderingIntent::RelativeColorimetric, true,
+                                         TextRasters::Convert);
       bytes = encode_with_proof(converted, job.options);
     } else {
       bytes = encode_with_proof(narrowed_source, job.options);
@@ -1278,7 +1281,8 @@ WebExportResult WebExportPreviewEngine::encode(const Document& narrowed_source, 
     std::optional<Document> converted;
     if (job.convert_to_srgb && rgb_profile_needs_conversion(narrowed_source.color_state().embedded_icc_profile)) {
       converted.emplace(narrowed_source);
-      (void)convert_document_rgb_profile(*converted, {}, RenderingIntent::RelativeColorimetric, true);
+      (void)convert_document_rgb_profile(*converted, {}, RenderingIntent::RelativeColorimetric, true,
+                                         TextRasters::Convert);
       frame_source = &*converted;
     }
     auto first = decode_web_export_bytes(job.format, bytes);

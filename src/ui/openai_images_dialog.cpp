@@ -3091,14 +3091,14 @@ void OpenAiImagesDialog::dispatch_models() {
                     area.height()*double(size.height())/shown.height()).intersected(dest.adjusted(1,1,-1,-1));
     };
     if (!selection->isEmpty() && operation != CreateTab) {
-      painter.setPen(QPen(Qt::white,1));
+      painter.setPen(QPen(Qt::white,1));  // color-literal-ok: selection outline over reference artwork
       QTransform transform;
       transform.scale(double(size.width())/shown.width(), double(size.height())/shown.height());
       transform.translate(-shown.x(),-shown.y());
       painter.drawPath(transform.map(selectionPath));
 
       if (expand->checkedId() != 0) {
-        painter.setPen(QPen(Qt::white,1.5,Qt::DotLine));
+        painter.setPen(QPen(Qt::white,1.5,Qt::DotLine));  // color-literal-ok: expansion boundary over reference artwork
         painter.drawRect(mapped(edit));
       }
       const int selected = std::ranges::count_if(rows, [](const auto& model){ return model.check->isChecked(); });

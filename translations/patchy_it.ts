@@ -1116,10 +1116,97 @@
     </message>
 </context>
 <context>
+    <name>QAbstractSpinBox</name>
+    <message>
+        <source>&amp;Select All</source>
+        <translation>&amp;Seleziona tutto</translation>
+    </message>
+    <message>
+        <source>&amp;Step up</source>
+        <translation>&amp;Aumenta</translation>
+    </message>
+    <message>
+        <source>Step &amp;down</source>
+        <translation>&amp;Diminuisci</translation>
+    </message>
+</context>
+<context>
+    <name>QCocoaTheme</name>
+    <message>
+        <source>Don&apos;t Save</source>
+        <translation>Non salvare</translation>
+    </message>
+</context>
+<context>
     <name>QFileDialog</name>
     <message>
         <source>Parent Directory</source>
         <translation>Cartella superiore</translation>
+    </message>
+</context>
+<context>
+    <name>QGnomeTheme</name>
+    <message>
+        <source>&amp;OK</source>
+        <translation>&amp;OK</translation>
+    </message>
+    <message>
+        <source>&amp;Save</source>
+        <translation>&amp;Salva</translation>
+    </message>
+    <message>
+        <source>&amp;Cancel</source>
+        <translation>&amp;Annulla</translation>
+    </message>
+    <message>
+        <source>&amp;Close</source>
+        <translation>&amp;Chiudi</translation>
+    </message>
+    <message>
+        <source>Close without Saving</source>
+        <translation>Chiudi senza salvare</translation>
+    </message>
+</context>
+<context>
+    <name>QLineEdit</name>
+    <message>
+        <source>&amp;Undo</source>
+        <translation>Ann&amp;ulla</translation>
+    </message>
+    <message>
+        <source>&amp;Redo</source>
+        <translation>&amp;Rifai</translation>
+    </message>
+    <message>
+        <source>Cu&amp;t</source>
+        <translation>&amp;Taglia</translation>
+    </message>
+    <message>
+        <source>&amp;Copy</source>
+        <translation>&amp;Copia</translation>
+    </message>
+    <message>
+        <source>&amp;Paste</source>
+        <translation>&amp;Incolla</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Elimina</translation>
+    </message>
+    <message>
+        <source>Select All</source>
+        <translation>Seleziona tutto</translation>
+    </message>
+</context>
+<context>
+    <name>QMessageBox</name>
+    <message>
+        <source>Show Details...</source>
+        <translation>Mostra dettagli...</translation>
+    </message>
+    <message>
+        <source>Hide Details...</source>
+        <translation>Nascondi dettagli...</translation>
     </message>
 </context>
 <context>
@@ -9260,10 +9347,6 @@ RGB: %2, %3, %4</translation>
         <translation>Questi font non hanno glifi per il loro testo: %1. Modificando questa anteprima raster PSD verranno sostituiti con altri font. Continuare?</translation>
     </message>
     <message>
-        <source>UI language for this run only, not saved: en, de, es, fr, it, ja, ko, pl, pt_BR, ru, zh_CN, or zh_TW.</source>
-        <translation>Lingua dell&apos;interfaccia solo per questa esecuzione, non salvata: en, de, es, fr, it, ja, ko, pl, pt_BR, ru, zh_CN o zh_TW.</translation>
-    </message>
-    <message>
         <source>Invalid or damaged animated WebP.</source>
         <translation>WebP animato non valido o danneggiato.</translation>
     </message>
@@ -16703,6 +16786,74 @@ Sostituirlo?</translation>
         <translation>Tratta così d&apos;ora in poi i file rilasciati su un quadro. Da Preferenze &gt; Applicazione puoi riattivare la domanda.</translation>
     </message>
     <message>
+        <source>A gradient or pattern that SVG marker content takes from a &lt;use&gt; was approximated</source>
+        <translation>Una sfumatura o un pattern che il contenuto di un marcatore SVG prende da un &lt;use&gt; è stato approssimato</translation>
+    </message>
+    <message>
+        <source>An SVG marker from another file was skipped</source>
+        <translation>Un marcatore SVG di un altro file è stato ignorato</translation>
+    </message>
+    <message>
+        <source>SVG markers inside a mask or a pattern were skipped</source>
+        <translation>I marcatori SVG in una maschera o in un pattern sono stati ignorati</translation>
+    </message>
+    <message>
+        <source>An SVG marker length in an unsupported unit was replaced with its default</source>
+        <translation>Una lunghezza di un marcatore SVG in un&apos;unità non supportata è stata sostituita con il valore predefinito</translation>
+    </message>
+    <message>
+        <source>SVG marker nesting is too deep; the deepest markers were skipped</source>
+        <translation>L&apos;annidamento dei marcatori SVG è troppo profondo; i marcatori più profondi sono stati ignorati</translation>
+    </message>
+    <message>
+        <source>A cyclic SVG marker reference was skipped</source>
+        <translation>Un riferimento ciclico a un marcatore SVG è stato ignorato</translation>
+    </message>
+    <message>
+        <source>The SVG draws too many markers; the rest were skipped</source>
+        <translation>L&apos;SVG disegna troppi marcatori; i restanti sono stati ignorati</translation>
+    </message>
+    <message>
+        <source>Text inside an SVG marker was placed without turning it</source>
+        <translation>Il testo in un marcatore SVG è stato posizionato senza ruotarlo</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline Options</source>
+        <translation>Opzioni contorno dei pixel dipinti</translation>
+    </message>
+    <message>
+        <source>The outline only shows on screen. It is never part of the image.</source>
+        <translation>Il contorno appare solo sullo schermo. Non fa mai parte dell&apos;immagine.</translation>
+    </message>
+    <message>
+        <source>Outline color</source>
+        <translation>Colore del contorno</translation>
+    </message>
+    <message>
+        <source>Width on screen, the same at every zoom</source>
+        <translation>Larghezza sullo schermo, uguale a ogni livello di zoom</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline Color</source>
+        <translation>Colore del contorno dei pixel dipinti</translation>
+    </message>
+    <message>
+        <source>Painted pixel outline</source>
+        <translation>Contorno dei pixel dipinti</translation>
+    </message>
+    <message>
+        <source>Drag a box, an edge or a line to move it. The mouse wheel zooms at the pointer, and a drag with the middle or right mouse button moves the view.</source>
+        <translation>Trascina un riquadro, un bordo o una linea per spostarlo. La rotellina del mouse esegue lo zoom sul puntatore, e il trascinamento con il pulsante centrale o destro del mouse sposta la vista.</translation>
+    </message>
+    <message>
+        <source>UI language for this run only, not saved: %1.</source>
+        <translation>Lingua dell&apos;interfaccia solo per questa esecuzione, non salvata: %1.</translation>
+    </message>
+    <message>
+        <source>PP-OCR reads Japanese, Chinese, Korean, English and many other languages on any system. It needs its models first, a one-time download. They are PaddlePaddle&apos;s PP-OCR models, under the Apache License 2.0.</source>
+        <translation>PP-OCR legge giapponese, cinese, coreano, inglese e molte altre lingue su qualsiasi sistema. Prima servono i suoi modelli, un download una tantum. Sono i modelli PP-OCR di PaddlePaddle, con licenza Apache 2.0.</translation>
+    </message>
+    <message>
         <source>Default export folder</source>
         <translation>Cartella di esportazione predefinita</translation>
     </message>
@@ -16926,29 +17077,115 @@ Spazio disponibile: %5</translation>
         <source>Interface Scale</source>
         <translation>Scala interfaccia</translation>
     </message>
+</context>
+<context>
+    <name>QPlatformTheme</name>
     <message>
-        <source>Painted Pixel Outline Options</source>
-        <translation>Opzioni contorno dei pixel dipinti</translation>
+        <source>OK</source>
+        <translation>OK</translation>
     </message>
     <message>
-        <source>The outline only shows on screen. It is never part of the image.</source>
-        <translation>Il contorno appare solo sullo schermo. Non fa mai parte dell&apos;immagine.</translation>
+        <source>Save</source>
+        <translation>Salva</translation>
     </message>
     <message>
-        <source>Outline color</source>
-        <translation>Colore del contorno</translation>
+        <source>Save All</source>
+        <translation>Salva tutti</translation>
     </message>
     <message>
-        <source>Width on screen, the same at every zoom</source>
-        <translation>Larghezza sullo schermo, uguale a ogni livello di zoom</translation>
+        <source>Open</source>
+        <translation>Apri</translation>
     </message>
     <message>
-        <source>Painted Pixel Outline Color</source>
-        <translation>Colore del contorno dei pixel dipinti</translation>
+        <source>&amp;Yes</source>
+        <translation>&amp;Sì</translation>
     </message>
     <message>
-        <source>Painted pixel outline</source>
-        <translation>Contorno dei pixel dipinti</translation>
+        <source>Yes to &amp;All</source>
+        <translation>Sì &amp;a tutti</translation>
+    </message>
+    <message>
+        <source>&amp;No</source>
+        <translation>&amp;No</translation>
+    </message>
+    <message>
+        <source>N&amp;o to All</source>
+        <translation>N&amp;o a tutti</translation>
+    </message>
+    <message>
+        <source>Abort</source>
+        <translation>Interrompi</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Riprova</translation>
+    </message>
+    <message>
+        <source>Ignore</source>
+        <translation>Ignora</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Discard</source>
+        <translation>Scarta</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Aiuto</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Applica</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Ripristina</translation>
+    </message>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>Ripristina valori predefiniti</translation>
+    </message>
+</context>
+<context>
+    <name>QWidgetTextControl</name>
+    <message>
+        <source>&amp;Undo</source>
+        <translation>Ann&amp;ulla</translation>
+    </message>
+    <message>
+        <source>&amp;Redo</source>
+        <translation>&amp;Rifai</translation>
+    </message>
+    <message>
+        <source>Cu&amp;t</source>
+        <translation>&amp;Taglia</translation>
+    </message>
+    <message>
+        <source>&amp;Copy</source>
+        <translation>&amp;Copia</translation>
+    </message>
+    <message>
+        <source>&amp;Paste</source>
+        <translation>&amp;Incolla</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Elimina</translation>
+    </message>
+    <message>
+        <source>Select All</source>
+        <translation>Seleziona tutto</translation>
+    </message>
+    <message>
+        <source>Copy &amp;Link Location</source>
+        <translation>Copia il co&amp;llegamento</translation>
     </message>
 </context>
 <context>
@@ -18068,10 +18305,6 @@ Spazio disponibile: %5</translation>
         <translation>Solo pagina destra</translation>
     </message>
     <message>
-        <source>Leave out a blank inside cover or the empty side of the last spread</source>
-        <translation>Escludi un interno di copertina bianco o il lato vuoto dell&apos;ultima doppia pagina</translation>
-    </message>
-    <message>
         <source>Use:</source>
         <translation>Usa:</translation>
     </message>
@@ -18114,10 +18347,6 @@ Spazio disponibile: %5</translation>
     <message>
         <source>Insert Blank Page</source>
         <translation>Inserisci pagina vuota</translation>
-    </message>
-    <message>
-        <source>Measured (median)</source>
-        <translation>Misurate (mediana)</translation>
     </message>
     <message>
         <source>Largest measured page</source>
@@ -18353,14 +18582,6 @@ Spazio disponibile: %5</translation>
         <translation>Scansione %1 completata.</translation>
     </message>
     <message>
-        <source>Each scan now holds one page.</source>
-        <translation>Ora ogni scansione contiene una pagina.</translation>
-    </message>
-    <message>
-        <source>Each scan now holds two pages.</source>
-        <translation>Ora ogni scansione contiene due pagine.</translation>
-    </message>
-    <message>
         <source>One page per scan: lay the first page face down on the glass, then press Scan (or Space).</source>
         <translation>Una pagina per scansione: appoggia la prima pagina a faccia in giù sul vetro, poi premi &quot;Scansiona&quot; (o Spazio).</translation>
     </message>
@@ -18426,20 +18647,12 @@ Spazio disponibile: %5</translation>
         <translation>Il PDF è stato scritto. Vuoi conservare la cartella del progetto di scansione (%1) per poter modificare le pagine ed esportare di nuovo in seguito?</translation>
     </message>
     <message>
-        <source>Click a page to adjust or rescan its scan</source>
-        <translation>Fai clic su una pagina per regolarne la scansione o ripeterla</translation>
-    </message>
-    <message>
         <source>Back to Next Pages</source>
         <translation>Torna alle pagine successive</translation>
     </message>
     <message>
         <source>Edit Scan</source>
         <translation>Modifica scansione</translation>
-    </message>
-    <message>
-        <source>Show this page&apos;s scan with its boxes, to adjust them or scan it again</source>
-        <translation>Mostra la scansione di questa pagina con i suoi riquadri, per regolarli o ripetere la scansione</translation>
     </message>
     <message>
         <source>The cover was scanned again.</source>
@@ -18750,10 +18963,6 @@ Spazio disponibile: %5</translation>
         <translation>Le nuove scansioni usano i riquadri della scansione precedente.</translation>
     </message>
     <message>
-        <source>Leaves out a strip this wide on each side of the divider on every scan of the book, so the dark area by the binding stays off the pages.</source>
-        <translation>Esclude una striscia di questa larghezza su ciascun lato della linea di divisione in ogni scansione del libro, così la zona scura vicino alla rilegatura non compare sulle pagine.</translation>
-    </message>
-    <message>
         <source>The scanner&apos;s Scan button starts a scan</source>
         <translation>Il pulsante di scansione dello scanner avvia una scansione</translation>
     </message>
@@ -18764,6 +18973,405 @@ Spazio disponibile: %5</translation>
     <message>
         <source>The scanner&apos;s own Scan button starts the scan too.</source>
         <translation>Anche il pulsante di scansione dello scanner avvia la scansione.</translation>
+    </message>
+    <message>
+        <source>Mixed</source>
+        <comment>the highlighted scans differ in pages per scan</comment>
+        <translation>Misto</translation>
+    </message>
+    <message>
+        <source>Select All Scans</source>
+        <translation>Seleziona tutte le scansioni</translation>
+    </message>
+    <message>
+        <source>The next scans hold one page each. Earlier scans were not changed.</source>
+        <translation>Le prossime scansioni contengono una pagina ciascuna. Le scansioni precedenti non sono state modificate.</translation>
+    </message>
+    <message>
+        <source>The next scans hold two pages each. Earlier scans were not changed.</source>
+        <translation>Le prossime scansioni contengono due pagine ciascuna. Le scansioni precedenti non sono state modificate.</translation>
+    </message>
+    <message>
+        <source>Scan %1 now holds one page.</source>
+        <translation>Ora la scansione %1 contiene una pagina.</translation>
+    </message>
+    <message>
+        <source>Scan %1 now holds two pages.</source>
+        <translation>Ora la scansione %1 contiene due pagine.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n highlighted scan(s) now hold one page each.</source>
+        <translation>
+            <numerusform>Ora %n scansione evidenziata contiene una pagina.</numerusform>
+            <numerusform>Ora %n scansioni evidenziate contengono una pagina ciascuna.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n highlighted scan(s) now hold two pages each.</source>
+        <translation>
+            <numerusform>Ora %n scansione evidenziata contiene due pagine.</numerusform>
+            <numerusform>Ora %n scansioni evidenziate contengono due pagine ciascuna.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Sets the scans you make next. The scans made so far keep their own.</source>
+        <translation>Vale per le prossime scansioni. Le scansioni fatte finora mantengono la propria impostazione.</translation>
+    </message>
+    <message>
+        <source>Changes scan %1 only. The next scans keep their setting.</source>
+        <translation>Modifica solo la scansione %1. Le prossime scansioni mantengono la loro impostazione.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Changes the %n highlighted scan(s). The next scans keep their setting.</source>
+        <translation>
+            <numerusform>Modifica la scansione evidenziata (%n). Le prossime scansioni mantengono la loro impostazione.</numerusform>
+            <numerusform>Modifica le %n scansioni evidenziate. Le prossime scansioni mantengono la loro impostazione.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>How much of the glass the next scans take. Choose Whole glass for pages that reach past the book area. Earlier scans keep their own.</source>
+        <translation>Quanta parte del vetro occupano le prossime scansioni. Scegli Tutto il vetro per le pagine che escono dall&apos;area del libro. Le scansioni precedenti mantengono la propria.</translation>
+    </message>
+    <message>
+        <source>Turn Left</source>
+        <translation>Ruota a sinistra</translation>
+    </message>
+    <message>
+        <source>Turn Right</source>
+        <translation>Ruota a destra</translation>
+    </message>
+    <message>
+        <source>Measured (fits larger pages)</source>
+        <translation>Misurate (si adatta alle pagine più grandi)</translation>
+    </message>
+    <message>
+        <source>Measured: the usual size of the scanned pages. A page that is clearly larger makes every page of the PDF large enough to hold it, and the smaller pages get white around them. Any other size cuts off what does not fit on it.</source>
+        <translation>Misurate: le dimensioni abituali delle pagine scansionate. Una pagina nettamente più grande rende ogni pagina del PDF abbastanza grande da contenerla, e le pagine più piccole hanno del bianco intorno. Qualsiasi altra dimensione taglia ciò che non ci sta.</translation>
+    </message>
+    <message>
+        <source>Scan %1 done. The book&apos;s pages are now %2 to fit it.</source>
+        <translation>Scansione %1 completata. Le pagine del libro ora misurano %2 per contenerla.</translation>
+    </message>
+    <message>
+        <source>Scan %1 was turned. The other scans were not changed.</source>
+        <translation>La scansione %1 è stata ruotata. Le altre scansioni non sono cambiate.</translation>
+    </message>
+    <message>
+        <source>The page reaches the edge of the scan. If part of it is missing, scan it again with a larger area, or lay it the other way and turn that scan with Turn Left or Turn Right.</source>
+        <translation>La pagina arriva al bordo della scansione. Se ne manca una parte, ripeti la scansione con un&apos;area più grande, oppure appoggiala nell&apos;altro verso e ruota quella scansione con Ruota a sinistra o Ruota a destra.</translation>
+    </message>
+    <message>
+        <source>The page reaches the edge of the glass. If part of it is missing, it is longer than the glass that way: lay it along the other side of the glass, scan it again, then turn that scan with Turn Left or Turn Right.</source>
+        <translation>La pagina arriva al bordo del vetro. Se ne manca una parte, è più lunga del vetro in quella direzione: appoggiala lungo l&apos;altro lato del vetro, ripeti la scansione, poi ruota quella scansione con Ruota a sinistra o Ruota a destra.</translation>
+    </message>
+    <message>
+        <source>Pages cut off by this page size: %1. Largest measured page keeps every page whole.</source>
+        <translation>Pagine tagliate da queste dimensioni pagina: %1. Pagina misurata più grande mantiene intere tutte le pagine.</translation>
+    </message>
+    <message>
+        <source>Click a page to adjust or rescan its scan. %CTRL%+click or Shift+click highlights several scans, and %CTRL%+A all of them: Pages then changes the highlighted scans, and Delete deletes them.</source>
+        <translation>Fai clic su una pagina per regolarne la scansione o ripeterla. %CTRL%+clic o Maiusc+clic evidenzia più scansioni e %CTRL%+A le evidenzia tutte: Pagine modifica allora le scansioni evidenziate ed Elimina le elimina.</translation>
+    </message>
+    <message>
+        <source>Delete Last</source>
+        <translation>Elimina ultima scansione</translation>
+    </message>
+    <message>
+        <source>Highlights every scan (%CTRL%+A), so that Pages changes them all or Delete deletes them all. The covers are not included.</source>
+        <translation>Evidenzia tutte le scansioni (%CTRL%+A), così Pagine le modifica tutte o Elimina le elimina tutte. Le copertine non sono incluse.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n Scans</source>
+        <translation>
+            <numerusform>Elimina %n scansione</numerusform>
+            <numerusform>Elimina %n scansioni</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Delete This Scan</source>
+        <translation>Elimina questa scansione</translation>
+    </message>
+    <message>
+        <source>Delete scan %1?</source>
+        <translation>Eliminare la scansione %1?</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n scans?</source>
+        <translation>
+            <numerusform>Eliminare %n scansione?</numerusform>
+            <numerusform>Eliminare %n scansioni?</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Scan %1: no page left in the book</source>
+        <translation>Scansione %1: nessuna pagina rimasta nel libro</translation>
+    </message>
+    <message>
+        <source>Scan %1: page %2</source>
+        <translation>Scansione %1: pagina %2</translation>
+    </message>
+    <message>
+        <source>Scan %1: pages %2 and %3</source>
+        <translation>Scansione %1: pagine %2 e %3</translation>
+    </message>
+    <message>
+        <source>Scan %1: pages %2</source>
+        <translation>Scansione %1: pagine %2</translation>
+    </message>
+    <message numerus="yes">
+        <source>Together they hold %n page(s) of the book.</source>
+        <translation>
+            <numerusform>Insieme contengono %n pagina del libro.</numerusform>
+            <numerusform>Insieme contengono %n pagine del libro.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The scan files are deleted from the book&apos;s folder. This cannot be undone: to get the pages back, scan them again.</source>
+        <translation>I file delle scansioni vengono eliminati dalla cartella del libro. L&apos;operazione non può essere annullata: per riavere le pagine, ripeti le scansioni.</translation>
+    </message>
+    <message>
+        <source>Nothing was deleted, because the book could not be saved: %1</source>
+        <translation>Non è stato eliminato nulla, perché non è stato possibile salvare il libro: %1</translation>
+    </message>
+    <message>
+        <source>Scan %1 was deleted.</source>
+        <translation>La scansione %1 è stata eliminata.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n scans were deleted.</source>
+        <translation>
+            <numerusform>%n scansione è stata eliminata.</numerusform>
+            <numerusform>%n scansioni sono state eliminate.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The book&apos;s pages are now %1.</source>
+        <translation>Le pagine del libro ora misurano %1.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n scan file(s) could not be deleted and stay in the book&apos;s folder.</source>
+        <translation>
+            <numerusform>Impossibile eliminare %n file di scansione, che resta nella cartella del libro.</numerusform>
+            <numerusform>Impossibile eliminare %n file di scansione, che restano nella cartella del libro.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Leaves out a strip this wide next to each spine line, on the front cover and on the back cover, so the edge of the spine stays off the cover pages. The pages have their own binding margin.</source>
+        <translation>Esclude una striscia di questa larghezza accanto a ciascuna linea del dorso, sulla copertina anteriore e su quella posteriore, così il bordo del dorso non compare sulle pagine di copertina. Le pagine hanno il proprio margine di rilegatura.</translation>
+    </message>
+    <message>
+        <source>Leaves out a strip this wide on each side of the divider on every scan that holds two pages, so the dark area by the binding stays off the pages. A cover scanned in one piece has its own margin, set while the cover is shown.</source>
+        <translation>Esclude una striscia di questa larghezza su ciascun lato della linea di divisione in ogni scansione di due pagine, così la zona scura vicino alla rilegatura non compare sulle pagine. Una copertina scansionata in un solo pezzo ha il proprio margine, che si imposta mentre la copertina è mostrata.</translation>
+    </message>
+    <message>
+        <source>Closes this window. Everything scanned so far stays in the book&apos;s folder, and Continue This Book in the first step opens it again. A scan that is running is cancelled.</source>
+        <translation>Chiude questa finestra. Tutto ciò che è stato scansionato resta nella cartella del libro, e Continua questo libro, nel primo passaggio, lo riapre. Una scansione in corso viene annullata.</translation>
+    </message>
+    <message>
+        <source>Scans the next pages in grayscale. The scans made so far stay as they are.</source>
+        <translation>Scansiona le prossime pagine in scala di grigi. Le scansioni fatte finora restano come sono.</translation>
+    </message>
+    <message>
+        <source>Plays the system sound when a scan is done, so you need not watch the screen.</source>
+        <translation>Riproduce il suono di sistema al termine di una scansione, così non serve guardare lo schermo.</translation>
+    </message>
+    <message>
+        <source>A click on empty space in the strip clears the highlight.</source>
+        <translation>Un clic su uno spazio vuoto della striscia toglie l&apos;evidenziazione.</translation>
+    </message>
+    <message>
+        <source>Asks the scanner to stop. It stops as soon as it can, and the book stays as it was before this scan.</source>
+        <translation>Chiede allo scanner di fermarsi. Si ferma appena può, e il libro resta com&apos;era prima di questa scansione.</translation>
+    </message>
+    <message>
+        <source>Clears the highlight, so Pages, Resolution, Mode and Scan area set the next scans again. A click on empty space in the page strip does the same.</source>
+        <translation>Toglie l&apos;evidenziazione, così Pagine, Risoluzione, Modalità e Area di scansione tornano a valere per le prossime scansioni. Un clic su uno spazio vuoto della striscia delle pagine fa lo stesso.</translation>
+    </message>
+    <message>
+        <source>Goes to the review step: page order, page size, output and the PDF. Back there returns to scanning.</source>
+        <translation>Passa al passaggio di revisione: ordine delle pagine, dimensione della pagina, output e PDF. Da lì, Indietro torna alla scansione.</translation>
+    </message>
+    <message>
+        <source>Scans the next pages, whatever is highlighted in the strip. The Space key does the same.</source>
+        <translation>Scansiona le prossime pagine, qualunque cosa sia evidenziata nella striscia. La barra spaziatrice fa lo stesso.</translation>
+    </message>
+    <message>
+        <source>The scan changes only when it is scanned again, and the next scans keep their setting.</source>
+        <translation>La scansione cambia solo quando viene ripetuta, e le prossime scansioni mantengono la loro impostazione.</translation>
+    </message>
+    <message>
+        <source>The resolution Rescan This Scan uses for scan %1.</source>
+        <translation>La risoluzione che Ripeti questa scansione usa per la scansione %1.</translation>
+    </message>
+    <message>
+        <source>Color or grayscale for Rescan This Scan on scan %1.</source>
+        <translation>Colore o scala di grigi per Ripeti questa scansione, sulla scansione %1.</translation>
+    </message>
+    <message>
+        <source>How much of the glass Rescan This Scan takes for scan %1.</source>
+        <translation>Quanta parte del vetro Ripeti questa scansione prende per la scansione %1.</translation>
+    </message>
+    <message>
+        <source>How many pages the highlighted scans hold. A change finds their pages again and resets their Use choice and box edits. The next scans keep their setting.</source>
+        <translation>Quante pagine contengono le scansioni evidenziate. Una modifica rileva di nuovo le loro pagine e azzera la loro scelta in Usa e le modifiche ai riquadri. Le prossime scansioni mantengono la loro impostazione.</translation>
+    </message>
+    <message>
+        <source>How many pages each of the next scans holds. The scans made so far keep their own.</source>
+        <translation>Quante pagine contiene ciascuna delle prossime scansioni. Le scansioni fatte finora mantengono la propria impostazione.</translation>
+    </message>
+    <message>
+        <source>Changes scan %1, the scan shown.</source>
+        <translation>Modifica la scansione %1, quella mostrata.</translation>
+    </message>
+    <message>
+        <source>Changes scan %1, the newest scan. It is not a setting for the next scans.</source>
+        <translation>Modifica la scansione %1, la più recente. Non è un&apos;impostazione per le prossime scansioni.</translation>
+    </message>
+    <message>
+        <source>Leaves out a page of this scan, such as a blank inside cover or the empty side of the last spread.</source>
+        <translation>Esclude una pagina di questa scansione, ad esempio un interno di copertina bianco o il lato vuoto dell&apos;ultima doppia pagina.</translation>
+    </message>
+    <message>
+        <source>The angle of the cover&apos;s outline, for a cover that lies at an angle on the glass.</source>
+        <translation>L&apos;angolo del contorno della copertina, per una copertina appoggiata storta sul vetro.</translation>
+    </message>
+    <message>
+        <source>The angle of the page boxes, for pages that lie at an angle on the glass.</source>
+        <translation>L&apos;angolo dei riquadri delle pagine, per pagine appoggiate storte sul vetro.</translation>
+    </message>
+    <message>
+        <source>A quarter turn, for a page that was laid along the other side of the glass. Its pages are found again.</source>
+        <translation>Un quarto di giro, per una pagina appoggiata lungo l&apos;altro lato del vetro. Le sue pagine vengono rilevate di nuovo.</translation>
+    </message>
+    <message>
+        <source>Turns the scan upside down, for a book that was laid the other way round.</source>
+        <translation>Capovolge la scansione, per un libro appoggiato al contrario.</translation>
+    </message>
+    <message>
+        <source>It keeps its place in the book, its pages per scan, its Use choice and, on the same scan area, boxes you moved. If the scan fails, the old one stays.</source>
+        <translation>Mantiene il suo posto nel libro, le sue pagine per scansione, la sua scelta in Usa e, con la stessa area di scansione, i riquadri che hai spostato. Se la scansione non riesce, resta quella vecchia.</translation>
+    </message>
+    <message>
+        <source>Scans the cover shown again and replaces it. Its outline is found again. The page scans stay as they are.</source>
+        <translation>Ripete la scansione della copertina mostrata e la sostituisce. Il suo contorno viene rilevato di nuovo. Le scansioni delle pagine restano come sono.</translation>
+    </message>
+    <message>
+        <source>Scans scan %1 again and replaces it.</source>
+        <translation>Ripete la scansione %1 e la sostituisce.</translation>
+    </message>
+    <message>
+        <source>Scans the newest scan again and replaces it.</source>
+        <translation>Ripete la scansione più recente e la sostituisce.</translation>
+    </message>
+    <message>
+        <source>Deletes every highlighted scan from the book and from its folder. It asks first. The Delete key does the same.</source>
+        <translation>Elimina tutte le scansioni evidenziate dal libro e dalla sua cartella. Prima chiede conferma. Il tasto Canc fa lo stesso.</translation>
+    </message>
+    <message>
+        <source>Deletes scan %1 from the book and from its folder. It asks first. The Delete key does the same.</source>
+        <translation>Elimina la scansione %1 dal libro e dalla sua cartella. Prima chiede conferma. Il tasto Canc fa lo stesso.</translation>
+    </message>
+    <message>
+        <source>Deletes the newest scan from the book and from its folder. It asks first.</source>
+        <translation>Elimina la scansione più recente dal libro e dalla sua cartella. Prima chiede conferma.</translation>
+    </message>
+    <message>
+        <source>Zooms out of the scan. The mouse wheel zooms too, at the pointer.</source>
+        <translation>Riduce la vista della scansione. Anche la rotellina del mouse esegue lo zoom, sul puntatore.</translation>
+    </message>
+    <message>
+        <source>Zooms in on the scan to see it better. The mouse wheel zooms too, at the pointer.</source>
+        <translation>Ingrandisce la vista della scansione per vederla meglio. Anche la rotellina del mouse esegue lo zoom, sul puntatore.</translation>
+    </message>
+    <message>
+        <source>Shows the scan at its real size: one scan pixel for each screen pixel. Drag with the middle or right mouse button to move the view.</source>
+        <translation>Mostra la scansione a grandezza reale: un pixel della scansione per ogni pixel dello schermo. Trascina con il pulsante centrale o destro del mouse per spostare la vista.</translation>
+    </message>
+    <message>
+        <source>Fits the whole scan in the view, and its boxes where they reach past it. Another scan starts fitted.</source>
+        <translation>Adatta l&apos;intera scansione alla vista, con i suoi riquadri dove la superano. Un&apos;altra scansione parte adattata.</translation>
+    </message>
+    <message>
+        <source>How large the scan is shown. The mouse wheel zooms at the pointer, and a drag with the middle or right mouse button moves the view.</source>
+        <translation>La grandezza a cui è mostrata la scansione. La rotellina del mouse esegue lo zoom sul puntatore, e il trascinamento con il pulsante centrale o destro del mouse sposta la vista.</translation>
+    </message>
+    <message>
+        <source>Mixed</source>
+        <comment>the highlighted scans differ in their Use choice</comment>
+        <translation>Misto</translation>
+    </message>
+    <message>
+        <source>Show this page&apos;s scan with its boxes, to adjust them or scan it again. With several pages selected, their scans are highlighted together.</source>
+        <translation>Mostra la scansione di questa pagina con i suoi riquadri, per regolarli o ripetere la scansione. Con più pagine selezionate, le loro scansioni vengono evidenziate insieme.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Turn %n Scans 180 Degrees</source>
+        <translation>
+            <numerusform>Ruota %n scansione di 180 gradi</numerusform>
+            <numerusform>Ruota %n scansioni di 180 gradi</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Leaves out a page of each highlighted scan that holds two pages, such as a blank inside cover or the empty side of the last spread. Scans that hold one page stay as they are.</source>
+        <translation>Esclude una pagina di ogni scansione evidenziata che contiene due pagine, ad esempio un interno di copertina bianco o il lato vuoto dell&apos;ultima doppia pagina. Le scansioni di una sola pagina restano come sono.</translation>
+    </message>
+    <message>
+        <source>Each scan lies at its own angle, so the other highlighted scans keep theirs.</source>
+        <translation>Ogni scansione ha il proprio angolo, quindi le altre scansioni evidenziate mantengono il loro.</translation>
+    </message>
+    <message>
+        <source>A quarter turn of every highlighted scan, each from the way it lies now, for pages that were laid along the other side of the glass. Their pages are found again.</source>
+        <translation>Un quarto di giro di ogni scansione evidenziata, ciascuna a partire da come è ora, per pagine appoggiate lungo l&apos;altro lato del vetro. Le loro pagine vengono rilevate di nuovo.</translation>
+    </message>
+    <message>
+        <source>Turns every highlighted scan upside down, for pages that were laid the other way round.</source>
+        <translation>Capovolge ogni scansione evidenziata, per pagine appoggiate al contrario.</translation>
+    </message>
+    <message>
+        <source>Only the scan shown is scanned again: each scan needs its own pages on the glass.</source>
+        <translation>Viene ripetuta solo la scansione mostrata: ogni scansione ha bisogno delle proprie pagine sul vetro.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n highlighted scans were turned, each from the way it lay. The other scans were not changed.</source>
+        <translation>
+            <numerusform>%n scansione evidenziata è stata ruotata, a partire da come era. Le altre scansioni non sono cambiate.</numerusform>
+            <numerusform>%n scansioni evidenziate sono state ruotate, ciascuna a partire da come era. Le altre scansioni non sono cambiate.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Left page only is now set for %n of the highlighted scans.</source>
+        <translation>
+            <numerusform>Ora %n scansione evidenziata usa solo la pagina sinistra.</numerusform>
+            <numerusform>Ora %n scansioni evidenziate usano solo la pagina sinistra.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Right page only is now set for %n of the highlighted scans.</source>
+        <translation>
+            <numerusform>Ora %n scansione evidenziata usa solo la pagina destra.</numerusform>
+            <numerusform>Ora %n scansioni evidenziate usano solo la pagina destra.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Both pages is now set for %n of the highlighted scans.</source>
+        <translation>
+            <numerusform>Ora %n scansione evidenziata usa entrambe le pagine.</numerusform>
+            <numerusform>Ora %n scansioni evidenziate usano entrambe le pagine.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n scans are highlighted: Pages, Use and the turns change all of them, and Delete deletes all of them. The boxes, Tilt and Rescan act on scan %1, the one shown.</source>
+        <translation>
+            <numerusform>%n scansione è evidenziata: Pagine, Usa e le rotazioni le modificano tutte, ed Elimina le elimina tutte. I riquadri, Inclinazione e la ripetizione della scansione agiscono sulla scansione %1, quella mostrata.</numerusform>
+            <numerusform>%n scansioni sono evidenziate: Pagine, Usa e le rotazioni le modificano tutte, ed Elimina le elimina tutte. I riquadri, Inclinazione e la ripetizione della scansione agiscono sulla scansione %1, quella mostrata.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Changes the %n highlighted scans.</source>
+        <translation>
+            <numerusform>Modifica la scansione evidenziata (%n).</numerusform>
+            <numerusform>Modifica le %n scansioni evidenziate.</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -23178,16 +23786,24 @@ Spazio disponibile: %5</translation>
         <translation>Applica uno stile livello salvato o importato</translation>
     </message>
     <message>
-        <source>Compress visible layers and mask the copy to the selection</source>
-        <translation>Comprimi i livelli visibili e applica alla copia una maschera dalla selezione</translation>
-    </message>
-    <message>
         <source>Outline every pixel on the layer that is not fully transparent, to find stray pixels</source>
         <translation>Contorna tutti i pixel del livello non del tutto trasparenti, per trovare i pixel isolati</translation>
     </message>
     <message>
         <source>Choose the color and width of the painted pixel outline</source>
         <translation>Scegli il colore e la larghezza del contorno dei pixel dipinti</translation>
+    </message>
+    <message>
+        <source>Copy the whole picture to paste into another program</source>
+        <translation>Copia l&apos;intera immagine per incollarla in un altro programma</translation>
+    </message>
+    <message>
+        <source>Clone the file into a new tab to try changes on a spare</source>
+        <translation>Clona il file in una nuova scheda per provare modifiche su una copia di riserva</translation>
+    </message>
+    <message>
+        <source>Compress visible layers and mask the copy to the selection</source>
+        <translation>Comprimi i livelli visibili e applica alla copia una maschera dalla selezione</translation>
     </message>
 </context>
 <context>
@@ -25844,10 +26460,6 @@ Spazio disponibile: %5</translation>
     <message>
         <source>Magic Wand</source>
         <translation>Bacchetta magica</translation>
-    </message>
-    <message>
-        <source>Selection Brush</source>
-        <translation>Selection Brush</translation>
     </message>
     <message>
         <source>Quick Select</source>
@@ -37983,6 +38595,110 @@ Bloccato: %1</translation>
         <translation>Cosa succede a un&apos;immagine rilasciata sul quadro di un documento. Inserisci come oggetto avanzato la incorpora in quel documento, come File &gt; Inserisci &gt; Inserisci elementi incorporati; Chiedi ogni volta offre entrambe le scelte. Un file rilasciato sulle schede dei documenti si apre comunque in una nuova scheda, così come i PDF e i file camera raw.</translation>
     </message>
     <message>
+        <source>Remove every file from the Recent Files list?
+
+This cannot be undone. The files themselves are not deleted.</source>
+        <translation>Rimuovere tutti i file dall&apos;elenco dei file recenti?
+
+L&apos;operazione non può essere annullata. I file stessi non vengono eliminati.</translation>
+    </message>
+    <message>
+        <source>%1 changed on disk. To reload it, close its open smart object contents, then open the file again</source>
+        <translation>%1 è cambiato sul disco. Per ricaricarlo, chiudi il contenuto aperto del suo oggetto avanzato, poi riapri il file</translation>
+    </message>
+    <message>
+        <source>File Changed on Disk</source>
+        <translation>File modificato sul disco</translation>
+    </message>
+    <message>
+        <source>%1 was changed on disk while it was open in Patchy.</source>
+        <translation>%1 è stato modificato sul disco mentre era aperto in Patchy.</translation>
+    </message>
+    <message>
+        <source>This document has unsaved changes. Reload shows the version on disk, and your unsaved changes will be lost. Keep leaves the open document as it is.</source>
+        <translation>Questo documento contiene modifiche non salvate. &quot;Ricarica&quot; mostra la versione sul disco e le modifiche non salvate andranno perse. &quot;Mantieni&quot; lascia il documento aperto così com&apos;è.</translation>
+    </message>
+    <message>
+        <source>Reload shows the version on disk. Keep leaves the open document as it is.</source>
+        <translation>&quot;Ricarica&quot; mostra la versione sul disco. &quot;Mantieni&quot; lascia il documento aperto così com&apos;è.</translation>
+    </message>
+    <message>
+        <source>Reload</source>
+        <translation>Ricarica</translation>
+    </message>
+    <message>
+        <source>Keep</source>
+        <translation>Mantieni</translation>
+    </message>
+    <message>
+        <source>Reloaded %1</source>
+        <translation>%1 ricaricato</translation>
+    </message>
+    <message>
+        <source>&amp;Painted Pixel Outline</source>
+        <translation>Contorno dei pixel di&amp;pinti</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline &amp;Options...</source>
+        <translation>&amp;Opzioni contorno dei pixel dipinti...</translation>
+    </message>
+    <message>
+        <source>Copy Image to Clipboard</source>
+        <translation>Copia immagine negli appunti</translation>
+    </message>
+    <message>
+        <source>Copy the whole image, as all visible layers show it, for pasting into another program</source>
+        <translation>Copia l&apos;intera immagine, come la mostrano tutti i livelli visibili, per incollarla in un altro programma</translation>
+    </message>
+    <message>
+        <source>D&amp;uplicate Document</source>
+        <translation>D&amp;uplica documento</translation>
+    </message>
+    <message>
+        <source>Open a copy of this document in a new tab, with its layers and history, to save under a new name</source>
+        <translation>Apre una copia di questo documento in una nuova scheda, con livelli e cronologia, da salvare con un nuovo nome</translation>
+    </message>
+    <message>
+        <source>Could not copy the image because nothing in it is visible.</source>
+        <translation>Impossibile copiare l&apos;immagine perché non contiene nulla di visibile.</translation>
+    </message>
+    <message>
+        <source>Copied the image of %1 to the clipboard, %2 x %3 px</source>
+        <translation>Immagine di %1 copiata negli appunti, %2 x %3 px</translation>
+    </message>
+    <message>
+        <source>Duplicated %1 as %2</source>
+        <translation>%1 duplicato come %2</translation>
+    </message>
+    <message>
+        <source>Duplicate Document</source>
+        <translation>Duplica documento</translation>
+    </message>
+    <message>
+        <source>Dock to Tabs</source>
+        <translation>Aggancia alle schede</translation>
+    </message>
+    <message>
+        <source>Keep Home Screen thumbnails in List view</source>
+        <translation>Mantieni le miniature della schermata iniziale nella vista Elenco</translation>
+    </message>
+    <message>
+        <source>When disabled, quitting with Recent Files in List view deletes the thumbnails made for Grid view. When enabled, they are kept, so Grid view shows them again without making them.</source>
+        <translation>Se disattivato, uscendo da Patchy con File recenti nella vista Elenco le miniature create per la vista Griglia vengono eliminate. Se attivato, vengono mantenute e la vista Griglia le mostra di nuovo senza ricrearle.</translation>
+    </message>
+    <message>
+        <source>Make Home Screen thumbnails for files on network locations</source>
+        <translation>Crea le miniature della schermata iniziale per i file in percorsi di rete</translation>
+    </message>
+    <message>
+        <source>When enabled, Patchy reads recent files on network locations in the background to make their thumbnails, and leaves a location that does not answer alone for a few minutes. When disabled, such a file gets its thumbnail only when you open or save it in Patchy.</source>
+        <translation>Se attivato, Patchy legge in background i file recenti in percorsi di rete per crearne le miniature e lascia stare per alcuni minuti un percorso che non risponde. Se disattivato, un file di questo tipo ottiene la miniatura solo quando lo apri o lo salvi in Patchy.</translation>
+    </message>
+    <message>
+        <source>Selection Brush</source>
+        <translation>Selection Brush</translation>
+    </message>
+    <message>
         <source>Result %1</source>
         <translation>Risultato %1</translation>
     </message>
@@ -38117,14 +38833,6 @@ Bloccato: %1</translation>
     <message>
         <source>%1 s</source>
         <translation>%1 s</translation>
-    </message>
-    <message>
-        <source>&amp;Painted Pixel Outline</source>
-        <translation>Contorno dei pixel di&amp;pinti</translation>
-    </message>
-    <message>
-        <source>Painted Pixel Outline &amp;Options...</source>
-        <translation>&amp;Opzioni contorno dei pixel dipinti...</translation>
     </message>
 </context>
 <context>
@@ -38450,22 +39158,6 @@ Bloccato: %1</translation>
             <numerusform>Aggiunto %n livello.</numerusform>
             <numerusform>Aggiunti %n livelli.</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>Estimated US$%1 (standard rates before discounts)</source>
-        <translation>Circa US$%1 (tariffa standard prima degli sconti)</translation>
-    </message>
-    <message>
-        <source>Estimated ¥%1 (%2 input images, %3 output images)</source>
-        <translation>Circa ¥%1 (%2 immagini in ingresso, %3 in uscita)</translation>
-    </message>
-    <message>
-        <source>See provider bill for cost.</source>
-        <translation>Consulta la fattura del fornitore.</translation>
-    </message>
-    <message>
-        <source>Usage not reported.</source>
-        <translation>Consumo non comunicato.</translation>
     </message>
     <message>
         <source>%1 tokens used.</source>
@@ -39021,6 +39713,22 @@ Bloccato: %1</translation>
     <message>
         <source>Full color (experimental)</source>
         <translation>Colori pieni (sperimentale)</translation>
+    </message>
+    <message>
+        <source>Estimated US$%1 (standard rates before discounts)</source>
+        <translation>Circa US$%1 (tariffa standard prima degli sconti)</translation>
+    </message>
+    <message>
+        <source>Estimated ¥%1 (%2 input images, %3 output images)</source>
+        <translation>Circa ¥%1 (%2 immagini in ingresso, %3 in uscita)</translation>
+    </message>
+    <message>
+        <source>See provider bill for cost.</source>
+        <translation>Consulta la fattura del fornitore.</translation>
+    </message>
+    <message>
+        <source>Usage not reported.</source>
+        <translation>Consumo non comunicato.</translation>
     </message>
     <message>
         <source>Each generated result is billed separately</source>
@@ -39963,6 +40671,29 @@ Bloccato: %1</translation>
     <message>
         <source>Stop Recognizing</source>
         <translation>Interrompi il riconoscimento</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::RecentThumbnailCache</name>
+    <message>
+        <source>No thumbnail: the file is on a network location. One is made when you open the file in Patchy.</source>
+        <translation>Nessuna miniatura: il file si trova in un percorso di rete. Ne viene creata una quando apri il file in Patchy.</translation>
+    </message>
+    <message>
+        <source>No thumbnail: the file was not found.</source>
+        <translation>Nessuna miniatura: il file non è stato trovato.</translation>
+    </message>
+    <message>
+        <source>No thumbnail: the file could not be read just now.</source>
+        <translation>Nessuna miniatura: al momento non è stato possibile leggere il file.</translation>
+    </message>
+    <message>
+        <source>No thumbnail: the file is too large, damaged or not a kind that can be previewed.</source>
+        <translation>Nessuna miniatura: il file è troppo grande, danneggiato o di un tipo di cui non è possibile mostrare l&apos;anteprima.</translation>
+    </message>
+    <message>
+        <source>No thumbnail: the network location is not reachable.</source>
+        <translation>Nessuna miniatura: il percorso di rete non è raggiungibile.</translation>
     </message>
 </context>
 <context>
@@ -42019,6 +42750,14 @@ Bloccato: %1</translation>
     <message>
         <source>Show the recent files as a grid of thumbnails</source>
         <translation>Mostra i file recenti come griglia di miniature</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Cancella</translation>
+    </message>
+    <message>
+        <source>Clear Recent Files</source>
+        <translation>Cancella file recenti</translation>
     </message>
     <message>
         <source>Return to editor</source>

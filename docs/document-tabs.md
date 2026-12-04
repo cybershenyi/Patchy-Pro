@@ -1,22 +1,35 @@
 # Document tab context menu
 
-Read this before changing the menu a right-click on a document tab opens, Rename File, Revert,
-the full-path tab tooltips and Properties File line, or what opening an already open file does.
+Read this before changing the menu a right-click on a document tab opens, Duplicate Document,
+Copy Image to Clipboard, Rename File, Revert, the full-path tab tooltips and Properties File line, or what opening an already open file
+does, the Reload or Keep question included.
 Floating a document (also on this menu) is in [float-windows.md](float-windows.md).
 
-`MainWindow::show_document_tab_context_menu` (src/ui/main_window_sessions.cpp) builds the
-menu `documentTabContextMenu` fresh on each right-click:
+`MainWindow::populate_document_context_menu` (src/ui/main_window_sessions.cpp) builds the
+list for one document session, fresh each time, and two menus show it:
+`documentTabContextMenu` on a tab's right-click (`show_document_tab_context_menu`) and
+`documentFloatContextMenu` for a floated document, which has no tab
+(`show_float_window_context_menu`: a right-click on its window's title bar on Windows,
+[float-windows.md](float-windows.md#the-document-menu)). A new entry goes in the builder,
+never in one of the two menus. Every entry finds its document by session id when it runs.
 
 | Item | objectName | Notes |
 |---|---|---|
 | Close / Close Others / Close All | `documentTabClose*Action` | Close Others needs a second document |
 | Float in Window | `documentTabFloatAction` | on wasm it shows the [desktop-only prompt](wasm.md#desktop-only-commands) |
+| Dock to Tabs | `documentTabDockAction` | in Float in Window's place for a floated document; off under a preview dialog |
+| Duplicate Document | `documentTabDuplicateAction` | after a separator; below |
+| Copy Image to Clipboard | `documentTabCopyImageAction` | below; a separator follows |
 | Reopen Document | `documentTabReopenAction` | reloads the file in place; asks first when modified |
 | Revert | `documentTabRevertAction` | Revert below for the clicked document; shows its assigned shortcut |
 | Reveal in Explorer (Finder, file manager) | `documentTabRevealAction` | per-platform label |
 | Copy File Path | `documentTabCopyPathAction` | native separators |
 | Rename File... | `documentTabRenameFileAction` | below; hidden on wasm |
 | Scan for Watermarks... | `documentTabScanForWatermarksAction` | after a separator; File > Metadata > Scan for Watermarks for the clicked document |
+
+Close Others closes every other document, tabbed or floated
+(`close_other_document_sessions`), and Float in Window, Dock to Tabs, Duplicate Document and
+Copy Image to Clipboard show the key of their Window, Image and Edit menu commands.
 
 The file items act on the session under the clicked tab (by session id, since the session
 may close while the menu is open) and are disabled when it has no path: a never-saved
@@ -28,6 +41,68 @@ Scan for Watermarks works on any document, saved or not. It activates the clicke
 Watermarks page with the scan already run ([watermarks.md](watermarks.md#scan-results)). The
 item shows the shortcut of File > Metadata > Scan for Watermarks... (`fileScanForWatermarksAction`, hotkey
 id `file.scan_for_watermarks`, no default key), which owns the key.
+
+## Duplicate Document
+
+A new tab with an independent copy of the clicked document, for trying changes while the
+original stays as it is. `MainWindow::duplicate_document_session` (main_window_sessions.cpp);
+Image > Duplicate Document (`imageDuplicateDocumentAction`, hotkey id
+`image.duplicate_document`, no default key) is the same command for the active document, and
+the tab item shows its key. Both work on any document, saved or not; a preview dialog's edit
+lock refuses them.
+
+- **What is copied**: the `Document` by value, which is everything a file holds (every layer,
+  hidden ones included, groups, masks, effects, Smart Objects, text, vectors, channels,
+  guides, paths, artboards, color mode, bit depth, profile, resolution, metadata), plus the
+  undo history (`SessionHistory`, by value), the selection, the Layers panel's open and
+  closed folders and effect rows, an Alt-click eye isolation, CMYK Proof and the Perspective
+  Planes. Pixels are copy-on-write in documents, history states and stroke patches, so the
+  two share memory until one paints and no edit, undo or redo reaches the other. The
+  history budget counts the copy's states like any document's.
+- **What is settled first**: a pending Free Transform or pixel shape in the clicked document,
+  and, when it is the active one, an open text edit and a coalesced opacity, fill or blend
+  edit. The copy is the document as its tab shows it.
+- **Not copied**: the file path, save options, import notes, the Layers panel filter, and a
+  Smart Object link. A copy of an Edit Contents tab is a plain document: its Save does not
+  write back into the parent.
+- **The copy's state**: no path, so Save goes to Save As and the original's file is never
+  written; `saved_revision` is -1, a revision no state has, so the copy counts as unsaved
+  however far it is undone and closing it asks. The revision counters go on from the
+  source's, because history states carry the revisions they restore.
+- **Name** (`duplicate_document_title`, main_window_files.cpp): "photo.psd" becomes
+  "photo copy.psd", keeping the extension so Save As suggests the same format; a title that
+  does not end in a format Patchy opens ("Untitled-1", "photo.psd (Recovered)") takes
+  " copy" at its end. `next_duplicate_name` numbers it against every open tab ("photo copy
+  2.psd"), as Duplicate Layer numbers layers.
+- **Place**: the tab right after its original, active, at the opening view. A floated
+  original's copy is the last tab.
+- `add_document_session`'s `before_activation` callback hands the history and panel state
+  over before the new tab's panels are built, so the History and Layers rows are built once.
+
+## Copy Image to Clipboard
+
+Puts the clicked document's picture on the system clipboard for another program: the whole
+canvas as its visible layers show it, whatever is selected. `MainWindow::copy_document_image_to_clipboard`
+(main_window_layer_ops.cpp); Edit > Copy Image to Clipboard (`editCopyImageToClipboardAction`,
+hotkey id `edit.copy_image_to_clipboard`, no default key) is the same command for the active
+document.
+
+- It is Copy Merged without a selection, for a document that need not be the active one
+  (`copy_composite_to_clipboard`, shared with `copy_merged`): the same render at the
+  document's depth, the same clipboard formats with alpha
+  ([clipboard.md](clipboard.md#edit--copy-and-the-system-clipboard)), a 16 or 32-bit
+  document encoded for display to 8 bits, and Patchy's own clipboard set to the copied
+  pixels at the document's depth, so Paste in Patchy adds them as a layer.
+- The active document, the tool and every selection stay as they are, and nothing is added
+  to any history. A pending Free Transform in the clicked document is settled first, as
+  Copy Merged does.
+- A document with no visible pixel refuses with a warning and keeps the clipboard, like
+  Copy over transparent pixels.
+
+Tests: `ui_document_tab_duplicate_document_is_independent`,
+`ui_document_tab_copy_image_to_clipboard_copies_the_clicked_document`; captures
+`ui_document_tab_duplicate_review_captures` (`duplicate_document_tab_menu_*`,
+`duplicate_document_window_*`), all in tests/ui/document_rename_tests.cpp.
 
 ## Rename File
 
@@ -110,8 +185,8 @@ second launch's forwarded files all go through, first looks for a session showin
 path when the file exists, else the cleaned absolute path, case-folded on Windows and macOS
 only). A match is activated (`activate_document_session`, so a floating document's window
 comes forward), the file moves to the top of Open Recent and the status bar says "<name> is
-already open"; nothing reloads and no prompt asks about unsaved changes (GitHub issue 560).
-Open Folder skips images already open the same way. Untitled and pathless sessions (browser
+already open" (GitHub issue 560). Nothing else happens unless the file changed on disk (next
+section). Open Folder skips images already open and never asks, changed or not. Untitled and pathless sessions (browser
 picks, PDF pages after the first) never match; a renamed file matches by its new path.
 
 A file dropped on a document's canvas asks by default whether to open it this way or embed it
@@ -119,11 +194,60 @@ in that document as a Smart Object (Preferences > Application "Files dropped on 
 the question's "Don't ask again" saves either answer); drops on the tab bar or outside a canvas
 always open tabs ([smart-object-editing.md](smart-object-editing.md), "Canvas drops").
 
-`OpenExisting::LoadCopy` keeps the old behavior: `app.open` in scripts (documented to return
+`OpenExisting::LoadCopy` loads another copy instead: `app.open` in scripts (documented to return
 a new document), Edit Contents of a linked Smart Object (an open copy may belong to another
 parent), the stress test's PSD reloads, and the test helper `MainWindowTestAccess::open_document_path`
 (tests reopen files they just saved; `open_document_path_as_user` takes the user path).
 UI tests: `ui_open_already_open_file_switches_to_its_tab`, `ui_unicode_open_twice_keeps_one_document`.
+
+## A file that changed on disk
+
+Opening an already open file whose disk copy changed since Patchy loaded or saved it brings its
+document forward, then asks Reload or Keep (`changedFileMessageBox`,
+`MainWindow::ask_to_reload_changed_file`). Nothing watches files, and nothing is compared at any
+other time: no polling, no stat on activation or before Save.
+
+- **What is compared**: `DocumentSession::disk_stamp`, a `FileStamp` (src/ui/file_stamp.hpp:
+  size and modified time in milliseconds). A change that keeps both (a tool that restores the
+  time, a second write within the file system's time step) is not seen; a new time alone
+  counts as a change. Only the file the user is opening is compared.
+- **When it is taken**: before a load reads the file (open, Open Folder, Reopen Document,
+  Revert, Reload), so a write during the read still counts; in
+  `DocumentSaveCoordinator::write_prepared` right after the writer replaced the file (a
+  worker's write is waited for), which covers Save, Save As, scripted saves and a linked
+  Smart Object's tab; after Divide Scanned Photos saves and opens its photos. A rename keeps
+  size and time, so it keeps the stamp and cannot hide another program's change. A recovered
+  document has none until its first save (its pixels never came from the file, and recovery
+  must not stat a path nobody asked to open), so it only switches.
+- **Copies**: an export to another file leaves the stamp alone. A flattened copy saved over
+  the document's own file is Patchy's save of it and updates the stamp; an export over it
+  (Export Flat Image, a script's `exportAs`) does not, so the next open asks.
+- **The prompt**: with unsaved changes it warns that Reload loses them. Keep is the default
+  and the answer to Esc and closing the box, with or without unsaved changes: a reload
+  cannot be undone, and the Enter that opened the file may still be down. Keep changes
+  nothing, the stamp included, so every later open of a file that still differs asks again.
+- **Reload** is Revert's reload (`replace_session_with_its_file`), asked once. Pending text
+  and shape edits are finished before the unsaved-changes check. A file that went away
+  meanwhile reports it, and one that does not open reports why; both keep the document.
+- **Only a switch, no prompt**: a missing, unreadable or locked file; a document
+  `session_can_revert` refuses (a linked or embedded Smart Object's tab); scripts and
+  unattended runs; while a preview dialog, another modal dialog, a save or a filter wait is
+  up (`changed_file_prompt_allowed`, checked at the open, before the prompt and after the
+  answer), because what is up may go on with the document a Reload would close. A document
+  whose Smart Object contents are open says to close them instead of offering Reload.
+- **Several documents of one file**: when the first match no longer fits the disk but
+  another one does (Save As onto an open file, a second copy), that one is activated and
+  nothing asks (`session_matching_disk`).
+- **Several files**: the prompt is an open-time prompt (`run_or_hold_open_prompts`). The whole
+  batch opens, then each changed file asks with its own tab in front, then the tab the batch
+  ended on comes back. The prompts of a batch are themselves a batch, so a reloaded file's
+  notices wait for the remaining questions.
+- **Home Screen pictures**: the stamp goes with the picture an open document hands the
+  thumbnail cache; the worker uses the file instead when it is another version, so an
+  outdated document never becomes the new file's picture (after Keep, Reload or a close).
+
+UI filters `ui_changed_file_` and `ui_unicode_changed_file_reloads`
+(tests/ui/changed_file_reload_tests.cpp); captures `changed_file_*`.
 
 ## Tests
 

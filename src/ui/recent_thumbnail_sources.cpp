@@ -1,6 +1,7 @@
 #include "ui/recent_thumbnail_sources.hpp"
 
 #include "formats/format_registry.hpp"
+#include "formats/jpeg_deep_reader.hpp"
 #include "formats/kra_document_io.hpp"
 #include "formats/metadata/iptc_iim.hpp"
 #include "formats/miniz/miniz.h"
@@ -14,6 +15,7 @@
 #include "ui/background_workers.hpp"
 #include "ui/image_document_io.hpp"
 #include "ui/recent_thumbnails.hpp"
+#include "ui/tiff_jpeg_reader.hpp"
 
 #include <QBuffer>
 #include <QByteArray>
@@ -57,13 +59,16 @@ constexpr quint32 kMaxPsdResourceBytes = 16U * 1024U * 1024U;
 constexpr qint64 kPdnHeaderReadBytes = 4LL * 1024 * 1024;
 // One preview entry of an OpenRaster or Krita zip, compressed and unpacked.
 constexpr std::uint64_t kMaxPreviewEntryBytes = 128ULL * 1024 * 1024;
+// A 12-bit or lossless JPEG, decoded: its samples (up to 6 bytes a pixel) beside the picture
+// made from them (up to 8).
+constexpr std::uint64_t kDeepJpegBytesPerPixel = 14;
 // A compressed SVG (.svgz), unpacked.
 constexpr qint64 kMaxUnpackedSvgBytes = 4 * kRecentThumbnailMaxSvgBytes;
 
 enum class Kind {
   qt_image,        // Patchy opens it through Qt's readers: JPEG, PNG, WebP, GIF and so on
   qt_then_reader,  // Qt's reader first, Patchy's own when Qt has none here: BMP, ICO, TGA, PCX, HEIF
-  tiff,            // Qt's reader first, Patchy's flat TIFF decoder for the layouts Qt refuses
+  tiff,            // Qt's reader first, then Patchy's JPEG-in-TIFF reader and flat TIFF decoder
   psd,
   ora,
   kra,
@@ -521,6 +526,27 @@ Document read_document(const Source& source, std::vector<std::uint8_t> owned) {
   return source.handler->read(bytes).document;
 }
 
+// The two kinds the open path decodes itself when Qt's reader refuses the file, in its order
+// (load_via_qt, main_window_files.cpp): a JPEG-compressed TIFF (GitHub issue 759) and a 12-bit
+// or lossless JPEG (issue 438). Null for anything else. Both check their caps from the headers.
+QImage open_path_fallback(const Source& source, std::span<const std::uint8_t> bytes) {
+  if (source.kind == Kind::tiff && tiff_jpeg::is_jpeg_compressed_tiff(bytes)) {
+    auto image =
+        tiff_jpeg::read_jpeg_compressed_tiff(bytes, static_cast<std::uint64_t>(kRecentThumbnailMaxDocumentPixels))
+            .image;
+    if (!image.isNull()) {
+      return image;
+    }
+  }
+  if (jpeg_deep::needs_deep_decoder(bytes)) {
+    const auto cap =
+        std::min(static_cast<std::uint64_t>(kRecentThumbnailMaxDocumentPixels),
+                 static_cast<std::uint64_t>(kRecentThumbnailMaxDecodedBytes) / kDeepJpegBytesPerPixel);
+    return qimage_from_deep_jpeg(jpeg_deep::read_deep_jpeg(bytes, cap));
+  }
+  return {};
+}
+
 std::uint64_t decoded_canvas_bytes(const Document& document) {
   std::uint64_t channel_bytes = 1;
   switch (document.color_state().bit_depth) {
@@ -537,7 +563,8 @@ std::uint64_t decoded_canvas_bytes(const Document& document) {
          channel_bytes;
 }
 
-RecentThumbnailRead quick_pass(const QString& path, qint64 source_bytes, const Source& source) {
+RecentThumbnailRead quick_pass(const QString& path, qint64 source_bytes, const Source& source,
+                               const RecentThumbnailLimits& limits) {
   switch (source.kind) {
     case Kind::psd:
       if (auto embedded = psd_embedded_thumbnail(path); !embedded.isNull()) {
@@ -546,7 +573,7 @@ RecentThumbnailRead quick_pass(const QString& path, qint64 source_bytes, const S
       return outcome(RecentThumbnailOutcome::slow);
     case Kind::ora:
     case Kind::kra:
-      if (source_bytes <= kRecentThumbnailMaxPreviewHostBytes) {
+      if (source_bytes <= limits.preview_host_bytes) {
         const auto bytes = read_file_front(path, source_bytes);
         if (bytes.empty()) {
           return outcome(RecentThumbnailOutcome::unreadable);
@@ -569,7 +596,7 @@ RecentThumbnailRead quick_pass(const QString& path, qint64 source_bytes, const S
       return outcome(RecentThumbnailOutcome::slow);
     }
     case Kind::raw:
-      if (source_bytes <= kRecentThumbnailMaxPreviewHostBytes) {
+      if (source_bytes <= limits.preview_host_bytes) {
         auto bytes = read_file_front(path, source_bytes);
         if (bytes.empty()) {
           return outcome(RecentThumbnailOutcome::unreadable);
@@ -589,8 +616,15 @@ RecentThumbnailRead quick_pass(const QString& path, qint64 source_bytes, const S
     case Kind::tiff:
       break;
   }
+  // The file is opened here, not by the reader, so a file that does not open is told apart from
+  // one Qt cannot decode. Another program may hold it locked, or it may be a cloud placeholder
+  // that is offline: no verdict on the file, so it gets no marker and is looked at again.
   ++g_file_opens;
-  QImageReader reader(path);
+  QFile file(path);
+  if (!file.open(QIODevice::ReadOnly)) {
+    return outcome(RecentThumbnailOutcome::unreadable);
+  }
+  QImageReader reader(&file);
   reader.setDecideFormatFromContent(true);
   if (reader.canRead()) {
     const auto format = reader.format().toLower();
@@ -605,21 +639,46 @@ RecentThumbnailRead quick_pass(const QString& path, qint64 source_bytes, const S
       }
     }
   }
-  return outcome(source.kind == Kind::qt_image ? RecentThumbnailOutcome::none : RecentThumbnailOutcome::slow);
+  if (source.kind != Kind::qt_image) {
+    return outcome(RecentThumbnailOutcome::slow);
+  }
+  // A JPEG Qt's 8-bit reader refused may be a 12-bit or lossless one, whatever the file is
+  // called: the slow pass reads its frame header. Nothing else has another reader.
+  char start[2] = {0, 0};
+  if (!file.seek(0) || file.read(start, 2) < 1) {
+    return outcome(RecentThumbnailOutcome::unreadable);  // it has bytes (the caller's stat) and gave none
+  }
+  const bool jpeg = static_cast<unsigned char>(start[0]) == 0xff && static_cast<unsigned char>(start[1]) == 0xd8;
+  return outcome(jpeg ? RecentThumbnailOutcome::slow : RecentThumbnailOutcome::none);
 }
 
-RecentThumbnailRead slow_pass(const QString& path, qint64 source_bytes, const Source& source) {
+// What a renderer's failure says about the file: nothing when the file does not even open just
+// now (locked by another program, a cloud placeholder that is offline), else that it has no
+// picture.
+RecentThumbnailOutcome no_picture_or_unreadable(const QString& path) {
+  ++g_file_opens;
+  QFile file(path);
+  return file.open(QIODevice::ReadOnly) ? RecentThumbnailOutcome::none : RecentThumbnailOutcome::unreadable;
+}
+
+RecentThumbnailRead slow_pass(const QString& path, qint64 source_bytes, const Source& source,
+                              const RecentThumbnailLimits& limits) {
   if (background_workers_stop_requested()) {
     return outcome(RecentThumbnailOutcome::unreadable);
   }
   if (source.kind == Kind::pdf) {
+    if (source_bytes > limits.rendered_bytes) {
+      return outcome(RecentThumbnailOutcome::none);
+    }
 #ifdef PATCHY_HAVE_QT_PDF
     ++g_document_reads;
     if (auto page = pdf_first_page(path); !page.isNull()) {
       return picture(std::move(page));
     }
-#endif
+    return outcome(no_picture_or_unreadable(path));
+#else
     return outcome(RecentThumbnailOutcome::none);
+#endif
   }
   if (source.kind == Kind::svg) {
     if (source_bytes > kRecentThumbnailMaxSvgBytes) {
@@ -629,9 +688,9 @@ RecentThumbnailRead slow_pass(const QString& path, qint64 source_bytes, const So
     if (auto image = svg_picture(path, source_bytes); !image.isNull()) {
       return picture(std::move(image));
     }
-    return outcome(RecentThumbnailOutcome::none);
+    return outcome(no_picture_or_unreadable(path));
   }
-  if (source.kind == Kind::qt_image || source_bytes > kRecentThumbnailMaxDocumentBytes) {
+  if (source_bytes > limits.document_bytes) {
     return outcome(RecentThumbnailOutcome::none);
   }
   auto bytes = read_file_front(path, source_bytes);
@@ -639,6 +698,14 @@ RecentThumbnailRead slow_pass(const QString& path, qint64 source_bytes, const So
     return outcome(RecentThumbnailOutcome::unreadable);
   }
   ++g_document_reads;
+  if (source.kind == Kind::qt_image || source.kind == Kind::tiff) {
+    if (auto image = open_path_fallback(source, bytes); !image.isNull()) {
+      return picture(std::move(image));
+    }
+    if (source.kind == Kind::qt_image) {
+      return outcome(RecentThumbnailOutcome::none);
+    }
+  }
   const auto document = read_document(source, std::move(bytes));
   if (background_workers_stop_requested()) {
     return outcome(RecentThumbnailOutcome::unreadable);
@@ -655,16 +722,22 @@ RecentThumbnailRead slow_pass(const QString& path, qint64 source_bytes, const So
 
 }  // namespace
 
-RecentThumbnailRead read_recent_thumbnail(const QString& path, qint64 source_bytes, RecentThumbnailPass pass) {
-  if (source_bytes <= 0 || source_bytes > kRecentThumbnailMaxSourceBytes) {
+RecentThumbnailRead read_recent_thumbnail(const QString& path, qint64 source_bytes, RecentThumbnailPass pass,
+                                          const RecentThumbnailLimits& limits) {
+  if (source_bytes <= 0) {
     return outcome(RecentThumbnailOutcome::none);
   }
   // Every reader is guarded: a damaged file is a file without a picture, whatever it throws.
   Source source;
   try {
     source = source_for(path);
-    return pass == RecentThumbnailPass::quick ? quick_pass(path, source_bytes, source)
-                                              : slow_pass(path, source_bytes, source);
+    // Only the front of a PSD or Paint.NET file is read for its preview, whatever its size.
+    const bool front_read = source.kind == Kind::psd || source.kind == Kind::pdn;
+    if (source_bytes > (front_read ? limits.front_read_bytes : limits.source_bytes)) {
+      return outcome(RecentThumbnailOutcome::none);
+    }
+    return pass == RecentThumbnailPass::quick ? quick_pass(path, source_bytes, source, limits)
+                                              : slow_pass(path, source_bytes, source, limits);
   } catch (const raw::DevelopCancelled&) {
     return outcome(RecentThumbnailOutcome::unreadable);
   } catch (const std::bad_alloc&) {
@@ -676,6 +749,14 @@ RecentThumbnailRead read_recent_thumbnail(const QString& path, qint64 source_byt
     return outcome(source.platform_codec ? RecentThumbnailOutcome::unreadable : RecentThumbnailOutcome::none);
   } catch (...) {
     return outcome(RecentThumbnailOutcome::none);
+  }
+}
+
+bool recent_thumbnail_is_drawn(const QString& path) {
+  try {
+    return source_for(path).kind == Kind::svg;
+  } catch (const std::exception&) {
+    return false;
   }
 }
 

@@ -1117,10 +1117,97 @@
     </message>
 </context>
 <context>
+    <name>QAbstractSpinBox</name>
+    <message>
+        <source>&amp;Select All</source>
+        <translation>&amp;Выделить всё</translation>
+    </message>
+    <message>
+        <source>&amp;Step up</source>
+        <translation>Шаг вв&amp;ерх</translation>
+    </message>
+    <message>
+        <source>Step &amp;down</source>
+        <translation>Шаг вн&amp;из</translation>
+    </message>
+</context>
+<context>
+    <name>QCocoaTheme</name>
+    <message>
+        <source>Don&apos;t Save</source>
+        <translation>Не сохранять</translation>
+    </message>
+</context>
+<context>
     <name>QFileDialog</name>
     <message>
         <source>Parent Directory</source>
         <translation>Родительская папка</translation>
+    </message>
+</context>
+<context>
+    <name>QGnomeTheme</name>
+    <message>
+        <source>&amp;OK</source>
+        <translation>&amp;OK</translation>
+    </message>
+    <message>
+        <source>&amp;Save</source>
+        <translation>&amp;Сохранить</translation>
+    </message>
+    <message>
+        <source>&amp;Cancel</source>
+        <translation>От&amp;мена</translation>
+    </message>
+    <message>
+        <source>&amp;Close</source>
+        <translation>&amp;Закрыть</translation>
+    </message>
+    <message>
+        <source>Close without Saving</source>
+        <translation>Закрыть без сохранения</translation>
+    </message>
+</context>
+<context>
+    <name>QLineEdit</name>
+    <message>
+        <source>&amp;Undo</source>
+        <translation>&amp;Отменить действие</translation>
+    </message>
+    <message>
+        <source>&amp;Redo</source>
+        <translation>&amp;Повторить действие</translation>
+    </message>
+    <message>
+        <source>Cu&amp;t</source>
+        <translation>&amp;Вырезать</translation>
+    </message>
+    <message>
+        <source>&amp;Copy</source>
+        <translation>&amp;Копировать</translation>
+    </message>
+    <message>
+        <source>&amp;Paste</source>
+        <translation>В&amp;ставить</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Select All</source>
+        <translation>Выделить всё</translation>
+    </message>
+</context>
+<context>
+    <name>QMessageBox</name>
+    <message>
+        <source>Show Details...</source>
+        <translation>Показать подробности...</translation>
+    </message>
+    <message>
+        <source>Hide Details...</source>
+        <translation>Скрыть подробности...</translation>
     </message>
 </context>
 <context>
@@ -9288,10 +9375,6 @@ RGB: %2, %3, %4</translation>
         <translation>Перетащите центральный или радиусный маркер, чтобы расположить фильтр. Перетащите в другое место для панорамирования; колесо мыши масштабируется.</translation>
     </message>
     <message>
-        <source>UI language for this run only, not saved: en, de, es, fr, it, ja, ko, pl, pt_BR, ru, zh_CN, or zh_TW.</source>
-        <translation>Язык интерфейса только для этого запуска (не сохраняется): en, de, es, fr, it, ja, ko, pl, pt_BR, ru, zh_CN или zh_TW.</translation>
-    </message>
-    <message>
         <source>Invalid or damaged animated WebP.</source>
         <translation>Неверный или повреждённый анимированный WebP.</translation>
     </message>
@@ -16760,6 +16843,74 @@ Do you want to replace it?</source>
         <translation>Отныне поступать так с файлами, перетащенными на холст. В разделе Настройки &gt; Приложение вопрос можно снова включить.</translation>
     </message>
     <message>
+        <source>A gradient or pattern that SVG marker content takes from a &lt;use&gt; was approximated</source>
+        <translation>Градиент или узор, который содержимое маркера SVG берёт из &lt;use&gt;, был передан приближённо.</translation>
+    </message>
+    <message>
+        <source>An SVG marker from another file was skipped</source>
+        <translation>Маркер SVG из другого файла был пропущен.</translation>
+    </message>
+    <message>
+        <source>SVG markers inside a mask or a pattern were skipped</source>
+        <translation>Маркеры SVG внутри маски или узора были пропущены.</translation>
+    </message>
+    <message>
+        <source>An SVG marker length in an unsupported unit was replaced with its default</source>
+        <translation>Длина маркера SVG в неподдерживаемых единицах была заменена значением по умолчанию.</translation>
+    </message>
+    <message>
+        <source>SVG marker nesting is too deep; the deepest markers were skipped</source>
+        <translation>Вложенность маркеров SVG слишком глубока; самые глубокие маркеры были пропущены.</translation>
+    </message>
+    <message>
+        <source>A cyclic SVG marker reference was skipped</source>
+        <translation>Циклическая ссылка на маркер SVG была пропущена.</translation>
+    </message>
+    <message>
+        <source>The SVG draws too many markers; the rest were skipped</source>
+        <translation>В SVG слишком много маркеров; остальные были пропущены.</translation>
+    </message>
+    <message>
+        <source>Text inside an SVG marker was placed without turning it</source>
+        <translation>Текст внутри маркера SVG был размещён без поворота.</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline Options</source>
+        <translation>Параметры контура закрашенных пикселей</translation>
+    </message>
+    <message>
+        <source>The outline only shows on screen. It is never part of the image.</source>
+        <translation>Контур виден только на экране. Он никогда не становится частью изображения.</translation>
+    </message>
+    <message>
+        <source>Outline color</source>
+        <translation>Цвет контура</translation>
+    </message>
+    <message>
+        <source>Width on screen, the same at every zoom</source>
+        <translation>Толщина на экране, одинаковая при любом масштабе</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline Color</source>
+        <translation>Цвет контура закрашенных пикселей</translation>
+    </message>
+    <message>
+        <source>Painted pixel outline</source>
+        <translation>Контур закрашенных пикселей</translation>
+    </message>
+    <message>
+        <source>Drag a box, an edge or a line to move it. The mouse wheel zooms at the pointer, and a drag with the middle or right mouse button moves the view.</source>
+        <translation>Перетащите рамку, край или линию, чтобы переместить их. Колесо мыши масштабирует изображение под указателем, а перетаскивание средней или правой кнопкой мыши сдвигает вид.</translation>
+    </message>
+    <message>
+        <source>UI language for this run only, not saved: %1.</source>
+        <translation>Язык интерфейса только для этого запуска (не сохраняется): %1.</translation>
+    </message>
+    <message>
+        <source>PP-OCR reads Japanese, Chinese, Korean, English and many other languages on any system. It needs its models first, a one-time download. They are PaddlePaddle&apos;s PP-OCR models, under the Apache License 2.0.</source>
+        <translation>PP-OCR читает японский, китайский, корейский, английский и многие другие языки в любой системе. Сначала нужны его модели, разовая загрузка. Это модели PP-OCR от PaddlePaddle под лицензией Apache License 2.0.</translation>
+    </message>
+    <message>
         <source>Default export folder</source>
         <translation>Папка экспорта по умолчанию</translation>
     </message>
@@ -16983,29 +17134,115 @@ Disk space available: %5</source>
         <source>Interface Scale</source>
         <translation>Масштаб интерфейса</translation>
     </message>
+</context>
+<context>
+    <name>QPlatformTheme</name>
     <message>
-        <source>Painted Pixel Outline Options</source>
-        <translation>Параметры контура закрашенных пикселей</translation>
+        <source>OK</source>
+        <translation>OK</translation>
     </message>
     <message>
-        <source>The outline only shows on screen. It is never part of the image.</source>
-        <translation>Контур виден только на экране. Он никогда не становится частью изображения.</translation>
+        <source>Save</source>
+        <translation>Сохранить</translation>
     </message>
     <message>
-        <source>Outline color</source>
-        <translation>Цвет контура</translation>
+        <source>Save All</source>
+        <translation>Сохранить все</translation>
     </message>
     <message>
-        <source>Width on screen, the same at every zoom</source>
-        <translation>Толщина на экране, одинаковая при любом масштабе</translation>
+        <source>Open</source>
+        <translation>Открыть</translation>
     </message>
     <message>
-        <source>Painted Pixel Outline Color</source>
-        <translation>Цвет контура закрашенных пикселей</translation>
+        <source>&amp;Yes</source>
+        <translation>&amp;Да</translation>
     </message>
     <message>
-        <source>Painted pixel outline</source>
-        <translation>Контур закрашенных пикселей</translation>
+        <source>Yes to &amp;All</source>
+        <translation>Да для &amp;всех</translation>
+    </message>
+    <message>
+        <source>&amp;No</source>
+        <translation>&amp;Нет</translation>
+    </message>
+    <message>
+        <source>N&amp;o to All</source>
+        <translation>Н&amp;ет для всех</translation>
+    </message>
+    <message>
+        <source>Abort</source>
+        <translation>Прервать</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Повторить</translation>
+    </message>
+    <message>
+        <source>Ignore</source>
+        <translation>Пропустить</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Discard</source>
+        <translation>Отклонить</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Справка</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Применить</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Сбросить</translation>
+    </message>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>По умолчанию</translation>
+    </message>
+</context>
+<context>
+    <name>QWidgetTextControl</name>
+    <message>
+        <source>&amp;Undo</source>
+        <translation>&amp;Отменить действие</translation>
+    </message>
+    <message>
+        <source>&amp;Redo</source>
+        <translation>&amp;Повторить действие</translation>
+    </message>
+    <message>
+        <source>Cu&amp;t</source>
+        <translation>&amp;Вырезать</translation>
+    </message>
+    <message>
+        <source>&amp;Copy</source>
+        <translation>&amp;Копировать</translation>
+    </message>
+    <message>
+        <source>&amp;Paste</source>
+        <translation>В&amp;ставить</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Select All</source>
+        <translation>Выделить всё</translation>
+    </message>
+    <message>
+        <source>Copy &amp;Link Location</source>
+        <translation>Скопировать &amp;адрес ссылки</translation>
     </message>
 </context>
 <context>
@@ -18127,10 +18364,6 @@ Disk space available: %5</source>
         <translation>Только правая страница</translation>
     </message>
     <message>
-        <source>Leave out a blank inside cover or the empty side of the last spread</source>
-        <translation>Пропустить пустой форзац или пустую сторону последнего разворота</translation>
-    </message>
-    <message>
         <source>Use:</source>
         <translation>Использовать:</translation>
     </message>
@@ -18173,10 +18406,6 @@ Disk space available: %5</source>
     <message>
         <source>Insert Blank Page</source>
         <translation>Вставить пустую страницу</translation>
-    </message>
-    <message>
-        <source>Measured (median)</source>
-        <translation>Измеренный (медиана)</translation>
     </message>
     <message>
         <source>Largest measured page</source>
@@ -18415,14 +18644,6 @@ Disk space available: %5</source>
         <translation>Скан %1 готов.</translation>
     </message>
     <message>
-        <source>Each scan now holds one page.</source>
-        <translation>Теперь каждый скан содержит одну страницу.</translation>
-    </message>
-    <message>
-        <source>Each scan now holds two pages.</source>
-        <translation>Теперь каждый скан содержит две страницы.</translation>
-    </message>
-    <message>
         <source>One page per scan: lay the first page face down on the glass, then press Scan (or Space).</source>
         <translation>Одна страница за скан: положите первую страницу лицом вниз на стекло, затем нажмите «Сканировать» (или Пробел).</translation>
     </message>
@@ -18491,20 +18712,12 @@ Disk space available: %5</source>
         <translation>PDF записан. Сохранить папку проекта сканирования (%1), чтобы позже можно было изменить страницы и экспортировать снова?</translation>
     </message>
     <message>
-        <source>Click a page to adjust or rescan its scan</source>
-        <translation>Щёлкните страницу, чтобы поправить её скан или пересканировать его</translation>
-    </message>
-    <message>
         <source>Back to Next Pages</source>
         <translation>Назад к следующим страницам</translation>
     </message>
     <message>
         <source>Edit Scan</source>
         <translation>Изменить скан</translation>
-    </message>
-    <message>
-        <source>Show this page&apos;s scan with its boxes, to adjust them or scan it again</source>
-        <translation>Показать скан этой страницы с рамками, чтобы поправить их или пересканировать</translation>
     </message>
     <message>
         <source>The cover was scanned again.</source>
@@ -18815,10 +19028,6 @@ Disk space available: %5</source>
         <translation>Новые сканы берут рамки предыдущего скана.</translation>
     </message>
     <message>
-        <source>Leaves out a strip this wide on each side of the divider on every scan of the book, so the dark area by the binding stays off the pages.</source>
-        <translation>Исключает полосу такой ширины с каждой стороны линии раздела на всех сканах книги, чтобы тёмная область у переплёта не попадала на страницы.</translation>
-    </message>
-    <message>
         <source>The scanner&apos;s Scan button starts a scan</source>
         <translation>Кнопка сканирования на сканере запускает сканирование</translation>
     </message>
@@ -18829,6 +19038,420 @@ Disk space available: %5</source>
     <message>
         <source>The scanner&apos;s own Scan button starts the scan too.</source>
         <translation>Кнопка сканирования на самом сканере тоже запускает сканирование.</translation>
+    </message>
+    <message>
+        <source>Mixed</source>
+        <comment>the highlighted scans differ in pages per scan</comment>
+        <translation>Разные</translation>
+    </message>
+    <message>
+        <source>Select All Scans</source>
+        <translation>Выделить все сканы</translation>
+    </message>
+    <message>
+        <source>The next scans hold one page each. Earlier scans were not changed.</source>
+        <translation>Следующие сканы содержат по одной странице. Прежние сканы не изменены.</translation>
+    </message>
+    <message>
+        <source>The next scans hold two pages each. Earlier scans were not changed.</source>
+        <translation>Следующие сканы содержат по две страницы. Прежние сканы не изменены.</translation>
+    </message>
+    <message>
+        <source>Scan %1 now holds one page.</source>
+        <translation>Скан %1 теперь содержит одну страницу.</translation>
+    </message>
+    <message>
+        <source>Scan %1 now holds two pages.</source>
+        <translation>Скан %1 теперь содержит две страницы.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n highlighted scan(s) now hold one page each.</source>
+        <translation>
+            <numerusform>%n выделенный скан теперь содержит одну страницу.</numerusform>
+            <numerusform>%n выделенных скана теперь содержат по одной странице.</numerusform>
+            <numerusform>%n выделенных сканов теперь содержат по одной странице.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n highlighted scan(s) now hold two pages each.</source>
+        <translation>
+            <numerusform>%n выделенный скан теперь содержит две страницы.</numerusform>
+            <numerusform>%n выделенных скана теперь содержат по две страницы.</numerusform>
+            <numerusform>%n выделенных сканов теперь содержат по две страницы.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Sets the scans you make next. The scans made so far keep their own.</source>
+        <translation>Относится к следующим сканам. Уже сделанные сканы сохраняют свою настройку.</translation>
+    </message>
+    <message>
+        <source>Changes scan %1 only. The next scans keep their setting.</source>
+        <translation>Меняет только скан %1. Следующие сканы сохраняют свою настройку.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Changes the %n highlighted scan(s). The next scans keep their setting.</source>
+        <translation>
+            <numerusform>Меняет %n выделенный скан. Следующие сканы сохраняют свою настройку.</numerusform>
+            <numerusform>Меняет %n выделенных скана. Следующие сканы сохраняют свою настройку.</numerusform>
+            <numerusform>Меняет %n выделенных сканов. Следующие сканы сохраняют свою настройку.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>How much of the glass the next scans take. Choose Whole glass for pages that reach past the book area. Earlier scans keep their own.</source>
+        <translation>Какую часть стекла охватывают следующие сканы. Выберите «Всё стекло» для страниц, выходящих за область книги. Предыдущие сканы сохраняют свою область.</translation>
+    </message>
+    <message>
+        <source>Turn Left</source>
+        <translation>Повернуть влево</translation>
+    </message>
+    <message>
+        <source>Turn Right</source>
+        <translation>Повернуть вправо</translation>
+    </message>
+    <message>
+        <source>Measured (fits larger pages)</source>
+        <translation>Измеренный (вмещает большие страницы)</translation>
+    </message>
+    <message>
+        <source>Measured: the usual size of the scanned pages. A page that is clearly larger makes every page of the PDF large enough to hold it, and the smaller pages get white around them. Any other size cuts off what does not fit on it.</source>
+        <translation>Измеренный: обычный размер отсканированных страниц. Заметно большая страница увеличивает все страницы PDF так, чтобы она поместилась целиком, а вокруг меньших страниц остаётся белое поле. Любой другой размер обрезает то, что на нём не помещается.</translation>
+    </message>
+    <message>
+        <source>Scan %1 done. The book&apos;s pages are now %2 to fit it.</source>
+        <translation>Скан %1 готов. Страницы книги теперь %2, чтобы он поместился.</translation>
+    </message>
+    <message>
+        <source>Scan %1 was turned. The other scans were not changed.</source>
+        <translation>Скан %1 повёрнут. Остальные сканы не изменены.</translation>
+    </message>
+    <message>
+        <source>The page reaches the edge of the scan. If part of it is missing, scan it again with a larger area, or lay it the other way and turn that scan with Turn Left or Turn Right.</source>
+        <translation>Страница доходит до края скана. Если часть её отсутствует, отсканируйте её заново с большей областью или положите по-другому и поверните этот скан командой «Повернуть влево» или «Повернуть вправо».</translation>
+    </message>
+    <message>
+        <source>The page reaches the edge of the glass. If part of it is missing, it is longer than the glass that way: lay it along the other side of the glass, scan it again, then turn that scan with Turn Left or Turn Right.</source>
+        <translation>Страница доходит до края стекла. Если часть её отсутствует, в этом направлении она длиннее стекла: положите её вдоль другой стороны стекла, отсканируйте заново, а затем поверните этот скан командой «Повернуть влево» или «Повернуть вправо».</translation>
+    </message>
+    <message>
+        <source>Pages cut off by this page size: %1. Largest measured page keeps every page whole.</source>
+        <translation>Страницы, обрезанные этим размером страницы: %1. «Наибольшая измеренная страница» сохраняет все страницы целиком.</translation>
+    </message>
+    <message>
+        <source>Click a page to adjust or rescan its scan. %CTRL%+click or Shift+click highlights several scans, and %CTRL%+A all of them: Pages then changes the highlighted scans, and Delete deletes them.</source>
+        <translation>Щёлкните страницу, чтобы поправить её скан или пересканировать его. Щелчок с %CTRL% или с Shift выделяет несколько сканов, а %CTRL%+A выделяет все: тогда «Страницы» меняет выделенные сканы, а «Удалить» удаляет их.</translation>
+    </message>
+    <message>
+        <source>Delete Last</source>
+        <translation>Удалить последний скан</translation>
+    </message>
+    <message>
+        <source>Highlights every scan (%CTRL%+A), so that Pages changes them all or Delete deletes them all. The covers are not included.</source>
+        <translation>Выделяет все сканы (%CTRL%+A), чтобы «Страницы» меняло их все или «Удалить» удаляло их все. Обложки не входят.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n Scans</source>
+        <translation>
+            <numerusform>Удалить %n скан</numerusform>
+            <numerusform>Удалить %n скана</numerusform>
+            <numerusform>Удалить %n сканов</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Delete This Scan</source>
+        <translation>Удалить этот скан</translation>
+    </message>
+    <message>
+        <source>Delete scan %1?</source>
+        <translation>Удалить скан %1?</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n scans?</source>
+        <translation>
+            <numerusform>Удалить %n скан?</numerusform>
+            <numerusform>Удалить %n скана?</numerusform>
+            <numerusform>Удалить %n сканов?</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Scan %1: no page left in the book</source>
+        <translation>Скан %1: в книге не осталось его страниц</translation>
+    </message>
+    <message>
+        <source>Scan %1: page %2</source>
+        <translation>Скан %1: страница %2</translation>
+    </message>
+    <message>
+        <source>Scan %1: pages %2 and %3</source>
+        <translation>Скан %1: страницы %2 и %3</translation>
+    </message>
+    <message>
+        <source>Scan %1: pages %2</source>
+        <translation>Скан %1: страницы %2</translation>
+    </message>
+    <message numerus="yes">
+        <source>Together they hold %n page(s) of the book.</source>
+        <translation>
+            <numerusform>Вместе они содержат %n страницу книги.</numerusform>
+            <numerusform>Вместе они содержат %n страницы книги.</numerusform>
+            <numerusform>Вместе они содержат %n страниц книги.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The scan files are deleted from the book&apos;s folder. This cannot be undone: to get the pages back, scan them again.</source>
+        <translation>Файлы сканов удаляются из папки книги. Это действие нельзя отменить: чтобы вернуть страницы, отсканируйте их заново.</translation>
+    </message>
+    <message>
+        <source>Nothing was deleted, because the book could not be saved: %1</source>
+        <translation>Ничего не удалено, потому что книгу не удалось сохранить: %1</translation>
+    </message>
+    <message>
+        <source>Scan %1 was deleted.</source>
+        <translation>Скан %1 удалён.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n scans were deleted.</source>
+        <translation>
+            <numerusform>Удалён %n скан.</numerusform>
+            <numerusform>Удалено %n скана.</numerusform>
+            <numerusform>Удалено %n сканов.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The book&apos;s pages are now %1.</source>
+        <translation>Страницы книги теперь %1.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n scan file(s) could not be deleted and stay in the book&apos;s folder.</source>
+        <translation>
+            <numerusform>Не удалось удалить %n файл скана, он остаётся в папке книги.</numerusform>
+            <numerusform>Не удалось удалить %n файла сканов, они остаются в папке книги.</numerusform>
+            <numerusform>Не удалось удалить %n файлов сканов, они остаются в папке книги.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Leaves out a strip this wide next to each spine line, on the front cover and on the back cover, so the edge of the spine stays off the cover pages. The pages have their own binding margin.</source>
+        <translation>Исключает полосу такой ширины рядом с каждой линией корешка, на передней и на задней обложке, чтобы край корешка не попадал на страницы обложки. У страниц своё поле у переплёта.</translation>
+    </message>
+    <message>
+        <source>Leaves out a strip this wide on each side of the divider on every scan that holds two pages, so the dark area by the binding stays off the pages. A cover scanned in one piece has its own margin, set while the cover is shown.</source>
+        <translation>Исключает полосу такой ширины с каждой стороны линии раздела на всех сканах с двумя страницами, чтобы тёмная область у переплёта не попадала на страницы. У обложки, отсканированной одним сканом, своё поле: оно задаётся, пока показана обложка.</translation>
+    </message>
+    <message>
+        <source>Closes this window. Everything scanned so far stays in the book&apos;s folder, and Continue This Book in the first step opens it again. A scan that is running is cancelled.</source>
+        <translation>Закрывает это окно. Всё отсканированное остаётся в папке книги, и «Продолжить эту книгу» на первом шаге откроет её снова. Идущее сканирование отменяется.</translation>
+    </message>
+    <message>
+        <source>Scans the next pages in grayscale. The scans made so far stay as they are.</source>
+        <translation>Сканирует следующие страницы в оттенках серого. Уже сделанные сканы остаются как есть.</translation>
+    </message>
+    <message>
+        <source>Plays the system sound when a scan is done, so you need not watch the screen.</source>
+        <translation>Воспроизводит системный звук, когда скан готов, чтобы не нужно было следить за экраном.</translation>
+    </message>
+    <message>
+        <source>A click on empty space in the strip clears the highlight.</source>
+        <translation>Щелчок по пустому месту в ленте снимает выделение.</translation>
+    </message>
+    <message>
+        <source>Asks the scanner to stop. It stops as soon as it can, and the book stays as it was before this scan.</source>
+        <translation>Просит сканер остановиться. Он останавливается, как только сможет, а книга остаётся такой, какой была до этого скана.</translation>
+    </message>
+    <message>
+        <source>Clears the highlight, so Pages, Resolution, Mode and Scan area set the next scans again. A click on empty space in the page strip does the same.</source>
+        <translation>Снимает выделение, и «Страницы», «Разрешение», «Режим» и «Область сканирования» снова относятся к следующим сканам. Щелчок по пустому месту в ленте страниц делает то же самое.</translation>
+    </message>
+    <message>
+        <source>Goes to the review step: page order, page size, output and the PDF. Back there returns to scanning.</source>
+        <translation>Переходит к шагу просмотра: порядок страниц, размер страницы, вывод и PDF. Кнопка «Назад» там возвращает к сканированию.</translation>
+    </message>
+    <message>
+        <source>Scans the next pages, whatever is highlighted in the strip. The Space key does the same.</source>
+        <translation>Сканирует следующие страницы, что бы ни было выделено в ленте. Клавиша пробела делает то же самое.</translation>
+    </message>
+    <message>
+        <source>The scan changes only when it is scanned again, and the next scans keep their setting.</source>
+        <translation>Скан изменится, только когда будет сделан заново, а следующие сканы сохраняют свою настройку.</translation>
+    </message>
+    <message>
+        <source>The resolution Rescan This Scan uses for scan %1.</source>
+        <translation>Разрешение, которое «Повторить этот скан» использует для скана %1.</translation>
+    </message>
+    <message>
+        <source>Color or grayscale for Rescan This Scan on scan %1.</source>
+        <translation>Цвет или оттенки серого для команды «Повторить этот скан» на скане %1.</translation>
+    </message>
+    <message>
+        <source>How much of the glass Rescan This Scan takes for scan %1.</source>
+        <translation>Какую часть стекла «Повторить этот скан» берёт для скана %1.</translation>
+    </message>
+    <message>
+        <source>How many pages the highlighted scans hold. A change finds their pages again and resets their Use choice and box edits. The next scans keep their setting.</source>
+        <translation>Сколько страниц содержат выделенные сканы. При изменении их страницы определяются заново, а выбор в «Использовать» и правки рамок сбрасываются. Следующие сканы сохраняют свою настройку.</translation>
+    </message>
+    <message>
+        <source>How many pages each of the next scans holds. The scans made so far keep their own.</source>
+        <translation>Сколько страниц содержит каждый из следующих сканов. Уже сделанные сканы сохраняют свою настройку.</translation>
+    </message>
+    <message>
+        <source>Changes scan %1, the scan shown.</source>
+        <translation>Меняет скан %1, показанный сейчас.</translation>
+    </message>
+    <message>
+        <source>Changes scan %1, the newest scan. It is not a setting for the next scans.</source>
+        <translation>Меняет скан %1, самый новый. Это не настройка для следующих сканов.</translation>
+    </message>
+    <message>
+        <source>Leaves out a page of this scan, such as a blank inside cover or the empty side of the last spread.</source>
+        <translation>Пропускает страницу этого скана, например пустой форзац или пустую сторону последнего разворота.</translation>
+    </message>
+    <message>
+        <source>The angle of the cover&apos;s outline, for a cover that lies at an angle on the glass.</source>
+        <translation>Угол контура обложки: для обложки, лежащей на стекле под углом.</translation>
+    </message>
+    <message>
+        <source>The angle of the page boxes, for pages that lie at an angle on the glass.</source>
+        <translation>Угол рамок страниц: для страниц, лежащих на стекле под углом.</translation>
+    </message>
+    <message>
+        <source>A quarter turn, for a page that was laid along the other side of the glass. Its pages are found again.</source>
+        <translation>Четверть оборота: для страницы, положенной вдоль другой стороны стекла. Страницы скана определяются заново.</translation>
+    </message>
+    <message>
+        <source>Turns the scan upside down, for a book that was laid the other way round.</source>
+        <translation>Переворачивает скан вверх ногами: для книги, положенной наоборот.</translation>
+    </message>
+    <message>
+        <source>It keeps its place in the book, its pages per scan, its Use choice and, on the same scan area, boxes you moved. If the scan fails, the old one stays.</source>
+        <translation>Он сохраняет своё место в книге, число страниц, выбор в «Использовать» и, при той же области сканирования, рамки, которые вы передвинули. Если сканирование не удастся, останется прежний скан.</translation>
+    </message>
+    <message>
+        <source>Scans the cover shown again and replaces it. Its outline is found again. The page scans stay as they are.</source>
+        <translation>Сканирует показанную обложку заново и заменяет её. Её контур определяется заново. Сканы страниц остаются как есть.</translation>
+    </message>
+    <message>
+        <source>Scans scan %1 again and replaces it.</source>
+        <translation>Сканирует скан %1 заново и заменяет его.</translation>
+    </message>
+    <message>
+        <source>Scans the newest scan again and replaces it.</source>
+        <translation>Сканирует самый новый скан заново и заменяет его.</translation>
+    </message>
+    <message>
+        <source>Deletes every highlighted scan from the book and from its folder. It asks first. The Delete key does the same.</source>
+        <translation>Удаляет все выделенные сканы из книги и из её папки. Сначала задаётся вопрос. Клавиша Delete делает то же самое.</translation>
+    </message>
+    <message>
+        <source>Deletes scan %1 from the book and from its folder. It asks first. The Delete key does the same.</source>
+        <translation>Удаляет скан %1 из книги и из её папки. Сначала задаётся вопрос. Клавиша Delete делает то же самое.</translation>
+    </message>
+    <message>
+        <source>Deletes the newest scan from the book and from its folder. It asks first.</source>
+        <translation>Удаляет самый новый скан из книги и из её папки. Сначала задаётся вопрос.</translation>
+    </message>
+    <message>
+        <source>Zooms out of the scan. The mouse wheel zooms too, at the pointer.</source>
+        <translation>Уменьшает масштаб скана. Колесо мыши тоже масштабирует, под указателем.</translation>
+    </message>
+    <message>
+        <source>Zooms in on the scan to see it better. The mouse wheel zooms too, at the pointer.</source>
+        <translation>Увеличивает масштаб скана, чтобы лучше его рассмотреть. Колесо мыши тоже масштабирует, под указателем.</translation>
+    </message>
+    <message>
+        <source>Shows the scan at its real size: one scan pixel for each screen pixel. Drag with the middle or right mouse button to move the view.</source>
+        <translation>Показывает скан в реальном размере: один пиксель скана на один пиксель экрана. Перетащите средней или правой кнопкой мыши, чтобы сдвинуть вид.</translation>
+    </message>
+    <message>
+        <source>Fits the whole scan in the view, and its boxes where they reach past it. Another scan starts fitted.</source>
+        <translation>Вписывает весь скан в область просмотра вместе с рамками там, где они выходят за его пределы. Другой скан сначала показывается вписанным.</translation>
+    </message>
+    <message>
+        <source>How large the scan is shown. The mouse wheel zooms at the pointer, and a drag with the middle or right mouse button moves the view.</source>
+        <translation>Размер, в котором показан скан. Колесо мыши масштабирует изображение под указателем, а перетаскивание средней или правой кнопкой мыши сдвигает вид.</translation>
+    </message>
+    <message>
+        <source>Mixed</source>
+        <comment>the highlighted scans differ in their Use choice</comment>
+        <translation>Разные</translation>
+    </message>
+    <message>
+        <source>Show this page&apos;s scan with its boxes, to adjust them or scan it again. With several pages selected, their scans are highlighted together.</source>
+        <translation>Показать скан этой страницы с рамками, чтобы поправить их или пересканировать. Если выбрано несколько страниц, их сканы выделяются вместе.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Turn %n Scans 180 Degrees</source>
+        <translation>
+            <numerusform>Повернуть %n скан на 180 градусов</numerusform>
+            <numerusform>Повернуть %n скана на 180 градусов</numerusform>
+            <numerusform>Повернуть %n сканов на 180 градусов</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Leaves out a page of each highlighted scan that holds two pages, such as a blank inside cover or the empty side of the last spread. Scans that hold one page stay as they are.</source>
+        <translation>Пропускает страницу каждого выделенного скана, содержащего две страницы, например пустой форзац или пустую сторону последнего разворота. Сканы с одной страницей остаются как есть.</translation>
+    </message>
+    <message>
+        <source>Each scan lies at its own angle, so the other highlighted scans keep theirs.</source>
+        <translation>Каждый скан лежит под своим углом, поэтому остальные выделенные сканы сохраняют свой.</translation>
+    </message>
+    <message>
+        <source>A quarter turn of every highlighted scan, each from the way it lies now, for pages that were laid along the other side of the glass. Their pages are found again.</source>
+        <translation>Четверть оборота каждого выделенного скана, каждого из его нынешнего положения: для страниц, положенных вдоль другой стороны стекла. Их страницы определяются заново.</translation>
+    </message>
+    <message>
+        <source>Turns every highlighted scan upside down, for pages that were laid the other way round.</source>
+        <translation>Переворачивает каждый выделенный скан вверх ногами: для страниц, положенных наоборот.</translation>
+    </message>
+    <message>
+        <source>Only the scan shown is scanned again: each scan needs its own pages on the glass.</source>
+        <translation>Заново сканируется только показанный скан: для каждого скана на стекле должны лежать его страницы.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n highlighted scans were turned, each from the way it lay. The other scans were not changed.</source>
+        <translation>
+            <numerusform>%n выделенный скан повёрнут из положения, в котором он был. Остальные сканы не изменены.</numerusform>
+            <numerusform>%n выделенных скана повёрнуты, каждый из положения, в котором он был. Остальные сканы не изменены.</numerusform>
+            <numerusform>%n выделенных сканов повёрнуты, каждый из положения, в котором он был. Остальные сканы не изменены.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Left page only is now set for %n of the highlighted scans.</source>
+        <translation>
+            <numerusform>%n выделенный скан теперь использует только левую страницу.</numerusform>
+            <numerusform>%n выделенных скана теперь используют только левую страницу.</numerusform>
+            <numerusform>%n выделенных сканов теперь используют только левую страницу.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Right page only is now set for %n of the highlighted scans.</source>
+        <translation>
+            <numerusform>%n выделенный скан теперь использует только правую страницу.</numerusform>
+            <numerusform>%n выделенных скана теперь используют только правую страницу.</numerusform>
+            <numerusform>%n выделенных сканов теперь используют только правую страницу.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Both pages is now set for %n of the highlighted scans.</source>
+        <translation>
+            <numerusform>%n выделенный скан теперь использует обе страницы.</numerusform>
+            <numerusform>%n выделенных скана теперь используют обе страницы.</numerusform>
+            <numerusform>%n выделенных сканов теперь используют обе страницы.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n scans are highlighted: Pages, Use and the turns change all of them, and Delete deletes all of them. The boxes, Tilt and Rescan act on scan %1, the one shown.</source>
+        <translation>
+            <numerusform>Выделен %n скан: «Страницы», «Использовать» и повороты меняют все выделенные, а «Удалить» удаляет все выделенные. Рамки, «Наклон» и повторное сканирование действуют на скан %1, показанный сейчас.</numerusform>
+            <numerusform>Выделено %n скана: «Страницы», «Использовать» и повороты меняют все выделенные, а «Удалить» удаляет все выделенные. Рамки, «Наклон» и повторное сканирование действуют на скан %1, показанный сейчас.</numerusform>
+            <numerusform>Выделено %n сканов: «Страницы», «Использовать» и повороты меняют все выделенные, а «Удалить» удаляет все выделенные. Рамки, «Наклон» и повторное сканирование действуют на скан %1, показанный сейчас.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Changes the %n highlighted scans.</source>
+        <translation>
+            <numerusform>Меняет %n выделенный скан.</numerusform>
+            <numerusform>Меняет %n выделенных скана.</numerusform>
+            <numerusform>Меняет %n выделенных сканов.</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -23243,16 +23866,24 @@ Disk space available: %5</source>
         <translation>Применить сохранённый или импортированный стиль слоя</translation>
     </message>
     <message>
-        <source>Compress visible layers and mask the copy to the selection</source>
-        <translation>Сжать видимые слои и создать маску копии по выделению</translation>
-    </message>
-    <message>
         <source>Outline every pixel on the layer that is not fully transparent, to find stray pixels</source>
         <translation>Обвести все не полностью прозрачные пиксели слоя, чтобы найти случайные пиксели</translation>
     </message>
     <message>
         <source>Choose the color and width of the painted pixel outline</source>
         <translation>Выбрать цвет и толщину контура закрашенных пикселей</translation>
+    </message>
+    <message>
+        <source>Copy the whole picture to paste into another program</source>
+        <translation>Скопировать всё изображение, чтобы вставить его в другую программу</translation>
+    </message>
+    <message>
+        <source>Clone the file into a new tab to try changes on a spare</source>
+        <translation>Клонировать файл в новую вкладку, чтобы опробовать изменения на запасном экземпляре</translation>
+    </message>
+    <message>
+        <source>Compress visible layers and mask the copy to the selection</source>
+        <translation>Сжать видимые слои и создать маску копии по выделению</translation>
     </message>
 </context>
 <context>
@@ -26327,10 +26958,6 @@ Disk space available: %5</source>
     <message>
         <source>Magic Wand</source>
         <translation>Волшебная палочка</translation>
-    </message>
-    <message>
-        <source>Selection Brush</source>
-        <translation>Selection Brush</translation>
     </message>
     <message>
         <source>Quick Select</source>
@@ -38105,6 +38732,110 @@ Locked: %1</source>
         <translation>Что происходит с изображением, перетащенным на холст документа. «Поместить как смарт-объект» встраивает его в этот документ, как Файл &gt; Поместить &gt; Поместить встроенное; «Спрашивать каждый раз» предлагает выбор. Файл, перетащенный на вкладки документов, по-прежнему открывается в новой вкладке, как и файлы PDF и Camera Raw.</translation>
     </message>
     <message>
+        <source>Remove every file from the Recent Files list?
+
+This cannot be undone. The files themselves are not deleted.</source>
+        <translation>Удалить все файлы из списка последних файлов?
+
+Это действие нельзя отменить. Сами файлы не удаляются.</translation>
+    </message>
+    <message>
+        <source>%1 changed on disk. To reload it, close its open smart object contents, then open the file again</source>
+        <translation>Файл %1 изменился на диске. Чтобы перезагрузить его, закройте открытое содержимое смарт-объекта и снова откройте файл</translation>
+    </message>
+    <message>
+        <source>File Changed on Disk</source>
+        <translation>Файл изменён на диске</translation>
+    </message>
+    <message>
+        <source>%1 was changed on disk while it was open in Patchy.</source>
+        <translation>Файл %1 был изменён на диске, пока был открыт в Patchy.</translation>
+    </message>
+    <message>
+        <source>This document has unsaved changes. Reload shows the version on disk, and your unsaved changes will be lost. Keep leaves the open document as it is.</source>
+        <translation>В этом документе есть несохранённые изменения. «Перезагрузить» покажет версию с диска, и несохранённые изменения будут потеряны. «Оставить» сохранит открытый документ без изменений.</translation>
+    </message>
+    <message>
+        <source>Reload shows the version on disk. Keep leaves the open document as it is.</source>
+        <translation>«Перезагрузить» покажет версию с диска. «Оставить» сохранит открытый документ без изменений.</translation>
+    </message>
+    <message>
+        <source>Reload</source>
+        <translation>Перезагрузить</translation>
+    </message>
+    <message>
+        <source>Keep</source>
+        <translation>Оставить</translation>
+    </message>
+    <message>
+        <source>Reloaded %1</source>
+        <translation>Файл %1 перезагружен</translation>
+    </message>
+    <message>
+        <source>&amp;Painted Pixel Outline</source>
+        <translation>Контур &amp;закрашенных пикселей</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline &amp;Options...</source>
+        <translation>&amp;Параметры контура закрашенных пикселей...</translation>
+    </message>
+    <message>
+        <source>Copy Image to Clipboard</source>
+        <translation>Копировать изображение в буфер обмена</translation>
+    </message>
+    <message>
+        <source>Copy the whole image, as all visible layers show it, for pasting into another program</source>
+        <translation>Скопировать всё изображение таким, каким его показывают все видимые слои, для вставки в другую программу</translation>
+    </message>
+    <message>
+        <source>D&amp;uplicate Document</source>
+        <translation>Создать д&amp;убликат документа</translation>
+    </message>
+    <message>
+        <source>Open a copy of this document in a new tab, with its layers and history, to save under a new name</source>
+        <translation>Открыть копию этого документа в новой вкладке, со слоями и историей, чтобы сохранить под новым именем</translation>
+    </message>
+    <message>
+        <source>Could not copy the image because nothing in it is visible.</source>
+        <translation>Не удалось скопировать изображение: в нём нет ничего видимого.</translation>
+    </message>
+    <message>
+        <source>Copied the image of %1 to the clipboard, %2 x %3 px</source>
+        <translation>Изображение %1 скопировано в буфер обмена, %2 x %3 пикселей</translation>
+    </message>
+    <message>
+        <source>Duplicated %1 as %2</source>
+        <translation>%1 продублирован как %2</translation>
+    </message>
+    <message>
+        <source>Duplicate Document</source>
+        <translation>Создать дубликат документа</translation>
+    </message>
+    <message>
+        <source>Dock to Tabs</source>
+        <translation>Закрепить на вкладках</translation>
+    </message>
+    <message>
+        <source>Keep Home Screen thumbnails in List view</source>
+        <translation>Сохранять миниатюры начального экрана в режиме списка</translation>
+    </message>
+    <message>
+        <source>When disabled, quitting with Recent Files in List view deletes the thumbnails made for Grid view. When enabled, they are kept, so Grid view shows them again without making them.</source>
+        <translation>Если отключено, при выходе из Patchy с последними файлами в режиме списка миниатюры, созданные для режима сетки, удаляются. Если включено, они сохраняются, и режим сетки снова показывает их, не создавая заново.</translation>
+    </message>
+    <message>
+        <source>Make Home Screen thumbnails for files on network locations</source>
+        <translation>Создавать миниатюры начального экрана для файлов в сетевых расположениях</translation>
+    </message>
+    <message>
+        <source>When enabled, Patchy reads recent files on network locations in the background to make their thumbnails, and leaves a location that does not answer alone for a few minutes. When disabled, such a file gets its thumbnail only when you open or save it in Patchy.</source>
+        <translation>Если включено, Patchy в фоновом режиме читает недавние файлы в сетевых расположениях, чтобы создать их миниатюры, и на несколько минут оставляет в покое расположение, которое не отвечает. Если отключено, такой файл получает миниатюру только тогда, когда вы открываете или сохраняете его в Patchy.</translation>
+    </message>
+    <message>
+        <source>Selection Brush</source>
+        <translation>Selection Brush</translation>
+    </message>
+    <message>
         <source>Result %1</source>
         <translation>Результат %1</translation>
     </message>
@@ -38239,14 +38970,6 @@ Locked: %1</source>
     <message>
         <source>%1 s</source>
         <translation>%1 с</translation>
-    </message>
-    <message>
-        <source>&amp;Painted Pixel Outline</source>
-        <translation>Контур &amp;закрашенных пикселей</translation>
-    </message>
-    <message>
-        <source>Painted Pixel Outline &amp;Options...</source>
-        <translation>&amp;Параметры контура закрашенных пикселей...</translation>
     </message>
 </context>
 <context>
@@ -38574,22 +39297,6 @@ Locked: %1</source>
             <numerusform>Добавлено %n слоя.</numerusform>
             <numerusform>Добавлено %n слоёв.</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>Estimated US$%1 (standard rates before discounts)</source>
-        <translation>Примерно %1 долл. США (стандартный тариф без скидок)</translation>
-    </message>
-    <message>
-        <source>Estimated ¥%1 (%2 input images, %3 output images)</source>
-        <translation>Примерно %1 юаня (изображений на входе: %2, на выходе: %3)</translation>
-    </message>
-    <message>
-        <source>See provider bill for cost.</source>
-        <translation>См. счёт поставщика.</translation>
-    </message>
-    <message>
-        <source>Usage not reported.</source>
-        <translation>Нет данных о расходе.</translation>
     </message>
     <message>
         <source>%1 tokens used.</source>
@@ -39146,6 +39853,22 @@ Locked: %1</source>
     <message>
         <source>Full color (experimental)</source>
         <translation>Полный цвет (экспериментально)</translation>
+    </message>
+    <message>
+        <source>Estimated US$%1 (standard rates before discounts)</source>
+        <translation>Примерно %1 долл. США (стандартный тариф без скидок)</translation>
+    </message>
+    <message>
+        <source>Estimated ¥%1 (%2 input images, %3 output images)</source>
+        <translation>Примерно %1 юаня (изображений на входе: %2, на выходе: %3)</translation>
+    </message>
+    <message>
+        <source>See provider bill for cost.</source>
+        <translation>См. счёт поставщика.</translation>
+    </message>
+    <message>
+        <source>Usage not reported.</source>
+        <translation>Нет данных о расходе.</translation>
     </message>
     <message>
         <source>Each generated result is billed separately</source>
@@ -40090,6 +40813,29 @@ Locked: %1</source>
     <message>
         <source>Stop Recognizing</source>
         <translation>Остановить распознавание</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::RecentThumbnailCache</name>
+    <message>
+        <source>No thumbnail: the file is on a network location. One is made when you open the file in Patchy.</source>
+        <translation>Нет миниатюры: файл находится в сетевом расположении. Она создаётся, когда вы открываете файл в Patchy.</translation>
+    </message>
+    <message>
+        <source>No thumbnail: the file was not found.</source>
+        <translation>Нет миниатюры: файл не найден.</translation>
+    </message>
+    <message>
+        <source>No thumbnail: the file could not be read just now.</source>
+        <translation>Нет миниатюры: сейчас файл не удалось прочитать.</translation>
+    </message>
+    <message>
+        <source>No thumbnail: the file is too large, damaged or not a kind that can be previewed.</source>
+        <translation>Нет миниатюры: файл слишком большой, повреждён или имеет тип, для которого нет предпросмотра.</translation>
+    </message>
+    <message>
+        <source>No thumbnail: the network location is not reachable.</source>
+        <translation>Нет миниатюры: сетевое расположение недоступно.</translation>
     </message>
 </context>
 <context>
@@ -42146,6 +42892,14 @@ Locked: %1</source>
     <message>
         <source>Show the recent files as a grid of thumbnails</source>
         <translation>Показывать последние файлы сеткой миниатюр</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Очистить</translation>
+    </message>
+    <message>
+        <source>Clear Recent Files</source>
+        <translation>Очистить последние файлы</translation>
     </message>
     <message>
         <source>Return to editor</source>

@@ -1,3 +1,4 @@
+#include <patchy_version.hpp>
 #include <QAbstractButton>
 
 #include "ui/canvas_widget.hpp"
@@ -541,13 +542,13 @@ void ui_float_window_activation_switches_panels() {
   QApplication::processEvents();
   CHECK(layer_list->count() == first_document_rows);
   CHECK(require_action_by_text(window, QStringLiteral("Undo"))->isEnabled());
-  CHECK(window.windowTitle() == QStringLiteral("Patchy Pro 2026 · 1.44.31 Beta"));
+  CHECK(window.windowTitle() == QStringLiteral("Patchy Pro 2026 · " PATCHY_VERSION " Beta"));
 
   patchy::ui::MainWindowTestAccess::activate_canvas(window, float_canvas);
   QApplication::processEvents();
   CHECK(layer_list->count() == 1);
   CHECK(!require_action_by_text(window, QStringLiteral("Undo"))->isEnabled());
-  CHECK(window.windowTitle() == QStringLiteral("Patchy Pro 2026 · 1.44.31 Beta"));
+  CHECK(window.windowTitle() == QStringLiteral("Patchy Pro 2026 · " PATCHY_VERSION " Beta"));
 }
 
 void ui_float_activation_survives_main_window_refocus() {

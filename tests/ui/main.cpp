@@ -270,6 +270,9 @@ int main(int argc, char* argv[]) {
   if (argc > 1 && std::string(argv[1]) == "--bundled-web-fonts-probe") {
     return patchy::test::ui::run_bundled_web_fonts_probe();
   }
+  if (argc > 1 && std::string(argv[1]) == "--script-fallback-fonts-probe") {
+    return patchy::test::ui::run_script_fallback_fonts_probe();
+  }
   app.setFont(visual_test_font());
   // The app's style, as main.cpp installs it: captures then draw what the app draws (on
   // Fusion, the offscreen style, the spin box step arrows come from AppStyle; GitHub issue 404).
@@ -504,6 +507,13 @@ int main(int argc, char* argv[]) {
            import_print_resolution_tests,
            divide_photos_tests,
            book_scan_ui_tests,
+           book_scan_page_size_ui_tests,
+           book_scan_delete_ui_tests,
+           book_scan_strip_click_ui_tests,
+           book_scan_multi_scan_ui_tests,
+           book_scan_zoom_ui_tests,
+           book_scan_cover_margin_ui_tests,
+           book_scan_tilt_typing_ui_tests,
            ocr_ui_tests,
            pdf_viewer_ui_tests,
            pdf_viewer_links_ui_tests,
@@ -544,6 +554,7 @@ int main(int argc, char* argv[]) {
            script_move_tests,
            document_recovery_tests,
            document_rename_tests,
+           changed_file_reload_tests,
            mcp_tests,
            companion_tests,
            single_instance_tests,

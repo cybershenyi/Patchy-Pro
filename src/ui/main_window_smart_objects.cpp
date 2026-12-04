@@ -17,6 +17,8 @@
 #include "core/layer_metadata.hpp"
 #include "core/smart_object.hpp"
 #include "core/vector_shape.hpp"
+#include "core/vector_raster.hpp"
+#include <set>
 #include "core/warp_mesh.hpp"
 #include "core/layer_render_utils.hpp"
 #include "core/layer_tree.hpp"
@@ -616,6 +618,54 @@ bool MainWindow::commit_smart_object_child_session(DocumentSession& child_sessio
         tr("Could not rebuild the Smart Filter preview and cache"),
         QStringLiteral("smartObjectCommitFailedMessageBox"));
     return false;
+  }
+
+  // Rebase independent instances before publishing the single parent history step.
+  // A local text edit, for example, must not freeze a sibling rectangle's fill.
+  if (!private_id && contents_format == SmartObjectContentsFormat::PsdDocument) {
+    std::set<QString> families;
+    std::set<std::string> independent;
+    const auto visit = [](auto&& self, const auto& layers, const auto& fn) -> void {
+      for (const auto& layer : layers) { fn(layer); self(self, layer.children(), fn); }
+    };
+    visit(visit, parent->document.layers(), [&](const Layer& layer) {
+      const auto cmp = studio_layer_settings(layer,"pcmp");
+      if (cmp["master"].toBool() && smart_object_source_uuid(layer)==link.source_uuid)
+        families.insert(cmp["family"].toString());
+    });
+    if (!families.empty()) visit(visit, parent->document.layers(), [&](const Layer& layer) {
+      const auto cmp = studio_layer_settings(layer,"pcmp");
+      const auto uuid = smart_object_source_uuid(layer);
+      if (!cmp["master"].toBool() && families.contains(cmp["family"].toString()) &&
+          !uuid.empty() && uuid!=link.source_uuid) independent.insert(uuid);
+    });
+    try {
+      if (!independent.empty()) {
+        const auto base = psd::DocumentIo::read(*source->file_bytes);
+        const auto& current = child_session.document;
+        for (const auto& uuid : independent) {
+          auto* target = updated_document.metadata().smart_objects.find(uuid);
+          if (!target || !target->file_bytes) continue;
+          auto local = psd::DocumentIo::read(*target->file_bytes);
+          if (!inherit_component_properties(local,base,current)) continue;
+          psd::WriteOptions options;
+          options.large_document = target->filetype=="8BPB";
+          target->file_bytes = std::make_shared<const std::vector<std::uint8_t>>(
+              psd::DocumentIo::write_layered_rgb8(local,options));
+          target->original_element_bytes=nullptr;
+          target->dirty=true;
+          for (auto& block : updated_document.metadata().smart_objects.blocks)
+            if (std::ranges::any_of(block.sources,[&](const auto& item){return item.uuid==uuid;}))
+              block.original_payload.reset();
+          const auto preview=decode_smart_object_source_image(*target);
+          if (!preview || !refresh_smart_object_layers_for_source(updated_document,uuid,*preview,content_dpi,false))
+            return false;
+        }
+      }
+    } catch (const std::exception& e) {
+      show_status_error(translate_data_text(e.what()));
+      return false;
+    }
   }
 
   // One parent undo step for the whole commit (push_undo_snapshot itself only

@@ -25,6 +25,7 @@
 #include <QComboBox>
 #include <QDragEnterEvent>
 #include <QDir>
+#include <QDirIterator>
 #include <QDoubleSpinBox>
 #include <QFile>
 #include <QCheckBox>
@@ -39,6 +40,7 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QLocale>
+#include <QMap>
 #include <QMenu>
 #include <QMessageBox>
 #include <QMimeData>
@@ -47,6 +49,7 @@
 #include <QRegularExpression>
 #include <QSet>
 #include <QTest>
+#include <QTimer>
 #include <QTransform>
 #include <QtGlobal>
 
@@ -755,7 +758,9 @@ void ui_book_scan_one_page_mode_offered_for_wide_book() {
   CHECK(dialog.project().mode == patchy::ui::BookScanMode::OnePage);
 }
 
-// Pages per scan changed after scanning: the scans so far are read again in the new mode.
+// Pages per scan changed for the highlighted scans: those are read again with the new
+// number of pages, and only those. With no scan highlighted the choice is for the next
+// scans and reads nothing again (ui_book_scan_pages_setting_leaves_earlier_scans).
 void ui_book_scan_switch_pages_per_scan_redetects() {
   const QString inputs = fresh_artifact_folder(QStringLiteral("ui_book_scan_switch_inputs"));
   const QString project = fresh_artifact_folder(QStringLiteral("ui_book_scan_switch_project")) + QStringLiteral("/book");
@@ -778,19 +783,36 @@ void ui_book_scan_switch_pages_per_scan_redetects() {
   if (pages == nullptr || use == nullptr) {
     return;
   }
+  const auto& book = dialog.project();
+  const auto one = patchy::ui::BookScanMode::OnePage;
+  const auto two = patchy::ui::BookScanMode::TwoPages;
+  // Every scan highlighted: all of them change, and the next scans' setting does not.
+  dialog.select_all_scans();
+  CHECK(dialog.highlighted_scans() == std::vector<int>({0, 1}));
   pages->setCurrentIndex(1);
-  CHECK(dialog.project().mode == patchy::ui::BookScanMode::OnePage);
-  CHECK(use->isHidden());
+  CHECK(book.mode == two && book.scans[0].page_mode == one && book.scans[1].page_mode == one);
+  CHECK(pages->currentIndex() == 1 && use->isHidden());
   // Each scan is one page now: its box is the whole open book on the dark bed.
-  CHECK(patchy::ui::book_page_order(dialog.project()).size() == 4);
-  CHECK(std::abs(dialog.project().scans[0].layout.spread.width / dialog.project().scans[0].dpi - 2.4) < 0.1);
+  CHECK(patchy::ui::book_page_order(book).size() == 4);
+  CHECK(std::abs(book.scans[0].layout.spread.width / book.scans[0].dpi - 2.4) < 0.1);
+  // One scan highlighted: back to two pages for it alone, its fold found again.
+  dialog.select_scan_for_editing(0);
+  CHECK(pages->currentIndex() == 1);
   pages->setCurrentIndex(0);
-  CHECK(dialog.project().mode == patchy::ui::BookScanMode::TwoPages);
+  CHECK(book.mode == two && book.scans[0].page_mode == two && book.scans[1].page_mode == one);
   CHECK(!use->isHidden());
-  CHECK(patchy::ui::book_page_order(dialog.project()).size() == 6);
-  for (const auto& scan : dialog.project().scans) {
-    CHECK(std::abs(scan.layout.gutter - 0.5) < 0.02);
+  CHECK(patchy::ui::book_page_order(book).size() == 5);
+  CHECK(std::abs(book.scans[0].layout.gutter - 0.5) < 0.02);
+  // The other scan after it.
+  dialog.select_scan_for_editing(1);
+  CHECK(pages->currentIndex() == 1 && use->isHidden());
+  pages->setCurrentIndex(0);
+  CHECK(patchy::ui::book_page_order(book).size() == 6);
+  for (const auto& scan : book.scans) {
+    CHECK(scan.page_mode == two && std::abs(scan.layout.gutter - 0.5) < 0.02);
   }
+  // A book whose scans all agree with its "mode" writes no per-scan key.
+  CHECK(!read_file(QDir(project).filePath(QStringLiteral("book.json"))).contains("pagesPerScan"));
 }
 
 // The two spine lines start close together; either can be dragged past the other.
@@ -912,12 +934,17 @@ QStringList turned_inputs(const QStringList& files) {
 }
 
 // Where a fraction across a box's width lands at its middle height, in the preview
-// widget that shows an upright image of `image_size` fitted.
+// widget that shows an upright image of `image_size`: fitted, or zoomed out when the box
+// reaches past the scan (the editor says where it draws the scan).
 QPoint preview_point(const QWidget& preview, const QSize& image_size, const patchy::OrientedBox& box, double fraction) {
-  const double scale = std::min(preview.width() / static_cast<double>(image_size.width()),
-                                preview.height() / static_cast<double>(image_size.height()));
-  const QPointF origin((preview.width() - image_size.width() * scale) / 2.0,
-                       (preview.height() - image_size.height() * scale) / 2.0);
+  double scale = std::min(preview.width() / static_cast<double>(image_size.width()),
+                          preview.height() / static_cast<double>(image_size.height()));
+  QPointF origin((preview.width() - image_size.width() * scale) / 2.0,
+                 (preview.height() - image_size.height() * scale) / 2.0);
+  if (preview.property("bookScanViewScale").isValid() && preview.property("bookScanViewOrigin").isValid()) {
+    scale = preview.property("bookScanViewScale").toDouble();
+    origin = preview.property("bookScanViewOrigin").toPointF();
+  }
   const double radians = box.angle_degrees * kPi / 180.0;
   const double local_x = (fraction - 0.5) * box.width;
   const QPointF at(box.center_x + local_x * std::cos(radians), box.center_y + local_x * std::sin(radians));
@@ -2209,11 +2236,18 @@ void ui_book_scan_binding_margin_leaves_the_strip_out() {
     CHECK(page_block_range(left, left.width() - 20, left.width(), left.height() / 10, left.height() * 9 / 10).first > 190);
     CHECK(std::abs(static_cast<int>(right.pixel(right.width() - 8, 8)[0]) - 80) < 25);
 
-    // One page per scan has no divider: the margin is hidden there.
-    pages_combo->setCurrentIndex(1);
+    // One page per scan has no divider: the margin is hidden once no scan holds two pages
+    // and the next ones will not either. It is the book's, so one spread keeps it shown.
+    pages_combo->setCurrentIndex(1);  // the next scans
+    CHECK(!margin->isHidden());
+    dialog.select_all_scans();
+    pages_combo->setCurrentIndex(1);  // every scan so far
     CHECK(margin->isHidden());
     pages_combo->setCurrentIndex(0);
     CHECK(!margin->isHidden());
+    dialog.back_to_next_pages();
+    pages_combo->setCurrentIndex(0);
+    CHECK(book.mode == patchy::ui::BookScanMode::TwoPages && !margin->isHidden());
     CHECK(std::abs(book.binding_margin - wanted.inches) < 1e-9);
 
     // The review step has the same setting beside the page size; changing it there changes
@@ -2441,6 +2475,12 @@ void ui_book_scan_detection_off_reuses_the_layout() {
     CHECK(std::abs(book.scans[0].layout.spread.center_x - 438.0) < 4.0);
     drag_gutter(dialog, 0, 0.6);
     CHECK(std::abs(book.scans[0].layout.gutter - 0.6) < 0.01);
+    // For the next scans alone the choice detects nothing: the moved divider stays.
+    pages_combo->setCurrentIndex(1);
+    pages_combo->setCurrentIndex(0);
+    CHECK(std::abs(book.scans[0].layout.gutter - 0.6) < 0.01 && book.scans[0].user_edited);
+    // For the highlighted scan it does, both ways.
+    dialog.select_scan_for_editing(0);
     pages_combo->setCurrentIndex(1);
     pages_combo->setCurrentIndex(0);
     CHECK(std::abs(book.scans[0].layout.gutter - 0.5) < 0.02 && !book.scans[0].user_edited);
@@ -2517,13 +2557,17 @@ void ui_book_scan_manifest_margin_and_detection_keys() {
     CHECK(std::abs(right->cut.source_from) < 1e-9 && std::abs(right->cut.source_to - 294.0) < 1e-9);
     CHECK(left->cut.box.width == 360.0 && right->cut.box.width == 360.0);
   }
-  // One page per scan has no divider: the margin changes nothing there.
-  book.mode = patchy::ui::BookScanMode::OnePage;
+  // A one-page scan has no divider: the margin changes nothing there.
+  book.scans[0].page_mode = patchy::ui::BookScanMode::OnePage;
   const auto one_sizes = patchy::ui::measured_page_sizes(book);
   CHECK(one_sizes.size() == 1 && std::abs(one_sizes[0].width - 2.4) < 1e-9);
   const auto one =
       patchy::ui::book_page_source(book, {patchy::ui::BookPageRef::Kind::Scan, 0, patchy::BookPageSide::Left, 0}, size);
-  CHECK(one.has_value() && one->cut.source_from < -1e100 && one->cut.source_to > 1e100);
+  // The page takes the scan from inside its own box alone, centered on the page.
+  const double one_page_px = size.width * book.scans[0].dpi;
+  const double one_box_px = book.scans[0].layout.spread.width;
+  CHECK(one.has_value() && std::abs(one->cut.source_from - (one_page_px - one_box_px) / 2.0) < 1e-9 &&
+        std::abs(one->cut.source_to - (one_page_px + one_box_px) / 2.0) < 1e-9);
 }
 
 // "Top of the book points" is remembered: the last choice (bookScan/upTurns) starts every
@@ -2856,6 +2900,1396 @@ void ui_book_scan_scanner_without_button_shows_nothing() {
   dialog.reject();
 }
 
+// --- After the export: back to the setup step for the next book (docs/book-scan.md, Flow 4) -----
+
+// Answers the question that follows an interactive export: keep the scan project folder?
+void answer_keep_folder(QMessageBox::StandardButton answer) {
+  patchy::test::ui::when_dialog_visible(QStringLiteral("bookScanKeepFolderMessageBox"), [answer](QDialog& dialog) {
+    auto* box = qobject_cast<QMessageBox*>(&dialog);
+    QAbstractButton* button = box != nullptr ? box->button(answer) : nullptr;
+    CHECK(button != nullptr);
+    if (button == nullptr) {
+      dialog.reject();
+      return;
+    }
+    button->click();
+  });
+}
+
+// Every file under `folder` with its bytes, by relative path.
+QMap<QString, QByteArray> folder_files(const QString& folder) {
+  QMap<QString, QByteArray> files;
+  const QDir root(folder);
+  QDirIterator it(folder, QDir::Files, QDirIterator::Subdirectories);
+  while (it.hasNext()) {
+    const QString path = it.next();
+    files.insert(root.relativeFilePath(path), read_file(path));
+  }
+  return files;
+}
+
+// The setup step's widgets the return to it is checked on.
+struct SetupStep {
+  QLineEdit* title{nullptr};
+  QLineEdit* author{nullptr};
+  QLineEdit* folder{nullptr};
+  QLabel* folder_status{nullptr};
+  QLabel* result{nullptr};
+  QWidget* guide{nullptr};
+  QWidget* bar{nullptr};
+  QPushButton* cover{nullptr};
+  QPushButton* skip{nullptr};
+  QPushButton* continue_book{nullptr};
+  QPushButton* start_over{nullptr};
+  QListWidget* strip{nullptr};
+  QListWidget* pages{nullptr};
+  QLabel* summary{nullptr};
+  QLabel* gray_hint{nullptr};
+  QCheckBox* detect{nullptr};
+
+  explicit SetupStep(patchy::ui::BookScanDialog& dialog)
+      : title(dialog.findChild<QLineEdit*>(QStringLiteral("bookScanTitleEdit"))),
+        author(dialog.findChild<QLineEdit*>(QStringLiteral("bookScanAuthorEdit"))),
+        folder(dialog.findChild<QLineEdit*>(QStringLiteral("bookScanFolderEdit"))),
+        folder_status(dialog.findChild<QLabel*>(QStringLiteral("bookScanFolderStatus"))),
+        result(dialog.findChild<QLabel*>(QStringLiteral("bookScanSetupResult"))),
+        guide(dialog.findChild<QWidget*>(QStringLiteral("bookScanSetupGuide"))),
+        bar(dialog.findChild<QWidget*>(QStringLiteral("bookScanStepBar"))),
+        cover(dialog.findChild<QPushButton*>(QStringLiteral("bookScanCoverButton"))),
+        skip(dialog.findChild<QPushButton*>(QStringLiteral("bookScanSkipCoverButton"))),
+        continue_book(dialog.findChild<QPushButton*>(QStringLiteral("bookScanContinueButton"))),
+        start_over(dialog.findChild<QPushButton*>(QStringLiteral("bookScanStartOverButton"))),
+        strip(dialog.findChild<QListWidget*>(QStringLiteral("bookScanPageStrip"))),
+        pages(dialog.findChild<QListWidget*>(QStringLiteral("bookScanPagesList"))),
+        summary(dialog.findChild<QLabel*>(QStringLiteral("bookScanReviewSummary"))),
+        gray_hint(dialog.findChild<QLabel*>(QStringLiteral("bookScanGrayscaleHint"))),
+        detect(dialog.findChild<QCheckBox*>(QStringLiteral("bookScanDetectCheck"))) {}
+
+  [[nodiscard]] bool complete() const {
+    return title != nullptr && author != nullptr && folder != nullptr && folder_status != nullptr &&
+           result != nullptr && guide != nullptr && bar != nullptr && cover != nullptr && skip != nullptr &&
+           continue_book != nullptr && start_over != nullptr && strip != nullptr && pages != nullptr &&
+           summary != nullptr && gray_hint != nullptr && detect != nullptr;
+  }
+};
+
+// The window is open on the setup step and holds no book: nothing of the exported one is
+// left in the project, the selection, the other steps' lists or the scanner session.
+void check_returned_to_setup(patchy::ui::BookScanDialog& dialog, const SetupStep& step, const QString& folder,
+                             const QString& pdf_path, int pages) {
+  CHECK(dialog.isVisible());
+  CHECK(dialog.step() == patchy::ui::BookScanDialog::Step::Setup);
+  CHECK(step.bar->accessibleName() == QStringLiteral("1. Set up and scan the cover"));
+  CHECK(QDir::fromNativeSeparators(step.folder->text()) == QDir(folder).absolutePath());
+  // What the export wrote is said here now: the review step that showed it is gone.
+  CHECK(!step.result->isHidden());
+  CHECK(step.result->text().startsWith(QStringLiteral("Wrote %1 page").arg(pages)));
+  CHECK(step.result->text().endsWith(QDir::toNativeSeparators(pdf_path)));
+  const auto& book = dialog.project();
+  CHECK(book.folder.isEmpty() && book.title.isEmpty() && book.author.isEmpty());
+  CHECK(!book.cover && !book.back_cover && book.scans.empty() && !book.custom_order);
+  CHECK(!book.finished_scanning && book.detect_each_scan && !book.book_area_inches);
+  CHECK(book.mode == patchy::ui::BookScanMode::TwoPages);
+  CHECK(book.size_policy == patchy::ui::BookPageSizePolicy::Median);
+  CHECK(book.output.mode == patchy::BookOutputMode::Color && book.output_dpi == 0 && !book.output_searchable);
+  CHECK(book.device_id == QStringLiteral("fake"));
+  CHECK(!dialog.cover_selected() && dialog.selected_scan() == -1 && !dialog.back_cover_shown());
+  CHECK(!dialog.scan_in_progress() && dialog.last_error().isEmpty());
+  // The scanner is let go and nothing listens for its button; the next scan opens it again.
+  CHECK(!dialog.scanner_open() && !dialog.scanner_button_listening());
+  CHECK(step.strip->count() == 0 && step.pages->count() == 0 && step.summary->text().isEmpty());
+  CHECK(step.gray_hint->isHidden() && step.detect->isChecked());
+}
+
+// An interactive export answered No (do not keep the scan folder): the book is deleted and
+// the same window returns to the setup step for a new book in the same folder. The second
+// book scanned and exported there holds nothing of the first.
+void ui_book_scan_export_then_delete_starts_a_new_book() {
+  const patchy::test::ui::SettingsGroupRestorer book_settings(QStringLiteral("bookScan"));
+  const QString inputs = fresh_artifact_folder(QStringLiteral("ui_book_scan_next_inputs"));
+  const QString second_inputs = fresh_artifact_folder(QStringLiteral("ui_book_scan_next_inputs_second"));
+  const QString project = fresh_artifact_folder(QStringLiteral("ui_book_scan_next_project")) + QStringLiteral("/book");
+  // The first book's cover and two spreads (page markers 60 and 80), then the second
+  // book's cover and one spread whose page marker is 200.
+  QStringList files = write_book_inputs(inputs, 2);
+  files << write_bed(second_inputs, QStringLiteral("cover.png"), 900, 600, {450.0, 300.0, 720.0, 480.0, 0.0}, false, 0);
+  files << write_bed(second_inputs, QStringLiteral("spread-1.png"), 900, 600, {450.0, 300.0, 720.0, 480.0, 0.0}, true,
+                     200);
+  const EnvGuard scanner("PATCHY_FAKE_BOOK_SCANNER", files.join(QDir::listSeparator()).toUtf8());
+  const EnvGuard bed("PATCHY_FAKE_BOOK_SCANNER_BED", "3x2");
+  const auto parent = patchy::test::ui::make_themed_dialog_parent();
+  patchy::ui::BookScanDialog dialog(parent.get());
+  dialog.set_quiet(true);
+  dialog.show();
+  const SetupStep step(dialog);
+  auto* output = dialog.findChild<QComboBox*>(QStringLiteral("bookScanOutputCombo"));
+  auto* size = dialog.findChild<QComboBox*>(QStringLiteral("bookScanSizeCombo"));
+  CHECK(step.complete() && output != nullptr && size != nullptr);
+  if (!step.complete() || output == nullptr || size == nullptr) {
+    return;
+  }
+  // The gray value at the top outer corner of the strip's first page: its page marker.
+  const auto first_page_marker = [&step] {
+    for (int i = 0; i < step.strip->count(); ++i) {
+      if (step.strip->item(i)->text() == QStringLiteral("1")) {
+        const QImage thumbnail = step.strip->item(i)->icon().pixmap(step.strip->iconSize()).toImage();
+        return thumbnail.isNull() ? -1 : qGray(thumbnail.pixel(1, 1));
+      }
+    }
+    return -1;
+  };
+  dialog.set_project_folder(project);
+  step.author->setText(QStringLiteral("A. Writer"));
+  scan_book(dialog, project, 2);
+  CHECK(dialog.project().author == QStringLiteral("A. Writer"));
+  CHECK(!step.gray_hint->isHidden());  // offered after the first spread of gray pages
+  const int first_marker = first_page_marker();
+  CHECK(first_marker >= 0 && first_marker < 120);
+  // Everything a next book must not inherit: detection off, a custom page order, another
+  // page size policy and output, a page with its own output, the cover selected for editing.
+  dialog.set_detect_each_scan(false);
+  dialog.select_cover_for_editing();
+  CHECK(dialog.step() == patchy::ui::BookScanDialog::Step::Scanning && dialog.cover_selected());
+  dialog.finish_scanning();
+  dialog.move_review_pages({1}, 3);
+  size->setCurrentIndex(size->findData(QStringLiteral("largest")));
+  output->setCurrentIndex(2);  // Black and white
+  CHECK(dialog.project().custom_order.has_value() && !dialog.project().detect_each_scan);
+  CHECK(dialog.project().output.mode == patchy::BookOutputMode::BlackAndWhite);
+  patchy::test::ui::save_widget_artifact("ui_book_scan_next_before_export", dialog);
+
+  // Export, answering the question as a user does: No, do not keep the scan folder.
+  const QString pdf_path = QDir(inputs).filePath(QStringLiteral("first.pdf"));
+  dialog.set_quiet(false);
+  answer_keep_folder(QMessageBox::No);
+  CHECK(dialog.export_pdf(pdf_path, true));
+  dialog.set_quiet(true);
+  CHECK(media_boxes(read_file(pdf_path)).size() == 6);
+  // The book is gone, folder included (the PDF went elsewhere), and the window is still
+  // open, on the setup step, set for a new book in the same folder.
+  CHECK(!QDir(project).exists());
+  check_returned_to_setup(dialog, step, project, pdf_path, 6);
+  CHECK(step.title->text().isEmpty() && step.author->text().isEmpty());
+  CHECK(!step.cover->isHidden() && step.cover->isEnabled() && step.cover->isDefault() && !step.skip->isHidden());
+  CHECK(step.continue_book->isHidden() && step.start_over->isHidden() && !step.guide->isHidden());
+  CHECK(step.folder_status->text() == QStringLiteral("A new book is saved in this folder."));
+  QApplication::processEvents();
+  patchy::test::ui::save_widget_artifact("ui_book_scan_next_after_delete", dialog);
+  // Nothing saves the reset book over the deleted one.
+  CHECK(!QDir(project).exists());
+
+  // The second book, in the same window. Its first scan makes the folder again, and opens
+  // the scanner again: what it offers now (other resolutions) is what the cover step lists.
+  const EnvGuard resolutions("PATCHY_FAKE_BOOK_SCANNER_DPIS", "150,300");
+  dialog.set_title(QStringLiteral("Second Book"));
+  dialog.start_cover_scan();
+  wait_for_scan(dialog);
+  CHECK(dialog.last_error().isEmpty() && dialog.step() == patchy::ui::BookScanDialog::Step::Cover);
+  CHECK(dialog.scanner_open());
+  CHECK(QFile::exists(QDir(project).filePath(QStringLiteral("book.json"))));
+  // The result line belonged to the last export: it goes when the next book starts.
+  CHECK(step.result->isHidden() && step.result->text().isEmpty());
+  auto* resolution = dialog.findChild<QComboBox*>(QStringLiteral("bookScanResolutionCombo"));
+  CHECK(resolution != nullptr && resolution->count() == 2 && resolution->findData(600) < 0);
+  if (resolution != nullptr) {
+    resolution->setCurrentIndex(resolution->findData(kDpi));
+  }
+  dialog.start_page_scanning();
+  CHECK(dialog.step() == patchy::ui::BookScanDialog::Step::Scanning);
+  CHECK(!dialog.cover_selected() && step.detect->isChecked() && step.gray_hint->isHidden());
+  dialog.start_page_scan();
+  wait_for_scan(dialog);
+  CHECK(dialog.last_error().isEmpty() && dialog.project().scans.size() == 1);
+  // Its own pages in the strip (the first book's page 1 had the dark marker), and the
+  // grayscale offer is made again for this book.
+  CHECK(step.strip->count() == 4);
+  CHECK(first_page_marker() > 150);
+  CHECK(!step.gray_hint->isHidden());
+  dialog.finish_scanning();
+  CHECK(dialog.step() == patchy::ui::BookScanDialog::Step::Review);
+  CHECK(step.pages->count() == 4);
+  CHECK(output->currentIndex() == 0 && size->currentData().toString() == QStringLiteral("median"));
+  // A quiet export does not ask and stays on the review step, as before.
+  const QString second_pdf = QDir(inputs).filePath(QStringLiteral("second.pdf"));
+  CHECK(dialog.export_pdf(second_pdf, false));
+  CHECK(dialog.step() == patchy::ui::BookScanDialog::Step::Review && dialog.isVisible());
+  CHECK(step.summary->text().endsWith(QDir::toNativeSeparators(second_pdf)));
+  const QByteArray pdf = read_file(second_pdf);
+  CHECK(media_boxes(pdf).size() == 4);
+  CHECK(pdf.contains(utf16_hex(QStringLiteral("Second Book")).toLatin1()));
+  CHECK(!pdf.contains(utf16_hex(QStringLiteral("Test Book")).toLatin1()));
+  CHECK(!pdf.contains(utf16_hex(QStringLiteral("A. Writer")).toLatin1()));
+  CHECK(pdf.contains("/DCTDecode") && !pdf.contains("/BitsPerComponent 1"));
+  // book.json holds the second book only.
+  const QByteArray json = read_file(QDir(project).filePath(QStringLiteral("book.json")));
+  CHECK(json.contains("Second Book") && !json.contains("Test Book") && !json.contains("A. Writer"));
+  CHECK(!json.contains("spread-0002") && !json.contains("\"pages\"") && !json.contains("detectEachScan"));
+  const auto saved = patchy::ui::load_book_project(project, nullptr);
+  CHECK(saved.has_value());
+  if (saved) {
+    CHECK(saved->title == QStringLiteral("Second Book") && saved->author.isEmpty());
+    CHECK(saved->scans.size() == 1 && saved->cover.has_value() && !saved->custom_order);
+    CHECK(saved->detect_each_scan && saved->finished_scanning);
+    CHECK(saved->size_policy == patchy::ui::BookPageSizePolicy::Median);
+    CHECK(saved->output.mode == patchy::BookOutputMode::Color);
+    // Its first page is the second book's scan: the bright marker in the top outer corner.
+    patchy::ui::BookScanCache cache(*saved);
+    const auto order = patchy::ui::book_page_order(*saved);
+    CHECK(order.size() == 4);
+    if (order.size() == 4) {
+      const auto left = patchy::ui::render_book_page(*saved, order[1], patchy::ui::resolved_page_size(*saved), 100, cache);
+      CHECK(std::abs(static_cast<int>(left.pixel(3, 3)[0]) - 200) < 25);
+    }
+  }
+  // Only the second book's scans are in the folder.
+  CHECK(QDir(QDir(project).filePath(QStringLiteral("scans"))).entryList(QDir::Files) ==
+        QStringList({QStringLiteral("cover.png"), QStringLiteral("spread-0001.png")}));
+  dialog.reject();
+  CHECK(read_file(QDir(project).filePath(QStringLiteral("book.json"))) == json);
+}
+
+// An interactive export answered Yes (keep the scan folder), through the Export PDF button
+// and its file dialog: the same window returns to the setup step, which finds the kept book
+// in its folder. The kept book's files stay as they were, another folder starts a clean
+// book, and Continue This Book opens the kept one.
+void ui_book_scan_export_then_keep_returns_to_setup() {
+  const patchy::test::ui::SettingsGroupRestorer book_settings(QStringLiteral("bookScan"));
+  const QString inputs = fresh_artifact_folder(QStringLiteral("ui_book_scan_keep_inputs"));
+  const QString other_inputs = fresh_artifact_folder(QStringLiteral("ui_book_scan_keep_inputs_other"));
+  const QString project = fresh_artifact_folder(QStringLiteral("ui_book_scan_keep_project")) + QStringLiteral("/book");
+  const QString other = fresh_artifact_folder(QStringLiteral("ui_book_scan_keep_other")) + QStringLiteral("/book");
+  QStringList files = write_book_inputs(inputs, 1);
+  files << write_bed(other_inputs, QStringLiteral("cover.png"), 900, 600, {450.0, 300.0, 720.0, 480.0, 0.0}, false, 0);
+  files << write_bed(other_inputs, QStringLiteral("spread-1.png"), 900, 600, {450.0, 300.0, 720.0, 480.0, 0.0}, true,
+                     200);
+  const EnvGuard scanner("PATCHY_FAKE_BOOK_SCANNER", files.join(QDir::listSeparator()).toUtf8());
+  const EnvGuard bed("PATCHY_FAKE_BOOK_SCANNER_BED", "3x2");
+  const auto parent = patchy::test::ui::make_themed_dialog_parent();
+  patchy::ui::BookScanDialog dialog(parent.get());
+  dialog.set_quiet(true);
+  dialog.show();
+  const SetupStep step(dialog);
+  auto* export_button = dialog.findChild<QPushButton*>(QStringLiteral("bookScanExportButton"));
+  CHECK(step.complete() && export_button != nullptr);
+  if (!step.complete() || export_button == nullptr) {
+    return;
+  }
+  dialog.set_project_folder(project);
+  step.author->setText(QStringLiteral("A. Writer"));
+  scan_book(dialog, project, 1);
+  dialog.move_review_pages({1}, 3);
+  CHECK(dialog.project().custom_order.has_value());
+  const QMap<QString, QByteArray> kept_files = folder_files(project);
+  const QByteArray kept_json = kept_files.value(QStringLiteral("book.json"));
+  CHECK(kept_files.size() == 7);  // book.json, two scans, and two copies of each in thumbs/
+  CHECK(kept_json.contains("Test Book") && kept_json.contains("A. Writer"));
+
+  // Export PDF..., the file dialog, then Yes: keep the scan folder.
+  const QString pdf_path = QDir(project).filePath(QStringLiteral("Test Book.pdf"));
+  dialog.set_quiet(false);
+  patchy::test::ui::accept_save_file_dialog_then(QStringLiteral("bookScanExportFileDialog"), pdf_path,
+                                                 [] { answer_keep_folder(QMessageBox::Yes); });
+  export_button->click();
+  dialog.set_quiet(true);
+  CHECK(media_boxes(read_file(pdf_path)).size() == 4);
+  check_returned_to_setup(dialog, step, project, pdf_path, 4);
+  // The kept book is what the setup step finds in the folder.
+  CHECK(!step.continue_book->isHidden() && step.continue_book->isDefault() && !step.start_over->isHidden());
+  CHECK(step.cover->isHidden() && step.skip->isHidden() && step.guide->isHidden());
+  CHECK(step.title->text() == QStringLiteral("Test Book") && step.author->text() == QStringLiteral("A. Writer"));
+  CHECK(step.folder_status->text().contains(QStringLiteral("\"Test Book\"")));
+  CHECK(step.folder_status->text().contains(QStringLiteral("ready to export")));
+  QApplication::processEvents();
+  patchy::test::ui::save_widget_artifact("ui_book_scan_next_after_keep", dialog);
+  // Its files are as they were; the PDF is the only new one.
+  const auto check_kept_untouched = [&] {
+    QMap<QString, QByteArray> now = folder_files(project);
+    CHECK(now.remove(QStringLiteral("Test Book.pdf")) == 1);
+    CHECK(now == kept_files);
+  };
+  check_kept_untouched();
+
+  // Another folder: a new book with empty fields, scanned in the same window.
+  dialog.set_project_folder(other);
+  CHECK(step.title->text().isEmpty() && step.author->text().isEmpty());
+  CHECK(!step.cover->isHidden() && step.continue_book->isHidden() && !step.guide->isHidden());
+  CHECK(!step.result->isHidden());  // still true, until the next book starts
+  dialog.set_title(QStringLiteral("Other Book"));
+  dialog.start_cover_scan();
+  wait_for_scan(dialog);
+  CHECK(dialog.last_error().isEmpty() && dialog.step() == patchy::ui::BookScanDialog::Step::Cover);
+  CHECK(step.result->isHidden());
+  if (auto* resolution = dialog.findChild<QComboBox*>(QStringLiteral("bookScanResolutionCombo"))) {
+    resolution->setCurrentIndex(resolution->findData(kDpi));
+  }
+  dialog.start_page_scanning();
+  dialog.start_page_scan();
+  wait_for_scan(dialog);
+  CHECK(dialog.last_error().isEmpty() && dialog.project().scans.size() == 1);
+  dialog.finish_scanning();
+  CHECK(step.pages->count() == 4);
+  const QByteArray other_json = read_file(QDir(other).filePath(QStringLiteral("book.json")));
+  CHECK(other_json.contains("Other Book") && !other_json.contains("Test Book") && !other_json.contains("A. Writer"));
+  CHECK(!other_json.contains("\"pages\""));
+  const auto other_saved = patchy::ui::load_book_project(other, nullptr);
+  CHECK(other_saved.has_value() && other_saved->scans.size() == 1 && !other_saved->custom_order);
+  check_kept_untouched();
+
+  // That book exported and kept too: back on the setup step, now with its folder.
+  const QString other_pdf = QDir(other_inputs).filePath(QStringLiteral("other.pdf"));
+  dialog.set_quiet(false);
+  answer_keep_folder(QMessageBox::Yes);
+  CHECK(dialog.export_pdf(other_pdf, true));
+  dialog.set_quiet(true);
+  check_returned_to_setup(dialog, step, other, other_pdf, 4);
+  CHECK(step.title->text() == QStringLiteral("Other Book") && !step.continue_book->isHidden());
+  CHECK(read_file(QDir(other).filePath(QStringLiteral("book.json"))) == other_json);
+
+  // The first folder again: Continue This Book opens the kept book at its review step.
+  dialog.set_project_folder(project);
+  CHECK(step.title->text() == QStringLiteral("Test Book") && step.author->text() == QStringLiteral("A. Writer"));
+  CHECK(!step.continue_book->isHidden());
+  dialog.continue_book();
+  CHECK(dialog.last_error().isEmpty() && dialog.step() == patchy::ui::BookScanDialog::Step::Review);
+  CHECK(step.result->isHidden() && step.result->text().isEmpty());
+  CHECK(QDir(dialog.project().folder) == QDir(project));
+  CHECK(dialog.project().title == QStringLiteral("Test Book") && dialog.project().author == QStringLiteral("A. Writer"));
+  CHECK(dialog.project().scans.size() == 1 && dialog.project().custom_order.has_value());
+  CHECK(step.pages->count() == 4);
+  dialog.reject();
+  // Continuing and closing saved the kept book as it was, and left the other one alone.
+  CHECK(read_file(QDir(project).filePath(QStringLiteral("book.json"))) == kept_json);
+  CHECK(read_file(QDir(other).filePath(QStringLiteral("book.json"))) == other_json);
+}
+
+// An export that fails or is cancelled stays on the review step with the book as it was:
+// no question about the folder, nothing deleted, nothing reset.
+void ui_book_scan_failed_or_cancelled_export_stays_on_review() {
+  const patchy::test::ui::SettingsGroupRestorer book_settings(QStringLiteral("bookScan"));
+  const QString inputs = fresh_artifact_folder(QStringLiteral("ui_book_scan_stay_inputs"));
+  const QString project = fresh_artifact_folder(QStringLiteral("ui_book_scan_stay_project")) + QStringLiteral("/book");
+  const EnvGuard scanner("PATCHY_FAKE_BOOK_SCANNER", write_book_inputs(inputs, 2).join(QDir::listSeparator()).toUtf8());
+  const EnvGuard bed("PATCHY_FAKE_BOOK_SCANNER_BED", "3x2");
+  patchy::ui::BookScanDialog dialog(nullptr);
+  dialog.set_quiet(true);
+  dialog.show();
+  const SetupStep step(dialog);
+  CHECK(step.complete());
+  if (!step.complete()) {
+    return;
+  }
+  scan_book(dialog, project, 2);
+  const QMap<QString, QByteArray> book_files = folder_files(project);
+  const auto check_still_reviewing = [&] {
+    CHECK(dialog.isVisible() && dialog.step() == patchy::ui::BookScanDialog::Step::Review);
+    CHECK(patchy::test::ui::find_top_level_dialog(QStringLiteral("bookScanKeepFolderMessageBox")) == nullptr);
+    CHECK(QDir(dialog.project().folder) == QDir(project));
+    CHECK(dialog.project().title == QStringLiteral("Test Book") && dialog.project().scans.size() == 2);
+    CHECK(step.pages->count() == 6 && step.result->isHidden());
+    CHECK(folder_files(project) == book_files);
+  };
+
+  // Fails: the destination is a folder that holds a file, which no PDF can replace.
+  const QString blocked = QDir(inputs).filePath(QStringLiteral("blocked.pdf"));
+  CHECK(QDir().mkpath(blocked));
+  {
+    QFile inside(QDir(blocked).filePath(QStringLiteral("inside.txt")));
+    CHECK(inside.open(QIODevice::WriteOnly));
+    inside.write("kept");
+  }
+  dialog.set_quiet(false);
+  bool saw_error = false;
+  patchy::test::ui::when_dialog_visible(QStringLiteral("bookScanErrorMessageBox"), [&saw_error](QDialog& box) {
+    saw_error = true;
+    box.accept();
+  });
+  CHECK(!dialog.export_pdf(blocked, true));
+  CHECK(saw_error && !dialog.last_error().isEmpty());
+  CHECK(QFileInfo(blocked).isDir() && QFile::exists(QDir(blocked).filePath(QStringLiteral("inside.txt"))));
+  check_still_reviewing();
+
+  // Cancelled from the progress dialog after the first page.
+  const QString cancelled = QDir(inputs).filePath(QStringLiteral("cancelled.pdf"));
+  QTimer cancel_timer;
+  cancel_timer.setInterval(0);
+  bool cancel_clicked = false;
+  QObject::connect(&cancel_timer, &QTimer::timeout, &dialog, [&] {
+    if (auto* progress = dialog.findChild<QProgressDialog*>(QStringLiteral("bookScanExportProgress"))) {
+      progress->cancel();
+      cancel_clicked = true;
+      cancel_timer.stop();
+    }
+  });
+  cancel_timer.start();
+  CHECK(!dialog.export_pdf(cancelled, true));
+  cancel_timer.stop();
+  dialog.set_quiet(true);
+  CHECK(cancel_clicked && !QFile::exists(cancelled));
+  CHECK(step.summary->text() == QStringLiteral("Export cancelled."));
+  check_still_reviewing();
+  // Close still closes the window, and the book stays for the next time.
+  auto* close = dialog.findChild<QPushButton*>(QStringLiteral("bookScanCloseButton"));
+  CHECK(close != nullptr);
+  if (close != nullptr) {
+    close->click();
+  }
+  CHECK(!dialog.isVisible());
+  CHECK(folder_files(project) == book_files);
+}
+
+// --- Pages per scan, scan by scan (a book may mix spreads and single pages) -----------------
+
+// One whole-bed scan holding a single page (One page per scan): white paper with text
+// lines and a page-number block in its top left corner.
+QString write_page_bed(const QString& folder, const QString& name, int width, int height,
+                       const patchy::OrientedBox& page, int marker) {
+  QImage image(width, height, QImage::Format_RGB888);
+  image.fill(QColor(22, 22, 22));
+  for (int y = 0; y < height; ++y) {
+    auto* row = image.scanLine(y);
+    for (int x = 0; x < width; ++x) {
+      double lx = 0.0;
+      double ly = 0.0;
+      if (!inside(page, x + 0.5, y + 0.5, lx, ly)) {
+        continue;
+      }
+      int value = 238;
+      if (lx > page.width * 0.15 && lx < page.width * 0.85 && ly > page.height * 0.15 && ly < page.height * 0.85 &&
+          static_cast<int>(ly) % 16 < 4) {
+        value = 40;
+      }
+      if (ly < page.height * 0.08 && lx < page.width * 0.16) {
+        value = marker;
+      }
+      row[x * 3] = row[x * 3 + 1] = row[x * 3 + 2] = static_cast<uchar>(value);
+    }
+  }
+  const QString path = QDir(folder).filePath(name);
+  image.save(path, "PNG");
+  return path;
+}
+
+struct MixedInputs {
+  QString cover;
+  QStringList spreads;
+  QStringList pages;
+};
+
+// A 6 x 4 inch bed at 300 dpi with a 2.4 x 1.6 inch open book in its middle. A spread is
+// scanned as the book area, which is smaller than the bed, and a single page as the whole
+// glass, so the two kinds of scan differ in size as they do on a real scanner.
+MixedInputs write_mixed_inputs(const QString& folder, int spreads, int pages) {
+  MixedInputs made;
+  made.cover = write_bed(folder, QStringLiteral("cover.png"), 1800, 1200, {900.0, 600.0, 720.0, 480.0, 0.0}, false, 0);
+  for (int i = 0; i < spreads; ++i) {
+    const double shift = (i % 2 == 0 ? -1.0 : 1.0) * 12.0 * (i + 1);
+    made.spreads << write_bed(folder, QStringLiteral("spread-%1.png").arg(i + 1), 1800, 1200,
+                              {900.0 + shift, 600.0 - shift / 2.0, 720.0, 480.0, 0.0}, true, 60 + i * 20);
+  }
+  for (int i = 0; i < pages; ++i) {
+    made.pages << write_page_bed(folder, QStringLiteral("page-%1.png").arg(i + 1), 1800, 1200,
+                                 {700.0 + 30.0 * i, 580.0 + 20.0 * i, 360.0, 480.0, 0.0}, 100 + i * 40);
+  }
+  return made;
+}
+
+bool same_box(const patchy::OrientedBox& a, const patchy::OrientedBox& b) {
+  return std::abs(a.center_x - b.center_x) < 1e-6 && std::abs(a.center_y - b.center_y) < 1e-6 &&
+         std::abs(a.width - b.width) < 1e-6 && std::abs(a.height - b.height) < 1e-6 &&
+         std::abs(a.angle_degrees - b.angle_degrees) < 1e-9;
+}
+
+bool same_scan_layout(const patchy::SpreadLayout& a, const patchy::SpreadLayout& b) {
+  return same_box(a.spread, b.spread) && std::abs(a.gutter - b.gutter) < 1e-9;
+}
+
+// Everything a scan holds: nothing of it may change when Pages is set for the next scans.
+bool same_scan(const patchy::ui::BookScanEntry& a, const patchy::ui::BookScanEntry& b) {
+  return a.file == b.file && a.dpi == b.dpi && a.capture_mode == b.capture_mode && a.page_mode == b.page_mode &&
+         a.extra_turns == b.extra_turns && a.user_edited == b.user_edited && a.use == b.use &&
+         same_scan_layout(a.layout, b.layout);
+}
+
+bool same_scans(const patchy::ui::BookProject& a, const patchy::ui::BookProject& b) {
+  if (a.scans.size() != b.scans.size()) {
+    return false;
+  }
+  for (std::size_t i = 0; i < a.scans.size(); ++i) {
+    if (!same_scan(a.scans[i], b.scans[i])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+std::vector<patchy::ui::BookScanMode> page_modes(const patchy::ui::BookProject& book) {
+  std::vector<patchy::ui::BookScanMode> modes;
+  for (const auto& scan : book.scans) {
+    modes.push_back(scan.page_mode);
+  }
+  return modes;
+}
+
+std::vector<int> selected_rows(const QListWidget& list) {
+  std::vector<int> rows;
+  for (int row = 0; row < list.count(); ++row) {
+    if (list.item(row)->isSelected()) {
+      rows.push_back(row);
+    }
+  }
+  return rows;
+}
+
+QSize scan_file_size(const QString& project, const patchy::ui::BookScanEntry& scan) {
+  return QImageReader(QDir(project).filePath(scan.file)).size();
+}
+
+// Seth's rule (local-068): with no scan highlighted, Pages is the setting of the scans made
+// from now on. Every scan made so far keeps its pages, boxes, Use, edits and its place in a
+// custom page order; the next scan takes the new setting. A scan that is scanned again
+// keeps its own number of pages and the scan area that goes with it, whatever the setting
+// for the next scans is. A new scan is shown but never highlighted by itself.
+void ui_book_scan_pages_setting_leaves_earlier_scans() {
+  const QString inputs = fresh_artifact_folder(QStringLiteral("ui_book_scan_pages_next_inputs"));
+  const QString project = fresh_artifact_folder(QStringLiteral("ui_book_scan_pages_next_project")) + QStringLiteral("/book");
+  const MixedInputs made = write_mixed_inputs(inputs, 4, 2);
+  // Cover, two spreads, a single page, that page laid elsewhere (Rescan Last), a spread,
+  // and one more spread (the first scan, scanned again).
+  const QStringList files{made.cover,    made.spreads[0], made.spreads[1], made.pages[0],
+                          made.pages[1], made.spreads[2], made.spreads[3]};
+  const EnvGuard scanner("PATCHY_FAKE_BOOK_SCANNER", files.join(QDir::listSeparator()).toUtf8());
+  const EnvGuard bed("PATCHY_FAKE_BOOK_SCANNER_BED", "6x4");
+  const auto one = patchy::ui::BookScanMode::OnePage;
+  const auto two = patchy::ui::BookScanMode::TwoPages;
+  using Ref = patchy::ui::BookPageRef;
+  const auto left = patchy::BookPageSide::Left;
+  const auto right = patchy::BookPageSide::Right;
+  QByteArray saved_json;
+  {
+    patchy::ui::BookScanDialog dialog(nullptr);
+    dialog.set_quiet(true);
+    dialog.show();
+    dialog.set_project_folder(project);
+    dialog.set_title(QStringLiteral("Mixed Book"));
+    dialog.start_cover_scan();
+    wait_for_scan(dialog);
+    if (auto* resolution = dialog.findChild<QComboBox*>(QStringLiteral("bookScanResolutionCombo"))) {
+      resolution->setCurrentIndex(resolution->findData(kDpi));
+    }
+    if (auto* area = dialog.findChild<QComboBox*>(QStringLiteral("bookScanAreaCombo"))) {
+      area->setCurrentIndex(0);  // Book area
+    }
+    dialog.start_page_scanning();
+    for (int i = 0; i < 2; ++i) {
+      dialog.start_page_scan();
+      wait_for_scan(dialog);
+    }
+    auto* pages = dialog.findChild<QComboBox*>(QStringLiteral("bookScanPagesCombo"));
+    auto* note = dialog.findChild<QLabel*>(QStringLiteral("bookScanPagesNote"));
+    auto* status = dialog.findChild<QLabel*>(QStringLiteral("bookScanStatusLabel"));
+    auto* instruction = dialog.findChild<QLabel*>(QStringLiteral("bookScanInstructionLabel"));
+    auto* strip = dialog.findChild<QListWidget*>(QStringLiteral("bookScanPageStrip"));
+    auto* back = dialog.findChild<QPushButton*>(QStringLiteral("bookScanBackToNextButton"));
+    auto* rescan = dialog.findChild<QPushButton*>(QStringLiteral("bookScanRescanButton"));
+    auto* finished = dialog.findChild<QPushButton*>(QStringLiteral("bookScanFinishedButton"));
+    auto* use = dialog.findChild<QComboBox*>(QStringLiteral("bookScanUseCombo"));
+    auto* list = dialog.findChild<QListWidget*>(QStringLiteral("bookScanPagesList"));
+    auto* page_output = dialog.findChild<QComboBox*>(QStringLiteral("bookScanPageOutputCombo"));
+    auto* blank = dialog.findChild<QPushButton*>(QStringLiteral("bookScanBlankPageButton"));
+    auto* turn = dialog.findChild<QPushButton*>(QStringLiteral("bookScanRotatePagesButton"));
+    auto* review_back = dialog.findChild<QPushButton*>(QStringLiteral("bookScanReviewBackButton"));
+    const bool found = pages != nullptr && note != nullptr && status != nullptr && instruction != nullptr &&
+                       strip != nullptr && back != nullptr && rescan != nullptr && finished != nullptr &&
+                       use != nullptr && list != nullptr && page_output != nullptr && blank != nullptr &&
+                       turn != nullptr && review_back != nullptr;
+    const auto& book = dialog.project();
+    CHECK(found && dialog.last_error().isEmpty() && book.scans.size() == 2);
+    if (!found || book.scans.size() != 2) {
+      return;
+    }
+    QApplication::processEvents();
+    // The newest scan is in the editor but not highlighted: nothing is, so Pages is for
+    // the next scans.
+    CHECK(dialog.highlighted_scans().empty() && dialog.selected_scan() == 1 && !dialog.cover_selected());
+    CHECK(selected_rows(*strip).empty() && back->isHidden() && rescan->text() == QStringLiteral("Rescan Last"));
+    CHECK(!note->isHidden() &&
+          note->text() == QStringLiteral("Sets the scans you make next. The scans made so far keep their own."));
+    CHECK(pages->currentIndex() == 0 && book.mode == two && page_modes(book) == std::vector({two, two}));
+    // A spread is scanned as the book area, smaller than the glass.
+    const QSize spread_size = scan_file_size(project, book.scans[0]);
+    CHECK(spread_size.isValid() && spread_size.width() < 1800 && spread_size.height() < 1200);
+
+    // Edits on both scans and a custom page order: a turned page, a page with its own
+    // output and a blank page.
+    drag_gutter(dialog, 1, book.scans[1].layout.gutter + 0.06);
+    CHECK(book.scans[1].user_edited);
+    dialog.select_scan_for_editing(0);
+    use->setCurrentIndex(1);  // Left page only
+    dialog.back_to_next_pages();
+    CHECK(book.scans[0].use == patchy::ui::BookPageUse::LeftOnly && dialog.highlighted_scans().empty());
+    dialog.finish_scanning();
+    CHECK(list->count() == 5);  // front cover, one page and two pages, back cover
+    list->clearSelection();
+    list->setCurrentRow(2);
+    page_output->setCurrentIndex(page_output->findData(static_cast<int>(patchy::BookOutputMode::Color)));
+    list->clearSelection();
+    list->setCurrentRow(2);
+    blank->click();
+    list->clearSelection();
+    list->setCurrentRow(1);
+    turn->click();
+    review_back->click();
+    CHECK(dialog.step() == patchy::ui::BookScanDialog::Step::Scanning && dialog.highlighted_scans().empty());
+    std::vector<Ref> order{{Ref::Kind::FrontCover, -1, left, 0},
+                           {Ref::Kind::Scan, 0, left, 2},
+                           {Ref::Kind::Scan, 1, left, 0, patchy::BookOutputMode::Color},
+                           {Ref::Kind::Blank, -1, left, 0},
+                           {Ref::Kind::Scan, 1, right, 0},
+                           {Ref::Kind::BackCover, -1, left, 0}};
+    CHECK(book.custom_order.has_value() && *book.custom_order == order);
+    const patchy::ui::BookProject before = book;
+
+    // One page per scan with nothing highlighted: the next scans only.
+    pages->setCurrentIndex(1);
+    CHECK(book.mode == one && same_scans(book, before) && book.custom_order == before.custom_order);
+    CHECK(status->text() == QStringLiteral("The next scans hold one page each. Earlier scans were not changed."));
+    CHECK(pages->currentIndex() == 1 && dialog.highlighted_scans().empty() && selected_rows(*strip).empty());
+    CHECK(!use->isHidden());  // the scan in the editor still holds two pages
+    CHECK(instruction->text().contains(QStringLiteral("One page per scan: lay page 4")));
+    // The scans that differ from the book's "mode" carry their own in book.json.
+    CHECK(read_file(QDir(project).filePath(QStringLiteral("book.json"))).count("\"pagesPerScan\": \"two-pages\"") == 2);
+
+    dialog.start_page_scan();
+    wait_for_scan(dialog);
+    CHECK(dialog.last_error().isEmpty() && book.scans.size() == 3);
+    if (book.scans.size() != 3) {
+      return;
+    }
+    QApplication::processEvents();
+    CHECK(book.scans[2].page_mode == one && book.scans[2].file == QStringLiteral("scans/page-0003.png"));
+    CHECK(scan_file_size(project, book.scans[2]) == QSize(1800, 1200));  // the whole glass
+    CHECK(std::abs(book.scans[2].layout.spread.width / kDpi - 1.2) < 0.1);
+    CHECK(std::abs(book.scans[2].layout.spread.center_x - 700.0) < 6.0);
+    CHECK(same_scan(book.scans[0], before.scans[0]) && same_scan(book.scans[1], before.scans[1]));
+    order.push_back({Ref::Kind::Scan, 2, left, 0});
+    CHECK(book.custom_order.has_value() && *book.custom_order == order);
+    // The new scan is shown, with the options of a single page, and nothing is highlighted.
+    CHECK(dialog.highlighted_scans().empty() && dialog.selected_scan() == 2 && selected_rows(*strip).empty());
+    CHECK(back->isHidden() && use->isHidden() && pages->currentIndex() == 1);
+
+    // Two pages per scan again for the next scans: the single page stays one, also when it
+    // is scanned again (Rescan Last), and it is scanned as the whole glass again.
+    const patchy::ui::BookScanEntry single = book.scans[2];
+    pages->setCurrentIndex(0);
+    CHECK(book.mode == two && same_scan(book.scans[2], single));
+    CHECK(status->text() == QStringLiteral("The next scans hold two pages each. Earlier scans were not changed."));
+    {
+      const QByteArray json = read_file(QDir(project).filePath(QStringLiteral("book.json")));
+      CHECK(json.count("\"pagesPerScan\": \"one-page\"") == 1 && !json.contains("\"pagesPerScan\": \"two-pages\""));
+    }
+    dialog.rescan_last();
+    wait_for_scan(dialog);
+    CHECK(dialog.last_error().isEmpty() && book.scans.size() == 3);
+    CHECK(book.scans[2].page_mode == one && book.scans[2].file == single.file && book.mode == two);
+    CHECK(scan_file_size(project, book.scans[2]) == QSize(1800, 1200));
+    CHECK(std::abs(book.scans[2].layout.spread.center_x - 730.0) < 6.0);
+    CHECK(std::abs(book.scans[2].layout.spread.width / kDpi - 1.2) < 0.1);
+    CHECK(*book.custom_order == order && dialog.highlighted_scans().empty());
+    CHECK(rescan->text() == QStringLiteral("Rescan Last"));
+    patchy::test::ui::save_widget_artifact("ui_book_scan_mixed_nothing_highlighted", dialog);
+
+    // The next scan is a spread again.
+    dialog.start_page_scan();
+    wait_for_scan(dialog);
+    CHECK(dialog.last_error().isEmpty() && book.scans.size() == 4);
+    if (book.scans.size() != 4) {
+      return;
+    }
+    QApplication::processEvents();
+    CHECK(book.scans[3].page_mode == two && book.scans[3].file == QStringLiteral("scans/spread-0004.png"));
+    CHECK(scan_file_size(project, book.scans[3]) == spread_size);
+    CHECK(std::abs(book.scans[3].layout.gutter - 0.5) < 0.02);
+    order.push_back({Ref::Kind::Scan, 3, left, 0});
+    order.push_back({Ref::Kind::Scan, 3, right, 0});
+    CHECK(*book.custom_order == order);
+    // One page, two, one and two: six pages so far, pages 7 and 8 next.
+    CHECK(finished->text().contains(QStringLiteral("6")));
+    CHECK(instruction->text().contains(QStringLiteral("Turn to pages 7 and 8")));
+    CHECK(strip->count() == 8 && strip->item(7)->text() == QStringLiteral("6"));
+
+    // A highlighted scan is scanned again in its own number of pages too: the first
+    // spread, while the next scans are set to one page.
+    pages->setCurrentIndex(1);
+    CHECK(book.mode == one);
+    dialog.select_scan_for_editing(0);
+    CHECK(pages->currentIndex() == 0);  // that scan's own
+    CHECK(note->text() == QStringLiteral("Changes scan 1 only. The next scans keep their setting."));
+    dialog.rescan_selected();
+    wait_for_scan(dialog);
+    CHECK(dialog.last_error().isEmpty() && book.scans.size() == 4);
+    CHECK(book.scans[0].page_mode == two && book.scans[0].file == before.scans[0].file);
+    CHECK(book.scans[0].use == patchy::ui::BookPageUse::LeftOnly);
+    CHECK(scan_file_size(project, book.scans[0]) == spread_size);
+    CHECK(dialog.highlighted_scans() == std::vector<int>({0}) && book.mode == one);
+    dialog.back_to_next_pages();
+    CHECK(pages->currentIndex() == 1 && page_modes(book) == std::vector({two, two, one, two}));
+
+    // Every page of the mixed book gets the one page size.
+    CHECK(patchy::ui::measured_page_sizes(book).size() == 6);
+    const auto size = patchy::ui::resolved_page_size(book);
+    CHECK(std::abs(size.width - 1.2) < 0.06 && std::abs(size.height - 1.6) < 0.06);
+    saved_json = patchy::ui::book_project_json(book);
+    dialog.reject();
+  }
+  // Saved and read back, scan by scan.
+  const auto loaded = patchy::ui::load_book_project(project, nullptr);
+  CHECK(loaded.has_value());
+  if (!loaded) {
+    return;
+  }
+  CHECK(patchy::ui::book_project_json(*loaded) == saved_json);
+  CHECK(loaded->mode == one && page_modes(*loaded) == std::vector({two, two, one, two}));
+  // Continued: the setting for the next scans, changed there, still reaches no scan.
+  patchy::ui::BookScanDialog resumed(nullptr);
+  resumed.set_quiet(true);
+  resumed.set_project_folder(project);
+  resumed.continue_book();
+  CHECK(resumed.step() == patchy::ui::BookScanDialog::Step::Scanning && resumed.highlighted_scans().empty());
+  auto* pages = resumed.findChild<QComboBox*>(QStringLiteral("bookScanPagesCombo"));
+  CHECK(pages != nullptr && pages->currentIndex() == 1);
+  if (pages != nullptr) {
+    pages->setCurrentIndex(0);
+  }
+  CHECK(resumed.project().mode == two && same_scans(resumed.project(), *loaded));
+  resumed.reject();
+}
+
+// The page strip's highlight is by scan and is the user's alone: a click highlights one
+// scan (both pages of a spread), Ctrl+click adds or removes one, Shift+click takes a range,
+// Select All Scans and Ctrl+A take every scan, and a cover is shown alone. Pages changes
+// exactly the highlighted scans: one, several, all, or a mix of both kinds.
+void ui_book_scan_strip_highlights_scans() {
+  const QString inputs = fresh_artifact_folder(QStringLiteral("ui_book_scan_highlight_inputs"));
+  const QString project = fresh_artifact_folder(QStringLiteral("ui_book_scan_highlight_project")) + QStringLiteral("/book");
+  const EnvGuard scanner("PATCHY_FAKE_BOOK_SCANNER", write_book_inputs(inputs, 5).join(QDir::listSeparator()).toUtf8());
+  const EnvGuard bed("PATCHY_FAKE_BOOK_SCANNER_BED", "3x2");
+  const auto one = patchy::ui::BookScanMode::OnePage;
+  const auto two = patchy::ui::BookScanMode::TwoPages;
+  patchy::ui::BookScanDialog dialog(nullptr);
+  dialog.set_quiet(true);
+  dialog.show();
+  dialog.set_project_folder(project);
+  dialog.set_title(QStringLiteral("Mixed Book"));
+  dialog.start_cover_scan();
+  wait_for_scan(dialog);
+  dialog.start_page_scanning();
+  auto* pages = dialog.findChild<QComboBox*>(QStringLiteral("bookScanPagesCombo"));
+  auto* note = dialog.findChild<QLabel*>(QStringLiteral("bookScanPagesNote"));
+  auto* status = dialog.findChild<QLabel*>(QStringLiteral("bookScanStatusLabel"));
+  auto* instruction = dialog.findChild<QLabel*>(QStringLiteral("bookScanInstructionLabel"));
+  auto* strip = dialog.findChild<QListWidget*>(QStringLiteral("bookScanPageStrip"));
+  auto* back = dialog.findChild<QPushButton*>(QStringLiteral("bookScanBackToNextButton"));
+  auto* rescan = dialog.findChild<QPushButton*>(QStringLiteral("bookScanRescanButton"));
+  auto* select_all = dialog.findChild<QPushButton*>(QStringLiteral("bookScanSelectAllButton"));
+  auto* scan = dialog.findChild<QPushButton*>(QStringLiteral("bookScanScanButton"));
+  auto* use = dialog.findChild<QComboBox*>(QStringLiteral("bookScanUseCombo"));
+  auto* tilt = dialog.findChild<QDoubleSpinBox*>(QStringLiteral("bookScanSpreadTiltSpin"));
+  const bool found = pages != nullptr && note != nullptr && status != nullptr && instruction != nullptr &&
+                     strip != nullptr && back != nullptr && rescan != nullptr && select_all != nullptr &&
+                     scan != nullptr && use != nullptr && tilt != nullptr;
+  CHECK(found);
+  if (!found) {
+    return;
+  }
+  // No scan yet: nothing to highlight, and no note.
+  CHECK(!select_all->isEnabled() && note->isHidden());
+  // Three spreads, then one scan of a single page; the next scans hold two pages again.
+  for (int i = 0; i < 3; ++i) {
+    dialog.start_page_scan();
+    wait_for_scan(dialog);
+  }
+  pages->setCurrentIndex(1);
+  dialog.start_page_scan();
+  wait_for_scan(dialog);
+  pages->setCurrentIndex(0);
+  const auto& book = dialog.project();
+  CHECK(dialog.last_error().isEmpty() && book.mode == two && page_modes(book) == std::vector({two, two, two, one}));
+  if (book.scans.size() != 4) {
+    return;
+  }
+  QApplication::processEvents();
+  // Front cover, pages 1 to 7, back cover.
+  CHECK(strip->count() == 9 && strip->item(0)->text() == QStringLiteral("Front cover"));
+  CHECK(strip->item(1)->text() == QStringLiteral("1") && strip->item(7)->text() == QStringLiteral("7"));
+  CHECK(strip->item(8)->text() == QStringLiteral("Back cover"));
+  CHECK(select_all->isEnabled() && dialog.highlighted_scans().empty() && selected_rows(*strip).empty());
+  const auto click = [strip](int row, Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
+    strip->scrollToItem(strip->item(row));
+    QTest::mouseClick(strip->viewport(), Qt::LeftButton, modifiers, strip->visualItemRect(strip->item(row)).center());
+    QApplication::processEvents();
+  };
+  const auto picked = [&dialog] { return dialog.highlighted_scans(); };
+
+  // A plain click highlights one scan: both pages of its spread.
+  click(3);
+  CHECK(picked() == std::vector<int>({1}) && dialog.selected_scan() == 1);
+  CHECK(selected_rows(*strip) == std::vector<int>({3, 4}));
+  CHECK(!back->isHidden() && rescan->text() == QStringLiteral("Rescan This Scan"));
+  CHECK(note->text() == QStringLiteral("Changes scan 2 only. The next scans keep their setting."));
+  CHECK(instruction->text().contains(QStringLiteral("Editing scan 2 of 4")));
+  CHECK(pages->currentIndex() == 0 && !use->isHidden());
+  // The newest scan is highlighted by a click like any other.
+  click(7);
+  CHECK(picked() == std::vector<int>({3}) && dialog.selected_scan() == 3);
+  CHECK(selected_rows(*strip) == std::vector<int>({7}));
+  CHECK(!back->isHidden() && rescan->text() == QStringLiteral("Rescan This Scan"));
+  CHECK(pages->currentIndex() == 1 && use->isHidden());
+  tilt->setValue(2.0);  // an edit of its own, for later
+  CHECK(book.scans[3].user_edited && std::abs(book.scans[3].layout.spread.angle_degrees - 2.0) < 1e-9);
+
+  // Ctrl+click adds a scan, and the editor shows the one clicked.
+  click(1, Qt::ControlModifier);
+  CHECK(picked() == std::vector<int>({0, 3}) && dialog.selected_scan() == 0);
+  CHECK(selected_rows(*strip) == std::vector<int>({1, 2, 7}));
+  CHECK(note->text().contains(QStringLiteral("Changes the 2 highlighted scan")));
+  CHECK(instruction->text().contains(QStringLiteral("Editing scan 1 of 4")) &&
+        instruction->text().contains(QStringLiteral("act on scan 1")));
+  // A spread and a single page: Pages claims neither.
+  CHECK(pages->currentIndex() == -1 && pages->currentText().isEmpty());
+  CHECK(pages->placeholderText() == QStringLiteral("Mixed"));
+  // Use reaches the highlighted scans that hold two pages: scan 1 here. The single page
+  // highlighted with it has no sides and is left as it is.
+  use->setCurrentIndex(2);  // Right page only
+  CHECK(book.scans[0].use == patchy::ui::BookPageUse::RightOnly && book.scans[3].use == patchy::ui::BookPageUse::Both);
+  CHECK(strip->count() == 8 && picked() == std::vector<int>({0, 3}));
+  use->setCurrentIndex(0);
+  CHECK(strip->count() == 9 && selected_rows(*strip) == std::vector<int>({1, 2, 7}));
+  patchy::test::ui::save_widget_artifact("ui_book_scan_scans_highlighted", dialog);
+
+  // Ctrl+click on a highlighted scan takes it out; the last one out returns to the next pages.
+  click(1, Qt::ControlModifier);
+  CHECK(picked() == std::vector<int>({3}) && dialog.selected_scan() == 3);
+  click(7, Qt::ControlModifier);
+  CHECK(picked().empty() && dialog.selected_scan() == 3 && selected_rows(*strip).empty());
+  CHECK(back->isHidden() && rescan->text() == QStringLiteral("Rescan Last") && pages->currentIndex() == 0);
+
+  // Shift+click takes every scan from the last one clicked to this one.
+  click(1);
+  click(6, Qt::ShiftModifier);
+  CHECK(picked() == std::vector<int>({0, 1, 2}) && dialog.selected_scan() == 2);
+  CHECK(selected_rows(*strip) == std::vector<int>({1, 2, 3, 4, 5, 6}));
+  click(3, Qt::ShiftModifier);
+  CHECK(picked() == std::vector<int>({0, 1}) && dialog.selected_scan() == 1);
+  // Up to a cover: every scan on the way, never the cover.
+  click(8, Qt::ShiftModifier);
+  CHECK(picked() == std::vector<int>({0, 1, 2, 3}) && !dialog.cover_selected());
+  CHECK(!strip->item(0)->isSelected() && !strip->item(8)->isSelected());
+  CHECK(note->text().contains(QStringLiteral("Changes the 4 highlighted scan")));
+
+  // A cover is shown alone, whatever key is held, and Pages is not for covers.
+  click(0, Qt::ControlModifier);
+  CHECK(dialog.cover_selected() && picked().empty());
+  CHECK(selected_rows(*strip) == std::vector<int>({0, 8}));
+  CHECK(pages->isHidden() && note->isHidden() && use->isHidden());
+  const patchy::ui::BookProject with_cover = book;
+  dialog.set_scan_mode(one);
+  CHECK(same_scans(book, with_cover) && book.mode == two);
+
+  // Select All Scans, from the cover too: every scan, no cover.
+  select_all->click();
+  CHECK(!dialog.cover_selected() && picked() == std::vector<int>({0, 1, 2, 3}) && dialog.selected_scan() == 3);
+  CHECK(selected_rows(*strip) == std::vector<int>({1, 2, 3, 4, 5, 6, 7}));
+  CHECK(!pages->isHidden() && pages->currentIndex() == -1);
+  // All highlighted, of both kinds: One page changes the three spreads and leaves the scan
+  // that already holds one page, with its edit. The next scans keep two pages.
+  pages->setCurrentIndex(1);
+  CHECK(page_modes(book) == std::vector({one, one, one, one}) && book.mode == two);
+  CHECK(book.scans[3].user_edited && std::abs(book.scans[3].layout.spread.angle_degrees - 2.0) < 1e-9);
+  CHECK(!book.scans[0].user_edited && std::abs(book.scans[0].layout.spread.width / book.scans[0].dpi - 2.4) < 0.1);
+  CHECK(status->text().contains(QStringLiteral("3 highlighted scan")) &&
+        status->text().contains(QStringLiteral("one page")));
+  CHECK(pages->currentIndex() == 1 && picked() == std::vector<int>({0, 1, 2, 3}));
+  CHECK(strip->count() == 6);  // the covers and four single pages
+  // And all of them to two pages.
+  pages->setCurrentIndex(0);
+  CHECK(page_modes(book) == std::vector({two, two, two, two}) && book.mode == two);
+  CHECK(!book.scans[3].user_edited);
+  CHECK(status->text().contains(QStringLiteral("4 highlighted scan")) &&
+        status->text().contains(QStringLiteral("two pages")));
+  // Several, not all.
+  dialog.highlight_scans({1, 2});
+  CHECK(picked() == std::vector<int>({1, 2}) && dialog.selected_scan() == 2);
+  pages->setCurrentIndex(1);
+  CHECK(page_modes(book) == std::vector({two, one, one, two}));
+  CHECK(status->text().contains(QStringLiteral("2 highlighted scan")));
+  // One.
+  dialog.select_scan_for_editing(1);
+  pages->setCurrentIndex(0);
+  CHECK(page_modes(book) == std::vector({two, two, one, two}));
+  CHECK(status->text() == QStringLiteral("Scan 2 now holds two pages."));
+  CHECK(book.mode == two);
+  dialog.back_to_next_pages();
+  CHECK(picked().empty() && pages->currentIndex() == 0);
+
+  // Ctrl+A highlights every scan, except while a field takes the key for its own text.
+  dialog.activateWindow();
+  scan->setFocus();
+  QTest::keyClick(scan, Qt::Key_A, Qt::ControlModifier);
+  CHECK(process_events_until([&picked] { return picked().size() == 4; }, 2000));
+  dialog.back_to_next_pages();
+  tilt->setFocus();
+  QTest::keyClick(tilt, Qt::Key_A, Qt::ControlModifier);
+  QApplication::processEvents();
+  CHECK(picked().empty());
+
+  // A new scan drops the highlight and is shown without one.
+  dialog.highlight_scans({0, 1});
+  CHECK(picked() == std::vector<int>({0, 1}));
+  dialog.start_page_scan();
+  wait_for_scan(dialog);
+  QApplication::processEvents();
+  CHECK(dialog.last_error().isEmpty() && book.scans.size() == 5);
+  CHECK(picked().empty() && dialog.selected_scan() == 4 && selected_rows(*strip).empty() && back->isHidden());
+  dialog.reject();
+}
+
+// A custom page order survives a change of pages per scan: only the changed scans' pages
+// are replaced, where they stand. Blank pages, covers, the other scans, deleted pages and a
+// page's own turn and output stay; right to left puts the right page first.
+void ui_book_scan_mixed_book_keeps_page_order() {
+  using Ref = patchy::ui::BookPageRef;
+  const auto left = patchy::BookPageSide::Left;
+  const auto right = patchy::BookPageSide::Right;
+  const auto one = patchy::ui::BookScanMode::OnePage;
+  const auto two = patchy::ui::BookScanMode::TwoPages;
+  const auto ltr = patchy::ui::BookReadingDirection::LeftToRight;
+  const auto rtl = patchy::ui::BookReadingDirection::RightToLeft;
+  const auto color = patchy::BookOutputMode::Color;
+  const Ref front{Ref::Kind::FrontCover, -1, left, 0};
+  const Ref back_cover{Ref::Kind::BackCover, -1, left, 0};
+  const Ref blank_page{Ref::Kind::Blank, -1, left, 0};
+  {
+    // Two pages to one: one entry at the first place the scan had, with that entry's turn.
+    std::vector<Ref> order{front,
+                           {Ref::Kind::Scan, 0, left, 0},
+                           blank_page,
+                           {Ref::Kind::Scan, 0, right, 2, color},
+                           {Ref::Kind::Scan, 1, left, 0},
+                           {Ref::Kind::Scan, 1, right, 0},
+                           back_cover};
+    patchy::ui::replace_scan_pages_in_order(order, 0, one, ltr);
+    CHECK(order == std::vector<Ref>({front,
+                                     {Ref::Kind::Scan, 0, left, 0},
+                                     blank_page,
+                                     {Ref::Kind::Scan, 1, left, 0},
+                                     {Ref::Kind::Scan, 1, right, 0},
+                                     back_cover}));
+    // One page to two: the second page right after the first.
+    patchy::ui::replace_scan_pages_in_order(order, 0, two, ltr);
+    CHECK(order == std::vector<Ref>({front,
+                                     {Ref::Kind::Scan, 0, left, 0},
+                                     {Ref::Kind::Scan, 0, right, 0},
+                                     blank_page,
+                                     {Ref::Kind::Scan, 1, left, 0},
+                                     {Ref::Kind::Scan, 1, right, 0},
+                                     back_cover}));
+    // Right to left: the right page first; both pages take the entry's turn and output.
+    std::vector<Ref> turned{{Ref::Kind::Scan, 1, left, 2, color}, blank_page, {Ref::Kind::Scan, 0, left, 0}};
+    patchy::ui::replace_scan_pages_in_order(turned, 1, two, rtl);
+    CHECK(turned == std::vector<Ref>({{Ref::Kind::Scan, 1, right, 2, color},
+                                      {Ref::Kind::Scan, 1, left, 2, color},
+                                      blank_page,
+                                      {Ref::Kind::Scan, 0, left, 0}}));
+    // Only the right page of a spread was left: the single page takes its place.
+    std::vector<Ref> right_only{{Ref::Kind::Scan, 0, left, 0}, blank_page, {Ref::Kind::Scan, 1, right, 2, color}};
+    patchy::ui::replace_scan_pages_in_order(right_only, 1, one, ltr);
+    CHECK(right_only ==
+          std::vector<Ref>({{Ref::Kind::Scan, 0, left, 0}, blank_page, {Ref::Kind::Scan, 1, left, 2, color}}));
+    // A scan whose pages were all deleted stays out, both ways.
+    std::vector<Ref> deleted{{Ref::Kind::Scan, 0, left, 0}, blank_page};
+    const std::vector<Ref> kept = deleted;
+    patchy::ui::replace_scan_pages_in_order(deleted, 1, two, ltr);
+    CHECK(deleted == kept);
+    patchy::ui::replace_scan_pages_in_order(deleted, 1, one, ltr);
+    CHECK(deleted == kept);
+  }
+
+  // In the wizard, on a right-to-left book.
+  const patchy::test::ui::SettingsGroupRestorer book_settings(QStringLiteral("bookScan"));
+  const QString inputs = fresh_artifact_folder(QStringLiteral("ui_book_scan_order_inputs"));
+  const QString project = fresh_artifact_folder(QStringLiteral("ui_book_scan_order_project")) + QStringLiteral("/book");
+  const EnvGuard scanner("PATCHY_FAKE_BOOK_SCANNER", write_book_inputs(inputs, 3).join(QDir::listSeparator()).toUtf8());
+  const EnvGuard bed("PATCHY_FAKE_BOOK_SCANNER_BED", "3x2");
+  patchy::ui::BookScanDialog dialog(nullptr);
+  dialog.set_quiet(true);
+  dialog.show();
+  dialog.set_project_folder(project);
+  dialog.set_title(QStringLiteral("Right to Left"));
+  dialog.start_cover_scan();
+  wait_for_scan(dialog);
+  auto* direction = dialog.findChild<QComboBox*>(QStringLiteral("bookScanDirectionCombo"));
+  CHECK(direction != nullptr);
+  if (direction == nullptr) {
+    return;
+  }
+  direction->setCurrentIndex(1);  // Right to left
+  dialog.start_page_scanning();
+  for (int i = 0; i < 3; ++i) {
+    dialog.start_page_scan();
+    wait_for_scan(dialog);
+  }
+  const auto& book = dialog.project();
+  CHECK(dialog.last_error().isEmpty() && book.scans.size() == 3 && book.direction == rtl);
+  auto* pages = dialog.findChild<QComboBox*>(QStringLiteral("bookScanPagesCombo"));
+  auto* strip = dialog.findChild<QListWidget*>(QStringLiteral("bookScanPageStrip"));
+  auto* list = dialog.findChild<QListWidget*>(QStringLiteral("bookScanPagesList"));
+  auto* page_output = dialog.findChild<QComboBox*>(QStringLiteral("bookScanPageOutputCombo"));
+  auto* blank = dialog.findChild<QPushButton*>(QStringLiteral("bookScanBlankPageButton"));
+  auto* remove = dialog.findChild<QPushButton*>(QStringLiteral("bookScanDeletePagesButton"));
+  auto* review_back = dialog.findChild<QPushButton*>(QStringLiteral("bookScanReviewBackButton"));
+  const bool found = pages != nullptr && strip != nullptr && list != nullptr && page_output != nullptr &&
+                     blank != nullptr && remove != nullptr && review_back != nullptr;
+  CHECK(found);
+  if (!found || book.scans.size() != 3) {
+    return;
+  }
+  // Review: the third scan's pages deleted, the second scan's right page in color, a blank
+  // page after the first page.
+  dialog.finish_scanning();
+  CHECK(list->count() == 8);
+  list->clearSelection();
+  list->item(5)->setSelected(true);
+  list->item(6)->setSelected(true);
+  remove->click();
+  list->clearSelection();
+  list->setCurrentRow(3);
+  page_output->setCurrentIndex(page_output->findData(static_cast<int>(color)));
+  list->clearSelection();
+  list->setCurrentRow(1);
+  blank->click();
+  review_back->click();
+  CHECK(dialog.step() == patchy::ui::BookScanDialog::Step::Scanning);
+  const std::vector<Ref> start{front,
+                               {Ref::Kind::Scan, 0, right, 0},
+                               blank_page,
+                               {Ref::Kind::Scan, 0, left, 0},
+                               {Ref::Kind::Scan, 1, right, 0, color},
+                               {Ref::Kind::Scan, 1, left, 0},
+                               back_cover};
+  CHECK(book.custom_order.has_value() && *book.custom_order == start);
+  if (!book.custom_order) {
+    return;
+  }
+  // The second scan to one page: one entry where its first page stood, still in color.
+  dialog.select_scan_for_editing(1);
+  pages->setCurrentIndex(1);
+  const std::vector<Ref> single{front,
+                                {Ref::Kind::Scan, 0, right, 0},
+                                blank_page,
+                                {Ref::Kind::Scan, 0, left, 0},
+                                {Ref::Kind::Scan, 1, left, 0, color},
+                                back_cover};
+  CHECK(book.scans[1].page_mode == one && *book.custom_order == single);
+  // The third scan, whose pages were deleted: it changes and stays out of the order.
+  dialog.select_scan_for_editing(2);
+  pages->setCurrentIndex(1);
+  CHECK(book.scans[2].page_mode == one && *book.custom_order == single);
+  // The second scan back to two pages: the right page first, as the book reads.
+  dialog.select_scan_for_editing(1);
+  pages->setCurrentIndex(0);
+  const std::vector<Ref> again{front,
+                               {Ref::Kind::Scan, 0, right, 0},
+                               blank_page,
+                               {Ref::Kind::Scan, 0, left, 0},
+                               {Ref::Kind::Scan, 1, right, 0, color},
+                               {Ref::Kind::Scan, 1, left, 0, color},
+                               back_cover};
+  CHECK(page_modes(book) == std::vector({two, two, one}) && *book.custom_order == again);
+  dialog.back_to_next_pages();
+  // The strip follows that order (the blank page is not a scan and has no thumbnail).
+  CHECK(strip->count() == 6 && strip->item(4)->text() == QStringLiteral("4"));
+  // The PDF has the seven pages of the order, all one size.
+  dialog.finish_scanning();
+  const QString pdf_path = QDir(inputs).filePath(QStringLiteral("order.pdf"));
+  CHECK(dialog.export_pdf(pdf_path, false));
+  const QStringList boxes = media_boxes(read_file(pdf_path));
+  CHECK(boxes.size() == 7 && QSet<QString>(boxes.begin(), boxes.end()).size() == 1);
+  const auto saved = patchy::ui::load_book_project(project, nullptr);
+  CHECK(saved.has_value() && saved->custom_order && *saved->custom_order == again);
+  CHECK(saved.has_value() && page_modes(*saved) == std::vector({two, two, one}));
+  dialog.reject();
+}
+
+// Top of the book in a book that mixes spreads and single pages: half a turn keeps every
+// box and swaps sides only where a scan has two (its Use choice and its entries in a custom
+// order); a quarter turn detects every scan again in its own number of pages. The mixed
+// book exports, from the wizard and from a script, and a manifest without the per-scan key
+// (a book saved before a book could mix both) reads every scan in the book's mode.
+void ui_book_scan_mixed_book_turns_and_export() {
+  const patchy::test::ui::SettingsGroupRestorer book_settings(QStringLiteral("bookScan"));
+  using Ref = patchy::ui::BookPageRef;
+  const auto left = patchy::BookPageSide::Left;
+  const auto right = patchy::BookPageSide::Right;
+  const auto one = patchy::ui::BookScanMode::OnePage;
+  const auto two = patchy::ui::BookScanMode::TwoPages;
+  const QString inputs = fresh_artifact_folder(QStringLiteral("ui_book_scan_mixed_turn_inputs"));
+  const QString project = fresh_artifact_folder(QStringLiteral("ui_book_scan_mixed_turn_project")) + QStringLiteral("/book");
+  const QString pdf_path = QDir(inputs).filePath(QStringLiteral("mixed.pdf"));
+  {
+    const EnvGuard scanner("PATCHY_FAKE_BOOK_SCANNER", write_book_inputs(inputs, 3).join(QDir::listSeparator()).toUtf8());
+    const EnvGuard bed("PATCHY_FAKE_BOOK_SCANNER_BED", "3x2");
+    patchy::ui::BookScanDialog dialog(nullptr);
+    dialog.set_quiet(true);
+    dialog.show();
+    dialog.set_project_folder(project);
+    dialog.set_title(QStringLiteral("Mixed Turns"));
+    dialog.start_cover_scan();
+    wait_for_scan(dialog);
+    if (auto* cover_up = dialog.findChild<QComboBox*>(QStringLiteral("bookScanUpCombo"))) {
+      cover_up->setCurrentIndex(0);  // Up, whatever the last book used
+    }
+    dialog.start_page_scanning();
+    for (int i = 0; i < 3; ++i) {
+      dialog.start_page_scan();
+      wait_for_scan(dialog);
+    }
+    const auto& book = dialog.project();
+    auto* pages = dialog.findChild<QComboBox*>(QStringLiteral("bookScanPagesCombo"));
+    auto* use = dialog.findChild<QComboBox*>(QStringLiteral("bookScanUseCombo"));
+    auto* up = dialog.findChild<QComboBox*>(QStringLiteral("bookScanScanningUpCombo"));
+    auto* list = dialog.findChild<QListWidget*>(QStringLiteral("bookScanPagesList"));
+    auto* turn = dialog.findChild<QPushButton*>(QStringLiteral("bookScanRotatePagesButton"));
+    auto* review_back = dialog.findChild<QPushButton*>(QStringLiteral("bookScanReviewBackButton"));
+    auto* review_margin = dialog.findChild<QDoubleSpinBox*>(QStringLiteral("bookScanReviewBindingMarginSpin"));
+    const bool found = pages != nullptr && use != nullptr && up != nullptr && list != nullptr && turn != nullptr &&
+                       review_back != nullptr && review_margin != nullptr;
+    CHECK(found && dialog.last_error().isEmpty() && book.scans.size() == 3 && book.up_turns == 0);
+    if (!found || book.scans.size() != 3) {
+      return;
+    }
+    // The second scan holds one page; the third uses only its left page.
+    dialog.select_scan_for_editing(1);
+    pages->setCurrentIndex(1);
+    dialog.select_scan_for_editing(2);
+    use->setCurrentIndex(1);  // Left page only
+    dialog.back_to_next_pages();
+    CHECK(page_modes(book) == std::vector({two, one, two}));
+    // A custom order: the first page turned.
+    dialog.finish_scanning();
+    CHECK(list->count() == 6);  // front cover, two pages, one page, one page, back cover
+    // The binding margin stays offered while any scan holds two pages.
+    CHECK(!review_margin->isHidden());
+    list->clearSelection();
+    list->setCurrentRow(1);
+    turn->click();
+    review_back->click();
+    const std::vector<Ref> order{{Ref::Kind::FrontCover, -1, left, 0}, {Ref::Kind::Scan, 0, left, 2},
+                                 {Ref::Kind::Scan, 0, right, 0},       {Ref::Kind::Scan, 1, left, 0},
+                                 {Ref::Kind::Scan, 2, left, 0},        {Ref::Kind::BackCover, -1, left, 0}};
+    CHECK(book.custom_order.has_value() && *book.custom_order == order);
+    const patchy::ui::BookProject before = book;
+
+    // Half a turn: boxes turned with the scans, sides swapped only for the spreads.
+    up->setCurrentIndex(2);  // Down
+    CHECK(book.up_turns == 2 && page_modes(book) == std::vector({two, one, two}));
+    CHECK(book.scans[2].use == patchy::ui::BookPageUse::RightOnly && book.scans[1].use == patchy::ui::BookPageUse::Both);
+    CHECK(std::abs(book.scans[0].layout.gutter - (1.0 - before.scans[0].layout.gutter)) < 1e-9);
+    CHECK(std::abs(book.scans[1].layout.spread.center_x - (900.0 - before.scans[1].layout.spread.center_x)) < 1e-6);
+    CHECK(std::abs(book.scans[1].layout.spread.center_y - (600.0 - before.scans[1].layout.spread.center_y)) < 1e-6);
+    CHECK(std::abs(book.scans[1].layout.spread.width - before.scans[1].layout.spread.width) < 1e-6);
+    const std::vector<Ref> half{{Ref::Kind::FrontCover, -1, left, 0}, {Ref::Kind::Scan, 0, right, 2},
+                                {Ref::Kind::Scan, 0, left, 0},        {Ref::Kind::Scan, 1, left, 0},
+                                {Ref::Kind::Scan, 2, right, 0},       {Ref::Kind::BackCover, -1, left, 0}};
+    CHECK(book.custom_order.has_value() && *book.custom_order == half);
+    // And back: everything as it was.
+    up->setCurrentIndex(0);  // Up
+    CHECK(book.up_turns == 0 && *book.custom_order == order);
+    for (std::size_t i = 0; i < 3; ++i) {
+      CHECK(book.scans[i].use == before.scans[i].use && same_scan_layout(book.scans[i].layout, before.scans[i].layout));
+    }
+
+    // A quarter turn detects every scan again, each in its own number of pages.
+    up->setCurrentIndex(1);  // Right
+    CHECK(book.up_turns == 3 && page_modes(book) == std::vector({two, one, two}));
+    CHECK(*book.custom_order == order && patchy::ui::book_page_order(book).size() == 6);
+    for (const auto& scan : book.scans) {
+      CHECK(!scan.user_edited);
+    }
+    {
+      // The single page is the whole open book, lying on its side now.
+      const auto& box = book.scans[1].layout.spread;
+      CHECK(std::abs(std::min(box.width, box.height) / book.scans[1].dpi - 1.6) < 0.1);
+      CHECK(std::abs(std::max(box.width, box.height) / book.scans[1].dpi - 2.4) < 0.1);
+    }
+    up->setCurrentIndex(0);  // Up
+    CHECK(book.up_turns == 0 && page_modes(book) == std::vector({two, one, two}));
+    CHECK(std::abs(book.scans[0].layout.gutter - 0.5) < 0.02 && std::abs(book.scans[2].layout.gutter - 0.5) < 0.02);
+    CHECK(std::abs(book.scans[1].layout.spread.width / book.scans[1].dpi - 2.4) < 0.1);
+
+    // The PDF: six pages of one size.
+    dialog.finish_scanning();
+    CHECK(dialog.export_pdf(pdf_path, false));
+    const QStringList boxes = media_boxes(read_file(pdf_path));
+    CHECK(boxes.size() == 6 && QSet<QString>(boxes.begin(), boxes.end()).size() == 1);
+    dialog.reject();
+  }
+  // The saved book: only the scan that differs from the book's "mode" carries the key.
+  const QByteArray json = read_file(QDir(project).filePath(QStringLiteral("book.json")));
+  CHECK(json.count("\"pagesPerScan\"") == 1 && json.contains("\"pagesPerScan\": \"one-page\""));
+  CHECK(json.contains("\"mode\": \"two-pages\"") && json.contains("\"version\": 1"));
+  const auto saved = patchy::ui::book_project_from_json(json, nullptr);
+  CHECK(saved.has_value() && page_modes(*saved) == std::vector({two, one, two}) && saved->mode == two);
+  // Without the key, as an earlier Patchy wrote and reads it: every scan in the book's mode.
+  QString text = QString::fromUtf8(json);
+  text.remove(QRegularExpression(QStringLiteral(R"(\s*"pagesPerScan": "[a-z-]+",)")));
+  CHECK(!text.contains(QStringLiteral("pagesPerScan")));
+  const auto old_two = patchy::ui::book_project_from_json(text.toUtf8(), nullptr);
+  CHECK(old_two.has_value() && page_modes(*old_two) == std::vector({two, two, two}) && old_two->mode == two);
+  text.replace(QStringLiteral("\"mode\": \"two-pages\""), QStringLiteral("\"mode\": \"one-page\""));
+  const auto old_one = patchy::ui::book_project_from_json(text.toUtf8(), nullptr);
+  CHECK(old_one.has_value() && page_modes(*old_one) == std::vector({one, one, one}) && old_one->mode == one);
+  if (old_one) {
+    // Read into each scan: the next scans' setting, changed later, does not reach them, and
+    // the scans then carry their own key.
+    patchy::ui::BookProject changed = *old_one;
+    changed.mode = two;
+    CHECK(patchy::ui::generated_page_order(changed).size() == 5);  // two covers and three single pages
+    CHECK(patchy::ui::book_project_json(changed).count("\"pagesPerScan\": \"one-page\"") == 3);
+  }
+
+  // A script exports the mixed book as the wizard did.
+  patchy::ui::MainWindow window;
+  show_window(window);
+  const QString script_pdf = QDir(inputs).filePath(QStringLiteral("mixed-script.pdf"));
+  const auto json_string = [](const QString& value) {
+    return QString::fromUtf8(QJsonDocument(QJsonArray{value}).toJson(QJsonDocument::Compact)).chopped(1).mid(1);
+  };
+  CHECK(run_script(window, QStringLiteral(R"JS(
+    var pages = app.buildBookPdf(%1, %2);
+    if (pages !== 6) throw new Error('pages ' + pages);
+    console.log('mixed-book-ok');
+  )JS")
+                                  .arg(json_string(project), json_string(script_pdf))));
+  CHECK(backlog_contains(window, QStringLiteral("mixed-book-ok")));
+  const QStringList script_boxes = media_boxes(read_file(script_pdf));
+  CHECK(script_boxes.size() == 6 && script_boxes == media_boxes(read_file(pdf_path)));
+}
+
+// "Detect the pages on each scan" off in a book of both kinds: a new scan takes the boxes
+// of the nearest earlier scan that holds the same number of pages and lies in the same scan
+// area. A spread's boxes never become a single page's or the reverse, a scan turned into
+// the other kind keeps the image it was captured with and is passed over when that has
+// another size, and the first scan of a kind is detected.
+void ui_book_scan_mixed_book_takes_boxes_from_its_kind() {
+  const QString inputs = fresh_artifact_folder(QStringLiteral("ui_book_scan_mixed_detect_inputs"));
+  const QString project = fresh_artifact_folder(QStringLiteral("ui_book_scan_mixed_detect_project")) + QStringLiteral("/book");
+  const MixedInputs made = write_mixed_inputs(inputs, 3, 2);
+  // Cover; spread A; page B; spread C; page D; page E (lying where B lay); B again, as a spread.
+  const QStringList files{made.cover,    made.spreads[0], made.pages[0], made.spreads[1],
+                          made.pages[1], made.pages[0],   made.spreads[2]};
+  const EnvGuard scanner("PATCHY_FAKE_BOOK_SCANNER", files.join(QDir::listSeparator()).toUtf8());
+  const EnvGuard bed("PATCHY_FAKE_BOOK_SCANNER_BED", "6x4");
+  const auto one = patchy::ui::BookScanMode::OnePage;
+  const auto two = patchy::ui::BookScanMode::TwoPages;
+  patchy::ui::BookScanDialog dialog(nullptr);
+  dialog.set_quiet(true);
+  dialog.show();
+  dialog.set_project_folder(project);
+  dialog.start_cover_scan();
+  wait_for_scan(dialog);
+  if (auto* resolution = dialog.findChild<QComboBox*>(QStringLiteral("bookScanResolutionCombo"))) {
+    resolution->setCurrentIndex(resolution->findData(kDpi));
+  }
+  if (auto* area = dialog.findChild<QComboBox*>(QStringLiteral("bookScanAreaCombo"))) {
+    area->setCurrentIndex(0);  // Book area
+  }
+  dialog.start_page_scanning();
+  auto* pages = dialog.findChild<QComboBox*>(QStringLiteral("bookScanPagesCombo"));
+  CHECK(pages != nullptr);
+  if (pages == nullptr) {
+    return;
+  }
+  const auto& book = dialog.project();
+  const auto scan_next = [&dialog, &book](std::size_t expected) {
+    dialog.start_page_scan();
+    wait_for_scan(dialog);
+    QApplication::processEvents();
+    CHECK(dialog.last_error().isEmpty() && book.scans.size() == expected);
+    return book.scans.size() == expected;
+  };
+  // Spread A, its divider moved by hand; detection off from here on.
+  if (!scan_next(1)) {
+    return;
+  }
+  drag_gutter(dialog, 0, book.scans[0].layout.gutter + 0.07);
+  const patchy::SpreadLayout a = book.scans[0].layout;
+  const QSize spread_size = scan_file_size(project, book.scans[0]);
+  CHECK(book.scans[0].user_edited && spread_size.width() < 1800);
+  dialog.set_detect_each_scan(false);
+
+  // Page B, the first single page: detected where it lies, not given the spread's boxes.
+  pages->setCurrentIndex(1);
+  if (!scan_next(2)) {
+    return;
+  }
+  CHECK(book.scans[1].page_mode == one && scan_file_size(project, book.scans[1]) == QSize(1800, 1200));
+  CHECK(std::abs(book.scans[1].layout.spread.center_x - 700.0) < 6.0);
+  CHECK(std::abs(book.scans[1].layout.spread.width / kDpi - 1.2) < 0.1 && !book.scans[1].user_edited);
+  CHECK(!same_box(book.scans[1].layout.spread, a.spread));
+
+  // B turned into a spread: it keeps its whole-glass image, so its boxes lie elsewhere
+  // than a spread's that is scanned as the book area.
+  dialog.select_scan_for_editing(1);
+  pages->setCurrentIndex(0);
+  dialog.back_to_next_pages();
+  CHECK(page_modes(book) == std::vector({two, two}) && book.mode == one);
+  CHECK(scan_file_size(project, book.scans[1]) == QSize(1800, 1200));
+  const patchy::SpreadLayout b_as_spread = book.scans[1].layout;
+
+  // Spread C: the nearest earlier spread is B, of another size, so C takes A's boxes.
+  pages->setCurrentIndex(0);
+  CHECK(book.mode == two);
+  if (!scan_next(3)) {
+    return;
+  }
+  CHECK(book.scans[2].page_mode == two && scan_file_size(project, book.scans[2]) == spread_size);
+  CHECK(same_scan_layout(book.scans[2].layout, a) && !book.scans[2].user_edited);
+  CHECK(!same_box(book.scans[2].layout.spread, b_as_spread.spread));
+
+  // Page D: no single page is left before it (B is a spread now), so it is detected.
+  pages->setCurrentIndex(1);
+  if (!scan_next(4)) {
+    return;
+  }
+  CHECK(book.scans[3].page_mode == one && std::abs(book.scans[3].layout.spread.center_x - 730.0) < 6.0);
+  CHECK(std::abs(book.scans[3].layout.spread.width / kDpi - 1.2) < 0.1);
+  const patchy::SpreadLayout d = book.scans[3].layout;
+
+  // Page E lies where B lay, but takes D's box as it is: detection is off.
+  if (!scan_next(5)) {
+    return;
+  }
+  CHECK(book.scans[4].page_mode == one && same_scan_layout(book.scans[4].layout, d) && !book.scans[4].user_edited);
+
+  // B scanned again as the book area. Rescan This Scan starts from the scan's own area,
+  // the whole glass it was scanned as, until Scan area says otherwise. Its own boxes were
+  // made for the whole glass and cannot be kept for the book area, so it is detected.
+  dialog.select_scan_for_editing(1);
+  auto* scan_area = dialog.findChild<QComboBox*>(QStringLiteral("bookScanScanningAreaCombo"));
+  CHECK(scan_area != nullptr && !scan_area->isHidden() && scan_area->currentIndex() == 1);
+  if (scan_area != nullptr) {
+    scan_area->setCurrentIndex(0);  // Book area
+  }
+  dialog.rescan_selected();
+  wait_for_scan(dialog);
+  CHECK(dialog.last_error().isEmpty() && book.scans.size() == 5);
+  CHECK(book.scans[1].page_mode == two && scan_file_size(project, book.scans[1]) == spread_size);
+  CHECK(std::abs(book.scans[1].layout.gutter - 0.5) < 0.02);
+  CHECK(std::abs(book.scans[1].layout.spread.width / kDpi - 2.4) < 0.1);
+  CHECK(page_modes(book) == std::vector({two, two, two, one, one}) && !book.detect_each_scan);
+  dialog.reject();
+}
+
 std::vector<patchy::test::TestCase> book_scan_ui_tests() {
   return {
       {"ui_book_scan_menu_actions_registered", ui_book_scan_menu_actions_registered},
@@ -2868,6 +4302,11 @@ std::vector<patchy::test::TestCase> book_scan_ui_tests() {
       {"ui_book_scan_resume_and_rescan", ui_book_scan_resume_and_rescan},
       {"ui_book_scan_one_page_mode_offered_for_wide_book", ui_book_scan_one_page_mode_offered_for_wide_book},
       {"ui_book_scan_switch_pages_per_scan_redetects", ui_book_scan_switch_pages_per_scan_redetects},
+      {"ui_book_scan_pages_setting_leaves_earlier_scans", ui_book_scan_pages_setting_leaves_earlier_scans},
+      {"ui_book_scan_strip_highlights_scans", ui_book_scan_strip_highlights_scans},
+      {"ui_book_scan_mixed_book_keeps_page_order", ui_book_scan_mixed_book_keeps_page_order},
+      {"ui_book_scan_mixed_book_turns_and_export", ui_book_scan_mixed_book_turns_and_export},
+      {"ui_book_scan_mixed_book_takes_boxes_from_its_kind", ui_book_scan_mixed_book_takes_boxes_from_its_kind},
       {"ui_book_scan_spine_lines_drag_past_each_other", ui_book_scan_spine_lines_drag_past_each_other},
       {"ui_book_scan_start_over_keeps_folder", ui_book_scan_start_over_keeps_folder},
       {"ui_book_scan_rtl_orders_pages", ui_book_scan_rtl_orders_pages},
@@ -2886,5 +4325,9 @@ std::vector<patchy::test::TestCase> book_scan_ui_tests() {
       {"ui_book_scan_top_of_book_is_remembered", ui_book_scan_top_of_book_is_remembered},
       {"ui_book_scan_scanner_button_starts_a_scan", ui_book_scan_scanner_button_starts_a_scan},
       {"ui_book_scan_scanner_without_button_shows_nothing", ui_book_scan_scanner_without_button_shows_nothing},
+      {"ui_book_scan_export_then_delete_starts_a_new_book", ui_book_scan_export_then_delete_starts_a_new_book},
+      {"ui_book_scan_export_then_keep_returns_to_setup", ui_book_scan_export_then_keep_returns_to_setup},
+      {"ui_book_scan_failed_or_cancelled_export_stays_on_review",
+       ui_book_scan_failed_or_cancelled_export_stays_on_review},
   };
 }

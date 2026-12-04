@@ -155,8 +155,8 @@ protected:
   void resizeEvent(QResizeEvent* event) override;
 
 private:
-  // One 26 px row with the flow's 4 px margins above and below.
-  static constexpr int kOneRowHeight = 34;
+  // Reserve room for a single row including the tallest brush control and its margins.
+  static constexpr int kOneRowHeight = 41;
 
   [[nodiscard]] bool laid_out() const;
   [[nodiscard]] int height_for(int width) const;

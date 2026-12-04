@@ -5,6 +5,8 @@
 #include "ui/assistant_voice.hpp"
 #include "ui/photo_critique.hpp"
 #include "ui/theme_qss.hpp"
+#include "ui/theme_manager.hpp"
+#include "ui/mist_surface.hpp"
 #include <QtWidgets>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -62,6 +64,57 @@ public:
     QPlainTextEdit::insertFromMimeData(data);
   }
 };
+class VoiceTrace final : public QWidget {
+ public:
+  using QWidget::QWidget;
+  void reset(){levels.clear();update();}
+  void sample(qreal level){levels.append(std::clamp(level,0.,1.));if(levels.size()>24)levels.removeFirst();update();}
+ protected:
+  void paintEvent(QPaintEvent*) override {
+    QPainter p(this);p.setRenderHint(QPainter::Antialiasing);
+    p.setPen(QPen(theme().text_primary,2,Qt::SolidLine,Qt::RoundCap));
+    const int n=std::min(24,width()/4);
+    for(int i=0;i<n;++i){
+      const int index=levels.size()-n+i;
+      const qreal h=index<0?1:1+levels[index]*(height()/2-2);
+      p.drawLine(QPointF(2+i*4,height()/2-h),QPointF(2+i*4,height()/2+h));
+    }
+  }
+ private:
+  QList<qreal> levels;
+};
+class ReferenceTile final : public QWidget {
+ public:
+  ReferenceTile(QPixmap image,int index,QWidget* parent,std::function<void()> remove)
+    : QWidget(parent),image_(std::move(image)),index_(index) {
+    close_=new QPushButton(QStringLiteral("×"),this);
+    close_->setFixedSize(18,18);close_->setAccessibleName(QString("移除参考图 %1").arg(index+1));
+    close_->setCursor(Qt::PointingHandCursor);close_->setFocusPolicy(Qt::NoFocus);
+    close_->setStyleSheet("QPushButton{background:white;color:#272b29;border:1px solid #adb6af;border-radius:9px;padding:0;}");close_->hide();
+    setFocusPolicy(Qt::StrongFocus);setAccessibleName(close_->accessibleName());remove_=std::move(remove);
+    connect(close_,&QPushButton::clicked,this,[this]{remove_();});
+  }
+ protected:
+  void resizeEvent(QResizeEvent*) override {close_->move(width()-18,0);}
+  void enterEvent(QEnterEvent*) override {close_->show();}
+  void leaveEvent(QEvent*) override {close_->setVisible(hasFocus());}
+  void focusInEvent(QFocusEvent*) override {close_->show();}
+  void focusOutEvent(QFocusEvent*) override {close_->setVisible(underMouse());}
+  void keyPressEvent(QKeyEvent* e) override {
+    if(e->key()==Qt::Key_Delete||e->key()==Qt::Key_Backspace){remove_();return;}
+    QWidget::keyPressEvent(e);
+  }
+  void paintEvent(QPaintEvent*) override {
+    QPainter p(this);p.setRenderHints(QPainter::Antialiasing|QPainter::SmoothPixmapTransform);
+    QRect bounds=rect().adjusted(0,3,-3,0);QPainterPath clip;clip.addRoundedRect(bounds,7,7);p.setClipPath(clip);
+    const auto size=image_.size().scaled(bounds.size(),Qt::KeepAspectRatioByExpanding);
+    QRect target(QPoint(),size);target.moveCenter(bounds.center());p.drawPixmap(target,image_);
+    QRect badge(3,height()-17,21,14);p.setPen(Qt::NoPen);p.setBrush(QColor(12,18,16,160));p.drawRoundedRect(badge,3,3);
+    p.setPen(Qt::white);QFont f=font();f.setPixelSize(10);p.setFont(f);p.drawText(badge,Qt::AlignCenter,QString("%1").arg(index_+1,2,10,QChar('0')));
+  }
+ private:
+  QPixmap image_;int index_;QPushButton* close_;std::function<void()> remove_;
+};
 class Assistant final : public QDialog {
 public:
   Assistant(QWidget* parent,AssistantCanvas access):QDialog(parent,Qt::Tool),access_(std::move(access)) {
@@ -113,14 +166,14 @@ public:
       undoMode=true;revision=access_.revision();apply->setText("撤销本次修改");status->setText("修改已应用");
     });
     cancelMic=new QPushButton("取消录音");row->insertWidget(2,cancelMic);cancelMic->hide();
-    meter=new QProgressBar;meter->setTextVisible(false);meter->setFixedSize(56,8);row->insertWidget(2,meter);meter->hide();
+    meter=new VoiceTrace;meter->setFixedSize(72,22);row->insertWidget(2,meter);meter->hide();
     connect(cancelMic,&QPushButton::clicked,this,[this]{discardRecording();});
     timer.setInterval(80);
     connect(&timer,&QTimer::timeout,this,[this]{
       if (!voice) return;
       seconds=recordClock.elapsed()/1000;
       mic->setText(QString("结束 %1:%2").arg(seconds/60).arg(seconds%60,2,10,QChar('0')));
-      meter->setValue(qRound(100*voice->level()));
+      const auto level=voice->level();meter->sample(level);if(voiceChanged)voiceChanged(true,seconds,level);
       if(seconds>=60)record();
     });
   }
@@ -129,10 +182,14 @@ public:
   std::function<void()> referencesChanged;
   const QStringList& references() const {return images;}
   void removeReference(int i) {if (i>=0 && i<thumbs->count()) static_cast<QToolButton*>(thumbs->itemAt(i)->widget())->click();}
+  std::function<void(bool,int,qreal)> voiceChanged;
+  QString voiceStatus() const {return status->text();}
+  bool recording() const {return voice!=nullptr;}
+  bool working() const {return busy;}
   void voiceInput(){ if(!busy || timer.isActive()) record(); }
   void manualSend(int index){ if(busy)return;pages->setCurrentIndex(0);mode->setCurrentIndex(index); submit(); }
   void discardRecording(){
-    ++voiceGeneration;timer.stop();voice.reset();QFile::remove(tmp.filePath("voice.wav"));
+    ++voiceGeneration;if(voiceChanged)voiceChanged(false,0,0);timer.stop();voice.reset();QFile::remove(tmp.filePath("voice.wav"));
     cancelMic->hide();meter->hide();mic->setText("语音输入");lock(false);status->setText("已取消录音");
   }
 protected:
@@ -216,15 +273,15 @@ private:
   void record(){
 #if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
     if(voice){
-      cancelMic->hide();meter->hide();timer.stop();voice->stop();voice.reset();mic->setText("语音输入");lock(false);
+      if(voiceChanged)voiceChanged(false,0,0);cancelMic->hide();meter->hide();timer.stop();voice->stop();voice.reset();mic->setText("语音输入");lock(false);
       QFile f(tmp.filePath("voice.wav"));if(!f.open(QIODevice::ReadOnly)||f.size()>6000000){status->setText("录音读取失败");return;}
       QJsonArray audio{QJsonObject{{"type","input_audio"},{"input_audio",QJsonObject{{"data","data:audio/wav;base64,"+QString::fromLatin1(f.readAll().toBase64())}}}}};
       request(0,{{"model","qwen3-asr-flash"},{"messages",QJsonArray{QJsonObject{{"role","user"},{"content",audio}}}}},[this](QString text){words->insertPlainText(text);status->setText("可校对转写文字后提交");});return;
     }
-    lock(true);cancelMic->show();seconds=0;const int generation=++voiceGeneration;status->setText("正在打开麦克风…");QPointer<Assistant> owner(this);
+    lock(true);meter->reset();if(voiceChanged)voiceChanged(true,-1,0);cancelMic->show();seconds=0;const int generation=++voiceGeneration;status->setText("正在打开麦克风…");QPointer<Assistant> owner(this);
     voice=start_assistant_voice(tmp.filePath("voice.wav"),[owner,generation](QString error){
       if(!owner || owner->voiceGeneration!=generation)return;
-      if(!error.isEmpty()){owner->cancelMic->hide();owner->voice.reset();owner->lock(false);owner->status->setText(error);return;}
+      if(!error.isEmpty()){owner->cancelMic->hide();owner->voice.reset();owner->lock(false);owner->status->setText(error);if(owner->voiceChanged)owner->voiceChanged(false,0,0);return;}
       owner->mic->setEnabled(true);owner->mic->setText("结束录音");owner->recordClock.start();owner->meter->show();owner->timer.start();owner->status->setText("正在录音 · 最长 60 秒");
     });
 #else
@@ -305,22 +362,35 @@ private:
     }
   }
   QStackedWidget* pages;QWidget* settingsPage{};QLabel* usageLabel;
-  QPushButton* cancelMic;QProgressBar* meter;QElapsedTimer recordClock;int voiceGeneration{};
+  QPushButton* cancelMic;VoiceTrace* meter;QElapsedTimer recordClock;int voiceGeneration{};
   PhotoScore* scoreCard;
   AssistantCanvas access_;QComboBox *mode,*provider;PromptEdit *words;QLabel *review;QPushButton *send,*mic,*apply;QLabel* status;QHBoxLayout* thumbs;
   QNetworkAccessManager network;QTemporaryDir tmp;QTimer timer;std::unique_ptr<AssistantVoice> voice;
   QElapsedTimer elapsed;QStringList images;QJsonArray plan;bool busy{},undoMode{};int seconds{};qint64 revision{};
 };
+class MistSurface final : public QWidget {
+ public:
+  using QWidget::QWidget;
+  void paintEvent(QPaintEvent*) override { paint_mist_surface(*this,dynamic_cast<CanvasWidget*>(parentWidget()),pos()); }
+};
 class Launcher final : public QPushButton {
 public:
   Launcher(QWidget* canvas,AssistantCanvas access):QPushButton("✦  AI 助手",canvas){
-    setObjectName("canvasAssistantLaunch");setFocusPolicy(Qt::NoFocus);setCursor(Qt::PointingHandCursor);adjustSize();
-    set_themed_style(*this, QStringLiteral("QPushButton#canvasAssistantLaunch {background:@panel_bg;color:@text_primary;border:1px solid @panel_card_border;border-radius:7px;padding:4px 9px}"));
+    setObjectName("canvasAssistantLaunch");
     panel=new Assistant(canvas,access);
-    composer=new QWidget(canvas);
-    auto* row=new QHBoxLayout(composer);row->setContentsMargins(2,2,2,2);row->setSpacing(3);
-    entry=new PromptEdit;entry->setPlaceholderText("输入要求或粘贴参考图");entry->setFixedHeight(32);row->addWidget(entry,1);
-    auto* refs=new QToolButton;refs->setText("＋ 图");refs->setToolTip("添加或移除参考图");row->addWidget(refs);
+    composer=new MistSurface(canvas);
+    composer->setObjectName("assistantComposer");
+    entry=new PromptEdit;
+    entry->setParent(composer);
+    entry->setPlaceholderText("输入要求或粘贴参考图");
+    entry->document()->setDocumentMargin(0);
+    entry->setFrameShape(QFrame::NoFrame);
+    entry->viewport()->setAutoFillBackground(false);
+    entry->installEventFilter(this);
+    entry->viewport()->installEventFilter(this);
+    refs=new QToolButton(composer);
+    refs->setToolTip("添加或移除参考图");
+    refs->setAccessibleName(refs->toolTip());
     auto* menu=new QMenu(refs);refs->setMenu(menu);refs->setPopupMode(QToolButton::InstantPopup);
     connect(menu,&QMenu::aboutToShow,this,[=,this]{
       menu->clear();menu->addAction("添加参考图",this,[this]{
@@ -331,30 +401,165 @@ public:
         menu->addAction(QIcon(preview.scaled(48,32,Qt::KeepAspectRatio,Qt::SmoothTransformation)),QString("移除参考图 %1").arg(i+1),this,[this,i]{panel->removeReference(i);});
       }
     });
-    panel->referencesChanged=[refs,this]{refs->setText(panel->references().isEmpty()?QStringLiteral("＋ 图"):QString("参考图 %1").arg(panel->references().size()));};
+    countLabel=new QLabel(composer);countLabel->setObjectName("referenceCount");
+    countLabel->setStyleSheet("background:transparent;border:0;");
+    panel->referencesChanged=[this]{
+      for(auto* tile:tiles){tile->hide();tile->deleteLater();}
+      tiles.clear();const auto& list=panel->references();
+      for(int i=0;i<list.size();++i){
+        QPixmap image;image.loadFromData(QByteArray::fromBase64(list[i].section(',',1).toLatin1()));
+        tiles<<new ReferenceTile(image.scaled(170,120,Qt::KeepAspectRatio,Qt::SmoothTransformation),i,composer,[this,i]{panel->removeReference(i);});
+      }
+      countLabel->setText(QString("%1 张参考图").arg(list.size()));
+      refs->setText(list.isEmpty() || expanded?QStringLiteral("＋"):QString("＋%1").arg(list.size()));
+      position();
+    };
+    refs->setText("＋");
     entry->attach=[this](QImage image){panel->addReference(image);};
     connect(entry,&QPlainTextEdit::textChanged,this,[this]{if(panel->prompt()->toPlainText()!=entry->toPlainText())panel->prompt()->setPlainText(entry->toPlainText());});
     connect(panel->prompt(),&QPlainTextEdit::textChanged,this,[this]{if(entry->toPlainText()!=panel->prompt()->toPlainText()){QSignalBlocker block(entry);entry->setPlainText(panel->prompt()->toPlainText());}});
-    const auto button=[row](QString name){auto* b=new QPushButton(name);b->setCursor(Qt::PointingHandCursor);row->addWidget(b);return b;};
-    connect(button("语音"),&QPushButton::clicked,this,[this]{open();panel->voiceInput();});
-    connect(button("发送"),&QPushButton::clicked,this,[this]{open();panel->manualSend(0);});
-    critique=button("锐评照片");connect(critique,&QPushButton::clicked,this,[this]{open();panel->manualSend(2);});
-    set_themed_style(*composer,QStringLiteral("QWidget#assistantComposer {background:@panel_bg;border:1px solid @panel_card_border;border-radius:7px}"));composer->setObjectName("assistantComposer");
-    canvas->installEventFilter(this);connect(this,&QPushButton::clicked,this,[this]{open();});position();
+    micButton=new QPushButton(composer);
+    micButton->setToolTip("语音输入");micButton->setAccessibleName(micButton->toolTip());
+    sendButton=new QPushButton("发送",composer);
+    critique=new QPushButton("☆  锐评照片",canvas);
+    critique->setObjectName("canvasCritique");
+    setAccessibleName("AI 助手");
+    for(auto* button:QList<QAbstractButton*>{this,refs,micButton,sendButton,critique})
+      button->setCursor(Qt::PointingHandCursor);
+    wave=new VoiceTrace(composer);
+    recordTime=new QLabel(composer);
+    cancelRecording=new QPushButton("取消",composer);finishRecording=new QPushButton("完成",composer);
+    cancelRecording->setAccessibleName("取消录音");finishRecording->setAccessibleName("完成录音并转写");
+    panel->voiceChanged=[this](bool active,int seconds,qreal level){
+      recordingUI=active;
+      if(seconds<0)wave->reset();else if(active)wave->sample(level);
+      recordTime->setText(seconds<0?QStringLiteral("准备中"):QString("%1:%2").arg(seconds/60,2,10,QChar('0')).arg(seconds%60,2,10,QChar('0')));
+      finishRecording->setEnabled(active && seconds>=0);
+      position();
+    };
+    voicePoll.setInterval(100);
+    connect(&voicePoll,&QTimer::timeout,this,[this]{
+      if(panel->recording())return;
+      if(panel->working()){transcribing=true;position();recordTime->setText("正在转写…");return;}
+      voicePoll.stop();transcribing=false;position();
+      const auto message=panel->voiceStatus();
+      if(!message.isEmpty())QToolTip::showText(composer->mapToGlobal(QPoint(8,composer->height())),message,composer);
+    });
+    connect(micButton,&QPushButton::clicked,this,[this]{expand(true);panel->voiceInput();voicePoll.start();});
+    connect(cancelRecording,&QPushButton::clicked,this,[this]{panel->discardRecording();});
+    connect(finishRecording,&QPushButton::clicked,this,[this]{transcribing=true;panel->voiceInput();position();});
+    connect(sendButton,&QPushButton::clicked,this,[this]{open();panel->manualSend(0);});
+    connect(critique,&QPushButton::clicked,this,[this]{open();panel->manualSend(2);});
+    connect(this,&QPushButton::clicked,this,[this]{
+      if(expanded)open();else expand(true);
+    });
+    animation.setDuration(165);animation.setEasingCurve(QEasingCurve::OutCubic);
+    connect(&animation,&QVariantAnimation::valueChanged,this,[this](const QVariant& v){progress=v.toReal();position();});
+    connect(&ThemeManager::instance(),&ThemeManager::color_scheme_changed,this,[this]{restyle();});
+    restyle();
+    canvas->installEventFilter(this);
+    position();
+    show();critique->show();
+  }
+  void restyle(){
+    const bool dark=active_color_scheme()==ColorScheme::Dark;
+    const QString face=dark?"rgba(38,42,43,223)":"rgba(255,255,255,216)";
+    const QString ink=dark?"#f2f4f3":"#252a28";
+    const QString hover=dark?"rgba(255,255,255,34)":"rgba(30,40,33,20)";
+    const QString base=QString("color:%1; margin:0; padding:0;").arg(ink);
+    const QString chip=QString("QPushButton{%1 background:%2;border:1px solid rgba(128,128,128,65);border-radius:16px;} QPushButton:hover{background:%3;}").arg(base,face,dark?"#444948":"#ffffff");
+    critique->setStyleSheet(chip);
+    setStyleSheet(expanded?QString("QPushButton{%1background:transparent;border:0;} QPushButton:hover{text-decoration:underline;}").arg(base):chip);
+    composer->setStyleSheet(QString("QPlainTextEdit,QPushButton,QToolButton{%1 background:transparent;border:0;} QPushButton:hover,QToolButton:hover{background:%2;border-radius:10px;} QToolButton::menu-indicator{image:none;width:0;height:0;}").arg(base,hover));
+    QPalette pal=entry->palette();
+    pal.setColor(QPalette::Text,QColor(ink));pal.setColor(QPalette::PlaceholderText,dark?QColor("#bfc8c4"):QColor("#616964"));
+    entry->setPalette(pal);
+    QPixmap icon(40,40);icon.fill(Qt::transparent);
+    QPainter painter(&icon);painter.setRenderHint(QPainter::Antialiasing);painter.scale(2,2);
+    painter.setPen(QPen(QColor(ink),1.5,Qt::SolidLine,Qt::RoundCap));painter.drawRoundedRect(QRectF(7,2,6,10),3,3);
+    painter.drawArc(QRectF(4.5,5,11,10),180*16,180*16);painter.drawLine(QPointF(10,15),QPointF(10,18));painter.end();
+    icon.setDevicePixelRatio(2);micButton->setIcon(icon);micButton->setIconSize({18,18});
+    composer->update();
+  }
+  void expand(bool value){
+    if(expanded==value || (!value && (recordingUI||transcribing)))return;
+    expanded=value;
+    animation.stop();animation.setStartValue(progress);animation.setEndValue(value?1.:0.);
+    restyle();position();animation.start();
+    if(value)entry->setFocus(Qt::MouseFocusReason);
+    else parentWidget()->setFocus(Qt::OtherFocusReason);
   }
   void open(){panel->show();panel->raise();panel->activateWindow();}
   void position(){
-    adjustSize();move(std::max(0,parentWidget()->width()-width()-10),10);
-    const int available=std::max(0,x()-12);
-    composer->setVisible(available>=220);composer->resize(std::min(available,480),composer->sizeHint().height());
-    composer->move(x()-composer->width()-4,10);composer->raise();raise();
+    const int right=std::max(0,parentWidget()->width()-10);
+    const int top=10;
+    critique->setGeometry(right-94,top,94,32);
+    const int edge=critique->x()-12;
+    const int chipWidth=78;
+    const int available=expanded?edge:edge-chipWidth-6;
+    const int w=std::max(0,std::min(available-6,expanded?316:310));
+    const bool recording=recordingUI||transcribing;
+    const int thumbHeight=tiles.isEmpty()?0:62;
+    const int h=32+qRound(progress*(82+thumbHeight));
+    for(int i=0;i<tiles.size();++i){
+      const int tileWidth=std::min(70,std::max(1,(w-26)/int(tiles.size())-3));
+      tiles[i]->setGeometry(12+i*(tileWidth+3),h-93,tileWidth,56);
+      tiles[i]->setVisible(expanded);
+    }
+    refs->setVisible(!recording);
+    refs->setText(!expanded && !tiles.isEmpty()?QString("＋%1").arg(tiles.size()):QStringLiteral("＋"));
+    micButton->setVisible(!recording);sendButton->setVisible(!recording);
+    countLabel->setVisible(expanded&&!recording&&!tiles.isEmpty());
+    countLabel->setGeometry(76,h-30,90,26);
+    recordTime->setGeometry(13,h-30,transcribing?82:43,26);recordTime->setVisible(recording);
+    wave->setGeometry(62,h-28,std::max(0,std::min(92,w-175)),22);wave->setVisible(recordingUI);
+    cancelRecording->setGeometry(w-95,h-30,42,26);finishRecording->setGeometry(w-50,h-30,42,26);
+    cancelRecording->setVisible(recordingUI);finishRecording->setVisible(recordingUI);
+    composer->setVisible(w>=(expanded?125:175));
+    composer->setGeometry(available-w,top,w,h);
+    if(expanded && composer->isVisible()){
+      setGeometry(composer->x()+7,top+3,chipWidth,25);
+      entry->setGeometry(13,31,std::max(1,w-26),std::max(1,h-63-thumbHeight));
+      refs->setGeometry(6,h-31,33,27);micButton->setGeometry(43,h-31,28,27);
+    }else{
+      setGeometry(std::max(0,edge-chipWidth),top,chipWidth,32);
+      refs->setGeometry(4,3,33,26);
+      entry->setGeometry(40,6,std::max(1,w-115),22);
+      micButton->setGeometry(w-73,2,28,28);
+    }
+    sendButton->setGeometry(w-47,h-30,42,27);
+    entry->setVerticalScrollBarPolicy(expanded?Qt::ScrollBarAsNeeded:Qt::ScrollBarAlwaysOff);
+    composer->raise();raise();critique->raise();
   }
   bool eventFilter(QObject* obj,QEvent* e) override {
-    if(obj==parentWidget()&&(e->type()==QEvent::Resize||e->type()==QEvent::Show))position();
-    if(e->type()==QEvent::Hide && obj==parentWidget() && panel)panel->close();
+    if(obj==parentWidget()){
+      if(e->type()==QEvent::Resize||e->type()==QEvent::Show)position();
+      if(e->type()==QEvent::Hide && panel){if(panel->recording())panel->discardRecording();panel->close();}
+      if(e->type()==QEvent::MouseButtonPress && expanded)expand(false);
+    }
+    if(obj==entry || obj==entry->viewport()){
+      if(e->type()==QEvent::MouseButtonPress || (e->type()==QEvent::FocusIn &&
+          static_cast<QFocusEvent*>(e)->reason()==Qt::TabFocusReason))expand(true);
+      if(e->type()==QEvent::KeyPress && static_cast<QKeyEvent*>(e)->key()==Qt::Key_Escape && expanded){expand(false);return true;}
+    }
     return false;
   }
-private:QPointer<Assistant> panel;QWidget* composer;PromptEdit* entry;QPushButton* critique;
+private:
+  QPointer<Assistant> panel;
+  MistSurface* composer;
+  PromptEdit* entry;
+  QToolButton* refs;
+  QPushButton *micButton,*sendButton,*critique;
+  QList<ReferenceTile*> tiles;
+  QLabel *countLabel,*recordTime;
+  VoiceTrace* wave;
+  QPushButton *cancelRecording,*finishRecording;
+  bool recordingUI{},transcribing{};
+  QTimer voicePoll;
+  QVariantAnimation animation;
+  bool expanded{};
+  qreal progress{};
+
 };
 }
 QAction* ai_settings_changed(){return settingsChanged();}

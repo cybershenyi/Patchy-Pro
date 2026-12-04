@@ -1,4 +1,7 @@
 #include "ui/canvas_assistant.hpp"
+#include "ui/mist_surface.hpp"
+#include "ui/theme_qss.hpp"
+#include "ui/action_icons.hpp"
 #include "ui/ocr_recognition.hpp"
 #include "ui/script_engine.hpp"
 #include "ui/studio_layout.hpp"
@@ -178,6 +181,23 @@ private:
   QRectF view_;
 };
 
+bool selection_action_tool(CanvasTool tool) {
+  switch (tool) {
+    case CanvasTool::Marquee:
+    case CanvasTool::EllipticalMarquee:
+    case CanvasTool::SelectionBrush:
+    case CanvasTool::Lasso:
+    case CanvasTool::PolygonLasso:
+    case CanvasTool::MagneticLasso:
+    case CanvasTool::MagicWand:
+    case CanvasTool::QuickSelect:
+    case CanvasTool::ObjectSelect:
+      return true;
+    default:
+      return false;
+  }
+}
+
 class SelectionBar final : public QFrame {
  public:
   std::function<std::optional<QRect>()> syncText;
@@ -187,21 +207,41 @@ class SelectionBar final : public QFrame {
     setObjectName(QStringLiteral("openAiSelectionBar"));
     setAttribute(Qt::WA_NoMousePropagation);
     setAttribute(Qt::WA_ShowWithoutActivating);
-    setAutoFillBackground(true);
-    setStyleSheet(QStringLiteral("QFrame#openAiSelectionBar {background:palette(window);color:palette(window-text);"
-        "border:1px solid palette(mid);border-radius:4px;}"));
+    setAttribute(Qt::WA_TranslucentBackground);
+    setAutoFillBackground(false);
+    set_themed_style(*this, QStringLiteral(
+      "QFrame#openAiSelectionBar{background:transparent;border:0;}"
+      "QFrame#openAiSelectionBar QPushButton,QToolButton#selectionBarPin,QToolButton#selectionBarHandle{"
+      "background:transparent;color:@text_primary;border:0;border-radius:12px;padding:3px 7px;min-height:18px;}"
+      "QFrame#openAiSelectionBar QPushButton:hover,QToolButton#selectionBarPin:hover,QToolButton#selectionBarHandle:hover{background:@button_hover_bg;}"
+      "QFrame#openAiSelectionBar QPushButton:disabled{color:@text_disabled;}"
+      "QToolButton#selectionBarPin:checked{background:@button_hover_bg;color:@icon_accent;}"));
     auto* body = new QHBoxLayout(this);
     body->setContentsMargins(0,0,0,0);
     body->setSpacing(0);
     auto* row = new QHBoxLayout;
     body->addLayout(row);
     row->setSpacing(2);
-    row->setContentsMargins(2, 2, 2, 2);
+    row->setContentsMargins(7, 4, 6, 4);
     for (bool edit : {true, false}) {
       auto* button =
           new QPushButton(edit ? MainWindow::tr("Fill with AI") : MainWindow::tr("Remove selection with AI"), this);
       button->setObjectName(edit ? "openAiSelectionFill" : "openAiSelectionRemove");
       button->setFocusPolicy(Qt::NoFocus);
+      button->setIcon(themed_glyph_icon(edit ? "selection-fill-stars" : "selection-eraser", 20, &ThemePalette::icon_ink,
+          [edit](QPainter& p, const QColor& ink) {
+            p.setPen(QPen(ink, 1.45, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            if (edit) {
+              p.drawPolygon(QPolygonF{{8,3},{9.8,8},{14,10},{9.8,12},{8,17},{6.2,12},{2,10},{6.2,8}});
+              p.drawLine(15,2,15,6);
+              p.drawLine(13,4,17,4);
+            } else {
+              p.drawPolygon(QPolygonF{{3,12},{12,3},{17,8},{9,16},{7,16}});
+              p.drawLine(7,8,12,13);
+              p.drawLine(8,16,17,16);
+            }
+          }));
+      actions_.append(button);
       row->addWidget(button);
       connect(button, &QPushButton::clicked, this, [this, window, edit] {
         if (eligible_() && canvas_->has_selection()) window->open_openai_images_dialog(edit);
@@ -210,6 +250,14 @@ class SelectionBar final : public QFrame {
     auto* local = new QPushButton(MainWindow::tr("Content-Aware Fill"), this);
     local->setObjectName("selectionContentAwareFill");
     local->setFocusPolicy(Qt::NoFocus);
+    local->setIcon(themed_glyph_icon("selection-content-aware",20,&ThemePalette::icon_ink,
+        [](QPainter& p,const QColor& ink) {
+          p.setPen(QPen(ink,1.45,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
+          p.drawRoundedRect(QRectF(2.5,3,15,14),3,3);
+          p.drawPolyline(QPolygonF{{4,14},{8,10},{11,13},{14,10},{17,13}});
+          p.drawEllipse(QPointF(12,7),1,1);
+        }));
+    actions_.append(local);
     row->addWidget(local);
     connect(local, &QPushButton::clicked, this, [this, fill = std::move(content_fill)] {
       if (eligible_() && canvas_->has_selection()) fill();
@@ -224,7 +272,14 @@ class SelectionBar final : public QFrame {
     row->addWidget(grip_);
     pin_ = new QToolButton(this);
     pin_->setObjectName("selectionBarPin");
-    pin_->setText(QStringLiteral("📌"));
+    pin_->setIcon(themed_glyph_icon("selection-pin",18,&ThemePalette::icon_ink,
+        [](QPainter& p,const QColor& ink){
+          p.setPen(QPen(ink,1.55,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
+          p.translate(9,9);p.rotate(32);QPainterPath path;
+          path.moveTo(-3,-6);path.lineTo(3,-6);path.lineTo(2,-2);path.lineTo(4,1);
+          path.lineTo(-4,1);path.lineTo(-2,-2);path.closeSubpath();p.drawPath(path);p.drawLine(0,1,0,7);
+        }));
+    pin_->setIconSize({16,16});
     pin_->setCheckable(true);
     pin_->setFocusPolicy(Qt::NoFocus);
     pin_->setToolTip(MainWindow::tr("Pin position"));
@@ -246,6 +301,7 @@ class SelectionBar final : public QFrame {
   }
 
  protected:
+  void paintEvent(QPaintEvent*) override {paint_mist_surface(*this,canvas_,canvas_->mapFromGlobal(mapToGlobal(QPoint())));}
   bool eventFilter(QObject* watched, QEvent* e) override {
     if (watched == grip_) {
       if (e->type() == QEvent::MouseButtonPress) {
@@ -293,15 +349,14 @@ class SelectionBar final : public QFrame {
     if (!canvas_->isVisible()) {hide();return;}
     const auto selection = canvas_->selected_document_rect();
     const auto textBounds = eligible_() && syncText ? syncText() : std::optional<QRect>{};
-    auto bounds = selection ? selection : textBounds;
-    const bool recognizing=canvas_->findChild<QWidget*>("ultimateBigBangGuides")!=nullptr;
-    if(recognizing && !bounds)bounds=QRect(canvas_->document_point_for_widget_position(QPointF(canvas_->width()/2,45)).toPoint(),QSize(1,1));
-    if (canvas_->pointer_gesture_active() && isVisible()) return;
-    if (!bounds || !eligible_()) {
+    const bool showActions = selection_action_tool(canvas_->tool()) && selection.has_value();
+    for (auto* action : actions_) action->setVisible(showActions);
+    auto bounds = showActions ? selection : textBounds;
+    if (!eligible_() || !bounds) {
       hide();
       return;
     }
-    for (auto* action : findChildren<QPushButton*>()) action->setEnabled(selection.has_value());
+    if (canvas_->pointer_gesture_active() && isVisible()) return;
     QPolygon outline;
     for (auto corner : {bounds->topLeft(), bounds->topRight(), bounds->bottomRight(), bounds->bottomLeft()})
       outline << canvas_->widget_position_for_document_point(corner);
@@ -327,11 +382,13 @@ class SelectionBar final : public QFrame {
     const QPoint target = clampPosition(pin_->isChecked()
         ? pinnedPosition_ : anchor_ + offset_);
     if (pos() != target) move(target);
+    update();
     if (isHidden()) {
       show();
       raise();
     }
   }
+  QList<QPushButton*> actions_;
   QToolButton* grip_;
   QToolButton* pin_;
   std::optional<QPoint> dragOffset_;
@@ -419,13 +476,16 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
       return false;
     return true;
   }, [this] { content_aware_fill_selection(true); });
-  auto* recognition=new QToolButton(bar);
-  recognition->setObjectName("selectionCompare");
-  recognition->setText(LocalizationManager::instance().current_language().startsWith("zh") ? QStringLiteral("对照") : QStringLiteral("Compare"));
-  recognition->setPopupMode(QToolButton::InstantPopup);
-  static_cast<QHBoxLayout*>(bar->layout())->insertWidget(0,recognition);
-  recognition->hide();
   auto* tools = new QWidget(bar);
+  tools->setObjectName("floatingTypography");
+  set_themed_style(*tools, QStringLiteral(
+      "QWidget#floatingTypography{background:transparent;}"
+      "QWidget#floatingTypography QComboBox,QWidget#floatingTypography QSpinBox{"
+      "background:@button_hover_bg;color:@text_primary;border:0;border-radius:8px;padding:2px 4px;}"
+      "QWidget#floatingTypography QLineEdit{background:transparent;border:0;color:@text_primary;}"
+      "QWidget#floatingTypography QToolButton{background:transparent;border:0;border-radius:8px;padding:2px;}"
+      "QWidget#floatingTypography QToolButton:hover,QWidget#floatingTypography QToolButton:checked{background:@button_hover_bg;}"));
+
   auto* row = new QHBoxLayout(tools);
   row->setContentsMargins(2,2,0,2);
   row->setSpacing(2);
@@ -475,17 +535,10 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
     if (canvas_==canvas && text_size_spin_) text_size_spin_->setValue(text_pixels_to_points(px,document()));
   });
   bar->syncText = [=,this]() -> std::optional<QRect> {
-    const bool recognizing=canvas->findChild<QWidget*>("ultimateBigBangGuides")!=nullptr;
-    recognition->setVisible(recognizing);
-    if(recognizing)if(auto* menu=findChild<QMenu*>("ultimateFloatingCommands")){
-      recognition->setMenu(menu);
-      for(auto* action:menu->actions()) if(action->isCheckable())
-        action->setChecked(action->data().toInt()==int(bigbang_view(document())));
-    }
     const auto& doc=std::as_const(*this).document();
     const auto id=doc.active_layer_id();
     const auto* layer=id ? doc.find_layer(*id) : nullptr;
-    const bool text=layer && layer_is_text(*layer);
+    const bool text=layer && layer_is_text(*layer) && (canvas->tool()==CanvasTool::Text || canvas->tool()==CanvasTool::TypeMask);
     tools->setVisible(text);
     if (!text) return {};
     const QSignalBlocker blockFamily(family), blockSize(size);
@@ -590,8 +643,6 @@ void MainWindow::install_openai_docks() {
   panel->hide();
   register_retranslation([this, tools, panel] {
     tools->setWindowTitle(tr("AI Image Tools"));
-    for (auto* button : findChildren<QToolButton*>("selectionCompare"))
-      button->setText(LocalizationManager::instance().current_language().startsWith("zh") ? QStringLiteral("对照") : QStringLiteral("Compare"));
     for (auto* grip : findChildren<QToolButton*>("selectionBarHandle")) grip->setToolTip(tr("Drag to move"));
     for (auto* pin : findChildren<QToolButton*>("selectionBarPin")) pin->setToolTip(tr("Pin position"));
     panel->caption->setText(tr("Alternative results"));

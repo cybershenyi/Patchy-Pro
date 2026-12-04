@@ -745,7 +745,17 @@ void OpenAiImagesDialog::build_ui() {
     if (QUuid(id).isNull()) continue;
     const auto prefix="imageAccounts/"+id+"/";
     const int family=app_settings().value(prefix+"provider",-1).toInt();
-    if (family>=0 && family<=2) add_profile(id,family,app_settings().value(prefix+"name").toString());
+    auto settings = app_settings();
+    QString name = settings.value(prefix+"name").toString();
+    static const QRegularExpression legacy(QStringLiteral("^(千问图像 · 北京|Qwen Image · Beijing) ([0-9]+)$"));
+    const auto match = legacy.match(name);
+    if (match.hasMatch() && settings.value(prefix+"model").toString().startsWith("qwen-image-")) {
+      const QString base = panel_text("Qwen Image","千问 Image");
+      name = base;
+      for (int n=2;provider_combo_->findText(name)>=0;++n) name=base+QStringLiteral(" (%1)").arg(n);
+      settings.setValue(prefix+"name",name);
+    }
+    if (family>=0 && family<=2) add_profile(id,family,name);
   }
   auto* syncProfiles=new QTimer(this);
   syncProfiles->setSingleShot(true);
@@ -826,19 +836,27 @@ void OpenAiImagesDialog::build_ui() {
   add_account->setPopupMode(QToolButton::InstantPopup);
   auto* account_menu=new QMenu(add_account);
   add_account->setMenu(account_menu);
-  const QStringList families={"OpenAI","Seedream",panel_text("OpenAI compatible","OpenAI 兼容"),panel_text("Qwen Image · Beijing","千问图像 · 北京")};
+  const QStringList families={"OpenAI","Seedream",panel_text("OpenAI compatible","OpenAI 兼容"),panel_text("Qwen Image","千问 Image"),"Gemini 3.1 Flash Image","FLUX.2 Pro","Grok Imagine Image 2.0","腾讯混元 Image 3.5 Preview","Krea 2 Large","Microsoft MAI Image 2.7","Recraft V4.1 Pro","Riverflow V2 Pro"};
+  const QStringList routedModels={"google/gemini-3.1-flash-image","black-forest-labs/flux.2-pro",
+      "x-ai/grok-imagine-image-2.0","tencent/hy-image-v3.5-preview","krea/krea-2-large",
+      "microsoft/mai-image-2.7","recraft/recraft-v4.1-pro","sourceful/riverflow-v2-pro"};
+  auto* routedMenu=new QMenu("OpenRouter",account_menu);
   for (int i=0;i<families.size();++i) {
-    connect(account_menu->addAction(families[i]),&QAction::triggered,this,[=,this]{
+    connect((i>=4?routedMenu:account_menu)->addAction(families[i]),&QAction::triggered,this,[=,this]{
       if (busy()) return;
       auto settings=app_settings();
       const auto id=QUuid::createUuid().toString(QUuid::WithoutBraces);
       int number=2;
-      QString name;
-      do { name=families[i]+" "+QString::number(number++); } while(provider_combo_->findText(name)>=0);
+      QString name=families[i];
+      while(provider_combo_->findText(name)>=0) name=families[i]+QStringLiteral(" (%1)").arg(number++);
       auto ids=settings.value("imageAccounts/list").toStringList();
       ids.append(id);
       const auto prefix="imageAccounts/"+id+"/";
-      const int provider=i==3 ? 2 : i;
+      const int provider=std::min(i,2);
+      if(i>=4){
+        settings.setValue(prefix+"url","https://openrouter.ai/api/v1");
+        settings.setValue(prefix+"model",routedModels.at(i-4));
+      }
       if(i==3){
         settings.setValue(prefix+"url","https://dashscope.aliyuncs.com/compatible-mode/v1");
         settings.setValue(prefix+"model","qwen-image-2.1-turbo");
@@ -851,6 +869,7 @@ void OpenAiImagesDialog::build_ui() {
       if (dispatch_results_) dispatch_results_->setProperty("dealerConfiguring",false);
     });
   }
+  account_menu->addMenu(routedMenu);
   profile_row->addWidget(add_account);
   config_layout->addLayout(profile_row);
   auto* account_name=new QLineEdit(provider_combo_->currentText(),config_page);

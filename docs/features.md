@@ -1,5 +1,8 @@
 # Features and compatibility
 
+The canvas selection toolbar offers generative fill, AI removal and content-aware fill while a selection tool is active. The Type tool shows typography controls for the active text layer.
+
+
 Character and both Properties panels share the three horizontal text resizing modes.
 
 Studio’s Home button opens recent files while keeping the editing session open. Choose Return to editor to resume.

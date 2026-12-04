@@ -816,7 +816,7 @@ public:
     auto* disk = w.findChild<QAbstractButton*>("welcomeScratchSettings");
     auto* capacity = disk->findChild<QLabel*>("welcomeScratchCapacity");
     auto* usage = disk->findChild<QProgressBar*>("welcomeScratchUsage");
-    require(title && title->isVisible() && title->text().contains("1.46.44"), "current release at startup");
+    require(title && title->isVisible() && title->text().contains("1.46.45"), "current release at startup");
     require(title->mapTo(&w, QPoint(0,0)).x()<w.width()/3, "release at top left");
     require(history && previous && previous->isHidden(), "history initially folded");
     require(capacity->text().contains('\n') && capacity->height() >= capacity->sizeHint().height()
@@ -1210,11 +1210,8 @@ public:
     const auto& summer=w.document().layers().back();
     require(summer.children().size()==1 && summer.layer_style().color_overlays.front().enabled,
             "English words become separate editable layers with red comparison");
-    auto* compare=w.findChild<QAction*>("ultimateCompareSideBySide");
-    require(compare,"glyph comparison command exists"); compare->trigger();
-    auto* comparison=w.findChild<QDialog*>("ultimateGlyphComparison");
-    require(comparison && comparison->isVisible(),"modeless glyph comparison opens");
-    comparison->close();
+    require(!w.findChild<QToolButton*>("selectionCompare") && !w.findChild<QMenu*>("ultimateFloatingCommands"),
+            "Ultimate mode has no comparison dropdown");
     QImage sample(780,700,QImage::Format_RGB32);sample.fill(Qt::white);
     {
       QPainter painter(&sample);painter.setRenderHint(QPainter::Antialiasing);
@@ -1357,9 +1354,15 @@ public:
     QThread::msleep(15);
     require(elapsed>=30 && elapsed==clock->elapsed(),"clock pauses and resumes");
     auto* lap=window.findChild<QWidget*>("documentSessionTiming");
-    auto* lapButton=lap->findChildren<QToolButton*>().last();
+    auto* lapButton=lap->findChild<QToolButton*>("recordSessionLap");
     lapButton->click();lapButton->click();
     require(clock->laps.size()==2,"lap marks belong to document");
+    auto* undoLap=lap->findChild<QToolButton*>("undoSessionLap");
+    undoLap->click();require(clock->laps.size()==1 && clock->elapsed()==elapsed,"undo last lap preserves total");
+    undoLap->click();require(clock->laps.isEmpty() && !undoLap->isEnabled(),"undo disabled with no laps");
+    QApplication::processEvents();
+    auto* hotkeys=window.findChild<QToolButton*>("statusHotkeys");
+    require(lap->mapTo(&window,QPoint(lap->width(),0)).x()<=hotkeys->mapTo(&window,QPoint()).x(),"time precedes keyboard shortcuts");
     const auto dir=qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
     auto* stamp=window.findChild<QToolButton*>("proofWatermarkSettings");
     auto* toggle=window.findChild<QToolButton*>("proofWatermarkToggle");
@@ -1404,6 +1407,40 @@ public:
   }
   static void check_assistant_themes(){
     MainWindow w;w.resize(1250,800);w.show();
+    Document doc(160,80,PixelFormat::rgba8());
+    doc.add_pixel_layer("Base",PixelBuffer(160,80,PixelFormat::rgba8()));
+    w.add_document_session(std::move(doc),"Selection test");
+    auto* surface=w.canvas_;
+    auto* toolbar=surface->findChild<QWidget*>("openAiSelectionBar");
+    auto* fill=toolbar->findChild<QPushButton*>("openAiSelectionFill");
+    surface->select_all();
+    const auto settle=[] {QEventLoop loop; QTimer::singleShot(90,&loop,&QEventLoop::quit);loop.exec();};
+    for(auto tool:{CanvasTool::Marquee,CanvasTool::SelectionBrush,CanvasTool::ObjectSelect}){
+      surface->set_tool(tool);surface->update();settle();
+      require(fill->isVisible(),"selection tools expose fill actions");
+    }
+    auto* pin=toolbar->findChild<QToolButton*>("selectionBarPin");
+    if(!pin->isChecked())pin->click();
+    for(auto mode:{ColorSchemePreference::Light,ColorSchemePreference::Dark}){
+      ThemeManager::instance().set_preference(mode,false);settle();
+      const auto out=qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+      if(!out.isEmpty())toolbar->grab().save(out+(mode==ColorSchemePreference::Light?"/selection-mist-light.png":"/selection-mist-dark.png"));
+    }
+    for(auto tool:{CanvasTool::Text,CanvasTool::Move,CanvasTool::Brush}){
+      surface->set_tool(tool);surface->update();settle();
+      require(!fill->isVisible(),"other tools hide pinned selection actions");
+    }
+    surface->set_tool(CanvasTool::Text);
+    w.add_text_at({12,24});
+    auto* inlineText=surface->findChild<QTextEdit*>("inlineTextEditor");
+    require(inlineText,"text editor opens");
+    inlineText->insertPlainText("Patchy");
+    w.commit_active_text_editor();
+    settle();
+    require(toolbar->isVisible() && toolbar->findChild<QComboBox*>("floatingTextFace")->isVisible() && !fill->isVisible(),
+            "text toolbar shows typography without selection actions");
+    const auto capture=qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+    if(!capture.isEmpty())toolbar->grab().save(capture+"/text-mist-dark.png");
     QWidget bar;auto* flow=new FlowLayout(&bar,0,0);flow->setContentsMargins(0,0,0,0);
     QSet<QWidget*> widgets;
     for(int group:{0,2,1}){
@@ -1415,17 +1452,28 @@ public:
     QWidget canvas;canvas.resize(900,450);canvas.show();
     install_canvas_assistant(&canvas,{[] {return QJsonArray{};},[]{return QImage{};},[]{return qint64(-1);},{},{},{}});
     auto* launch=canvas.findChild<QPushButton*>("canvasAssistantLaunch");
-    require(launch,"canvas assistant entry");launch->click();
+    require(launch,"canvas assistant entry");
     auto* composer=canvas.findChild<QWidget*>("assistantComposer");
     auto* entry=composer->findChild<QPlainTextEdit*>();
     auto* dialog=canvas.findChild<QDialog*>();
+    auto* critique=canvas.findChild<QPushButton*>("canvasCritique");
+    require(critique && critique->parentWidget()==&canvas,"independent critique button");
+    const auto anchor=critique->pos();
+    const auto waitForAnimation=[] {QEventLoop loop;QTimer::singleShot(230,&loop,&QEventLoop::quit);loop.exec();};
+    const int collapsedHeight=composer->height();
+    launch->click();waitForAnimation();
+    require(composer->height()>collapsedHeight && critique->pos()==anchor,"composer expands in place");
     entry->setPlainText("比较两张参考图");
+    QKeyEvent esc(QEvent::KeyPress,Qt::Key_Escape,Qt::NoModifier);QApplication::sendEvent(entry,&esc);
+    waitForAnimation();
+    require(composer->height()==collapsedHeight && entry->toPlainText()=="比较两张参考图","collapse preserves draft");
+    launch->click();waitForAnimation();launch->click();
     require(dialog->findChild<QPlainTextEdit*>()->toPlainText()==entry->toPlainText(),"shared canvas draft");
     QImage ref(40,30,QImage::Format_RGB32);ref.fill(Qt::green);
     QApplication::clipboard()->setImage(ref);entry->paste();entry->paste();
-    auto* refs=composer->findChild<QToolButton*>();require(refs->text().contains("2"),"paste two images");
+    auto* refs=composer->findChild<QToolButton*>();require(composer->findChild<QLabel*>("referenceCount")->text().contains("2"),"paste two images");
     QMetaObject::invokeMethod(refs->menu(),"aboutToShow");refs->menu()->actions().last()->trigger();
-    require(refs->text().contains("1"),"remove a reference");
+    require(composer->findChild<QLabel*>("referenceCount")->text().contains("1"),"remove a reference");
     for(auto* button:dialog->findChildren<QPushButton*>())if(button->text()=="接口设置")button->click();
     require(dialog->findChildren<QDialog*>().isEmpty() && dialog->findChild<QLineEdit*>(),"inline account settings");
     const auto dir=qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
@@ -1659,7 +1707,7 @@ public:
     require(!panel.busy() && std::as_const(window).document().layers().size()==before+2,"one result for each named account");
     board->close();
     panel.show_operation(OpenAiImagesDialog::EditTab);
-    add->menu()->actions().last()->trigger();
+    add->menu()->actions().at(3)->trigger();
     require(panel.findChild<QLineEdit*>("imageServiceModel")->text()=="qwen-image-2.1-turbo","Qwen edit account preset");
     auto* qwen=panel.findChild<QCheckBox*>("imageAccountCheck4");
     panel.show_operation(OpenAiImagesDialog::RemoveTab);
@@ -2181,7 +2229,7 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
-      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.46.44 Beta");
+      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.46.45 Beta");
       require(w.windowTitle() == studioTitle, "welcome window title");
       {
         const QString folder = dir + "/Templates";

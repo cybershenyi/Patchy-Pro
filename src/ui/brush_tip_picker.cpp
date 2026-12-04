@@ -175,11 +175,9 @@ void BrushTipPicker::refresh() {
 // It depends on the font only, never on the current tip.
 QSize BrushTipPicker::sizeHint() const {
   const QFontMetrics metrics(font());
-  // About twelve average characters of name: "Brick Road" fits whole (issue 364's example).
-  // The 115 px cap keeps the Mixer Brush row on one line at 1366 px with Linux's wider
-  // default font, where twelve characters came to 125 px.
-  const int width = std::clamp(kFaceInset + kFaceIconExtent + kFaceTextGap + kChevronRoom + metrics.averageCharWidth() * 12,
-                               105, 115);
+  // The full name is available in the picker. Keep its toolbar face compact.
+  const int width = std::clamp(kFaceInset + kFaceIconExtent + kFaceTextGap + kChevronRoom +
+                                   metrics.averageCharWidth() * 6, 70, 86);
   return {width, QToolButton::sizeHint().height()};
 }
 

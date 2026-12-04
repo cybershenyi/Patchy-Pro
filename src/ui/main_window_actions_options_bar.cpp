@@ -472,6 +472,28 @@ void open_options_bar_lists_below(QToolBar& toolbar) {
 // A combo box of fixed width whose entries can be longer than the box (the Crop bar's Preset
 // list: "1080 x 1350 px (Portrait Post)", a saved preset's name): the closed box ends a long
 // entry in an ellipsis instead of cutting it mid-letter. The open list shows entries whole.
+class FeatureButtonLayout final : public QObject {
+ public:
+  explicit FeatureButtonLayout(QToolBar* bar) : QObject(bar), bar_(bar) {
+    bar->installEventFilter(this);
+    sync();
+  }
+ private:
+  void sync() {
+    const bool compact = bar_->width() < 1650;
+    for (auto* button : bar_->findChildren<QToolButton*>(Qt::FindDirectChildrenOnly)) {
+      if (!button->property("studioFeatureButton").toBool()) continue;
+      const bool icon = compact || button->objectName() == QStringLiteral("proofWatermarkSettings");
+      button->setToolButtonStyle(icon ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
+    }
+  }
+  bool eventFilter(QObject*, QEvent* event) override {
+    if (event->type() == QEvent::Resize || event->type() == QEvent::Show) sync();
+    return false;
+  }
+  QToolBar* bar_;
+};
+
 class ExportToolButton final : public QToolButton {
  public:
   using QToolButton::QToolButton;
@@ -496,7 +518,11 @@ class ExportToolButton final : public QToolButton {
   }
  private:
   void update_caption() {
-    if (caption_) caption_->setVisible(window()->width() >= 1450);
+    if (!caption_) return;
+    const bool full = window()->width() >= 1650;
+    caption_->setVisible(full);
+    if (auto* badge=findChild<QLabel*>("studioExportShortcut"))
+      badge->setVisible(full && !badge->text().isEmpty());
   }
   QLabel* caption_{};
 };
@@ -1016,7 +1042,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
       const auto key = action->shortcut().toString(QKeySequence::NativeText);
       title->setText(action->text());
       badge->setText(key);
-      badge->setVisible(!key.isEmpty());
+      badge->setVisible(button->window()->width() >= 1650 && !key.isEmpty());
       icon->update();
       button->setAccessibleName(action->text());
       button->setToolTip(key.isEmpty() ? action->text() : action->text() + " · " + key);
@@ -1038,7 +1064,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   align_feature_button(pin_image);
   register_retranslation([pin_image] {
     pin_image->setText(LocalizationManager::instance().current_language().startsWith("zh") ? QStringLiteral("图钉") : QStringLiteral("Pin"));
-    pin_image->setToolTip({});
+    pin_image->setToolTip(pin_image->text());
     pin_image->setAccessibleName(QObject::tr("Pin reference image"));
   });
   pin_image->open_files = [this](QDropEvent* event) { return open_dropped_files(event); };
@@ -1142,81 +1168,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   auto* ultimateButton=qobject_cast<QToolButton*>(toolbar->widgetForAction(ultimate));
   align_feature_button(ultimateButton);
   ultimate->setCheckable(true);
-  auto* compareMenu=new QMenu(ultimateButton);
-  compareMenu->setObjectName("ultimateFloatingCommands");
-  auto* modes=new QActionGroup(compareMenu);
   const auto bangLabel=[](const char* zh,const char* en){return QString::fromUtf8(LocalizationManager::instance().current_language().startsWith("zh")?zh:en);};
-  const auto addBangAction=[&,this](const char* zh,const char* en) {
-    auto* entry=compareMenu->addAction(bangLabel(zh,en));
-    register_retranslation([=]{entry->setText(bangLabel(zh,en));});return entry;
-  };
-  for(const auto mode:{BigBangView::Overlay,BigBangView::Edit,BigBangView::Original}) {
-    auto* action=mode==BigBangView::Overlay ? addBangAction("红色叠印对照","Red overlay") :
-                 mode==BigBangView::Edit ? addBangAction("编辑效果","Edited image") : addBangAction("仅看原图","Original image");
-    action->setMenuRole(QAction::NoRole);
-    action->setCheckable(true);action->setData(int(mode));modes->addAction(action);
-    connect(action,&QAction::triggered,this,[this,mode,action]{
-      if(!has_active_document())return;
-      finish_active_text_editor();
-      if(bigbang_view(document())==mode)return;
-      push_undo_snapshot(action->text());
-      set_bigbang_view(document(),mode);
-      refresh_layer_list();canvas_->document_changed();
-    });
-  }
-  connect(compareMenu,&QMenu::aboutToShow,this,[this,modes] {
-    if(has_active_document())for(auto* action:modes->actions())action->setChecked(action->data().toInt()==int(bigbang_view(document())));
-  });
-  auto* compare=addBangAction("并排对照文字","Compare text side by side");
-  compare->setObjectName("ultimateCompareSideBySide");
-  connect(compare,&QAction::triggered,this,[this,bangLabel]{
-    if(!has_active_document())return;
-    finish_active_text_editor();
-    const auto& doc=std::as_const(document());
-    const Layer* row=nullptr;
-    if(doc.active_layer_id())row=doc.find_layer(*doc.active_layer_id());
-    if(row && studio_layer_settings(*row,"paut")["asset"]!="text")row=nullptr;
-    if(!row)for(const auto& layer:doc.layers()){
-      const auto type=studio_layer_settings(layer,"paut")["asset"];
-      if(type=="text")row=&layer;
-      if(type=="recognizedGroup" && !layer.children().empty())row=&layer.children().back();
-    }
-    if(!row){statusBar()->showMessage(bangLabel("请先点击一处识别文字","Click a recognized field first"),4000);return;}
-    if(auto* prior=findChild<QDialog*>("ultimateGlyphComparison"))prior->close();
-    auto* dialog=new QDialog(this,Qt::Tool);
-    dialog->setObjectName("ultimateGlyphComparison");dialog->setAttribute(Qt::WA_DeleteOnClose);
-    dialog->setWindowTitle(bangLabel("字形对照","Glyph comparison"));
-    auto* columns=new QHBoxLayout(dialog);
-    std::array<QLabel*,2> samples;
-    for(int i=0;i<2;++i){
-      auto* column=new QVBoxLayout;columns->addLayout(column);
-      column->addWidget(new QLabel(i?bangLabel("编辑效果","Edited text"):bangLabel("原图","Original image"),dialog));
-      samples[i]=new QLabel(dialog);column->addWidget(samples[i]);
-    }
-    const auto id=session().session_id; const auto fieldId=row->id();
-    auto refresh=[this,dialog,samples,id,fieldId,revision=std::int64_t(-1)]()mutable{
-      if(!active_session()||session().session_id!=id){dialog->close();return;}
-      if(revision==session().revision)return;
-      revision=session().revision;
-      Document preview=document();
-      const auto* field=std::as_const(preview).find_layer(fieldId);
-      if(!field){dialog->close();return;}
-      auto bounds=field->bounds();
-      for(const auto& child:field->children())bounds=unite_rect(bounds,child.bounds());
-      QRect region(bounds.x,bounds.y,bounds.width,bounds.height);
-      const auto cfg=studio_layer_settings(*field,"paut");
-      const auto box=cfg["originalBox"].toArray();
-      if(box.size()==4)region=region.united(QRect(box[0].toInt(),box[1].toInt(),box[2].toInt(),box[3].toInt()));
-      region.adjust(-4,-4,4,4);
-      for(int i=0;i<2;++i){
-        set_bigbang_view(preview,i?BigBangView::Edit:BigBangView::Original);
-        auto crop=ocr_source_image(preview,{},region,nullptr);
-        if(crop)samples[i]->setPixmap(QPixmap::fromImage(crop->image.scaled(crop->image.size().scaled(QSize(400,120),Qt::KeepAspectRatio),Qt::KeepAspectRatio,Qt::SmoothTransformation)));
-      }
-    };
-    refresh();auto* timer=new QTimer(dialog);
-    connect(timer,&QTimer::timeout,dialog,std::move(refresh));timer->start(350);dialog->show();
-  });
   const auto replaceAvatar=[this,bangLabel](QRect box){
     if(!has_active_document()||box.isEmpty())return;
     const auto id=session().session_id;
@@ -1248,14 +1200,6 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     layer->set_visible(true);doc.set_active_layer(layer->id());
     refresh_layer_list();canvas_->document_changed();
   };
-  auto* avatarSelection=addBangAction("用当前选区替换圆形头像","Replace circular avatar in selection");
-  avatarSelection->setMenuRole(QAction::NoRole);
-  connect(avatarSelection,&QAction::triggered,this,[this,replaceAvatar,bangLabel]{
-    if(!has_active_document())return;
-    const auto sel=openai_selection_snapshot().selection.boundingRect();
-    if(sel.isEmpty()){statusBar()->showMessage(bangLabel("请先框选头像","Select the avatar first"),4000);return;}
-    const int side=std::min(sel.width(),sel.height());QRect square(0,0,side,side);square.moveCenter(sel.center());replaceAvatar(square);
-  });
   connect(ultimate, &QAction::triggered, this, [this,replaceAvatar,ultimate,bangLabel](bool enabled) {
     if(canvas_ && !enabled){delete canvas_->findChild<QWidget*>("ultimateBigBangGuides");canvas_->update();return;}
     if (!canvas_ || !has_active_document() || preview_dialog_edit_locked()) return;
@@ -1467,6 +1411,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   export_button(QT_TR_NOOP("Export preview"), "gear", [this] { export_for_web(); });
   export_button(QT_TR_NOOP("Quick export source format"), "studio-export-quick", [this] { studio_quick_export(false); },
                 "file.quick_export_source", QKeySequence(Qt::Key_F12));
+  new FeatureButtonLayout(toolbar);
   options_flow_container_ = options_content;
   // A resize across the slider-collapse width re-runs the visibility pass.
   options_content->set_collapse_changed_callback([this] { refresh_options_bar(); });
@@ -1519,6 +1464,10 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     label->setProperty(kTranslationStripsTrailingColonProperty, true);  // issue 127
     bind_widget_text(label, source);
     label->setProperty("optionLabel", true);
+    if (std::ranges::any_of(tools, [](CanvasTool tool) {
+          return tool == CanvasTool::Healing || tool == CanvasTool::Line || tool == CanvasTool::Rectangle;
+        }))
+      label->setProperty(kOptionsBarCollapsibleProperty,true);
     label->setAlignment(Qt::AlignVCenter);
     return add_option_widget(label, tools);
   };
@@ -3362,14 +3311,14 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
 
   add_option_label(QT_TR_NOOP("Preset:"),
                    {CanvasTool::Brush, CanvasTool::MixerBrush, CanvasTool::Clone, CanvasTool::Healing, CanvasTool::Smudge,
-                    CanvasTool::Eraser});
+                    CanvasTool::Eraser})->setProperty(kOptionsBarCollapsibleProperty, true);
   brush_preset_combo_ = new QComboBox(toolbar);
   brush_preset_combo_->setObjectName(QStringLiteral("brushPresetCombo"));
   // 112 (was 132): reclaims room for the labeled Smoothing controls on the
   // one-line Brush row (ui_brush_tip_picker_keeps_options_bar_height).
-  brush_preset_combo_->setMinimumWidth(ui_text_length(112));
+  brush_preset_combo_->setMinimumWidth(ui_text_length(76));
   brush_preset_combo_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-  brush_preset_combo_->setMinimumContentsLength(8);
+  brush_preset_combo_->setMinimumContentsLength(4);
   for (const auto& preset : builtin_brush_presets()) {
     brush_preset_combo_->addItem(brush_preset_display_name(preset), preset.id);
   }
@@ -3395,7 +3344,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   // so its bar starts with Tip.
   add_option_label(QT_TR_NOOP("Tip:"),
                    {CanvasTool::Brush, CanvasTool::MixerBrush, CanvasTool::PatternStamp,
-                   CanvasTool::Eraser, CanvasTool::ColorReplace, CanvasTool::BackgroundEraser});
+                   CanvasTool::Eraser, CanvasTool::ColorReplace, CanvasTool::BackgroundEraser})->setProperty(kOptionsBarCollapsibleProperty, true);
   brush_tip_picker_ = new BrushTipPicker(brush_tip_library(), toolbar);
   // The options bar is built after load_tool_settings() reset the active tip to Round.
   brush_tip_picker_->set_current_tip_id(active_brush_tip_id_);
@@ -3563,7 +3512,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
                         CanvasTool::Smudge, CanvasTool::Eraser, CanvasTool::Line, CanvasTool::ColorReplace, CanvasTool::BackgroundEraser});
   // Brush Mode (core/paint_mode.hpp), Brush only: the Eraser's Mode would mean its tip
   // shape (Round/Square already cover that) and the retouch tools paint by their own math.
-  add_option_label(QT_TR_NOOP("Mode:"), {CanvasTool::Brush});
+  add_option_label(QT_TR_NOOP("Mode:"), {CanvasTool::Brush})->setProperty(kOptionsBarCollapsibleProperty,true);
   brush_mode_combo_ = new QComboBox(toolbar);
   brush_mode_combo_->setObjectName(QStringLiteral("brushModeCombo"));
   add_paint_mode_items(brush_mode_combo_);
@@ -3574,6 +3523,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   brush_mode_combo_->setMinimumContentsLength(7);
   widen_combo_popup_to_items(brush_mode_combo_);
   bind_tooltip(brush_mode_combo_, QT_TR_NOOP("Brush mode: how the paint combines with the pixels under it"));
+  brush_mode_combo_->setProperty(kOptionsBarCollapsibleProperty,true);
   add_option_widget(brush_mode_combo_, {CanvasTool::Brush});
   connect(brush_mode_combo_, &QComboBox::currentIndexChanged, this, [this](int index) {
     if (index < 0 || brush_mode_combo_ == nullptr) {
@@ -3773,6 +3723,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   bind_widget_text(brush_airbrush, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Airbrush"));
   brush_airbrush->setChecked(canvas_defaults->brush_build_up());
   bind_tooltip(brush_airbrush, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Build paint while the pointer is held still"));
+  brush_airbrush->setProperty(kOptionsBarCollapsibleProperty,true);
   add_option_widget(brush_airbrush, {CanvasTool::Brush});
   connect(brush_flow, &QSpinBox::valueChanged, this, [this](int value) {
     if (canvas_ != nullptr) {
@@ -3815,6 +3766,27 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   make_options_menu_button(brush_smoothing_options_button_);
   bind_tooltip(brush_smoothing_options_button_, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Smoothing options"));
   auto* smoothing_menu = new QMenu(brush_smoothing_options_button_);
+  auto* modeMenu=smoothing_menu->addMenu(tr("Mode:"));
+  auto* airbrushAction=smoothing_menu->addAction(tr("Airbrush"));
+  bind_action_text(airbrushAction,QT_TR_NOOP("Airbrush"));
+  register_retranslation([modeMenu]{modeMenu->setTitle(MainWindow::tr("Mode:"));});
+  airbrushAction->setCheckable(true);
+  connect(airbrushAction,&QAction::triggered,brush_airbrush,&QCheckBox::setChecked);
+  connect(smoothing_menu,&QMenu::aboutToShow,this,[this,modeMenu,airbrushAction,brush_airbrush]{
+    const bool folded=current_tool_==CanvasTool::Brush && brush_mode_combo_->isHidden();
+    modeMenu->menuAction()->setVisible(folded);
+    airbrushAction->setVisible(folded);
+    airbrushAction->setText(brush_airbrush->text());
+    airbrushAction->setChecked(brush_airbrush->isChecked());
+    modeMenu->setTitle(tr("Mode:"));
+    modeMenu->clear();
+    if(!folded)return;
+    for(int index=0;index<brush_mode_combo_->count();++index){
+      auto* action=modeMenu->addAction(brush_mode_combo_->itemText(index));
+      action->setCheckable(true);action->setChecked(index==brush_mode_combo_->currentIndex());
+      connect(action,&QAction::triggered,this,[this,index]{brush_mode_combo_->setCurrentIndex(index);});
+    }
+  });
   const auto add_smoothing_option = [this, smoothing_menu](const char* source, bool checked,
                                                            auto setter) {
     auto* action = smoothing_menu->addAction(tr(source));
@@ -3939,7 +3911,9 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
                                         int minimum, int value, auto setter) {
     auto* label = add_option_label(label_source, {CanvasTool::MixerBrush});
     bind_widget_text(label, label_source);
+    label->setProperty(kOptionsBarCollapsibleProperty,true);
     auto* spin = new QSpinBox(toolbar);
+    bind_tooltip(spin,label_source);
     spin->setObjectName(QString::fromLatin1(object_name));
     spin->setRange(minimum, 100);
     spin->setValue(value);

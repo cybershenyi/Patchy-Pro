@@ -5886,10 +5886,20 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
   auto* timingDetails = new QToolButton(timing);
   timingDetails->setObjectName("editSessionTime");
   auto* lap = new QToolButton(timing);
+  lap->setObjectName("recordSessionLap");
   timingDetails->setAutoRaise(true);
   lap->setAutoRaise(true);
   timingRow->addWidget(timingDetails);
   timingRow->addWidget(lap);
+  auto* undoLap=new QToolButton(timing);
+  undoLap->setObjectName("undoSessionLap");undoLap->setAutoRaise(true);undoLap->setText(QStringLiteral("↶"));
+  timingRow->addWidget(undoLap);
+  set_themed_style(*timing,QStringLiteral("QWidget#documentSessionTiming {background:transparent;border:0;} "
+      "QWidget#documentSessionTiming QToolButton {background:transparent;color:@text_primary;border:0;padding:2px 4px;} "
+      "QWidget#documentSessionTiming QToolButton:hover {background:@button_hover_bg;border-radius:4px;} "
+      "QWidget#documentSessionTiming QToolButton:disabled {color:@text_disabled;} "
+      "QToolButton#editSessionTime::menu-indicator {image:none;width:0;height:0;}"));
+
   timing->hide();
   auto* lapMenu = new QMenu(timingDetails);
   timingDetails->setMenu(lapMenu);
@@ -5907,6 +5917,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     timingDetails->setText((width() >= 1150 ? started + "  ·  " : QString())
                             + (zh ? "编辑 " : "Editing ") + total);
     lap->setText(zh ? "打点" : "Lap");
+    undoLap->setEnabled(!clock->laps.isEmpty());
+    undoLap->setAccessibleName(zh?"撤销上次打点":"Undo last lap");undoLap->setToolTip(undoLap->accessibleName());
     lap->setToolTip(zh ? "记录本段耗时" : "Record this split");
   };
   connect(qApp, &QGuiApplication::applicationStateChanged, timing, [=, this](Qt::ApplicationState state) {
@@ -5917,9 +5929,14 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     if (auto* clock = EditSessionClock::forCanvas(canvas_)) {
       const auto now = clock->elapsed();
       const auto previous = clock->laps.isEmpty() ? 0 : clock->laps.last();
-      clock->laps.append(now);
+      clock->laps.append(now);refreshTiming();
       statusBar()->showMessage((timingZh() ? QStringLiteral("第 %1 段 · ") : QStringLiteral("Lap %1 · "))
           .arg(clock->laps.size()) + EditSessionClock::duration(now - previous), 1600);
+    }
+  });
+  connect(undoLap,&QToolButton::clicked,timing,[=,this]{
+    if(auto* clock=EditSessionClock::forCanvas(canvas_);clock && !clock->laps.isEmpty()){
+      clock->laps.removeLast();refreshTiming();
     }
   });
   connect(lapMenu, &QMenu::aboutToShow, timing, [=, this] {
@@ -5953,6 +5970,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
   };
   register_retranslation(shortcutTitle);
   shortcutTitle();
+  statusBar()->addPermanentWidget(timing);
   statusBar()->addPermanentWidget(shortcuts);
   if (auto* scratch = start_panel_->findChild<QAbstractButton*>("welcomeScratchSettings")) {
     connect(scratch, &QAbstractButton::clicked, this, [this] {
@@ -6243,7 +6261,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
   status_selection_info_label_->setToolTip(StatusSelectionInfoLabel::tooltip_text());
   connect(zoom_status_bar_, &ZoomStatusBar::resized, this, [this] { refresh_status_document_info(); });
   register_retranslation([this] { refresh_status_document_info(); });
-  zoom_controls_layout->addWidget(timing);
+
   zoom_status_bar_->set_left_widget(zoom_status_controls_);
   refresh_document_info();
   statusBar()->showMessage(tr("Ready"));

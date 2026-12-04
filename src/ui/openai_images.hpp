@@ -414,7 +414,7 @@ class Client final {
                      std::function<void(const QByteArray&)> done, std::function<void(QString)> failed);
   void watch(QNetworkReply* reply, std::function<void(const QByteArray&)> done, std::function<void(QString)> failed);
 
-  void generate_seedream(QByteArray body, int remaining, GenerateResult collected,
+  void generate_series(QString path, QByteArray body, int remaining, GenerateResult collected,
                          std::function<void(GenerateResult)> done, std::function<void(QString)> failed);
   QDateTime submitted_at_;
   void schedule_submission(std::function<void()> send);

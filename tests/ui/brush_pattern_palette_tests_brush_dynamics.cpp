@@ -620,6 +620,7 @@ void ui_brush_tip_picker_keeps_options_bar_height() {
     if (common_height == 0) {
       common_height = options_bar->height();
     }
+    if (options_bar->height() != common_height) std::cerr << tool << " options bar " << options_bar->height() << " expected " << common_height << std::endl;
     CHECK(options_bar->height() == common_height);
   }
   CHECK(common_height > 0);

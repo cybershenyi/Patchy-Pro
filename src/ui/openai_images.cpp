@@ -1466,8 +1466,12 @@ void Client::generate(const GenerateRequest& request, std::function<void(Generat
 
 void Client::generate_now(const GenerateRequest& request, std::function<void(GenerateResult)> done,
                       std::function<void(QString)> failed) {
-  if (provider_ == Provider::Seedream) {
-    if (request.references.size() + !request.edit_image.isNull() > 10) {
+  const bool router=provider_==Provider::Compatible && base_url_.host()=="openrouter.ai";
+  if(router && (request.animated_gif || !request.edit_mask.isNull())){
+    failed(QStringLiteral("此生图接口支持图片生成与参考图编辑。动画和蒙版移除请使用对应模型。"));return;
+  }
+  if (provider_ == Provider::Seedream || router) {
+    if (!router && request.references.size() + !request.edit_image.isNull() > 10) {
       failed(QCoreApplication::translate("patchy::ui::OpenAiImagesDialog", "Seedream accepts up to 10 input images."));
       return;
     }
@@ -1475,7 +1479,7 @@ void Client::generate_now(const GenerateRequest& request, std::function<void(Gen
     preparing_ = true;
     const auto generation = generation_;
     auto bytes = std::make_shared<QByteArray>();
-    auto* worker = QThread::create([request, bytes] {
+    auto* worker = QThread::create([request, bytes, router] {
       auto size = request.size;
       QString dimensions = QStringLiteral("2K");
       if (size.isValid() && !size.isEmpty()) {
@@ -1485,21 +1489,27 @@ void Client::generate_now(const GenerateRequest& request, std::function<void(Gen
       }
       QJsonObject object{{"model", request.model}, {"prompt", request.prompt}, {"size", dimensions},
                          {"response_format", "b64_json"}, {"output_format", "png"}, {"watermark", false}};
-      if (request.background == "transparent") object.insert("background", "transparent");
+      if(router) object={{"model",request.model},{"prompt",request.prompt},{"response_format","b64_json"}};
+      if (!router && request.background == "transparent") object.insert("background", "transparent");
       QJsonArray images;
       auto append = [&images](const QImage& image) {
         images.append(QStringLiteral("data:image/png;base64,") + QString::fromLatin1(png_bytes(image).toBase64()));
       };
       if (!request.edit_image.isNull()) append(request.edit_image);
       for (const auto& ref : request.references) append(ref);
-      if (!images.isEmpty()) object.insert("image", images.size()==1 ? images.at(0) : QJsonValue(images));
+      if(router && !request.edit_markup.isNull()) append(request.edit_markup);
+      if(router && !images.isEmpty()){
+        QJsonArray inputs;
+        for(const auto& image:images) inputs.append(QJsonObject{{"type","image_url"},{"image_url",QJsonObject{{"url",image}}}});
+        object.insert("input_references",inputs);
+      } else if (!images.isEmpty()) object.insert("image", images.size()==1 ? images.at(0) : QJsonValue(images));
       *bytes = QJsonDocument(object).toJson(QJsonDocument::Compact);
     });
     QObject::connect(worker, &QThread::finished, worker, &QObject::deleteLater);
-    QObject::connect(worker, &QThread::finished, owner_, [this, bytes, generation, count=request.count, done, failed] {
+    QObject::connect(worker, &QThread::finished, owner_, [this, bytes, generation, count=request.count, done, failed, router] {
       if (generation != generation_) return;
       preparing_ = false;
-      generate_seedream(*bytes, std::clamp(count, 1, kMaxImagesPerRequest), {}, done, failed);
+      generate_series(router?QStringLiteral("/images"):QStringLiteral("/images/generations"), *bytes, std::clamp(count, 1, kMaxImagesPerRequest), {}, done, failed);
     });
     worker->start();
     return;
@@ -1541,9 +1551,9 @@ void Client::generate_now(const GenerateRequest& request, std::function<void(Gen
         failed);
 }
 
-void Client::generate_seedream(QByteArray body, int remaining, GenerateResult collected,
+void Client::generate_series(QString path, QByteArray body, int remaining, GenerateResult collected,
                                std::function<void(GenerateResult)> done, std::function<void(QString)> failed) {
-  last_path_ = QStringLiteral("/images/generations");
+  last_path_ = path;
   auto network = make_request(last_path_);
   network.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
   auto fail = [collected, done, failed](const QString& error) mutable {
@@ -1552,13 +1562,14 @@ void Client::generate_seedream(QByteArray body, int remaining, GenerateResult co
     done(std::move(collected));
   };
   if (!submitted_at_.isValid()) submitted_at_ = QDateTime::currentDateTimeUtc();
-  watch(manager_->post(network, body), [this, body, remaining, collected, done, failed, fail](const QByteArray& reply) mutable {
+  watch(manager_->post(network, body), [this, path, body, remaining, collected, done, failed, fail](const QByteArray& reply) mutable {
     QString error;
     auto result = parse_images_response(reply, &error);
     if (result.images.empty()) { fail(error); return; }
     collected.images.push_back(std::move(result.images.front()));
+    if(!result.encoded.empty()) collected.encoded.push_back(std::move(result.encoded.front()));
     collected.total_tokens += result.total_tokens;
-    if (remaining > 1) generate_seedream(body, remaining - 1, std::move(collected), done, failed);
+    if (remaining > 1) generate_series(path,body, remaining - 1, std::move(collected), done, failed);
     else done(std::move(collected));
   }, fail);
 }

@@ -68,7 +68,7 @@ QString photoshop_style_template() {
     QToolBar#toolPalette QToolButton:checked {
       background:@field_bg; color:@text_bright; border:1px solid @panel_border_strong;
     }
-    QToolButton[studioFeatureButton="true"] { padding:2px 3px; margin:0; }
+    QToolBar#Options QToolButton[studioFeatureButton="true"] { padding:2px 1px; margin:0; }
     QTreeWidget#studioActionList, QListWidget#layerList {
       background: @layer_row_bg; border:0;
     }

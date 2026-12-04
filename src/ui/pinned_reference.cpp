@@ -33,10 +33,10 @@ QIcon red_pin() {
   p.setRenderHint(QPainter::Antialiasing);
   p.scale(3,3);
   p.translate(16,15);
-  QLinearGradient metal(-1,0,2,0);
+  QLinearGradient metal(-1.8,0,2,0);
   metal.setColorAt(0,QColor("#717a84")); metal.setColorAt(.55,Qt::white); metal.setColorAt(1,QColor("#69747b"));  // color-literal-ok: reference pin artwork over the image
   p.setPen(Qt::NoPen); p.setBrush(metal);
-  p.drawPolygon(QPolygonF{{-1.4,2},{1.6,2},{.4,15},{-.5,13}});
+  p.drawPolygon(QPolygonF{{-2.0,2},{2.1,2},{1.15,12},{.3,15},{-.95,12}});
   QLinearGradient lacquer(-8,0,8,0);
   lacquer.setColorAt(0,QColor("#851525")); lacquer.setColorAt(.24,QColor("#f3414a"));  // color-literal-ok: reference pin artwork over the image
   lacquer.setColorAt(.48,QColor("#ff7970")); lacquer.setColorAt(.76,QColor("#d72230")); lacquer.setColorAt(1,QColor("#98192c"));  // color-literal-ok: reference pin artwork over the image

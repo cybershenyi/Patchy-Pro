@@ -2,11 +2,19 @@
 
 Patchy Pro 是基于开源图像编辑器 Patchy 的中文 PSD 编辑器。你可以在同一张画布上圈选多处交给 AI 修图，并排比较不同模型的返图，再把导出的成品直接拖进聊天窗口。
 
-**1.46.43 Beta** · [下载 macOS 版（Apple 芯片）](https://github.com/ikun2027/Patchy-Pro/releases/download/studio-v1.46.43/Patchy-Pro-1.46.43-Beta-arm64.dmg) · [下载 Windows 版（x64 便携包）](https://github.com/ikun2027/Patchy-Pro/releases/download/studio-v1.46.43/Patchy-Pro-1.46.43-Beta-windows-x64.zip) · [本版更新](docs/releases/studio-v1.46.43-zh-CN.md) · [版本记录](https://github.com/ikun2027/Patchy-Pro/releases)
+**macOS 1.46.45 Beta** · [下载 macOS 版（Apple 芯片）](https://github.com/ikun2027/Patchy-Pro/releases/download/studio-v1.46.45/Patchy-Pro-1.46.45-Beta-arm64.dmg) · [Windows 1.46.43（x64 便携包）](https://github.com/ikun2027/Patchy-Pro/releases/download/studio-v1.46.43/Patchy-Pro-1.46.43-Beta-windows-x64.zip) · [本版更新](docs/releases/studio-v1.46.45-zh-CN.md) · [版本记录](https://github.com/ikun2027/Patchy-Pro/releases)
 
 Mac 打开 DMG 后将 App 拖入「应用程序」。此测试版使用本地签名，尚未经过 Apple 公证。Windows 请完整解压 ZIP，再运行 `patchy.exe`。
 
-## 1.46.44 Beta 工作区更新
+## 选区与文字浮窗
+
+圈出选区后，浮窗提供 AI 生成式填充、AI 移除和内容识别填充。切换到文字工具并选中文字图层，可以就地调整字体、字号、颜色和对齐。两种浮窗都支持拖动和固定位置。
+
+![浅色主题的选区浮窗](docs/releases/images/selection-mist-light.png)
+
+![暗色主题的文字浮窗](docs/releases/images/text-mist-dark.png)
+
+## 工作区
 
 ![发牌手工具栏图标](src/ui/icons/poker-dealer.png)
 

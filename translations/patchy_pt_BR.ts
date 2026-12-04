@@ -16918,6 +16918,30 @@ Espaço disponível: %5</translation>
         <source>Interface Scale</source>
         <translation>Escala da interface</translation>
     </message>
+    <message>
+        <source>Painted Pixel Outline Options</source>
+        <translation>Opções do contorno de pixels pintados</translation>
+    </message>
+    <message>
+        <source>The outline only shows on screen. It is never part of the image.</source>
+        <translation>O contorno aparece apenas na tela. Ele nunca faz parte da imagem.</translation>
+    </message>
+    <message>
+        <source>Outline color</source>
+        <translation>Cor do contorno</translation>
+    </message>
+    <message>
+        <source>Width on screen, the same at every zoom</source>
+        <translation>Largura na tela, igual em qualquer zoom</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline Color</source>
+        <translation>Cor do contorno de pixels pintados</translation>
+    </message>
+    <message>
+        <source>Painted pixel outline</source>
+        <translation>Contorno de pixels pintados</translation>
+    </message>
 </context>
 <context>
     <name>ScannerImport</name>
@@ -23148,6 +23172,14 @@ Espaço disponível: %5</translation>
     <message>
         <source>Compress visible layers and mask the copy to the selection</source>
         <translation>Compactar as camadas visíveis e aplicar à cópia uma máscara da seleção</translation>
+    </message>
+    <message>
+        <source>Outline every pixel on the layer that is not fully transparent, to find stray pixels</source>
+        <translation>Contornar todos os pixels da camada que não são totalmente transparentes, para encontrar pixels perdidos</translation>
+    </message>
+    <message>
+        <source>Choose the color and width of the painted pixel outline</source>
+        <translation>Escolher a cor e a largura do contorno de pixels pintados</translation>
     </message>
 </context>
 <context>
@@ -38077,6 +38109,14 @@ Bloqueado: %1</translation>
     <message>
         <source>%1 s</source>
         <translation>%1 segundos</translation>
+    </message>
+    <message>
+        <source>&amp;Painted Pixel Outline</source>
+        <translation>Contorno de pixels &amp;pintados</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline &amp;Options...</source>
+        <translation>&amp;Opções do contorno de pixels pintados...</translation>
     </message>
 </context>
 <context>

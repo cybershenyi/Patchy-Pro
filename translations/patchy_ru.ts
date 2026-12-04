@@ -16975,6 +16975,30 @@ Disk space available: %5</source>
         <source>Interface Scale</source>
         <translation>Масштаб интерфейса</translation>
     </message>
+    <message>
+        <source>Painted Pixel Outline Options</source>
+        <translation>Параметры контура закрашенных пикселей</translation>
+    </message>
+    <message>
+        <source>The outline only shows on screen. It is never part of the image.</source>
+        <translation>Контур виден только на экране. Он никогда не становится частью изображения.</translation>
+    </message>
+    <message>
+        <source>Outline color</source>
+        <translation>Цвет контура</translation>
+    </message>
+    <message>
+        <source>Width on screen, the same at every zoom</source>
+        <translation>Толщина на экране, одинаковая при любом масштабе</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline Color</source>
+        <translation>Цвет контура закрашенных пикселей</translation>
+    </message>
+    <message>
+        <source>Painted pixel outline</source>
+        <translation>Контур закрашенных пикселей</translation>
+    </message>
 </context>
 <context>
     <name>ScannerImport</name>
@@ -23213,6 +23237,14 @@ Disk space available: %5</source>
     <message>
         <source>Compress visible layers and mask the copy to the selection</source>
         <translation>Сжать видимые слои и создать маску копии по выделению</translation>
+    </message>
+    <message>
+        <source>Outline every pixel on the layer that is not fully transparent, to find stray pixels</source>
+        <translation>Обвести все не полностью прозрачные пиксели слоя, чтобы найти случайные пиксели</translation>
+    </message>
+    <message>
+        <source>Choose the color and width of the painted pixel outline</source>
+        <translation>Выбрать цвет и толщину контура закрашенных пикселей</translation>
     </message>
 </context>
 <context>
@@ -38199,6 +38231,14 @@ Locked: %1</source>
     <message>
         <source>%1 s</source>
         <translation>%1 с</translation>
+    </message>
+    <message>
+        <source>&amp;Painted Pixel Outline</source>
+        <translation>Контур &amp;закрашенных пикселей</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline &amp;Options...</source>
+        <translation>&amp;Параметры контура закрашенных пикселей...</translation>
     </message>
 </context>
 <context>

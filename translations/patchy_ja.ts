@@ -16861,6 +16861,30 @@ Disk space available: %5</source>
         <source>Interface Scale</source>
         <translation>UI の拡大率</translation>
     </message>
+    <message>
+        <source>Painted Pixel Outline Options</source>
+        <translation>描画ピクセルの輪郭オプション</translation>
+    </message>
+    <message>
+        <source>The outline only shows on screen. It is never part of the image.</source>
+        <translation>輪郭は画面にだけ表示され、画像には含まれません。</translation>
+    </message>
+    <message>
+        <source>Outline color</source>
+        <translation>輪郭の色</translation>
+    </message>
+    <message>
+        <source>Width on screen, the same at every zoom</source>
+        <translation>画面上の幅(どのズームでも同じ)</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline Color</source>
+        <translation>描画ピクセルの輪郭の色</translation>
+    </message>
+    <message>
+        <source>Painted pixel outline</source>
+        <translation>描画ピクセルの輪郭</translation>
+    </message>
 </context>
 <context>
     <name>ScannerImport</name>
@@ -23083,6 +23107,14 @@ Disk space available: %5</source>
     <message>
         <source>Compress visible layers and mask the copy to the selection</source>
         <translation>表示レイヤーを圧縮し、選択範囲から複製のマスクを作成</translation>
+    </message>
+    <message>
+        <source>Outline every pixel on the layer that is not fully transparent, to find stray pixels</source>
+        <translation>レイヤーの完全に透明ではないピクセルをすべて輪郭で囲み、不要なピクセルを見つけます</translation>
+    </message>
+    <message>
+        <source>Choose the color and width of the painted pixel outline</source>
+        <translation>描画ピクセルの輪郭の色と幅を選択</translation>
     </message>
 </context>
 <context>
@@ -37955,6 +37987,14 @@ Locked: %1</source>
     <message>
         <source>%1 s</source>
         <translation>%1 秒</translation>
+    </message>
+    <message>
+        <source>&amp;Painted Pixel Outline</source>
+        <translation>描画ピクセルの輪郭(&amp;P)</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline &amp;Options...</source>
+        <translation>描画ピクセルの輪郭オプション(&amp;O)...</translation>
     </message>
 </context>
 <context>

@@ -16861,6 +16861,30 @@ Patchy 暫存與復原檔案 %4
         <source>Interface Scale</source>
         <translation>介面縮放</translation>
     </message>
+    <message>
+        <source>Painted Pixel Outline Options</source>
+        <translation>已繪製像素輪廓選項</translation>
+    </message>
+    <message>
+        <source>The outline only shows on screen. It is never part of the image.</source>
+        <translation>輪廓只會顯示在螢幕上,絕不會成為影像的一部分。</translation>
+    </message>
+    <message>
+        <source>Outline color</source>
+        <translation>輪廓顏色</translation>
+    </message>
+    <message>
+        <source>Width on screen, the same at every zoom</source>
+        <translation>螢幕上的寬度,在任何縮放比例下都相同</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline Color</source>
+        <translation>已繪製像素輪廓顏色</translation>
+    </message>
+    <message>
+        <source>Painted pixel outline</source>
+        <translation>已繪製像素輪廓</translation>
+    </message>
 </context>
 <context>
     <name>ScannerImport</name>
@@ -23083,6 +23107,14 @@ Patchy 暫存與復原檔案 %4
     <message>
         <source>Compress visible layers and mask the copy to the selection</source>
         <translation>壓縮可見圖層，並以選取範圍建立副本遮色片</translation>
+    </message>
+    <message>
+        <source>Outline every pixel on the layer that is not fully transparent, to find stray pixels</source>
+        <translation>為圖層上所有並非完全透明的像素顯示輪廓,以便找出零散像素</translation>
+    </message>
+    <message>
+        <source>Choose the color and width of the painted pixel outline</source>
+        <translation>選擇已繪製像素輪廓的顏色和寬度</translation>
     </message>
 </context>
 <context>
@@ -37955,6 +37987,14 @@ Locked: %1</source>
     <message>
         <source>%1 s</source>
         <translation>%1 秒</translation>
+    </message>
+    <message>
+        <source>&amp;Painted Pixel Outline</source>
+        <translation>已繪製像素輪廓(&amp;P)</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline &amp;Options...</source>
+        <translation>已繪製像素輪廓選項(&amp;O)...</translation>
     </message>
 </context>
 <context>

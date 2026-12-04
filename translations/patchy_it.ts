@@ -16918,6 +16918,30 @@ Spazio disponibile: %5</translation>
         <source>Interface Scale</source>
         <translation>Scala interfaccia</translation>
     </message>
+    <message>
+        <source>Painted Pixel Outline Options</source>
+        <translation>Opzioni contorno dei pixel dipinti</translation>
+    </message>
+    <message>
+        <source>The outline only shows on screen. It is never part of the image.</source>
+        <translation>Il contorno appare solo sullo schermo. Non fa mai parte dell&apos;immagine.</translation>
+    </message>
+    <message>
+        <source>Outline color</source>
+        <translation>Colore del contorno</translation>
+    </message>
+    <message>
+        <source>Width on screen, the same at every zoom</source>
+        <translation>Larghezza sullo schermo, uguale a ogni livello di zoom</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline Color</source>
+        <translation>Colore del contorno dei pixel dipinti</translation>
+    </message>
+    <message>
+        <source>Painted pixel outline</source>
+        <translation>Contorno dei pixel dipinti</translation>
+    </message>
 </context>
 <context>
     <name>ScannerImport</name>
@@ -23148,6 +23172,14 @@ Spazio disponibile: %5</translation>
     <message>
         <source>Compress visible layers and mask the copy to the selection</source>
         <translation>Comprimi i livelli visibili e applica alla copia una maschera dalla selezione</translation>
+    </message>
+    <message>
+        <source>Outline every pixel on the layer that is not fully transparent, to find stray pixels</source>
+        <translation>Contorna tutti i pixel del livello non del tutto trasparenti, per trovare i pixel isolati</translation>
+    </message>
+    <message>
+        <source>Choose the color and width of the painted pixel outline</source>
+        <translation>Scegli il colore e la larghezza del contorno dei pixel dipinti</translation>
     </message>
 </context>
 <context>
@@ -38077,6 +38109,14 @@ Bloccato: %1</translation>
     <message>
         <source>%1 s</source>
         <translation>%1 s</translation>
+    </message>
+    <message>
+        <source>&amp;Painted Pixel Outline</source>
+        <translation>Contorno dei pixel di&amp;pinti</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline &amp;Options...</source>
+        <translation>&amp;Opzioni contorno dei pixel dipinti...</translation>
     </message>
 </context>
 <context>

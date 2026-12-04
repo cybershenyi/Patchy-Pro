@@ -16861,6 +16861,30 @@ Disk space available: %5</source>
         <source>Interface Scale</source>
         <translation>화면 배율</translation>
     </message>
+    <message>
+        <source>Painted Pixel Outline Options</source>
+        <translation>칠한 픽셀 윤곽선 옵션</translation>
+    </message>
+    <message>
+        <source>The outline only shows on screen. It is never part of the image.</source>
+        <translation>윤곽선은 화면에만 표시되며 이미지에는 포함되지 않습니다.</translation>
+    </message>
+    <message>
+        <source>Outline color</source>
+        <translation>윤곽선 색상</translation>
+    </message>
+    <message>
+        <source>Width on screen, the same at every zoom</source>
+        <translation>화면에서의 너비, 모든 확대 비율에서 동일</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline Color</source>
+        <translation>칠한 픽셀 윤곽선 색상</translation>
+    </message>
+    <message>
+        <source>Painted pixel outline</source>
+        <translation>칠한 픽셀 윤곽선</translation>
+    </message>
 </context>
 <context>
     <name>ScannerImport</name>
@@ -23083,6 +23107,14 @@ Disk space available: %5</source>
     <message>
         <source>Compress visible layers and mask the copy to the selection</source>
         <translation>표시 레이어를 압축하고 선택 영역으로 복사본을 마스킹합니다</translation>
+    </message>
+    <message>
+        <source>Outline every pixel on the layer that is not fully transparent, to find stray pixels</source>
+        <translation>레이어에서 완전히 투명하지 않은 모든 픽셀에 윤곽선을 표시하여 불필요한 픽셀 찾기</translation>
+    </message>
+    <message>
+        <source>Choose the color and width of the painted pixel outline</source>
+        <translation>칠한 픽셀 윤곽선의 색상과 너비 선택</translation>
     </message>
 </context>
 <context>
@@ -37955,6 +37987,14 @@ Locked: %1</source>
     <message>
         <source>%1 s</source>
         <translation>%1초</translation>
+    </message>
+    <message>
+        <source>&amp;Painted Pixel Outline</source>
+        <translation>칠한 픽셀 윤곽선(&amp;P)</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline &amp;Options...</source>
+        <translation>칠한 픽셀 윤곽선 옵션(&amp;O)...</translation>
     </message>
 </context>
 <context>

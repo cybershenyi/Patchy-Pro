@@ -19,6 +19,10 @@ when `python scripts/check-docs.py` reports a broken link in it.
 
 Every entry below is API 1.
 
+2026-12-01 (addition): `patchy.ui.paintedPixelOutline` (boolean, saved, off by default) reads and sets
+View > Show > Painted Pixel Outline (GitHub discussion 745, [painted-pixel-outline.md](painted-pixel-outline.md)).
+A permanent identifier. Pinned by `ui_painted_pixel_outline_settings_options_and_script`.
+
 2026-11-26 (additive): the Assets panel (Window > Assets, GitHub issue 751). `patchy.ui.expandPanel`,
 `collapsePanel`, `closePanel` and `panelState` take the panel name `assets` (d.ts
 `PatchyPanelName`), a permanent identifier mapped to the panel id `assetsDock`. Not in the browser

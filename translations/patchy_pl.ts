@@ -16975,6 +16975,30 @@ Wolne miejsce: %5</translation>
         <source>Interface Scale</source>
         <translation>Skala interfejsu</translation>
     </message>
+    <message>
+        <source>Painted Pixel Outline Options</source>
+        <translation>Opcje obrysu zamalowanych pikseli</translation>
+    </message>
+    <message>
+        <source>The outline only shows on screen. It is never part of the image.</source>
+        <translation>Obrys jest widoczny tylko na ekranie. Nigdy nie jest częścią obrazu.</translation>
+    </message>
+    <message>
+        <source>Outline color</source>
+        <translation>Kolor obrysu</translation>
+    </message>
+    <message>
+        <source>Width on screen, the same at every zoom</source>
+        <translation>Szerokość na ekranie, taka sama przy każdym powiększeniu</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline Color</source>
+        <translation>Kolor obrysu zamalowanych pikseli</translation>
+    </message>
+    <message>
+        <source>Painted pixel outline</source>
+        <translation>Obrys zamalowanych pikseli</translation>
+    </message>
 </context>
 <context>
     <name>ScannerImport</name>
@@ -23213,6 +23237,14 @@ Wolne miejsce: %5</translation>
     <message>
         <source>Compress visible layers and mask the copy to the selection</source>
         <translation>Skompresuj widoczne warstwy i utwórz maskę kopii z zaznaczenia</translation>
+    </message>
+    <message>
+        <source>Outline every pixel on the layer that is not fully transparent, to find stray pixels</source>
+        <translation>Obrysuj wszystkie nie w pełni przezroczyste piksele warstwy, aby znaleźć zbłąkane piksele</translation>
+    </message>
+    <message>
+        <source>Choose the color and width of the painted pixel outline</source>
+        <translation>Wybierz kolor i szerokość obrysu zamalowanych pikseli</translation>
     </message>
 </context>
 <context>
@@ -38199,6 +38231,14 @@ Zablokowano: %1</translation>
     <message>
         <source>%1 s</source>
         <translation>%1 s</translation>
+    </message>
+    <message>
+        <source>&amp;Painted Pixel Outline</source>
+        <translation>Obrys za&amp;malowanych pikseli</translation>
+    </message>
+    <message>
+        <source>Painted Pixel Outline &amp;Options...</source>
+        <translation>&amp;Opcje obrysu zamalowanych pikseli...</translation>
     </message>
 </context>
 <context>

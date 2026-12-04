@@ -1,3 +1,4 @@
+#include <QFile>
 #include "ui/font_display_names.hpp"
 
 #include "ui/app_settings.hpp"
@@ -298,8 +299,21 @@ QString FontDisplayNames::family_for_display_name(const QString& name) const {
   return found == family_.constEnd() ? name : *found;
 }
 
+QString font_search_spellings(const QString& name) {
+  static const auto syllables=[] {QFile f(":/patchy/search/pinyin");f.open(QIODevice::ReadOnly);return f.readAll().split('\n');}();
+  QString full,initials;
+  for (const auto c:name) {
+    int index=c.unicode()-0x3400;
+    if(index>=0 && index<syllables.size() && !syllables[index].isEmpty()){
+      auto syllable=QString::fromLatin1(syllables[index]);full+=syllable;initials+=syllable.front();
+    } else full+=c;
+  }
+  if(name.contains("HarmonyOS",Qt::CaseInsensitive))full+=" hongmeng hm 鸿蒙";
+  return full+" "+initials;
+}
+
 bool FontDisplayNames::matches_search(const QString& family, const QString& text) const {
-  if (family.contains(text, Qt::CaseInsensitive)) {
+  if (family.contains(text, Qt::CaseInsensitive) || font_search_spellings(display_name(family)).contains(text,Qt::CaseInsensitive)) {
     return true;
   }
   if (const auto found = shown_.constFind(family);

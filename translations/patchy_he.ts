@@ -27893,16 +27893,8 @@ Disk space available: %5</translation>
         <translation>הצגת פקדי שינוי צורה בעת בחירת שכבה בכלי ההזזה</translation>
     </message>
     <message>
-        <source>Snap moved layers to other layers, guides, the grid, and the canvas (View &gt; Snap). Choose the targets under View &gt; Snap To.</source>
-        <translation>הצמדת שכבות מוזזות לשכבות אחרות, לקווי עזר, לרשת ולקנבס (תצוגה &gt; הצמדה). את היעדים בוחרים תחת תצוגה &gt; הצמדה אל.</translation>
-    </message>
-    <message>
         <source>Auto-Nest Layers</source>
         <translation>קינון אוטומטי של שכבות</translation>
-    </message>
-    <message>
-        <source>A layer moved onto an artboard joins it, and one moved off every artboard leaves it</source>
-        <translation>שכבה שמוזזת אל משטח יצירה מצטרפת אליו, ושכבה שמוזזת אל מחוץ לכל משטחי היצירה עוזבת אותו</translation>
     </message>
     <message>
         <source>Tip:</source>
@@ -38893,6 +38885,10 @@ Y: %2
     <message>
         <source>Cannot write to this folder.</source>
         <translation>Cannot write to this folder.</translation>
+    </message>
+    <message>
+        <source>Baseline shift</source>
+        <translation>הזזת קו בסיס</translation>
     </message>
 </context>
 <context>

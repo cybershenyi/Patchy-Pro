@@ -8,6 +8,7 @@
 #include <QDialog>
 #include <QElapsedTimer>
 #include <QMargins>
+#include <QHash>
 #include <QIcon>
 #include <QPointer>
 #include <QWidget>
@@ -305,7 +306,13 @@ class OpenAiImagesDialog final : public QDialog {
   QComboBox* provider_combo_{nullptr};
   QLineEdit* endpoint_edit_{nullptr};
   QLineEdit* service_model_{nullptr};
-  QString service_keys_[3];
+  QHash<int,QString> service_keys_;
+  QHash<int,std::shared_ptr<openai::KeyStore>> account_stores_;
+  QButtonGroup* account_checks_{};
+  int active_account_{};
+  bool selecting_from_strip_{};
+  openai::Provider account_provider(int index) const;
+  QString account_path(int index) const;
   std::unique_ptr<openai::KeyStore> ark_store_{openai::make_seedream_key_store()};
   bool remember_openai_{};
   void save_remembered_key();

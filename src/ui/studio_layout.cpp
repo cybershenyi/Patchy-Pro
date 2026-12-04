@@ -1,5 +1,7 @@
 #include "ui/studio_layout.hpp"
 #include "core/layer_metadata.hpp"
+#include "core/rect_utils.hpp"
+#include <QJsonArray>
 #include "core/pixel_tools.hpp"
 #include "core/vector_live_shapes.hpp"
 #include "core/vector_raster.hpp"
@@ -9,6 +11,11 @@
 #include <QRectF>
 #include <algorithm>
 #include <map>
+#include <set>
+#include <QRandomGenerator>
+#include "ui/appearance_properties.hpp"
+#include "core/smart_object.hpp"
+#include "psd/psd_document_io.hpp"
 namespace patchy::ui {
 void resize_studio_vector(Document &doc, Layer &layer,
                           const std::array<double, 6> &matrix, Rect canvas) {
@@ -77,13 +84,25 @@ const Layer *studio_component_master(const Document &doc,
 }
 namespace {
 bool layout_frame(const Layer &layer) {
-  return !studio_layer_settings(layer, "paut").isEmpty() &&
-         layer.children().size() >= 2 &&
-         layer.children().front().vector_shape();
+  const auto cfg=studio_layer_settings(layer,"paut");
+  return layer.kind()==LayerKind::Group && !layer.children().empty() && !cfg.isEmpty() &&
+         (cfg["contentFrame"].toBool() || layer.children().front().vector_shape());
+}
+size_t first_item(const Layer& group) {
+  return studio_layer_settings(group,"paut")["contentFrame"].toBool() ? 0 : 1;
 }
 Rect item_bounds(const Layer &layer) {
-  return layout_frame(layer) ? layer.children().front().bounds()
-                             : layer.bounds();
+  if (layout_frame(layer) && first_item(layer)) return layer.children().front().bounds();
+  if (layer.kind()!=LayerKind::Group || !layer.bounds().empty()) return layer.bounds();
+  Rect bounds;
+  for (const auto& child:layer.children()) bounds=unite_rect(bounds,item_bounds(child));
+  return bounds;
+}
+// OCR runs retain their measured inter-glyph spacing as an offset from the
+// user-editable gap, including overlap between glyph raster envelopes.
+int gap_before(const QJsonObject& cfg, size_t index, bool column) {
+  const auto gaps=cfg["runGaps"].toArray();
+  return cfg["gap"].toInt(8) + (!column && index>0 && index<=size_t(gaps.size()) ? gaps.at(index-1).toInt() : 0);
 }
 struct FrameMetrics {
   QSize size;
@@ -99,14 +118,14 @@ FrameMetrics measure_frame(const Layer &layer, Measured &measured) {
   const auto settings = studio_layer_settings(layer, "paut");
   const bool column = settings["flow"].toInt() == 1;
   int run = 0, cross = 0, count = 0;
-  for (size_t i = 1; i < layer.children().size(); ++i) {
+  for (size_t i = first_item(layer); i < layer.children().size(); ++i) {
     const auto &child = layer.children()[i];
     if (!child.visible())
       continue;
     const auto size = measure_frame(child, measured).size;
     if (size.isEmpty())
       continue;
-    run += (count++ ? settings["gap"].toInt(8) : 0) +
+    run += (count++ ? gap_before(settings,i,column) : 0) +
            (column ? size.height() : size.width());
     cross = std::max(cross, column ? size.width() : size.height());
   }
@@ -132,26 +151,29 @@ bool arrange_frame(Document &doc, Layer &group, const Measured &measured,
                    QSize available) {
   const auto settings = studio_layer_settings(group, "paut");
   const auto &children = std::as_const(group).children();
-  const auto bounds = children.front().vector_shape()->path.bounds();
-  if (!bounds)
-    return false;
-  QRectF old(bounds->left, bounds->top, bounds->right - bounds->left,
-             bounds->bottom - bounds->top);
+  const auto first=first_item(group);
+  const auto box=item_bounds(group);
+  QRectF old(box.x,box.y,box.width,box.height);
+  if (first) {
+    const auto bounds=children.front().vector_shape()->path.bounds();
+    if (!bounds) return false;
+    old=QRectF(bounds->left,bounds->top,bounds->right-bounds->left,bounds->bottom-bounds->top);
+  }
   if (old.isEmpty())
     return false;
   const auto n = [&](const char *key, int fallback) {
     return std::clamp(settings[key].toInt(fallback), 0, 16384);
   };
   const int left = n("left", 16), right = n("right", 16), top = n("top", 8),
-            bottom = n("bottom", 8), gap = n("gap", 8);
+            bottom = n("bottom", 8);
   const bool column = settings["flow"].toInt() == 1;
   const auto &frame = measured.at(group.id());
   const int w = frame.fillWidth ? std::clamp(available.width(), 1, 32768)
                                 : frame.size.width();
   const int h = frame.fillHeight ? std::clamp(available.height(), 1, 32768)
                                  : frame.size.height();
-  int fills = 0, fixed = 0, count = 0;
-  for (size_t i = 1; i < children.size(); ++i) {
+  int fills = 0, fixed = 0, count = 0, gaps = 0;
+  for (size_t i = first; i < children.size(); ++i) {
     const auto &l = children[i];
     if (!l.visible())
       continue;
@@ -159,7 +181,7 @@ bool arrange_frame(Document &doc, Layer &group, const Measured &measured,
     const auto b = item_bounds(l);
     if (f == measured.end() && b.empty())
       continue;
-    ++count;
+    if (count++) gaps+=gap_before(settings,i,column);
     if (f != measured.end() &&
         (column ? f->second.fillHeight : f->second.fillWidth))
       ++fills;
@@ -170,10 +192,10 @@ bool arrange_frame(Document &doc, Layer &group, const Measured &measured,
   }
   int remaining =
       std::max(fills, (column ? h - top - bottom : w - left - right) - fixed -
-                          std::max(0, count - 1) * gap);
-  int run = std::max(0, count - 1) * gap;
+                          gaps);
+  int run = gaps;
   bool changed = false;
-  for (size_t i = 1; i < children.size(); ++i) {
+  for (size_t i = first; i < children.size(); ++i) {
     auto &l = group.children()[i];
     if (!l.visible())
       continue;
@@ -201,21 +223,31 @@ bool arrange_frame(Document &doc, Layer &group, const Measured &measured,
   double pos = column ? y + top + (h - top - bottom - run) * ay
                       : x + left + (w - left - right - run) * ax;
   auto &layers = group.children();
-  for (size_t i = 1; i < layers.size(); ++i) {
+  const auto offsets=settings["baselineOffsets"].toArray();
+  bool placed=false;
+  for (size_t i = first; i < layers.size(); ++i) {
     const auto b = item_bounds(layers[i]);
     if (!layers[i].visible() || b.empty())
       continue;
+    if (placed) pos+=gap_before(settings,i,column);
+    placed=true;
     int dx =
         qRound(column ? x + left + (w - left - right - b.width) * ax : pos) -
         b.x;
     int dy =
         qRound(column ? pos : y + top + (h - top - bottom - b.height) * ay) -
         b.y;
+    if (!column && i<size_t(offsets.size())) dy+=offsets.at(i).toInt();
     if (dx || dy) {
       offset_copied_layer_tree(layers[i], dx, dy, doc.width(), doc.height());
       changed = true;
     }
-    pos += (column ? b.height : b.width) + gap;
+    pos += (column ? b.height : b.width);
+  }
+  if (!first) {
+    const Rect frame{qRound(x),qRound(y),w,h};
+    if (group.bounds()!=frame) { group.set_bounds(frame); changed=true; }
+    return changed;
   }
   if (qAbs(old.width() - w) > .01 || qAbs(old.height() - h) > .01) {
     const auto sx = w / old.width(), sy = h / old.height();
@@ -290,6 +322,26 @@ bool inherit_component_properties(Document &instance, const Document &previous,
               [&](auto v) { l.set_visible(v); });
       inherit(a->blend_mode(), b->blend_mode(), l.blend_mode(),
               [&](auto v) { l.set_blend_mode(v); });
+      LayerStyleSettings previousFx,currentFx,localFx;
+      previousFx.style=a->layer_style();currentFx.style=b->layer_style();localFx.style=std::as_const(l).layer_style();
+      if(!layer_style_settings_equal(previousFx,currentFx) && layer_style_settings_equal(previousFx,localFx)){
+        l.layer_style()=b->layer_style();changed=true;
+      }
+      // Text content, runs, geometry and raster form one coherent editable type layer.
+      // Preserve a local type override as a unit, independently of the other layers and effects.
+      if(a->metadata().contains(kLayerMetadataText) && b->metadata().contains(kLayerMetadataText)){
+        auto typeData=[](const Layer& layer){
+          std::map<std::string,std::string> result;
+          for(const auto& [key,value]:layer.metadata())
+            if(key.starts_with("patchy.text") || key.starts_with("patchy.psd.text"))result.emplace(key,value);
+          return result;
+        };
+        auto before=typeData(*a),after=typeData(*b);
+        if(before!=after && before==typeData(l)){
+          for(const auto& [key,value]:before)l.metadata().erase(key);
+          l.metadata().insert(after.begin(),after.end());l.set_pixels(b->pixels());l.set_bounds(b->bounds());changed=true;
+        }
+      }
       const auto *av = a->vector_shape();
       const auto *bv = b->vector_shape();
       const auto *lv = l.vector_shape();
@@ -316,7 +368,110 @@ bool inherit_component_properties(Document &instance, const Document &previous,
     }
   };
   walk(walk, instance.layers());
+  // Reconcile children in master order while retaining layers added only in this instance.
+  auto equivalent=[](const Layer& a,const Layer& b){
+    const auto left=photoshop_layer_id(a),right=photoshop_layer_id(b);
+    if(left && right)return left==right;
+    return a.kind()==b.kind() && (a.id()==b.id() || a.name()==b.name());
+  };
+  const auto cloneNew=[&](const Layer& source){
+    std::vector<SmartFilterEffectsRecord> records;
+    const auto collect=[&](auto&& self,const Layer& item)->void{
+      if(item.smart_filter_stack()){
+        if(const auto* record=current.metadata().smart_filter_effects.find_unique(smart_object_placed_uuid(item)))records.push_back(*record);
+      }
+      for(const auto& child:item.children())self(self,child);
+    };
+    collect(collect,source);
+    auto clone=clone_layer_tree_with_document_ids(instance,source,&records);
+    if(!clone)throw std::runtime_error("Could not copy component layer");
+    std::vector<SmartObjectSource> sources;
+    collect_referenced_smart_object_sources(source,current.metadata().smart_objects,sources);
+    for(const auto& s:sources)instance.metadata().smart_objects.adopt(s);
+    std::vector<PatternResource> patterns;
+    collect_referenced_pattern_resources(source,current.metadata().patterns,patterns);
+    for(auto& p:patterns){p.provenance=PatternProvenance::Authored;instance.metadata().patterns.adopt(p);}
+    return *clone;
+  };
+  auto reconcile=[&](auto&& self,std::vector<Layer>& local,const std::vector<Layer>& old,const std::vector<Layer>& fresh)->void{
+    auto find=[&](auto& seq,const Layer& target){return std::ranges::find_if(seq,[&](const Layer& l){return equivalent(l,target);});};
+    const auto removed=std::erase_if(local,[&](const Layer& l){return find(old,l)!=old.end() && find(fresh,l)==fresh.end();});
+    changed|=removed!=0;
+    size_t start=0;
+    for(const auto& master:fresh){
+      const auto previousIt=find(old,master);
+      auto own=find(local,master);
+      if(previousIt==old.end() && (own==local.end() || own->name()!=master.name())){
+        auto clone=cloneNew(master);
+        auto identities=[&](auto&& sync,Layer& copy,const Layer& original)->void{
+          if(auto id=photoshop_layer_id(original)){
+            auto existing=index(instance);
+            if(!existing.contains(*id))set_photoshop_layer_id(copy,*id);
+          }
+          for(size_t c=0;c<original.children().size();++c)sync(sync,copy.children()[c],original.children()[c]);
+        };
+        identities(identities,clone,master);
+        local.insert(local.begin()+start,std::move(clone));++start;changed=true;continue;
+      }
+      if(own==local.end())continue;
+      auto pos=size_t(own-local.begin());
+      if(pos<start)continue;
+      if(previousIt!=old.end() && master.kind()==LayerKind::Group)self(self,own->children(),previousIt->children(),master.children());
+      // Move only if an inherited sibling is out of order; local-only siblings keep their slots.
+      auto misplaced=std::find_if(local.begin()+start,own,[&](const Layer& l){return find(fresh,l)!=fresh.end();});
+      if(misplaced!=own){start=misplaced-local.begin();std::rotate(misplaced,own,own+1);changed=true;}
+      else start=pos;
+      ++start;
+    }
+  };
+  reconcile(reconcile,instance.layers(),previous.layers(),current.layers());
   return changed;
+}
+void ensure_component_layer_ids(Document& doc,bool newLayers){
+  std::set<uint32_t> used;
+  auto visit=[](auto&& self,auto& layers,const auto& fn)->void{
+    for(auto& l:layers){fn(l);self(self,l.children(),fn);}
+  };
+  visit(visit,std::as_const(doc).layers(),[&](const Layer& l){if(auto id=photoshop_layer_id(l))used.insert(*id);});
+  visit(visit,doc.layers(),[&](Layer& l){
+    if(photoshop_layer_id(l))return;
+    // Legacy component sources share the same layer IDs on read. New insertions in
+    // two separately edited instances need independent persistent Photoshop IDs.
+    uint32_t id=newLayers ? QRandomGenerator::global()->bounded(0x40000000u,0x7fffffffu) :
+                           0x20000000u+(uint32_t(l.id())&0x0fffffffu);
+    while(!used.insert(id).second)++id;
+    set_photoshop_layer_id(l,id);
+  });
+}
+bool update_component_overrides(Document& draft,const QString& family,const std::string& previousSource,
+                                const std::string& nextSource,const Document& base,const Document& current,
+                                const std::function<bool(const std::string&,const SmartObjectSource&)>& refresh) {
+  std::set<std::string> independent;
+  auto collect=[&](auto&& self,const auto& layers)->void {
+    for(const auto& layer:layers){
+      const auto cfg=studio_layer_settings(layer,"pcmp");
+      if(cfg["family"]==family && !cfg["master"].toBool()){
+        const auto uuid=smart_object_source_uuid(layer);
+        if(!uuid.empty() && uuid!=previousSource && uuid!=nextSource)independent.insert(uuid);
+      }
+      self(self,layer.children());
+    }
+  };
+  collect(collect,std::as_const(draft).layers());
+  for(const auto& uuid:independent){
+    auto* source=draft.metadata().smart_objects.find(uuid);
+    if(!source || !source->file_bytes)return false;
+    auto local=psd::DocumentIo::read(*source->file_bytes);
+    ensure_component_layer_ids(local,false);
+    if(!inherit_component_properties(local,base,current))continue;
+    psd::WriteOptions options;options.large_document=source->filetype=="8BPB";
+    source->file_bytes=std::make_shared<const std::vector<std::uint8_t>>(psd::DocumentIo::write_layered_rgb8(local,options));
+    source->original_element_bytes=nullptr;source->dirty=true;
+    for(auto& block:draft.metadata().smart_objects.blocks)
+      if(std::ranges::any_of(block.sources,[&](const auto& entry){return entry.uuid==uuid;}))block.original_payload.reset();
+    if(!refresh(uuid,*source))return false;
+  }
+  return true;
 }
 bool reflow_text_owner(Document &doc, LayerId id) {
   LayerId root{};

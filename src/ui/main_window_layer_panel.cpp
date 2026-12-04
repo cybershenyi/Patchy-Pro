@@ -1,3 +1,4 @@
+#include "ui/studio_layout.hpp"
 #include "ui/ocr_clipboard.hpp"
 // MainWindow's layer-panel implementation, split out of main_window.cpp:
 // layer-list row construction and thumbnails, panel/document-info refresh,
@@ -1511,7 +1512,7 @@ void draw_missing_font_thumbnail_badge(QPainter& painter, int size, const QColor
 // zoomed-mode crop applies. Glyphs are drawn in 28 px coordinates (kGlyph) and
 // scaled to the tile, so a Large tile is drawn at its size, not upscaled
 // (the Layers panel thumbnail size, GitHub issue 386).
-QPixmap layer_content_thumbnail(const Layer& layer, int document_width, int document_height,
+QPixmap base_content_thumbnail(const Layer& layer, int document_width, int document_height,
                                 const std::optional<Rect>& crop = std::nullopt, bool font_badge = true,
                                 int tile_size = 28) {
   constexpr int kGlyph = 28;
@@ -1556,64 +1557,27 @@ QPixmap layer_content_thumbnail(const Layer& layer, int document_width, int docu
     painter.setRenderHint(QPainter::Antialiasing);
     painter.scale(glyph_scale, glyph_scale);
 
-    QPainterPath shadow;
-    shadow.moveTo(4.6, 23.2);
-    shadow.lineTo(4.6, 9.2);
-    shadow.quadTo(4.6, 7.7, 6.1, 7.7);
-    shadow.lineTo(11.8, 7.7);
-    shadow.lineTo(14.0, 5.0);
-    shadow.lineTo(23.0, 5.0);
-    shadow.quadTo(24.6, 5.0, 24.6, 6.6);
-    shadow.lineTo(24.6, 23.2);
-    shadow.closeSubpath();
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(QColor(0, 0, 0, 90));
-    painter.drawPath(shadow.translated(1.2, 1.4));
-
     QPainterPath back;
-    back.moveTo(4.6, 22.6);
-    back.lineTo(4.6, 9.0);
-    back.quadTo(4.6, 7.6, 6.0, 7.6);
-    back.lineTo(11.9, 7.6);
-    back.lineTo(14.2, 4.8);
-    back.lineTo(22.7, 4.8);
-    back.quadTo(24.2, 4.8, 24.2, 6.3);
-    back.lineTo(24.2, 22.6);
+    back.moveTo(3,21);
+    back.lineTo(3,7);
+    back.quadTo(3,5,5,5);
+    back.lineTo(10,5);
+    back.quadTo(11,5,12,6);
+    back.lineTo(14,8);
+    back.lineTo(23,8);
+    back.quadTo(25,8,25,10);
+    back.lineTo(25,21);
     back.closeSubpath();
-    QLinearGradient back_gradient(QPointF(5.0, 5.0), QPointF(24.0, 22.0));
-    back_gradient.setColorAt(0.0, QColor(255, 218, 105));
-    back_gradient.setColorAt(1.0, QColor(190, 128, 32));
-    painter.setBrush(back_gradient);
-    painter.drawPath(back);
-
-    QPainterPath front_outline;
-    front_outline.moveTo(3.7, 13.4);
-    front_outline.lineTo(25.2, 13.4);
-    front_outline.lineTo(22.9, 23.3);
-    front_outline.quadTo(22.6, 24.6, 21.1, 24.6);
-    front_outline.lineTo(5.4, 24.6);
-    front_outline.quadTo(4.2, 24.6, 3.9, 23.3);
-    front_outline.closeSubpath();
-    painter.setBrush(QColor(246, 200, 84));
-    painter.drawPath(front_outline);
-
-    QPainterPath front;
-    front.moveTo(5.7, 15.4);
-    front.lineTo(23.0, 15.4);
-    front.lineTo(21.3, 22.3);
-    front.lineTo(6.3, 22.3);
-    front.closeSubpath();
-    QLinearGradient front_gradient(QPointF(5.0, 14.0), QPointF(23.0, 23.0));
-    front_gradient.setColorAt(0.0, QColor(104, 76, 31));
-    front_gradient.setColorAt(1.0, QColor(56, 46, 29));
-    painter.setBrush(front_gradient);
-    painter.drawPath(front);
-
-    painter.fillRect(QRectF(6.0, 14.6, 17.1, 1.0), QColor(255, 233, 132));
-    painter.setPen(QPen(QColor(255, 223, 108), 1.0));
-    painter.drawPath(back);
-    painter.setPen(QPen(QColor(255, 231, 132), 1.0));
-    painter.drawPath(front_outline);
+    painter.setPen(Qt::NoPen);
+    painter.fillPath(back,QColor(191,139,71));
+    painter.setBrush(QColor(250,235,204));
+    painter.drawRoundedRect(QRectF(5,10,18,7),1,1);
+    QLinearGradient cover(0,11,0,23);
+    cover.setColorAt(0,QColor(248,206,133));
+    cover.setColorAt(1,QColor(219,169,95));
+    painter.setBrush(cover);
+    painter.setPen(QPen(QColor(116,85,49,150),.8));
+    painter.drawRoundedRect(QRectF(2.5,11.5,23,12),2.1,2.1);
     return pixmap;
   }
   if (layer_is_text(layer)) {
@@ -1808,6 +1772,28 @@ QPixmap layer_content_thumbnail(const Layer& layer, int document_width, int docu
     }
   }
   return pixmap;
+}
+
+QPixmap layer_content_thumbnail(const Layer& layer, int width, int height,
+                                const std::optional<Rect>& crop = {}, bool font_badge = true, int size = 28) {
+  auto tile=base_content_thumbnail(layer,width,height,crop,font_badge,size);
+  if (!layer_is_smart_object(layer) && layer.kind()!=LayerKind::SmartObject) return tile;
+  QPixmap icon(size,size);
+  icon.fill(Qt::transparent);
+  QPainter painter(&icon);
+  painter.drawPixmap((size-tile.width())/2,(size-tile.height())/2,tile);
+  const int side=std::clamp(size/3+2,8,18);
+  painter.translate(size-side,size-side);
+  painter.scale(side/14.,side/14.);
+  painter.setRenderHint(QPainter::Antialiasing);
+  painter.setPen(QPen(theme().canvas_hud_text,1));
+  painter.setBrush(theme().canvas_hud_bg);
+  painter.drawRoundedRect(QRectF(.6,.6,12.8,12.8),2,2);
+  painter.setBrush(Qt::NoBrush);
+  painter.drawPolyline(QPolygonF{{3,9},{3,3},{8,3}});
+  painter.drawPolygon(QPolygonF{{5,5},{9,5},{11,7},{11,11},{5,11}});
+  painter.drawPolyline(QPolygonF{{9,5},{9,7},{11,7}});
+  return icon;
 }
 
 // Names the adjustment kind (GitHub issue 492): the thumbnail symbol alone is not always clear.
@@ -2209,6 +2195,15 @@ QWidget* make_layer_row_widget(const Layer& layer, QListWidgetItem* item, QWidge
     layout->addWidget(vector_mask_preview, 0, Qt::AlignVCenter);
   }
 
+  if(layer.metadata().contains("pcmp")){
+    const bool main=studio_layer_settings(layer,"pcmp")["master"].toBool();
+    auto* mark=new QLabel(main ? QStringLiteral("◈") : QStringLiteral("◇"),row);
+    mark->setObjectName("componentLayerBadge");
+    const bool zh=LocalizationManager::instance().current_language().startsWith("zh");
+    mark->setToolTip(main ? (zh?QStringLiteral("组件母版"):QStringLiteral("Main component")) :
+                              (zh?QStringLiteral("组件实例"):QStringLiteral("Component instance")));
+    mark->setAccessibleName(mark->toolTip());layout->addWidget(mark,0,Qt::AlignVCenter);
+  }
   auto* text_column = new QVBoxLayout();
   text_column->setContentsMargins(0, 0, 0, 0);
   text_column->setSpacing(0);
@@ -3183,10 +3178,10 @@ QWidget* make_layer_row_widget(const Layer& layer, QListWidgetItem* item, QWidge
       }
       return on ? QObject::tr("Effect visible. Click to hide.") : QObject::tr("Effect hidden. Click to show.");
     };
-    // Each effect's eye sits under the header's eye, past its disclosure arrow (kNestedEyeIndent).
+    // Effect entries are children of the header; keep the trailing edit control aligned.
     for (const auto& effect_row : effects_expanded ? effect_rows : std::vector<LayerEffectRow>{}) {
       auto [entry_row, entry_layout] =
-          make_nested_row(QStringLiteral("layerEffectEntryRow"), kNestedEyeIndent, row_tooltip);
+          make_nested_row(QStringLiteral("layerEffectEntryRow"), kNestedEyeIndent + kLayerChildIndent, row_tooltip);
       entry_row->setProperty("layerEffectKind", static_cast<int>(effect_row.effect));
       entry_row->setProperty("layerEffectIndex",
                              QVariant::fromValue<qulonglong>(static_cast<qulonglong>(effect_row.index)));

@@ -3,6 +3,8 @@
 Character and both Properties inspectors offer Auto width, Auto height and Fixed size for horizontal text. Auto height keeps the line width and fits the frame to the wrapped text.
 
 
+On the desktop welcome screen, release highlights include offline illustrated examples. Release details and the five previous versions can be expanded in place.
+
 The Home button at the left of Tool Options opens the welcome screen. Return to editor resumes the current document with its unsaved edits and open tabs.
 
 A bitmap selection offers AI fill, AI removal and local Content-Aware Fill on the canvas. The local action places the filled area on a new layer and supports Undo.
@@ -94,3 +96,7 @@ On Mac, the pencil beside each document tab title starts Name from image for tha
 The editor toolbar opens a floating OCR results window. Click a line to copy it or right-click to split it into selectable words. The two watermark controls show or hide a proof overlay and open its template settings. The Image Size dialog can set print resolution to 300 PPI in one click while keeping the original pixel dimensions. The theme switch has an adjacent shortcut to interface settings.
 
 On Mac the Home scale control, title bar percentage and configurable increase/decrease shortcuts share the interface scale. Type a percentage on Home or use its minus and plus buttons. Scroll over a numeric field for fine adjustment. With Shift held, the first three wheel notches move five steps each, then ten steps per notch until the direction changes or scrolling pauses. Home folder settings select the archive root and the image export folder independently.
+
+- **Patchy Pro 组件与 OneStep** — 多选图层后可在右键菜单创建组件。实例可推回修改、恢复母版、定位母版和解除关联。OneStep 在一个外框内展示源工程和它打开的全部智能对象。
+
+The Character panel supports per-run baseline shift in points. The canvas AI assistant can send the current composite to the configured vision model for a photo critique and an animated ten-point score.

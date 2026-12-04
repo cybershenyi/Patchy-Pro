@@ -26138,10 +26138,6 @@ Espaço disponível: %5</translation>
         <translation>Mostrar controles de transformação ao selecionar uma camada com Mover</translation>
     </message>
     <message>
-        <source>Snap moved layers to other layers, guides, the grid, and the canvas (View &gt; Snap). Choose the targets under View &gt; Snap To.</source>
-        <translation>Ajuste as camadas movidas a outras camadas, guias, grade e tela (Visualizar &gt; Ajustar). Escolha os alvos em Visualizar &gt; Ajustar para.</translation>
-    </message>
-    <message>
         <source>Pivot:</source>
         <translation>Pivô:</translation>
     </message>
@@ -33460,10 +33456,6 @@ O Patchy pode baixar a atualização, substituir este AppImage e iniciar novamen
         <translation>Aninhar camadas automaticamente</translation>
     </message>
     <message>
-        <source>A layer moved onto an artboard joins it, and one moved off every artboard leaves it</source>
-        <translation>Uma camada movida para uma prancheta entra nela, e uma movida para fora de todas sai dela</translation>
-    </message>
-    <message>
         <source>Artboard</source>
         <translation>Prancheta</translation>
     </message>
@@ -38893,6 +38885,10 @@ Esta ação não pode ser desfeita. Os arquivos em si não são excluídos.</tra
     <message>
         <source>%1 s</source>
         <translation>%1 segundos</translation>
+    </message>
+    <message>
+        <source>Baseline shift</source>
+        <translation>Deslocamento da linha de base</translation>
     </message>
 </context>
 <context>

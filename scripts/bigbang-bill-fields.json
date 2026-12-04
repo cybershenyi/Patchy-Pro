@@ -1,0 +1,114 @@
+{
+  "f4923b0d03bdc14c7b7e61f01f72743ee1af56e393999f614caf2edcbe3ee931": [
+    {
+      "key": "amount",
+      "x": 510,
+      "y": 688,
+      "w": 257,
+      "h": 66,
+      "app": "微信",
+      "system": "iOS",
+      "font": "wcMedium",
+      "defaultAlign": "center"
+    },
+    {
+      "key": "date",
+      "x": 357,
+      "y": 1261,
+      "w": 477,
+      "h": 38,
+      "font": "sfText",
+      "app": "微信",
+      "system": "iOS"
+    },
+    {
+      "key": "order",
+      "x": 357,
+      "y": 1348,
+      "w": 781,
+      "h": 31,
+      "app": "微信",
+      "system": "iOS",
+      "font": "sfText"
+    }
+  ],
+  "eaec36e6ec6f3751821a17414f8185c1f089f06aecc2b2e9c7a1c76325c10a2d": [
+    {
+      "key": "amount",
+      "x": 400,
+      "y": 709,
+      "w": 405,
+      "h": 85,
+      "app": "支付宝",
+      "system": "iOS",
+      "font": "aliBill",
+      "defaultAlign": "center"
+    },
+    {
+      "key": "paymentTime",
+      "x": 381,
+      "y": 982,
+      "w": 414,
+      "h": 31,
+      "app": "支付宝",
+      "system": "iOS",
+      "font": "sfDisplay"
+    }
+  ],
+  "b64a4a8f8d2f095e69a30e3ba6d4957faa0d78fbb5243c06de0de6d7c07e77f9": [
+    {
+      "key": "amount",
+      "x": 385,
+      "y": 623,
+      "w": 402,
+      "h": 82,
+      "app": "支付宝",
+      "system": "iOS",
+      "font": "aliBill",
+      "defaultAlign": "center"
+    },
+    {
+      "key": "paymentTime",
+      "x": 371,
+      "y": 883,
+      "w": 386,
+      "h": 30,
+      "app": "支付宝",
+      "system": "iOS",
+      "font": "sfText"
+    },
+    {
+      "key": "order",
+      "x": 371,
+      "y": 1273,
+      "w": 639,
+      "h": 30,
+      "app": "支付宝",
+      "system": "iOS",
+      "font": "sfDisplay"
+    },
+    {
+      "key": "merchantOrder",
+      "x": 370,
+      "y": 1371,
+      "w": 546,
+      "h": 30,
+      "app": "支付宝",
+      "system": "iOS",
+      "font": "sfDisplay"
+    }
+  ],
+  "27d5c6ed74343a69cc81e03195f76e387b54f20eef87f89e4fc1252095318efa": [
+    {
+      "key": "amount",
+      "x": 513,
+      "y": 953,
+      "w": 434,
+      "h": 99,
+      "app": "支付宝",
+      "system": "Android",
+      "font": "aliBill",
+      "defaultAlign": "center"
+    }
+  ]
+}

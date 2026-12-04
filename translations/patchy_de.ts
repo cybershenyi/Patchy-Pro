@@ -31537,10 +31537,6 @@ Y: %2
         <translation>Vertikale A&amp;bstände verteilen</translation>
     </message>
     <message>
-        <source>Snap moved layers to other layers, guides, the grid, and the canvas (View &gt; Snap). Choose the targets under View &gt; Snap To.</source>
-        <translation>Verschobene Ebenen an anderen Ebenen, Hilfslinien, dem Raster und der Arbeitsfläche ausrichten (Ansicht &gt; Ausrichten). Die Ziele wählen Sie unter Ansicht &gt; Ausrichten an.</translation>
-    </message>
-    <message>
         <source>Finish the current drag before aligning layers</source>
         <translation>Beenden Sie das Ziehen, bevor Sie Ebenen ausrichten</translation>
     </message>
@@ -33458,10 +33454,6 @@ Patchy kann das Update herunterladen, dieses AppImage ersetzen und neu starten. 
     <message>
         <source>Auto-Nest Layers</source>
         <translation>Ebenen automatisch einordnen</translation>
-    </message>
-    <message>
-        <source>A layer moved onto an artboard joins it, and one moved off every artboard leaves it</source>
-        <translation>Eine auf eine Zeichenfläche verschobene Ebene wird ihr zugeordnet, eine von allen Zeichenflächen weg verschobene verlässt sie</translation>
     </message>
     <message>
         <source>Artboard</source>
@@ -38893,6 +38885,10 @@ Dies kann nicht rückgängig gemacht werden. Die Dateien selbst werden nicht gel
     <message>
         <source>%1 s</source>
         <translation>%1 s</translation>
+    </message>
+    <message>
+        <source>Baseline shift</source>
+        <translation>Grundlinienversatz</translation>
     </message>
 </context>
 <context>

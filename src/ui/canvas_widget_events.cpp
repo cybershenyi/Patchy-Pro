@@ -1,3 +1,4 @@
+#include "ui/ultimate_big_bang.hpp"
 #include "ui/pinned_reference.hpp"
 #include "ui/one_step_panel.hpp"
 // CanvasWidget's event dispatchers, split out of canvas_widget.cpp: the
@@ -1100,6 +1101,13 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
     }
   }
 
+  // Canvas controls own the press first. Move checks its passive handles below.
+  if (tool_ != CanvasTool::Move && event->button() == Qt::LeftButton &&
+      marquee_resize_handle_at(event->pos()) == TransformHandle::None && press_bigbang_field(this,event->position())) {
+    event->accept();
+    return;
+  }
+
   const auto document_point = document_position(event->pos());
   const auto document_point_f = stroke_position_f(event->position());
   const auto effective_tool = effective_tool_for_input();
@@ -1596,6 +1604,10 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
         event->accept();
         return;
       }
+    }
+    if (event->button() == Qt::LeftButton && press_bigbang_field(this,event->position())) {
+      event->accept();
+      return;
     }
     // A press inside the pixel selection moves the selected pixels of the target layer
     // on that layer, with Auto-Select on or off (GitHub issue 532): a floating session

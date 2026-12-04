@@ -1,3 +1,4 @@
+#include "ui/picker_canvas_navigation.hpp"
 #include "ui/color_panel.hpp"
 #include "ui/color_field_widgets.hpp"
 
@@ -61,6 +62,7 @@
 #include <QTimer>
 #include <QToolTip>
 #include <QVBoxLayout>
+#include <QWindow>
 
 #include <algorithm>
 #include <array>
@@ -73,6 +75,63 @@
 namespace patchy::ui {
 
 namespace {
+
+// Frameless pickers have no native frame hit area. Reserve a narrow border so the
+// resize gesture never competes with the hue wheel, sliders or title-bar drag.
+class PickerResizeBorder final : public QObject {
+public:
+  explicit PickerResizeBorder(QDialog& dialog) : QObject(&dialog), dialog_(dialog) {
+    dialog.setSizeGripEnabled(true);
+    dialog.layout()->setContentsMargins(6, 6, 6, 6);
+    dialog.setMouseTracking(true);
+    dialog.installEventFilter(this);
+  }
+protected:
+  bool eventFilter(QObject*, QEvent* event) override {
+    if (event->type() == QEvent::Leave && !drag_) dialog_.unsetCursor();
+    if (event->type() == QEvent::MouseButtonRelease && drag_) {
+      drag_ = {}; dialog_.unsetCursor(); return true;
+    }
+    if (event->type() != QEvent::MouseMove && event->type() != QEvent::MouseButtonPress) return false;
+    auto* mouse = static_cast<QMouseEvent*>(event);
+    if (drag_) {
+      const QPoint delta = mouse->globalPosition().toPoint() - press_;
+      const QSize minimum = dialog_.minimumSizeHint().expandedTo(dialog_.minimumSize());
+      QRect next = original_;
+      if (drag_.testFlag(Qt::LeftEdge)) next.setLeft(std::min(original_.left()+delta.x(), original_.right()-minimum.width()+1));
+      if (drag_.testFlag(Qt::RightEdge)) next.setWidth(std::max(minimum.width(), original_.width()+delta.x()));
+      if (drag_.testFlag(Qt::TopEdge)) next.setTop(std::min(original_.top()+delta.y(), original_.bottom()-minimum.height()+1));
+      if (drag_.testFlag(Qt::BottomEdge)) next.setHeight(std::max(minimum.height(), original_.height()+delta.y()));
+      dialog_.setGeometry(next);
+      return true;
+    }
+    const QPoint pos = mouse->position().toPoint();
+    Qt::Edges edges;
+    if (pos.x()<6) edges |= Qt::LeftEdge;
+    else if (pos.x()>=dialog_.width()-6) edges |= Qt::RightEdge;
+    if (pos.y()<6) edges |= Qt::TopEdge;
+    else if (pos.y()>=dialog_.height()-6) edges |= Qt::BottomEdge;
+    if (!edges) { dialog_.unsetCursor(); return false; }
+    const bool horizontal = edges.testFlag(Qt::LeftEdge) || edges.testFlag(Qt::RightEdge);
+    const bool vertical = edges.testFlag(Qt::TopEdge) || edges.testFlag(Qt::BottomEdge);
+    if (horizontal && vertical) dialog_.setCursor(edges.testFlag(Qt::LeftEdge)==edges.testFlag(Qt::TopEdge) ? Qt::SizeFDiagCursor : Qt::SizeBDiagCursor);
+    else dialog_.setCursor(horizontal ? Qt::SizeHorCursor : Qt::SizeVerCursor);
+    if (event->type()==QEvent::MouseButtonPress && mouse->button()==Qt::LeftButton) {
+      if (!dialog_.windowHandle() || !dialog_.windowHandle()->startSystemResize(edges)) {
+        original_ = dialog_.geometry();
+        press_ = mouse->globalPosition().toPoint();
+        drag_ = edges;
+      }
+      return true;
+    }
+    return false;
+  }
+private:
+  QDialog& dialog_;
+  Qt::Edges drag_;
+  QRect original_;
+  QPoint press_;
+};
 
 // Wide enough for the footer's three field blocks (HSV, RGB, CMYK) beside the preview.
 constexpr QSize kColorDialogSize{640, 450};
@@ -1076,6 +1135,7 @@ public:
         picker_(picker) {
     setAttribute(Qt::WA_TranslucentBackground);
     setAttribute(Qt::WA_NoSystemBackground);
+    setProperty("patchyScreenSampler", true);
     setCursor(eyedropper_cursor());
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
@@ -2232,6 +2292,7 @@ void PatchyColorPickerPrivate::pick_background(QColor color) {
 PatchyColorPicker::PatchyColorPicker(QColor initial, QWidget* parent)
     : QWidget(parent), impl_(std::make_unique<PatchyColorPickerPrivate>(*this)) {
   setObjectName(QStringLiteral("patchyAdvancedColorPicker"));
+  new PickerCanvasNavigation(*this);
   impl_->build_ui();
   impl_->set_color(normalized_rgb_color(initial), ColorChangeNotification::No);
 }
@@ -2342,6 +2403,7 @@ QDialog* create_patchy_color_panel(QWidget* parent, QColor initial, const QStrin
   dialog->resize(kColorDialogSize);
 
   auto* layout = install_dark_dialog_chrome(*dialog, new QVBoxLayout(dialog), title);
+  new PickerResizeBorder(*dialog);
   auto* picker = new PatchyColorPicker(normalized_rgb_color(initial), dialog);
   layout->addWidget(picker, 1);
   auto changed_callback = std::make_shared<std::function<void(QColor)>>(std::move(color_changed));
@@ -2385,6 +2447,7 @@ std::optional<QColor> request_patchy_color(QWidget* parent, QColor initial, cons
   g_open_request_picker = &dialog;
 
   auto* layout = install_dark_dialog_chrome(dialog, new QVBoxLayout(&dialog), title);
+  new PickerResizeBorder(dialog);
   auto* picker = new PatchyColorPicker(normalized_rgb_color(initial), &dialog);
   layout->addWidget(picker, 1);
   QObject::connect(picker, &PatchyColorPicker::colorSelected, &dialog, [color_changed = std::move(color_changed), user_selected](

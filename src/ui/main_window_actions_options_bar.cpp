@@ -1,3 +1,10 @@
+#include "ui/palette_glyph.hpp"
+#include "ui/studio_layout.hpp"
+#include "core/rect_utils.hpp"
+#include <QFileDialog>
+#include <QImageReader>
+#include <QPainterPath>
+#include <QJsonArray>
 #include <QDockWidget>
 #include "ui/pinned_reference.hpp"
 #include "ui/one_step_panel.hpp"
@@ -5,6 +12,7 @@
 #include <QTabWidget>
 #include "ui/proof_watermark.hpp"
 #include "ui/ocr_clipboard.hpp"
+#include "ui/ultimate_big_bang.hpp"
 #include "ui/ocr_recognition.hpp"
 #include "ui/start_panel.hpp"
 #include <QFontDatabase>
@@ -23,6 +31,7 @@
 #include "ui/main_window.hpp"
 #include "ui/gradient_stops_editor.hpp"
 #include <QApplication>
+#include <QScopeGuard>
 #include <QStatusBar>
 #include "ui/canvas_widget.hpp"
 #include "ui/clone_source_panel.hpp"
@@ -930,7 +939,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   toolbar->setFloatable(false);
   toolbar->setAllowedAreas(Qt::TopToolBarArea);
   toolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
-  toolbar->setIconSize(QSize(18, 18));
+  toolbar->setIconSize(QSize(22, 22));
   addToolBar(Qt::TopToolBarArea, toolbar);
 
   auto* home = new QToolButton(toolbar);
@@ -960,12 +969,12 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   auto* options_content = new OptionsFlowContainer(toolbar);
   options_content->setObjectName(QStringLiteral("OptionsContent"));
   options_content->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-  // 4 px between controls (was 5): every long row must fit one line at 1366 px (GitHub issue 91).
-  auto* options_flow = new FlowLayout(options_content, 4, 4);
+  // Compact horizontal spacing keeps adjacent option labels and controls together.
+  auto* options_flow = new FlowLayout(options_content, 1, 2);
   // Side padding so the first control does not butt against the window edge.
   // 4 px above and below: one 26 px row fills the 34 px strip exactly, so it sits evenly,
   // and a wrapped bar has 4 px above, between and below its rows (GitHub issue 409).
-  options_flow->setContentsMargins(6, 4, 0, 4);
+  options_flow->setContentsMargins(1, 2, 0, 2);
   // Controls sit on their row's middle; rows keep their place from the top.
   options_flow->set_center_rows(true);
   options_content->setLayout(options_flow);
@@ -975,7 +984,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     button->setAutoRaise(false);
     set_themed_style(*button, QStringLiteral(
         "QToolButton {background:@button_bg;color:@text_primary;border:1px solid @button_border;"
-        "border-radius:4px;padding:3px 8px;margin:0 2px;}"
+        "border-radius:4px;padding:3px 5px;margin:0 1px;}"
         "QToolButton:hover {border-color:@button_hover_border_strong;}"
         "QToolButton:pressed {background:@button_hover_bg;}"));
     auto* action = new QAction(this);
@@ -984,14 +993,20 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     register_document_action(action);
     if (command) register_hotkey(action, command, shortcut);
     auto* row = new QHBoxLayout(button);
-    row->setContentsMargins(9, 4, 9, 4);
-    row->setSpacing(5);
-    auto* icon = new QLabel(button);
+    row->setContentsMargins(6, 4, 6, 4);
+    row->setSpacing(3);
+    class Glyph final : public QLabel {
+    public:
+      Glyph(QWidget* parent, QIcon glyph):QLabel(parent), icon(std::move(glyph)){setFixedSize(16,16);}
+      void paintEvent(QPaintEvent*) override {QPainter p(this);icon.paint(&p,rect(),Qt::AlignCenter,isEnabled()?QIcon::Normal:QIcon::Disabled);}
+      QIcon icon;
+    };
+    auto* icon = new Glyph(button,QIcon(new PaletteGlyph(themed_svg_icon(QString::fromLatin1(glyph)))));
     auto* title = new QLabel(button);
     auto* badge = new QLabel(button);
     badge->setObjectName("studioExportShortcut");
     badge->setStyleSheet("border:1px solid palette(mid); border-radius:3px; padding:0 3px;");
-    for (auto* child : {icon, title, badge}) {
+    for (auto* child : {static_cast<QLabel*>(icon), title, badge}) {
       child->setAttribute(Qt::WA_TransparentForMouseEvents);
       row->addWidget(child);
     }
@@ -1002,7 +1017,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
       title->setText(action->text());
       badge->setText(key);
       badge->setVisible(!key.isEmpty());
-      icon->setPixmap(themed_svg_icon(QString::fromLatin1(glyph)).pixmap(QSize(16,16), button->devicePixelRatioF()));
+      icon->update();
       button->setAccessibleName(action->text());
       button->setToolTip(key.isEmpty() ? action->text() : action->text() + " · " + key);
       button->updateGeometry();
@@ -1012,11 +1027,20 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     toolbar->addWidget(button);
     connect(action, &QAction::triggered, this, callback);
   };
+  const auto align_feature_button = [toolbar](QToolButton* button) {
+    button->setIconSize(toolbar->iconSize());
+    button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    button->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    button->setMinimumHeight(std::max(30, button->fontMetrics().height() + 8));
+  };
   auto* pin_image = new PinReferenceButton(toolbar);
+  align_feature_button(pin_image);
   register_retranslation([pin_image] {
-    pin_image->setToolTip(QObject::tr("Pin reference image"));
-    pin_image->setAccessibleName(pin_image->toolTip());
+    pin_image->setText(LocalizationManager::instance().current_language().startsWith("zh") ? QStringLiteral("图钉") : QStringLiteral("Pin"));
+    pin_image->setToolTip({});
+    pin_image->setAccessibleName(QObject::tr("Pin reference image"));
   });
+  pin_image->open_files = [this](QDropEvent* event) { return open_dropped_files(event); };
   pin_image->open_project = [this](const QImage& image,const QString& title) {
     add_document_session(document_from_qimage(image,title.toStdString()),title);
   };
@@ -1043,7 +1067,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   one_step->setObjectName("studioOneStep");
   one_step->setText(QStringLiteral("OneStep"));
   one_step->setIcon(QIcon(QStringLiteral(":/patchy/studio/onestep.png")));
-  one_step->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  align_feature_button(one_step);
   one_step->setCheckable(true);
   toolbar->addWidget(one_step);
   connect(one_step, &QToolButton::toggled, this, [this, panel = QPointer<OneStepPanel>()](bool open) mutable {
@@ -1052,8 +1076,19 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
       panel = new OneStepPanel(document_tabs_);
       panel->projects = [this] {
         QList<OneStepPanel::Project> entries;
-        for (const auto& doc : sessions_)
-          entries.push_back({doc->session_id, doc->revision, doc->title, doc.get()==active_session()});
+        for (const auto& doc : sessions_) {
+          QString filename = doc->title;
+          qint64 parent_id = 0;
+          if (const auto& link = doc->smart_object_link) {
+            parent_id = link->parent_session_id;
+            if (auto* parent = session_with_id(parent_id)) {
+              if (auto* source = parent->document.metadata().smart_objects.find(link->source_uuid))
+                filename = QString::fromStdString(source->filename);
+            }
+          }
+          entries.push_back({doc->session_id, doc->revision, filename, doc.get()==active_session(),
+                             parent_id, filename.endsWith(".psb", Qt::CaseInsensitive)});
+        }
         return entries;
       };
       panel->thumbnail = [this](qint64 id) {
@@ -1076,13 +1111,232 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     }
     panel->set_open(open);
   });
+  auto* ultimate = new QAction(this);
+  ultimate->setObjectName("studioUltimateBigBang");
+  register_document_action(ultimate);
+  register_retranslation([ultimate] {
+    const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+    ultimate->setText(zh ? QStringLiteral("究极大爆炸") : QStringLiteral("Ultimate Big Bang"));
+    ultimate->setToolTip(zh ? QStringLiteral("在画布上识别并编辑文字") : QStringLiteral("Recognize and edit text on the canvas"));
+  });
+  ultimate->setIcon(QIcon(":/patchy/studio/ultimate-bigbang.svg"));
+  toolbar->addAction(ultimate);
+  auto* ultimateButton=qobject_cast<QToolButton*>(toolbar->widgetForAction(ultimate));
+  align_feature_button(ultimateButton);
+  ultimate->setCheckable(true);
+  auto* compareMenu=new QMenu(ultimateButton);
+  compareMenu->setObjectName("ultimateFloatingCommands");
+  auto* modes=new QActionGroup(compareMenu);
+  const auto bangLabel=[](const char* zh,const char* en){return QString::fromUtf8(LocalizationManager::instance().current_language().startsWith("zh")?zh:en);};
+  const auto addBangAction=[&,this](const char* zh,const char* en) {
+    auto* entry=compareMenu->addAction(bangLabel(zh,en));
+    register_retranslation([=]{entry->setText(bangLabel(zh,en));});return entry;
+  };
+  for(const auto mode:{BigBangView::Overlay,BigBangView::Edit,BigBangView::Original}) {
+    auto* action=mode==BigBangView::Overlay ? addBangAction("红色叠印对照","Red overlay") :
+                 mode==BigBangView::Edit ? addBangAction("编辑效果","Edited image") : addBangAction("仅看原图","Original image");
+    action->setMenuRole(QAction::NoRole);
+    action->setCheckable(true);action->setData(int(mode));modes->addAction(action);
+    connect(action,&QAction::triggered,this,[this,mode,action]{
+      if(!has_active_document())return;
+      finish_active_text_editor();
+      if(bigbang_view(document())==mode)return;
+      push_undo_snapshot(action->text());
+      set_bigbang_view(document(),mode);
+      refresh_layer_list();canvas_->document_changed();
+    });
+  }
+  connect(compareMenu,&QMenu::aboutToShow,this,[this,modes] {
+    if(has_active_document())for(auto* action:modes->actions())action->setChecked(action->data().toInt()==int(bigbang_view(document())));
+  });
+  auto* compare=addBangAction("并排对照文字","Compare text side by side");
+  compare->setObjectName("ultimateCompareSideBySide");
+  connect(compare,&QAction::triggered,this,[this,bangLabel]{
+    if(!has_active_document())return;
+    finish_active_text_editor();
+    const auto& doc=std::as_const(document());
+    const Layer* row=nullptr;
+    if(doc.active_layer_id())row=doc.find_layer(*doc.active_layer_id());
+    if(row && studio_layer_settings(*row,"paut")["asset"]!="text")row=nullptr;
+    if(!row)for(const auto& layer:doc.layers()){
+      const auto type=studio_layer_settings(layer,"paut")["asset"];
+      if(type=="text")row=&layer;
+      if(type=="recognizedGroup" && !layer.children().empty())row=&layer.children().back();
+    }
+    if(!row){statusBar()->showMessage(bangLabel("请先点击一处识别文字","Click a recognized field first"),4000);return;}
+    if(auto* prior=findChild<QDialog*>("ultimateGlyphComparison"))prior->close();
+    auto* dialog=new QDialog(this,Qt::Tool);
+    dialog->setObjectName("ultimateGlyphComparison");dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setWindowTitle(bangLabel("字形对照","Glyph comparison"));
+    auto* columns=new QHBoxLayout(dialog);
+    std::array<QLabel*,2> samples;
+    for(int i=0;i<2;++i){
+      auto* column=new QVBoxLayout;columns->addLayout(column);
+      column->addWidget(new QLabel(i?bangLabel("编辑效果","Edited text"):bangLabel("原图","Original image"),dialog));
+      samples[i]=new QLabel(dialog);column->addWidget(samples[i]);
+    }
+    const auto id=session().session_id; const auto fieldId=row->id();
+    auto refresh=[this,dialog,samples,id,fieldId,revision=std::int64_t(-1)]()mutable{
+      if(!active_session()||session().session_id!=id){dialog->close();return;}
+      if(revision==session().revision)return;
+      revision=session().revision;
+      Document preview=document();
+      const auto* field=std::as_const(preview).find_layer(fieldId);
+      if(!field){dialog->close();return;}
+      auto bounds=field->bounds();
+      for(const auto& child:field->children())bounds=unite_rect(bounds,child.bounds());
+      QRect region(bounds.x,bounds.y,bounds.width,bounds.height);
+      const auto cfg=studio_layer_settings(*field,"paut");
+      const auto box=cfg["originalBox"].toArray();
+      if(box.size()==4)region=region.united(QRect(box[0].toInt(),box[1].toInt(),box[2].toInt(),box[3].toInt()));
+      region.adjust(-4,-4,4,4);
+      for(int i=0;i<2;++i){
+        set_bigbang_view(preview,i?BigBangView::Edit:BigBangView::Original);
+        auto crop=ocr_source_image(preview,{},region,nullptr);
+        if(crop)samples[i]->setPixmap(QPixmap::fromImage(crop->image.scaled(crop->image.size().scaled(QSize(400,120),Qt::KeepAspectRatio),Qt::KeepAspectRatio,Qt::SmoothTransformation)));
+      }
+    };
+    refresh();auto* timer=new QTimer(dialog);
+    connect(timer,&QTimer::timeout,dialog,std::move(refresh));timer->start(350);dialog->show();
+  });
+  const auto replaceAvatar=[this,bangLabel](QRect box){
+    if(!has_active_document()||box.isEmpty())return;
+    const auto id=session().session_id;
+    const QString path=QFileDialog::getOpenFileName(this,bangLabel("替换头像","Replace avatar"),{},bangLabel("图片 (*.png *.jpg *.jpeg *.webp *.heic *.tiff *.bmp)","Images (*.png *.jpg *.jpeg *.webp *.heic *.tiff *.bmp)"));
+    if(path.isEmpty()||!has_active_document()||session().session_id!=id)return;
+    QImageReader reader(path);reader.setAutoTransform(true);
+    const auto photo=reader.read();
+    if(photo.isNull()){show_status_error(reader.errorString());return;}
+    QImage tile(box.size(),QImage::Format_ARGB32_Premultiplied);tile.fill(Qt::transparent);
+    QPainter painter(&tile);painter.setRenderHint(QPainter::Antialiasing);painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    QPainterPath clip;clip.addEllipse(QRectF(tile.rect()));painter.setClipPath(clip);
+    const int side=std::min(photo.width(),photo.height());
+    painter.drawImage(QRectF(tile.rect()),photo,QRectF((photo.width()-side)/2.,(photo.height()-side)/2.,side,side));painter.end();
+    push_undo_snapshot(bangLabel("替换头像","Replace avatar"));
+    auto& doc=document();
+    auto at=std::find_if(doc.layers().begin(),doc.layers().end(),[&](const Layer& l){
+      return studio_layer_settings(l,"paut")["asset"]=="avatar" && l.bounds()==Rect{box.x(),box.y(),box.width(),box.height()};
+    });
+    Layer* layer;
+    if(at==doc.layers().end()){
+      Layer avatar(doc.allocate_layer_id(),bangLabel("头像","Avatar").toStdString(),LayerKind::Pixel);
+      const auto mode=bigbang_view(doc);
+      set_studio_layer_settings(avatar,"paut",{{"asset","avatar"},{"view",int(mode)}});
+      layer=&doc.add_layer(std::move(avatar));
+    }else layer=&*at;
+    layer->set_bounds({box.x(),box.y(),box.width(),box.height()});
+    layer->set_pixels(pixels_from_image_at_depth(tile,doc.color_state().bit_depth));
+    if(bigbang_view(doc)==BigBangView::Original)set_bigbang_view(doc,BigBangView::Edit);
+    layer->set_visible(true);doc.set_active_layer(layer->id());
+    refresh_layer_list();canvas_->document_changed();
+  };
+  auto* avatarSelection=addBangAction("用当前选区替换圆形头像","Replace circular avatar in selection");
+  avatarSelection->setMenuRole(QAction::NoRole);
+  connect(avatarSelection,&QAction::triggered,this,[this,replaceAvatar,bangLabel]{
+    if(!has_active_document())return;
+    const auto sel=openai_selection_snapshot().selection.boundingRect();
+    if(sel.isEmpty()){statusBar()->showMessage(bangLabel("请先框选头像","Select the avatar first"),4000);return;}
+    const int side=std::min(sel.width(),sel.height());QRect square(0,0,side,side);square.moveCenter(sel.center());replaceAvatar(square);
+  });
+  connect(ultimate, &QAction::triggered, this, [this,replaceAvatar,ultimate,bangLabel](bool enabled) {
+    if(canvas_ && !enabled){delete canvas_->findChild<QWidget*>("ultimateBigBangGuides");canvas_->update();return;}
+    if (!canvas_ || !has_active_document() || preview_dialog_edit_locked()) return;
+    finish_active_text_editor();
+    QString error;
+    Document originalDoc=document();set_bigbang_view(originalDoc,BigBangView::Original);
+    auto source=ocr_source_image(originalDoc, {}, {}, &error);
+    if (!source) { ultimate->setChecked(false);show_status_error(error); return; }
+    const auto id=session().session_id;
+    const QSize original=source->image.size();
+    auto edit=[this,id,original,bangLabel](const ocr::Line& field,const QImage& pixels,const QJsonObject& hint) -> bool {
+      if (!active_session() || session().session_id!=id || preview_dialog_edit_locked()) return false;
+      if (document().width()!=original.width() || document().height()!=original.height()) return false;
+      finish_active_text_editor();
+      auto& doc=document();
+      auto focus=[&](const Layer& row){
+        const auto text=row.children().empty()?row.id():row.children().front().id();
+        select_layers_in_layer_list({text},text);edit_text_layer(text);
+      };
+      LayerId collectionId{};
+      for(const auto& row:std::as_const(doc).layers()){
+        const auto cfg=studio_layer_settings(row,"paut");
+        if(cfg["asset"]=="text" && cfg["sourceKey"]==hint["sourceKey"]){focus(row);return true;}
+        if(cfg["asset"]=="recognizedGroup"){
+          collectionId=row.id();
+          for(const auto& text:row.children())if(studio_layer_settings(text,"paut")["sourceKey"]==hint["sourceKey"]){focus(text);return true;}
+        }
+      }
+      const auto& b=field.box;
+      const auto rect=QRectF(b.x,b.y,b.width,b.height).toAlignedRect().adjusted(-2,-2,2,2).intersected(pixels.rect());
+      if (rect.isEmpty()) return false;
+      Document comparison=doc;set_bigbang_view(comparison,BigBangView::Original);
+      auto live=ocr_source_image(comparison,{},rect,nullptr);
+      if (!live || live->image!=pixels.copy(rect)) {
+        statusBar()->showMessage(tr("The document changed while its text was being recognized."));return false;
+      }
+      const auto sourceStory=QString::fromStdString(field.text);
+      ocr::Result local;local.lines.push_back(field);
+      local=recognition_in_document(std::move(local),-rect.topLeft());
+      OcrLayerOptions options;options.grouping=OcrGrouping::Lines;options.mode=OcrLayerMode::Visible;
+      options.style=match_bigbang_face(default_ocr_layer_style(),local.lines.front(),live->image,hint);
+      options.style.fit_ink_bounds=true;
+      const QColor ink(hint["color"].toString());if(ink.isValid())options.style.fixed_color=ink;
+      const auto runs=bigbang_text_runs(local.lines.front(),options.style,live->image);
+      if(runs.lines.empty())return false;
+      auto group=make_recognized_text_group(doc,runs,*live,options,"BigBang",{});
+      if(!group || group->children().size()!=runs.lines.size())return false;
+      auto text=std::move(group->children().front());
+      QJsonObject cfg{{"asset","text"},{"sourceKey",hint["sourceKey"]}};
+      cfg["originalBox"]=QJsonArray{rect.x(),rect.y(),rect.width(),rect.height()};
+      const auto day=bigbang_date(sourceStory);if(!day.isEmpty())cfg["linkDay"]=day;
+      if(hint.contains("orderFor"))cfg["orderFor"]=hint["orderFor"];
+      set_studio_layer_settings(text,"paut",cfg);
+      const auto view=bigbang_view(doc);
+      QImage paper(live->image.size(),QImage::Format_RGBA8888);
+      const QColor trained_bg(hint["bg"].toString());
+      for (int y=0;y<paper.height();++y) {
+        const QColor left=live->image.pixelColor(0,y),right=live->image.pixelColor(paper.width()-1,y);
+        for (int x=0;x<paper.width();++x) {
+          const double t=double(x)/std::max(1,paper.width()-1);
+          paper.setPixelColor(x,y,trained_bg.isValid() ? trained_bg : QColor::fromRgbF(
+             std::lerp(left.redF(),right.redF(),t),std::lerp(left.greenF(),right.greenF(),t),
+             std::lerp(left.blueF(),right.blueF(),t),std::lerp(left.alphaF(),right.alphaF(),t)));
+        }
+      }
+      push_undo_snapshot(tr("Recognize Text"));
+      merge_bigbang_paper(doc,paper,rect.topLeft());
+      if(!collectionId){
+        Layer collection(doc.allocate_layer_id(),(LocalizationManager::instance().current_language().startsWith("zh") ? "已识别的文字" : "Recognized text"),LayerKind::Group);
+        collection.set_blend_mode(BlendMode::Normal);
+        set_studio_layer_settings(collection,"paut",{{"asset","recognizedGroup"}});
+        LayerColorOverlay overlay;overlay.enabled=view==BigBangView::Overlay;
+        collection.layer_style().color_overlays.push_back(overlay);
+        collectionId=collection.id();doc.add_layer(std::move(collection));
+      }
+      auto* parent=doc.find_layer(collectionId);
+      const auto rowId=text.id();parent->children().push_back(std::move(text));
+      if(view==BigBangView::Original)set_bigbang_view(doc,BigBangView::Overlay);
+      doc.set_active_layer(rowId);
+      refresh_layer_list();refresh_layer_controls();canvas_->document_changed();
+      focus(*std::as_const(doc).find_layer(rowId));
+      if (!options.style.missingFont.isEmpty()) {
+        statusBar()->showMessage(bangLabel("本机缺少「%1」，已用「%2」临时显示。可从字体官网下载安装，再重新识别。",
+            "Missing font: %1. Using %2 for now. Install the font from its official website, then recognize again.")
+            .arg(options.style.missingFont, options.style.family), 12000);
+      }
+      return true;
+    };
+    scan_editable_fields(canvas_,source->image,session().path,edit,[this,id](QString message){
+      if (active_session() && session().session_id==id) statusBar()->showMessage(message,6000);
+    },replaceAvatar);
+  });
   auto* ocr = new QAction(this);
   register_document_action(ocr);
   auto* ocr_button = new QToolButton(toolbar);
   ocr->setCheckable(true);
   ocr->setIcon(QIcon(QStringLiteral(":/patchy/studio/bigbang.png")));
   ocr_button->setDefaultAction(ocr);
-  ocr_button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  align_feature_button(ocr_button);
   ocr_button->setObjectName("studioOcrClipboard");
   register_retranslation([ocr] {
     ocr->setText(QObject::tr("Big Bang"));
@@ -1159,7 +1413,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   refresh_proof();
   for (auto* button : {eye, settings}) {
     button->setAutoRaise(true);
-    button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    align_feature_button(button);
     toolbar->addWidget(button);
   }
   if (auto* action = findChild<QAction*>("filterQualityCopyAction")) {
@@ -1177,7 +1431,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     register_retranslation(refresh);
     refresh();
     quality->setAutoRaise(true);
-    quality->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    align_feature_button(quality);
     toolbar->addWidget(quality);
   }
   export_button(QT_TR_NOOP("Save PSD, export and close"), "studio-export-archive", [this] { studio_quick_export(true); },
@@ -2915,14 +3169,21 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   add_option_separator({CanvasTool::Artboard, CanvasTool::Move});
   // Snap mirrors View > Snap: one persisted setting (view/snapEnabled), two
   // surfaces. The action owns the state; the checkbox follows its toggled signal.
-  move_snap_check_ = new CheckGlyphBox(tr("Snap"), toolbar);
+  move_snap_check_ = new QToolButton(toolbar);
   move_snap_check_->setObjectName(QStringLiteral("moveSnapCheck"));
-  bind_tooltip(move_snap_check_,
-               QT_TR_NOOP("Snap moved layers to other layers, guides, the grid, and the canvas (View > Snap). "
-                          "Choose the targets under View > Snap To."));
+  auto setupToggle = [this](QToolButton* button, const QString& asset, const char* label) {
+    button->setCheckable(true);
+    button->setIcon(QIcon(new PaletteGlyph(QIcon(":/patchy/studio/"+asset))));
+    button->setIconSize({18,18});
+    register_retranslation([button,label] {
+      auto title=QCoreApplication::translate("patchy::ui::MainWindow",label);
+      button->setToolTip(title);button->setAccessibleName(title);
+    });
+  };
+  setupToggle(move_snap_check_,"snap-toggle.svg",QT_TR_NOOP("Snap"));
   move_snap_check_->setChecked(view_snap_action_ != nullptr ? view_snap_action_->isChecked() : view_snap_enabled_);
   add_option_widget(move_snap_check_, {CanvasTool::Move});
-  connect(move_snap_check_, &QCheckBox::toggled, this, [this](bool checked) {
+  connect(move_snap_check_, &QToolButton::toggled, this, [this](bool checked) {
     if (view_snap_action_ != nullptr) {
       view_snap_action_->setChecked(checked);
     }
@@ -2936,14 +3197,12 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     });
   }
   artboard_auto_nest_ = app_settings().value(QStringLiteral("tools/artboardAutoNest"), true).toBool();
-  auto* artboard_auto_nest = new CheckGlyphBox(tr("Auto-Nest Layers"), toolbar);
+  auto* artboard_auto_nest = new QToolButton(toolbar);
   artboard_auto_nest->setObjectName(QStringLiteral("artboardAutoNestCheck"));
-  bind_widget_text(artboard_auto_nest, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Auto-Nest Layers"));
+  setupToggle(artboard_auto_nest,"nest-toggle.svg",QT_TR_NOOP("Auto-Nest Layers"));
   artboard_auto_nest->setChecked(artboard_auto_nest_);
-  bind_tooltip(artboard_auto_nest,
-               QT_TR_NOOP("A layer moved onto an artboard joins it, and one moved off every artboard leaves it"));
   add_option_widget(artboard_auto_nest, {CanvasTool::Artboard, CanvasTool::Move});
-  connect(artboard_auto_nest, &QCheckBox::toggled, this, [this](bool checked) {
+  connect(artboard_auto_nest, &QToolButton::toggled, this, [this](bool checked) {
     artboard_auto_nest_ = checked;
     app_settings().setValue(QStringLiteral("tools/artboardAutoNest"), checked);
     for (const auto& target_session : sessions_) {
@@ -3060,7 +3319,8 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   });
   connect(crop_cancel_button_, &QPushButton::clicked, this, [this] {
     if (canvas_ != nullptr) {
-      canvas_->reset_crop_session_to_canvas();
+      if (canvas_->crop_session_can_reset()) canvas_->reset_crop_session_to_canvas();
+      else { canvas_->cancel_crop_session(); activate_tool(CanvasTool::Move); }
     }
   });
 

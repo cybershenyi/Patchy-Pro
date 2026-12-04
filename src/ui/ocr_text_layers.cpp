@@ -1,3 +1,4 @@
+#include <QTextBoundaryFinder>
 #include "ui/ocr_text_layers.hpp"
 
 #include "core/layer.hpp"
@@ -107,7 +108,9 @@ struct BlockText {
   ocr::Alignment alignment{ocr::Alignment::Start};
   double leading{0.0};  // 0: one line, or natural spacing
   QString family;
+  QString face;
   bool italic{false};
+  bool contextual_alternates{false};
   QColor color;
   int anti_alias{3};
 };
@@ -120,16 +123,19 @@ struct SerializedText {
 
 // The layer's text metadata for `block` at `size`: one style run over the whole story and
 // one paragraph per line, through the same serializers the PSD reader uses.
-SerializedText serialize(const BlockText& block, int size) {
+SerializedText serialize(const BlockText& block, int size, int tracking = 0) {
   const QString text = block.lines.join(QLatin1Char('\n'));
   psd::PsdTextStyleRun run;
   run.start = 0;
   run.length = static_cast<int>(text.size());
   run.family = block.family.toStdString();
   run.size = size;
+  run.tracking = tracking;
   run.color = RgbColor{static_cast<std::uint8_t>(block.color.red()), static_cast<std::uint8_t>(block.color.green()),
                        static_cast<std::uint8_t>(block.color.blue())};
   run.italic = block.italic;
+  run.contextual_alternates = block.contextual_alternates;
+  run.style = block.face.toStdString();
   const bool fixed_leading = block.lines.size() > 1 && block.leading > 0.0;
   if (fixed_leading) {
     run.leading = block.leading;
@@ -162,7 +168,7 @@ SerializedText serialize(const BlockText& block, int size) {
   settings.vertical = block.vertical;
   // A fixed leading only lays out under the Photoshop line model (the Character panel's
   // leading field opts a layer in the same way).
-  settings.photoshop_layout = fixed_leading;
+  settings.photoshop_layout = fixed_leading || tracking != 0;
   settings.html = document_html_from_text_runs(text, serialized.runs, settings, block.color);
   return serialized;
 }
@@ -455,8 +461,10 @@ std::vector<RecognizedTextLayer> build_recognized_text_layers(const ocr::Result&
   for (const auto& block : blocks) {
     BlockText text;
     text.vertical = block.vertical;
-    text.alignment = block.alignment;
+    text.alignment = style.alignment.value_or(block.alignment);
     text.family = style.family;
+    text.face = style.face;
+    text.contextual_alternates = style.contextual_alternates;
     text.anti_alias = style.anti_alias;
     std::vector<LineTarget> targets;
     std::vector<std::size_t> members;
@@ -540,6 +548,35 @@ std::vector<RecognizedTextLayer> build_recognized_text_layers(const ocr::Result&
             ink = redrawn_ink;
           }
         }
+      }
+    }
+    if (style.fit_ink_bounds && !turned && !text.vertical && text.lines.size() == 1 && ink->height > 0) {
+      // Match glyph height with point size. Tracking then adjusts the advance between glyphs.
+      const int size = std::clamp(qRound(serialized.settings.size * target.height() / ink->height),
+                                  kMinimumSize, kMaximumSize);
+      auto tryFit = [&](int candidateSize, int tracking) {
+        auto trial = serialize(text, candidateSize, tracking);
+        auto drawn = render_text_pixels_with_local_rect(trial.settings, text.color, 320, trial.paragraphs,
+                                                        trial.runs, std::nullopt, 1.0, turn);
+        const auto bounds = visible_alpha_local_bounds(drawn.pixels);
+        if (!bounds) return;
+        const auto error = [&](const Rect& rect) {
+          return std::pair{std::abs(rect.height - target.height()), std::abs(rect.width - target.width())};
+        };
+        if (error(*bounds) < error(*ink)) {
+          serialized = std::move(trial);
+          rendered = std::move(drawn);
+          ink = bounds;
+        }
+      };
+      if (size != serialized.settings.size) tryFit(size, 0);
+      QTextBoundaryFinder finder(QTextBoundaryFinder::Grapheme, text.lines.front());
+      int clusters = 0;
+      while (finder.toNextBoundary() >= 0) ++clusters;
+      if (clusters > 1) {
+        const int tracking = std::clamp(qRound(1000.0 * (target.width() - ink->width) /
+                                             (serialized.settings.size * (clusters - 1))), -300, 500);
+        if (tracking != 0) tryFit(serialized.settings.size, tracking);
       }
     }
     const double buffer_left = std::floor(rendered.local_rect.left());

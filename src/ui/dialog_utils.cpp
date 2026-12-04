@@ -4179,9 +4179,15 @@ QMessageBox::StandardButton show_warning_message(QWidget* parent, const QString&
   }
   if (object_name == QStringLiteral("saveChangesMessageBox")) {
     if (auto* archive = dialog.button(QMessageBox::SaveAll)) {
-      archive->setText(QObject::tr("Save to today’s PSD folder"));
       archive->setObjectName("saveToDailyPsd");
+      archive->setText(QObject::tr("Save to today’s PSD folder"));
       archive->setToolTip(QDir::toNativeSeparators(studio_today_psd_directory()));
+      // The macOS message-box layout can retain the short stock “Save All”
+      // width after relabeling. Measure the final localized label and chrome.
+      archive->ensurePolished();
+      const int caption = archive->fontMetrics().horizontalAdvance(archive->text());
+      archive->setMinimumWidth(std::max(archive->sizeHint().width(),caption + ui_text_length(28)));
+      archive->updateGeometry();
     }
   }
   dialog.installEventFilter(new MessageBoxLetterKeyFilter(dialog));

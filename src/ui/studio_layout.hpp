@@ -1,6 +1,7 @@
 #pragma once
 #include "core/document.hpp"
 #include <QJsonObject>
+#include <functional>
 namespace patchy::ui {
 // Both settings travel with the layer in a Patchy PSD image resource.
 QJsonObject studio_layer_settings(const Layer &, const char *key);
@@ -9,5 +10,9 @@ const Layer *studio_component_master(const Document &, const QString &family);
 void resize_studio_vector(Document&, Layer&, const std::array<double,6>&, Rect);
 bool reflow_studio_group(Document &, Layer &);
 bool inherit_component_properties(Document& instance, const Document& previous, const Document& current);
+void ensure_component_layer_ids(Document&,bool newLayers);
+bool update_component_overrides(Document& draft,const QString& family,const std::string& previousSource,
+                                const std::string& nextSource,const Document& base,const Document& current,
+                                const std::function<bool(const std::string&,const SmartObjectSource&)>& refresh);
 bool reflow_text_owner(Document &, LayerId);
 } // namespace patchy::ui

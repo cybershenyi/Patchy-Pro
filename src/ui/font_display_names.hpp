@@ -14,6 +14,7 @@
 #include <functional>
 
 namespace patchy::ui {
+QString font_search_spellings(const QString& name);
 
 // Persisted identifier (bool, default false): never rename.
 inline constexpr char kShowFontNamesInEnglishKey[] = "ui/showFontNamesInEnglish";

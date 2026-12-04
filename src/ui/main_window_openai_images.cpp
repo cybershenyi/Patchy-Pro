@@ -1,3 +1,13 @@
+#include "ui/canvas_assistant.hpp"
+#include "ui/ocr_recognition.hpp"
+#include "ui/script_engine.hpp"
+#include "ui/studio_layout.hpp"
+#include "core/layer_metadata.hpp"
+#include <QJsonDocument>
+#include <QPaintEvent>
+#include "ui/localization.hpp"
+#include <QScreen>
+#include "ui/ultimate_big_bang.hpp"
 #include "ui/ui_text_size.hpp"
 #include "ui/font_picker.hpp"
 #include <QApplication>
@@ -122,25 +132,71 @@ class ResultsPanel final : public QWidget {
   std::optional<Document> child;
 };
 
+class AssistantRegionOverlay final : public QWidget {
+public:
+  explicit AssistantRegionOverlay(CanvasWidget* canvas) : QWidget(canvas), canvas_(canvas) {
+    setAttribute(Qt::WA_TransparentForMouseEvents);
+    setAttribute(Qt::WA_NoSystemBackground);
+    canvas_->installEventFilter(this);
+    hide();
+  }
+  void setRegions(QJsonArray regions, QSize size) {
+    regions_ = std::move(regions);
+    size_ = size;
+    setGeometry(canvas_->rect());
+    setVisible(!regions_.isEmpty());
+    update();
+  }
+protected:
+  bool eventFilter(QObject* source, QEvent* event) override {
+    if (source == canvas_ && isVisible()) {
+      if (event->type() == QEvent::Resize) setGeometry(canvas_->rect());
+      if (event->type() == QEvent::Paint) {
+        const QRectF view(canvas_->widget_position_f({0,0}),
+                          canvas_->widget_position_f({double(size_.width()),double(size_.height())}));
+        if (view != view_) { view_ = view; update(); }
+      }
+    }
+    return false;
+  }
+  void paintEvent(QPaintEvent*) override {
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(QPen(palette().highlight().color(), 2));
+    for (const auto& region : regions_) {
+      const auto box = region.toObject()["box"].toArray();
+      if (box.size()!=4) continue;
+      auto point = [&](int i) { return canvas_->widget_position_f({
+        box[i].toDouble()*size_.width()/1000., box[i+1].toDouble()*size_.height()/1000.}); };
+      painter.drawRect(QRectF(point(0),point(2)).normalized());
+    }
+  }
+private:
+  CanvasWidget* canvas_;
+  QJsonArray regions_;
+  QSize size_;
+  QRectF view_;
+};
+
 class SelectionBar final : public QFrame {
  public:
   std::function<std::optional<QRect>()> syncText;
   SelectionBar(CanvasWidget* canvas, MainWindow* window, std::function<bool()> eligible,
                std::function<void()> content_fill)
-      : QFrame(canvas), canvas_(canvas), eligible_(std::move(eligible)) {
+      : QFrame(canvas, Qt::Tool | Qt::FramelessWindowHint), canvas_(canvas), eligible_(std::move(eligible)) {
     setObjectName(QStringLiteral("openAiSelectionBar"));
     setAttribute(Qt::WA_NoMousePropagation);
-    setStyleSheet(QStringLiteral(
-        "QFrame#openAiSelectionBar {background:#505050;border:1px solid #383838;border-radius:4px;}"
-        "QFrame#openAiSelectionBar QPushButton {background:transparent;color:white;border:1px solid #797979;"
-        "border-radius:3px;padding:2px 6px;} QFrame#openAiSelectionBar QPushButton:hover {background:#646464;}"));
-    auto* body = new QVBoxLayout(this);
+    setAttribute(Qt::WA_ShowWithoutActivating);
+    setAutoFillBackground(true);
+    setStyleSheet(QStringLiteral("QFrame#openAiSelectionBar {background:palette(window);color:palette(window-text);"
+        "border:1px solid palette(mid);border-radius:4px;}"));
+    auto* body = new QHBoxLayout(this);
     body->setContentsMargins(0,0,0,0);
     body->setSpacing(0);
     auto* row = new QHBoxLayout;
     body->addLayout(row);
-    row->setSpacing(4);
-    row->setContentsMargins(4, 3, 4, 3);
+    row->setSpacing(2);
+    row->setContentsMargins(2, 2, 2, 2);
     for (bool edit : {true, false}) {
       auto* button =
           new QPushButton(edit ? MainWindow::tr("Fill with AI") : MainWindow::tr("Remove selection with AI"), this);
@@ -178,7 +234,7 @@ class SelectionBar final : public QFrame {
       settings.setValue("studio/selectionBarPinned", pinned);
       if (pinned) {
         pinnedPosition_ = pos();
-        settings.setValue("studio/selectionBarPosition", pinnedPosition_);
+        settings.setValue("studio/selectionBarScreenPosition", pinnedPosition_);
       }
       offset_ = {};
       sync();
@@ -201,12 +257,12 @@ class SelectionBar final : public QFrame {
       }
       if (dragOffset_ && (e->type() == QEvent::MouseMove || e->type() == QEvent::MouseButtonRelease)) {
         const auto global = static_cast<QMouseEvent*>(e)->globalPosition().toPoint();
-        move(clampPosition(canvas_->mapFromGlobal(global - *dragOffset_)));
+        move(clampPosition(global - *dragOffset_));
         if (e->type() == QEvent::MouseButtonRelease) {
           offset_ = pos() - anchor_;
           if (pin_->isChecked()) {
             pinnedPosition_ = pos();
-            app_settings().setValue("studio/selectionBarPosition", pinnedPosition_);
+            app_settings().setValue("studio/selectionBarScreenPosition", pinnedPosition_);
           }
           grip_->setCursor(Qt::OpenHandCursor);
           dragOffset_.reset();
@@ -215,6 +271,7 @@ class SelectionBar final : public QFrame {
       }
       return false;
     }
+    if (e->type() == QEvent::Hide) {hide();return false;}
     if (e->type() == QEvent::Show) reloadPin_ = true;
     if ((e->type() == QEvent::Paint || e->type() == QEvent::Resize || e->type() == QEvent::Show ||
          e->type() == QEvent::MouseButtonRelease) &&
@@ -225,15 +282,22 @@ class SelectionBar final : public QFrame {
 
  private:
   QPoint clampPosition(QPoint p) const {
-    return {std::clamp(p.x(), 0, std::max(0, canvas_->width()-width())),
-            std::clamp(p.y(), 0, std::max(0, canvas_->height()-height()))};
+    auto* target = QGuiApplication::screenAt(p + grip_->geometry().center());
+    if (!target) target = canvas_->screen();
+    const QRect area = target->availableGeometry();
+    return {std::clamp(p.x(),area.left(),std::max(area.left(),area.right()-width()+1)),
+            std::clamp(p.y(),area.top(),std::max(area.top(),area.bottom()-height()+1))};
   }
   void sync() {
     if (dragOffset_) return;
+    if (!canvas_->isVisible()) {hide();return;}
     const auto selection = canvas_->selected_document_rect();
     const auto textBounds = eligible_() && syncText ? syncText() : std::optional<QRect>{};
-    const auto bounds = selection ? selection : textBounds;
-    if (!bounds || canvas_->pointer_gesture_active() || !eligible_()) {
+    auto bounds = selection ? selection : textBounds;
+    const bool recognizing=canvas_->findChild<QWidget*>("ultimateBigBangGuides")!=nullptr;
+    if(recognizing && !bounds)bounds=QRect(canvas_->document_point_for_widget_position(QPointF(canvas_->width()/2,45)).toPoint(),QSize(1,1));
+    if (canvas_->pointer_gesture_active() && isVisible()) return;
+    if (!bounds || !eligible_()) {
       hide();
       return;
     }
@@ -249,7 +313,7 @@ class SelectionBar final : public QFrame {
       QSignalBlocker block(pin_);
       auto settings = app_settings();
       pin_->setChecked(settings.value("studio/selectionBarPinned", false).toBool());
-      pinnedPosition_ = settings.value("studio/selectionBarPosition").toPoint();
+      pinnedPosition_ = settings.value("studio/selectionBarScreenPosition", canvas_->mapToGlobal(settings.value("studio/selectionBarPosition").toPoint())).toPoint();
     }
     if (visible.isEmpty() && !pin_->isChecked()) {
       hide();
@@ -259,7 +323,7 @@ class SelectionBar final : public QFrame {
     const int top = visible.top() - height() - 7;
     const int x = std::clamp(visible.center().x() - width() / 2, 0, std::max(0, viewport.width() - width()));
     const int y = std::clamp(top >= 0 ? top : visible.bottom() + 7, 0, std::max(0, viewport.height() - height()));
-    anchor_ = {x,y};
+    anchor_ = canvas_->mapToGlobal(QPoint(x,y));
     const QPoint target = clampPosition(pin_->isChecked()
         ? pinnedPosition_ : anchor_ + offset_);
     if (pos() != target) move(target);
@@ -281,22 +345,96 @@ class SelectionBar final : public QFrame {
 }  // namespace
 
 void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
+  AssistantCanvas access;
+  access.revision = [this,canvas]() -> qint64 {
+    return canvas==canvas_ && active_session() && !preview_dialog_edit_locked() ? session().revision : -1;
+  };
+  access.image=[this,canvas] {
+    if(canvas!=canvas_)return QImage{};
+    auto src=ocr_source_image(document(),{},{},nullptr);
+    return src ? src->image : QImage{};
+  };
+  access.fields=[this,canvas] {
+    QJsonArray fields;
+    if(canvas!=canvas_)return fields;
+    QSet<QString> used;
+    auto walk=[&](auto&& self,const auto& layers)->void {
+      for(const auto& layer:layers){
+        const auto it=layer.metadata().find(kLayerMetadataText);
+        if(it!=layer.metadata().end()){
+          fields.append(QJsonObject{{"key",QString::number(layer.id())},{"role",QString::fromStdString(layer.name())},
+            {"value",QString::fromStdString(it->second)}});
+          used.insert(studio_layer_settings(layer,"paut")["sourceKey"].toString());
+        }
+        self(self,layer.children());
+      }
+    };
+    walk(walk,std::as_const(document()).layers());
+    if(!canvas->findChild<QWidget*>("ultimateBigBangGuides") && fields.isEmpty()) {
+      if(auto* action=findChild<QAction*>("studioUltimateBigBang")) {action->setChecked(false);action->trigger();}
+    }
+    for(const auto& row:assistant_recognized_fields(canvas))
+      if(!used.contains(row.toObject()["key"].toString())) fields.append(row);
+    return fields;
+  };
+  access.apply=[this,canvas](const QJsonArray& edits) -> QString {
+    if(canvas!=canvas_ || !active_session() || script_engine_host().run_active())return QStringLiteral("请回到原文档后重试");
+    finish_active_text_editor();
+    const Document before=document(); const auto history=session().history;
+    const auto revision=session().revision;
+    QJsonArray replacements;
+    QString error;
+    for(const auto& e:edits) {
+      auto change=e.toObject(); const QString key=change["key"].toString();
+      bool ok=false;auto id=key.toULongLong(&ok);
+      if(!ok) {
+        if(!pick_assistant_field(canvas,key)){error=QStringLiteral("文字区域已变化");break;}
+        finish_active_text_editor();id=document().active_layer_id().value_or(0);
+      }
+      auto* layer=document().find_layer(id);
+      if(!layer || !layer->metadata().contains(kLayerMetadataText)){error=QStringLiteral("文字图层已变化");break;}
+      change["key"]=QString::number(id);replacements.append(change);
+    }
+    if(error.isEmpty()){
+      // Only JSON data reaches the fixed script. The model cannot supply executable code.
+      const QString script=QStringLiteral("for(const e of %1) app.activeDocument.getLayer(e.key).text=e.value;")
+          .arg(QString::fromUtf8(QJsonDocument(replacements).toJson(QJsonDocument::Compact)));
+      auto& host=script_engine_host();
+      if(!host.run_source(script,{QStringLiteral("AI 助手"),{},{},true}) || host.last_run_had_error())
+        error=QStringLiteral("应用修改失败");
+    }
+    Document result=document();document()=before;session().history=history;session().revision=revision;
+    if(error.isEmpty()){push_undo_snapshot(QStringLiteral("AI 助手"));document()=std::move(result);}
+    canvas->document_changed();refresh_layer_list();refresh_layer_controls();return error;
+  };
+  access.undo=[this,canvas]{if(canvas==canvas_)undo();};
+  auto* overlay = new AssistantRegionOverlay(canvas);
+  access.mark=[this,canvas,overlay](const QJsonArray& regions) {
+    if (canvas==canvas_) overlay->setRegions(regions, {document().width(), document().height()});
+  };
+  install_canvas_assistant(canvas,std::move(access));
   auto* bar = new SelectionBar(canvas, this, [this, canvas] {
     if (canvas != canvas_ || !has_active_document() || preview_dialog_edit_locked() || canvas->quick_mask_active() ||
         canvas->free_transform_active() || canvas->layer_edit_target() != CanvasWidget::LayerEditTarget::Content)
       return false;
     return true;
   }, [this] { content_aware_fill_selection(true); });
+  auto* recognition=new QToolButton(bar);
+  recognition->setObjectName("selectionCompare");
+  recognition->setText(LocalizationManager::instance().current_language().startsWith("zh") ? QStringLiteral("对照") : QStringLiteral("Compare"));
+  recognition->setPopupMode(QToolButton::InstantPopup);
+  static_cast<QHBoxLayout*>(bar->layout())->insertWidget(0,recognition);
+  recognition->hide();
   auto* tools = new QWidget(bar);
   auto* row = new QHBoxLayout(tools);
-  row->setContentsMargins(4,3,4,2);
-  row->setSpacing(3);
+  row->setContentsMargins(2,2,0,2);
+  row->setSpacing(2);
   auto* family = make_character_font_combo(tools);
-  family->setMaximumWidth(138);
+  family->setFixedWidth(ui_text_length(108));
   row->addWidget(family);
   auto* face = new QComboBox(tools);
   face->setObjectName("floatingTextFace");
-  face->setFixedWidth(ui_text_length(92));
+  face->setFixedWidth(ui_text_length(68));
   bind_translated_tooltip(face, QT_TR_NOOP("Font style"));
   row->addWidget(face);
   connect(face, &QComboBox::activated, this, [this, canvas](int index) {
@@ -327,7 +465,7 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
     align.append(button);
   }
   row->addStretch();
-  static_cast<QVBoxLayout*>(bar->layout())->insertWidget(0,tools);
+  static_cast<QHBoxLayout*>(bar->layout())->insertWidget(0,tools);
   tools->hide();
   connect(family, &QComboBox::activated, this, [this, canvas, family](int index) {
     const auto name = family->itemData(index).toString();
@@ -337,6 +475,13 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
     if (canvas_==canvas && text_size_spin_) text_size_spin_->setValue(text_pixels_to_points(px,document()));
   });
   bar->syncText = [=,this]() -> std::optional<QRect> {
+    const bool recognizing=canvas->findChild<QWidget*>("ultimateBigBangGuides")!=nullptr;
+    recognition->setVisible(recognizing);
+    if(recognizing)if(auto* menu=findChild<QMenu*>("ultimateFloatingCommands")){
+      recognition->setMenu(menu);
+      for(auto* action:menu->actions()) if(action->isCheckable())
+        action->setChecked(action->data().toInt()==int(bigbang_view(document())));
+    }
     const auto& doc=std::as_const(*this).document();
     const auto id=doc.active_layer_id();
     const auto* layer=id ? doc.find_layer(*id) : nullptr;
@@ -445,6 +590,8 @@ void MainWindow::install_openai_docks() {
   panel->hide();
   register_retranslation([this, tools, panel] {
     tools->setWindowTitle(tr("AI Image Tools"));
+    for (auto* button : findChildren<QToolButton*>("selectionCompare"))
+      button->setText(LocalizationManager::instance().current_language().startsWith("zh") ? QStringLiteral("对照") : QStringLiteral("Compare"));
     for (auto* grip : findChildren<QToolButton*>("selectionBarHandle")) grip->setToolTip(tr("Drag to move"));
     for (auto* pin : findChildren<QToolButton*>("selectionBarPin")) pin->setToolTip(tr("Pin position"));
     panel->caption->setText(tr("Alternative results"));

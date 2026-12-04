@@ -2,9 +2,15 @@
 
 Patchy Pro 是基于开源图像编辑器 Patchy 的中文 PSD 编辑器。你可以在同一张画布上圈选多处交给 AI 修图，并排比较不同模型的返图，再把导出的成品直接拖进聊天窗口。
 
-**1.46.42 Beta** · [下载 macOS 版（Apple 芯片）](https://github.com/ikun2027/Patchy-Pro/releases/download/studio-v1.46.42/Patchy-Pro-1.46.42-Beta-arm64.dmg) · [下载 Windows 版（x64 便携包）](https://github.com/ikun2027/Patchy-Pro/releases/download/studio-v1.46.42/Patchy-Pro-1.46.42-Beta-windows-x64.zip) · [本版更新](docs/releases/studio-v1.46.42-zh-CN.md) · [版本记录](https://github.com/ikun2027/Patchy-Pro/releases)
+**1.46.43 Beta** · [下载 macOS 版（Apple 芯片）](https://github.com/ikun2027/Patchy-Pro/releases/download/studio-v1.46.43/Patchy-Pro-1.46.43-Beta-arm64.dmg) · [下载 Windows 版（x64 便携包）](https://github.com/ikun2027/Patchy-Pro/releases/download/studio-v1.46.43/Patchy-Pro-1.46.43-Beta-windows-x64.zip) · [本版更新](docs/releases/studio-v1.46.43-zh-CN.md) · [版本记录](https://github.com/ikun2027/Patchy-Pro/releases)
 
 Mac 打开 DMG 后将 App 拖入「应用程序」。此测试版使用本地签名，尚未经过 Apple 公证。Windows 请完整解压 ZIP，再运行 `patchy.exe`。
+
+## 画布右上角的 AI 助手
+
+打开一张照片，点击画布右上角的 **AI 助手**，选择「锐评当前照片」，再点「给当前照片打分」。选择支持图片输入的模型并配置自己的密钥后，助手会把当前画布预览发给该模型。点评返回时，圆环揭晓 1 至 10 分的摄影评分，并列出第一观感、优点、短板和下一次拍摄时可以尝试的调整。
+
+![评分揭晓后的圆环示例，8 分，满分 10 分](docs/releases/images/photo-score.png)
 
 ## AI 图像工具与发牌手
 
@@ -42,7 +48,7 @@ Mac 打开 DMG 后将 App 拖入「应用程序」。此测试版使用本地签
 
 ## 组件、自动布局与快捷键
 
-多选图层创建组件，统一更新多个实例；用自动布局让按钮跟随文字伸缩。欢迎页可以预览「超好用的推荐快捷键」与默认键的逐项差异，再决定是否切换。[1.46.42 图文更新日志](docs/releases/studio-v1.46.42-zh-CN.md)
+在图层面板多选文字、形状或图层组，右键选「创建组件」。选中母版后点「创建实例」。双击母版缩略图编辑内容，按 ⌘S 更新实例。双击实例可单独替换文案或颜色，再从「组件」菜单选择「推送内容到母版」「恢复母版内容」或「解除实例关联」。横向自动布局可让按钮随文字伸缩。欢迎页可以预览「超好用的推荐快捷键」与默认键的逐项差异，再决定是否切换。[1.46.42 图文更新日志](docs/releases/studio-v1.46.42-zh-CN.md)
 
 ![欢迎页快捷键方案中的逐项改键对照](docs/images/studio-overview/recommended.png)
 

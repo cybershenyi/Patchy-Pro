@@ -398,6 +398,7 @@ void MainWindow::open_smart_object_contents() {
     show_status_error(tr("Could not decode the embedded smart object contents"));
     return;
   }
+  if(!cmp.isEmpty())ensure_component_layer_ids(*child_document,false);
   const auto file_name =
       QString::fromStdString(source->filename.empty() ? std::string("contents") : source->filename);
   const auto parent_title = parent_session.title.isEmpty() ? tr("Untitled") : parent_session.title;
@@ -405,6 +406,7 @@ void MainWindow::open_smart_object_contents() {
                        QString(), tr("Open"));
   auto& child_session = session();
   child_session.smart_object_link = DocumentSession::SmartObjectLink{parent_session_id, uuid};
+  if(!cmp.isEmpty())child_session.canvas->setProperty("studioComponentContents",true);
   if (instanceContents)
     child_session.canvas->setProperty("componentEditLayer",
                                       QVariant::fromValue<qulonglong>(*active));
@@ -511,6 +513,7 @@ bool MainWindow::commit_smart_object_child_session(DocumentSession& child_sessio
     psd::WriteOptions write_options;
     write_options.large_document = source->filetype == "8BPB";
     try {
+      if(child_session.canvas->property("studioComponentContents").toBool())ensure_component_layer_ids(child_session.document,true);
       encoded = psd::DocumentIo::write_layered_rgb8(std::as_const(child_session).document_for_write(), write_options);
     } catch (const std::exception& error) {
       show_critical_message(this, tr("Save failed"), translate_data_text(error.what()),
@@ -572,14 +575,14 @@ bool MainWindow::commit_smart_object_child_session(DocumentSession& child_sessio
         tr("The smart object no longer exists in %1").arg(parent->title));
     return false;
   }
-  const auto *master =
-      instance
-          ? studio_component_master(
-                updated_document,
-                studio_layer_settings(*instance, "pcmp")["family"].toString())
-          : nullptr;
-  if (instance && master &&
-      smart_object_source_uuid(*master) == link.source_uuid) {
+  const auto sharedElsewhere=[&](auto&& self,const auto& layers)->bool{
+    for(const auto& layer:layers){
+      if(layer.id()!=private_id && smart_object_source_uuid(layer)==link.source_uuid)return true;
+      if(self(self,layer.children()))return true;
+    }
+    return false;
+  };
+  if(instance && sharedElsewhere(sharedElsewhere,std::as_const(updated_document).layers())){
     auto placement = smart_object_placement_from_layer(*instance);
     if (!placement)
       return false;
@@ -624,7 +627,6 @@ bool MainWindow::commit_smart_object_child_session(DocumentSession& child_sessio
   // A local text edit, for example, must not freeze a sibling rectangle's fill.
   if (!private_id && contents_format == SmartObjectContentsFormat::PsdDocument) {
     std::set<QString> families;
-    std::set<std::string> independent;
     const auto visit = [](auto&& self, const auto& layers, const auto& fn) -> void {
       for (const auto& layer : layers) { fn(layer); self(self, layer.children(), fn); }
     };
@@ -633,34 +635,15 @@ bool MainWindow::commit_smart_object_child_session(DocumentSession& child_sessio
       if (cmp["master"].toBool() && smart_object_source_uuid(layer)==link.source_uuid)
         families.insert(cmp["family"].toString());
     });
-    if (!families.empty()) visit(visit, parent->document.layers(), [&](const Layer& layer) {
-      const auto cmp = studio_layer_settings(layer,"pcmp");
-      const auto uuid = smart_object_source_uuid(layer);
-      if (!cmp["master"].toBool() && families.contains(cmp["family"].toString()) &&
-          !uuid.empty() && uuid!=link.source_uuid) independent.insert(uuid);
-    });
     try {
-      if (!independent.empty()) {
-        const auto base = psd::DocumentIo::read(*source->file_bytes);
-        const auto& current = child_session.document;
-        for (const auto& uuid : independent) {
-          auto* target = updated_document.metadata().smart_objects.find(uuid);
-          if (!target || !target->file_bytes) continue;
-          auto local = psd::DocumentIo::read(*target->file_bytes);
-          if (!inherit_component_properties(local,base,current)) continue;
-          psd::WriteOptions options;
-          options.large_document = target->filetype=="8BPB";
-          target->file_bytes = std::make_shared<const std::vector<std::uint8_t>>(
-              psd::DocumentIo::write_layered_rgb8(local,options));
-          target->original_element_bytes=nullptr;
-          target->dirty=true;
-          for (auto& block : updated_document.metadata().smart_objects.blocks)
-            if (std::ranges::any_of(block.sources,[&](const auto& item){return item.uuid==uuid;}))
-              block.original_payload.reset();
-          const auto preview=decode_smart_object_source_image(*target);
-          if (!preview || !refresh_smart_object_layers_for_source(updated_document,uuid,*preview,content_dpi,false))
-            return false;
-        }
+      if(!families.empty()){
+        auto base=psd::DocumentIo::read(*source->file_bytes);ensure_component_layer_ids(base,false);
+        for(const auto& family:families)
+          if(!update_component_overrides(updated_document,family,link.source_uuid,refreshed_source_uuid,base,
+              child_session.document,[&](const auto& uuid,const auto& target){
+                const auto preview=decode_smart_object_source_image(target);
+                return preview && refresh_smart_object_layers_for_source(updated_document,uuid,*preview,content_dpi,false);
+              }))return false;
       }
     } catch (const std::exception& e) {
       show_status_error(translate_data_text(e.what()));

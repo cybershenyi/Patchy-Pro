@@ -18,6 +18,7 @@
 #include <QToolButton>
 #include <QTimer>
 #include "ui/ocr_clipboard.hpp"
+#include "ui/section_disclosure.hpp"
 #include "ui/ocr_recognition.hpp"
 #include "ui/options_flow_layout.hpp"
 #include <QApplication>
@@ -56,49 +57,109 @@ QStringList split_tokens(const QString &text, bool characters) {
   }
   return result;
 }
-// One cached paint source for every word, with a short reveal from top to bottom.
+// Paint over the live controls so copying and dragging still work during the burst.
 class WordBurst final : public QGraphicsEffect {
  public:
+  explicit WordBurst(QWidget* tiles) : tiles_(tiles) {}
   qreal progress{};
+
  protected:
   void draw(QPainter* painter) override {
-    QPoint origin;
-    const auto source = sourcePixmap(Qt::LogicalCoordinates, &origin, NoPad);
-    if (source.isNull()) return;
-    const auto extent = source.deviceIndependentSize();
-    const int bands = std::clamp(int(extent.height()/30), 1, 12);
-    for (int i=0; i<bands; ++i) {
-      const qreal phase = std::clamp((progress - .28*i/bands)/.64, 0., 1.);
+    const QRectF field = tiles_->rect();
+    if (field.isEmpty()) return;
+    QPoint offset;
+    const auto pixels = sourcePixmap(Qt::LogicalCoordinates,&offset,QGraphicsEffect::NoPad);
+    const auto* cells = tiles_->layout();
+    const auto centerPoint = field.center();
+    // Reassemble the actual rendered tiles outward in rings, with a short lift and settle.
+    for (int i=0;i<cells->count();++i) {
+      const QRectF cell=cells->itemAt(i)->geometry();
+      const QPointF delta=cell.center()-centerPoint;
+      const qreal radius=std::hypot(delta.x()/field.width(),delta.y()/field.height());
+      const qreal t=std::clamp((progress-radius*.76-(i%5)*.013)/.39,0.,1.);
+      if(t<=0)continue;
+      const qreal settle=std::pow(1.-t,3.);
       painter->save();
-      painter->setOpacity(phase);
-      painter->setClipRect(QRectF(origin.x(), origin.y()+extent.height()*i/bands,
-                                  extent.width(), extent.height()/bands+0.5), Qt::IntersectClip);
-      painter->drawPixmap(QPointF(origin)+QPointF(0,4*(1-phase)),source);
+      painter->setOpacity(t*t*(3.-2.*t));
+      painter->translate(cell.center()+QPointF(-delta.x()*.16*settle,(-delta.y()*.16-12)*settle));
+      painter->scale(1.-.22*settle,1.-.22*settle);
+      painter->translate(-cell.center());
+      painter->setClipRect(cell,Qt::IntersectClip);
+      painter->drawPixmap(offset,pixels);
       painter->restore();
     }
+    if (progress >= 1.) return;
     painter->save();
+    painter->setClipRect(field, Qt::IntersectClip);
     painter->setRenderHint(QPainter::Antialiasing);
-    painter->translate(origin + QPoint(std::min(36,int(extent.width()/2)),std::min(17,int(extent.height()/2))));
-    painter->setOpacity(std::sin(progress*3.14159)*.85);
-    for (int i=0;i<9;++i) {
-      painter->rotate(40);
-      const auto r=(8+18*progress)*(i%2 ? .78 : 1.);
-      painter->setPen(QPen(i%2 ? QColor("#b6eaff") : QColor("#66bcff"),1.8,Qt::SolidLine,Qt::RoundCap));
-      painter->drawLine(QPointF(r,0),QPointF(r+5*(1-progress),0));
+    const QPointF center = field.center();
+    const qreal halfWidth = field.width() / 2.;
+    const qreal halfHeight = field.height() / 2.;
+    const qreal front = 1.65 * (1. - std::pow(1. - progress, 1.6));
+
+    // One elliptical shockwave reaches even the corners of a tall or wide list.
+    painter->save();
+    painter->translate(center);
+    painter->scale(halfWidth, halfHeight);
+    QRadialGradient wave(QPointF(), front + .16);
+    wave.setColorAt(0., QColor(75, 74, 220, 0));  // color-literal-ok: word-burst artwork
+    wave.setColorAt(std::max(0., front - .28) / (front + .16), QColor(105, 72, 255, 22));  // color-literal-ok: word-burst artwork
+    wave.setColorAt(front / (front + .16), QColor(93, 216, 255, 110));  // color-literal-ok: word-burst artwork
+    wave.setColorAt(1., Qt::transparent);
+    painter->fillRect(QRectF(-1., -1., 2., 2.), wave);
+    painter->restore();
+
+    const auto* layout = tiles_->layout();
+    for (int i = 0; i < layout->count(); ++i) {
+      const QRectF tile = layout->itemAt(i)->geometry();
+      const QPointF delta = tile.center() - center;
+      const qreal distance = std::hypot(delta.x() / halfWidth, delta.y() / halfHeight);
+      const qreal glow = std::max(0., 1. - std::abs(front - distance) / .24);
+      if (glow <= 0.) continue;
+      painter->setPen(QPen(QColor(179, 240, 255, qRound(220 * glow)), 1.5));  // color-literal-ok: word-burst artwork
+      painter->setBrush(QColor(59, 151, 255, qRound(70 * glow)));  // color-literal-ok: word-burst artwork
+      painter->drawRoundedRect(tile.adjusted(1, 1, -1, -1), 3, 3);
+    }
+
+    // Offset the trails in angle, length and speed to break up the wavefront.
+    const qreal envelope = std::sin(progress * 3.14159265);
+    for (int i = 0; i < 64; ++i) {
+      const qreal angle = i * 2.39996323;
+      const QPointF direction(std::cos(angle) * halfWidth, std::sin(angle) * halfHeight);
+      const qreal travel = front * (.65 + (i % 11) * .065);
+      const QPointF tip = center + direction * travel;
+      const QPointF tail = center + direction * std::max(0., travel - .12 * envelope);
+      const QColor color = i % 3 ? QColor(125, 226, 255) : QColor(185, 151, 255);  // color-literal-ok: word-burst artwork
+      painter->setOpacity(.85 * envelope);
+      painter->setPen(QPen(color, 1.6, Qt::SolidLine, Qt::RoundCap));
+      painter->drawLine(tail, tip);
+      painter->setPen(Qt::NoPen);
+      painter->setBrush(Qt::white);  // color-literal-ok: word-burst artwork
+      painter->drawEllipse(tip, 1.4, 1.4);
     }
     painter->restore();
   }
+
+ private:
+  QWidget* tiles_;
 };
 class WordTiles final : public QWidget {
 public:
- explicit WordTiles(QLabel* status) : status_(status), flow_(new FlowLayout(this, 4, 5)) {}
+ explicit WordTiles(QLabel* status,QWidget* owner) : owner_(owner), status_(status), flow_(new FlowLayout(this, 4, 5)) {}
+ bool restore() {
+   if (!owner_ || owner_->property("bigBangSplitSource")!=owner_->property("bigBangLines")) return false;
+   const auto saved=owner_->property("bigBangSplitTokens").toStringList();
+   if (saved.isEmpty() || saved.size()%2) return false;
+   for (int n=0;n<saved.size();n+=2) addCell(saved[n],saved[n+1]);
+   return true;
+ }
  int count() const { return cells_.size(); }
  void reveal() {
-   if (!isVisible() || style()->styleHint(QStyle::SH_Widget_Animation_Duration,nullptr,this) <= 0) return;
-   auto* effect = new WordBurst;
+   if (!isVisible()) return;
+   auto* effect = new WordBurst(this);
    setGraphicsEffect(effect);
    auto* anim = new QVariantAnimation(this);
-   anim->setDuration(820);
+   anim->setDuration(1850);
    anim->setStartValue(0.);
    anim->setEndValue(1.);
    connect(anim,&QVariantAnimation::valueChanged,effect,[effect](const QVariant& value) {
@@ -154,7 +215,12 @@ private:
        if (i != index) addCell(previous[i].text, previous[i].separator);
        else for (int j=0; j<pieces.size(); ++j) addCell(pieces[j], j ? QString() : previous[i].separator);
      }
-     for (auto& cell : cells_) cell.button->show();
+     QStringList saved;
+     for (auto& cell : cells_) { cell.button->show(); saved << cell.text << cell.separator; }
+     if (owner_) {
+       owner_->setProperty("bigBangSplitSource",owner_->property("bigBangLines"));
+       owner_->setProperty("bigBangSplitTokens",saved);
+     }
    });
  }
 
@@ -214,6 +280,7 @@ private:
    QPushButton* button;
    QString text, separator;
  };
+ QPointer<QWidget> owner_;
  QVector<Cell> cells_;
  QLabel* status_;
  FlowLayout* flow_;
@@ -364,22 +431,23 @@ public:
     escape->setContext(Qt::WidgetWithChildrenShortcut);
     connect(escape,&QShortcut::activated,this,&QWidget::hide);
     auto section = [&](const char* title, QWidget* body, const char* key) {
-      auto* header = new QToolButton;
+      auto* header = new SectionDisclosure;
       header->setText(QObject::tr(title));
       header->setProperty("sourceTitle", title);
       header->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
       header->setAutoRaise(true);
       header->setCheckable(true);
       const QString setting = QStringLiteral("studio/bigBangSections/") + QLatin1String(key);
-      auto display = [body, header](bool on) {
-        header->setArrowType(on ? Qt::DownArrow : Qt::RightArrow);
+      auto display = [body](bool on) {
         body->setVisible(on);
       };
-      header->setChecked(app_settings().value(setting, true).toBool());
+      const bool is_result = QByteArray(key)=="words";
+      if (is_result) {result_header=header;header->setObjectName("bigBangResultHeader");}
+      header->setChecked(is_result || app_settings().value(setting, true).toBool());
       display(header->isChecked());
-      connect(header, &QToolButton::toggled, body, [display, setting](bool expanded) {
+      connect(header, &QToolButton::toggled, body, [display, setting, is_result](bool expanded) {
         display(expanded);
-        app_settings().setValue(setting, expanded);
+        if (!is_result) app_settings().setValue(setting, expanded);
       });
       layout->addWidget(header);
       layout->addWidget(body);
@@ -424,10 +492,10 @@ public:
   }
   void show_result(bool animate=false) {
     if (words) delete words;
-    words = new WordTiles(status);
+    words = new WordTiles(status,current);
     result_layout->insertWidget(0, words);
     const QStringList lines = current ? current->property("bigBangLines").toStringList() : QStringList{};
-    for (const auto& line : lines) words->appendLine(line);
+    if (!lines.isEmpty() && !words->restore()) for (const auto& line : lines) words->appendLine(line);
     const auto message = current ? current->property("bigBangStatus").toString() : QString();
     const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
     QString label = message;
@@ -437,6 +505,10 @@ public:
     if (animate && !lines.isEmpty()) QTimer::singleShot(0, words, &WordTiles::reveal);
     schedule_fit();
     all->setEnabled(!lines.isEmpty());
+  }
+  void keyPressEvent(QKeyEvent* event) override {
+    if(event->key()==Qt::Key_Escape){hide();event->accept();return;}
+    QDockWidget::keyPressEvent(event);
   }
   void changeEvent(QEvent* event) override {
     QDockWidget::changeEvent(event);
@@ -474,6 +546,7 @@ public:
         h=measure(w);
       }
       resize(w,std::min(available,h));
+      scroll->setVerticalScrollBarPolicy(h>available ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
       const auto frame=frameGeometry();
       move(std::clamp(frame.left(),area.left(),std::max(area.left(),area.right()-frame.width()+1)),
            std::clamp(frame.top(),area.top(),std::max(area.top(),area.bottom()-frame.height()+1)));
@@ -489,6 +562,7 @@ public:
   WordTiles* words{};
   QVBoxLayout* result_layout{};
   QPushButton* all{};
+  QToolButton* result_header{};
   PhraseShelf* local{};
 };
 }  // namespace
@@ -496,7 +570,7 @@ public:
 QDockWidget* create_big_bang_dock(QMainWindow* window) {
   auto* dock = new BigBangDock(window);
   window->addDockWidget(Qt::RightDockWidgetArea, dock);
-  dock->setFloating(true);
+  dock->setProperty("floatOnFirstOpen",true);
   const int available = window->screen()->availableGeometry().height();
   dock->resize(400, std::min(730, available-70));
   dock->hide();
@@ -512,7 +586,9 @@ void show_ocr_clipboard(QMainWindow* parent, QImage image, const QString& title,
   auto* native = parent->findChild<QDockWidget*>("studio.bigBangDock");
   QPointer<BigBangDock> dock = static_cast<BigBangDock*>(native ? native : create_big_bang_dock(parent));
   QWidget* owner = document_owner ? document_owner : parent;
+  dock->result_header->setChecked(true);
   dock->bind(owner, title);
+  if(dock->property("floatOnFirstOpen").toBool()){dock->setProperty("floatOnFirstOpen",false);dock->setFloating(true);}
   dock->show();
   dock->raise();
   if (dock->isFloating()) dock->activateWindow();

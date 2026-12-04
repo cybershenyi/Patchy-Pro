@@ -31437,10 +31437,6 @@ Clipped to the layer below</source>
         <translation>垂直方向の間隔を分布(&amp;P)</translation>
     </message>
     <message>
-        <source>Snap moved layers to other layers, guides, the grid, and the canvas (View &gt; Snap). Choose the targets under View &gt; Snap To.</source>
-        <translation>移動したレイヤーを他のレイヤー、ガイド、グリッド、カンバスにスナップします (表示 &gt; スナップ)。スナップ先は 表示 &gt; スナップ先 で選択します。</translation>
-    </message>
-    <message>
         <source>Finish the current drag before aligning layers</source>
         <translation>レイヤーを整列する前に現在のドラッグを終了してください</translation>
     </message>
@@ -33344,10 +33340,6 @@ Patchy はアップデートをダウンロードし、この AppImage を置き
     <message>
         <source>Auto-Nest Layers</source>
         <translation>レイヤーを自動でネスト</translation>
-    </message>
-    <message>
-        <source>A layer moved onto an artboard joins it, and one moved off every artboard leaves it</source>
-        <translation>アートボード上に移動したレイヤーはそのアートボードに入り、どのアートボードからも外れたレイヤーは出ます</translation>
     </message>
     <message>
         <source>Artboard</source>
@@ -38756,6 +38748,10 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>%1 s</source>
         <translation>%1 秒</translation>
+    </message>
+    <message>
+        <source>Baseline shift</source>
+        <translation>ベースラインシフト</translation>
     </message>
 </context>
 <context>

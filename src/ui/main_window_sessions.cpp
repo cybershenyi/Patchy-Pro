@@ -52,6 +52,9 @@
 #include <QEventLoop>
 #include <QGuiApplication>
 #include <QMenu>
+#include <QGridLayout>
+#include <QLabel>
+#include "patchy_version.hpp"
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPoint>
@@ -453,6 +456,12 @@ void MainWindow::activate_document_tab(int index) {
   auto* canvas = index >= 0 && document_tabs_ != nullptr
                      ? dynamic_cast<CanvasWidget*>(document_tabs_->widget(index))
                      : nullptr;
+  if (!canvas && index >= 0 && document_tabs_) {
+    auto* page = document_tabs_->widget(index);
+    if (page && page->objectName() == QStringLiteral("documentTilePage")) {
+      if (auto* tile = page->findChild<DocumentFloatWindow*>()) canvas = tile->canvas();
+    }
+  }
   activate_document_canvas(canvas);
 }
 
@@ -523,6 +532,7 @@ void MainWindow::activate_document_canvas(CanvasWidget* canvas, const std::funct
     return;
   }
   canvas_ = canvas;
+  if(auto* mode=findChild<QAction*>("studioUltimateBigBang"))mode->setChecked(canvas && canvas->findChild<QWidget*>("ultimateBigBangGuides"));
   if (canvas_changed) {
     apply_active_colors_to_canvas();
     canvas_->set_fill_opacity(current_fill_opacity_);
@@ -882,6 +892,12 @@ void MainWindow::float_document_session(DocumentSession& target_session) {
     return;
   }
   if (target_session.float_window != nullptr) {
+    auto* window = target_session.float_window;
+    if (!window->isWindow() && !document_tabs_->property("arrangingTiles").toBool()) {
+      window->setParent(this, Qt::Window);
+      refresh_document_tab_titles();
+      if (auto* title = window->findChild<QPushButton*>("documentTileTitle")) title->hide();
+    }
     activate_document_session(target_session);
     return;
   }
@@ -910,6 +926,9 @@ void MainWindow::float_document_session(DocumentSession& target_session) {
     }
   }
   auto* float_window = new DocumentFloatWindow(*this, canvas);
+  if (document_tabs_->property("arrangingTiles").toBool()) {
+    float_window->setParent(document_tabs_->currentWidget(), Qt::Widget);
+  }
   target_session.float_window = float_window;
   // Associating the registered actions with the float makes Qt's shortcut
   // context match while the float is the active window. Every register_hotkey
@@ -1041,7 +1060,7 @@ void MainWindow::float_all_documents() {
   }
   auto* active_canvas = canvas_;
   for (const auto& target_session : sessions_) {
-    if (target_session->float_window == nullptr) {
+    if (target_session->float_window == nullptr || !target_session->float_window->isWindow()) {
       float_document_session(*target_session);
     }
   }
@@ -1091,35 +1110,55 @@ void MainWindow::tile_float_windows() {
     // first so the workspace rect below is real.
     showNormal();
   }
-  float_all_documents();
-  std::vector<DocumentFloatWindow*> floats;
-  floats.reserve(sessions_.size());
-  for (const auto& target_session : sessions_) {
-    if (target_session->float_window != nullptr) {
-      floats.push_back(target_session->float_window);
+  auto* page = document_tabs_->findChild<QWidget*>(QStringLiteral("documentTilePage"));
+  if (!page) {
+    page = new QWidget(document_tabs_);
+    page->setObjectName(QStringLiteral("documentTilePage"));
+    auto* grid = new QGridLayout(page);
+    grid->setContentsMargins(0, 0, 0, 0);
+    grid->setSpacing(2);
+    const QSignalBlocker guard(document_tabs_);
+    const int index = document_tabs_->addTab(page, QStringLiteral("平铺"));
+    document_tabs_->setCurrentIndex(index);
+    document_tabs_->tabBar()->setTabButton(index, QTabBar::RightSide, nullptr);
+  }
+  {
+    const QSignalBlocker guard(document_tabs_);
+    document_tabs_->setCurrentWidget(page);
+  }
+  auto* previous = active_session();
+  document_tabs_->setProperty("arrangingTiles", true);
+  auto* grid = qobject_cast<QGridLayout*>(page->layout());
+  const int columns = static_cast<int>(std::ceil(std::sqrt(static_cast<double>(sessions_.size()))));
+  int i = 0;
+  for (const auto& session : sessions_) {
+    if (!session->float_window) float_document_session(*session);
+    auto* tile = session->float_window;
+    if (!tile) continue;
+    if (tile->isWindow()) tile->setParent(page, Qt::Widget);
+    auto* title = tile->findChild<QPushButton*>("documentTileTitle");
+    if (!title) {
+      title = new QPushButton(tile);
+      title->setObjectName(QStringLiteral("documentTileTitle"));
+      title->setFlat(true);
+      title->setFocusPolicy(Qt::NoFocus);
+      title->setStyleSheet("text-align:left;padding:3px 8px");
+      static_cast<QVBoxLayout*>(tile->layout())->insertWidget(0, title);
+      connect(tile, &QWidget::windowTitleChanged, title, &QPushButton::setText);
+      connect(title, &QPushButton::clicked, tile, [this,tile] { handle_float_window_activated(tile); });
+      title->setContextMenuPolicy(Qt::CustomContextMenu);
+      connect(title,&QWidget::customContextMenuRequested,tile,[tile,title](QPoint p) {
+        tile->show_document_menu(title->mapToGlobal(p));
+      });
     }
+    title->setText(session_display_title(*session));
+    title->show();
+    grid->addWidget(tile, i / columns, i % columns);
+    tile->show();
+    ++i;
   }
-  if (floats.empty()) {
-    return;
-  }
-  const auto available = document_workspace_global();
-  const auto count = static_cast<int>(floats.size());
-  const auto columns = static_cast<int>(std::ceil(std::sqrt(static_cast<double>(count))));
-  const auto rows = (count + columns - 1) / columns;
-  const auto cell_width = available.width() / columns;
-  const auto cell_height = available.height() / rows;
-  for (int index = 0; index < count; ++index) {
-    const auto column = index % columns;
-    const auto row = index / columns;
-    const QRect cell(available.left() + column * cell_width, available.top() + row * cell_height, cell_width,
-                     cell_height);
-    set_frame_geometry(*floats[static_cast<std::size_t>(index)], cell);
-    floats[static_cast<std::size_t>(index)]->raise();
-  }
-  // Keep the active document's window on top of the arrangement.
-  if (auto* target_session = active_session(); target_session != nullptr) {
-    activate_document_session(*target_session);
-  }
+  document_tabs_->setProperty("arrangingTiles", false);
+  if (previous) activate_document_session(*previous);
 }
 
 void MainWindow::cascade_float_windows() {
@@ -1884,6 +1923,18 @@ void MainWindow::refresh_document_tab_titles() {
   if (document_tabs_ == nullptr) {
     return;
   }
+  if (!document_tabs_->property("arrangingTiles").toBool()) {
+    if (auto* page = document_tabs_->findChild<QWidget*>("documentTilePage")) {
+      const bool occupied = std::any_of(sessions_.begin(), sessions_.end(), [page](const auto& s) {
+        return s->float_window && s->float_window->parentWidget() == page;
+      });
+      if (!occupied) {
+        page->setObjectName({});
+        document_tabs_->removeTab(document_tabs_->indexOf(page));
+        page->deleteLater();
+      }
+    }
+  }
   for (int index = 0; index < document_tabs_->count(); ++index) {
     auto* canvas = dynamic_cast<CanvasWidget*>(document_tabs_->widget(index));
     const auto* target_session = session_for_canvas(canvas);
@@ -1909,7 +1960,7 @@ void MainWindow::refresh_document_window_title() {
   setWindowFilePath(active ? active->path : QString());
   setWindowModified(active && session_is_modified(*active));
 #endif
-  setWindowTitle(QStringLiteral("Patchy Pro 2026 · 1.46.42 Beta"));
+  setWindowTitle(QStringLiteral("Patchy Pro 2026 · " PATCHY_VERSION " Beta"));
 }
 
 void MainWindow::set_session_saved(DocumentSession& target_session) {
@@ -1973,7 +2024,11 @@ void MainWindow::activate_document_session(DocumentSession& target_session) {
       target_session.float_window->show();
     }
     target_session.float_window->raise();
-    target_session.float_window->activateWindow();
+    if (target_session.float_window->isWindow()) target_session.float_window->activateWindow();
+    else {
+      const QSignalBlocker guard(document_tabs_);
+      document_tabs_->setCurrentWidget(target_session.float_window->parentWidget());
+    }
   } else if (document_tabs_ != nullptr) {
     if (const auto index = document_tabs_->indexOf(target_session.canvas); index >= 0) {
       // Blocked so the explicit call below is the single activation (an unblocked

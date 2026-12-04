@@ -31537,10 +31537,6 @@ Y: %2
         <translation>Distribuir es&amp;paciado vertical</translation>
     </message>
     <message>
-        <source>Snap moved layers to other layers, guides, the grid, and the canvas (View &gt; Snap). Choose the targets under View &gt; Snap To.</source>
-        <translation>Ajustar las capas movidas a otras capas, guías, la cuadrícula y el lienzo (Vista &gt; Ajustar). Elija los objetivos en Vista &gt; Ajustar a.</translation>
-    </message>
-    <message>
         <source>Finish the current drag before aligning layers</source>
         <translation>Termine el arrastre actual antes de alinear capas</translation>
     </message>
@@ -33458,10 +33454,6 @@ Patchy puede descargar la actualización, reemplazar este AppImage y volver a in
     <message>
         <source>Auto-Nest Layers</source>
         <translation>Anidar capas automáticamente</translation>
-    </message>
-    <message>
-        <source>A layer moved onto an artboard joins it, and one moved off every artboard leaves it</source>
-        <translation>Una capa movida sobre una mesa de trabajo se une a ella, y una movida fuera de todas la abandona</translation>
     </message>
     <message>
         <source>Artboard</source>
@@ -38893,6 +38885,10 @@ Esta acción no se puede deshacer. Los archivos en sí no se eliminan.</translat
     <message>
         <source>%1 s</source>
         <translation>%1 s</translation>
+    </message>
+    <message>
+        <source>Baseline shift</source>
+        <translation>Desplazamiento de línea base</translation>
     </message>
 </context>
 <context>

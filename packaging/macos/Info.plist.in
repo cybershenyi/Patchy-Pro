@@ -4,6 +4,8 @@
      MACOSX_BUNDLE_* target properties set in CMakeLists.txt. -->
 <plist version="1.0">
 <dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>将你录制的编辑指令转为可校对的文字。</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleExecutable</key>

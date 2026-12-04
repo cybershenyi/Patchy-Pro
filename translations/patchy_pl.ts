@@ -26220,10 +26220,6 @@ Wolne miejsce: %5</translation>
         <translation>Pokaż elementy sterujące transformacją podczas wybierania warstwy za pomocą opcji Przesuń</translation>
     </message>
     <message>
-        <source>Snap moved layers to other layers, guides, the grid, and the canvas (View &gt; Snap). Choose the targets under View &gt; Snap To.</source>
-        <translation>Przyciągaj przeniesione warstwy do innych warstw, linii pomocniczych, siatki i obszaru roboczego (Widok &gt; Przyciągaj). Wybierz cele w obszarze Widok &gt; Przyciągaj do.</translation>
-    </message>
-    <message>
         <source>Pivot:</source>
         <translation>Punkt obrotu:</translation>
     </message>
@@ -33574,10 +33570,6 @@ Patchy może pobrać aktualizację, zastąpić ten plik AppImage i uruchomić si
         <translation>Automatycznie zagnieżdżaj warstwy</translation>
     </message>
     <message>
-        <source>A layer moved onto an artboard joins it, and one moved off every artboard leaves it</source>
-        <translation>Warstwa przesunięta na obszar roboczy dołącza do niego, a przesunięta poza wszystkie go opuszcza</translation>
-    </message>
-    <message>
         <source>Artboard</source>
         <translation>Obszar roboczy</translation>
     </message>
@@ -39030,6 +39022,10 @@ Tej operacji nie można cofnąć. Same pliki nie zostaną usunięte.</translatio
     <message>
         <source>%1 s</source>
         <translation>%1 s</translation>
+    </message>
+    <message>
+        <source>Baseline shift</source>
+        <translation>Przesunięcie linii bazowej</translation>
     </message>
 </context>
 <context>

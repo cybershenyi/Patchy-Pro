@@ -291,7 +291,6 @@ void MainWindow::bind_action_translations(ActionBuildContext& ctx) {
       {secondary_color_button_, QT_TR_NOOP("BG")},
       {move_auto_select_check_, QT_TR_NOOP("Auto-Select")},
       {move_show_transform_controls_check_, QT_TR_NOOP("Transform Controls")},
-      {move_snap_check_, QT_TR_NOOP("Snap")},
       {clone_aligned_check_, QT_TR_NOOP("Aligned")},
       {crop_delete_pixels_check_, QT_TR_NOOP("Delete Cropped Pixels")},
       {crop_delete_layers_check_, QT_TR_NOOP("Delete Off-Canvas Layers")},

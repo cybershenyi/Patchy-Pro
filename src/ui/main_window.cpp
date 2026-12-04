@@ -1,3 +1,4 @@
+#include "ui/ultimate_big_bang.hpp"
 #include "ui/document_recovery.hpp"
 #include "ui/hotkey_editor.hpp"
 #include "ui/scratch_location.hpp"
@@ -78,6 +79,7 @@
 #include "ui/brush_tip_picker.hpp"
 #include "ui/brush_tip_manager_dialog.hpp"
 #include "ui/image_document_io.hpp"
+#include "ui/pinned_reference.hpp"
 #include "ui/ocr_recognition.hpp"
 #include "ui/localization.hpp"
 #include "ui/text_language_font.hpp"
@@ -6580,6 +6582,14 @@ void MainWindow::reset_spacebar_canvas_pan() {
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+  if(event->type()==QEvent::Show)if(auto* menu=qobject_cast<QMenu*>(watched)){
+    for(auto* action:menu->actions())if(!action->shortcuts().isEmpty())action->setShortcutVisibleInContextMenu(true);
+  }
+  if (event->type()==QEvent::DragEnter || event->type()==QEvent::DragMove || event->type()==QEvent::Drop) {
+    auto* widget=qobject_cast<QWidget*>(watched);
+    auto* pin=static_cast<PinReferenceButton*>(findChild<QToolButton*>("studioPinReference"));
+    if (pin && pin->route_external_image(widget,static_cast<QDropEvent*>(event))) return true;
+  }
   if (event->type()==QEvent::Wheel) {
     auto* spin=qobject_cast<QAbstractSpinBox*>(watched);
     if(!spin) if(auto* input=qobject_cast<QLineEdit*>(watched)) spin=qobject_cast<QAbstractSpinBox*>(input->parentWidget());
@@ -9723,8 +9733,27 @@ void MainWindow::commit_text_editor(QTextEdit* editor, QPoint document_point, st
     record_layer_template(QStringLiteral("text"), text_layer);
     document().add_layer(std::move(text_layer));
   }
-  if (committed_layer_id && reflow_text_owner(document(), *committed_layer_id))
-    canvas_->document_changed();
+  if (committed_layer_id) {
+    bool linked=false;
+    sync_bigbang_dates(document(), *committed_layer_id, [&](Layer& layer, const QString& next) {
+      auto inputs=text_render_inputs_from_layer(layer);
+      if(!inputs)return false;
+      auto& settings=inputs->settings;
+      const auto old=settings.text;
+      settings.text=next;settings.html=document_html_from_text_runs(next,inputs->rich_text_runs,settings,inputs->color);
+      auto rendered=render_text_pixels_with_local_rect(settings,inputs->color,inputs->max_width,inputs->paragraph_runs,inputs->rich_text_runs);
+      if(rendered.pixels.empty())return false;
+      const auto bounds=layer.bounds();
+      store_patchy_text_metadata(layer,settings,inputs->color,inputs->rich_text_runs,inputs->paragraph_runs,settings.box_width,settings.box_height);
+      if(layer.name()==old.toStdString())layer.set_name(next.toStdString());
+      layer.set_bounds({bounds.x,bounds.y,rendered.pixels.width(),rendered.pixels.height()});
+      layer.set_pixels(convert_pixel_buffer_depth(rendered.pixels,document().color_state().bit_depth,SampleKind::Color));
+      store_text_layout_metrics(layer,rendered.metrics);
+      linked=true;
+      return true;
+    });
+    if(reflow_text_owner(document(),*committed_layer_id)||linked)canvas_->document_changed();
+  }
   refresh_layer_list();
   refresh_layer_controls();
   // Bounded, not a full recomposite (a full document_changed() here cost a whole recomposite
@@ -10087,7 +10116,8 @@ namespace {
 // selection, or the whole document when nothing is selected, plus the typing format so newly
 // typed characters inherit the change.
 void mutate_text_editor_character_formats(QTextEdit& editor,
-                                          const std::function<void(QTextCharFormat&)>& mutate) {
+                                          const std::function<void(QTextCharFormat&)>& mutate,
+                                          bool update_typing_format = true) {
   auto* document = editor.document();
   if (document == nullptr) {
     return;
@@ -10124,6 +10154,7 @@ void mutate_text_editor_character_formats(QTextEdit& editor,
     cursor.setPosition(range.position + range.length, QTextCursor::KeepAnchor);
     cursor.setCharFormat(range.format);
   }
+  if (!update_typing_format) return;
   auto typing = editor.currentCharFormat();
   mutate(typing);
   editor.setCurrentCharFormat(typing);
@@ -10202,6 +10233,17 @@ public:
 
 protected:
   bool eventFilter(QObject* watched, QEvent* event) override {
+    if(watched==lineEdit() && event->type()==QEvent::InputMethod) {
+      auto* ime=static_cast<QInputMethodEvent*>(event);
+      auto query=lineEdit()->text();
+      const int start=lineEdit()->selectionStart();
+      if(start>=0)query.remove(start,lineEdit()->selectedText().size());
+      query.insert(start>=0?start:lineEdit()->cursorPosition(),ime->preeditString());
+      if(!ime->preeditString().isEmpty()) QTimer::singleShot(0,this,[this,query]{
+        if(!lineEdit()->hasFocus())return;
+        completer()->setCompletionPrefix(query);completer()->complete();
+      });
+    }
     if (watched == lineEdit() && event->type() == QEvent::MouseButtonRelease &&
         static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton) {
       lineEdit()->selectAll();
@@ -10220,7 +10262,7 @@ private:
     const auto append = [&](const QString& family) {
       const auto label = names.display_name(family);
       addItem(label, family);
-      setItemData(count() - 1, label + QLatin1Char(' ') + family, Qt::UserRole + 1);
+      setItemData(count() - 1, label + QLatin1Char(' ') + family + ' ' + font_search_spellings(label+' '+family), Qt::UserRole + 1);
     };
     QSet<QString> recent;
     for (const auto& entry : stored_recent_font_families()) {
@@ -10411,8 +10453,9 @@ void MainWindow::open_text_character_dialog() {
       row_layout->setSpacing(2);
 
       for (std::size_t slot = 0; slot < kRows[r].size(); ++slot) {
+        if (slot > 0) row_layout->addStretch(1);
         if (slot == 4) {
-          row_layout->addSpacing(4);
+          row_layout->addSpacing(6);
         }
         const int entry = kRows[r][slot];
         QPushButton* button = nullptr;
@@ -10429,7 +10472,6 @@ void MainWindow::open_text_character_dialog() {
         }
         row_layout->addWidget(button);
       }
-      row_layout->addStretch(1);
       rows_layout->addWidget(row);
     }
     layout->addWidget(make_text_resizing_row(dialog), 8, 0, 1, 4);
@@ -10486,6 +10528,41 @@ void MainWindow::open_text_character_dialog() {
   configure_text_character_spin(text_character_tracking_spin_);
   field(2, 2, QStringLiteral("VA"), tr("Tracking:"),
         text_character_tracking_spin_);
+
+  auto* baseline = new UnitSpinBox(SpinUnit::Points, dialog);
+  baseline->setObjectName(QStringLiteral("textCharacterBaselineShift"));
+  baseline->setRange(-10000.0, 10000.0);
+  baseline->setDecimals(2);
+  baseline->setSingleStep(0.5);
+  baseline->setKeyboardTracking(false);
+  baseline->setAccessibleName(tr("Baseline shift"));
+  baseline->setToolTip(tr("Baseline shift"));
+  configure_dialog_spinbox(baseline);
+  configure_text_character_spin(baseline);
+  field(4, 0, QStringLiteral("A↥"), tr("Baseline shift"), baseline);
+  connect(baseline, &QDoubleSpinBox::valueChanged, this, [this](double points) {
+    auto* current = canvas_ ? canvas_->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor")) : nullptr;
+    const bool editing = current && !current->property(kTextEditorFinishedProperty).toBool();
+    apply_text_character_edit([this, points, editing](QTextEdit& editor) {
+      const double shift = points * text_size_ppi(document()) / 72.0 *
+                           canvas_->zoom() / text_editor_size_display_scale(editor);
+      const auto apply = [shift](QTextCharFormat& format) {
+        format.setProperty(kTextBaselineShiftFormatProperty, shift);
+        const double height = character_format_size_basis(format) *
+            character_format_scale_property(format, kTextVerticalScaleFormatProperty);
+        format.setBaselineOffset(100.0 * shift / std::max(1.0, height));
+      };
+      auto cursor = editor.textCursor();
+      if (editing && !cursor.hasSelection()) {
+        auto format = editor.currentCharFormat();
+        apply(format);
+        editor.setCurrentCharFormat(format);
+      } else {
+        mutate_text_editor_character_formats(editor, apply, false);
+      }
+      return true;
+    });
+  });
 
   text_character_h_scale_spin_ = new QSpinBox(dialog);
   text_character_h_scale_spin_->setObjectName(QStringLiteral("textCharacterHScaleSpin"));
@@ -10873,6 +10950,8 @@ void MainWindow::sync_text_character_dialog_from_editor() {
     face->setCurrentIndex(text_style_combo_->currentIndex());
   }
   text_character_auto_leading_->setEnabled(enabled);
+  auto* baseline = text_character_dialog_->findChild<UnitSpinBox*>(QStringLiteral("textCharacterBaselineShift"));
+  if (baseline) baseline->setEnabled(enabled);
   text_character_tracking_spin_->setEnabled(enabled);
   text_character_h_scale_spin_->setEnabled(enabled);
   text_character_v_scale_spin_->setEnabled(enabled);
@@ -10924,6 +11003,10 @@ void MainWindow::sync_text_character_dialog_from_editor() {
                                 : !has_fixed;
   QSignalBlocker block_auto(text_character_auto_leading_);
   QSignalBlocker block_leading(text_character_leading_spin_);
+  if (baseline) {
+    const QSignalBlocker guard(baseline);
+    baseline->setValue(to_display_pt(format.property(kTextBaselineShiftFormatProperty).toDouble()));
+  }
   QSignalBlocker block_tracking(text_character_tracking_spin_);
   QSignalBlocker block_h(text_character_h_scale_spin_);
   QSignalBlocker block_v(text_character_v_scale_spin_);

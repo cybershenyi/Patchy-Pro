@@ -31437,10 +31437,6 @@ Y: %2
         <translation>垂直间距分布(&amp;P)</translation>
     </message>
     <message>
-        <source>Snap moved layers to other layers, guides, the grid, and the canvas (View &gt; Snap). Choose the targets under View &gt; Snap To.</source>
-        <translation>将移动的图层吸附到其他图层、参考线、网格和画布 (视图 &gt; 对齐)。在 视图 &gt; 对齐到 中选择目标。</translation>
-    </message>
-    <message>
         <source>Finish the current drag before aligning layers</source>
         <translation>请先完成当前拖动，再对齐图层</translation>
     </message>
@@ -33344,10 +33340,6 @@ Patchy 可以下载更新、替换此 AppImage 并重新启动。在此之前会
     <message>
         <source>Auto-Nest Layers</source>
         <translation>自动嵌套图层</translation>
-    </message>
-    <message>
-        <source>A layer moved onto an artboard joins it, and one moved off every artboard leaves it</source>
-        <translation>移到画板上的图层会加入该画板，移出所有画板的图层会离开画板</translation>
     </message>
     <message>
         <source>Artboard</source>
@@ -38756,6 +38748,10 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>%1 s</source>
         <translation>%1 秒</translation>
+    </message>
+    <message>
+        <source>Baseline shift</source>
+        <translation>基线偏移</translation>
     </message>
 </context>
 <context>

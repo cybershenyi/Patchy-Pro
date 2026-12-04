@@ -27,13 +27,26 @@ class ProjectCard final : public QStyledItemDelegate {
   void paint(QPainter* p,const QStyleOptionViewItem& opt,const QModelIndex& index) const override {
     p->save();
     p->setRenderHint(QPainter::Antialiasing);
-    const auto r=opt.rect.adjusted(4,3,-4,-3);
+    const int depth=index.data(Qt::UserRole+2).toInt();
+    const int inset=std::min(depth,4)*7;
+    const bool inFamily=depth>0 || index.data(Qt::UserRole+4).toBool();
+    const bool firstInFamily=inFamily && depth==0;
+    const bool last=inFamily && index.data(Qt::UserRole+5).toBool();
+    if(inFamily){
+      auto tint=theme().text_secondary;tint.setAlpha(22);
+      p->save();p->setClipRect(opt.rect,Qt::IntersectClip);p->setPen(Qt::NoPen);p->setBrush(tint);
+      p->drawRoundedRect(QRectF(opt.rect).adjusted(3,firstInFamily?3:-10,-3,last?-3:10),9,9);
+      p->restore();
+    }
+    const int margin=inFamily?9:4;
+    const auto r=opt.rect.adjusted(margin+inset,firstInFamily?9:3,-margin-inset,last?-9:-3);
     const bool active=opt.state.testFlag(QStyle::State_Selected);
     p->setPen(active ? theme().accent : theme().panel_border_strong);
     p->setBrush(active ? theme().layer_row_selected_bg : theme().window_bg);
     p->drawRoundedRect(r,6,6);
     const QRect image=r.adjusted(6,6,-6,-5-2*opt.fontMetrics.lineSpacing());
-    qvariant_cast<QIcon>(index.data(Qt::DecorationRole)).paint(p,image,Qt::AlignCenter);
+    const bool small=index.data(Qt::UserRole+3).toBool();
+    qvariant_cast<QIcon>(index.data(Qt::DecorationRole)).paint(p,small ? image.adjusted(8,6,-8,-6) : image,Qt::AlignCenter);
     const auto name=index.data().toString();
     const QRect caption(r.left()+6,image.bottom()+3,r.width()-12,2*opt.fontMetrics.lineSpacing());
     QTextLayout text(name,opt.font);
@@ -64,6 +77,7 @@ OneStepPanel::OneStepPanel(QTabWidget* tabs) : QListWidget(tabs), tabs_(tabs), s
   setMovement(QListView::Static);
   setWrapping(false);
   setUniformItemSizes(true);
+  setSpacing(0);
   setContextMenuPolicy(Qt::CustomContextMenu);
   connect(this,&QWidget::customContextMenuRequested,this,[this](QPoint pos) {
     const auto* card=itemAt(pos);
@@ -112,9 +126,23 @@ void OneStepPanel::sync() {
   }
   order_.removeIf([&](qint64 id) { return !live.contains(id); });
   excluded_.removeIf([&](qint64 id) { return !live.contains(id); });
-  int i=0;
-  for (const auto id:order_) {
+  QHash<qint64, QList<qint64>> children;
+  for (const auto id : order_) {
     if (excluded_.contains(id)) continue;
+    auto parent = live[id].parent_id;
+    children[live.contains(parent) && !excluded_.contains(parent) ? parent : 0].append(id);
+  }
+  QList<qint64> visible;
+  QHash<qint64,int> depths;
+  auto append = [&](auto&& self, qint64 id, int depth) -> void {
+    if (depths.contains(id)) return;
+    depths.insert(id,depth);
+    visible.append(id);
+    for (auto child : children.value(id)) self(self,child,depth+1);
+  };
+  for (auto root : children.value(0)) append(append,root,0);
+  int i=0;
+  for (const auto id:visible) {
     const auto doc=live.value(id);
     auto* row = item(i);
     if (!row || row->data(Qt::UserRole).toLongLong() != doc.id) {
@@ -126,6 +154,10 @@ void OneStepPanel::sync() {
       row->setData(Qt::UserRole, doc.id);
       insertItem(i,row);
     }
+    row->setData(Qt::UserRole+2,depths[id]);
+    row->setData(Qt::UserRole+3,doc.psb);
+    row->setData(Qt::UserRole+4,!children.value(id).isEmpty());
+    row->setData(Qt::UserRole+5,i+1==visible.size() || depths[visible[i+1]]==0);
     row->setText(doc.title);
     row->setToolTip(doc.title);
     if (!row->data(Qt::UserRole+1).isValid() || row->data(Qt::UserRole+1).toLongLong() != doc.revision) {
@@ -139,6 +171,21 @@ void OneStepPanel::sync() {
   while (count()>i) delete takeItem(count()-1);
   if (std::any_of(docs.begin(),docs.end(),[this](const auto& doc) { return doc.active && excluded_.contains(doc.id); }))
     setCurrentRow(-1);
+}
+void OneStepPanel::paintEvent(QPaintEvent* event) {
+  QListWidget::paintEvent(event);
+  QPainter painter(viewport());
+  painter.setRenderHint(QPainter::Antialiasing);
+  painter.setBrush(Qt::NoBrush);
+  painter.setPen(QPen(theme().text_secondary,1.5));
+  for(int i=0;i<count();++i){
+    auto* root=item(i);
+    if(root->data(Qt::UserRole+2).toInt()!=0 || !root->data(Qt::UserRole+4).toBool())continue;
+    auto* last=root;
+    while(i+1<count() && item(i+1)->data(Qt::UserRole+2).toInt()>0)last=item(++i);
+    const auto frame=QRectF(visualItemRect(root).united(visualItemRect(last))).adjusted(3,3,-3,-3);
+    if(frame.intersects(viewport()->rect()))painter.drawRoundedRect(frame,9,9);
+  }
 }
 void OneStepPanel::set_position(bool animate) {
   const int top = tabs_->tabBar()->isVisible() ? tabs_->tabBar()->geometry().bottom()+1 : 0;

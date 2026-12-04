@@ -4261,7 +4261,7 @@ private:
   QComboBox* move_auto_select_target_combo_{nullptr};
   QCheckBox* move_show_transform_controls_check_{nullptr};
   // Mirrors View > Snap (view_snap_action_) on the Move tool's options bar.
-  QCheckBox* move_snap_check_{nullptr};
+  QToolButton* move_snap_check_{nullptr};
   QToolButton* move_align_more_button_{nullptr};
   QComboBox* transform_reference_combo_{nullptr};
   // Unit-entry fields: X/Y native px, W/H native percent (of the original extent),

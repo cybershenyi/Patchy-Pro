@@ -25,6 +25,7 @@
 #include <QString>
 #include <QTransform>
 
+#include "ocr/ocr_layout.hpp"
 #include <optional>
 #include <vector>
 
@@ -49,6 +50,11 @@ struct OcrLayerStyle {
   // original. A sampled text colour with under 3 to 1 contrast against it is replaced
   // (recognized_text_color_on_paper). Unset for the modes that leave the original showing.
   std::optional<QColor> paper;
+  QString face;
+  QString missingFont;  // Requested device font when a substitute was needed.
+  bool fit_ink_bounds{false};
+  bool contextual_alternates{false};
+  std::optional<ocr::Alignment> alignment;
 };
 
 // A text layer drawn and placed: what MainWindow stores on a Layer.

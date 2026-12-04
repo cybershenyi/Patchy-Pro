@@ -67,6 +67,7 @@ public:
           d != paragraph && d->objectName() != "customActionsDock")
         continue;
       panels_.append(d);
+      d->setAcceptDrops(true);
       auto *title = new QWidget(d);
       title->setObjectName("studioPanelTitle");
       auto *row = new QHBoxLayout(title);

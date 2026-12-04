@@ -1,3 +1,4 @@
+#include <QUuid>
 #include "ui/openai_images.hpp"
 #include "ui/localization.hpp"
 #include "ui/app_settings.hpp"
@@ -106,7 +107,8 @@ class MacKeyStore final : public KeyStore {
   CFStringRef service_;
   mutable QString read_error_;
  public:
-  explicit MacKeyStore(CFStringRef service = CFSTR("com.rtsoft.patchy.openai")) : service_(service) {}
+  explicit MacKeyStore(CFStringRef service = CFSTR("com.rtsoft.patchy.openai")) : service_(service) { CFRetain(service_); }
+  ~MacKeyStore() override { CFRelease(service_); }
   [[nodiscard]] bool available() const override { return true; }
   QString last_read_error() const override { return read_error_; }
   [[nodiscard]] QString load() const override {
@@ -1307,6 +1309,22 @@ std::unique_ptr<KeyStore> make_seedream_key_store() {
   return {};
 }
 
+std::unique_ptr<KeyStore> make_account_key_store(const QString& id) {
+  const QUuid uuid(id);
+  if (uuid.isNull()) return {};
+  const auto name=QStringLiteral("com.rtsoft.patchy.image-account.")+uuid.toString(QUuid::WithoutBraces);
+  if (!fixture_key_directory.isEmpty()) return make_file_key_store(QDir(fixture_key_directory).filePath(name));
+  if (key_store_factory()) return {};
+#if defined(Q_OS_MACOS)
+  const auto service=name.toCFString();
+  auto store=std::make_unique<MacKeyStore>(service);
+  CFRelease(service);
+  return store;
+#else
+  return {};
+#endif
+}
+
 QString environment_api_key() {
   return QProcessEnvironment::systemEnvironment().value(QStringLiteral("OPENAI_API_KEY")).trimmed();
 }
@@ -1486,11 +1504,22 @@ void Client::generate_now(const GenerateRequest& request, std::function<void(Gen
     worker->start();
     return;
   }
-  const bool json = request.references.empty() && request.edit_image.isNull();
+  const bool qwen=provider_==Provider::Compatible && request.model.startsWith("qwen-image-") &&
+      (base_url_.host()=="dashscope.aliyuncs.com" || base_url_.host().endsWith(".maas.aliyuncs.com") || base_url_.host()=="dashscope-intl.aliyuncs.com");
+  const bool json = qwen || (request.references.empty() && request.edit_image.isNull());
   const auto boundary = "patchy-" + QUuid::createUuid().toByteArray(QUuid::Id128);
   post_prepared(json ? QStringLiteral("/images/generations") : QStringLiteral("/images/edits"),
                 json ? QByteArrayLiteral("application/json") : "multipart/form-data; boundary=" + boundary,
-                [request, boundary, json] {
+                [request, boundary, json, qwen] {
+                  if(qwen){
+                    QJsonObject object{{"model",request.model},{"prompt",request.prompt},{"n",request.count},{"response_format","b64_json"}};
+                    QJsonArray images;
+                    const auto add=[&](const QImage& image){if(!image.isNull())images.append("data:image/png;base64,"+QString::fromLatin1(png_bytes(image).toBase64()));};
+                    add(request.edit_image);
+                    for(const auto& ref:request.references)add(ref);
+                    if(!images.isEmpty())object.insert("image",images);
+                    return QJsonDocument(object).toJson(QJsonDocument::Compact);
+                  }
                   if (json && request.compatible_fields) {
                     QJsonObject object{{"model", request.model}, {"prompt", request.prompt}, {"n", request.count},
                                        {"response_format", "b64_json"}};

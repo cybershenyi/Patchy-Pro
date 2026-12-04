@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.26)
 
 project(
   Patchy
-  VERSION 1.46.42
+  VERSION 1.46.43
   DESCRIPTION "A native, PSD-oriented image editor foundation"
   LANGUAGES CXX
 )
@@ -1527,6 +1527,7 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       src/ui/web_export.hpp
       src/ui/pinned_reference.cpp
       src/ui/one_step_panel.cpp
+      src/ui/ultimate_big_bang.cpp
       src/ui/ocr_clipboard.cpp
       src/ui/studio_controls.cpp
       src/ui/proof_watermark.cpp
@@ -2057,6 +2058,18 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
     # Packagers explicitly request a refresh before building their artifacts.
     patchy_setup_build_stamp()
     add_dependencies(patchy_ui patchy_build_stamp)
+    set(PATCHY_BIGBANG_SOURCE "${PROJECT_SOURCE_DIR}/../../macos-1-2-a-b-vivo/work/v2" CACHE PATH "Sibling training library")
+    if(APPLE OR WIN32)
+      set(bigbang_index "${CMAKE_BINARY_DIR}/generated/bigbang-fields.json")
+      add_custom_target(patchy_bigbang_training
+        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/scripts/sync-bigbang-training.py"
+          --source "${PATCHY_BIGBANG_SOURCE}" --output "${bigbang_index}"
+        BYPRODUCTS "${bigbang_index}" VERBATIM)
+      add_dependencies(patchy_ui patchy_bigbang_training)
+      set_source_files_properties("${bigbang_index}" PROPERTIES QT_RESOURCE_ALIAS "fields.json")
+      qt_add_resources(patchy_ui "bigbang_training" PREFIX "/patchy/training" FILES "${bigbang_index}")
+      set_property(SOURCE src/ui/ultimate_big_bang.cpp APPEND PROPERTY COMPILE_DEFINITIONS PATCHY_HAS_BIGBANG_TRAINING)
+    endif()
     set_source_files_properties(src/ui/build_info.cpp PROPERTIES
       INCLUDE_DIRECTORIES "${CMAKE_BINARY_DIR}/generated"
     )
@@ -2078,6 +2091,7 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       target_link_libraries(patchy_mono PRIVATE Qt6::Gui Qt6::FreetypePrivate Qt6::BundledFreetype "-framework CoreText")
       target_link_libraries(patchy_ui PRIVATE patchy_mono)
       target_sources(patchy_ui PRIVATE
+        src/ui/assistant_voice_mac.mm
         src/ui/coalesced_pointer_input_mac.mm
         src/ui/dialog_utils_mac.mm
         src/ui/image_name_mac.mm
@@ -2091,7 +2105,7 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       # existing dialog utility translation unit. The sound backend retains live
       # NSSounds the same ARC way.
       set_source_files_properties(src/ui/mac_quit_shortcut.mm src/ui/scanner_import_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
-      set_source_files_properties(src/ui/image_name_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+      set_source_files_properties(src/ui/image_name_mac.mm src/ui/assistant_voice_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
       set_source_files_properties(src/ui/sound_effects_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
       set_source_files_properties(src/ui/display_hdr_info_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
       # AVFoundation: AVAudioEngine plays the gapless looping theme sounds.
@@ -2107,6 +2121,7 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       )
     endif()
     if(NOT EMSCRIPTEN)
+      target_sources(patchy_ui PRIVATE src/ui/canvas_assistant.cpp)
       # OpenAI Image Tools (docs/openai-images.md): desktop only, since the wasm Qt has no TLS backend.
       target_sources(patchy_ui PRIVATE
         src/ui/openai_images.hpp
@@ -2170,7 +2185,7 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       # legacy_plugin_runner_win.cpp drives the out-of-process 8BF host.
       # display_hdr_info_win.cpp reads DXGI outputs (dxgi; Qt6Gui already imports dxgi.dll,
       # so linking it adds no startup load).
-      target_sources(patchy_ui PRIVATE src/ui/scanner_import_win.cpp src/ui/scanner_session_win.cpp
+      target_sources(patchy_ui PRIVATE src/ui/assistant_voice_win.cpp src/ui/scanner_import_win.cpp src/ui/scanner_session_win.cpp
                      src/ui/legacy_plugin_runner_win.cpp
                      src/ui/display_hdr_info_win.cpp)
       add_dependencies(patchy_ui patchy-8bf-host64 patchy_8bf_host32)

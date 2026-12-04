@@ -773,7 +773,7 @@ void ui_move_snap_checkbox_mirrors_view_snap_action() {
   patchy::ui::MainWindow window;
   show_window(window);
   auto* canvas = require_canvas(window);
-  auto* snap_check = window.findChild<QCheckBox*>(QStringLiteral("moveSnapCheck"));
+  auto* snap_check = window.findChild<QToolButton*>(QStringLiteral("moveSnapCheck"));
   auto* snap_action = require_action(window, "viewToggleSnapAction");
   CHECK(snap_check != nullptr);
   require_action_by_text(window, QStringLiteral("Move"))->trigger();

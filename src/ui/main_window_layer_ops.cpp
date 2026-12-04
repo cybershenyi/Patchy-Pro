@@ -2983,11 +2983,15 @@ std::vector<LayerId> MainWindow::duplicate_layers(std::vector<LayerId> ids) {
     }
     clear_background_locks_if_copy_of_background(*duplicate, (*it)->id(), std::as_const(doc).layers(), doc.width(),
                                                  doc.height());
-    auto component = studio_layer_settings(*duplicate, "pcmp");
-    if (component["master"].toBool()) {
-      component["master"] = false;
-      set_studio_layer_settings(*duplicate, "pcmp", component);
-    }
+    const auto make_instances=[](auto&& self,Layer& layer)->void{
+      auto component=studio_layer_settings(layer,"pcmp");
+      if(component["master"].toBool()){
+        component["master"]=false;
+        set_studio_layer_settings(layer,"pcmp",component);
+      }
+      for(auto& child:layer.children())self(self,child);
+    };
+    make_instances(make_instances,*duplicate);
     duplicate->set_name(next_duplicate_name((*it)->name(), existing_names));
     existing_names.insert(duplicate->name());
     clones_bottom_to_top.push_back(std::move(*duplicate));
@@ -4851,6 +4855,26 @@ void MainWindow::show_layer_context_menu(QPoint position) {
   QMenu menu(this);
   menu.setObjectName(QStringLiteral("layerContextMenu"));
   refresh_smart_object_action_states();
+  for(const auto* id:{"layer.auto_layout","layer.create_component"})
+    if(auto* command=findChild<QAction*>(id);command && command->isEnabled())menu.addAction(command);
+  const auto componentData=active_layer ? studio_layer_settings(*active_layer,"pcmp") : QJsonObject{};
+  if(has_layer && ids.size()<=1 && !componentData.isEmpty()){
+    const auto zh=LocalizationManager::instance().current_language().startsWith("zh");
+    auto* components=menu.addMenu(zh ? QStringLiteral("组件") : QStringLiteral("Component"));
+    components->setObjectName("layerContextComponentsMenu");
+    auto command=[&](const char* name){
+      auto* button=findChild<QPushButton*>(QString::fromLatin1(name));if(!button)return;
+      auto* action=components->addAction(button->text());action->setEnabled(button->isEnabled());
+      connect(action,&QAction::triggered,button,&QPushButton::click);
+    };
+    {
+      command("editStudioComponent");command("createStudioInstance");
+      if(!componentData["master"].toBool()){
+        command("locateStudioMaster");components->addSeparator();
+        command("pushStudioInstance");command("resetStudioInstance");command("detachStudioInstance");
+      }
+    }
+  }
   for (auto* action : {layer_convert_smart_object_action_, layer_smart_object_via_copy_action_, layer_smart_object_to_layers_action_}) {
     if (action && action->isEnabled()) menu.addAction(action);
   }
@@ -5189,6 +5213,27 @@ void MainWindow::show_layer_context_menu(QPoint position) {
   if (layer_thumbnail_size_ == LayerThumbnailSize::None) {
     add_layer_thumbnail_size_menu(&menu);
   }
+  const auto showBinding = [this](QAction* proxy, const char* id) {
+    const auto* command = hotkey_registry_.find_command(QString::fromLatin1(id));
+    if (proxy && command && command->action && proxy != command->action && !command->action->shortcut().isEmpty()) {
+      proxy->setText(proxy->text() + "\t" + command->action->shortcut().toString(QKeySequence::NativeText));
+    }
+  };
+  showBinding(duplicate_action, "layer.duplicate");
+  showBinding(rename_action, "layer.rename");
+  showBinding(delete_action, "layer.delete");
+  showBinding(ungroup_action, "layer.ungroup");
+  showBinding(merge_down_action, "layer.merge_down");
+  showBinding(merge_visible_layers_action, "layer.merge_visible_in_place");
+  showBinding(merge_visible_action, "layer.merge_visible");
+  showBinding(duplicate_to_document_action, "layer.duplicate_to_document");
+  showBinding(add_mask_action, "layer.add_mask");
+  showBinding(edit_mask_action, "layer.edit_mask");
+  showBinding(overlay_mask_action, "layer.mask_overlay");
+  showBinding(view_mask_action, "layer.view_mask");
+  showBinding(invert_mask_action, "layer.invert_mask");
+  showBinding(apply_mask_action, "layer.apply_mask");
+  showBinding(delete_mask_action, "layer.delete_mask");
   hide_menu_action_icons(&menu);
   auto* chosen = menu.exec(layer_list_->viewport()->mapToGlobal(position));
   if (chosen == nullptr) {

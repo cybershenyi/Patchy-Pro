@@ -31537,10 +31537,6 @@ Y: %2
         <translation>Distribuisci spa&amp;ziatura verticale</translation>
     </message>
     <message>
-        <source>Snap moved layers to other layers, guides, the grid, and the canvas (View &gt; Snap). Choose the targets under View &gt; Snap To.</source>
-        <translation>Aggancia i livelli spostati ad altri livelli, alle guide, alla griglia e al quadro (Visualizza &gt; Effetto calamita). Scegli le destinazioni in Visualizza &gt; Effetto calamita su.</translation>
-    </message>
-    <message>
         <source>Finish the current drag before aligning layers</source>
         <translation>Completa il trascinamento in corso prima di allineare i livelli</translation>
     </message>
@@ -33458,10 +33454,6 @@ Patchy può scaricare l&apos;aggiornamento, sostituire questo AppImage e riavvia
     <message>
         <source>Auto-Nest Layers</source>
         <translation>Annida livelli automaticamente</translation>
-    </message>
-    <message>
-        <source>A layer moved onto an artboard joins it, and one moved off every artboard leaves it</source>
-        <translation>Un livello spostato su una tavola da disegno vi entra, e uno spostato fuori da tutte ne esce</translation>
     </message>
     <message>
         <source>Artboard</source>
@@ -38893,6 +38885,10 @@ L&apos;operazione non può essere annullata. I file stessi non vengono eliminati
     <message>
         <source>%1 s</source>
         <translation>%1 s</translation>
+    </message>
+    <message>
+        <source>Baseline shift</source>
+        <translation>Spostamento linea di base</translation>
     </message>
 </context>
 <context>

@@ -1,0 +1,27 @@
+#include "ui/assistant_voice.hpp"
+#import <AVFoundation/AVFoundation.h>
+#include <QObject>
+#include <QPointer>
+namespace patchy::ui {
+class MacVoice final : public QObject, public AssistantVoice {
+public:
+  AVAudioRecorder* recorder;
+  void stop() override { [recorder stop]; }
+  ~MacVoice() override {stop();}
+};
+std::unique_ptr<AssistantVoice> start_assistant_voice(const QString& path,std::function<void(QString)> ready) {
+  auto result=std::make_unique<MacVoice>();QPointer<MacVoice> owner=result.get();
+  [AVCaptureDevice requestAccessForMediaType:AVMediaTypeAudio completionHandler:^(BOOL granted){
+    dispatch_async(dispatch_get_main_queue(),^{
+      if(!owner)return;
+      if(!granted){ready(QStringLiteral("请在系统设置中允许 Patchy 使用麦克风"));return;}
+      NSError* error=nil;
+      NSDictionary* settings=@{AVFormatIDKey:@(kAudioFormatLinearPCM),AVSampleRateKey:@16000,
+        AVNumberOfChannelsKey:@1,AVLinearPCMBitDepthKey:@16,AVLinearPCMIsFloatKey:@NO};
+      owner->recorder=[[AVAudioRecorder alloc] initWithURL:[NSURL fileURLWithPath:path.toNSString()] settings:settings error:&error];
+      ready([owner->recorder record] ? QString{} : QStringLiteral("麦克风无法录音"));
+    });
+  }];
+  return result;
+}
+}

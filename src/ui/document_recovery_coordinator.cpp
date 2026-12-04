@@ -76,7 +76,7 @@ std::vector<OrphanedRecoveryFolder> DocumentRecoveryCoordinator::list_orphaned()
   if (qEnvironmentVariableIsEmpty("PATCHY_RECOVERY_DIR")) {
     roots << QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)).filePath("AutoRecover");
     auto locations = app_settings().value(kPreviousScratchPaths).toStringList();
-    locations << app_settings().value(kScratchPath).toString();
+    locations << app_settings().value(kScratchOrder).toStringList() << app_settings().value(kScratchPath).toString();
     for (const auto& location : locations)
       if (!location.isEmpty() && QDir(location).exists()) roots << scratch_recovery_root(location);
   }

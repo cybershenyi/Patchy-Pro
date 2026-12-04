@@ -1,14 +1,19 @@
 #include "ui/welcome_release_notes.hpp"
 #include "ui/localization.hpp"
+#include "ui/section_disclosure.hpp"
 #include "ui/theme_qss.hpp"
 #include "ui/ui_text_size.hpp"
+
+#include <QButtonGroup>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
 #include <QLabel>
+#include <QPainter>
+#include <QPushButton>
 #include <QRegularExpression>
+#include <QResizeEvent>
 #include <QTextBrowser>
-#include <QToolButton>
 #include <QVBoxLayout>
 #include <QVersionNumber>
 #include <algorithm>
@@ -16,25 +21,41 @@
 namespace patchy::ui {
 namespace {
 const QString notes_root = QStringLiteral(":/patchy/release-notes/");
-QToolButton* disclosure(QWidget* parent, const QString& name) {
-  auto* button = new QToolButton(parent);
-  button->setObjectName(name);
-  button->setAutoRaise(true);
-  button->setCheckable(true);
-  button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-  button->setArrowType(Qt::RightArrow);
-  QObject::connect(button, &QToolButton::toggled, button, [button](bool open) {
-    button->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
-  });
-  return button;
-}
-QString release_text(const QString& version) {
+
+struct Figure {
+  QPixmap image;
+  QString caption;
+  QString english;
+};
+
+struct Release {
+  QString body;
+  QStringList abstracts;
+  QList<Figure> figures;
+};
+
+Release read_release(const QString& version) {
   QFile file(notes_root + version + ".md");
-  if (!file.open(QIODevice::ReadOnly)) return {};
-  auto markdown = QString::fromUtf8(file.readAll());
-  // Illustrations are available in the online releases.
-  markdown.remove(QRegularExpression(QStringLiteral(R"(!\[[^\]]*\]\([^)]*\))")));
-  return markdown.trimmed();
+  Release note;
+  if (!file.open(QIODevice::ReadOnly)) return note;
+  const QRegularExpression image(QStringLiteral(R"md(^!\[([^\]]+)\]\(([^ )]+)(?: "([^"]*)")?\)$)md"));
+  QStringList body;
+  for (const auto& line : QString::fromUtf8(file.readAll()).split('\n')) {
+    const auto match = image.match(line.trimmed());
+    if (match.hasMatch()) {
+      // A release can ship relative illustrations. Offline browsing never fetches remote images.
+      const auto path = QDir::cleanPath(match.captured(2));
+      if (!path.startsWith("images/")) continue;
+      QPixmap picture(notes_root + path);
+      if (!picture.isNull()) note.figures.append({picture, match.captured(1), match.captured(3)});
+    } else if (line.startsWith("> ")) {
+      note.abstracts.append(line.mid(2));
+    } else if (!line.contains("![")) {
+      body.append(line);
+    }
+  }
+  note.body = body.join('\n').trimmed();
+  return note;
 }
 QString highlights(const QString& markdown) {
   QStringList sections;
@@ -44,13 +65,20 @@ QString highlights(const QString& markdown) {
   }
   return sections.join(QStringLiteral(" · "));
 }
+SectionDisclosure* disclosure(QWidget* parent, const char* name) {
+  auto* button = new SectionDisclosure(parent);
+  button->setObjectName(QString::fromLatin1(name));
+  return button;
+}
 void add_reader(QVBoxLayout* layout, QToolButton* toggle, const QString& markdown) {
   auto* view = new QTextBrowser(toggle->parentWidget());
   view->setOpenLinks(false);
+  view->setFrameShape(QFrame::NoFrame);
+  view->document()->setDocumentMargin(ui_text_length(10));
   QObject::connect(view, &QTextBrowser::anchorClicked, view, [](const QUrl& url) {
     if (url.scheme() == "https") QDesktopServices::openUrl(url);
   });
-  view->setFixedHeight(ui_text_length(170));
+  view->setFixedHeight(ui_text_length(156));
   view->hide();
   layout->addWidget(view);
   QObject::connect(toggle, &QToolButton::toggled, view, [view, markdown](bool open) {
@@ -58,77 +86,172 @@ void add_reader(QVBoxLayout* layout, QToolButton* toggle, const QString& markdow
     view->setVisible(open);
   });
 }
-}  // namespace
+
+class ReleasePicture final : public QWidget {
+public:
+  using QWidget::QWidget;
+  QPixmap image;
+  QSize sizeHint() const override { return {ui_text_length(220),ui_text_length(65)}; }
+protected:
+  void paintEvent(QPaintEvent*) override {
+    if (image.isNull()) return;
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    const auto size = image.size().scaled(this->size(), Qt::KeepAspectRatio);
+    const QRect target((width()-size.width())/2,(height()-size.height())/2,size.width(),size.height());
+    painter.drawPixmap(target,image,image.rect());
+  }
+};
+
+std::function<void()> add_gallery(QBoxLayout* row, const QList<Figure>& figures, QWidget* parent) {
+  if (figures.isEmpty()) return []{};
+  auto* frame = new QFrame(parent);
+  frame->setObjectName("releaseGallery");
+  auto* layout = new QVBoxLayout(frame);
+  layout->setContentsMargins(9,7,9,8);
+  layout->setSpacing(4);
+  auto* tabs = new QHBoxLayout;
+  tabs->setSpacing(3);
+  auto* group = new QButtonGroup(frame);
+  for (int i=0;i<figures.size();++i) {
+    auto* tab = new QPushButton(frame);
+    tab->setObjectName("releaseFigureTab");
+    tab->setCheckable(true);
+    tab->setCursor(Qt::PointingHandCursor);
+    group->addButton(tab,i);
+    tabs->addWidget(tab);
+  }
+  tabs->addStretch();
+  layout->addLayout(tabs);
+  auto* picture = new ReleasePicture(frame);
+  picture->setObjectName("releaseFigureImage");
+  picture->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
+  layout->addWidget(picture);
+  auto* caption = new QLabel(frame);
+  caption->setObjectName("releaseFigureCaption");
+  caption->setWordWrap(true);
+  layout->addWidget(caption);
+  row->addWidget(frame,6);
+  const auto refresh = [=] {
+    const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+    for (int i=0;i<figures.size();++i) {
+      const auto& f = figures[i];
+      const QString text = zh || f.english.isEmpty() ? f.caption : f.english;
+      const auto parts = text.split(QStringLiteral(" · "));
+      group->button(i)->setText(parts.front());
+      if (group->checkedId()!=i) continue;
+      picture->image = f.image;
+      picture->setAccessibleName(parts.front());
+      picture->update();
+      caption->setText(parts.mid(1).join(QStringLiteral(" · ")));
+    }
+  };
+  group->button(0)->setChecked(true);
+  QObject::connect(group,&QButtonGroup::idClicked,frame,[refresh](int){refresh();});
+  return refresh;
+}
+} // namespace
 
 WelcomeReleaseNotes::WelcomeReleaseNotes(QWidget* parent) : QFrame(parent) {
   setObjectName("welcomeReleaseNotes");
-  setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
-  setMaximumWidth(ui_text_length(420));
+  setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Maximum);
+  set_themed_style(*this,QStringLiteral(
+    "QFrame#welcomeReleaseNotes {background:@panel_bg;border:1px solid @panel_card_border;border-radius:7px;}"
+    "QFrame#releaseGallery,QTextBrowser {background:@panel_inset_bg;border:0;border-radius:5px;}"
+    "QPushButton#releaseFigureTab {background:transparent;color:@text_secondary;border:1px solid transparent;"
+    "padding:2px 5px;border-radius:3px;min-width:0;}"
+    "QPushButton#releaseFigureTab:checked {background:@button_hover_bg;color:@text_primary;border-color:@panel_card_border;}"
+    "QPushButton#releaseFigureTab:focus {border-color:@accent_ring;}"
+    "QLabel#releaseFigureCaption {color:@text_secondary;}"));
   auto* layout = new QVBoxLayout(this);
-  layout->setContentsMargins(8,6,8,6);
-  layout->setSpacing(4);
+  layout->setContentsMargins(12,10,12,9);
+  layout->setSpacing(8);
   QStringList versions = QDir(notes_root).entryList({"*.md"}, QDir::Files);
   for (auto& file : versions) file.chop(3);
-  std::sort(versions.begin(), versions.end(), [](const QString& a, const QString& b) {
-    return QVersionNumber::fromString(a) > QVersionNumber::fromString(b);
+  std::sort(versions.begin(),versions.end(),[](const QString& a,const QString& b){
+    return QVersionNumber::fromString(a)>QVersionNumber::fromString(b);
   });
   if (versions.isEmpty()) return;
   const auto current = versions.takeFirst();
-  const auto markdown = release_text(current);
+  const auto note = read_release(current);
+  lead_ = new QBoxLayout(QBoxLayout::LeftToRight);
+  lead_->setSpacing(12);
+  layout->addLayout(lead_);
+  auto* intro = new QVBoxLayout;
+  lead_->addLayout(intro,5);
   auto* title = new QLabel(this);
   title->setObjectName("welcomeReleaseTitle");
   auto font = title->font();
   font.setBold(true);
+  if (font.pointSizeF()>0) font.setPointSizeF(font.pointSizeF()*1.2);
   title->setFont(font);
+  intro->addWidget(title);
   auto* summary = new QLabel(this);
   summary->setObjectName("welcomeReleaseSummary");
   summary->setWordWrap(true);
-  layout->addWidget(title);
-  layout->addWidget(summary);
-  auto* details = disclosure(this, "welcomeReleaseDetails");
-  layout->addWidget(details, 0, Qt::AlignLeft);
-  add_reader(layout, details, markdown);
-  auto* history = disclosure(this, "welcomeReleaseHistory");
-  layout->addWidget(history, 0, Qt::AlignLeft);
+  intro->addWidget(summary);
+  const auto refresh_gallery = add_gallery(lead_,note.figures,this);
+  auto* controls = new QHBoxLayout;
+  controls->setSpacing(5);
+  intro->addLayout(controls);
+  auto* details = disclosure(this,"welcomeReleaseDetails");
+  auto* history = disclosure(this,"welcomeReleaseHistory");
+  controls->addWidget(details);
+  controls->addWidget(history);
+  controls->addStretch();
+  const auto start = note.body.indexOf("\n## ");
+  add_reader(layout,details,start<0 ? note.body : note.body.mid(start+1));
   auto* previous = new QWidget(this);
   previous->setObjectName("welcomeReleaseHistoryList");
   auto* list = new QVBoxLayout(previous);
-  list->setContentsMargins(12,2,0,2);
+  list->setContentsMargins(0,0,0,0);
+  list->setSpacing(3);
   const auto recent = versions.mid(0,5);
   for (const auto& version : recent) {
-    const auto note = release_text(version);
-    auto* link = disclosure(previous, "welcomePastRelease");
+    const auto entry = read_release(version);
+    auto* row = new QHBoxLayout;
+    list->addLayout(row);
+    auto* link = disclosure(previous,"welcomePastRelease");
     link->setText(version);
-    list->addWidget(link, 0, Qt::AlignLeft);
-    auto* excerpt = new QLabel(highlights(note), previous);
+    row->addWidget(link);
+    auto* excerpt = new QLabel(highlights(entry.body),previous);
     excerpt->setWordWrap(true);
-    list->addWidget(excerpt);
-    add_reader(list, link, note);
+    row->addWidget(excerpt,1);
+    add_reader(list,link,entry.body);
+    connect(link,&QToolButton::toggled,previous,[link,previous](bool open){
+      if (open) for (auto* other : previous->findChildren<QToolButton*>("welcomePastRelease"))
+        if (other!=link) other->setChecked(false);
+    });
   }
   previous->hide();
   layout->addWidget(previous);
-  connect(history, &QToolButton::toggled, previous, &QWidget::setVisible);
+  connect(history,&QToolButton::toggled,previous,&QWidget::setVisible);
+  connect(history,&QToolButton::toggled,details,[details](bool open){if (open) details->setChecked(false);});
+  connect(details,&QToolButton::toggled,history,[history](bool open){if (open) history->setChecked(false);});
   auto* github = new QLabel(this);
   github->setObjectName("welcomeReleaseGitHub");
   github->setOpenExternalLinks(true);
   github->setTextInteractionFlags(Qt::TextBrowserInteraction);
-  layout->addWidget(github);
-  QStringList abstracts;
-  for (const auto& line : markdown.split('\n'))
-    if (line.startsWith("> ")) abstracts.append(line.mid(2));
-  const auto fallback = highlights(markdown);
+  intro->addWidget(github);
+  intro->addStretch();
   update_text_ = [=] {
     const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
-    title->setText((zh ? QStringLiteral("本次更新") : QStringLiteral("What’s new")) + "   " + current);
-    summary->setText(abstracts.value(zh ? 0 : 1, fallback));
+    title->setText((zh ? QStringLiteral("本次更新") : QStringLiteral("What’s new"))+"   "+current);
+    summary->setText(note.abstracts.value(zh ? 0 : 1,highlights(note.body)));
     details->setText(zh ? QStringLiteral("本版详情") : QStringLiteral("Release details"));
     history->setText((zh ? QStringLiteral("近期版本（%1）") : QStringLiteral("Recent releases (%1)")).arg(recent.size()));
-    set_themed_label_text(*github, QStringLiteral("<a style='color:@link_text' href=\"https://github.com/ikun2027/Patchy-Pro/releases\">%1</a>")
+    set_themed_label_text(*github,QStringLiteral("<a style='color:@link_text;text-decoration:none' href=\"https://github.com/ikun2027/Patchy-Pro/releases\">%1 ↗</a>")
       .arg(zh ? QStringLiteral("在 GitHub 查看更多更新") : QStringLiteral("More releases on GitHub")));
+    refresh_gallery();
   };
   retranslate();
+}
+
+void WelcomeReleaseNotes::resizeEvent(QResizeEvent* event) {
+  QFrame::resizeEvent(event);
+  if (lead_) lead_->setDirection(event->size().width()<ui_text_length(435) ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
 }
 void WelcomeReleaseNotes::retranslate() {
   if (update_text_) update_text_();
 }
-}  // namespace patchy::ui
+} // namespace patchy::ui

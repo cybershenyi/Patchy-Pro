@@ -1,3 +1,5 @@
+#include <QTableWidget>
+#include <QHeaderView>
 #include "ui/studio_controls.hpp"
 // MainWindow's preferences and settings implementation, split out of
 // main_window.cpp: the Preferences dialog (show_preferences), the guide
@@ -1326,45 +1328,79 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
 
 #ifndef Q_OS_WASM
   auto [scratch_page, scratch_layout] = make_tab_page(page_stack);
-  auto* scratch_info = new QLabel(scratch_page);
-  scratch_info->setWordWrap(true);
-  auto* scratch_path = new QLineEdit(settings.value(kScratchPath).toString(), scratch_page);
-  scratch_path->setReadOnly(true);
-  scratch_path->setPlaceholderText(QDir::toNativeSeparators(QDir::tempPath()));
-  auto* scratch_buttons = new QHBoxLayout;
-  auto* choose_scratch = new QPushButton(tr("Browse..."), scratch_page);
-  auto* reset_scratch = new QPushButton(tr("Reset"), scratch_page);
-  scratch_buttons->addWidget(choose_scratch);
-  scratch_buttons->addWidget(reset_scratch);
-  scratch_buttons->addStretch();
-  const auto refresh_scratch = [=] {
-    const QString selected = scratch_path->text();
-    const QString active = scratch_location_available(selected) ? selected : QDir::tempPath();
-    const QStorageInfo storage(active);
-    const auto free = QLocale().formattedDataSize(storage.bytesAvailable());
-    scratch_info->setText(tr("Available space: %1").arg(free) + "\n" +
-        (!selected.isEmpty() && selected != active ? tr("Drive unavailable. Using system storage.") : QString()));
+  const bool scratchZh=LocalizationManager::instance().current_language().startsWith("zh");
+  const auto diskLabel=[scratchZh](const char* zh,const char* en){return QString::fromUtf8(scratchZh?zh:en);};
+  auto* disks=new QTableWidget(0,4,scratch_page);
+  disks->setObjectName("scratchVolumes");
+  disks->setHorizontalHeaderLabels({diskLabel("启用","Enabled"),diskLabel("驱动器","Drive"),diskLabel("可用空间","Free space"),diskLabel("信息","Info")});
+  disks->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+  disks->horizontalHeader()->setSectionResizeMode(1,QHeaderView::Stretch);
+  disks->setSelectionBehavior(QAbstractItemView::SelectRows);
+  disks->setSelectionMode(QAbstractItemView::SingleSelection);
+  disks->setEditTriggers(QAbstractItemView::NoEditTriggers);
+  const auto addDisk=[=](const QString& path,bool enabled) {
+    for(int r=0;r<disks->rowCount();++r)if(disks->item(r,0)->data(Qt::UserRole)==path)return;
+    const auto volume = scratch_volume(path);
+    const bool startup=path==QDir::tempPath();
+    const int row=disks->rowCount();disks->insertRow(row);
+    auto* check=new QTableWidgetItem;
+    check->setFlags(Qt::ItemIsSelectable|Qt::ItemIsEnabled|Qt::ItemIsUserCheckable);
+    check->setCheckState(enabled?Qt::Checked:Qt::Unchecked);check->setData(Qt::UserRole,path);
+    disks->setItem(row,0,check);
+    auto name=volume.displayName();if(name.isEmpty())name=volume.rootPath();
+    disks->setItem(row,1,new QTableWidgetItem(name));
+    disks->item(row,1)->setToolTip(path);
+    const bool available=scratch_location_available(path);
+    disks->setItem(row,2,new QTableWidgetItem(available?QLocale().formattedDataSize(volume.bytesAvailable()):QStringLiteral("—")));
+    disks->item(row,2)->setToolTip(tr("Available space: %1").arg(QLocale().formattedDataSize(volume.bytesAvailable())));
+    disks->setItem(row,3,new QTableWidgetItem(!available?diskLabel("不可用","Unavailable"):startup?diskLabel("启动","Startup"):QString()));
   };
-  auto* explanation = new QLabel(tr("Choose a folder on an internal or external drive for temporary image encoding, scans and smart object editing. Recovery copies use this location from the next launch. Undo history stays in memory."), scratch_page);
-  explanation->setWordWrap(true);
-  scratch_layout->addWidget(explanation);
-  scratch_layout->addWidget(scratch_path);
-  scratch_layout->addLayout(scratch_buttons);
-  scratch_layout->addWidget(scratch_info);
-  scratch_layout->addStretch();
-  connect(choose_scratch, &QPushButton::clicked, scratch_page, [=] {
-    const auto path = get_existing_directory(scratch_page, tr("Scratch disk"), scratch_path->text());
-    if (path.isEmpty()) return;
-    QTemporaryFile probe(QDir(path).filePath("patchy-write-test-XXXXXX"));
-    if (!scratch_location_available(path) || !probe.open() || probe.write("1", 1) != 1 || !probe.flush()) {
-      scratch_info->setText(tr("Cannot write to this folder."));
-      return;
-    }
-    scratch_path->setText(QFileInfo(path).canonicalFilePath());
-    refresh_scratch();
+  auto enabled=settings.value(kScratchOrder).toStringList();
+  if(enabled.isEmpty())enabled<<settings.value(kScratchPath,QDir::tempPath()).toString();
+  enabled.removeAll(QString());
+  if(enabled.isEmpty())enabled<<QDir::tempPath();
+  for(const auto& path:enabled)addDisk(path,true);
+  addDisk(QDir::tempPath(),false);
+  for(const auto& volume:QStorageInfo::mountedVolumes()){
+    if(!volume.isReady() || volume.isReadOnly() || volume.device()==scratch_volume(QDir::tempPath()).device())continue;
+#ifdef Q_OS_MACOS
+    if(!volume.rootPath().startsWith("/Volumes/"))continue;
+#endif
+    if(scratch_location_available(volume.rootPath()))addDisk(volume.rootPath(),false);
+  }
+  auto* diskRow=new QHBoxLayout;diskRow->addWidget(disks);
+  auto* order=new QVBoxLayout;
+  for(int delta:{-1,1}){
+    auto* move=new QPushButton(delta<0?QStringLiteral("▲"):QStringLiteral("▼"));
+    move->setAccessibleName(delta<0?diskLabel("提高优先级","Move up"):diskLabel("降低优先级","Move down"));
+    move->setFixedWidth(32);order->addWidget(move);
+    connect(move,&QPushButton::clicked,disks,[=]{
+      const int row=disks->currentRow(),dest=row+delta;
+      if(row<0||dest<0||dest>=disks->rowCount())return;
+      for(int col=0;col<4;++col){
+        auto* value=disks->takeItem(row,col);auto* other=disks->takeItem(dest,col);
+        disks->setItem(row,col,other);disks->setItem(dest,col,value);
+      }
+      disks->selectRow(dest);
+    });
+  }
+  order->addStretch();diskRow->addLayout(order);scratch_layout->addLayout(diskRow);
+  auto* browse=new QPushButton(tr("Browse..."));scratch_layout->addWidget(browse,0,Qt::AlignLeft);
+  connect(browse,&QPushButton::clicked,disks,[=]{
+    const auto path=get_existing_directory(scratch_page,tr("Scratch disk"),scratch_directory());
+    if(path.isEmpty())return;
+    if(scratch_location_available(path))addDisk(QFileInfo(path).canonicalFilePath(),true);
+    else QMessageBox::warning(scratch_page,tr("Scratch disk"),tr("Cannot write to this folder."));
   });
-  connect(reset_scratch, &QPushButton::clicked, scratch_page, [=] { scratch_path->clear(); refresh_scratch(); });
-  refresh_scratch();
+  scratch_layout->addWidget(new QLabel(diskLabel("按列表顺序使用勾选的磁盘。","Checked disks are used in priority order.")));
+  for(int row=0;row<disks->rowCount();++row)if(disks->item(row,3)->text()==diskLabel("不可用","Unavailable"))disks->item(row,3)->setToolTip(tr("Drive unavailable. Using system storage."));
+  auto* resetDisks=new QPushButton(tr("Reset"));
+  scratch_layout->addWidget(resetDisks,0,Qt::AlignLeft);
+  connect(resetDisks,&QPushButton::clicked,disks,[=]{
+    for(int row=0;row<disks->rowCount();++row)disks->item(row,0)->setCheckState(disks->item(row,0)->data(Qt::UserRole)==QDir::tempPath()?Qt::Checked:Qt::Unchecked);
+  });
+  auto* note=new QLabel(tr("Choose a folder on an internal or external drive for temporary image encoding, scans and smart object editing. Recovery copies use this location from the next launch. Undo history stays in memory."));
+  note->setWordWrap(true);scratch_layout->addWidget(note);
   add_page(scratch_page, tr("Scratch disk"), QStringLiteral("scratchDisk"));
 #endif
 
@@ -2633,11 +2669,15 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
       set_stored_update_check_interval_days(update_interval_combo->currentData().toInt());
     }
     const QString previous = settings.value(kScratchPath).toString();
-    if (previous != scratch_path->text()) {
+    QStringList diskOrder;
+    for(int r=0;r<disks->rowCount();++r)if(disks->item(r,0)->checkState()==Qt::Checked)diskOrder<<disks->item(r,0)->data(Qt::UserRole).toString();
+    if(diskOrder.isEmpty())diskOrder<<QDir::tempPath();
+    settings.setValue(kScratchOrder,diskOrder);
+    if (previous != diskOrder.first()) {
       auto roots = settings.value(kPreviousScratchPaths).toStringList();
       if (!previous.isEmpty() && !roots.contains(previous)) roots << previous;
       settings.setValue(kPreviousScratchPaths, roots);
-      settings.setValue(kScratchPath, scratch_path->text());
+      settings.setValue(kScratchPath, diskOrder.first());
     }
     set_stored_recovery_enabled(recovery_check->isChecked());
     set_stored_recovery_interval_minutes(recovery_combo->currentData().toInt());

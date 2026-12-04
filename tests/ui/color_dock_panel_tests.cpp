@@ -593,6 +593,21 @@ QDialog* open_color_window(patchy::ui::MainWindow& window, const char* chip_name
 // has at most 64 colors).
 QPoint picker_cell(int index) { return QPoint(index * 29 + 12, 12); }
 
+void ui_color_picker_drag_border_resizes_window() {
+  std::unique_ptr<QDialog> dialog(patchy::ui::create_patchy_color_panel(nullptr, QColor(30,80,120),
+                                      QStringLiteral("Color"), [](QColor) {}, QDialogButtonBox::Close));
+  dialog->show();
+  QApplication::processEvents();
+  CHECK(dialog->isSizeGripEnabled());
+  const QSize initial = dialog->size();
+  const QPoint edge(initial.width()-2, initial.height()/2);
+  send_mouse(*dialog, QEvent::MouseButtonPress, edge, Qt::LeftButton, Qt::LeftButton);
+  send_mouse(*dialog, QEvent::MouseMove, edge+QPoint(64,0), Qt::NoButton, Qt::LeftButton);
+  send_mouse(*dialog, QEvent::MouseButtonRelease, edge+QPoint(64,0), Qt::LeftButton, Qt::NoButton);
+  CHECK(dialog->width() == initial.width()+64);
+  CHECK(dialog->height() == initial.height());
+}
+
 void ui_color_picker_foreground_window_alt_pick_sets_background() {
   patchy::ui::MainWindow window;
   show_window(window);
@@ -2082,6 +2097,7 @@ std::vector<patchy::test::TestCase> color_dock_panel_tests() {
        ui_panel_layout_from_before_color_panel_keeps_its_panels},
       {"ui_color_panel_alt_shows_background_cursor", ui_color_panel_alt_shows_background_cursor},
       {"ui_palette_panel_alt_click_sets_background", ui_palette_panel_alt_click_sets_background},
+      {"ui_color_picker_drag_border_resizes_window", ui_color_picker_drag_border_resizes_window},
       {"ui_color_picker_foreground_window_alt_pick_sets_background",
        ui_color_picker_foreground_window_alt_pick_sets_background},
       {"ui_color_picker_background_window_alt_click_is_a_plain_click",

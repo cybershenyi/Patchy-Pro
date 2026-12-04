@@ -28225,16 +28225,8 @@ Disk space available: %5</translation>
         <translation>إظهار عناصر التحكم بالتحويل عند تحديد طبقة بأداة التحريك</translation>
     </message>
     <message>
-        <source>Snap moved layers to other layers, guides, the grid, and the canvas (View &gt; Snap). Choose the targets under View &gt; Snap To.</source>
-        <translation>جذب الطبقات المحرّكة إلى الطبقات الأخرى والخطوط الإرشادية والشبكة ولوحة الرسم (عرض &gt; انجذاب). اختر الأهداف من عرض &gt; الانجذاب إلى.</translation>
-    </message>
-    <message>
         <source>Auto-Nest Layers</source>
         <translation>تداخل الطبقات تلقائيا</translation>
-    </message>
-    <message>
-        <source>A layer moved onto an artboard joins it, and one moved off every artboard leaves it</source>
-        <translation>الطبقة المنقولة إلى لوح رسم تنضم إليه، والمنقولة خارج كل ألواح الرسم تغادره</translation>
     </message>
     <message>
         <source>Tip:</source>
@@ -39441,6 +39433,10 @@ Y: %2
     <message>
         <source>Cannot write to this folder.</source>
         <translation>Cannot write to this folder.</translation>
+    </message>
+    <message>
+        <source>Baseline shift</source>
+        <translation>إزاحة خط الأساس</translation>
     </message>
 </context>
 <context>

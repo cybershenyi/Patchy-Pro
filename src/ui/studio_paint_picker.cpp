@@ -1,3 +1,4 @@
+#include "ui/picker_canvas_navigation.hpp"
 #include "ui/pinned_reference.hpp"
 #include "ui/studio_paint_picker.hpp"
 #include <QPainterPath>
@@ -502,7 +503,9 @@ std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget
                                                    std::function<void(std::optional<InspectorPaint>)> livePreview) {
   const auto bounds = area.size();
   QDialog dialog(anchor->window(), Qt::Tool | Qt::WindowTitleHint | Qt::WindowCloseButtonHint);
+  PickerCanvasNavigation navigation(dialog);
   dialog.setObjectName("inspectorPaintPicker");
+  dialog.setSizeGripEnabled(true);
   dialog.setWindowTitle(caption("Shape paint", "形状颜色"));
   auto* layout = new QVBoxLayout(&dialog);
   layout->setSpacing(8);
@@ -884,7 +887,7 @@ std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget
       tabs->widget(i)->setSizePolicy(policy, policy);
     }
     tabs->updateGeometry();
-    dialog.adjustSize();
+    if (!dialog.isVisible()) dialog.adjustSize();
   };
   QObject::connect(tabs, &QTabWidget::currentChanged, &dialog, [&] {
     redrawImage();

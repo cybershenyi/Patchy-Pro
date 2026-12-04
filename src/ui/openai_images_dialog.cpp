@@ -1,8 +1,11 @@
+#include <QUuid>
+#include <QScopedValueRollback>
 #include <QTextLayout>
 #include <QDir>
 #include "ui/zoomable_image_preview.hpp"
 #include "ui/studio_controls.hpp"
 #include "ui/openai_images_dialog.hpp"
+#include "ui/section_disclosure.hpp"
 #include "ui/options_flow_layout.hpp"
 
 #include "ui/action_icons.hpp"
@@ -667,6 +670,14 @@ static openai::ResultTreatment result_treatment() {
   return t;
 }
 
+openai::Provider OpenAiImagesDialog::account_provider(int index) const {
+  return static_cast<openai::Provider>(index<3 ? index : provider_combo_->itemData(index,Qt::UserRole+1).toInt());
+}
+QString OpenAiImagesDialog::account_path(int index) const {
+  const auto id=index<3 ? QString::number(index) : provider_combo_->itemData(index).toString();
+  return QStringLiteral("imageAccounts/")+id+"/";
+}
+
 void OpenAiImagesDialog::build_ui() {
   auto* root = new QVBoxLayout(this);
   root->setContentsMargins(0, 0, 0, 0);
@@ -689,23 +700,52 @@ void OpenAiImagesDialog::build_ui() {
   auto* service_row = new FlowLayout(service_strip, 5, 3);
   service_row->setContentsMargins(0,0,0,0);
   provider_combo_->hide();
-  auto* services = new QButtonGroup(this);
-  for (int i=0;i<2;++i) {
-    auto* choice = new QCheckBox(i == 0 ? QStringLiteral("OpenAI") : QStringLiteral("Seedream"),this);
-    choice->setToolTip(provider_combo_->itemText(i));
-    services->addButton(choice,i);
-    service_row->addWidget(choice);
+  account_checks_=new QButtonGroup(this);
+  account_checks_->setExclusive(false);
+  auto add_check=[this,service_row,service_strip](int index) {
+    auto* check=new QCheckBox(provider_combo_->itemText(index),service_strip);
+    check->setObjectName(QStringLiteral("imageAccountCheck%1").arg(index));
+    account_checks_->addButton(check,index);
+    service_row->addWidget(check);
+    check->setChecked(app_settings().value(account_path(index)+"enabled",index==0).toBool());
+    connect(check,&QCheckBox::toggled,this,[this,index](bool on){
+      app_settings().setValue(account_path(index)+"enabled",on);
+    });
+    connect(check,&QCheckBox::clicked,this,[this,index](bool on){
+      QScopedValueRollback guard(selecting_from_strip_,true);
+      if (on) provider_combo_->setCurrentIndex(index);
+      else if (index==active_account_) {
+        for (auto* other : account_checks_->buttons()) if (other->isChecked()) {
+          provider_combo_->setCurrentIndex(account_checks_->id(other)); break;
+        }
+      }
+    });
+  };
+  for (int i=0;i<3;++i) {
+    const auto saved=app_settings().value(account_path(i)+"name").toString();
+    if (!saved.isEmpty()) provider_combo_->setItemText(i,saved);
+    add_check(i);
   }
-  services->button(0)->setChecked(true);
-  connect(services,&QButtonGroup::idClicked,provider_combo_,&QComboBox::setCurrentIndex);
-  connect(provider_combo_,&QComboBox::currentIndexChanged,services,[services](int i) {
-    if (auto* choice=services->button(i)) choice->setChecked(true);
-    else {
-      services->setExclusive(false);
-      if (auto* choice=services->checkedButton()) choice->setChecked(false);
-      services->setExclusive(true);
-    }
-  });
+  account_checks_->button(2)->setVisible(!app_settings().value("imageServices/customUrl").toString().isEmpty());
+  auto add_profile=[this,add_check](QString id,int family,QString name) {
+    const int index=provider_combo_->count();
+    provider_combo_->addItem(name,id);
+    provider_combo_->setItemData(index,family,Qt::UserRole+1);
+    add_check(index);
+    auto store=openai::make_account_key_store(id);
+    const auto settings = app_settings();
+    const QString endpoint = settings.value(account_path(index)+"url").toString();
+    const bool matches = family != 2 || (!endpoint.isEmpty() && endpoint == settings.value(account_path(index)+"keyEndpoint").toString());
+    if (store && matches && settings.value(account_path(index)+"remember",false).toBool())
+      service_keys_[index]=store->load();
+    account_stores_[index]=std::move(store);
+  };
+  for (const auto& id : app_settings().value("imageAccounts/list").toStringList()) {
+    if (QUuid(id).isNull()) continue;
+    const auto prefix="imageAccounts/"+id+"/";
+    const int family=app_settings().value(prefix+"provider",-1).toInt();
+    if (family>=0 && family<=2) add_profile(id,family,app_settings().value(prefix+"name").toString());
+  }
   dispatch_button_=new QPushButton(tr("Send to models"),this);
   dispatch_button_->setObjectName("imageDispatchModels");
   dispatch_button_->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
@@ -749,7 +789,54 @@ void OpenAiImagesDialog::build_ui() {
   key_row->addWidget(check_button_);
   if (docked_) key_row->setDirection(QBoxLayout::TopToBottom);
   provider_combo_->show();
-  config_layout->addWidget(provider_combo_);
+  auto* profile_row=new QHBoxLayout;
+  profile_row->addWidget(provider_combo_,1);
+  auto* add_account=new QToolButton(config_page);
+  add_account->setObjectName("addImageAccount");
+  add_account->setText(panel_text("+ Account","+ 账户"));
+  add_account->setPopupMode(QToolButton::InstantPopup);
+  auto* account_menu=new QMenu(add_account);
+  add_account->setMenu(account_menu);
+  const QStringList families={"OpenAI","Seedream",panel_text("OpenAI compatible","OpenAI 兼容"),panel_text("Qwen Image · Beijing","千问图像 · 北京")};
+  for (int i=0;i<families.size();++i) {
+    connect(account_menu->addAction(families[i]),&QAction::triggered,this,[=,this]{
+      if (busy()) return;
+      auto settings=app_settings();
+      const auto id=QUuid::createUuid().toString(QUuid::WithoutBraces);
+      int number=2;
+      QString name;
+      do { name=families[i]+" "+QString::number(number++); } while(provider_combo_->findText(name)>=0);
+      auto ids=settings.value("imageAccounts/list").toStringList();
+      ids.append(id);
+      const auto prefix="imageAccounts/"+id+"/";
+      const int provider=i==3 ? 2 : i;
+      if(i==3){
+        settings.setValue(prefix+"url","https://dashscope.aliyuncs.com/compatible-mode/v1");
+        settings.setValue(prefix+"model","qwen-image-2.1-turbo");
+      }
+      settings.setValue(prefix+"provider",provider);
+      settings.setValue(prefix+"name",name);
+      settings.setValue("imageAccounts/list",ids);
+      add_profile(id,provider,name);
+      provider_combo_->setCurrentIndex(provider_combo_->count()-1);
+      if (dispatch_results_) dispatch_results_->setProperty("dealerConfiguring",false);
+    });
+  }
+  profile_row->addWidget(add_account);
+  config_layout->addLayout(profile_row);
+  auto* account_name=new QLineEdit(provider_combo_->currentText(),config_page);
+  account_name->setObjectName("imageAccountName");
+  account_name->setPlaceholderText(panel_text("Account name","账户名称"));
+  config_layout->addWidget(account_name);
+  connect(account_name,&QLineEdit::editingFinished,this,[=,this]{
+    const auto name=account_name->text().trimmed();
+    if (name.isEmpty()) { account_name->setText(provider_combo_->currentText()); return; }
+    if (name==provider_combo_->currentText()) return;
+    provider_combo_->setItemText(active_account_,name);
+    account_checks_->button(active_account_)->setText(name);
+    app_settings().setValue(account_path(active_account_)+"name",name);
+    if (dispatch_results_) dispatch_results_->setProperty("dealerConfiguring",false);
+  });
   config_layout->addLayout(key_row);
   key_state_ = new QLabel(config_page);
   key_state_->setObjectName("aiKeyState");
@@ -778,6 +865,18 @@ void OpenAiImagesDialog::build_ui() {
                              QStringLiteral("openAiImagesKeyStorageMessage"));
   });
   connect(remember_check_, &QCheckBox::toggled, this, [this](bool remember) {
+    if (active_account_>=3) {
+      auto store=account_stores_.value(active_account_);
+      if (!store) return;
+      if (!remember && !store->clear()) {
+        QSignalBlocker guard(remember_check_); remember_check_->setChecked(true);
+        show_status(panel_text("Could not remove the saved key.","未能移除已保存的密钥。"),true);
+        return;
+      }
+      app_settings().setValue(account_path(active_account_)+"remember",remember);
+      if (remember) save_remembered_key();
+      return;
+    }
     if (client_->provider() == openai::Provider::Seedream && ark_store_) {
       app_settings().setValue("imageServices/rememberArk",remember);
       if (remember) save_remembered_key();
@@ -1395,19 +1494,20 @@ void OpenAiImagesDialog::build_ui() {
     pricing->setText(rates.toHtmlEscaped().replace(QLatin1Char('\n'), QStringLiteral("<br>")) + QStringLiteral("<br><a href=\"%1\">%2</a> · %3")
         .arg(url.toHtmlEscaped(), tr("Official pricing").toHtmlEscaped(), QStringLiteral("2026-12-02")));
   };
-  auto* pricing_toggle = new QToolButton(config_page);
+  auto* pricing_toggle = new SectionDisclosure(config_page);
   pricing_toggle->setObjectName("aiPricingToggle");
   pricing_toggle->setText(panel_text("Reference prices", "参考价格"));
   pricing_toggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
   pricing_toggle->setCheckable(true);
   pricing_toggle->setChecked(!docked_);
-  pricing_toggle->setArrowType(docked_ ? Qt::RightArrow : Qt::DownArrow);
-  config_layout->addWidget(pricing_toggle, 0, Qt::AlignLeft);
+  auto* disclosureRow = new QHBoxLayout;
+  disclosureRow->setSpacing(4);
+  disclosureRow->addWidget(pricing_toggle);
+  config_layout->addLayout(disclosureRow);
   pricing->setContentsMargins(8, 2, 4, 4);
   config_layout->addWidget(pricing);
   pricing->setVisible(!docked_);
-  connect(pricing_toggle, &QToolButton::toggled, pricing, [this, pricing_toggle, pricing](bool expanded) {
-    pricing_toggle->setArrowType(expanded ? Qt::DownArrow : Qt::RightArrow);
+  connect(pricing_toggle, &QToolButton::toggled, pricing, [this, pricing](bool expanded) {
     pricing->setVisible(expanded);
     fit_tabs_to_current_page();
     fit_height_to_current_tab();
@@ -1419,12 +1519,12 @@ void OpenAiImagesDialog::build_ui() {
            tr("The model and quality apply to every image tab. Describe always uses %1.")
                .arg(QString::fromLatin1(openai::kDescribeModel)),
            "openAiImagesConfigHint");
-  auto* resultToggle = new QToolButton(config_page);
+  auto* resultToggle = new SectionDisclosure(config_page);
   resultToggle->setText(panel_text("Result layer settings", "返图图层设置"));
   resultToggle->setCheckable(true);
-  resultToggle->setArrowType(Qt::RightArrow);
   resultToggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-  config_layout->addWidget(resultToggle);
+  disclosureRow->addWidget(resultToggle);
+  disclosureRow->addStretch();
   auto* treatments = new QWidget(config_page);
   auto* treatmentForm = new QFormLayout(treatments);
   treatmentForm->setContentsMargins(0,0,0,0);
@@ -1477,7 +1577,6 @@ void OpenAiImagesDialog::build_ui() {
   treatments->hide();
   connect(resultToggle,&QToolButton::toggled,treatments,[=](bool open){
     treatments->setVisible(open);
-    resultToggle->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
   });
   config_layout->addStretch(1);
   mode_tabs_->addTab(config_page, tr("Config"));
@@ -1823,24 +1922,33 @@ void OpenAiImagesDialog::build_ui() {
   connect(endpoint_edit_, &QLineEdit::textChanged, this, [this](const QString& url) {
     if (client_->provider() != openai::Provider::Compatible) return;
     key_edit_->clear();
-    service_keys_[2].clear();
+    service_keys_[active_account_].clear();
     client_->set_api_key({});
-    app_settings().setValue("imageServices/customUrl", url.trimmed());
+    if (active_account_>=3) {
+      auto settings=app_settings();
+      settings.setValue(account_path(active_account_)+"url",url.trimmed());
+      settings.remove(account_path(active_account_)+"keyEndpoint");
+    } else app_settings().setValue("imageServices/customUrl", url.trimmed());
   });
   connect(service_model_, &QLineEdit::textEdited, this, [this](const QString& model) {
-    app_settings().setValue(client_->provider()==openai::Provider::Seedream ? "imageServices/arkModel" : "imageServices/customModel", model.trimmed());
+    app_settings().setValue(active_account_>=3 ? account_path(active_account_)+"model" : client_->provider()==openai::Provider::Seedream ? "imageServices/arkModel" : "imageServices/customModel", model.trimmed());
   });
   connect(provider_combo_, &QComboBox::currentIndexChanged, this, [=,this](int index) {
-    const auto old = client_->provider();
-    if (client_->busy()) {
+    if (busy()) {
       QSignalBlocker guard(provider_combo_);
-      provider_combo_->setCurrentIndex(static_cast<int>(old));
+      provider_combo_->setCurrentIndex(active_account_);
       return;
     }
     if (key_edit_->isModified()) save_remembered_key();
-    if (old == openai::Provider::OpenAI) remember_openai_ = remember_check_->isChecked();
-    service_keys_[static_cast<int>(old)] = key_edit_->text();
-    const auto provider = static_cast<openai::Provider>(index);
+    if (active_account_ == 0) remember_openai_ = remember_check_->isChecked();
+    service_keys_[active_account_] = key_edit_->text();
+    active_account_=index;
+    account_name->setText(provider_combo_->itemText(index));
+    if (!selecting_from_strip_) {
+      for (auto* check:account_checks_->buttons()) check->setChecked(account_checks_->id(check)==index);
+    }
+    if (index==2) account_checks_->button(2)->show();
+    const auto provider = account_provider(index);
     client_->set_api_key({});
     client_->set_provider(provider);
     const bool original = provider == openai::Provider::OpenAI;
@@ -1852,8 +1960,15 @@ void OpenAiImagesDialog::build_ui() {
       QSignalBlocker guard(endpoint_edit_);
       endpoint_edit_->setText(ark ? QString::fromLatin1(openai::kArkBaseUrl) : settings.value("imageServices/customUrl").toString());
     }
+    if (index>=3) {
+      if (!original) service_model_->setText(settings.value(account_path(index)+"model",ark ? QString::fromLatin1(openai::kSeedreamModel) : QString()).toString());
+      if (!original && !ark) {
+        QSignalBlocker guard(endpoint_edit_);
+        endpoint_edit_->setText(settings.value(account_path(index)+"url").toString());
+      }
+    }
     client_->set_base_url(original ? openai_url_ : QUrl(endpoint_edit_->text()));
-    key_edit_->setText(ark && service_keys_[index].isEmpty() ? qEnvironmentVariable("ARK_API_KEY") : service_keys_[index]);
+    key_edit_->setText(index==1 && service_keys_[index].isEmpty() ? qEnvironmentVariable("ARK_API_KEY") : service_keys_[index]);
     key_edit_->setPlaceholderText(original ? QStringLiteral("sk-...") : tr("API key for this service"));
     service_form->setRowVisible(endpoint_edit_, !original);
     endpoint_edit_->setReadOnly(ark);
@@ -1867,6 +1982,13 @@ void OpenAiImagesDialog::build_ui() {
       QSignalBlocker guard(remember_check_);
       remember_check_->setChecked(original ? remember_openai_ : ark && ark_store_ && settings.value("imageServices/rememberArk",true).toBool());
     }
+    if (index>=3) {
+      const bool available=bool(account_stores_.value(index));
+      QSignalBlocker guard(remember_check_);
+      remember_check_->setChecked(available && settings.value(account_path(index)+"remember",false).toBool());
+      remember_check_->setVisible(available);
+      storage_info->setVisible(available);
+    }
     refresh_key_state();
     auto* alt_note = config_page->findChild<QLabel*>("imageServiceKeyNote");
     if (!alt_note) {
@@ -1875,7 +1997,7 @@ void OpenAiImagesDialog::build_ui() {
       alt_note->setWordWrap(true);
       config_layout->insertWidget(config_layout->indexOf(key_state_) + 1, alt_note);
     }
-    alt_note->setVisible(!original && !(ark && ark_store_));
+    alt_note->setVisible(index>=3 ? !account_stores_.value(index) : !original && !(ark && ark_store_));
     for (int tab : {AnimateTab, DescribeTab}) {
       mode_tabs_->setTabEnabled(tab, original);
       if (auto* button=findChild<QToolButton*>(QStringLiteral("openAiOperation%1").arg(tab))) button->setEnabled(original);
@@ -1957,19 +2079,63 @@ void OpenAiImagesDialog::load_settings() {
     key_edit_->setText(environment_key);
     show_status(tr("Using the key from the OPENAI_API_KEY environment variable."));
   }
-  provider_combo_->setCurrentIndex(std::clamp(settings.value("imageServices/provider", 0).toInt(), 0, 2));
+  QScopedValueRollback guard(selecting_from_strip_,true);
+  const int selected=std::clamp(settings.value("imageServices/provider", 0).toInt(), 0,provider_combo_->count()-1);
+  provider_combo_->setCurrentIndex(selected);
+  bool anyStored=false;
+  for (auto* b:account_checks_->buttons()) anyStored |= settings.contains(account_path(account_checks_->id(b))+"enabled");
+  if (!anyStored) for (auto* b:account_checks_->buttons()) b->setChecked(account_checks_->id(b)==selected);
+  const auto restoreOperation=[this](int tab){
+    if(tab!=RemoveTab && tab!=EditTab)return;
+    const QString prefix=tab==RemoveTab?"imageServices/remove/":"imageServices/edit/";
+    auto settings=app_settings();
+    if(!settings.contains(prefix+"active")){
+      settings.setValue(prefix+"active",account_path(active_account_));
+      QStringList enabled;
+      for(auto* b:account_checks_->buttons())if(b->isChecked())enabled<<account_path(account_checks_->id(b));
+      settings.setValue(prefix+"enabled",enabled);
+    }
+    const QString active=settings.value(prefix+"active").toString();
+    const auto enabled=settings.value(prefix+"enabled").toStringList();
+    QScopedValueRollback guard(selecting_from_strip_,true);
+    for(auto* b:account_checks_->buttons()){
+      const int i=account_checks_->id(b);
+      if(account_path(i)==active)provider_combo_->setCurrentIndex(i);
+      b->setChecked(enabled.contains(account_path(i)));
+    }
+  };
+  // Initialize both from the legacy selection before the user customizes either tool.
+  for(int tab:{int(RemoveTab),int(EditTab)}){
+    const QString prefix=tab==RemoveTab?"imageServices/remove/":"imageServices/edit/";
+    if(!settings.contains(prefix+"active")){
+      QStringList enabled;
+      for(auto* b:account_checks_->buttons())if(b->isChecked())enabled<<account_path(account_checks_->id(b));
+      app_settings().setValue(prefix+"active",account_path(active_account_));
+      app_settings().setValue(prefix+"enabled",enabled);
+    }
+  }
+  restoreOperation(mode_tabs_->currentIndex());
+  connect(mode_tabs_,&QTabWidget::currentChanged,this,restoreOperation);
+  connect(account_checks_,&QButtonGroup::idClicked,this,[this](int){
+    const auto tab=mode_tabs_->currentIndex();if(tab!=RemoveTab && tab!=EditTab)return;
+    const QString prefix=tab==RemoveTab?"imageServices/remove/":"imageServices/edit/";
+    QStringList enabled;
+    for(auto* b:account_checks_->buttons())if(b->isChecked())enabled<<account_path(account_checks_->id(b));
+    app_settings().setValue(prefix+"active",account_path(active_account_));
+    app_settings().setValue(prefix+"enabled",enabled);
+  });
 }
 
 void OpenAiImagesDialog::save_remembered_key() {
   if (!remember_check_->isChecked()) return;
   const auto provider = client_->provider();
-  auto* store = provider == openai::Provider::OpenAI ? key_store_.get()
+  auto* store = active_account_>=3 ? account_stores_.value(active_account_).get() : provider == openai::Provider::OpenAI ? key_store_.get()
               : provider == openai::Provider::Seedream ? ark_store_.get() : nullptr;
   const QString key = key_edit_->text().trimmed();
   if (!store || !store->available() || key.isEmpty()) return;
   if (provider == openai::Provider::OpenAI && client_->base_url().host() == QStringLiteral("api.openai.com") &&
       (key.contains(QLatin1Char('*')) || key.contains(QChar(0x2022)) || key.contains(QChar(0x2026)) ||
-       (key.size() < 24 && !stored_key_.isEmpty() && stored_key_.size() > key.size()))) {
+       (active_account_==0 && key.size() < 24 && !stored_key_.isEmpty() && stored_key_.size() > key.size()))) {
     show_status(panel_text("Paste the complete key to replace the saved one.", "请粘贴完整密钥，已保存的密钥仍然保留。"),true);
     return;
   }
@@ -1977,8 +2143,10 @@ void OpenAiImagesDialog::save_remembered_key() {
     show_status(tr("The key could not be saved on this computer; it is used for this session only."), true);
     return;
   }
-  if (provider == openai::Provider::OpenAI) stored_key_ = key;
-  service_keys_[static_cast<int>(provider)] = key;
+  if (active_account_==0) stored_key_ = key;
+  if (active_account_>=3 && provider==openai::Provider::Compatible)
+    app_settings().setValue(account_path(active_account_)+"keyEndpoint",endpoint_edit_->text().trimmed());
+  service_keys_[active_account_] = key;
   key_edit_->setModified(false);
 }
 
@@ -2901,8 +3069,9 @@ void OpenAiImagesDialog::dispatch_models() {
     return key;
   };
   const auto endpoint = [this](int index) {
-    if (index == 0) return provider_combo_->currentIndex()==0 ? client_->base_url() : openai_url_;
-    if (index == 1) return QUrl(openai::kArkBaseUrl);
+    if (account_provider(index)==openai::Provider::OpenAI) return provider_combo_->currentIndex()==0 ? client_->base_url() : openai_url_;
+    if (account_provider(index)==openai::Provider::Seedream) return QUrl(openai::kArkBaseUrl);
+    if (index>=3) return QUrl(app_settings().value(account_path(index)+"url").toString(),QUrl::StrictMode);
     return QUrl(index == provider_combo_->currentIndex() ? endpoint_edit_->text().trimmed()
         : app_settings().value("imageServices/customUrl").toString(), QUrl::StrictMode);
   };
@@ -2963,7 +3132,7 @@ void OpenAiImagesDialog::dispatch_models() {
       count->addButton(b,n); counts->addWidget(b); b->setChecked(n==initialCount);
     }
     check->setEnabled(valid);
-    check->setChecked(valid && index == current &&
+    check->setChecked(valid && account_checks_->button(index)->isChecked() &&
                       (index != 0 || model == model_combo_->currentData().toString()));
     countRow->setEnabled(check->isChecked());
     highlight(check->isChecked());
@@ -3095,6 +3264,12 @@ void OpenAiImagesDialog::dispatch_models() {
   add(1, current == 1 ? service_model_->text()
                       : settings.value("imageServices/arkModel", openai::kSeedreamModel).toString());
   add(2, current == 2 ? service_model_->text() : settings.value("imageServices/customModel").toString());
+  for (int index=3;index<provider_combo_->count();++index) {
+    auto family=account_provider(index);
+    auto model=family==openai::Provider::OpenAI ? model_combo_->currentData().toString()
+       : settings.value(account_path(index)+"model",family==openai::Provider::Seedream ? QString::fromLatin1(openai::kSeedreamModel) : QString()).toString();
+    add(index,model);
+  }
   const auto refreshPreview = [=] {
     const auto originalBounds = selection->boundingRect();
     QPainterPath selectionPath;
@@ -3324,7 +3499,7 @@ void OpenAiImagesDialog::dispatch_models() {
       if (!providerKey(r.provider).isEmpty()) r.check->setProperty("dealerLock", r.check->isEnabled());
       if (!r.check->isChecked() || !r.check->isEnabled() || !canSubmit(r.provider)) continue;
       auto lane=std::make_unique<DispatchLane>();
-      lane->client.set_provider(static_cast<openai::Provider>(r.provider));
+      lane->client.set_provider(account_provider(r.provider));
       lane->client.set_base_url(endpoint(r.provider)); lane->client.set_api_key(providerKey(r.provider));
       lane->expansion = expand->checkedId();
       lane->model=r.model; lane->count=r.count->checkedId(); lane->scope=r.scope->checkedId()-1;
@@ -3376,6 +3551,20 @@ void OpenAiImagesDialog::dispatch_models() {
 
 void OpenAiImagesDialog::generate() {
   if (busy()) return;
+  int checked=0;
+  for (auto* button:account_checks_->buttons()) checked+=button->isChecked();
+  if (!checked) { show_status(panel_text("Choose an account first.","请先勾选一个账户。"),true); return; }
+  if (checked>1) {
+    if (mode_tabs_->currentIndex()==CreateTab || mode_tabs_->currentIndex()==EditTab || mode_tabs_->currentIndex()==RemoveTab) dispatch_models();
+    else show_status(panel_text("Choose one account for this operation.","这项操作请勾选一个账户。"),true);
+    return;
+  }
+  for (auto* button : account_checks_->buttons()) {
+    if (button->isChecked() && account_checks_->id(button) != active_account_) {
+      QScopedValueRollback guard(selecting_from_strip_,true);
+      provider_combo_->setCurrentIndex(account_checks_->id(button));
+    }
+  }
   dispatch_status_->hide();
   task_returned_ = {};
   task_model_.clear();

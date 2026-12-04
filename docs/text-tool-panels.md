@@ -2,6 +2,8 @@
 
 Split from [text-tool.md](text-tool.md): options-bar and Character panel edits that reach every selected text layer without a session, where color picks land while text is being edited, the Character and Paragraph panels, and the Type menu.
 
+The Character panel’s **Baseline shift** field accepts points. Positive values raise the lettering and negative values lower it. Select characters to shift a range, place the caret to shift newly typed text, or select text layers to shift their contents. Zero restores the original baseline. PSD and PSB store this per character run.
+
 ## No session: every selected text layer (GitHub issue 31)
 
 - **Family, size, face, anti-alias, alignment, color, the bar's toggles and the Character panel

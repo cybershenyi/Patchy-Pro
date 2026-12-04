@@ -403,7 +403,7 @@ void ui_layer_effect_rows_start_collapsed_and_remember_state() {
   CHECK(effect_entry_row(*badge_row(*list), QStringLiteral("Drop Shadow")) != nullptr);
 }
 
-// Each effect row's eye sits under the Layer Styles eye and its name under "Layer Styles"
+// Each effect row sits one indentation level inside the Layer Styles header
 // (issue 256 follow-up), in Dark and Light and at the panel's narrowest width, where the
 // Edit pencil still fits.
 void ui_layer_effect_rows_align_under_the_layer_styles_eye() {
@@ -434,8 +434,8 @@ void ui_layer_effect_rows_align_under_the_layer_styles_eye() {
     bool ok = entries.size() == 2 && header_eye >= 0 && header_label >= 0;
     for (auto* entry : entries) {
       auto* edit = entry->findChild<QToolButton*>(QStringLiteral("layerEffectEditButton"));
-      ok = ok && left_of(entry->findChild<QToolButton*>(QStringLiteral("layerEffectVisibilityButton"))) == header_eye &&
-           left_of(entry->findChild<QLabel*>(QStringLiteral("layerEffectEntryLabel"))) == header_label &&
+      ok = ok && left_of(entry->findChild<QToolButton*>(QStringLiteral("layerEffectVisibilityButton"))) == header_eye + 16 &&
+           left_of(entry->findChild<QLabel*>(QStringLiteral("layerEffectEntryLabel"))) == header_label + 16 &&
            edit != nullptr && viewport->rect().contains(QRect(edit->mapTo(viewport, QPoint()), edit->size()));
     }
     return ok;
@@ -526,7 +526,7 @@ void ui_layer_smart_filter_eyes_align_with_layer_style_eyes() {
                 << ", layer styles eye x " << styles_eye << " label x " << styles_label << '\n';
     }
     for (auto* entry : effect_entries) {
-      ok = ok && left_of(entry->findChild<QToolButton*>(QStringLiteral("layerEffectVisibilityButton"))) == styles_eye;
+      ok = ok && left_of(entry->findChild<QToolButton*>(QStringLiteral("layerEffectVisibilityButton"))) == styles_eye + 16;
     }
     for (auto* entry : filter_entries) {
       const auto eye = left_of(entry->findChild<QToolButton*>(QStringLiteral("layerSmartFilterVisibilityButton")));

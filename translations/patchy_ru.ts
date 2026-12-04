@@ -26220,10 +26220,6 @@ Disk space available: %5</source>
         <translation>Показывать маркеры трансформирования при выборе слоя инструментом «Перемещение»</translation>
     </message>
     <message>
-        <source>Snap moved layers to other layers, guides, the grid, and the canvas (View &gt; Snap). Choose the targets under View &gt; Snap To.</source>
-        <translation>Привязывать перемещаемые слои к другим слоям, направляющим, сетке и холсту (Вид &gt; Привязка). Цели выбираются в меню «Вид &gt; Привязать к».</translation>
-    </message>
-    <message>
         <source>Pivot:</source>
         <translation>Центр вращения:</translation>
     </message>
@@ -33574,10 +33570,6 @@ Patchy может скачать обновление, заменить этот
         <translation>Автовложение слоёв</translation>
     </message>
     <message>
-        <source>A layer moved onto an artboard joins it, and one moved off every artboard leaves it</source>
-        <translation>Слой, перемещённый на монтажную область, входит в неё, а перемещённый за пределы всех областей выходит из неё</translation>
-    </message>
-    <message>
         <source>Artboard</source>
         <translation>Монтажная область</translation>
     </message>
@@ -39030,6 +39022,10 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>%1 s</source>
         <translation>%1 с</translation>
+    </message>
+    <message>
+        <source>Baseline shift</source>
+        <translation>Смещение базовой линии</translation>
     </message>
 </context>
 <context>

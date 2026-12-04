@@ -8,6 +8,8 @@
 #include <functional>
 #include <optional>
 
+class QLabel;
+class QTimer;
 namespace patchy::ui {
 class ReferenceSampleEvent final : public QEvent {
 public:
@@ -34,11 +36,21 @@ class PinReferenceButton final : public QToolButton {
 public:
   explicit PinReferenceButton(QWidget* parent);
   std::function<void(const QImage&,const QString&)> open_project;
+  std::function<bool(QDropEvent*)> open_files;
+  bool route_external_image(QWidget* receiver,QDropEvent* event);
   std::function<bool(std::optional<QColor>,bool)> sample;
 protected:
+  bool eventFilter(QObject*, QEvent*) override;
+  void enterEvent(QEnterEvent*) override;
+  void leaveEvent(QEvent*) override;
+  void hideEvent(QHideEvent*) override;
+  void dragLeaveEvent(QDragLeaveEvent*) override;
   void dragEnterEvent(QDragEnterEvent*) override;
   void dropEvent(QDropEvent*) override;
 private:
+  QLabel* target_{};
+  QTimer* dismiss_{};
+  void show_target();
   void pin(QImage,QString);
 };
 } // namespace patchy::ui

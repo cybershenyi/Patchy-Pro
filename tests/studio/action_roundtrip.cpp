@@ -1,3 +1,8 @@
+#include <QJsonDocument>
+#include <QJsonArray>
+#include "ui/ultimate_big_bang.hpp"
+#include "ui/ocr_recognition.hpp"
+#include <QStatusBar>
 #include "ui/layer_list_widget.hpp"
 #include "core/gradient_fill_drag.hpp"
 #include "core/layer_render_utils.hpp"
@@ -5,6 +10,7 @@
 #include "core/smart_object.hpp"
 #include "core/vector_shape.hpp"
 #include "psd/psd_document_io.hpp"
+#include "psd/psd_text_runs.hpp"
 #include "ui/app_settings.hpp"
 #include "ui/hotkey_editor.hpp"
 #include "ui/hotkey_sets.hpp"
@@ -603,7 +609,25 @@ public:
             return b;
       throw std::runtime_error("missing design command");
     };
-    button("Auto layout")->click();
+    bool createdFromMenu=false;
+    QTimer::singleShot(20,&w,[&] {
+      auto* menu=qobject_cast<QMenu*>(QApplication::activePopupWidget());
+      if(!menu) return;
+      for(auto* action:menu->actions()) {
+        if(action->text()=="Create auto layout") {
+          action->trigger();
+          createdFromMenu=true;
+          break;
+        }
+      }
+      menu->close();
+    });
+    w.show_layer_context_menu({-1,-1});
+    require(createdFromMenu,"create auto layout directly from layer context menu");
+    for(const auto& p:{std::pair{"layer.auto_layout","Shift+A"},std::pair{"layer.create_component","Ctrl+Alt+K"}}){
+      auto* cmd=w.findChild<QAction*>(p.first);
+      require(cmd && cmd->shortcut()==QKeySequence(p.second) && cmd->isShortcutVisibleInContextMenu(),"Figma shortcut visible on shared menu action");
+    }
     const auto frame = *w.document().active_layer_id();
     const auto width = [&] {
       return w.document()
@@ -693,17 +717,45 @@ public:
     require(source(main) != source(instance), "instance edit isolates content");
     w.select_layers_in_layer_list({instance}, instance);
     w.refresh_layer_controls();
-    button("Push contents to main")->click();
-    require(source(main) == source(instance), "push instance into template");
+    const auto sibling=w.duplicate_layers({instance}).front();
+    const auto siblingSource=source(sibling);
+    w.select_layers_in_layer_list({instance},instance);w.refresh_layer_controls();
+    w.open_smart_object_contents();
+    w.add_text_at({170,72});
+    editor=w.canvas_->findChild<QTextEdit*>("inlineTextEditor");require(editor,"copied override editor");
+    editor->insertPlainText("Published");w.commit_active_text_editor();
+    require(w.commit_smart_object_child_session(w.session()),"commit duplicated override");
+    w.activate_document_session(parent);w.select_layers_in_layer_list({instance},instance);w.refresh_layer_controls();
+    require(source(sibling)==siblingSource && source(instance)!=source(sibling),"duplicate of customized instance edits independently");
     const auto capture = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
-    if (!capture.isEmpty()) {
-      for (auto *panel : w.findChildren<QWidget *>("studioLayoutComponents")) {
-        if (panel->isVisible()) {
-          panel->grab().save(capture + "/component.png");
-          break;
-        }
-      }
+    if(!capture.isEmpty()){
+      auto& lang=LocalizationManager::instance();const auto initial=lang.current_language();lang.set_language("zh_CN",false);
+      QApplication::processEvents();
+      for(auto* panel:w.findChildren<QWidget*>("studioLayoutComponents"))
+        if(panel->isVisible()){panel->grab().save(capture+"/component.png");break;}
+      lang.set_language(initial,false);QApplication::processEvents();
     }
+    button("Push to main")->click();
+    require(source(main) == source(instance), "push instance into template");
+    const auto* rebased=parent.document.metadata().smart_objects.find(source(sibling));
+    require(rebased && rebased->file_bytes,"customized sibling source remains embedded");
+    auto rebasedDoc=psd::DocumentIo::read(*rebased->file_bytes);
+    auto hasPublished=[](auto&& self,const auto& layers)->bool{
+      for(const auto& layer:layers){
+        if(layer.name()=="Published" || self(self,layer.children()))return true;
+      }
+      return false;
+    };
+    require(hasPublished(hasPublished,rebasedDoc.layers()),"pushing a new layer updates customized siblings");
+    button("Go to main")->click();
+    require(parent.document.active_layer_id()==main,"navigate instance to master");
+    w.select_layers_in_layer_list({sibling},sibling);w.refresh_layer_controls();
+    button("Reset contents")->click();require(source(sibling)==source(main),"reset instance contents");
+    button("Detach instance")->click();
+    const auto* detached=std::as_const(parent.document).find_layer(*parent.document.active_layer_id());
+    require(detached && detached->kind()==LayerKind::Group && !detached->children().empty() &&
+            studio_layer_settings(*detached,"pcmp").isEmpty(),"detach keeps editable layers in a standalone folder");
+    w.select_layers_in_layer_list({instance},instance);w.refresh_layer_controls();
     const auto path = dir + "/component.psd";
     require(w.save_document_to_path(path), "save component PSD");
     const auto reopened = psd::DocumentIo::read_file(path.toStdString());
@@ -726,6 +778,25 @@ public:
         popup->reject();
     });
     w.findChild<QToolButton *>("statusHotkeys")->click();
+    Document other(80,60,PixelFormat::rgba8());other.add_pixel_layer("Background",PixelBuffer(80,60,PixelFormat::rgba8()));
+    w.add_document_session(std::move(other),"Other.psd");
+    w.findChild<QToolButton*>("studioOneStep")->click();
+    QEventLoop slide;QTimer::singleShot(250,&slide,&QEventLoop::quit);slide.exec();
+    auto* strip=w.findChild<QListWidget*>("studioOneStepProjects");
+    require(strip && strip->count()>=4,"OneStep includes master project, two child documents and separate project");
+    int parentRow=-1;
+    for(int i=0;i<strip->count();++i)if(strip->item(i)->data(Qt::UserRole).toLongLong()==parent.session_id)parentRow=i;
+    require(parentRow>=0 && strip->item(parentRow)->data(Qt::UserRole+4).toBool(),"parent begins a family frame");
+    int last=parentRow;
+    while(last+1<strip->count() && strip->item(last+1)->data(Qt::UserRole+2).toInt()>0)++last;
+    require(last>=parentRow+2 && last+1<strip->count() && strip->item(last)->data(Qt::UserRole+5).toBool(),"all child cards precede the next project's frame");
+    strip->setFixedHeight(720);strip->scrollToTop();QApplication::processEvents();
+    const auto family=strip->viewport()->grab().toImage();
+    const auto boundary=strip->visualItemRect(strip->item(parentRow)).bottom();
+    const int dpr=qRound(family.devicePixelRatio());
+    const auto edge=family.pixelColor(3*dpr,(boundary-2)*dpr);
+    require(edge!=family.pixelColor(0,(boundary-2)*dpr) && edge==family.pixelColor(3*dpr,(boundary+2)*dpr),"family outline spans row boundaries continuously");
+    if(!capture.isEmpty())strip->viewport()->grab().save(capture+"/one-step-family.png");
   }
   static void check_local_workspace(const QString& dir) {
     MainWindow w;
@@ -738,7 +809,7 @@ public:
     auto* disk = w.findChild<QAbstractButton*>("welcomeScratchSettings");
     auto* capacity = disk->findChild<QLabel*>("welcomeScratchCapacity");
     auto* usage = disk->findChild<QProgressBar*>("welcomeScratchUsage");
-    require(title && title->isVisible() && title->text().contains("1.46.42"), "current release at startup");
+    require(title && title->isVisible() && title->text().contains("1.46.43"), "current release at startup");
     require(title->mapTo(&w, QPoint(0,0)).x()<w.width()/3, "release at top left");
     require(history && previous && previous->isHidden(), "history initially folded");
     require(capacity->text().contains('\n') && capacity->height() >= capacity->sizeHint().height()
@@ -748,13 +819,33 @@ public:
     require(github && github->openExternalLinks() && github->text().contains("github.com/ikun2027/Patchy-Pro/releases"),
             "more releases links to fork");
     const auto capture = qEnvironmentVariable("PATCHY_HOME_CAPTURE");
+    const auto thumbs = w.findChildren<QPushButton*>("releaseFigureTab");
+    auto* figure = w.findChild<QWidget*>("releaseFigureImage");
+    auto* figureCaption = w.findChild<QLabel*>("releaseFigureCaption");
+    require(thumbs.size()==2 && figure && figure->isVisible(),"two bundled release illustrations");
+    const auto firstCaption = figureCaption->text();
+    thumbs.back()->click();
+    require(figureCaption->text()!=firstCaption && !figureCaption->text().isEmpty(),"illustration selector updates caption");
+    thumbs.front()->click();
     if (!capture.isEmpty()) w.grab().save(capture+"/welcome.png");
+    auto* notes=w.findChild<QWidget*>("welcomeReleaseNotes");
+    for (int width : {780,340}) {
+      notes->setFixedWidth(width);
+      QApplication::processEvents();
+      const auto imagePos=figure->mapTo(notes,QPoint());
+      const auto titlePos=title->mapTo(notes,QPoint());
+      require(width==780 ? imagePos.x()>titlePos.x()+title->width() : imagePos.y()>titlePos.y()+title->height(),
+              "gallery beside summary at wide width and below it when narrow");
+      if (!capture.isEmpty()) notes->grab().save(capture+QString("/notes-%1.png").arg(width));
+    }
+    notes->setMinimumWidth(0);
+    notes->setMaximumWidth(QWIDGETSIZE_MAX);
     history->click();
     const auto past = previous->findChildren<QToolButton*>("welcomePastRelease");
-    require(previous->isVisible() && past.size()==5 && past.front()->text()=="1.44.41"
-            && past.back()->text()=="1.44.37","five latest prior releases in order");
+    require(previous->isVisible() && past.size()==5 && past.front()->text()=="1.46.42"
+            && past.back()->text()=="1.44.38","five latest prior releases in order");
     past.front()->click();
-    require(previous->findChild<QTextBrowser*>()->toPlainText().contains("1.44.41"),"offline history text");
+    require(previous->findChild<QTextBrowser*>()->toPlainText().contains("1.46.42"),"offline history text");
     history->click();
     auto* welcome=w.findChild<QPushButton*>("welcomeHotkeys");
     auto* menu=welcome->menu();
@@ -977,17 +1068,21 @@ public:
     require(verify_glyph(),"unselected text layer has glyph");
     w.session().advance_revision();
     auto choose_daily = [&] {
-      QTimer::singleShot(0, &w, [&w] {
+      QTimer::singleShot(25, &w, [&w,capture] {
         auto* prompt = w.findChild<QMessageBox*>("saveChangesMessageBox");
         require(prompt, "close confirmation");
         auto* button = prompt->findChild<QPushButton*>("saveToDailyPsd");
-        require(button, "daily save in close confirmation");
+        require(button && button->isVisible() && button->width() >= button->fontMetrics().horizontalAdvance(button->text())+16 &&
+                prompt->rect().contains(QRect(button->mapTo(prompt,QPoint()), button->size())),"daily save caption fits on screen");
+        if (!capture.isEmpty()) prompt->grab().save(capture+(w.session().title.endsWith(".jpg") ? "/close-long-name.png" : "/close-document.png"));
         button->click();
       });
     };
+    w.session().title=QStringLiteral("aff52cdc75459b6f61ed359928840aa7.jpg");
     app_settings().setValue("studio/archiveRoot", existing.fileName());
     choose_daily();
-    require(!w.close_active_document() && w.session().title=="Daily", "failed archive keeps unsaved tab");
+    require(!w.close_active_document() && w.session().title.endsWith(".jpg"), "failed archive keeps unsaved tab");
+    w.session().title=QStringLiteral("Daily");
     app_settings().setValue("studio/archiveRoot", dir + "/archive");
     choose_daily();
     require(w.close_active_document(),"successful daily save closes tab");
@@ -1028,6 +1123,13 @@ public:
     const auto first_path=drop_picture("50c417f04e1a8c62a42389df1fcf047b.jpg");
     auto* accept=w.findChild<QToolButton*>("applyDroppedImageName");
     require(accept && accept->focusPolicy()==Qt::NoFocus,"nonmodal naming affordance");
+    if (!capture.isEmpty()) {
+      auto* card=accept->parentWidget();
+      QElapsedTimer settling;
+      settling.start();
+      wait_for([&] { return settling.elapsed()>800; },1200);
+      card->parentWidget()->grab(card->geometry().adjusted(-3,-3,3,3)).save(capture+"/rename-example.png");
+    }
     accept->click();
     const auto adopted=w.active_session()->path;
     require(!QFileInfo::exists(first_path) && QFileInfo::exists(adopted) && adopted.endsWith(".jpg")
@@ -1037,7 +1139,182 @@ public:
     if (!capture.isEmpty()) strip->grab().save(capture+"/one-step-projects.png");
     require(wait_for([&] { return !w.findChild<QFrame*>("droppedImageNameSuggestion"); },7000)
             && QFileInfo::exists(ignored) && w.active_session()->path==ignored,"idle suggestion fades and keeps original name");
+    bb->click();
+    require(wait_for([&] {return dock->isVisible() && w.canvas_->property("bigBangLines").toStringList().join(" ").contains("Summer",Qt::CaseInsensitive);},12000),
+            "toolbar recognizes the real active image");
+    for (const QString& family : QFontDatabase::families()) {
+      if (family!="AlipayNumber" && family!="WeChat Sans Std Medium" &&
+          family.simplified()!="WeChat Medium" && !family.contains("Num_Alipay",Qt::CaseInsensitive)) continue;
+      const QString amount=QStringLiteral("-14.00");
+      const auto styleName=QFontDatabase::styles(family).value(0);
+      auto font=QFontDatabase::font(family,styleName,36);
+      font.setPixelSize(60);
+      const auto sample=[&](const QFont& face) {
+        QImage image(330,85,QImage::Format_RGB32);
+        image.fill(Qt::white);
+        QPainter p(&image);p.setFont(face);p.setPen(Qt::black);
+        p.drawText(QPoint(10,67),amount);
+        return image;
+      };
+      const auto original=sample(font);
+      ocr::Line amountLine;
+      amountLine.text=amount.toStdString();
+      amountLine.box={0,0,330,85};
+      const auto face=match_bigbang_face(OcrLayerStyle{},amountLine,original,{{"defaultAlign","center"}});
+      auto selected=QFontDatabase::font(face.family,face.face,36);selected.setPixelSize(60);
+      require(sample(selected)==original,"amount font reproduces the original digit outlines");
+      auto runs=bigbang_text_runs(amountLine,face,original);
+      require(runs.lines.size()==1 && runs.lines.front().text==amountLine.text,"preserve signed amount as one run");
+      std::cout<<"Matched amount "<<family.toStdString()<<" -> "<<face.family.toStdString()<<" / "<<face.face.toStdString()<<"\n";
+    }
+    auto* resultHeader=dock->findChild<QToolButton*>("bigBangResultHeader");
+    require(resultHeader && resultHeader->isChecked(),"results expanded on open");
+    resultHeader->click();
+    bb->click();
+    bb->click();
+    require(resultHeader->isChecked(),"reopen overrides manually collapsed result");
+    bb->click();
+    auto* ultimate=w.findChild<QAction*>("studioUltimateBigBang");
+    require(ultimate && ultimate->isEnabled(),"real ultimate toolbar action");
+    ultimate->trigger();
+    auto* view=w.canvas_;
+    require(wait_for([&] {
+      auto* guides=view->findChild<QWidget*>("ultimateBigBangGuides");
+      return guides && (w.statusBar()->currentMessage().contains("下划线") || w.statusBar()->currentMessage().contains("underlined"));
+    },12000),"Vision identifies canvas fields");
+    const auto hit=view->widget_position_f(QPointF(425,85)).toPoint();
+    if (!capture.isEmpty()) {
+      const QRect sample(view->widget_position_f(QPointF(175,24)).toPoint(),
+                         view->widget_position_f(QPointF(675,146)).toPoint());
+      view->grab(sample.intersected(view->rect())).save(capture+"/editable-example.png");
+    }
+    const auto before=w.document().layers().size();
+    click_at(view,QEvent::MouseButtonPress,view->mapToGlobal(hit));
+    click_at(view,QEvent::MouseButtonRelease,view->mapToGlobal(hit));
+    require(w.document().layers().size()==before+2 && view->findChild<QTextEdit*>("inlineTextEditor"),
+            "click recognized field opens native inline text on a new layer");
+    w.finish_active_text_editor();
+    const auto& summer=w.document().layers().back();
+    require(summer.children().size()==1 && summer.layer_style().color_overlays.front().enabled,
+            "English words become separate editable layers with red comparison");
+    auto* compare=w.findChild<QAction*>("ultimateCompareSideBySide");
+    require(compare,"glyph comparison command exists"); compare->trigger();
+    auto* comparison=w.findChild<QDialog*>("ultimateGlyphComparison");
+    require(comparison && comparison->isVisible(),"modeless glyph comparison opens");
+    comparison->close();
+    QImage sample(780,700,QImage::Format_RGB32);sample.fill(Qt::white);
+    {
+      QPainter painter(&sample);painter.setRenderHint(QPainter::Antialiasing);
+      painter.setBrush(QColor(27,136,165));painter.setPen(Qt::NoPen);painter.drawEllipse(QRect(351,145,78,78));
+      painter.setPen(Qt::black);
+      QFont testFont("PingFang SC");testFont.setPixelSize(34);painter.setFont(testFont);
+      painter.drawText(60,350,QStringLiteral("2026年12月3日"));
+      painter.drawText(60,445,QStringLiteral("9820261203751048"));
+    }
+    require(bigbang_avatar(sample).contains(QPoint(390,184)),"round avatar detected at source coordinates");
+    Document example(sample.width(),sample.height(),PixelFormat::rgba8());
+    example.add_pixel_layer("Original",pixels_from_image_native(sample));w.add_document_session(std::move(example),"Layout QA");
+    auto* dateCanvas=w.canvas_;
+    QString visionError;auto found=mac_ocr_fields(sample,&visionError);
+    auto date=std::ranges::find_if(found.lines,[](const auto& l){return bigbang_date(QString::fromStdString(l.text))=="20261203";});
+    require(date!=found.lines.end(),"Vision recognizes bilingual date");
+    const auto regularFile = QCoreApplication::applicationDirPath() + "/fonts/patchy-pro/MODPingFangText-Regular-V3.otf";
+    const int regularId = QFontDatabase::addApplicationFont(regularFile);
+    require(regularId >= 0 && QFontDatabase::applicationFontFamilies(regularId).contains(QStringLiteral("mod的苹方+text")),
+            "bundled iOS Regular is registered from the staged OTF");
+    const auto displayFile = QCoreApplication::applicationDirPath() + "/fonts/patchy-pro/MODPingFangDisplay-Regular-V3.otf";
+    const int displayId = QFontDatabase::addApplicationFont(displayFile);
+    require(displayId >= 0 && QFontDatabase::applicationFontFamilies(displayId).contains(QStringLiteral("mod的苹方+display")),
+            "bundled Display Regular registers from the build");
+    auto alipayDate = match_bigbang_face({}, *date, sample, {{"system","iOS"},{"app",QStringLiteral("支付宝")},{"creationTime",true}});
+    require(alipayDate.family == QStringLiteral("mod的苹方+display") && alipayDate.face == "Regular",
+            "Alipay creation time selects Display Regular");
+    const auto iosDate = match_bigbang_face(OcrLayerStyle{}, *date, sample, {{"system","iOS"},{"font","sfText"}});
+    require(iosDate.family == QStringLiteral("mod的苹方+text") && iosDate.face == "Regular",
+            "mixed iOS date uses the supplied Regular");
+
+    for (const auto& body : {"2026年12月2日 13:58:38", "12345678902026120201234567890123"}) {
+      auto line = *date;
+      line.text = body;
+      const auto face = match_bigbang_face({}, line, sample, {{"app","微信"},{"system","iOS"}});
+      require(face.family == QStringLiteral("mod的苹方+text") && face.face == "Regular",
+              "WeChat detail timestamp and long ID share Text Regular");
+    }
+    ultimate->trigger();
+    require(wait_for([&] {return w.statusBar()->currentMessage().contains("下划线") || w.statusBar()->currentMessage().contains("underlined");},12000),"date guides ready");
+    auto* fieldGuides=dateCanvas->findChild<QWidget*>("ultimateBigBangGuides");
+    auto* floatingBar=dateCanvas->findChild<QWidget*>("openAiSelectionBar");
+    require(fieldGuides && floatingBar && dateCanvas->children().indexOf(fieldGuides) < dateCanvas->children().indexOf(floatingBar),
+            "field guides stay behind the existing floating toolbar");
+    auto pick=dateCanvas->widget_position_f(QPointF(date->box.x+4,date->box.y+date->box.height*.5)).toPoint();
+    click_at(dateCanvas,QEvent::MouseButtonPress,dateCanvas->mapToGlobal(pick));
+    click_at(dateCanvas,QEvent::MouseButtonRelease,dateCanvas->mapToGlobal(pick));
+    auto* editing=dateCanvas->findChild<QTextEdit*>("inlineTextEditor");
+    require(editing && editing->toPlainText()==QStringLiteral("2026年12月3日"),"mixed date is one editable text layer");
+    auto selected = editing->textCursor();
+    selected.setPosition(0);
+    selected.setPosition(4,QTextCursor::KeepAnchor);
+    editing->setTextCursor(selected);
+    w.open_text_character_dialog();
+    auto* shift = w.findChild<QDoubleSpinBox*>("textCharacterBaselineShift");
+    require(shift && shift->isEnabled(), "baseline shift is editable for the selection");
+    shift->setValue(2.0);
+    w.finish_active_text_editor();
+    auto& dd=w.document();
+    require(dd.layers().size()==3 && studio_layer_settings(dd.layers()[1],"paut")["asset"]=="paper","one shared paper above background");
+    require(dd.layers()[2].children().size()==1,"only clicked text added");
+    const auto dateStyles = psd::text_style_runs_from_layer(dd.layers()[2].children().front());
+    require(dateStyles.size()>=2 && dateStyles.front().baseline_shift>0 &&
+            dateStyles.back().baseline_shift==0, "baseline shift only changes selected characters");
+    require(!dateStyles.empty() && std::ranges::all_of(dateStyles, [](const auto& run) {
+      return run.horizontal_scale == 1.0 && run.vertical_scale == 1.0;
+    }), "fitted date has native glyph proportions");
+
+    w.activate_tool(CanvasTool::Move);
+    require(dateCanvas->begin_free_transform(), "start transform while recognition guides are on");
+    dateCanvas->set_transform_reference_point(CanvasAnchor::TopLeft);
+    const auto controls = dateCanvas->transform_controls_state();
+    require(controls.has_value(), "recognized text has transform controls");
+    const QPoint corner = dateCanvas->mapToGlobal(dateCanvas->widget_position_f(controls->reference_position).toPoint());
+    click_at(dateCanvas,QEvent::MouseButtonPress,corner);
+    click_at(dateCanvas,QEvent::MouseMove,corner-QPoint(22,13));
+    click_at(dateCanvas,QEvent::MouseButtonRelease,corner-QPoint(22,13));
+    require(dateCanvas->transform_session_has_changes(), "drag transforms recognized text with guides on");
+    dateCanvas->cancel_free_transform();
+    dateCanvas->set_show_transform_controls(true);
+    dateCanvas->set_extras_visible(true);
+    dateCanvas->set_transform_reference_point(CanvasAnchor::TopLeft);
+    const auto passive = dateCanvas->transform_controls_state();
+    require(passive.has_value(), "Move tool has a passive transform box");
+    const QPoint visibleCorner = dateCanvas->mapToGlobal(dateCanvas->widget_position_f(passive->reference_position).toPoint());
+    click_at(dateCanvas,QEvent::MouseButtonPress,visibleCorner);
+    click_at(dateCanvas,QEvent::MouseMove,visibleCorner+QPoint(18,12));
+    click_at(dateCanvas,QEvent::MouseButtonRelease,visibleCorner+QPoint(18,12));
+    require(dateCanvas->free_transform_active() && dateCanvas->transform_session_has_changes(),
+            "move-tool corner starts and drags a transform over recognized text");
+    dateCanvas->cancel_free_transform();
+    require(!w.findChild<QAction*>("ultimateRedrawAll"),"no bulk redraw action");
+    require(ultimate->isChecked(),"mode stays active");
+    ultimate->trigger();
+    require(!dateCanvas->findChild<QWidget*>("ultimateBigBangGuides"),"turning off hides guides");
+    set_bigbang_view(dd,BigBangView::Original);
+    auto sourcePreview=ocr_source_image(dd,{}, {},nullptr);
+    require(sourcePreview && sourcePreview->image.convertToFormat(QImage::Format_RGB32)==sample,"original view exactly reproduces source pixels");
+    set_bigbang_view(dd,BigBangView::Edit);
+    require(dd.layers()[1].visible() && !dd.layers()[2].layer_style().color_overlays.front().enabled,"edited view shows paper and native text colors");
+    const auto saved=psd::DocumentIo::read(psd::DocumentIo::write_layered_rgb8(dd));
+    require(saved.layers().size()==3 && studio_layer_settings(saved.layers()[2].children().front(),"paut").contains("linkDay"),"PSD preserves text layout and date metadata");
 #endif
+    const int documents = int(w.sessions_.size());
+    w.tile_float_windows();
+    QApplication::processEvents();
+    auto* tilePage = w.findChild<QWidget*>("documentTilePage");
+    require(tilePage && tilePage->isVisible(), "tile page visible inside document workspace");
+    const auto tiles = tilePage->findChildren<QWidget*>("documentFloatWindow", Qt::FindDirectChildrenOnly);
+    require(tiles.size()==documents && std::ranges::all_of(tiles, [](auto* tile) {return !tile->isWindow();}),
+            "all tiled documents use embedded children");
+    w.consolidate_all_to_tabs();
+    require(w.document_tabs_->count()==documents, "consolidate restores each document tab");
     std::cout<<"PASS welcome profiles, pinned image sampling and document, phrase shelves and dock, folder delete/undo, two OneStep routes and PSD reread"<<std::endl;
   }
   static void check_inspector_paints(const QString& dir) {
@@ -1064,6 +1341,20 @@ public:
         auto* tabs=dlg->findChild<QTabWidget*>("paintModes");
         if(!tabs || tabs->count()!=3 || dlg->isModal()){dlg->reject();return;}
         tabs->setCurrentIndex(tab);
+        if (tab == 0 && sample) {
+          auto* canvas = w.canvas_;
+          const QPoint local = canvas->rect().center();
+          const QPoint global = canvas->mapToGlobal(local);
+          dlg->move(global + QPoint(35, 40));
+          QApplication::processEvents();
+          canvas->set_wheel_zooms(false);
+          const auto previous = canvas->zoom();
+          QWheelEvent step(local, global, {}, QPoint(0, 120), Qt::NoButton,
+                           Qt::NoModifier, Qt::NoScrollPhase, false);
+          QApplication::sendEvent(dlg, &step);
+          require(canvas->zoom() > previous && dlg->isVisible(), "zoom canvas while picker owns focus");
+          canvas->set_zoom(previous);
+        }
         if (tab == 0) {
           auto *f = tabs->currentWidget()->findChild<QComboBox *>(
               "inspectorColorFormat");
@@ -1200,6 +1491,57 @@ public:
               "choose image from file and apply tile from inspector");
     }
     std::cout<<"PASS inspector swatches, live canvas sampling, gradient, mixed image paint, PSD round trip, undo"<<std::endl;
+  }
+  static void check_named_accounts(const QString& dir) {
+    MainWindow window;
+    QImage input(50,50,QImage::Format_RGB32);
+    input.fill(Qt::white);
+    const auto path=dir+"/account.png";
+    require(input.save(path),"prepare account test image");
+    window.open_document_path(path);
+    app_settings().setValue("imageServices/delaySubmission",false);
+    OpenAiImagesDialog panel(&window,&window,true);
+    require(QUrl(qEnvironmentVariable("PATCHY_OPENAI_BASE_URL")).host()=="127.0.0.1","loopback fixture required");
+    auto* keys=panel.findChild<QLineEdit*>("openAiImagesKeyEdit");
+    keys->setText("test-account-first");
+    auto* add=panel.findChild<QToolButton*>("addImageAccount");
+    add->menu()->actions().front()->trigger();
+    auto* name=panel.findChild<QLineEdit*>("imageAccountName");
+    name->setText("Second studio");
+    emit name->editingFinished();
+    keys->setText("test-account-second");
+    auto* second=panel.findChild<QCheckBox*>("imageAccountCheck3");
+    auto* first=panel.findChild<QCheckBox*>("imageAccountCheck0");
+    require(second->isChecked() && second->text()=="Second studio","editable account name on the selection strip");
+    first->click();
+    require(first->isChecked() && second->isChecked() && keys->text()=="test-account-first","same provider with two independent keys");
+    panel.show_operation(OpenAiImagesDialog::CreateTab);
+    panel.findChild<QPlainTextEdit*>("openAiImagesPromptEdit")->setPlainText("two separate accounts");
+    panel.findChild<QPushButton*>("imageDispatchModels")->click();
+    auto* board=panel.findChild<QDialog*>("studioDealer");
+    require(board && board->isVisible(),"named accounts open dealer");
+    int selected=0;
+    for (auto* card : board->findChildren<QFrame*>("dealerModel"))
+      selected+=card->findChild<QCheckBox*>()->isChecked();
+    require(selected==2,"dealer inherits both named accounts");
+    const auto before=std::as_const(window).document().layers().size();
+    board->findChild<QPushButton*>("dealerSubmit")->click();
+    QElapsedTimer timer;
+    timer.start();
+    while (panel.busy() && timer.elapsed()<10000) QApplication::processEvents(QEventLoop::AllEvents,50);
+    require(!panel.busy() && std::as_const(window).document().layers().size()==before+2,"one result for each named account");
+    board->close();
+    panel.show_operation(OpenAiImagesDialog::EditTab);
+    add->menu()->actions().last()->trigger();
+    require(panel.findChild<QLineEdit*>("imageServiceModel")->text()=="qwen-image-2.1-turbo","Qwen edit account preset");
+    auto* qwen=panel.findChild<QCheckBox*>("imageAccountCheck4");
+    panel.show_operation(OpenAiImagesDialog::RemoveTab);
+    if(!qwen->isChecked())qwen->click();
+    panel.show_operation(OpenAiImagesDialog::EditTab);
+    require(!qwen->isChecked(),"editing recalls its own model selection");
+    panel.show_operation(OpenAiImagesDialog::RemoveTab);
+    require(qwen->isChecked(),"removal recalls Qwen");
+    std::cout<<"PASS named accounts execute independently"<<std::endl;
   }
   static void check_dispatch(const QString& dir) {
     const QUrl url(qEnvironmentVariable("PATCHY_OPENAI_BASE_URL"));
@@ -1712,7 +2054,7 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
-      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.46.42 Beta");
+      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.46.43 Beta");
       require(w.windowTitle() == studioTitle, "welcome window title");
       {
         const QString folder = dir + "/Templates";
@@ -1767,7 +2109,7 @@ public:
         QApplication::sendEvent(fileList->viewport(), &zoom);
         require(slider->value() == oldZoom + slider->singleStep(), "wheel updates this card's slider");
         const auto* fork = restored.findChild<QLabel*>("startPanelFork");
-        require(fork && fork->text().contains("https://github.com/ikun2027/Patchy-Pro") && fork->text().contains("76 additional features"), "fork credit and feature count");
+        require(fork && fork->text().contains("https://github.com/ikun2027/Patchy-Pro") && fork->text().contains("83 additional features"), "fork credit and feature count");
         slider->setValue(256);
         const int largeCell = fileList->grid_cell_size().width();
         slider->setValue(68);
@@ -2356,7 +2698,7 @@ public:
     require(barStart != bar->pos(), "handle moves selection bar");
     pin->click();
     require(app_settings().value("studio/selectionBarPinned").toBool() &&
-            app_settings().value("studio/selectionBarPosition").toPoint()==bar->pos(), "pin keeps canvas location");
+            app_settings().value("studio/selectionBarScreenPosition").toPoint()==bar->pos(), "pin keeps canvas location");
     pin->click();
     require(!app_settings().value("studio/selectionBarPinned").toBool(), "release pin");
     require(w.findChild<QToolBar*>("Options") && w.findChild<QToolBar*>("Options")->isVisible(), "tool options visible");
@@ -2862,6 +3204,32 @@ int main(int argc, char **argv) {
   patchy::ui::openai::isolate_key_stores_for_testing(tmp.filePath("test-credentials"));
   patchy::ui::LocalizationManager::instance().set_language(qEnvironmentVariable("PATCHY_TEST_LANGUAGE", QStringLiteral("en")), false);
   try {
+    if (argc == 3 && QByteArray(argv[1]) == "--check-bill-fonts") {
+      using namespace patchy::ui;
+      const QDir fonts(QCoreApplication::applicationDirPath()+"/fonts/patchy-pro");
+      for (const auto& file : fonts.entryList({"*.otf"}))
+        if (QFontDatabase::addApplicationFont(fonts.filePath(file)) < 0) return 2;
+      QFile manifest(QString::fromLocal8Bit(argv[2]));
+      if (!manifest.open(QIODevice::ReadOnly)) return 2;
+      const auto cases = QJsonDocument::fromJson(manifest.readAll()).array();
+      int matched=0, expectedDisplay=0, foundDisplay=0;
+      for (const auto& entry : cases) {
+        const auto row=entry.toObject(); const auto box=row["box"].toArray();
+        const QImage pixels(row["path"].toString());
+        if (pixels.isNull() || box.size()!=4) return 2;
+        patchy::ocr::Line line;
+        line.text=row["text"].toString().toStdString();
+        line.box={box[0].toDouble(),box[1].toDouble(),box[2].toDouble(),box[3].toDouble()};
+        const auto result=match_bigbang_face({},line,pixels,{{"system","iOS"},{"app",row["app"]}});
+        const bool display=result.family.endsWith("+display");
+        matched += row["display"].toBool() ? display : result.family.endsWith("+text");
+        expectedDisplay += row["display"].toBool();
+        foundDisplay += display;
+      }
+      std::cout << "Matched " << matched << "/" << cases.size() << ", Display expected " << expectedDisplay
+                << ", selected " << foundDisplay << std::endl;
+      return cases.isEmpty() ? 1 : 0;
+    }
     if (argc == 2 && QByteArray(argv[1]) == "--check-native-dealer") {patchy::ui::check_native_dealer(tmp.path());return 0;}
     if (argc == 3 && QByteArray(argv[1]) == "--check-layer-display") {
       patchy::ui::StudioActionTest::check_layer_display(QFileInfo(QString::fromLocal8Bit(argv[2])).absoluteFilePath());
@@ -2909,6 +3277,7 @@ int main(int argc, char **argv) {
     }
     if (argc == 2 && (QByteArray(argv[1]) == "--check-inspector-paints" || QByteArray(argv[1]) == "--check-native-paints")) {patchy::ui::StudioActionTest::check_inspector_paints(tmp.path());return 0;}
     if (argc == 2 && QByteArray(argv[1]) == "--check-record-compose") { patchy::ui::StudioActionTest::check_composition(); return 0; }
+    if (argc == 2 && QByteArray(argv[1]) == "--check-named-accounts") { patchy::ui::StudioActionTest::check_named_accounts(tmp.path()); return 0; }
     if (argc == 2 && QByteArray(argv[1]) == "--check-dispatch") {
       patchy::ui::StudioActionTest::check_dispatch(tmp.path());
       return 0;

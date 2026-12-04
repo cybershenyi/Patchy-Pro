@@ -36,7 +36,7 @@ QString RecoveryInstanceFolder::recovery_root() {
   if (!override_dir.isEmpty()) {
     return QDir(override_dir).absolutePath();
   }
-  const QString selected = app_settings().value(kScratchPath).toString();
+  const QString selected = app_settings().value(kScratchOrder).toStringList().isEmpty() ? app_settings().value(kScratchPath).toString() : scratch_directory();
   if (scratch_location_available(selected)) return scratch_recovery_root(selected);
   // Local, not roaming: recovery belongs to this machine's sessions (app_data_migration.hpp).
   return QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)).filePath(QStringLiteral("AutoRecover"));

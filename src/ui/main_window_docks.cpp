@@ -1,3 +1,6 @@
+#include "ui/palette_glyph.hpp"
+#include "psd/psd_document_io.hpp"
+#include "core/layer_render_utils.hpp"
 #include "ui/ocr_clipboard.hpp"
 #include "core/layer_tree.hpp"
 #include "core/smart_object.hpp"
@@ -3069,7 +3072,19 @@ void MainWindow::create_docks() {
     designOuter->insertWidget(0, shape);
     color_properties_sync_.push_back([color,shape,designBody] { designBody->setVisible(color->isHidden() && shape->isHidden()); });
   }
-  const auto layoutAndComponents = [this](QVBoxLayout *stack) {
+  const auto designCommand=[this](const char* id,const char* buttonName,const char* en,const char* zh,QKeySequence keys){
+    auto* action=new QAction(this);
+    action->setObjectName(QString::fromLatin1(id));
+    register_retranslation([=]{action->setText(LocalizationManager::instance().current_language().startsWith("zh")?QString::fromUtf8(zh):QString::fromUtf8(en));});
+    addAction(action);
+    register_hotkey(action,QString::fromLatin1(id),keys,QStringLiteral("layer"));
+    action->setShortcutVisibleInContextMenu(true);
+    connect(action,&QAction::triggered,this,[this,buttonName]{if(auto* b=findChild<QPushButton*>(buttonName)) b->click();});
+    return action;
+  };
+  auto* autoLayoutCommand=designCommand("layer.auto_layout","createStudioAutoLayout","Create auto layout","创建自动布局",QKeySequence(Qt::SHIFT|Qt::Key_A));
+  auto* componentCommand=designCommand("layer.create_component","createStudioComponent","Create component","创建组件",QKeySequence(Qt::CTRL|Qt::ALT|Qt::Key_K));
+  const auto layoutAndComponents = [this,autoLayoutCommand,componentCommand](QVBoxLayout *stack) {
     auto *panel = new QWidget(stack->parentWidget());
     panel->setObjectName("studioLayoutComponents");
     auto *body = new QVBoxLayout(panel);
@@ -3084,7 +3099,9 @@ void MainWindow::create_docks() {
     body->addLayout(buttons);
     auto *create = new QPushButton(label("Auto layout", "自动布局"));
     auto *component = new QPushButton(label("Create component", "创建组件"));
+    create->setObjectName("createStudioAutoLayout");
     buttons->addWidget(create);
+    component->setObjectName("createStudioComponent");
     buttons->addWidget(component);
     auto *settings = new QWidget(panel);
     auto *form = new QFormLayout(settings);
@@ -3101,7 +3118,7 @@ void MainWindow::create_docks() {
       refresh_layer_controls();
       canvas_->document_changed();
     };
-    const auto update = [=, this](const QString &key, int value) {
+    const auto applyLayout = [=, this](const QJsonObject& changes) {
       auto *g = group();
       if (!g || preview_dialog_edit_locked())
         return;
@@ -3109,11 +3126,17 @@ void MainWindow::create_docks() {
       if (data.isEmpty())
         return;
       push_undo_snapshot(create->text());
-      data[key] = value;
+      for(auto it=changes.begin();it!=changes.end();++it) data[it.key()]=it.value();
       set_studio_layer_settings(*g, "paut", data);
       reflow_studio_group(document(), *g);
       refresh();
     };
+    const auto update = [applyLayout](const QString& key,int value) { applyLayout({{key,value}}); };
+    auto* layoutTitle = new QLabel(label("Auto layout", "自动布局"));
+    auto headingFont = layoutTitle->font();
+    headingFont.setBold(true);
+    layoutTitle->setFont(headingFont);
+    form->addRow(layoutTitle);
     const auto pair = [&](QString title) {
       auto *row = new QHBoxLayout;
       row->setSpacing(3);
@@ -3143,9 +3166,15 @@ void MainWindow::create_docks() {
               [=](int v) { update(key, v); });
     };
     auto *flow = pair(label("Flow", "排列"));
-    combo(flow, "flow",
-          {label("Horizontal", "横向"), label("Vertical", "纵向")}, 0);
-    numeric(flow, "gap", label("Gap", "间距"), 8);
+    QList<QPushButton*> directions;
+    for (const auto& title : {label("→ Horizontal","→ 横向"), label("↓ Vertical","↓ 纵向")}) {
+      auto* button = new QPushButton(title);
+      button->setCheckable(true);
+      flow->addWidget(button);
+      const int index = directions.size();
+      directions << button;
+      connect(button,&QPushButton::clicked,panel,[=]{update("flow",index);});
+    }
     const QStringList modes{label("Hug contents", "适应内容"),
                             label("Fixed", "固定"),
                             label("Fill canvas", "填满画布")};
@@ -3160,8 +3189,27 @@ void MainWindow::create_docks() {
     const QStringList vertical{label("Top", "上"), label("Middle", "中"),
                                label("Bottom", "下")};
     auto *align = pair(label("Alignment", "内容对齐"));
-    combo(align, "alignX", horizontal, 1);
-    combo(align, "alignY", vertical, 1);
+    auto* pad = new QGridLayout;
+    pad->setSpacing(0);
+    align->addLayout(pad);
+    QList<QToolButton*> alignmentPoints;
+    for (int y=0;y<3;++y) for (int x=0;x<3;++x) {
+      auto* point = new QToolButton;
+      point->setCheckable(true);
+      point->setText(QStringLiteral("·"));
+      point->setFixedSize(22,18);
+      const auto syncName=[point,en=vertical[y]+" "+horizontal[x],cn=translations->value(vertical[y])+translations->value(horizontal[x])] {
+        const auto name=LocalizationManager::instance().current_language().startsWith("zh") ? cn : en;
+        point->setAccessibleName(name);
+        point->setToolTip(name);
+      };
+      register_retranslation(syncName);
+      syncName();
+      pad->addWidget(point,y,x);
+      alignmentPoints << point;
+      connect(point,&QToolButton::clicked,panel,[=]{applyLayout({{"alignX",x},{"alignY",y}});});
+    }
+    numeric(align, "gap", label("Gap", "间距"), 8);
     auto *inset = pair(label("Padding", "内边距"));
     numeric(inset, "left", horizontal[0], 16);
     numeric(inset, "right", horizontal[2], 16);
@@ -3177,17 +3225,9 @@ void MainWindow::create_docks() {
       const auto ids = selected_layer_ids();
       if (ids.size() < 2)
         return false;
-      int shapes = 0;
-      for (const auto id : ids) {
-        const auto *l = std::as_const(document()).find_layer(id);
-        if (!l || layer_is_document_background(id))
-          return false;
-        if (l->vector_shape())
-          ++shapes;
-        else if (!layer_is_text(*l))
-          return false;
-      }
-      return shapes == 1;
+      for (const auto id : ids)
+        if (!std::as_const(document()).find_layer(id) || layer_is_document_background(id)) return false;
+      return true;
     };
     connect(create, &QPushButton::clicked, panel, [=, this] {
       if (!validLayout() || preview_dialog_edit_locked())
@@ -3199,14 +3239,20 @@ void MainWindow::create_docks() {
       auto &layers = g->children();
       auto it = std::ranges::find_if(
           layers, [](const Layer &l) { return l.vector_shape() != nullptr; });
-      if (it == layers.end())
-        return;
-      std::rotate(layers.begin(), it, it + 1);
-      const auto bounds = layers.front().bounds();
-      set_studio_layer_settings(*g, "paut",
-                                {{"version", 1},
-                                 {"width", std::max(1, bounds.width)},
-                                 {"height", std::max(1, bounds.height)}});
+      // A single shape enclosing every other item is the button background.
+      // Otherwise all selected elements participate in the flow.
+      const auto encloses=[&](const Layer& frame) {
+        const auto b=frame.bounds();
+        const QRect box(b.x,b.y,b.width,b.height);
+        return std::ranges::all_of(layers,[&](const Layer& item){
+          const auto v=item.bounds();return item.id()==frame.id() || box.contains(QRect(v.x,v.y,v.width,v.height));});
+      };
+      const bool background=it!=layers.end() && encloses(*it);
+      if (background) std::rotate(layers.begin(),it,it+1);
+      else std::stable_sort(layers.begin(),layers.end(),[](const Layer& a,const Layer& b){return a.bounds().x<b.bounds().x;});
+      const auto bounds=background ? layers.front().bounds() : layer_render_bounds(*g);
+      if (!background) g->set_bounds(bounds);
+      set_studio_layer_settings(*g,"paut",{{"version",1},{"contentFrame",!background},{"width",std::max(1,bounds.width)},{"height",std::max(1,bounds.height)}});
       g->set_name(create->text().toStdString());
       reflow_studio_group(document(), *g);
       refresh();
@@ -3230,6 +3276,9 @@ void MainWindow::create_docks() {
     auto *actions = new QGridLayout(componentBar);
     actions->setContentsMargins(0, 0, 0, 0);
     actions->setSpacing(3);
+    auto* componentTitle=new QLabel(panel);
+    componentTitle->setFont(headingFont);
+    body->addWidget(componentTitle);
     body->addWidget(componentBar);
     const auto cmd = [&](QString title, int r, int c) {
       auto *b = new QPushButton(title);
@@ -3239,7 +3288,18 @@ void MainWindow::create_docks() {
     auto *edit = cmd(label("Edit contents", "编辑内容"), 0, 0);
     auto *instance = cmd(label("New instance", "创建实例"), 0, 1);
     auto *reset = cmd(label("Reset contents", "恢复母版内容"), 1, 0);
-    auto *push = cmd(label("Push contents to main", "推送内容到母版"), 1, 1);
+    auto *push = cmd(label("Push to main", "推送内容到母版"), 1, 1);
+    auto* locate=cmd(label("Go to main","定位母版"),2,0);
+    auto* detach=cmd(label("Detach instance","解除实例关联"),2,1);
+    instance->setObjectName("createStudioInstance");edit->setObjectName("editStudioComponent");
+    reset->setObjectName("resetStudioInstance");push->setObjectName("pushStudioInstance");
+    locate->setObjectName("locateStudioMaster");detach->setObjectName("detachStudioInstance");
+    connect(locate,&QPushButton::clicked,panel,[=,this]{
+      auto* layer=group();if(!layer)return;
+      const auto* master=studio_component_master(document(),studio_layer_settings(*layer,"pcmp")["family"].toString());
+      if(master){const auto id=master->id();select_layers_in_layer_list({id},id);reveal_layer_in_layer_list(id);refresh_layer_controls();}
+    });
+    connect(detach,&QPushButton::clicked,this,&MainWindow::convert_smart_object_to_layers);
     connect(edit, &QPushButton::clicked, this,
             &MainWindow::open_smart_object_contents);
     connect(instance, &QPushButton::clicked, panel, [=, this] {
@@ -3293,6 +3353,20 @@ void MainWindow::create_docks() {
       if (!refresh_smart_object_layers_for_source(draft, affected, *image, 72,
                                                   false, true, destination))
         return;
+      if(publish){
+        try{
+          source=document().metadata().smart_objects.find(localId);if(!source)return;
+          const auto* previous=document().metadata().smart_objects.find(masterId);
+          if(!previous || !previous->file_bytes || !source->file_bytes)return;
+          auto base=psd::DocumentIo::read(*previous->file_bytes);ensure_component_layer_ids(base,false);
+          auto current=psd::DocumentIo::read(*source->file_bytes);ensure_component_layer_ids(current,false);
+          if(!update_component_overrides(draft,data["family"].toString(),masterId,localId,base,current,
+             [&](const auto& uuid,const auto& target){
+               const auto preview=decode_smart_object_source_image(target);
+               return preview && refresh_smart_object_layers_for_source(draft,uuid,*preview,current.print_settings().horizontal_ppi,false);
+             }))return;
+        }catch(const std::exception& e){show_status_error(QString::fromUtf8(e.what()));return;}
+      }
       push_undo_snapshot(publish ? push->text() : reset->text());
       document() = std::move(draft);
       refresh();
@@ -3301,15 +3375,20 @@ void MainWindow::create_docks() {
     connect(push, &QPushButton::clicked, panel, [=] { applyContents(true); });
     color_properties_sync_.push_back([=, this] {
       auto *l = group();
-      const auto cfg = l ? studio_layer_settings(*l, "paut") : QJsonObject{};
+      const auto cfg = l && l->kind()==LayerKind::Group ? studio_layer_settings(*l, "paut") : QJsonObject{};
       const auto cmp = l ? studio_layer_settings(*l, "pcmp") : QJsonObject{};
       const auto ids =
           has_active_document() ? selected_layer_ids() : std::vector<LayerId>{};
       panel->setVisible(!cfg.isEmpty() || !cmp.isEmpty() || ids.size() > 1);
+      autoLayoutCommand->setEnabled(validLayout() && !preview_dialog_edit_locked());
+      componentCommand->setEnabled(l && !layer_is_document_background(l->id()) && !preview_dialog_edit_locked() && (ids.size()>1 || cmp.isEmpty()));
       settings->setVisible(!cfg.isEmpty());
       create->setVisible(cfg.isEmpty() && validLayout());
       component->setVisible(cmp.isEmpty());
       componentBar->setVisible(!cmp.isEmpty());
+      componentTitle->setVisible(!cmp.isEmpty());
+      const bool zh=LocalizationManager::instance().current_language().startsWith("zh");
+      componentTitle->setText(cmp["master"].toBool() ? (zh?"◈  组件母版":"◈  Main component") : (zh?"◇  组件实例":"◇  Instance"));
       push->setVisible(!cmp["master"].toBool());
       reset->setVisible(!cmp["master"].toBool());
       const auto *master =
@@ -3318,10 +3397,18 @@ void MainWindow::create_docks() {
       const bool overrideExists =
           master && l &&
           smart_object_source_uuid(*master) != smart_object_source_uuid(*l);
+      locate->setVisible(!cmp["master"].toBool());locate->setEnabled(master!=nullptr);
+      detach->setVisible(!cmp["master"].toBool());
       push->setEnabled(overrideExists);
       reset->setEnabled(overrideExists);
       if (cfg.isEmpty())
         return;
+      for(int i=0;i<directions.size();++i) directions[i]->setChecked(cfg["flow"].toInt()==i);
+      const int aligned=3*cfg["alignY"].toInt(1)+cfg["alignX"].toInt(1);
+      for(int i=0;i<alignmentPoints.size();++i) {
+        alignmentPoints[i]->setChecked(i==aligned);
+        alignmentPoints[i]->setText(i==aligned ? QStringLiteral("●") : QStringLiteral("·"));
+      }
       for (auto *c : settings->findChildren<QComboBox *>()) {
         const auto key = c->property("layoutKey").toString();
         c->setCurrentIndex(cfg[key].toInt(c->property("fallback").toInt()));
@@ -3347,7 +3434,7 @@ void MainWindow::create_docks() {
     for (auto *b : panel->findChildren<QPushButton *>())
       bind(b->text(), [b](QString t) { b->setText(t); });
     for (auto *l : panel->findChildren<QLabel *>())
-      bind(l->text(), [l](QString t) { l->setText(t); });
+      if(l!=componentTitle) bind(l->text(), [l](QString t) { l->setText(t); });
     for (auto *c : panel->findChildren<QComboBox *>())
       for (int i = 0; i < c->count(); ++i)
         bind(c->itemText(i), [c, i](QString t) { c->setItemText(i, t); });
@@ -3526,7 +3613,7 @@ void MainWindow::create_docks() {
       painter.drawLine(start,26,i == 3 ? 29 : start+14,26);
       painter.end();
       glyph.setDevicePixelRatio(2);
-      button->setIcon(QIcon(glyph));
+      button->setIcon(QIcon(new PaletteGlyph(QIcon(glyph))));
       register_retranslation([button,label=justifyLabels[i]] {
         button->setToolTip(tr(label));
         button->setAccessibleName(tr(label));
@@ -3734,8 +3821,9 @@ void MainWindow::create_docks() {
   auto* big_bang = create_big_bang_dock(this);
   if (auto* button = findChild<QToolButton*>("studioOcrClipboard")) {
     connect(big_bang, &QDockWidget::visibilityChanged, button->defaultAction(), &QAction::setChecked);
+    if (auto* menu = menuBar()->findChild<QMenu*>("windowMenu")) menu->addAction(button->defaultAction());
   }
-  if (auto* menu = menuBar()->findChild<QMenu*>("windowMenu")) menu->addAction(big_bang->toggleViewAction());
+
   // The native docks own the contents. Keep the legacy layout model out
   // of the workspace splitter so it can never reserve canvas width.
   panel_column_->setParent(this);

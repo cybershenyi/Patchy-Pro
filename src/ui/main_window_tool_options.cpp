@@ -1,3 +1,5 @@
+#include <QListWidget>
+#include <QLineEdit>
 // MainWindow's tool and options-bar state, split out of main_window.cpp: the
 // brush-tip/pattern/gradient/style preset-library accessors and brush-tip
 // import/define flows, the selected-layer id queries and per-layer
@@ -1071,6 +1073,12 @@ void MainWindow::add_brush_context_rows(QMenu& menu, CanvasTool tool) {
     auto* slider = new QSlider(Qt::Horizontal, panel);
     slider->setObjectName(object_name + QStringLiteral("Slider"));
     slider->setMinimumWidth(120);
+    slider->setFixedHeight(22);
+    slider->setStyleSheet(QStringLiteral(
+        "QSlider::groove:horizontal { height: 4px; background: palette(mid); }"
+        "QSlider::handle:horizontal { width: 10px; margin: -4px 0; border-radius: 1px;"
+        " background: palette(button-text); border: 1px solid palette(dark); }"
+        "QSlider::handle:horizontal:pressed { background: palette(highlight); }"));
     if (curved) {
       bind_curved_slider(*slider, *spin);
     } else {
@@ -1130,6 +1138,30 @@ void MainWindow::add_brush_context_rows(QMenu& menu, CanvasTool tool) {
   if (smoothing) {
     mirror(BrushSettingGlyphKind::Smoothing, tr("Smooth:"), QStringLiteral("canvasBrushSmoothingSpin"),
            QStringLiteral("brushSmoothingSpin"), false);
+  }
+  if (brush_tip_picker_ && tool_paints_with_brush_tip(tool)) {
+    auto* search = new QLineEdit(panel);
+    search->setPlaceholderText(BrushTipPicker::tr("Filter"));
+    search->setClearButtonEnabled(true);
+    auto* tips = new QListWidget(panel);
+    tips->setObjectName("contextBrushPresets");
+    tips->setGridSize(QSize(180, 32));
+    tips->setIconSize(QSize(28, 28));
+    tips->setFixedHeight(104);
+    auto populate = [this,tips](const QString& filter) {
+      brush_tip_picker_->fill_tip_list(tips, {}, filter);
+    };
+    populate({});
+    connect(search, &QLineEdit::textChanged, tips, populate);
+    auto choose = [this,refresh_preview](QListWidgetItem* item) {
+      if (!item) return;
+      set_active_brush_tip(item->data(Qt::UserRole).toString(), true);
+      refresh_preview();
+    };
+    connect(tips, &QListWidget::itemClicked, panel, choose);
+    connect(tips, &QListWidget::itemActivated, panel, choose);
+    grid->addWidget(search, row++, 0, 1, 4);
+    grid->addWidget(tips, row++, 0, 1, 4);
   }
   auto* action = new QWidgetAction(&menu);
   action->setObjectName(QStringLiteral("canvasBrushSettingsAction"));
@@ -5014,7 +5046,7 @@ void MainWindow::refresh_options_bar() {
     crop_apply_button_->setEnabled(edit_allowed && canvas_ != nullptr && canvas_->crop_session_active());
   }
   if (crop_cancel_button_ != nullptr) {
-    crop_cancel_button_->setEnabled(edit_allowed && canvas_ != nullptr && canvas_->crop_session_can_reset());
+    crop_cancel_button_->setEnabled(edit_allowed && canvas_ != nullptr && canvas_->crop_session_active());
   }
   if (crop_straighten_button_ != nullptr) {
     // The canvas owns the state: one line turns it off, and so does any reset of the box.

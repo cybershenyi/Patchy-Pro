@@ -1949,7 +1949,7 @@ void MainWindow::build_tool_palette(ActionBuildContext& ctx) {
   configure_tool_flyout(tool_palette, path_select_menu, path_select_button, path_select_action,
                         {path_select_action, direct_select_action},
                         QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Cycle Path Tools"),
-                        "toolCyclePathAction", "tools.cycle.path_select", QKeySequence(Qt::SHIFT | Qt::Key_A));
+                        "toolCyclePathAction", "tools.cycle.path_select", QKeySequence());
 
   auto* shape_menu = new ToolFlyoutMenu(tr("Shape Tools"), tool_palette);
   shape_menu->setObjectName(QStringLiteral("shapeToolMenu"));

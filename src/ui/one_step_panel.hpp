@@ -19,7 +19,7 @@ inline QEvent::Type one_step_transfer_event() {
 
 class OneStepPanel final : public QListWidget {
 public:
-  struct Project { qint64 id; qint64 revision; QString title; bool active; };
+  struct Project { qint64 id; qint64 revision; QString title; bool active; qint64 parent_id{}; bool psb{}; };
   explicit OneStepPanel(QTabWidget* tabs);
   std::function<QList<Project>()> projects;
   std::function<QImage(qint64)> thumbnail;
@@ -29,6 +29,7 @@ public:
   std::function<std::vector<LayerId>()> selection;
   void set_open(bool open);
 protected:
+  void paintEvent(QPaintEvent*) override;
   bool handle_pointer_event(QObject*, QEvent*);
   void mousePressEvent(QMouseEvent*) override;
   void mouseMoveEvent(QMouseEvent*) override;

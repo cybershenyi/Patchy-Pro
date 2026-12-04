@@ -3809,7 +3809,7 @@ void ui_options_bar_checkboxes_paint_without_a_frame() {
   require_action(window, "toolMoveAction")->trigger();
   settle();
   auto* auto_select = window.findChild<QCheckBox*>(QStringLiteral("moveAutoSelectCheck"));
-  auto* snap = window.findChild<QCheckBox*>(QStringLiteral("moveSnapCheck"));
+  auto* snap = window.findChild<QToolButton*>(QStringLiteral("moveSnapCheck"));
   if (auto_select != nullptr && snap != nullptr) {
     const QRect strip(0, 0, snap->geometry().right() + 8, options->height());
     save_image_artifact("issue167_move_checkboxes", options->grab(strip).toImage());

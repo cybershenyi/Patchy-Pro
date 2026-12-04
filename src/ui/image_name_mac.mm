@@ -1,6 +1,7 @@
 #import <Vision/Vision.h>
 #include "ui/document_file_rename.hpp"
 #include "ui/ocr_clipboard.hpp"
+#include "ui/ultimate_big_bang.hpp"
 
 #include <QDateTime>
 #include <QHash>
@@ -26,6 +27,36 @@ NSArray<VNRecognizedTextObservation*>* recognized_lines(const QImage& image, QSt
     }
     return request.results;
 }
+}
+ocr::Result mac_ocr_fields(const QImage& image, QString* error) {
+  @autoreleasepool {
+    ocr::Result result;
+    for (VNRecognizedTextObservation* obs in recognized_lines(image,error)) {
+      auto text=[obs topCandidates:1].firstObject;
+      if (!text || !text.string.length) continue;
+      const auto box=obs.boundingBox;
+      ocr::Line line;
+      line.text=QString::fromNSString(text.string).toStdString();
+      line.box={box.origin.x*image.width(),(1-CGRectGetMaxY(box))*image.height(),
+                box.size.width*image.width(),box.size.height*image.height()};
+      line.quad=ocr::quad_from_box(line.box);
+      const auto story=QString::fromNSString(text.string);
+      auto runs=bigbang_runs().globalMatch(story);
+      while (runs.hasNext()) {
+        const auto m=runs.next();
+        const auto range=NSMakeRange(m.capturedStart(),m.capturedLength());
+        const auto part=[text boundingBoxForRange:range error:nil];
+        const CGRect r=part.boundingBox;
+        ocr::Word word;
+        word.text=m.captured().toStdString();
+        word.box={r.origin.x*image.width(),(1-CGRectGetMaxY(r))*image.height(),r.size.width*image.width(),r.size.height*image.height()};
+        word.quad=ocr::quad_from_box(word.box);
+        line.words.push_back(std::move(word));
+      }
+      result.lines.push_back(std::move(line));
+    }
+    return result;
+  }
 }
 QStringList mac_ocr_lines(const QImage& image, QString* error) {
   @autoreleasepool {

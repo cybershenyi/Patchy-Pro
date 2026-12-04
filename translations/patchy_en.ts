@@ -31487,10 +31487,6 @@ Y: %2
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Snap moved layers to other layers, guides, the grid, and the canvas (View &gt; Snap). Choose the targets under View &gt; Snap To.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Finish the current drag before aligning layers</source>
         <translation type="unfinished"></translation>
     </message>
@@ -33381,10 +33377,6 @@ Patchy can download the update, replace this AppImage, and start again. You will
     </message>
     <message>
         <source>Auto-Nest Layers</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>A layer moved onto an artboard joins it, and one moved off every artboard leaves it</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -38802,6 +38794,10 @@ This cannot be undone. The files themselves are not deleted.</source>
     </message>
     <message>
         <source>%1 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Baseline shift</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

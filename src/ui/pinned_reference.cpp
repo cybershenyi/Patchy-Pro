@@ -1,7 +1,12 @@
 #include "ui/pinned_reference.hpp"
 #include "ui/app_settings.hpp"
 #include "ui/tool_cursors.hpp"
+#include "ui/localization.hpp"
 #include <QApplication>
+#include <QDockWidget>
+#include <QToolBar>
+#include <QLabel>
+#include <QTimer>
 #include <QDragEnterEvent>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -27,18 +32,18 @@ QIcon red_pin() {
   p.scale(3,3);
   p.translate(16,15);
   QLinearGradient metal(-1,0,2,0);
-  metal.setColorAt(0,QColor("#717a84")); metal.setColorAt(.55,Qt::white); metal.setColorAt(1,QColor("#69747b"));
+  metal.setColorAt(0,QColor("#717a84")); metal.setColorAt(.55,Qt::white); metal.setColorAt(1,QColor("#69747b"));  // color-literal-ok: reference pin artwork over the image
   p.setPen(Qt::NoPen); p.setBrush(metal);
   p.drawPolygon(QPolygonF{{-1.4,2},{1.6,2},{.4,15},{-.5,13}});
   QLinearGradient lacquer(-8,0,8,0);
-  lacquer.setColorAt(0,QColor("#851525")); lacquer.setColorAt(.24,QColor("#f3414a"));
-  lacquer.setColorAt(.48,QColor("#ff7970")); lacquer.setColorAt(.76,QColor("#d72230")); lacquer.setColorAt(1,QColor("#98192c"));
+  lacquer.setColorAt(0,QColor("#851525")); lacquer.setColorAt(.24,QColor("#f3414a"));  // color-literal-ok: reference pin artwork over the image
+  lacquer.setColorAt(.48,QColor("#ff7970")); lacquer.setColorAt(.76,QColor("#d72230")); lacquer.setColorAt(1,QColor("#98192c"));  // color-literal-ok: reference pin artwork over the image
   QPainterPath body;
   body.moveTo(-5,-9);body.cubicTo(-4,-5,-3,-2,-6,0);body.cubicTo(-12,4,-7,7,0,7);
   body.cubicTo(7,7,12,4,6,0);body.cubicTo(3,-2,4,-6,5,-9);body.closeSubpath();
-  p.setPen(QPen(QColor("#861626"),.65));p.setBrush(lacquer);p.drawPath(body);
+  p.setPen(QPen(QColor("#861626"),.65));p.setBrush(lacquer);p.drawPath(body);  // color-literal-ok: reference pin artwork over the image
   p.drawRoundedRect(QRectF(-6.4,-12.3,12.8,5.3),2.5,2);
-  p.setPen(QPen(QColor("#ffd0bb"),.85,Qt::SolidLine,Qt::RoundCap));p.drawLine(QPointF(-3,-11),QPointF(1,-11.2));
+  p.setPen(QPen(QColor("#ffd0bb"),.85,Qt::SolidLine,Qt::RoundCap));p.drawLine(QPointF(-3,-11),QPointF(1,-11.2));  // color-literal-ok: reference pin artwork over the image
   p.end(); pix.setDevicePixelRatio(3); return QIcon(pix);
 }
 QImage read_image(const QString& path) {
@@ -51,7 +56,7 @@ public:
   PinWindow(QWidget* parent,QImage img,QString title,
             std::function<void(const QImage&,const QString&)> open,
             std::function<bool(std::optional<QColor>,bool)> sample)
-      : QWidget(parent,Qt::Tool|Qt::FramelessWindowHint|Qt::WindowStaysOnTopHint|Qt::NoDropShadowWindowHint),
+      : QWidget(parent,Qt::Tool|Qt::FramelessWindowHint|Qt::WindowStaysOnTopHint),
         image_(std::move(img)),sample_(std::move(sample)) {
     setObjectName("studioPinnedReference");
     setWindowTitle(title);
@@ -84,10 +89,13 @@ protected:
     p.save();
     p.translate(pin_rect().topLeft());
     p.scale(pinSize / 32.0, pinSize / 32.0);
+    QRadialGradient shadow(QPointF(18,21),12);
+    shadow.setColorAt(0,QColor(0,0,0,105));shadow.setColorAt(1,Qt::transparent);  // color-literal-ok: reference pin artwork over the image
+    p.setPen(Qt::NoPen);p.setBrush(shadow);p.drawEllipse(QRectF(7,11,22,21));
     red_pin_icon_.paint(&p,QRect(0,0,32,32));
     p.restore();
     if (underMouse()) {
-      p.setPen(QPen(Qt::white,1.5));for (int k : {5,9,13}) p.drawLine(width()-k,height()-3,width()-3,height()-k);
+      p.setPen(QPen(Qt::white,1.5));for (int k : {5,9,13}) p.drawLine(width()-k,height()-3,width()-3,height()-k);  // color-literal-ok: reference pin artwork over the image
     }
   }
   void resizeEvent(QResizeEvent*) override {
@@ -172,8 +180,28 @@ private:
 }
 PinReferenceButton::PinReferenceButton(QWidget* parent):QToolButton(parent) {
   setObjectName("studioPinReference");
-  setIcon(red_pin());setAcceptDrops(true);
+  setIcon(red_pin());
+  setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  setAcceptDrops(true);
+  setStyleSheet("QToolButton#studioPinReference {border: 1px dashed palette(mid); border-radius: 4px; padding: 3px 6px;}"
+                "QToolButton#studioPinReference:hover {border-color: palette(highlight); background: palette(midlight);}");
+  target_=new QLabel(this, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus);
+  target_->setObjectName("studioPinDropZone");
+  target_->setAttribute(Qt::WA_ShowWithoutActivating);
+  target_->setAcceptDrops(true);
+  target_->setAlignment(Qt::AlignCenter);
+  target_->setStyleSheet("QLabel#studioPinDropZone {border: 2px dashed palette(highlight); border-radius: 5px;"
+                         " background: palette(window); color: palette(window-text); padding: 15px;}");
+  target_->installEventFilter(this);
+  dismiss_=new QTimer(this);
+  dismiss_->setSingleShot(true);
+  dismiss_->setInterval(190);
+  connect(dismiss_, &QTimer::timeout, target_, [this] {
+    const QPoint pos=QCursor::pos();
+    if (!rect().contains(mapFromGlobal(pos)) && !target_->rect().contains(target_->mapFromGlobal(pos))) target_->hide();
+  });
   connect(this,&QToolButton::clicked,this,[this]{
+    target_->hide();
     const auto paths=QFileDialog::getOpenFileNames(this,QObject::tr("Pin reference image"),
         app_settings().value("studio/pinnedReferenceDirectory").toString(),QObject::tr("Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff *.heic *.avif);;All files (*)"));
     for(const auto& path:paths) {
@@ -183,6 +211,82 @@ PinReferenceButton::PinReferenceButton(QWidget* parent):QToolButton(parent) {
       pin(std::move(image),QFileInfo(path).fileName());
     }
   });
+}
+void PinReferenceButton::show_target() {
+  dismiss_->stop();
+  const bool zh=LocalizationManager::instance().current_language().startsWith("zh");
+  target_->setText(zh ? QStringLiteral("拖入图片，置顶为参考图") : QStringLiteral("Drop an image to pin it as a reference"));
+  target_->adjustSize();
+  const QRect available=screen()->availableGeometry();
+  QPoint pos=mapToGlobal(QPoint(0,height()));
+  pos.setX(std::clamp(pos.x(),available.left(),std::max(available.left(),available.right()-target_->width()+1)));
+  if (pos.y()+target_->height()>available.bottom()+1) pos.setY(mapToGlobal(QPoint()).y()-target_->height());
+  target_->move(pos);
+  target_->show();
+}
+void PinReferenceButton::enterEvent(QEnterEvent* event) { QToolButton::enterEvent(event); show_target(); }
+void PinReferenceButton::leaveEvent(QEvent* event) { QToolButton::leaveEvent(event); dismiss_->start(); }
+void PinReferenceButton::hideEvent(QHideEvent* event) { target_->hide(); QToolButton::hideEvent(event); }
+void PinReferenceButton::dragLeaveEvent(QDragLeaveEvent* event) { dismiss_->start(); event->accept(); }
+bool PinReferenceButton::eventFilter(QObject* object,QEvent* event) {
+  if (object==target_) {
+    switch (event->type()) {
+      case QEvent::Enter: dismiss_->stop(); break;
+      case QEvent::Leave:
+      case QEvent::DragLeave: dismiss_->start(); break;
+      case QEvent::DragEnter: {
+        auto* drag=static_cast<QDragEnterEvent*>(event);
+        if (drag->mimeData()->hasImage() || drag->mimeData()->hasUrls()) {
+          dismiss_->stop(); drag->acceptProposedAction(); return true;
+        }
+        break;
+      }
+      case QEvent::Drop: dropEvent(static_cast<QDropEvent*>(event)); return true;
+      default: break;
+    }
+  }
+  return QToolButton::eventFilter(object,event);
+}
+bool PinReferenceButton::route_external_image(QWidget* receiver,QDropEvent* event) {
+  if (!receiver || !isVisible() || event->source() || QApplication::activeModalWidget()) return false;
+  auto* main=window();
+  auto* root=receiver->window();
+  if (receiver==target_ || (root!=main && (!qobject_cast<QDockWidget*>(root) || !main->isAncestorOf(root)))) return false;
+  const auto* mime=event->mimeData();
+  if (!mime->hasImage()) {
+    if (!mime->hasUrls()) return false;
+    static const auto formats=QImageReader::supportedImageFormats();
+    for (const auto& url : mime->urls()) {
+      if (!url.isLocalFile() || !formats.contains(QFileInfo(url.toLocalFile()).suffix().toLower().toLatin1())) return false;
+    }
+  }
+  auto* last=main->findChild<QWidget*>("studioAreaCompression");
+  auto* toolbar=qobject_cast<QToolBar*>(parentWidget());
+  if (!toolbar) return false;
+  const auto global=receiver->mapToGlobal(event->position().toPoint());
+  const auto toolbar_rect=QRect(toolbar->mapToGlobal(QPoint()),toolbar->size());
+  const auto start=mapToGlobal(QPoint(-width()/2,0));
+  const int right=(last && last->isVisible()) ? last->mapToGlobal(last->rect().topRight()).x() : mapToGlobal(rect().topRight()).x();
+  const QRect green(QPoint(start.x(),toolbar_rect.top()),QPoint(right,toolbar_rect.bottom()+2*toolbar_rect.height()));
+  auto* actual=QApplication::widgetAt(global);
+  if (!actual || (actual->window()!=main && !main->isAncestorOf(actual))) actual=receiver;
+  bool dock=false;
+  for (QWidget* ancestor=actual; ancestor && ancestor!=main; ancestor=ancestor->parentWidget())
+    if (qobject_cast<QDockWidget*>(ancestor)) { dock=true; break; }
+  const bool pin_zone=green.contains(global) && !dock && root==main;
+  if (!pin_zone && !dock && !(global.y()<=toolbar_rect.bottom()+height() && global.y()>=toolbar_rect.top())) return false;
+  if (event->type()==QEvent::Drop) {
+    target_->hide();
+    if (pin_zone) { dropEvent(event); return event->isAccepted(); }
+    if (mime->hasUrls() && open_files && open_files(event)) return true;
+    const auto image=qvariant_cast<QImage>(mime->imageData());
+    if (image.isNull() || !open_project) return false;
+    QTimer::singleShot(0,this,[this,image] { open_project(image,QObject::tr("Reference image")); });
+  } else if (pin_zone) show_target();
+  else target_->hide();
+  event->setDropAction(Qt::CopyAction);
+  event->accept();
+  return true;
 }
 void PinReferenceButton::pin(QImage image,QString title) {
   auto* ref=new PinWindow(window(),std::move(image),std::move(title),open_project,sample);
@@ -194,9 +298,10 @@ void PinReferenceButton::pin(QImage image,QString title) {
   ref->move(point);ref->show();ref->raise();
 }
 void PinReferenceButton::dragEnterEvent(QDragEnterEvent* e) {
-  if(e->mimeData()->hasUrls() || e->mimeData()->hasImage()) {e->setDropAction(Qt::CopyAction);e->accept();}
+  if(e->mimeData()->hasUrls() || e->mimeData()->hasImage()) {show_target();e->setDropAction(Qt::CopyAction);e->accept();}
 }
 void PinReferenceButton::dropEvent(QDropEvent* e) {
+  target_->hide();
   bool added=false;
   for(const auto& url:e->mimeData()->urls()) {
     if(!url.isLocalFile())continue;

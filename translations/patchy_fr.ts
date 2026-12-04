@@ -31537,10 +31537,6 @@ Y : %2
         <translation>Répartir l&apos;es&amp;pacement vertical</translation>
     </message>
     <message>
-        <source>Snap moved layers to other layers, guides, the grid, and the canvas (View &gt; Snap). Choose the targets under View &gt; Snap To.</source>
-        <translation>Magnétiser les calques déplacés sur les autres calques, les repères, la grille et la zone de travail (Affichage &gt; Magnétisme). Choisissez les cibles dans Affichage &gt; Magnétisme sur.</translation>
-    </message>
-    <message>
         <source>Finish the current drag before aligning layers</source>
         <translation>Terminez le déplacement en cours avant d&apos;aligner les calques</translation>
     </message>
@@ -33458,10 +33454,6 @@ Patchy peut télécharger la mise à jour, remplacer cet AppImage et redémarrer
     <message>
         <source>Auto-Nest Layers</source>
         <translation>Imbriquer les calques auto</translation>
-    </message>
-    <message>
-        <source>A layer moved onto an artboard joins it, and one moved off every artboard leaves it</source>
-        <translation>Un calque déplacé sur un plan de travail le rejoint, et un calque déplacé hors de tous le quitte</translation>
     </message>
     <message>
         <source>Artboard</source>
@@ -38893,6 +38885,10 @@ Cette action est irréversible. Les fichiers eux-mêmes ne sont pas supprimés.<
     <message>
         <source>%1 s</source>
         <translation>%1 s</translation>
+    </message>
+    <message>
+        <source>Baseline shift</source>
+        <translation>Décalage vertical</translation>
     </message>
 </context>
 <context>

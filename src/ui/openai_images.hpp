@@ -358,6 +358,7 @@ void isolate_key_stores_for_testing(const QString& directory);
 void set_key_store_factory_for_testing(std::function<std::unique_ptr<KeyStore>()> factory);
 [[nodiscard]] std::unique_ptr<KeyStore> make_key_store();
 [[nodiscard]] std::unique_ptr<KeyStore> make_seedream_key_store();
+[[nodiscard]] std::unique_ptr<KeyStore> make_account_key_store(const QString& id);
 // OPENAI_API_KEY from the environment, trimmed.
 [[nodiscard]] QString environment_api_key();
 

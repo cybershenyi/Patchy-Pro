@@ -26056,10 +26056,6 @@ Disk space available: %5</source>
         <translation>이동을 사용하여 레이어를 선택할 때 변형 컨트롤 표시</translation>
     </message>
     <message>
-        <source>Snap moved layers to other layers, guides, the grid, and the canvas (View &gt; Snap). Choose the targets under View &gt; Snap To.</source>
-        <translation>이동하는 레이어를 다른 레이어, 안내선, 격자 및 캔버스에 맞춥니다(보기 &gt; 스냅). 보기 &gt; 스냅 대상에서 대상을 선택하세요.</translation>
-    </message>
-    <message>
         <source>Pivot:</source>
         <translation>피벗:</translation>
     </message>
@@ -33346,10 +33342,6 @@ Patchy가 업데이트를 다운로드하고 이 AppImage를 교체한 다음 �
         <translation>레이어 자동 중첩</translation>
     </message>
     <message>
-        <source>A layer moved onto an artboard joins it, and one moved off every artboard leaves it</source>
-        <translation>대지 위로 옮긴 레이어는 그 대지에 들어가고, 모든 대지 밖으로 옮긴 레이어는 대지에서 나옵니다</translation>
-    </message>
-    <message>
         <source>Artboard</source>
         <translation>대지</translation>
     </message>
@@ -38756,6 +38748,10 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>%1 s</source>
         <translation>%1초</translation>
+    </message>
+    <message>
+        <source>Baseline shift</source>
+        <translation>기준선 이동</translation>
     </message>
 </context>
 <context>

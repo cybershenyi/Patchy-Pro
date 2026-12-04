@@ -436,7 +436,9 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   content_layout->addSpacing(ui_text_length(12));
 #endif
   auto* center_row = new QHBoxLayout();
+#ifdef Q_OS_WASM
   center_row->addStretch(1);
+#endif
   center_row->addWidget(column);
   center_row->addStretch(1);
 #ifndef Q_OS_WASM
@@ -466,7 +468,7 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   center_row->addLayout(right);
   auto refreshSpace = [spaceLabel, usage] {
     const QString path = scratch_directory();
-    const QStorageInfo volume(path);
+    const auto volume = scratch_volume(path);
     const auto total = volume.bytesTotal();
     const auto free = volume.bytesAvailable();
     const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
@@ -492,8 +494,8 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
 #else
   desktop_header_ = new QBoxLayout(QBoxLayout::LeftToRight);
   auto* notes = new WelcomeReleaseNotes(this);
-  desktop_header_->addWidget(notes, 1, Qt::AlignTop);
-  desktop_header_->addLayout(center_row, 2);
+  desktop_header_->addWidget(notes, 5, Qt::AlignTop);
+  desktop_header_->addLayout(center_row, 6);
   desktop_header_->setSpacing(ui_text_length(16));
   content_layout->addLayout(desktop_header_);
   retranslation_callbacks_.push_back([notes] { notes->retranslate(); });

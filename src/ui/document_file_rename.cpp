@@ -2,6 +2,7 @@
 
 #include "ui/dialog_utils.hpp"
 #include "ui/qt_paths.hpp"
+#include "ui/export_card_motion.hpp"
 #include "ui/theme_qss.hpp"
 
 #include <QCoreApplication>
@@ -372,15 +373,22 @@ void suggest_dropped_image_name(QTabWidget* tabs, QWidget* canvas, const QString
       QObject::connect(canvas,&QObject::destroyed,card,&QObject::deleteLater);
       const bool zh=LocalizationManager::instance().current_language().startsWith("zh");
       auto* row=new QHBoxLayout(card);
-      row->setContentsMargins(7,4,7,4);
+      row->setContentsMargins(8,5,6,5);
+      row->setSpacing(6);
+      set_themed_style(*card,QStringLiteral(
+          "QFrame#droppedImageNameSuggestion {background:@panel_bg; border:1px solid @panel_border_strong; border-radius:6px;}"
+          "QToolButton {border:1px solid @button_border; border-radius:4px; padding:3px 7px; background:@button_bg; color:@text_primary;}"
+          "QToolButton:hover {border-color:@accent;}"
+          "QToolButton#applyDroppedImageName {background:@accent; color:@text_on_accent; border:1px solid @accent;}"
+          "QToolButton#applyDroppedImageName:hover {background:@accent_pressed_bg;}"));
       auto* preview=new QLabel(card);
       preview->setTextFormat(Qt::PlainText);
-      preview->setText(preview->fontMetrics().elidedText(proposed,Qt::ElideMiddle,190));
+      preview->setText(preview->fontMetrics().elidedText(proposed,Qt::ElideMiddle,std::clamp(tabs->width()-220,140,380)));
       preview->setToolTip(proposed);
       row->addWidget(preview);
       auto* apply=new QToolButton(card);
       apply->setObjectName("applyDroppedImageName");
-      apply->setText(zh ? QStringLiteral("采用图中名称") : QStringLiteral("Use image name"));
+      apply->setText(zh ? QStringLiteral("重命名") : QStringLiteral("Rename"));
       apply->setToolTip(QDir(info.absolutePath()).filePath(proposed));
       auto* skip=new QToolButton(card);
       skip->setText(zh ? QStringLiteral("忽略") : QStringLiteral("Dismiss"));
@@ -400,14 +408,25 @@ void suggest_dropped_image_name(QTabWidget* tabs, QWidget* canvas, const QString
         card->adjustSize();
         auto* bar=tabs->tabBar();
         const auto anchor=bar->mapTo(tabs,bar->tabRect(tabs->indexOf(canvas)).bottomLeft());
-        card->move(std::clamp(anchor.x(),0,std::max(0,tabs->width()-card->width())),anchor.y()+4);
+        const QPoint resting(std::clamp(anchor.x(),0,std::max(0,tabs->width()-card->width())),anchor.y()+4);
+        auto* arrival=new QPropertyAnimation(card,"pos",card);
+        arrival->setDuration(680);
+        arrival->setStartValue(resting+QPoint(4,9));
+        arrival->setKeyValueAt(.68,resting+QPoint(0,-2));
+        arrival->setEndValue(resting);
+        arrival->setEasingCurve(QEasingCurve::OutCubic);
+        arrival->start(QAbstractAnimation::DeleteWhenStopped);
         opacity->setOpacity(0);
         card->show(); card->raise();
         fade->setDuration(340); fade->setStartValue(0.); fade->setEndValue(1.); fade->start();
-        QTimer::singleShot(5340,card,[=] {
-          fade->setDirection(QAbstractAnimation::Backward);
-          QObject::connect(fade,&QPropertyAnimation::finished,card,&QObject::deleteLater);
-          fade->start();
+        QTimer::singleShot(5680,card,[=] {
+          QPixmap snapshot(card->size());
+          snapshot.fill(Qt::transparent);
+          card->render(&snapshot);
+          const QRect origin=card->geometry();
+          card->hide();
+          new ExportCardMotion(tabs,std::move(snapshot),origin,{},{},true,{});
+          card->deleteLater();
         });
       };
       QObject::connect(tabs,&QTabWidget::currentChanged,card,present);

@@ -16947,14 +16947,6 @@ Czy chcesz go zastąpić?</translation>
         <translation>Podziel i kopiuj</translation>
     </message>
     <message>
-        <source>By character</source>
-        <translation>Według znaków</translation>
-    </message>
-    <message>
-        <source>Copy selected</source>
-        <translation>Kopiuj zaznaczenie</translation>
-    </message>
-    <message>
         <source>Recognizing text…</source>
         <translation>Rozpoznawanie tekstu…</translation>
     </message>
@@ -17133,6 +17125,74 @@ Wolne miejsce: %5</translation>
     <message>
         <source>Interface Scale</source>
         <translation>Skala interfejsu</translation>
+    </message>
+    <message>
+        <source>Polished Gold</source>
+        <translation>Złoto polerowane</translation>
+    </message>
+    <message>
+        <source>Metallic Gold</source>
+        <translation>Metaliczne odcienie złota</translation>
+    </message>
+    <message>
+        <source>Champagne Gold</source>
+        <translation>Złoto szampańskie</translation>
+    </message>
+    <message>
+        <source>Rose Gold</source>
+        <translation>Różowe złoto</translation>
+    </message>
+    <message>
+        <source>Antique Gold</source>
+        <translation>Stare złoto</translation>
+    </message>
+    <message>
+        <source>Mirror Gold</source>
+        <translation>Złoto lustrzane</translation>
+    </message>
+    <message>
+        <source>Satin Gold</source>
+        <translation>Złoto satynowe</translation>
+    </message>
+    <message>
+        <source>Add a phrase or drop words here</source>
+        <translation>Dodaj frazę lub upuść tu słowa</translation>
+    </message>
+    <message>
+        <source>Recognized words</source>
+        <translation>Rozpoznane słowa</translation>
+    </message>
+    <message>
+        <source>Global phrases</source>
+        <translation>Frazy globalne</translation>
+    </message>
+    <message>
+        <source>Document phrases</source>
+        <translation>Frazy dokumentu</translation>
+    </message>
+    <message>
+        <source>Pin reference image</source>
+        <translation>Przypnij obraz referencyjny</translation>
+    </message>
+    <message>
+        <source>Open as document</source>
+        <translation>Otwórz jako dokument</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff *.heic *.avif);;All files (*)</source>
+        <translation>Obrazy (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff *.heic *.avif);;Wszystkie pliki (*)</translation>
+    </message>
+    <message>
+        <source>Could not read image</source>
+        <translation>Nie można odczytać obrazu</translation>
+    </message>
+    <message>
+        <source>Reference image</source>
+        <translation>Obraz referencyjny</translation>
+    </message>
+    <message>
+        <source>Save to today’s PSD folder</source>
+        <translation>Zapisz w dzisiejszym folderze PSD</translation>
     </message>
 </context>
 <context>

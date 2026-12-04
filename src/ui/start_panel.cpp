@@ -422,8 +422,18 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   usage->setTextVisible(false);
   usage->setFixedHeight(7);
   usage->setRange(0, 100);
-  right->addWidget(spaceLabel);
-  right->addWidget(usage);
+  auto* scratch = new QPushButton(this);
+  scratch->setObjectName("welcomeScratchSettings");
+  scratch->setAccessibleName(QCoreApplication::translate("patchy::ui::MainWindow", "Scratch disk"));
+  scratch->setCursor(Qt::PointingHandCursor);
+  scratch->setStyleSheet(QStringLiteral("QPushButton#welcomeScratchSettings{border:0;border-radius:4px;background:transparent;} QPushButton#welcomeScratchSettings:hover{background:palette(midlight);}"));
+  auto* capacity = new QVBoxLayout(scratch);
+  capacity->setContentsMargins(6,5,6,5);
+  spaceLabel->setAttribute(Qt::WA_TransparentForMouseEvents);
+  usage->setAttribute(Qt::WA_TransparentForMouseEvents);
+  capacity->addWidget(spaceLabel);
+  capacity->addWidget(usage);
+  right->addWidget(scratch);
   right->addStretch();
   center_row->addLayout(right);
   auto refreshSpace = [spaceLabel, usage] {
@@ -611,7 +621,12 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   auto* shortcuts = new QPushButton(column);
   shortcuts->setObjectName("welcomeHotkeys");
   shortcuts->setCursor(Qt::PointingHandCursor);
+#ifdef Q_OS_WASM
   column_layout->addWidget(shortcuts, 0, Qt::AlignHCenter);
+#else
+  right->insertSpacing(right->count()-1, ui_text_length(6));
+  right->insertWidget(right->count()-1, shortcuts, 0, Qt::AlignLeft);
+#endif
 #ifdef Q_OS_WASM
   column_layout->addSpacing(6);
 #endif
@@ -825,7 +840,7 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
     const auto paths = app_settings().value("studio/pinnedFolders").toStringList();
     folder_card_date_ = QDate::currentDate().toString("yyyy-MM/yyyy.MM.dd");
     const auto today =
-        QDir(studio_archive_root()).filePath(folder_card_date_);
+        studio_today_psd_directory();
     for (int i = 0; i < std::max(4, static_cast<int>(paths.size()) + 1); ++i) {
       const bool daily = i == 0;
       const auto path = daily ? today : paths.value(i - 1);

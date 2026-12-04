@@ -157,9 +157,8 @@ QString resource_icon_key(const QString& value) {
 
 QIcon patchy_app_icon() {
   ensure_icon_resources();
-  // Brand artwork is shared with the packaged OS icons, not recolored as a
-  // toolbar glyph. The SVG icon engine keeps large and high-DPI icons sharp.
-  return QIcon(QStringLiteral(":/patchy/branding/logo.svg"));
+  // Use the same authored artwork as the packaged OS icons in every theme.
+  return QIcon(QStringLiteral(":/patchy/branding/logo.png"));
 }
 
 namespace {

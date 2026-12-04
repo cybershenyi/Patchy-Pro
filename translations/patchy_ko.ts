@@ -16833,14 +16833,6 @@ Do you want to replace it?</source>
         <translation>단어로 나누어 복사</translation>
     </message>
     <message>
-        <source>By character</source>
-        <translation>글자 단위</translation>
-    </message>
-    <message>
-        <source>Copy selected</source>
-        <translation>선택 항목 복사</translation>
-    </message>
-    <message>
         <source>Recognizing text…</source>
         <translation>텍스트 인식 중…</translation>
     </message>
@@ -17019,6 +17011,74 @@ Disk space available: %5</source>
     <message>
         <source>Interface Scale</source>
         <translation>화면 배율</translation>
+    </message>
+    <message>
+        <source>Polished Gold</source>
+        <translation>폴리시드 골드</translation>
+    </message>
+    <message>
+        <source>Metallic Gold</source>
+        <translation>메탈릭 골드</translation>
+    </message>
+    <message>
+        <source>Champagne Gold</source>
+        <translation>샴페인 골드</translation>
+    </message>
+    <message>
+        <source>Rose Gold</source>
+        <translation>로즈 골드</translation>
+    </message>
+    <message>
+        <source>Antique Gold</source>
+        <translation>앤티크 골드</translation>
+    </message>
+    <message>
+        <source>Mirror Gold</source>
+        <translation>미러 골드</translation>
+    </message>
+    <message>
+        <source>Satin Gold</source>
+        <translation>새틴 골드</translation>
+    </message>
+    <message>
+        <source>Add a phrase or drop words here</source>
+        <translation>문구를 입력하거나 단어를 여기로 끌어오세요</translation>
+    </message>
+    <message>
+        <source>Recognized words</source>
+        <translation>인식된 단어</translation>
+    </message>
+    <message>
+        <source>Global phrases</source>
+        <translation>공용 문구</translation>
+    </message>
+    <message>
+        <source>Document phrases</source>
+        <translation>현재 문서의 임시 문구</translation>
+    </message>
+    <message>
+        <source>Pin reference image</source>
+        <translation>참고 이미지 고정</translation>
+    </message>
+    <message>
+        <source>Open as document</source>
+        <translation>문서로 열기</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff *.heic *.avif);;All files (*)</source>
+        <translation>이미지 (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff *.heic *.avif);;모든 파일 (*)</translation>
+    </message>
+    <message>
+        <source>Could not read image</source>
+        <translation>이미지를 읽을 수 없습니다</translation>
+    </message>
+    <message>
+        <source>Reference image</source>
+        <translation>참고 이미지</translation>
+    </message>
+    <message>
+        <source>Save to today’s PSD folder</source>
+        <translation>오늘의 PSD 폴더에 저장</translation>
     </message>
 </context>
 <context>

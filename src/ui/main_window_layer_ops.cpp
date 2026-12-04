@@ -110,7 +110,8 @@
 #include "ui/action_icons.hpp"
 #include "ui/app_settings.hpp"
 #include <QBuffer>
-#include <QInputDialog>
+#include <QButtonGroup>
+#include <QGridLayout>
 #include "ui/selection_modify_dialogs.hpp"
 #include "core/selection_modify.hpp"
 #include "ui/brush_dynamics_popup.hpp"
@@ -5606,13 +5607,34 @@ void MainWindow::create_jpeg_quality_copy() {
     show_status_error(tr("Make a selection first"));
     return;
   }
-  const QStringList choices{"80%", "60%", "40%", "30%", "10%"};
   const auto key = QStringLiteral("studio/jpegCopyQuality");
-  const int index = std::max(0, static_cast<int>(choices.indexOf(app_settings().value(key, QStringLiteral("60%")).toString())));
-  bool accepted = false;
-  const auto choice = QInputDialog::getItem(this, tr("Percentage Quality Copy..."), tr("JPEG quality:"),
-                                             choices, index, false, &accepted);
-  if (!accepted || !has_active_document() || session().session_id != session_id) return;
+  const auto saved = app_settings().value(key, QStringLiteral("70%")).toString();
+  QDialog dialog(this);
+  dialog.setWindowTitle(tr("Percentage Quality Copy..."));
+  auto* layout = new QVBoxLayout(&dialog);
+  auto* action = findChild<QAction*>("filterQualityCopyAction");
+  auto* label = new QLabel(tr("JPEG quality:"), &dialog);
+  if (action) label->setText(label->text() + "   " + action->shortcut().toString(QKeySequence::NativeText));
+  layout->addWidget(label);
+  auto* grid = new QGridLayout;
+  layout->addLayout(grid);
+  QButtonGroup presets(&dialog);
+  for (int index = 0; index < 9; ++index) {
+    const int quality = (index + 1) * 10;
+    auto* preset = new QPushButton(QString::number(quality) + "%", &dialog);
+    preset->setObjectName(QStringLiteral("quality%1").arg(quality));
+    preset->setCheckable(true);
+    presets.addButton(preset, quality);
+    preset->setChecked(preset->text() == saved);
+    grid->addWidget(preset, index / 3, index % 3);
+  }
+  if (!presets.checkedButton()) presets.button(70)->setChecked(true);
+  auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+  layout->addWidget(buttons);
+  connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+  connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+  if (exec_dialog(dialog) != QDialog::Accepted || !has_active_document() || session().session_id != session_id) return;
+  const auto choice = presets.checkedButton()->text();
   const auto name = tr("%1 quality copy").arg(choice);
   try {
     // Encode the whole composite so JPEG blocks line up with a full-size export.
@@ -6334,7 +6356,7 @@ void MainWindow::clear_active_layer() {
   bool only_artboard_objects = true;
   for (const auto id : editable_ids) {
     if (const auto* layer = doc.find_layer(id);
-        layer != nullptr && (layer_pixels_are_procedural(*layer) || layer_is_artboard(*layer))) {
+        layer != nullptr && (layer_pixels_are_procedural(*layer) || layer->kind() == LayerKind::Group)) {
       object_layer_ids.push_back(id);
       only_artboard_objects = only_artboard_objects && layer_is_artboard(*layer);
     }
@@ -6371,7 +6393,7 @@ void MainWindow::clear_active_layer() {
   std::vector<ClearCandidate> candidates;
   std::int64_t scan_pixels = 0;
   auto options = menu_command_edit_options(*canvas_);
-  for (const auto id : editable_ids) {
+  for (const auto id : (object_delete_ids.empty() ? editable_ids : root_drop_layer_ids(std::as_const(doc).layers(), editable_ids))) {
     const auto* layer = doc.find_layer(id);
     if (layer == nullptr || layer->kind() != LayerKind::Pixel || layer_pixels_are_procedural(*layer)) {
       continue;

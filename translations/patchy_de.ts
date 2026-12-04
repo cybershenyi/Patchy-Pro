@@ -16890,14 +16890,6 @@ Möchten Sie die Datei ersetzen?</translation>
         <translation>Wörter auswählen und kopieren</translation>
     </message>
     <message>
-        <source>By character</source>
-        <translation>Zeichenweise</translation>
-    </message>
-    <message>
-        <source>Copy selected</source>
-        <translation>Auswahl kopieren</translation>
-    </message>
-    <message>
         <source>Recognizing text…</source>
         <translation>Texterkennung läuft…</translation>
     </message>
@@ -17076,6 +17068,74 @@ Freier Speicher: %5</translation>
     <message>
         <source>Interface Scale</source>
         <translation>Oberflächenskalierung</translation>
+    </message>
+    <message>
+        <source>Polished Gold</source>
+        <translation>Poliertes Gold</translation>
+    </message>
+    <message>
+        <source>Metallic Gold</source>
+        <translation>Metallische Goldtöne</translation>
+    </message>
+    <message>
+        <source>Champagne Gold</source>
+        <translation>Champagnergold</translation>
+    </message>
+    <message>
+        <source>Rose Gold</source>
+        <translation>Roségold</translation>
+    </message>
+    <message>
+        <source>Antique Gold</source>
+        <translation>Antikgold</translation>
+    </message>
+    <message>
+        <source>Mirror Gold</source>
+        <translation>Spiegelgold</translation>
+    </message>
+    <message>
+        <source>Satin Gold</source>
+        <translation>Satiniertes Gold</translation>
+    </message>
+    <message>
+        <source>Add a phrase or drop words here</source>
+        <translation>Text eingeben oder Wörter hier ablegen</translation>
+    </message>
+    <message>
+        <source>Recognized words</source>
+        <translation>Erkannte Wörter</translation>
+    </message>
+    <message>
+        <source>Global phrases</source>
+        <translation>Globale Textbausteine</translation>
+    </message>
+    <message>
+        <source>Document phrases</source>
+        <translation>Textbausteine dieses Dokuments</translation>
+    </message>
+    <message>
+        <source>Pin reference image</source>
+        <translation>Referenzbild anheften</translation>
+    </message>
+    <message>
+        <source>Open as document</source>
+        <translation>Als Dokument öffnen</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff *.heic *.avif);;All files (*)</source>
+        <translation>Bilder (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff *.heic *.avif);;Alle Dateien (*)</translation>
+    </message>
+    <message>
+        <source>Could not read image</source>
+        <translation>Bild konnte nicht gelesen werden</translation>
+    </message>
+    <message>
+        <source>Reference image</source>
+        <translation>Referenzbild</translation>
+    </message>
+    <message>
+        <source>Save to today’s PSD folder</source>
+        <translation>Im heutigen PSD-Ordner speichern</translation>
     </message>
 </context>
 <context>

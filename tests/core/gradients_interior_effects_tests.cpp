@@ -93,12 +93,12 @@ void gradient_midpoints_remap_color_and_alpha_segments() {
 
 void gradient_presets_have_stable_ids_and_recipes() {
   const auto presets = patchy::builtin_gradient_presets();
-  CHECK(presets.size() == 20U);
+  CHECK(presets.size() == 26U);
   std::unordered_set<std::string> ids;
   for (std::size_t index = 0; index < presets.size(); ++index) {
     const auto& preset = presets[index];
     CHECK(ids.insert(preset.id).second);
-    CHECK(preset.introduced_version == 1);
+    CHECK(preset.introduced_version == (index < 20 ? 1 : 2));
     CHECK(preset.definition.smoothness == 4096U);
     CHECK(preset.definition.color_stops.size() >= 2U);
     CHECK(preset.definition.alpha_stops.size() >= 2U);
@@ -109,6 +109,7 @@ void gradient_presets_have_stable_ids_and_recipes() {
   CHECK(std::string(presets[5].english_folder) == "Photo Toning");
   CHECK(std::string(presets[10].english_folder) == "Light & Atmosphere");
   CHECK(std::string(presets[15].english_folder) == "Illustration");
+  CHECK(std::string(presets[20].english_folder) == "Metallic Gold");
   CHECK(presets[18].definition.color_stops[1].location == 0.49F);
   CHECK(presets[18].definition.color_stops[2].location == 0.50F);
 }

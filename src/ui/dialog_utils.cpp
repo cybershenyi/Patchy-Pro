@@ -1,3 +1,4 @@
+#include "ui/studio_controls.hpp"
 #include "ui/dialog_utils.hpp"
 #include "ui/theme_script_host.hpp"
 
@@ -3728,6 +3729,7 @@ int exec_dialog(QDialog& dialog) {
   if (unattended_dialog(dialog)) {
     return QDialog::Rejected;
   }
+  studio_dialog_title(&dialog);
   remember_dialog_position(dialog);
   install_scrub_labels_in(&dialog);
   ensure_slider_drag_coalescing();
@@ -4015,6 +4017,7 @@ int run_non_modal_dialog(QDialog& dialog) {
   if (unattended_dialog(dialog)) {
     return QDialog::Rejected;
   }
+  studio_dialog_title(&dialog);
   remember_dialog_position(dialog);
   install_scrub_labels_in(&dialog);
   ensure_slider_drag_coalescing();
@@ -4172,6 +4175,13 @@ QMessageBox::StandardButton show_warning_message(QWidget* parent, const QString&
     }
     for (auto* button : answer_buttons) {
       button->setMinimumWidth(widest);
+    }
+  }
+  if (object_name == QStringLiteral("saveChangesMessageBox")) {
+    if (auto* archive = dialog.button(QMessageBox::SaveAll)) {
+      archive->setText(QObject::tr("Save to today’s PSD folder"));
+      archive->setObjectName("saveToDailyPsd");
+      archive->setToolTip(QDir::toNativeSeparators(studio_today_psd_directory()));
     }
   }
   dialog.installEventFilter(new MessageBoxLetterKeyFilter(dialog));

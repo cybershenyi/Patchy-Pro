@@ -1,3 +1,6 @@
+#include <QFile>
+#include <QFileInfo>
+#include <QDate>
 #include "ui/studio_controls.hpp"
 #include "ui/app_settings.hpp"
 #include "ui/main_window_shared.hpp"
@@ -45,6 +48,18 @@ void StudioControls::set_scale(int percent) {
 }
 static QString desktop() { return QStandardPaths::writableLocation(QStandardPaths::DesktopLocation); }
 QString studio_archive_root() { return app_settings().value("studio/archiveRoot", desktop()).toString(); }
+QString studio_today_psd_directory() {
+  return QDir(studio_archive_root()).filePath(QDate::currentDate().toString("yyyy-MM/yyyy.MM.dd"));
+}
+bool reserve_studio_file(QFile& file, const QString& directory, const QString& stem, const QString& suffix) {
+  for (int n=1; ; ++n) {
+    const QString name = n==1 ? stem : stem + QStringLiteral(" (%1)").arg(n);
+    file.setFileName(QDir(directory).filePath(name + "." + suffix));
+    if (file.open(QIODevice::WriteOnly | QIODevice::NewOnly)) { file.close(); return true; }
+    const QFileInfo conflict(file.fileName());
+    if (!conflict.exists() && !conflict.isSymLink()) return false;
+  }
+}
 QString studio_export_folder() {
   return app_settings().value("studio/imageExportRoot", QDir(desktop()).filePath("PS导出")).toString();
 }

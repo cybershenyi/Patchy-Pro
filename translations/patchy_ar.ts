@@ -1092,7 +1092,7 @@
     </message>
     <message>
         <source>Today&apos;s PSDs</source>
-        <translation>Today's PSDs</translation>
+        <translation>Today&apos;s PSDs</translation>
     </message>
     <message>
         <source>＋ Add folder</source>
@@ -17162,14 +17162,6 @@ Disk space available: %5</translation>
         <translation>Split and copy</translation>
     </message>
     <message>
-        <source>By character</source>
-        <translation>By character</translation>
-    </message>
-    <message>
-        <source>Copy selected</source>
-        <translation>Copy selected</translation>
-    </message>
-    <message>
         <source>Copied to clipboard</source>
         <translation>Copied to clipboard</translation>
     </message>
@@ -17304,6 +17296,74 @@ Disk space available: %5</translation>
     <message>
         <source>Click again to switch between original and result</source>
         <translation>Click again to switch between original and result</translation>
+    </message>
+    <message>
+        <source>Polished Gold</source>
+        <translation>ذهب مصقول</translation>
+    </message>
+    <message>
+        <source>Metallic Gold</source>
+        <translation>درجات الذهب المعدني</translation>
+    </message>
+    <message>
+        <source>Champagne Gold</source>
+        <translation>ذهب شامباني</translation>
+    </message>
+    <message>
+        <source>Rose Gold</source>
+        <translation>ذهب وردي</translation>
+    </message>
+    <message>
+        <source>Antique Gold</source>
+        <translation>ذهب عتيق</translation>
+    </message>
+    <message>
+        <source>Mirror Gold</source>
+        <translation>ذهب عاكس كالمرآة</translation>
+    </message>
+    <message>
+        <source>Satin Gold</source>
+        <translation>ذهب ساتاني</translation>
+    </message>
+    <message>
+        <source>Add a phrase or drop words here</source>
+        <translation>أضف عبارة أو أسقط الكلمات هنا</translation>
+    </message>
+    <message>
+        <source>Recognized words</source>
+        <translation>الكلمات التي تم التعرف عليها</translation>
+    </message>
+    <message>
+        <source>Global phrases</source>
+        <translation>العبارات العامة</translation>
+    </message>
+    <message>
+        <source>Document phrases</source>
+        <translation>عبارات المستند</translation>
+    </message>
+    <message>
+        <source>Pin reference image</source>
+        <translation>تثبيت صورة مرجعية</translation>
+    </message>
+    <message>
+        <source>Open as document</source>
+        <translation>فتح كمستند</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff *.heic *.avif);;All files (*)</source>
+        <translation>الصور (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff *.heic *.avif);;كل الملفات (*)</translation>
+    </message>
+    <message>
+        <source>Could not read image</source>
+        <translation>تعذرت قراءة الصورة</translation>
+    </message>
+    <message>
+        <source>Reference image</source>
+        <translation>صورة مرجعية</translation>
+    </message>
+    <message>
+        <source>Save to today’s PSD folder</source>
+        <translation>حفظ في مجلد PSD لليوم</translation>
     </message>
 </context>
 <context>

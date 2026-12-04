@@ -107,7 +107,7 @@ void populate_bundled_share(const QString& share) {
                 read_bytes(QStringLiteral(PATCHY_SOURCE_DIR "/packaging/linux/") + name));
   }
   write_bytes(QDir(share).filePath(QStringLiteral("icons/hicolor/scalable/apps/com.rtsoft.patchy.svg")),
-              read_bytes(QStringLiteral(PATCHY_SOURCE_DIR "/packaging/branding/patchy-logo-folded.svg")));
+              read_bytes(QStringLiteral(PATCHY_SOURCE_DIR "/packaging/branding/patchy-pro.svg")));
 }
 
 // One [Desktop Entry] value, unescaped only for the backslash pair the tests use.

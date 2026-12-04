@@ -16833,14 +16833,6 @@ Do you want to replace it?</source>
         <translation>単語に分割してコピー</translation>
     </message>
     <message>
-        <source>By character</source>
-        <translation>文字単位</translation>
-    </message>
-    <message>
-        <source>Copy selected</source>
-        <translation>選択部分をコピー</translation>
-    </message>
-    <message>
         <source>Recognizing text…</source>
         <translation>文字を認識中…</translation>
     </message>
@@ -17019,6 +17011,74 @@ Disk space available: %5</source>
     <message>
         <source>Interface Scale</source>
         <translation>UI の拡大率</translation>
+    </message>
+    <message>
+        <source>Polished Gold</source>
+        <translation>ポリッシュゴールド</translation>
+    </message>
+    <message>
+        <source>Metallic Gold</source>
+        <translation>メタリックゴールド</translation>
+    </message>
+    <message>
+        <source>Champagne Gold</source>
+        <translation>シャンパンゴールド</translation>
+    </message>
+    <message>
+        <source>Rose Gold</source>
+        <translation>ローズゴールド</translation>
+    </message>
+    <message>
+        <source>Antique Gold</source>
+        <translation>アンティークゴールド</translation>
+    </message>
+    <message>
+        <source>Mirror Gold</source>
+        <translation>ミラーゴールド</translation>
+    </message>
+    <message>
+        <source>Satin Gold</source>
+        <translation>サテンゴールド</translation>
+    </message>
+    <message>
+        <source>Add a phrase or drop words here</source>
+        <translation>定型文を入力するか、ここに単語をドロップ</translation>
+    </message>
+    <message>
+        <source>Recognized words</source>
+        <translation>認識結果</translation>
+    </message>
+    <message>
+        <source>Global phrases</source>
+        <translation>共通の定型文</translation>
+    </message>
+    <message>
+        <source>Document phrases</source>
+        <translation>この文書の一時定型文</translation>
+    </message>
+    <message>
+        <source>Pin reference image</source>
+        <translation>参考画像をピン留め</translation>
+    </message>
+    <message>
+        <source>Open as document</source>
+        <translation>ドキュメントとして開く</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff *.heic *.avif);;All files (*)</source>
+        <translation>画像 (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff *.heic *.avif);;すべてのファイル (*)</translation>
+    </message>
+    <message>
+        <source>Could not read image</source>
+        <translation>画像を読み込めませんでした</translation>
+    </message>
+    <message>
+        <source>Reference image</source>
+        <translation>参考画像</translation>
+    </message>
+    <message>
+        <source>Save to today’s PSD folder</source>
+        <translation>今日の PSD フォルダーに保存</translation>
     </message>
 </context>
 <context>

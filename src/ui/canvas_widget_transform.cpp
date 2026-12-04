@@ -2748,6 +2748,21 @@ bool CanvasWidget::ensure_transform_multi_snapshot() {
   return !transform_multi_snapshot_.isNull();
 }
 
+static std::optional<TransformedImage> transformed_text_glyphs(const Layer& layer, const QTransform& delta) {
+  if (!layer_is_text(layer) || !delta.isAffine()) return std::nullopt;
+  const auto bounds = to_qrect(layer.bounds());
+  const auto original = stored_text_transform_for_layer(layer).value_or(identity_text_transform_for_rect(bounds));
+  Layer preview = layer;
+  preview.set_bounds(to_core_rect(delta.mapRect(QRectF(bounds)).toAlignedRect()));
+  preview.metadata()[kLayerMetadataTextTransform] = serialize_layer_affine_transform(
+      compose_layer_affine_transform(affine_from_qtransform(delta), original));
+  if (!rerender_text_layer_through_stored_transform(preview)) return std::nullopt;
+  TransformedImage result;
+  result.bounds = preview.bounds();
+  result.image = qimage_from_pixel_buffer(std::as_const(preview).pixels());
+  return result;
+}
+
 // Multi-target twin of refresh_transform_composited_preview_cache: resamples
 // every target through the one shared session delta and renders the union of
 // their (ancestor-padded) effect rects with all the transformed pixels
@@ -2768,6 +2783,7 @@ void CanvasWidget::refresh_transform_multi_preview_cache(bool processing_wait) {
     QImage source;
     QTransform source_to_document;
     int ancestor_effect_padding{0};
+    std::optional<TransformedImage> text;
   };
   std::vector<TargetJob> jobs;
   jobs.reserve(transform_targets_.size());
@@ -2783,7 +2799,7 @@ void CanvasWidget::refresh_transform_multi_preview_cache(bool processing_wait) {
         QTransform::fromTranslate(target.original_bounds.x + target.source_local_rect.x(),
                                   target.original_bounds.y + target.source_local_rect.y()) *
             delta,
-        target.ancestor_effect_padding});
+        target.ancestor_effect_padding, transformed_text_glyphs(*layer, delta)});
   }
   if (jobs.empty()) {
     return;
@@ -2837,7 +2853,7 @@ void CanvasWidget::refresh_transform_multi_preview_cache(bool processing_wait) {
     overrides.reserve(jobs.size());
     QRegion patch_region;
     for (const auto& job : jobs) {
-      const auto transformed_result = resample_transformed_rgba8(job.source, job.source_to_document, interpolation);
+      const auto transformed_result = job.text ? *job.text : resample_transformed_rgba8(job.source, job.source_to_document, interpolation);
       if (transformed_result.image.isNull()) {
         continue;
       }
@@ -2951,19 +2967,7 @@ void CanvasWidget::refresh_transform_composited_preview_cache(bool processing_wa
   }
   std::optional<TransformedImage> sharp_pixels;
   if (!transform_floating_ && !transform_has_pending_warp_ && !transform_is_distorted() && layer_is_text(*layer)) {
-    const auto delta = transform_session_delta();
-    const auto bounds = to_qrect(layer->bounds());
-    const auto original = stored_text_transform_for_layer(*layer).value_or(identity_text_transform_for_rect(bounds));
-    Layer preview = *layer;
-    preview.set_bounds(to_core_rect(delta.mapRect(QRectF(bounds)).toAlignedRect()));
-    preview.metadata()[kLayerMetadataTextTransform] =
-        serialize_layer_affine_transform(compose_layer_affine_transform(affine_from_qtransform(delta),original));
-    if (rerender_text_layer_through_stored_transform(preview)) {
-      sharp_pixels.emplace();
-      sharp_pixels->bounds = preview.bounds();
-      sharp_pixels->image =
-          qimage_from_pixel_buffer(std::as_const(preview).pixels());
-    }
+    sharp_pixels = transformed_text_glyphs(*layer, transform_session_delta());
   }
   if (!transform_floating_) {
     if (const auto key = free_transform_vector_preview_key()) {

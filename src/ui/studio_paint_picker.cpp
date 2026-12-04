@@ -1,3 +1,4 @@
+#include "ui/pinned_reference.hpp"
 #include "ui/studio_paint_picker.hpp"
 #include <QPainterPath>
 
@@ -26,6 +27,8 @@
 
 #include "core/blend_math.hpp"
 #include "core/gradient_fill_drag.hpp"
+#include "core/gradient_presets.hpp"
+#include "ui/gradient_library.hpp"
 #include "psd/psd_patterns.hpp"
 #include "ui/canvas_widget.hpp"
 #include "ui/color_field_widgets.hpp"
@@ -676,6 +679,28 @@ std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget
     remove->setEnabled(g.color_stops.size() > 2);
     add->setEnabled(g.color_stops.size() < 256);
   };
+  auto* metals = new QComboBox(grad);
+  metals->setObjectName(QStringLiteral("shapeMetallicGoldPresets"));
+  metals->setPlaceholderText(QObject::tr("Metallic Gold"));
+  metals->setAccessibleName(QObject::tr("Metallic Gold"));
+  metals->setIconSize(QSize(66, 16));
+  for (const auto& preset : builtin_gradient_presets()) {
+    if (std::string_view(preset.english_folder) == "Metallic Gold") {
+      metals->addItem(gradient_thumbnail(preset.definition, 66, 16),
+                      QObject::tr(preset.english_name), QString::fromLatin1(preset.id));
+    }
+  }
+  metals->setCurrentIndex(-1);
+  gradientLayout->insertWidget(1, metals);
+  QObject::connect(metals, &QComboBox::activated, &dialog, [&](int index) {
+    const auto* preset = find_builtin_gradient_preset(metals->itemData(index).toString().toStdString());
+    if (!preset) return;
+    static_cast<GradientDefinition&>(g) = preset->definition;
+    g.name = preset->english_name;
+    selected = 0;
+    metals->setCurrentIndex(-1);
+    redraw();
+  });
   const auto editStop = [&](float newLocation, QColor newColor) {
     const auto old = g.color_stops[selected].location;
     auto it = std::ranges::find_if(g.alpha_stops, [&](auto s) { return std::abs(s.location - old) < .00001; });
@@ -873,6 +898,13 @@ std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget
   QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
   QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
   QPointer<CanvasWidget> target(canvas);
+  ReferenceSampleFilter pinned_sample;
+  pinned_sample.receive = [&](std::optional<QColor> color) {
+    if (tabs->currentIndex()==2) return false;
+    if (color) (tabs->currentIndex()==0 ? solidEditor : stopEditor)->pick(*color);
+    return true;
+  };
+  dialog.installEventFilter(&pinned_sample);
   QImage sampleSource;
   enum class Drag { None, Start, End, Rail, Stop, Midpoint };
   Drag drag=Drag::None;

@@ -16833,14 +16833,6 @@ Do you want to replace it?</source>
         <translation>拆詞複製</translation>
     </message>
     <message>
-        <source>By character</source>
-        <translation>按字拆分</translation>
-    </message>
-    <message>
-        <source>Copy selected</source>
-        <translation>複製所選</translation>
-    </message>
-    <message>
         <source>Recognizing text…</source>
         <translation>正在辨識文字…</translation>
     </message>
@@ -17019,6 +17011,74 @@ Patchy 暫存與復原檔案 %4
     <message>
         <source>Interface Scale</source>
         <translation>介面縮放</translation>
+    </message>
+    <message>
+        <source>Polished Gold</source>
+        <translation>拋光金</translation>
+    </message>
+    <message>
+        <source>Metallic Gold</source>
+        <translation>金色金屬</translation>
+    </message>
+    <message>
+        <source>Champagne Gold</source>
+        <translation>香檳金</translation>
+    </message>
+    <message>
+        <source>Rose Gold</source>
+        <translation>玫瑰金</translation>
+    </message>
+    <message>
+        <source>Antique Gold</source>
+        <translation>古董金</translation>
+    </message>
+    <message>
+        <source>Mirror Gold</source>
+        <translation>鏡面金</translation>
+    </message>
+    <message>
+        <source>Satin Gold</source>
+        <translation>緞面金</translation>
+    </message>
+    <message>
+        <source>Add a phrase or drop words here</source>
+        <translation>新增常用語，或將詞塊拖到這裡</translation>
+    </message>
+    <message>
+        <source>Recognized words</source>
+        <translation>辨識結果</translation>
+    </message>
+    <message>
+        <source>Global phrases</source>
+        <translation>全域常用語</translation>
+    </message>
+    <message>
+        <source>Document phrases</source>
+        <translation>目前文件暫存常用語</translation>
+    </message>
+    <message>
+        <source>Pin reference image</source>
+        <translation>釘選參考圖</translation>
+    </message>
+    <message>
+        <source>Open as document</source>
+        <translation>開啟為文件</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff *.heic *.avif);;All files (*)</source>
+        <translation>圖片 (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff *.heic *.avif);;所有檔案 (*)</translation>
+    </message>
+    <message>
+        <source>Could not read image</source>
+        <translation>無法讀取圖片</translation>
+    </message>
+    <message>
+        <source>Reference image</source>
+        <translation>參考圖</translation>
+    </message>
+    <message>
+        <source>Save to today’s PSD folder</source>
+        <translation>儲存到今天的 PSD 資料夾</translation>
     </message>
 </context>
 <context>
@@ -38631,7 +38691,7 @@ This cannot be undone. The files themselves are not deleted.</source>
     </message>
     <message>
         <source>%1 quality copy</source>
-        <translation>%1 畫質副本</translation>
+        <translation>%1畫質</translation>
     </message>
     <message>
         <source>Name from image</source>

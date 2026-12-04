@@ -1,3 +1,4 @@
+#include "ui/layer_list_widget.hpp"
 #include "core/gradient_fill_drag.hpp"
 #include "core/layer_render_utils.hpp"
 #include "core/smart_filter.hpp"
@@ -722,6 +723,160 @@ public:
     });
     w.findChild<QToolButton *>("statusHotkeys")->click();
   }
+  static void check_local_workspace(const QString& dir) {
+    MainWindow w;
+    w.resize(1250,800);
+    w.show();
+    auto* welcome=w.findChild<QPushButton*>("welcomeHotkeys");
+    auto* menu=welcome->menu();
+    require(menu,"welcome uses a compact menu");
+    menu->popup(welcome->mapToGlobal(QPoint(0,welcome->height())));
+    QApplication::processEvents();
+    auto select_profile = [&](const QString& id) {
+      for(auto* action:menu->actions()) if(action->data()==id) { action->trigger(); menu->hide(); return; }
+      throw std::runtime_error("profile missing");
+    };
+    select_profile("figma");
+    require(load_active_hotkey_set_id()=="figma" && welcome->text().contains("Figma"),"one-click profile applies and persists");
+    Document destination(140,100,PixelFormat::rgba8());
+    destination.add_pixel_layer("Base",PixelBuffer(140,100,PixelFormat::rgba8()));
+    w.add_document_session(std::move(destination),"Destination");
+    auto* dst=w.active_session();
+    Document source(240,200,PixelFormat::rgba8());
+    source.add_pixel_layer("Base",PixelBuffer(240,200,PixelFormat::rgba8()));
+    QImage patch(45,31,QImage::Format_RGBA8888);
+    patch.fill(QColor(32,145,230));
+    Layer group(source.allocate_layer_id(),"Folder",LayerKind::Group);
+    const auto group_id=group.id();
+    Layer child(source.allocate_layer_id(),"Tile",LayerKind::Pixel);
+    child.set_pixels(pixels_from_image_native(patch));
+    const Rect original{37,52,patch.width(),patch.height()};
+    const auto child_id=child.id();
+    child.set_bounds(original);
+    group.add_child(std::move(child));
+    source.add_layer(std::move(group));
+    w.add_document_session(std::move(source),"Source");
+    auto* src=w.active_session();
+    auto drop=[](QWidget* target,QPoint pos,QMimeData& mime) {
+      QDragEnterEvent enter(pos,Qt::CopyAction,&mime,Qt::LeftButton,Qt::NoModifier);
+      QApplication::sendEvent(target,&enter);
+      QDropEvent end(pos,Qt::CopyAction,&mime,Qt::LeftButton,Qt::NoModifier);
+      QApplication::sendEvent(target,&end);
+      if (!enter.isAccepted() || !end.isAccepted())
+        throw std::runtime_error((QString("drop failed on %1 / %2 (enter %3, drop %4)").arg(target->objectName(),target->parent()->objectName()).arg(enter.isAccepted()).arg(end.isAccepted())).toStdString());
+    };
+    auto click_at=[](QWidget* target,QEvent::Type type,QPoint global) {
+      QMouseEvent e(type,target->mapFromGlobal(global),global,type==QEvent::MouseMove?Qt::NoButton:Qt::LeftButton,
+                    type==QEvent::MouseButtonRelease?Qt::NoButton:Qt::LeftButton,Qt::NoModifier);
+      QApplication::sendEvent(target,&e);
+    };
+    auto* pin=w.findChild<QToolButton*>("studioPinReference");
+    QMimeData image;
+    image.setImageData(patch);
+    drop(pin,{5,5},image);
+    auto* ref=w.findChild<QWidget*>("studioPinnedReference");
+    require(ref && ref->isWindow() && ref->windowFlags().testFlag(Qt::WindowStaysOnTopHint),"independent topmost reference");
+    w.activate_tool(CanvasTool::Eyedropper);
+    click_at(ref,QEvent::MouseButtonPress,ref->mapToGlobal(ref->rect().center()));
+    click_at(ref,QEvent::MouseButtonRelease,ref->mapToGlobal(ref->rect().center()));
+    require(w.canvas_->primary_color().rgb()==patch.pixelColor(0,0).rgb(),"reference eyedropper reads original pixels");
+    ref->findChild<QToolButton*>("pinOpenDocument")->click();
+    require(w.document().width()==45 && w.document().height()==31,"open original reference at native resolution");
+    ref->close();
+    w.activate_document_session(*src);
+    show_ocr_clipboard(&w,{},src->title,src->canvas);
+    auto* dock=w.findChild<QDockWidget*>("studio.bigBangDock");
+    require(dock && dock->isVisible(),"floating Big Bang opened");
+    dock->setFloating(false);
+    w.tabifyDockWidget(w.findChild<QDockWidget*>("studio.propertiesDock"),dock);
+    require(!w.tabifiedDockWidgets(dock).isEmpty(),"Big Bang tabs with Properties");
+    auto* local=dock->findChild<QWidget*>("documentPhraseShelf");
+    auto* global=dock->findChild<QWidget*>("globalPhraseShelf");
+    auto* entry=global->findChild<QLineEdit*>();
+    entry->setText("Public copy");
+    QMetaObject::invokeMethod(entry,"returnPressed");
+    QMimeData phrase;
+    phrase.setText("One & two");
+    drop(local,{4,4},phrase);
+    drop(local,{4,4},phrase);
+    require(src->canvas->property("bigBangPhrases").toStringList()==QStringList{"One & two"},"deduplicate local drops");
+    auto chip=[](QWidget* host,QString tip)->QPushButton* {
+      for(auto* b:host->findChildren<QPushButton*>()) if(!b->isHidden()&&b->toolTip()==tip)return b;
+      return nullptr;
+    };
+    require(chip(local,phrase.text()),"new chip is immediately available");
+    chip(local,phrase.text())->click();
+    require(QApplication::clipboard()->text()==phrase.text(),"silent copy preserves ampersand");
+    w.activate_document_session(*dst);
+    require(!chip(local,phrase.text()) && chip(global,"Public copy"),"local phrases isolated across projects");
+    w.activate_document_session(*src);
+    require(chip(local,phrase.text()),"local phrases restored on tab switch");
+    require(app_settings().value("studio/bigBangPhrases").toStringList()==QStringList{"Public copy"},"global phrases persisted");
+    dock->hide();
+    w.select_layers_in_layer_list({group_id},group_id);
+    w.clear_active_layer();
+    require(!w.document().find_layer(group_id),"Delete removes folder");
+    w.undo();
+    require(w.document().find_layer(child_id),"Undo restores folder content");
+    w.activate_tool(CanvasTool::Move);
+    w.findChild<QToolButton*>("studioOneStep")->click();
+    QEventLoop settle;
+    QTimer::singleShot(300,&settle,&QEventLoop::quit);settle.exec();
+    auto* strip=w.findChild<QListWidget*>("studioOneStepProjects");
+    require(strip && strip->count()==3 && !strip->item(0)->icon().isNull(),"OneStep displays open projects");
+    const QPoint target=strip->visualItemRect(strip->item(0)).center();
+    QMimeData layers;
+    layers.setData(kLayerDragMimeType,layer_ids_to_mime_data({group_id}));
+    layers.setData(kLayerDragSourceSessionMimeType,layer_drag_source_session_to_mime_data(src->session_id));
+    drop(strip->viewport(),target,layers);
+    QApplication::processEvents();
+    require(w.active_session()==dst && dst->document.layers().back().children().front().bounds()==original,
+            "layer panel copies group at exact coordinates across different canvas sizes");
+    w.activate_document_session(*src);
+    w.select_layers_in_layer_list({child_id},child_id);
+    const auto press=src->canvas->mapToGlobal(src->canvas->view_transform().map_to_widget({56,65}).toPoint());
+    const auto end=strip->viewport()->mapToGlobal(target);
+    click_at(src->canvas,QEvent::MouseButtonPress,press);
+    click_at(src->canvas,QEvent::MouseMove,press+QPoint(21,7));
+    click_at(src->canvas,QEvent::MouseMove,end);
+    click_at(src->canvas,QEvent::MouseButtonRelease,end);
+    require(w.active_session()==dst && src->document.find_layer(child_id)->bounds()==original,"canvas drop keeps source");
+    const auto flat=*dst->document.active_layer_id();
+    require(dst->document.find_layer(flat)->bounds()==original,"canvas drop keeps coordinates");
+    const auto psd=dir+"/one-step.psd";
+    require(w.save_document_to_path(psd),"save transferred layers");
+    auto reopened=psd::DocumentIo::read_file(psd.toStdString());
+    require(reopened.layers().size()==dst->document.layers().size(),"transfers survive PSD reopen");
+    app_settings().setValue("studio/archiveRoot", dir + "/archive");
+    const QDir daily(studio_today_psd_directory());
+    require(QDir().mkpath(daily.path()), "create test archive");
+    QFile existing(daily.filePath("Daily.psd"));
+    require(existing.open(QIODevice::WriteOnly) && existing.write("old")==3, "existing archive");
+    existing.close();
+    Document daily_doc(35,26,PixelFormat::rgba8());
+    daily_doc.add_pixel_layer("Editable",PixelBuffer(35,26,PixelFormat::rgba8()));
+    w.add_document_session(std::move(daily_doc),"Daily");
+    w.session().advance_revision();
+    auto choose_daily = [&] {
+      QTimer::singleShot(0, &w, [&w] {
+        auto* prompt = w.findChild<QMessageBox*>("saveChangesMessageBox");
+        require(prompt, "close confirmation");
+        auto* button = prompt->findChild<QPushButton*>("saveToDailyPsd");
+        require(button, "daily save in close confirmation");
+        button->click();
+      });
+    };
+    app_settings().setValue("studio/archiveRoot", existing.fileName());
+    choose_daily();
+    require(!w.close_active_document() && w.session().title=="Daily", "failed archive keeps unsaved tab");
+    app_settings().setValue("studio/archiveRoot", dir + "/archive");
+    choose_daily();
+    require(w.close_active_document(),"successful daily save closes tab");
+    require(existing.open(QIODevice::ReadOnly) && existing.readAll()=="old","existing PSD preserved");
+    const auto archived = psd::DocumentIo::read_file(daily.filePath("Daily (2).psd").toStdString());
+    require(archived.width()==35 && archived.layers().front().name()=="Editable","daily PSD reopens with editable layers");
+    std::cout<<"PASS welcome profiles, pinned image sampling and document, phrase shelves and dock, folder delete/undo, two OneStep routes and PSD reread"<<std::endl;
+  }
   static void check_inspector_paints(const QString& dir) {
     MainWindow w;
     w.show();
@@ -793,6 +948,16 @@ public:
           require(std::abs(content()->fill.gradient.angle_degrees -
                            g.angle_degrees) > 1,
                   "rotate gradient on canvas");
+          auto* metals = dlg->findChild<QComboBox*>("shapeMetallicGoldPresets");
+          require(metals && metals->count() == 6, "six gold finishes in the paint picker");
+          const float angle = content()->fill.gradient.angle_degrees;
+          metals->activated(4);
+          QTimer::singleShot(90, &previewLoop, &QEventLoop::quit);
+          previewLoop.exec();
+          const auto& preview = content()->fill.gradient;
+          require(preview.color_stops.size() == 8 &&
+                  preview.color_stops[3].color == RgbColor{255,251,220} &&
+                  preview.angle_degrees == angle, "preview gold stops and preserve canvas angle");
         }
         if(sample){
           auto* canvas=w.canvas_;
@@ -814,7 +979,7 @@ public:
     click(false,1,false);
     require(content()->fill.kind==VectorFillKind::Gradient,"apply native PSD gradient");
     auto gradient=decode_inspector_paints(content()->fill,w.script_engine_host(),w.document().metadata().patterns);
-    require(gradient.size()==1 && gradient[0].value.gradient.color_stops.size()==2,"reopen editable gradient");
+    require(gradient.size()==1 && gradient[0].value.gradient.color_stops.size()==8,"reopen editable metallic gradient");
     InspectorPaint image;
     image.value.kind=VectorFillKind::Pattern;image.imported=QImage(4,2,QImage::Format_RGBA8888);
     image.imported.fill(Qt::red);image.imported.setPixelColor(3,0,Qt::blue);
@@ -832,6 +997,9 @@ public:
     auto rows=decode_inspector_paints(savedShape->fill,w.script_engine_host(),saved.metadata().patterns);
     require(rows.size()==2 && rows[1].placement==1 && rows[1].adjustments[0]==-50,"reopen independent paint settings");
     require(saved.metadata().patterns.find(rows[1].value.pattern_id),"original image embedded");
+    require(rows[0].value.gradient.color_stops.size() == 8 &&
+            rows[0].value.gradient.color_stops[3].color == RgbColor{255,251,220},
+            "PSD retains editable mirror gold stops");
     auto rendered=qimage_from_document(saved,true);
     auto pixel=rendered.pixelColor(28,40);
     require(pixel.red()>105 && pixel.red()<150 && pixel.green()<10,"reopened canvas renders fitted exposure-adjusted image");
@@ -1115,7 +1283,7 @@ public:
     require(error.isEmpty() && text.contains("41.17") &&
                 text.contains("支付成功"),
             "on-device Chinese and decimal OCR");
-    show_ocr_clipboard(&w, receipt, "OCR fixture");
+    show_ocr_clipboard(&w, receipt, "OCR fixture", w.canvas_);
     QList<QPushButton*> words;
     QElapsedTimer deadline;
     deadline.start();
@@ -2130,11 +2298,13 @@ public:
       w.canvas_->apply_selection_mask(QRect(9, 7, 13, 11), mask, SelectionMode::Replace, "test");
       auto* action = w.findChild<QAction*>("filterQualityCopyAction");
       require(action && action->shortcut() == QKeySequence(Qt::SHIFT | Qt::Key_F11), "quality copy shortcut");
-      for (int quality : {80, 60, 40, 30, 10}) {
+      for (int quality : {70, 10, 20, 30, 40, 50, 60, 80, 90}) {
         QTimer::singleShot(0, [quality] {
-          auto* dialog = qobject_cast<QInputDialog*>(QApplication::activeModalWidget());
+          auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
           require(dialog, "JPEG preset dialog");
-          dialog->setTextValue(QString::number(quality) + "%");
+          auto* option=dialog->findChild<QPushButton*>(QString("quality%1").arg(quality));
+          require(option && (quality!=70 || option->isChecked()), "visible preset and default");
+          option->click();
           dialog->accept();
         });
         action->trigger();
@@ -2331,7 +2501,7 @@ public:
     quick->action->trigger();
     require(!QImage(exportDir + "/" + stem + ".png").isNull(), "native PSD exports a PNG image");
     QFile::remove(exportDir + "/" + stem + ".png");
-    require(w.findChild<QFrame*>("studioExportReceipt"), "successful export receipt");
+    require(!w.findChild<QFrame*>("studioExportReceipt") && w.findChild<QFrame*>("quickExportCard"), "export card is the only success notification");
     {
       QComboBox choices;
       add_export_metadata_choices(choices);
@@ -2509,7 +2679,7 @@ public:
 };
 } // namespace patchy::ui
 int main(int argc, char **argv) {
-  const bool native = argc > 1 && (qEnvironmentVariableIsSet("PATCHY_TEST_CARD_TIMING") || QByteArray(argv[1]) == "--check-native-paints" || QByteArray(argv[1]) == "--check-native-dealer" || QByteArray(argv[1]) == "--check-native-window" || QByteArray(argv[1]) == "--check-export-native");
+  const bool native = argc > 1 && (qEnvironmentVariableIsSet("PATCHY_TEST_CARD_TIMING") || QByteArray(argv[1]) == "--check-native-paints" || QByteArray(argv[1]) == "--check-native-workspace" || QByteArray(argv[1]) == "--check-native-dealer" || QByteArray(argv[1]) == "--check-native-window" || QByteArray(argv[1]) == "--check-export-native");
   qputenv("QT_QPA_PLATFORM", native ? "cocoa" : "offscreen");
   QApplication app(argc, argv);
   if (qEnvironmentVariableIsSet("PATCHY_TEST_PINGFANG_FILE"))
@@ -2575,6 +2745,7 @@ int main(int argc, char **argv) {
     if (argc == 3 && QByteArray(argv[1]) == "--check-export-native") { patchy::ui::StudioActionTest::check_export_card(tmp.path(),QString::fromLocal8Bit(argv[2])); return 0; }
     if (argc == 2 && QByteArray(argv[1]) == "--check-selection-tasks") {patchy::ui::StudioActionTest::check_selection_tasks(tmp.path());return 0;}
     if (argc == 2 && QByteArray(argv[1]) == "--check-export-card") {patchy::ui::StudioActionTest::check_export_card(tmp.path());return 0;}
+    if (argc == 2 && (QByteArray(argv[1]) == "--check-local-workspace" || QByteArray(argv[1]) == "--check-native-workspace")) { patchy::ui::StudioActionTest::check_local_workspace(tmp.path()); return 0; }
     if (argc == 2 && QByteArray(argv[1]) == "--check-review") { patchy::ui::StudioActionTest::check_review(tmp.path()); return 0; }
     if (argc == 3 && QByteArray(argv[1]) == "--image-name") {
       const auto stem = patchy::ui::suggested_image_stem(QImage(QString::fromLocal8Bit(argv[2])));

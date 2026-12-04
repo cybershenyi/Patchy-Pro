@@ -1,3 +1,7 @@
+#include "ui/pinned_reference.hpp"
+#include "ui/one_step_panel.hpp"
+#include "ui/image_document_io.hpp"
+#include <QTabWidget>
 #include "ui/proof_watermark.hpp"
 #include "ui/ocr_clipboard.hpp"
 #include "ui/ocr_recognition.hpp"
@@ -1007,6 +1011,68 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     toolbar->addWidget(button);
     connect(action, &QAction::triggered, this, callback);
   };
+  auto* pin_image = new PinReferenceButton(toolbar);
+  register_retranslation([pin_image] {
+    pin_image->setToolTip(QObject::tr("Pin reference image"));
+    pin_image->setAccessibleName(pin_image->toolTip());
+  });
+  pin_image->open_project = [this](const QImage& image,const QString& title) {
+    add_document_session(document_from_qimage(image,title.toStdString()),title);
+  };
+  pin_image->sample = [this](std::optional<QColor> color,bool finish) {
+    if (auto* dialog=findChild<QDialog*>("inspectorPaintPicker"); dialog && dialog->isVisible()) {
+      ReferenceSampleEvent event(color,finish);
+      QApplication::sendEvent(dialog,&event);
+      return event.isAccepted();
+    }
+    for(auto* dialog : findChildren<QDialog*>()) {
+      if(!dialog->isVisible())continue;
+      if(auto* picker=dialog->findChild<PatchyColorPicker*>(); picker && picker->isVisible()) {
+        if(color) picker->setCurrentColor(*color);
+        return true;
+      }
+    }
+    if(!canvas_ || current_tool_!=CanvasTool::Eyedropper)return false;
+    ReferenceSampleEvent event(color,finish);
+    QApplication::sendEvent(canvas_,&event);
+    return event.isAccepted();
+  };
+  toolbar->addWidget(pin_image);
+  auto* one_step = new QToolButton(toolbar);
+  one_step->setObjectName("studioOneStep");
+  one_step->setText(QStringLiteral("OneStep"));
+  one_step->setCheckable(true);
+  toolbar->addWidget(one_step);
+  connect(one_step, &QToolButton::toggled, this, [this, panel = QPointer<OneStepPanel>()](bool open) mutable {
+    if (!document_tabs_) return;
+    if (!panel) {
+      panel = new OneStepPanel(document_tabs_);
+      panel->projects = [this] {
+        QList<OneStepPanel::Project> entries;
+        for (const auto& doc : sessions_)
+          entries.push_back({doc->session_id, doc->revision, doc->title, doc.get()==active_session()});
+        return entries;
+      };
+      panel->thumbnail = [this](qint64 id) {
+        auto* doc=session_with_id(id);
+        if (!doc) return QImage{};
+        const auto cached = doc->canvas ? doc->canvas->current_composite() : QImage{};
+        return cached.isNull() ? qimage_from_document(doc->document,true) : cached;
+      };
+      panel->source_id = [this](CanvasWidget* view) -> std::optional<qint64> {
+        if (auto* doc=session_for_canvas(view)) return doc->session_id;
+        return std::nullopt;
+      };
+      panel->selection = [this]{ return selected_or_active_layer_ids(); };
+      panel->activate = [this](qint64 id){ if (auto* doc=session_with_id(id)) activate_document_session(*doc); };
+      panel->transfer = [this](qint64 src,const std::vector<LayerId>& ids,qint64 dst) {
+        CrossDocumentLayerPlacement placement;
+        placement.exact_offset = QPoint(0,0);
+        return duplicate_layers_to_session(src,ids,dst,placement);
+      };
+    }
+    panel->set_open(open);
+  });
   auto* ocr = new QAction(this);
   register_document_action(ocr);
   auto* ocr_button = new QToolButton(toolbar);
@@ -1023,7 +1089,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     QString error;
     const auto source = ocr_source_image(document(),std::nullopt,std::nullopt,&error);
     if (!source) { show_status_error(error); return; }
-    show_ocr_clipboard(this,source->image,session().title);
+    show_ocr_clipboard(this,source->image,session().title,canvas_);
   });
   auto& proofs = ProofWatermarks::instance();
   auto* eye = new QToolButton(toolbar);
@@ -1085,6 +1151,13 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     button->setAutoRaise(true);
     button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     toolbar->addWidget(button);
+  }
+  if (auto* action = findChild<QAction*>("filterQualityCopyAction")) {
+    auto* quality = new QToolButton(toolbar);
+    quality->setDefaultAction(action);
+    quality->setAutoRaise(true);
+    quality->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    toolbar->addWidget(quality);
   }
   export_button(QT_TR_NOOP("Save PSD, export and close"), "studio-export-archive", [this] { studio_quick_export(true); },
                 "file.archive_export_close", QKeySequence(Qt::Key_F10));

@@ -61,6 +61,8 @@ struct UserHotkeySet {
 };
 // The stored sets, read against the registered commands (unknown ids and keys are dropped).
 [[nodiscard]] std::vector<UserHotkeySet> load_user_hotkey_sets(const std::vector<HotkeyCommand>& commands);
+// Resolve the selection against the actual current bindings, including older profiles.
+QString resolve_hotkey_profile(const HotkeyRegistry& registry, std::vector<UserHotkeySet>& users);
 // The set Preferences > Hotkeys last applied: kPatchyHotkeySetId, a built-in id or a user set id.
 [[nodiscard]] QString load_active_hotkey_set_id();
 // Also stores the active set's tool modifiers (`hotkeySets/toolModifiers`), which the canvas

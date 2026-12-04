@@ -1,3 +1,4 @@
+#include "ui/ocr_clipboard.hpp"
 #include "core/layer_tree.hpp"
 #include "core/smart_object.hpp"
 #include "ui/font_picker.hpp"
@@ -3730,6 +3731,8 @@ void MainWindow::create_docks() {
     makeDock(spec);
   for (const auto &spec : panel_specs)
     makeDock(spec);
+  auto* big_bang = create_big_bang_dock(this);
+  if (auto* menu = menuBar()->findChild<QMenu*>("windowMenu")) menu->addAction(big_bang->toggleViewAction());
   // The native docks own the contents. Keep the legacy layout model out
   // of the workspace splitter so it can never reserve canvas width.
   panel_column_->setParent(this);

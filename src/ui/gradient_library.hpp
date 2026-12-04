@@ -11,7 +11,7 @@
 
 namespace patchy::ui {
 
-inline constexpr int kDefaultGradientsVersion = 1;
+inline constexpr int kDefaultGradientsVersion = 2;
 
 struct GradientLibraryEntry {
   QString storage_id;

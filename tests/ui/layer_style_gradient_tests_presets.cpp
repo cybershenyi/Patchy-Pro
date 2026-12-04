@@ -961,8 +961,8 @@ void ui_gradient_manager_shows_defaults_and_supports_crud() {
   QTemporaryDir directory;
   CHECK(directory.isValid());
   patchy::ui::GradientLibrary library(directory.filePath(QStringLiteral("gradients")));
-  CHECK(library.restore_default_gradients() == 20);
-  CHECK(library.entries().size() == 20U);
+  CHECK(library.restore_default_gradients() == 26);
+  CHECK(library.entries().size() == 26U);
   const auto initial_id = library.entries().front().storage_id;
   bool drove_dialog = false;
   QTimer::singleShot(0, guarded([&] {
@@ -975,7 +975,7 @@ void ui_gradient_manager_shows_defaults_and_supports_crud() {
     auto* use = manager->findChild<QPushButton*>(QStringLiteral("gradientManagerUseButton"));
     CHECK(tree != nullptr);
     CHECK(duplicate != nullptr && remove != nullptr && restore != nullptr && use != nullptr);
-    CHECK(tree->topLevelItemCount() == 4);
+    CHECK(tree->topLevelItemCount() == 5);
     int leaves = 0;
     std::function<void(QTreeWidgetItem*)> count_leaves = [&](QTreeWidgetItem* item) {
       if (item->childCount() == 0) {
@@ -986,15 +986,15 @@ void ui_gradient_manager_shows_defaults_and_supports_crud() {
       for (int child = 0; child < item->childCount(); ++child) count_leaves(item->child(child));
     };
     for (int top = 0; top < tree->topLevelItemCount(); ++top) count_leaves(tree->topLevelItem(top));
-    CHECK(leaves == 20);
+    CHECK(leaves == 26);
     save_widget_artifact("ui_gradient_manager_defaults", *manager);
 
     CHECK(duplicate->isEnabled());
     duplicate->click();
-    CHECK(library.entries().size() == 21U);
+    CHECK(library.entries().size() == 27U);
     CHECK(remove->isEnabled());
     remove->click();
-    CHECK(library.entries().size() == 20U);
+    CHECK(library.entries().size() == 26U);
     restore->click();
     CHECK(library.default_gradients_match_factory());
     auto* first_folder = tree->topLevelItem(0);
@@ -1009,7 +1009,7 @@ void ui_gradient_manager_shows_defaults_and_supports_crud() {
       nullptr, library, initial_id, patchy::builtin_gradient_presets().front().definition);
   CHECK(drove_dialog);
   CHECK(!selected.isEmpty());
-  CHECK(library.entries().size() == 20U);
+  CHECK(library.entries().size() == 26U);
 }
 
 // "Open as Image" must never create a document while the Layer Style dialog holds the
@@ -2316,7 +2316,7 @@ void ui_offscreen_dialog_sweep_is_themed_in_both_schemes() {
   ColorSchemeRestorer restore_active;
   QTemporaryDir directory;
   patchy::ui::GradientLibrary gradients(directory.filePath(QStringLiteral("gradients")));
-  CHECK(gradients.restore_default_gradients() == 20);
+  CHECK(gradients.restore_default_gradients() == 26);
   patchy::ui::PatternLibrary patterns(directory.filePath(QStringLiteral("patterns")));
   patchy::ui::StyleLibrary styles(directory.filePath(QStringLiteral("styles")));
   const auto style_storage_id =

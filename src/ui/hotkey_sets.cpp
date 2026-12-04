@@ -488,6 +488,22 @@ QString load_active_hotkey_set_id() {
   return app_settings().value(kActiveKey).toString();
 }
 
+QString resolve_hotkey_profile(const HotkeyRegistry& registry, std::vector<UserHotkeySet>& users) {
+  const auto active = load_active_hotkey_set_id();
+  const auto& keys = registry.overrides();
+  auto user = std::find_if(users.begin(), users.end(), [&](const auto& s){return s.id == active;});
+  if (user != users.end()) { user->overrides=keys; return active; }
+  if (auto* builtin=find_builtin_hotkey_set(active);
+      builtin && hotkey_override_maps_equivalent(keys,hotkey_set_overrides(*builtin,registry.commands())))
+    return active;
+  const auto match=matching_hotkey_set_id(keys,registry.commands());
+  if (!match.isEmpty()) return match;
+  auto custom=std::find_if(users.begin(),users.end(),[](const auto& s){return s.id == kCustomHotkeySetId;});
+  const UserHotkeySet snapshot{QString::fromLatin1(kCustomHotkeySetId),{},keys,builtin_set_tool_modifier_style(active),active};
+  if (custom==users.end()) users.push_back(snapshot); else *custom=snapshot;
+  return snapshot.id;
+}
+
 void store_user_hotkey_sets(const std::vector<UserHotkeySet>& sets, const QString& active_id) {
   auto settings = app_settings();
   const auto last_folder = settings.value(kLastFolderKey);

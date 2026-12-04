@@ -1,3 +1,5 @@
+#include "ui/pinned_reference.hpp"
+#include "ui/one_step_panel.hpp"
 // CanvasWidget's event dispatchers, split out of canvas_widget.cpp: the
 // app-level eventFilter, event() (the magnetic-lasso/guide ShortcutOverride
 // and native pinch gesture), the wheel/resize/mouse/key/focus/enter/leave/
@@ -461,6 +463,23 @@ bool CanvasWidget::eventFilter(QObject* watched, QEvent* event) {
 }
 
 bool CanvasWidget::event(QEvent* event) {
+  if (event->type() == ReferenceSampleEvent::event_type() && tool_ == CanvasTool::Eyedropper) {
+    const auto* pick = static_cast<ReferenceSampleEvent*>(event);
+    if (pick->color && color_picked_callback_) color_picked_callback_(*pick->color);
+    if (pick->finished && color_pick_finished_callback_) color_pick_finished_callback_();
+    event->accept();
+    return true;
+  }
+  if (event->type() == one_step_transfer_event()) {
+    if (tool_ == CanvasTool::Move && (moving_layer_ || move_drag_pending_)) {
+      cancel_pointer_gestures();
+      update();
+      event->accept();
+      return true;
+    }
+    event->ignore();
+    return false;
+  }
   if (event->type() == QEvent::DevicePixelRatioChange) {
     // The logical scale stays put when the window lands on a differently
     // scaled screen, so the view zoom (per device pixel) changes: refresh the

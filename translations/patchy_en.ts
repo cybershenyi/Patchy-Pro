@@ -16872,14 +16872,6 @@ Do you want to replace it?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>By character</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Copy selected</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Recognizing text…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -17054,6 +17046,74 @@ Disk space available: %5</source>
     <message>
         <source>Interface Scale</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Polished Gold</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Metallic Gold</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Champagne Gold</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rose Gold</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Antique Gold</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mirror Gold</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Satin Gold</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add a phrase or drop words here</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recognized words</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Global phrases</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Document phrases</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pin reference image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open as document</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff *.heic *.avif);;All files (*)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not read image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reference image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save to today’s PSD folder</source>
+        <translation>Save to today’s PSD folder</translation>
     </message>
 </context>
 <context>

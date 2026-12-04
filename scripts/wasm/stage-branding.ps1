@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 New-Item -ItemType Directory -Force -Path $Destination | Out-Null
 Copy-Item -LiteralPath (Join-Path $repoRoot 'src/app/patchy.ico') -Destination (Join-Path $Destination 'favicon.ico')
-Copy-Item -LiteralPath (Join-Path $repoRoot 'packaging/branding/patchy-logo-folded.svg') -Destination (Join-Path $Destination 'patchy-logo.svg')
+Copy-Item -LiteralPath (Join-Path $repoRoot 'packaging/branding/patchy-pro.svg') -Destination (Join-Path $Destination 'patchy-logo.svg')
 foreach ($name in @('apple-touch-icon.png', 'patchy-192.png', 'patchy-512.png')) {
     Copy-Item -LiteralPath (Join-Path $repoRoot "packaging/web/icons/$name") -Destination (Join-Path $Destination $name)
 }

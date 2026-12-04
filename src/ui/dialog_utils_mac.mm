@@ -348,7 +348,8 @@ private:
 }  // namespace
 
 void install_title_language_button(QWidget* owner) {
-  if (!platform_is_cocoa()) return;
+  if (!platform_is_cocoa() || owner->property("studioNativeTitleStyled").toBool()) return;
+  owner->setProperty("studioNativeTitleStyled",true);
   // Cocoa may replace Qt's NSWindow as the welcome screen becomes a document.
   // Reattach to the current window after it is mapped and after fullscreen transitions.
   class TitleStyle final : public QObject {

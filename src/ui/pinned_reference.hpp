@@ -1,0 +1,44 @@
+#pragma once
+#include <QColor>
+#include <QEvent>
+#include <QIcon>
+#include <QImage>
+#include <QObject>
+#include <QToolButton>
+#include <functional>
+#include <optional>
+
+namespace patchy::ui {
+class ReferenceSampleEvent final : public QEvent {
+public:
+  static Type event_type() {
+    static const auto type = static_cast<Type>(registerEventType());
+    return type;
+  }
+  explicit ReferenceSampleEvent(std::optional<QColor> value, bool finish = false) : QEvent(event_type()), color(value), finished(finish) { ignore(); }
+  std::optional<QColor> color;
+  bool finished;
+};
+class ReferenceSampleFilter final : public QObject {
+public:
+  std::function<bool(std::optional<QColor>)> receive;
+protected:
+  bool eventFilter(QObject*, QEvent* event) override {
+    if (event->type()!=ReferenceSampleEvent::event_type()) return false;
+    if (!receive(static_cast<ReferenceSampleEvent*>(event)->color)) return false;
+    event->accept();
+    return true;
+  }
+};
+class PinReferenceButton final : public QToolButton {
+public:
+  explicit PinReferenceButton(QWidget* parent);
+  std::function<void(const QImage&,const QString&)> open_project;
+  std::function<bool(std::optional<QColor>,bool)> sample;
+protected:
+  void dragEnterEvent(QDragEnterEvent*) override;
+  void dropEvent(QDropEvent*) override;
+private:
+  void pin(QImage,QString);
+};
+} // namespace patchy::ui

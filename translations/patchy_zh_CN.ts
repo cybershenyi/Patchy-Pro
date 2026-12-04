@@ -16833,14 +16833,6 @@ Do you want to replace it?</source>
         <translation>炸开选词</translation>
     </message>
     <message>
-        <source>By character</source>
-        <translation>按字拆分</translation>
-    </message>
-    <message>
-        <source>Copy selected</source>
-        <translation>复制所选</translation>
-    </message>
-    <message>
         <source>Recognizing text…</source>
         <translation>正在识别文字…</translation>
     </message>
@@ -17019,6 +17011,74 @@ Patchy 临时文件和恢复文件 %4
     <message>
         <source>Interface Scale</source>
         <translation>界面缩放</translation>
+    </message>
+    <message>
+        <source>Polished Gold</source>
+        <translation>抛光金</translation>
+    </message>
+    <message>
+        <source>Metallic Gold</source>
+        <translation>金色金属</translation>
+    </message>
+    <message>
+        <source>Champagne Gold</source>
+        <translation>香槟金</translation>
+    </message>
+    <message>
+        <source>Rose Gold</source>
+        <translation>玫瑰金</translation>
+    </message>
+    <message>
+        <source>Antique Gold</source>
+        <translation>古董金</translation>
+    </message>
+    <message>
+        <source>Mirror Gold</source>
+        <translation>镜面金</translation>
+    </message>
+    <message>
+        <source>Satin Gold</source>
+        <translation>缎面金</translation>
+    </message>
+    <message>
+        <source>Add a phrase or drop words here</source>
+        <translation>添加常用语，或将词块拖到这里</translation>
+    </message>
+    <message>
+        <source>Recognized words</source>
+        <translation>识别结果</translation>
+    </message>
+    <message>
+        <source>Global phrases</source>
+        <translation>全局常用语</translation>
+    </message>
+    <message>
+        <source>Document phrases</source>
+        <translation>当前文档临时常用语</translation>
+    </message>
+    <message>
+        <source>Pin reference image</source>
+        <translation>图钉参考图</translation>
+    </message>
+    <message>
+        <source>Open as document</source>
+        <translation>作为工程打开</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff *.heic *.avif);;All files (*)</source>
+        <translation>图片 (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff *.heic *.avif);;所有文件 (*)</translation>
+    </message>
+    <message>
+        <source>Could not read image</source>
+        <translation>无法读取图片</translation>
+    </message>
+    <message>
+        <source>Reference image</source>
+        <translation>参考图</translation>
+    </message>
+    <message>
+        <source>Save to today’s PSD folder</source>
+        <translation>保存到当天的 PSD 文件夹</translation>
     </message>
 </context>
 <context>
@@ -38631,7 +38691,7 @@ This cannot be undone. The files themselves are not deleted.</source>
     </message>
     <message>
         <source>%1 quality copy</source>
-        <translation>JPEG 压缩副本（%1）</translation>
+        <translation>%1画质</translation>
     </message>
     <message>
         <source>Name from image</source>

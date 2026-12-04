@@ -1,0 +1,43 @@
+#pragma once
+#include "core/layer.hpp"
+#include <QEvent>
+#include <QImage>
+#include <QListWidget>
+#include <QPointer>
+#include <functional>
+#include <optional>
+
+class QPropertyAnimation;
+class QTabWidget;
+namespace patchy::ui {
+class CanvasWidget;
+inline QEvent::Type one_step_transfer_event() {
+  static const auto type = static_cast<QEvent::Type>(QEvent::registerEventType());
+  return type;
+}
+
+class OneStepPanel final : public QListWidget {
+public:
+  struct Project { qint64 id; qint64 revision; QString title; bool active; };
+  explicit OneStepPanel(QTabWidget* tabs);
+  std::function<QList<Project>()> projects;
+  std::function<QImage(qint64)> thumbnail;
+  std::function<bool(qint64, const std::vector<LayerId>&, qint64)> transfer;
+  std::function<void(qint64)> activate;
+  std::function<std::optional<qint64>(CanvasWidget*)> source_id;
+  std::function<std::vector<LayerId>()> selection;
+  void set_open(bool open);
+protected:
+  bool handle_pointer_event(QObject*, QEvent*);
+  void dragEnterEvent(QDragEnterEvent*) override;
+  void dragMoveEvent(QDragMoveEvent*) override;
+  void dropEvent(QDropEvent*) override;
+private:
+  void sync();
+  void set_position(bool animate);
+  bool accept_drag(QDropEvent*, bool drop);
+  QTabWidget* tabs_;
+  QPropertyAnimation* slide_;
+  bool open_{};
+};
+} // namespace patchy::ui

@@ -1,3 +1,4 @@
+#include "ui/ocr_clipboard.hpp"
 // MainWindow's layer-panel implementation, split out of main_window.cpp:
 // layer-list row construction and thumbnails, panel/document-info refresh,
 // and the layer-list drag/visibility plumbing. Pure function moves from
@@ -6091,6 +6092,8 @@ void MainWindow::refresh_properties_document_path() {
 
 void MainWindow::refresh_document_info() {
   const UiProfileScope profile_scope("refresh_document_info");
+  const auto* current = active_session();
+  bind_big_bang_document(this, current ? canvas_ : nullptr, current ? current->title : QString());
   refresh_ruler_unit_field_metrics();  // the PPI is per document
   refresh_ruler_readout();  // the ruler unit, the PPI and the line are per document
   sync_vector_shape_size_spins();

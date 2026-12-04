@@ -16947,14 +16947,6 @@ Do you want to replace it?</source>
         <translation>Разбить и скопировать</translation>
     </message>
     <message>
-        <source>By character</source>
-        <translation>По символам</translation>
-    </message>
-    <message>
-        <source>Copy selected</source>
-        <translation>Копировать выбранное</translation>
-    </message>
-    <message>
         <source>Recognizing text…</source>
         <translation>Распознавание текста…</translation>
     </message>
@@ -17133,6 +17125,74 @@ Disk space available: %5</source>
     <message>
         <source>Interface Scale</source>
         <translation>Масштаб интерфейса</translation>
+    </message>
+    <message>
+        <source>Polished Gold</source>
+        <translation>Полированное золото</translation>
+    </message>
+    <message>
+        <source>Metallic Gold</source>
+        <translation>Металлическое золото</translation>
+    </message>
+    <message>
+        <source>Champagne Gold</source>
+        <translation>Золото шампань</translation>
+    </message>
+    <message>
+        <source>Rose Gold</source>
+        <translation>Розовое золото</translation>
+    </message>
+    <message>
+        <source>Antique Gold</source>
+        <translation>Античное золото</translation>
+    </message>
+    <message>
+        <source>Mirror Gold</source>
+        <translation>Зеркальное золото</translation>
+    </message>
+    <message>
+        <source>Satin Gold</source>
+        <translation>Сатиновое золото</translation>
+    </message>
+    <message>
+        <source>Add a phrase or drop words here</source>
+        <translation>Введите фразу или перетащите сюда слова</translation>
+    </message>
+    <message>
+        <source>Recognized words</source>
+        <translation>Распознанные слова</translation>
+    </message>
+    <message>
+        <source>Global phrases</source>
+        <translation>Общие фразы</translation>
+    </message>
+    <message>
+        <source>Document phrases</source>
+        <translation>Фразы документа</translation>
+    </message>
+    <message>
+        <source>Pin reference image</source>
+        <translation>Закрепить образец</translation>
+    </message>
+    <message>
+        <source>Open as document</source>
+        <translation>Открыть как документ</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff *.heic *.avif);;All files (*)</source>
+        <translation>Изображения (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff *.heic *.avif);;Все файлы (*)</translation>
+    </message>
+    <message>
+        <source>Could not read image</source>
+        <translation>Не удалось прочитать изображение</translation>
+    </message>
+    <message>
+        <source>Reference image</source>
+        <translation>Образец</translation>
+    </message>
+    <message>
+        <source>Save to today’s PSD folder</source>
+        <translation>Сохранить в сегодняшнюю папку PSD</translation>
     </message>
 </context>
 <context>

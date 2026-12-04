@@ -1426,6 +1426,7 @@ bool MainWindow::apply_openai_result_filters(std::int64_t session_id, LayerId la
     invocation.parameters["threshold"] = std::int64_t(options.threshold);
     stack.entries.push_back(make_editable_smart_filter_entry(SmartFilterKind::UnsharpMask, invocation, {}, {}));
   }
+  for (auto& entry : stack.entries) entry.enabled = false;
   std::vector<std::optional<std::size_t>> sources(stack.entries.size());
   return commit_smart_filter_stack_edit(*target, target->canvas, layer_id, std::move(stack),
                                        std::move(sources), {}, {}, SmartFilterCacheEdit::Rebuild, []{ return true; });

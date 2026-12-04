@@ -7528,7 +7528,7 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
   const QString folder = studio_export_folder();
   const auto archive_root = studio_archive_root();
   const auto archive = app_settings().value("studio/archiveDaily", true).toBool()
-                           ? QDir(archive_root).filePath(QDate::currentDate().toString("yyyy-MM/yyyy.MM.dd"))
+                           ? studio_today_psd_directory()
                            : archive_root;
   const auto prepare_directory = [this](const QString& path) {
     if (!path.isEmpty() && QDir().mkpath(path)) return true;
@@ -7550,37 +7550,31 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
   };
   // Reserve each new name exclusively so concurrent exports cannot replace an earlier file.
   const auto save_unique = [&](const QString& directory, const QString& suffix, bool copy) {
-    for (int n = 1; ; ++n) {
-      const auto name = n == 1 ? stem : stem + QStringLiteral(" (%1)").arg(n);
-      QFile file(QDir(directory).filePath(name + "." + suffix));
-      if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
-        const QFileInfo info(file.fileName());
-        if (info.exists() || info.isSymLink()) continue;
-        show_status_error(file.fileName() + ": " + file.errorString());
-        return false;
-      }
-      file.close();
-      const auto policy = copy ? SaveToPathPolicy{true, true, true} : SaveToPathPolicy{};
-      std::optional<ImageSaveOptions> options;
-      if (copy) {
-        options = image_save_defaults_for_document();
-        options->metadata_policy = default_export_metadata_policy();
-        options->jpeg_exif_thumbnail_without_metadata = false;
-      }
-      if (copy) {
-        auto image = canvas_->current_composite();
-        if (!image.isNull()) {
-          startCard(file.fileName(), QPixmap::fromImage(image.scaled(960,720,Qt::KeepAspectRatio,Qt::FastTransformation)));
-        }
-      }
-      if (save_document_to_path(file.fileName(), options, policy)) {
-        paths.prepend(file.fileName());
-        return true;
-      }
-      if (card) card->retire();
-      if (file.size() == 0) file.remove();
+    QFile file;
+    if (!reserve_studio_file(file,directory,stem,suffix)) {
+      show_status_error(file.fileName() + ": " + file.errorString());
       return false;
     }
+    const auto policy = copy ? SaveToPathPolicy{true, true, true} : SaveToPathPolicy{};
+    std::optional<ImageSaveOptions> options;
+    if (copy) {
+      options = image_save_defaults_for_document();
+      options->metadata_policy = default_export_metadata_policy();
+      options->jpeg_exif_thumbnail_without_metadata = false;
+    }
+    if (copy) {
+      auto image = canvas_->current_composite();
+      if (!image.isNull()) {
+        startCard(file.fileName(), QPixmap::fromImage(image.scaled(960,720,Qt::KeepAspectRatio,Qt::FastTransformation)));
+      }
+    }
+    if (save_document_to_path(file.fileName(), options, policy)) {
+      paths.prepend(file.fileName());
+      return true;
+    }
+    if (card) card->retire();
+    if (file.size() == 0) file.remove();
+    return false;
   };
   setProperty("studioExportSaving", true);
   setProperty("studioQuickExportInFlight", true);
@@ -7607,7 +7601,7 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
   if (card) card->complete(thumbnail);
   if (save_psd_and_close && target && target == canvas_) {
     close_active_document();
-    show_export_receipt(this, paths);
+    if (!card) show_export_receipt(this, paths);
     if (card && card->isVisible()) card->raise();
   }
   fire_theme_event(ThemeSoundEvent::ExportDone);

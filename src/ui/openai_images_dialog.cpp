@@ -1656,7 +1656,7 @@ void OpenAiImagesDialog::build_ui() {
     const bool images = mode_tabs_->currentIndex() != DescribeTab && mode_tabs_->currentIndex() != ConfigTab;
     shared_options->setRowVisible(count_row, images);
     const int tab = mode_tabs_->currentIndex();
-    dispatch_button_->setVisible(tab==EditTab || tab==CreateTab || tab==RemoveTab);
+    dispatch_button_->setVisible(tab==EditTab || tab==CreateTab || tab==RemoveTab || tab==ConfigTab);
     const auto settings = app_settings();
     const int previous = settings.value(kCountKey, 1).toInt();
     const int count = tab == RemoveTab ? 1 : tab == EditTab ? settings.value("imageServices/editCount", previous).toInt() : previous;
@@ -2689,13 +2689,21 @@ void OpenAiImagesDialog::dispatch_models() {
     show_status(tr("Open a document first."), true);
     return;
   }
+  if (dispatch_results_ && dispatch_results_->property("dealerConfiguring").toBool() &&
+      dispatch_results_->property("dealerSession").toLongLong()==window_->openai_target_session_id()) {
+    if (key_edit_->isModified()) save_remembered_key();
+    dispatch_results_->setProperty("dealerConfiguring",false);
+    dispatch_results_->show();dispatch_results_->raise();dispatch_results_->activateWindow();
+    return;
+  }
   if (dispatch_results_) delete dispatch_results_;
   lanes_.clear();
   auto* board = new QDialog(this, Qt::Window);
   dispatch_results_ = board;
   auto& dialog = *board;
   const auto sourceSession = window_->openai_target_session_id();
-  const int operation = mode_tabs_->currentIndex();
+  const int operation = mode_tabs_->currentIndex()==ConfigTab ? EditTab : mode_tabs_->currentIndex();
+  board->setProperty("dealerSession",qlonglong(sourceSession));
   dialog.setWindowFlags(Qt::Tool | Qt::WindowTitleHint | Qt::WindowCloseButtonHint | Qt::CustomizeWindowHint);
   dialog.setWindowModality(Qt::NonModal);
   dialog.setObjectName("studioDealer");
@@ -3210,23 +3218,18 @@ void OpenAiImagesDialog::dispatch_models() {
   auto* config = buttons->addButton(panel_text("API settings","API 配置"),QDialogButtonBox::ActionRole);
   config->setObjectName("dealerApiSettings");
   config->setProperty("dealerLock", true);
-  auto* back = new QPushButton(panel_text("Back to Dealer","返回发牌手"), mode_tabs_->widget(ConfigTab));
-  back->setObjectName("dealerReturn");
-  back->hide();
-  mode_tabs_->widget(ConfigTab)->layout()->addWidget(back);
-  connect(board,&QObject::destroyed,back,&QObject::deleteLater);
   connect(config,&QPushButton::clicked,board,[=,this] {
     if (busy()) return;
     board->hide();
-    back->show();
+    board->setProperty("dealerConfiguring",true);
     mode_tabs_->setCurrentIndex(ConfigTab);
     for (QWidget* host=this;host;host=host->parentWidget()) {
       if (auto* dock=qobject_cast<QDockWidget*>(host)) { dock->show();dock->raise();break; }
     }
     key_edit_->setFocus();
   });
-  connect(back,&QPushButton::clicked,board,[=,this] {
-    if (key_edit_->isModified()) save_remembered_key();
+  connect(dispatch_button_,&QPushButton::clicked,board,[=,this] {
+    if (!board->isVisible() || mode_tabs_->currentIndex()!=ConfigTab) return;
     mode_tabs_->setCurrentIndex(operation);
     for (const auto& r:rows) {
       const bool available = canSubmit(r.provider);
@@ -3234,8 +3237,7 @@ void OpenAiImagesDialog::dispatch_models() {
       if (!available) r.check->setChecked(false);
       if (!r.tiles->count()) r.status->setText(available ? tr("Ready") : tr("Configure the service and API key first."));
     }
-    back->hide();
-    board->show();board->raise();board->activateWindow();
+
   });
   const int availableWidth=board->screen()->availableGeometry().width()-32;
   board->setMinimumWidth(std::min(availableWidth,std::max(860,surface->sizeHint().width()+48)));

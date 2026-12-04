@@ -5887,22 +5887,28 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
   register_retranslation(shortcutTitle);
   shortcutTitle();
   statusBar()->addPermanentWidget(shortcuts);
+  if (auto* scratch = start_panel_->findChild<QPushButton*>("welcomeScratchSettings")) {
+    connect(scratch, &QPushButton::clicked, this, [this] {
+      set_stored_preferences_last_page(QStringLiteral("scratchDisk"));
+      show_preferences(PreferencesPage::Last);
+    });
+  }
   auto* welcome = start_panel_->findChild<QPushButton*>("welcomeHotkeys");
   auto refreshProfile = [this,welcome] {
     const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
     const auto& cmds = hotkey_registry_.commands();
-    auto id = load_active_hotkey_set_id();
-    if (id.isEmpty()) id=matching_hotkey_set_id(hotkey_registry_.overrides(),cmds);
+    auto user_sets = load_user_hotkey_sets(cmds);
+    const auto id = resolve_hotkey_profile(hotkey_registry_,user_sets);
     QString title;
     auto name = [zh](const QString& key) {
       if (key=="recommended" && zh) return QStringLiteral("超好用的推荐快捷键");
       if (key=="photoshop") return QStringLiteral("Photoshop");
-      if (const auto* set=find_builtin_hotkey_set(key)) return QString::fromUtf8(set->label);
+      if (const auto* set=find_builtin_hotkey_set(key)) return HotkeyEditorPanel::tr(set->label);
       return key=="patchy" ? QStringLiteral("Patchy") : key;
     };
-    for (const auto& user : load_user_hotkey_sets(cmds))
+    for (const auto& user : user_sets)
       if (id==user.id) {
-        title = user.base_id.isEmpty()?user.name:name(user.base_id);
+        title = !user.name.isEmpty() ? user.name : user.base_id.isEmpty() ? HotkeyEditorPanel::tr("Custom") : name(user.base_id);
         title += zh ? QStringLiteral("（用户已修改）") : QStringLiteral(" (modified)");
         break;
       }
@@ -5912,7 +5918,38 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
   QTimer::singleShot(0, welcome, refreshProfile);
   register_retranslation(refreshProfile);
   refreshProfile();
-  connect(welcome,&QPushButton::clicked,shortcuts,&QToolButton::click);
+  auto* profiles = new QMenu(welcome);
+  profiles->setObjectName("welcomeShortcutProfiles");
+  welcome->setMenu(profiles);
+  connect(profiles,&QMenu::aboutToShow,this,[this,profiles,refreshProfile] {
+    profiles->clear();
+    const auto& commands = hotkey_registry_.commands();
+    auto users = load_user_hotkey_sets(commands);
+    const auto current = resolve_hotkey_profile(hotkey_registry_,users);
+    auto add = [&](QString id, QString label, HotkeyOverrideMap keys, ToolModifierStyle style) {
+      auto* item=profiles->addAction(label);
+      item->setData(id);
+      item->setCheckable(true);
+      item->setChecked(id==current);
+      connect(item,&QAction::triggered,this,[this,id,users,keys,style,refreshProfile]{
+        store_user_hotkey_sets(users,id);
+        set_active_tool_modifier_style(style);
+        hotkey_registry_.apply_overrides(keys);
+        refreshProfile();
+      });
+    };
+    const auto builtin = [](QString title){return HotkeyEditorPanel::tr("%1 (built-in)").arg(title);};
+    add(kPatchyHotkeySetId,builtin(HotkeyEditorPanel::tr("Patchy default")),{},builtin_set_tool_modifier_style(QString::fromLatin1(kPatchyHotkeySetId)));
+    for (const auto& set : builtin_hotkey_sets()) {
+      const QString id=QString::fromLatin1(set.id);
+      const QString title=id=="recommended" && LocalizationManager::instance().current_language().startsWith("zh")
+        ? QStringLiteral("超好用的推荐快捷键") : HotkeyEditorPanel::tr(set.label);
+      add(id,builtin(title),hotkey_set_overrides(set,commands),builtin_set_tool_modifier_style(id));
+    }
+    if (!users.empty()) profiles->addSeparator();
+    for (const auto& user : users)
+      add(user.id,user.name.isEmpty()?HotkeyEditorPanel::tr("Custom"):user.name,user.overrides,user.tool_modifiers);
+  });
   connect(shortcuts, &QToolButton::clicked, this, [this, shortcuts,welcome,refreshProfile] {
     QDialog popup(this, Qt::Popup);
     popup.setObjectName("statusHotkeysPopup");
@@ -10689,9 +10726,10 @@ void MainWindow::apply_text_character_edit(const std::function<bool(QTextEdit&)>
 }
 
 bool MainWindow::set_text_resize_mode(QTextEdit& editor, int mode) {
-  if (text_editor_has_contour(editor) || editor.property(kTextEditorOrientationProperty).toString() == kTextOrientationVertical) return false;
+  const bool contour = text_editor_has_contour(editor);
+  if ((contour && mode != 0) || text_editor_is_vertical(editor)) return false;
   const bool was_box = text_flow_is_box(editor.property("patchy.documentTextFlow").toString());
-  if (was_box != (mode != 0)) {
+  if (contour || was_box != (mode != 0)) {
     if (editor.property(kTextEditorChangedProperty).toBool() && !applying_text_options_to_layers_) {
       editor.setProperty(kTextEditorForceBakedPreviewProperty, true);
       update_text_editor_preview(&editor);
@@ -10706,6 +10744,12 @@ bool MainWindow::set_text_resize_mode(QTextEdit& editor, int mode) {
         }
       }
     }
+  }
+  if (contour) {
+    editor.setProperty(kTextEditorAreaProperty, QVariant());
+    set_text_editor_path_properties(editor, std::nullopt);
+    editor.setProperty("patchy.usesPsdTextFrame", false);
+    clear_text_editor_render_local_rect(editor);
   }
   if (!was_box && mode != 0) {
     // Freeze the current type bounds. The inline editor also contains spare room
@@ -10778,10 +10822,12 @@ void MainWindow::sync_text_character_dialog_from_editor() {
   const bool automatic = session_open ? editor->property("patchy.autoTextHeight").toBool()
                                       : layer && layer->metadata().contains(kLayerMetadataTextAutoHeight);
   for (auto* button : findChildren<QPushButton*>("studioTextResizing")) {
-    button->setEnabled(enabled && (session_open ? !text_editor_has_contour(*editor) &&
-        editor->property(kTextEditorOrientationProperty).toString() != kTextOrientationVertical
-        : inputs && !inputs->settings.vertical && !text_path_frame_for_layer(*layer) && !text_area_for_layer(*layer)));
-    button->setChecked(enabled && button->property("mode").toInt() == (box ? (automatic ? 1 : 2) : 0));
+    const bool contour = session_open ? text_editor_has_contour(*editor)
+                                      : layer && (text_path_frame_for_layer(*layer) || text_area_for_layer(*layer));
+    const bool horizontal = session_open ? !text_editor_is_vertical(*editor) : inputs && !inputs->settings.vertical;
+    const int mode = button->property("mode").toInt();
+    button->setEnabled(enabled && horizontal && (!contour || mode == 0));
+    button->setChecked(enabled && !contour && mode == (box ? (automatic ? 1 : 2) : 0));
   }
   if (text_character_dialog_ == nullptr || text_character_auto_leading_ == nullptr ||
       text_character_leading_spin_ == nullptr || text_character_tracking_spin_ == nullptr ||

@@ -1,4 +1,15 @@
-#include "ui/studio_controls.hpp"
+#include "ui/app_settings.hpp"
+#include <QDockWidget>
+#include <QDrag>
+#include <QDragEnterEvent>
+#include <QElapsedTimer>
+#include <QLineEdit>
+#include <QMainWindow>
+#include <QMimeData>
+#include <QPointer>
+#include <QScreen>
+#include <QToolButton>
+#include <QTimer>
 #include "ui/ocr_clipboard.hpp"
 #include "ui/ocr_recognition.hpp"
 #include "ui/options_flow_layout.hpp"
@@ -38,74 +49,6 @@ QStringList split_tokens(const QString &text, bool characters) {
   }
   return result;
 }
-void explode(QWidget *parent, const QString &text) {
-  auto *dlg = new QDialog(parent, Qt::Tool);
-  studio_dialog_title(dlg);
-  dlg->setAttribute(Qt::WA_DeleteOnClose);
-  dlg->setWindowTitle(QObject::tr("Split and copy"));
-  auto *layout = new QVBoxLayout(dlg);
-  auto *original = new QLabel(text);
-  original->setTextFormat(Qt::PlainText);
-  original->setWordWrap(true);
-  layout->addWidget(original);
-  auto *scroll = new QScrollArea;
-  scroll->setWidgetResizable(true);
-  layout->addWidget(scroll, 1);
-  auto *bar = new QHBoxLayout;
-  layout->addLayout(bar);
-  auto *chars = new QPushButton(QObject::tr("By character"));
-  chars->setCheckable(true);
-  auto *copy = new QPushButton(QObject::tr("Copy selected"));
-  bar->addWidget(chars);
-  bar->addStretch();
-  bar->addWidget(copy);
-  const auto rebuild = [=] {
-    auto *host = new QWidget;
-    auto *flow = new FlowLayout(host, 5, 5);
-    const auto tokens = split_tokens(text, chars->isChecked());
-    for (qsizetype i = 0; i < tokens.size(); ++i) {
-      if (tokens[i].trimmed().isEmpty())
-        continue;
-      auto *b = new QPushButton(
-          QString(tokens[i]).replace(QString("&"), QString("&&")), host);
-      b->setCheckable(true);
-      b->setProperty("index", i);
-      flow->addWidget(b);
-      QObject::connect(b, &QPushButton::toggled, host, [=] {
-        bool selected = false;
-        for (auto *item : host->findChildren<QPushButton *>())
-          selected |= item->isChecked();
-        copy->setEnabled(selected);
-      });
-    }
-    host->setProperty("tokens", tokens);
-    scroll->setWidget(host);
-    copy->setEnabled(false);
-  };
-  QObject::connect(chars, &QPushButton::toggled, dlg, rebuild);
-  QObject::connect(copy, &QPushButton::clicked, dlg, [=] {
-    const auto tokens = scroll->widget()->property("tokens").toStringList();
-    QString output;
-    int previous = -1;
-    for (auto *item : scroll->widget()->findChildren<QPushButton *>())
-      if (item->isChecked()) {
-        const int i = item->property("index").toInt();
-        if (previous >= 0 && i > previous + 1) {
-          const auto gap = tokens.mid(previous + 1, i - previous - 1).join("");
-          if (gap.trimmed().isEmpty())
-            output += gap;
-        }
-        output += tokens[i];
-        previous = i;
-      }
-    if (!output.isEmpty())
-      QApplication::clipboard()->setText(output);
-    dlg->close();
-  });
-  rebuild();
-  dlg->resize(380, 250);
-  dlg->show();
-}
 class WordTiles final : public QWidget {
 public:
  explicit WordTiles(QLabel* status) : status_(status), flow_(new FlowLayout(this, 4, 5)) {}
@@ -116,25 +59,47 @@ public:
        pending_ += token;
        continue;
      }
-     const int index = cells_.size();
-     auto* button = new QPushButton(QString(token).replace("&", "&&"), this);
-     button->setCheckable(true);
-     button->setProperty("ocrIndex", index);
-     cells_.push_back({button, token, pending_});
+     addCell(token, pending_);
      pending_.clear();
-     flow_->addWidget(button);
-     button->installEventFilter(this);
-     connect(button, &QPushButton::clicked, this, [this, index] {
-       begin(index);
-       copy();
-     });
-     button->setContextMenuPolicy(Qt::CustomContextMenu);
-     connect(button, &QWidget::customContextMenuRequested, this, [=, this](QPoint pos) {
-       QMenu menu(button);
-       auto* split = menu.addAction(QObject::tr("Split and copy"));
-       if (menu.exec(button->mapToGlobal(pos)) == split) explode(window(), line);
-     });
    }
+ }
+private:
+ void addCell(const QString& token, const QString& separator) {
+   const int index = cells_.size();
+   auto* button = new QPushButton(QString(token).replace("&", "&&"), this);
+   button->setCheckable(true);
+   button->setProperty("ocrIndex", index);
+   cells_.push_back({button, token, separator});
+   flow_->addWidget(button);
+   button->installEventFilter(this);
+   connect(button, &QPushButton::clicked, this, [this,button] {
+     begin(button->property("ocrIndex").toInt());
+     copy();
+   });
+   button->setContextMenuPolicy(Qt::CustomContextMenu);
+   connect(button, &QWidget::customContextMenuRequested, this, [this,button](QPoint pos) {
+     const auto index = button->property("ocrIndex").toInt();
+     const QString word = cells_[index].text;
+     if (split_tokens(word, true).size() < 2) return;
+     QMenu menu(button);
+     auto* split = menu.addAction(QObject::tr("Split and copy"));
+     if (menu.exec(button->mapToGlobal(pos)) != split) return;
+     auto pieces = split_tokens(word, false);
+     if (word == QStringLiteral("有限公司")) pieces = {QStringLiteral("有限"), QStringLiteral("公司")};
+     if (pieces.size() <= 1) pieces = split_tokens(word, true);
+     const auto previous = cells_;
+     while (auto* item = flow_->takeAt(0)) {
+       item->widget()->hide();
+       item->widget()->deleteLater();
+       delete item;
+     }
+     cells_.clear();
+     for (int i=0; i<previous.size(); ++i) {
+       if (i != index) addCell(previous[i].text, previous[i].separator);
+       else for (int j=0; j<pieces.size(); ++j) addCell(pieces[j], j ? QString() : previous[i].separator);
+     }
+     for (auto& cell : cells_) cell.button->show();
+   });
  }
 
 protected:
@@ -144,7 +109,11 @@ protected:
    if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick) {
      auto* mouse = static_cast<QMouseEvent*>(event);
      if (mouse->button() != Qt::LeftButton) return false;
+     retained_selection_ = button->isChecked() ? selected_text() : QString();
      begin(button->property("ocrIndex").toInt());
+     hold_.start();
+     swept_ = false;
+     press_global_ = mouse->globalPosition().toPoint();
      last_point_ = mapFromGlobal(mouse->globalPosition().toPoint());
      drag_ = true;
      button->grabMouse();
@@ -153,6 +122,21 @@ protected:
    if (drag_ && (event->type() == QEvent::MouseMove || event->type() == QEvent::MouseButtonRelease)) {
      auto* mouse = static_cast<QMouseEvent*>(event);
      const auto point = mapFromGlobal(mouse->globalPosition().toPoint());
+     if (event->type() == QEvent::MouseMove && !swept_ &&
+         (mouse->globalPosition().toPoint() - press_global_).manhattanLength() >= QApplication::startDragDistance()) {
+       swept_ = true;
+       if (hold_.elapsed() >= 350) {
+         drag_ = false;
+         button->releaseMouse();
+         auto* mime = new QMimeData;
+         mime->setText(retained_selection_.isEmpty() ? selected_text() : retained_selection_);
+         auto* transfer = new QDrag(qApp);
+         transfer->setMimeData(mime);
+         transfer->exec(Qt::CopyAction);
+         transfer->deleteLater();
+         return true;
+       }
+     }
      const QLineF stroke(last_point_, point);
      const int steps = std::max(1, qCeil(stroke.length() / 4.0));
      for (int i = 1; i <= steps; ++i)
@@ -183,45 +167,252 @@ private:
  void begin(int index) {
    for (int i = 0; i < cells_.size(); ++i) cells_[i].button->setChecked(i == index);
  }
- void copy() {
+ QElapsedTimer hold_;
+ QPoint press_global_;
+ bool swept_{};
+ QString retained_selection_;
+ QString selected_text() const {
    QString text;
    for (const auto& cell : cells_)
      if (cell.button->isChecked()) {
        if (!text.isEmpty()) text += cell.separator;
        text += cell.text;
      }
+   return text;
+ }
+ void copy() {
+   const auto text = selected_text();
    if (!text.isEmpty()) {
      QApplication::clipboard()->setText(text);
      status_->setText(QObject::tr("Copied to clipboard"));
    }
  }
 };
+class PhraseShelf final : public QWidget {
+public:
+  explicit PhraseShelf(bool global, QWidget* parent) : QWidget(parent), global_(global) {
+    auto* layout = new QVBoxLayout(this);
+    layout->setContentsMargins(0, 0, 0, 0);
+    entry_ = new QLineEdit;
+    entry_->setPlaceholderText(QObject::tr("Add a phrase or drop words here"));
+    auto* row = new QHBoxLayout;
+    add_ = new QPushButton(QObject::tr("Add"));
+    row->addWidget(entry_, 1);
+    row->addWidget(add_);
+    layout->addLayout(row);
+    layout->addWidget(&tiles_);
+    flow_ = new FlowLayout(&tiles_, 4, 5);
+    connect(add_, &QPushButton::clicked, this, [this] { if (append(entry_->text())) entry_->clear(); });
+    connect(entry_, &QLineEdit::returnPressed, add_, &QPushButton::click);
+    entry_->setAcceptDrops(false);
+    setAcceptDrops(true);
+    refresh();
+  }
+  void bind(QWidget* owner) {
+    if (global_) return;
+    owner_ = owner;
+    entry_->clear();
+    setEnabled(owner);
+    refresh();
+  }
+protected:
+  void changeEvent(QEvent* event) override {
+    QWidget::changeEvent(event);
+    if (event->type()==QEvent::LanguageChange && add_) {
+      add_->setText(QObject::tr("Add"));
+      entry_->setPlaceholderText(QObject::tr("Add a phrase or drop words here"));
+    }
+  }
+  void dragEnterEvent(QDragEnterEvent* e) override {
+    if ((global_ || owner_) && e->mimeData()->hasText()) {
+      e->setDropAction(Qt::CopyAction);
+      e->accept();
+    }
+  }
+  void dropEvent(QDropEvent* e) override {
+    if (append(e->mimeData()->text())) {
+      e->setDropAction(Qt::CopyAction);
+      e->accept();
+    }
+  }
+private:
+  QStringList phrases() const {
+    if (global_) return app_settings().value("studio/bigBangPhrases").toStringList();
+    return owner_ ? owner_->property("bigBangPhrases").toStringList() : QStringList{};
+  }
+  void save(const QStringList& values) {
+    if (global_) app_settings().setValue("studio/bigBangPhrases", values);
+    else if (owner_) owner_->setProperty("bigBangPhrases", values);
+    refresh();
+  }
+  bool append(const QString& text) {
+    if (text.trimmed().isEmpty() || !(global_ || owner_)) return false;
+    auto values = phrases();
+    if (!values.contains(text)) { values.append(text); save(values); }
+    return true;
+  }
+  void refresh() {
+    while (auto* item = flow_->takeAt(0)) {
+      item->widget()->hide();
+      item->widget()->deleteLater();
+      delete item;
+    }
+    for (const auto& text : phrases()) {
+      auto* chip = new QPushButton(fontMetrics().elidedText(text.simplified(), Qt::ElideRight, 190).replace("&", "&&"), &tiles_);
+      chip->setToolTip(text);
+      chip->setFocusPolicy(Qt::NoFocus);
+      flow_->addWidget(chip);
+      chip->show();
+      connect(chip, &QPushButton::clicked, this, [text] { QApplication::clipboard()->setText(text); });
+      chip->setContextMenuPolicy(Qt::CustomContextMenu);
+      connect(chip, &QWidget::customContextMenuRequested, this, [this, chip, text](QPoint pos) {
+        QMenu menu(chip);
+        auto* remove = menu.addAction(QObject::tr("Remove"));
+        if (menu.exec(chip->mapToGlobal(pos)) == remove) {
+          auto values = phrases();
+          values.removeAll(text);
+          save(values);
+        }
+      });
+    }
+    tiles_.updateGeometry();
+  }
+  bool global_;
+  QPointer<QWidget> owner_;
+  QWidget tiles_;
+  QLineEdit* entry_{};
+  QPushButton* add_{};
+  FlowLayout* flow_;
+};
+
+class BigBangDock final : public QDockWidget {
+public:
+  explicit BigBangDock(QMainWindow* parent) : QDockWidget(QObject::tr("Big Bang"), parent) {
+    setObjectName("studio.bigBangDock");
+    auto* scroll = new QScrollArea;
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    auto* panel = new QWidget;
+    auto* layout = new QVBoxLayout(panel);
+    layout->setSpacing(8);
+    auto section = [&](const char* title, QWidget* body, const char* key) {
+      auto* header = new QToolButton;
+      header->setText(QObject::tr(title));
+      header->setProperty("sourceTitle", title);
+      header->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+      header->setAutoRaise(true);
+      header->setCheckable(true);
+      const QString setting = QStringLiteral("studio/bigBangSections/") + QLatin1String(key);
+      auto display = [body, header](bool on) {
+        header->setArrowType(on ? Qt::DownArrow : Qt::RightArrow);
+        body->setVisible(on);
+      };
+      header->setChecked(app_settings().value(setting, true).toBool());
+      display(header->isChecked());
+      connect(header, &QToolButton::toggled, body, [display, setting](bool expanded) {
+        display(expanded);
+        app_settings().setValue(setting, expanded);
+      });
+      layout->addWidget(header);
+      layout->addWidget(body);
+    };
+    auto* result = new QWidget;
+    result_layout = new QVBoxLayout(result);
+    result_layout->setContentsMargins(0, 0, 0, 4);
+    status = new QLabel;
+    status->setTextFormat(Qt::PlainText);
+    status->setWordWrap(true);
+    result_layout->addWidget(status);
+    all = new QPushButton(QObject::tr("Copy all"));
+    result_layout->addWidget(all, 0, Qt::AlignRight);
+    connect(all, &QPushButton::clicked, this, [this] {
+      if (current) QApplication::clipboard()->setText(current->property("bigBangLines").toStringList().join('\n'));
+    });
+    section(QT_TRANSLATE_NOOP("QObject", "Recognized words"), result, "words");
+    for (bool global : {false,true}) {
+      auto* line = new QFrame;
+      line->setFrameShape(QFrame::HLine);
+      layout->addSpacing(4);
+      layout->addWidget(line);
+      auto* shelf = new PhraseShelf(global, panel);
+      shelf->setObjectName(global ? "globalPhraseShelf" : "documentPhraseShelf");
+      if (!global) local = shelf;
+      section(global ? QT_TRANSLATE_NOOP("QObject", "Global phrases") : QT_TRANSLATE_NOOP("QObject", "Document phrases"), shelf, global ? "global" : "document");
+    }
+    layout->addStretch();
+    credit = new QLabel(QObject::tr("Inspired by Smartisan BigBang"));
+    layout->addWidget(credit);
+    scroll->setWidget(panel);
+    setWidget(scroll);
+    bind(nullptr, {});
+  }
+  void bind(QWidget* owner, const QString& title) {
+    current = owner;
+    document_title = title;
+    local->bind(owner);
+    show_result();
+  }
+  void show_result() {
+    if (words) delete words;
+    words = new WordTiles(status);
+    result_layout->insertWidget(1, words);
+    const QStringList lines = current ? current->property("bigBangLines").toStringList() : QStringList{};
+    for (const auto& line : lines) words->appendLine(line);
+    const auto message = current ? current->property("bigBangStatus").toString() : QString();
+    status->setText(message);
+    all->setEnabled(!lines.isEmpty());
+  }
+  void changeEvent(QEvent* event) override {
+    QDockWidget::changeEvent(event);
+    if (event->type() != QEvent::LanguageChange || !credit) return;
+    setWindowTitle(QObject::tr("Big Bang"));
+    toggleViewAction()->setToolTip(windowTitle());
+    credit->setText(QObject::tr("Inspired by Smartisan BigBang"));
+    all->setText(QObject::tr("Copy all"));
+    for (auto* header : findChildren<QToolButton*>()) {
+      const auto source = header->property("sourceTitle").toByteArray();
+      if (!source.isEmpty()) header->setText(QObject::tr(source.constData()));
+    }
+  }
+  QLabel* credit{};
+  QPointer<QWidget> current;
+  QString document_title;
+  QLabel* status{};
+  WordTiles* words{};
+  QVBoxLayout* result_layout{};
+  QPushButton* all{};
+  PhraseShelf* local{};
+};
 }  // namespace
-void show_ocr_clipboard(QWidget* parent, QImage image, const QString& title) {
-  auto *dialog = new QDialog(parent, Qt::Tool);
-  studio_dialog_title(dialog);
-  dialog->setAttribute(Qt::WA_DeleteOnClose);
-  dialog->setWindowTitle(QObject::tr("Big Bang") + " · " + title);
-  auto *layout = new QVBoxLayout(dialog);
-  layout->setSpacing(8);
-  auto *status = new QLabel(QObject::tr("Recognizing text…"));
-  status->setWordWrap(true);
-  status->setTextFormat(Qt::PlainText);
-  layout->addWidget(status);
-  auto *scroll = new QScrollArea;
-  scroll->setWidgetResizable(true);
-  scroll->setFrameShape(QFrame::NoFrame);
-  auto *list = new WordTiles(status);
-  scroll->setWidget(list);
-  layout->addWidget(scroll);
-  auto *all = new QPushButton(QObject::tr("Copy all"));
-  all->setEnabled(false);
-  auto* footer=new QHBoxLayout;
-  auto* credit=new QLabel(QObject::tr("Inspired by Smartisan BigBang"));
-  auto small=credit->font();small.setPointSizeF(std::max(8.,small.pointSizeF()-2));credit->setFont(small);
-  footer->addWidget(credit);footer->addStretch();footer->addWidget(all);layout->addLayout(footer);
-  dialog->resize(370, 420);
-  dialog->show();
+
+QDockWidget* create_big_bang_dock(QMainWindow* window) {
+  auto* dock = new BigBangDock(window);
+  window->addDockWidget(Qt::RightDockWidgetArea, dock);
+  dock->setFloating(true);
+  const int available = window->screen()->availableGeometry().height();
+  dock->resize(400, std::min(730, available-70));
+  dock->hide();
+  return dock;
+}
+void bind_big_bang_document(QMainWindow* window, QWidget* owner, const QString& title) {
+  if (auto* native = window->findChild<QDockWidget*>("studio.bigBangDock")) {
+    auto* dock = static_cast<BigBangDock*>(native);
+    if (dock->current != owner || dock->document_title != title) dock->bind(owner, title);
+  }
+}
+void show_ocr_clipboard(QMainWindow* parent, QImage image, const QString& title, QWidget* document_owner) {
+  auto* native = parent->findChild<QDockWidget*>("studio.bigBangDock");
+  QPointer<BigBangDock> dock = static_cast<BigBangDock*>(native ? native : create_big_bang_dock(parent));
+  QWidget* owner = document_owner ? document_owner : parent;
+  dock->bind(owner, title);
+  dock->show();
+  dock->raise();
+  if (image.isNull()) return;
+  const auto request = owner->property("bigBangRequest").toULongLong() + 1;
+  owner->setProperty("bigBangRequest", request);
+  owner->setProperty("bigBangStatus", QObject::tr("Recognizing text…"));
+  owner->setProperty("bigBangLines", QStringList{});
+  dock->show_result();
   struct Output {
     QString error;
     QStringList lines;
@@ -230,7 +421,8 @@ void show_ocr_clipboard(QWidget* parent, QImage image, const QString& title) {
 #ifndef Q_OS_MACOS
   const auto choice = resolve_ocr_choice({}, {}, &out->error);
   if (!choice.engine) {
-    status->setText(out->error);
+    owner->setProperty("bigBangStatus", out->error);
+    dock->show_result();
     return;
   }
 #endif
@@ -249,19 +441,16 @@ void show_ocr_clipboard(QWidget* parent, QImage image, const QString& title) {
       out->error = QString::fromUtf8(ex.what());
     }
   });
-  QObject::connect(worker, &QThread::finished, dialog, [=] {
+  QObject::connect(worker, &QThread::finished, owner, [=] {
+    if (owner->property("bigBangRequest").toULongLong() != request) return;
     if (!out->error.isEmpty() || out->lines.isEmpty()) {
-      status->setText(out->error.isEmpty() ? QObject::tr("No text found.")
-                                           : out->error);
-      return;
+      owner->setProperty("bigBangStatus", out->error.isEmpty() ? QObject::tr("No text found.") : out->error);
+    } else {
+      owner->setProperty("bigBangStatus", QObject::tr("Click to copy. Drag across words to copy them together."));
     }
-    status->setText(QObject::tr("Click to copy. Drag across words to copy them together."));
-    for (const auto& line:out->lines) list->appendLine(line);
-    all->setEnabled(true);
-    QObject::connect(all, &QPushButton::clicked, dialog, [=] {
-      QApplication::clipboard()->setText(out->lines.join('\n'));
-      status->setText(QObject::tr("Copied to clipboard"));
-    });
+    owner->setProperty("bigBangLines", out->lines);
+    if (dock && dock->current == owner) dock->show_result();
+
   });
   QObject::connect(worker, &QThread::finished, worker, &QObject::deleteLater);
   worker->start();

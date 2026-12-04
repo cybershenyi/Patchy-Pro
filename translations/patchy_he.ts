@@ -1088,7 +1088,7 @@
     </message>
     <message>
         <source>Today&apos;s PSDs</source>
-        <translation>Today's PSDs</translation>
+        <translation>Today&apos;s PSDs</translation>
     </message>
     <message>
         <source>＋ Add folder</source>
@@ -16934,14 +16934,6 @@ Disk space available: %5</translation>
         <translation>Split and copy</translation>
     </message>
     <message>
-        <source>By character</source>
-        <translation>By character</translation>
-    </message>
-    <message>
-        <source>Copy selected</source>
-        <translation>Copy selected</translation>
-    </message>
-    <message>
         <source>Copied to clipboard</source>
         <translation>Copied to clipboard</translation>
     </message>
@@ -17076,6 +17068,74 @@ Disk space available: %5</translation>
     <message>
         <source>Click again to switch between original and result</source>
         <translation>Click again to switch between original and result</translation>
+    </message>
+    <message>
+        <source>Polished Gold</source>
+        <translation>זהב מלוטש</translation>
+    </message>
+    <message>
+        <source>Metallic Gold</source>
+        <translation>זהב מתכתי</translation>
+    </message>
+    <message>
+        <source>Champagne Gold</source>
+        <translation>זהב שמפניה</translation>
+    </message>
+    <message>
+        <source>Rose Gold</source>
+        <translation>זהב ורוד</translation>
+    </message>
+    <message>
+        <source>Antique Gold</source>
+        <translation>זהב עתיק</translation>
+    </message>
+    <message>
+        <source>Mirror Gold</source>
+        <translation>זהב במראה</translation>
+    </message>
+    <message>
+        <source>Satin Gold</source>
+        <translation>זהב בגימור סאטן</translation>
+    </message>
+    <message>
+        <source>Add a phrase or drop words here</source>
+        <translation>הוספת ביטוי או גרירת מילים לכאן</translation>
+    </message>
+    <message>
+        <source>Recognized words</source>
+        <translation>מילים שזוהו</translation>
+    </message>
+    <message>
+        <source>Global phrases</source>
+        <translation>ביטויים כלליים</translation>
+    </message>
+    <message>
+        <source>Document phrases</source>
+        <translation>ביטויים במסמך</translation>
+    </message>
+    <message>
+        <source>Pin reference image</source>
+        <translation>הצמדת תמונת ייחוס</translation>
+    </message>
+    <message>
+        <source>Open as document</source>
+        <translation>פתיחה כמסמך</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff *.heic *.avif);;All files (*)</source>
+        <translation>תמונות (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff *.heic *.avif);;כל הקבצים (*)</translation>
+    </message>
+    <message>
+        <source>Could not read image</source>
+        <translation>לא ניתן לקרוא את התמונה</translation>
+    </message>
+    <message>
+        <source>Reference image</source>
+        <translation>תמונת ייחוס</translation>
+    </message>
+    <message>
+        <source>Save to today’s PSD folder</source>
+        <translation>שמירה בתיקיית PSD של היום</translation>
     </message>
 </context>
 <context>

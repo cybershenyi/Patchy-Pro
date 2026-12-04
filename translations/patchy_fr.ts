@@ -16890,14 +16890,6 @@ Voulez-vous le remplacer ?</translation>
         <translation>Découper et copier</translation>
     </message>
     <message>
-        <source>By character</source>
-        <translation>Par caractère</translation>
-    </message>
-    <message>
-        <source>Copy selected</source>
-        <translation>Copier la sélection</translation>
-    </message>
-    <message>
         <source>Recognizing text…</source>
         <translation>Reconnaissance du texte…</translation>
     </message>
@@ -17076,6 +17068,74 @@ Espace disponible : %5</translation>
     <message>
         <source>Interface Scale</source>
         <translation>Échelle de l’interface</translation>
+    </message>
+    <message>
+        <source>Polished Gold</source>
+        <translation>Or poli</translation>
+    </message>
+    <message>
+        <source>Metallic Gold</source>
+        <translation>Or métallique</translation>
+    </message>
+    <message>
+        <source>Champagne Gold</source>
+        <translation>Or champagne</translation>
+    </message>
+    <message>
+        <source>Rose Gold</source>
+        <translation>Or rose</translation>
+    </message>
+    <message>
+        <source>Antique Gold</source>
+        <translation>Or antique</translation>
+    </message>
+    <message>
+        <source>Mirror Gold</source>
+        <translation>Or miroir</translation>
+    </message>
+    <message>
+        <source>Satin Gold</source>
+        <translation>Or satiné</translation>
+    </message>
+    <message>
+        <source>Add a phrase or drop words here</source>
+        <translation>Ajouter une expression ou déposer des mots ici</translation>
+    </message>
+    <message>
+        <source>Recognized words</source>
+        <translation>Mots reconnus</translation>
+    </message>
+    <message>
+        <source>Global phrases</source>
+        <translation>Expressions globales</translation>
+    </message>
+    <message>
+        <source>Document phrases</source>
+        <translation>Expressions du document</translation>
+    </message>
+    <message>
+        <source>Pin reference image</source>
+        <translation>Épingler une image de référence</translation>
+    </message>
+    <message>
+        <source>Open as document</source>
+        <translation>Ouvrir comme document</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff *.heic *.avif);;All files (*)</source>
+        <translation>Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif *.tif *.tiff *.heic *.avif);;Tous les fichiers (*)</translation>
+    </message>
+    <message>
+        <source>Could not read image</source>
+        <translation>Impossible de lire l’image</translation>
+    </message>
+    <message>
+        <source>Reference image</source>
+        <translation>Image de référence</translation>
+    </message>
+    <message>
+        <source>Save to today’s PSD folder</source>
+        <translation>Enregistrer dans le dossier PSD du jour</translation>
     </message>
 </context>
 <context>

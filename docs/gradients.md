@@ -44,6 +44,8 @@ The quick picker (`src/ui/gradient_preset_popup.{hpp,cpp}`) and Gradient Manager
 
 ## Preset lists
 
+The Metallic Gold folder adds six version-2 presets. Applying one in the shape paint picker replaces the color and opacity stops while preserving placement, gradient type and layer opacity.
+
 Preset previews (`gradient_thumbnail`) draw alpha over the transparency checkerboard and Foreground/Background stops in the current colors (#581). Library thumbnails are cached per entry: MainWindow's `refresh_color_buttons` hands every color change to `GradientLibrary::set_preview_colors`, which redraws only entries with such stops and nothing when the pair is unchanged; it emits no `changed()`, so lists pick the new thumbnails up when they next open. Shape Appearance draws its rows in the colors it was opened with.
 
 Shape Appearance's fill and stroke Gradient lists open on the preset the layer's gradient came from (`matching_gradient_library_entry`, #578, #579): entries whose definition, Foreground/Background stops resolved in the current colors, draws the same (`gradient_definitions_draw_same`: form, smoothness, stops and alpha stops within PSD/GRD rounding; noise settings exactly; the name ignored). Ties prefer the gradient's own name, then an entry with Foreground/Background stops, so a new Gradient Fill on black and white shows Foreground to Background, not Black to White. No match adds a Custom row (empty item data) at the top that holds the layer's gradient and restores it after a preset is tried. A paint with no gradient yet shows the first preset, which a switch to Gradient seeds from.

@@ -537,20 +537,7 @@ ToolModifierStyle HotkeyEditorPanel::staged_tool_modifier_style() const {
 // into Custom when a built-in set was active and they no longer match one.
 void HotkeyEditorPanel::load_shortcut_sets() {
   user_sets_ = load_user_hotkey_sets(registry_.commands());
-  active_set_id_ = load_active_hotkey_set_id();
-  if (auto* set = find_user_set(active_set_id_); set != nullptr) {
-    set->overrides = staged_;
-    return;
-  }
-  if (is_builtin_set(active_set_id_) &&
-      hotkey_override_maps_equivalent(staged_, builtin_set_overrides(active_set_id_))) {
-    return;
-  }
-  if (const auto match = matching_hotkey_set_id(staged_, registry_.commands()); !match.isEmpty()) {
-    active_set_id_ = match;
-    return;
-  }
-  put_staged_in_custom_set();
+  active_set_id_ = resolve_hotkey_profile(registry_, user_sets_);
 }
 
 // Two lines under one label: the set box with the buttons that act on the set shown, then the

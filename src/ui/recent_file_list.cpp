@@ -524,7 +524,7 @@ void paint_grid_cell(QPainter* painter, const QStyleOptionViewItem& option, cons
     painter->drawText(line, Qt::AlignCenter, name.left(count));
     if (count < name.size())
       painter->drawText(line.translated(0, height), Qt::AlignCenter,
-                        metrics.elidedText(name.mid(count), Qt::ElideRight, line.width()));
+                        metrics.elidedText(name.mid(count), Qt::ElideMiddle, line.width()));
   }
   caption.endLayout();
 }

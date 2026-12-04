@@ -1525,6 +1525,8 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       src/ui/image_save_option_keys.cpp
       src/ui/image_save_options_dialog.cpp
       src/ui/web_export.hpp
+      src/ui/pinned_reference.cpp
+      src/ui/one_step_panel.cpp
       src/ui/ocr_clipboard.cpp
       src/ui/studio_controls.cpp
       src/ui/proof_watermark.cpp
@@ -2671,7 +2673,7 @@ exec \"$(dirname \"$(readlink -f \"$0\")\")/patchy\" --mcp-connector \"$@\"
         install(FILES "${PROJECT_SOURCE_DIR}/packaging/linux/icons/hicolor/${icon_size}x${icon_size}/apps/com.rtsoft.patchy.png"
                 DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/${icon_size}x${icon_size}/apps")
       endforeach()
-      install(FILES "${PROJECT_SOURCE_DIR}/packaging/branding/patchy-logo-folded.svg"
+      install(FILES "${PROJECT_SOURCE_DIR}/packaging/branding/patchy-pro.svg"
               DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps"
               RENAME com.rtsoft.patchy.svg)
     endif()

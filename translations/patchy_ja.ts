@@ -16650,6 +16650,14 @@ Do you want to replace it?</source>
         <translation>画像を読み込めません。</translation>
     </message>
     <message>
+        <source>Big Bang</source>
+        <translation>Big Bang</translation>
+    </message>
+    <message>
+        <source>Watermark</source>
+        <translation>透かし</translation>
+    </message>
+    <message>
         <source>Recognize and copy text</source>
         <translation>文字を認識してコピー</translation>
     </message>
@@ -16676,10 +16684,6 @@ Do you want to replace it?</source>
     <message>
         <source>Copy selected</source>
         <translation>選択部分をコピー</translation>
-    </message>
-    <message>
-        <source>Recognized text</source>
-        <translation>認識結果</translation>
     </message>
     <message>
         <source>Recognizing text…</source>

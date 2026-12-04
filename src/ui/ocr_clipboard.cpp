@@ -201,7 +201,7 @@ void show_ocr_clipboard(QWidget* parent, QImage image, const QString& title) {
   auto *dialog = new QDialog(parent, Qt::Tool);
   studio_dialog_title(dialog);
   dialog->setAttribute(Qt::WA_DeleteOnClose);
-  dialog->setWindowTitle(QObject::tr("Recognized text") + " · " + title);
+  dialog->setWindowTitle(QObject::tr("Big Bang") + " · " + title);
   auto *layout = new QVBoxLayout(dialog);
   layout->setSpacing(8);
   auto *status = new QLabel(QObject::tr("Recognizing text…"));

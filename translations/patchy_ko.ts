@@ -16650,6 +16650,14 @@ Do you want to replace it?</source>
         <translation>이미지를 읽을 수 없습니다.</translation>
     </message>
     <message>
+        <source>Big Bang</source>
+        <translation>Big Bang</translation>
+    </message>
+    <message>
+        <source>Watermark</source>
+        <translation>워터마크</translation>
+    </message>
+    <message>
         <source>Recognize and copy text</source>
         <translation>텍스트 인식 및 복사</translation>
     </message>
@@ -16676,10 +16684,6 @@ Do you want to replace it?</source>
     <message>
         <source>Copy selected</source>
         <translation>선택 항목 복사</translation>
-    </message>
-    <message>
-        <source>Recognized text</source>
-        <translation>인식된 텍스트</translation>
     </message>
     <message>
         <source>Recognizing text…</source>

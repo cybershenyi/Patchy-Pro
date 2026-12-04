@@ -16650,6 +16650,14 @@ Do you want to replace it?</source>
         <translation>无法读取图像。</translation>
     </message>
     <message>
+        <source>Big Bang</source>
+        <translation>大爆炸</translation>
+    </message>
+    <message>
+        <source>Watermark</source>
+        <translation>水印</translation>
+    </message>
+    <message>
         <source>Recognize and copy text</source>
         <translation>识别并复制文字</translation>
     </message>
@@ -16676,10 +16684,6 @@ Do you want to replace it?</source>
     <message>
         <source>Copy selected</source>
         <translation>复制所选</translation>
-    </message>
-    <message>
-        <source>Recognized text</source>
-        <translation>识别结果</translation>
     </message>
     <message>
         <source>Recognizing text…</source>

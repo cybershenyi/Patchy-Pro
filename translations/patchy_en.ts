@@ -16689,6 +16689,14 @@ Do you want to replace it?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Big Bang</source>
+        <translation>Big Bang</translation>
+    </message>
+    <message>
+        <source>Watermark</source>
+        <translation>Watermark</translation>
+    </message>
+    <message>
         <source>Recognize and copy text</source>
         <translation type="unfinished"></translation>
     </message>
@@ -16714,10 +16722,6 @@ Do you want to replace it?</source>
     </message>
     <message>
         <source>Copy selected</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Recognized text</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

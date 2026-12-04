@@ -16707,6 +16707,14 @@ Voulez-vous le remplacer ?</translation>
         <translation>Impossible de lire l’image.</translation>
     </message>
     <message>
+        <source>Big Bang</source>
+        <translation>Big Bang</translation>
+    </message>
+    <message>
+        <source>Watermark</source>
+        <translation>Filigrane</translation>
+    </message>
+    <message>
         <source>Recognize and copy text</source>
         <translation>Reconnaître et copier le texte</translation>
     </message>
@@ -16733,10 +16741,6 @@ Voulez-vous le remplacer ?</translation>
     <message>
         <source>Copy selected</source>
         <translation>Copier la sélection</translation>
-    </message>
-    <message>
-        <source>Recognized text</source>
-        <translation>Texte reconnu</translation>
     </message>
     <message>
         <source>Recognizing text…</source>

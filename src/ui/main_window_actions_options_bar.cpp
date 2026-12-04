@@ -1004,12 +1004,15 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     toolbar->addWidget(button);
     connect(action, &QAction::triggered, this, callback);
   };
-  auto* ocr = new QAction(QStringLiteral("OCR"),this);
+  auto* ocr = new QAction(this);
   register_document_action(ocr);
   auto* ocr_button = new QToolButton(toolbar);
   ocr_button->setDefaultAction(ocr);
   ocr_button->setObjectName("studioOcrClipboard");
-  register_retranslation([ocr] { ocr->setToolTip(QObject::tr("Recognize and copy text")); });
+  register_retranslation([ocr] {
+    ocr->setText(QObject::tr("Big Bang"));
+    ocr->setToolTip(QObject::tr("Recognize and copy text"));
+  });
   toolbar->addWidget(ocr_button);
   connect(ocr,&QAction::triggered,this,[this] {
     if (!has_active_document()) return;
@@ -1029,18 +1032,39 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     QSignalBlocker blocker(eye);
     const bool on = proofs.current().enabled;
     eye->setChecked(on);
-    eye->setIcon(themed_glyph_icon(on ? "proof-visible" : "proof-hidden", 18, &ThemePalette::icon_ink,
-        [on](QPainter& p,const QColor& ink) {
-      p.setPen(QPen(ink,1.5)); QPainterPath path;
-      path.moveTo(1,9); path.quadTo(9,-2,17,9); path.quadTo(9,20,1,9); p.drawPath(path);
-      p.drawEllipse(QPointF(9,9),2.1,2.1); if (!on) p.drawLine(2,2,16,16);
+    // A rubber stamp identifies both actions. The slash and pencil distinguish
+    // a disabled watermark from editing the design.
+    const auto stamp = [](QPainter& p, const QColor& ink) {
+      p.setPen(QPen(ink, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+      QPainterPath outline;
+      outline.moveTo(3, 12);
+      outline.lineTo(4, 9);
+      outline.lineTo(7, 9);
+      outline.cubicTo(8, 7, 5, 5, 6, 3);
+      outline.cubicTo(7, 0, 12, 1, 12, 4);
+      outline.cubicTo(12, 6, 10, 7, 11, 9);
+      outline.lineTo(14, 9);
+      outline.lineTo(15, 12);
+      outline.closeSubpath();
+      p.drawPath(outline);
+      p.drawLine(3, 15, 15, 15);
+    };
+    eye->setIcon(themed_glyph_icon(on ? "proof-stamp-on" : "proof-stamp-off", 18, &ThemePalette::icon_ink,
+        [on, stamp](QPainter& p, const QColor& ink) {
+      stamp(p, ink);
+      if (!on) p.drawLine(2, 2, 16, 16);
     }));
-    settings->setIcon(themed_glyph_icon("proof-sliders",18,&ThemePalette::icon_ink,
-        [](QPainter& p,const QColor& ink) {
-      p.setPen(QPen(ink,1.5)); for (int i=0;i<2;++i) {
-        const int y=5+8*i,x=6+6*i; p.drawLine(2,y,x-2,y);p.drawEllipse(QPointF(x,y),2,2);p.drawLine(x+2,y,16,y);
-      }
+    settings->setIcon(themed_glyph_icon("proof-stamp-edit", 18, &ThemePalette::icon_ink,
+        [stamp](QPainter& p, const QColor& ink) {
+      p.save();
+      p.scale(0.74, 0.74);
+      stamp(p, ink);
+      p.restore();
+      p.setPen(QPen(ink, 2, Qt::SolidLine, Qt::RoundCap));
+      p.drawLine(10, 16, 16, 10);
     }));
+    eye->setText(QObject::tr("Watermark"));
+    settings->setText(QObject::tr("Watermark settings"));
     eye->setToolTip(on ? QObject::tr("Hide export watermark") : QObject::tr("Show export watermark"));
     settings->setToolTip(QObject::tr("Watermark settings"));
     for(auto* b:{eye,settings}) b->setAccessibleName(b->toolTip());
@@ -1054,7 +1078,11 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     refresh_proof(); for(const auto& s:sessions_) if(s->canvas) s->canvas->update();
   });
   refresh_proof();
-  for(auto* b:{eye,settings}) { b->setAutoRaise(true); toolbar->addWidget(b); }
+  for (auto* button : {eye, settings}) {
+    button->setAutoRaise(true);
+    button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    toolbar->addWidget(button);
+  }
   export_button(QT_TR_NOOP("Save PSD, export and close"), "studio-export-archive", [this] { studio_quick_export(true); },
                 "file.archive_export_close", QKeySequence(Qt::Key_F10));
   export_button(QT_TR_NOOP("Export preview"), "studio-export-preview", [this] { export_for_web(); });

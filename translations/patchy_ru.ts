@@ -16764,6 +16764,14 @@ Do you want to replace it?</source>
         <translation>Не удалось прочитать изображение.</translation>
     </message>
     <message>
+        <source>Big Bang</source>
+        <translation>Big Bang</translation>
+    </message>
+    <message>
+        <source>Watermark</source>
+        <translation>Водяной знак</translation>
+    </message>
+    <message>
         <source>Recognize and copy text</source>
         <translation>Распознать и скопировать текст</translation>
     </message>
@@ -16790,10 +16798,6 @@ Do you want to replace it?</source>
     <message>
         <source>Copy selected</source>
         <translation>Копировать выбранное</translation>
-    </message>
-    <message>
-        <source>Recognized text</source>
-        <translation>Распознанный текст</translation>
     </message>
     <message>
         <source>Recognizing text…</source>

@@ -534,8 +534,8 @@ bool CanvasWidget::handle_pen_press(QMouseEvent* event, QPointF document_point) 
       pen_handle_dragging_ = true;
       pen_handles_broken_ = false;
       pen_hover_document_ = document_point;
-      if (status_callback_) {
-        status_callback_(resolve_modifier_names(
+      if (gesture_hint_callback_) {
+        gesture_hint_callback_(resolve_modifier_names(
             tr("Click to add points, drag for curves; Shift keeps 45 degrees. Click the first point to close; "
                "Enter or %CTRL%+click away ends an open path; Esc cancels.")));
       }
@@ -576,8 +576,8 @@ bool CanvasWidget::handle_pen_press(QMouseEvent* event, QPointF document_point) 
   pen_handle_dragging_ = true;
   pen_handles_broken_ = false;
   pen_hover_document_ = snapped;
-  if (starting_session && status_callback_) {
-    status_callback_(resolve_modifier_names(
+  if (starting_session && gesture_hint_callback_) {
+    gesture_hint_callback_(resolve_modifier_names(
         tr("Click to add points, drag for curves; Shift keeps 45 degrees. Click the first point to close; "
            "Enter or %CTRL%+click away ends an open path; Esc cancels.")));
   }
@@ -2951,10 +2951,10 @@ bool CanvasWidget::update_path_edit_drag(QPointF document_point, Qt::KeyboardMod
     const auto clear_translation = qScopeGuard([this] { path_drag_whole_translation_.reset(); });
     apply_path_edit(std::move(working), label, touched_groups);
   }
-  if (weld_hint_due && status_callback_) {
+  if (weld_hint_due && gesture_hint_callback_) {
     const auto* edited = path_edit_target_path();
     if (edited != nullptr) {
-      status_callback_(path_weld_hint(*edited));
+      gesture_hint_callback_(path_weld_hint(*edited));
     }
   }
   return true;
@@ -3452,29 +3452,29 @@ int CanvasWidget::path_edit_selected_anchor_count() const noexcept {
 void CanvasWidget::update_path_hover_hint(PenHoverAction action) {
   const auto previous = path_hover_hint_action_;
   path_hover_hint_action_ = action;
-  if (action == previous || action == PenHoverAction::Draw || !status_callback_) {
+  if (action == previous || action == PenHoverAction::Draw || !gesture_hint_callback_) {
     return;
   }
   // Ctrl latches Direct Select for the whole Pen family, so every hint names
   // the Ctrl-drag move gesture alongside the click edit.
   switch (action) {
     case PenHoverAction::Add:
-      status_callback_(resolve_modifier_names(tr("Click to add a point here. %CTRL%-drag moves the segment.")));
+      gesture_hint_callback_(resolve_modifier_names(tr("Click to add a point here. %CTRL%-drag moves the segment.")));
       return;
     case PenHoverAction::Delete:
-      status_callback_(resolve_modifier_names(
+      gesture_hint_callback_(resolve_modifier_names(
           tool_ == CanvasTool::Pen ? tr("Click to delete this point. %CTRL%-drag moves it. %ALT%+click "
                                         "converts it between corner and smooth.")
                                    : tr("Click to delete this point. %CTRL%-drag moves it.")));
       return;
     case PenHoverAction::Convert:
-      status_callback_(tr("Click to convert this point between corner and smooth"));
+      gesture_hint_callback_(tr("Click to convert this point between corner and smooth"));
       return;
     case PenHoverAction::Close:
-      status_callback_(tr("Click to close the path"));
+      gesture_hint_callback_(tr("Click to close the path"));
       return;
     case PenHoverAction::Continue:
-      status_callback_(tr("Click to continue the path from this end point"));
+      gesture_hint_callback_(tr("Click to continue the path from this end point"));
       return;
     case PenHoverAction::Draw:
       return;
@@ -3510,24 +3510,24 @@ CanvasWidget::PathHoverTarget CanvasWidget::path_hover_target_at(QPointF widget_
 void CanvasWidget::update_path_select_hover_hint(PathHoverTarget target) {
   const auto previous = path_hover_hint_target_;
   path_hover_hint_target_ = target;
-  if (target == previous || target == PathHoverTarget::None || !status_callback_) {
+  if (target == previous || target == PathHoverTarget::None || !gesture_hint_callback_) {
     return;
   }
   if (path_edit_tool() == CanvasTool::PathSelect) {
-    status_callback_(
+    gesture_hint_callback_(
         resolve_modifier_names(tr("Click to select the shape, drag to move it. %CTRL%+T transforms it.")));
     return;
   }
   switch (target) {
     case PathHoverTarget::Anchor:
-      status_callback_(tr("Drag to move the point; drop an end point on another to join them. Shift+click "
+      gesture_hint_callback_(tr("Drag to move the point; drop an end point on another to join them. Shift+click "
                           "adds to the selection. Right-click for Break, Join and Merge."));
       return;
     case PathHoverTarget::Handle:
-      status_callback_(tr("Drag the handle to reshape the curve"));
+      gesture_hint_callback_(tr("Drag the handle to reshape the curve"));
       return;
     case PathHoverTarget::Segment:
-      status_callback_(direct_select_click_adds_point()
+      gesture_hint_callback_(direct_select_click_adds_point()
                            ? tr("Click to add a point, drag to reshape, Shift+click to select the segment")
                            : tr("Drag to move the segment, or the whole selection when its points are selected"));
       return;
@@ -3980,8 +3980,8 @@ bool CanvasWidget::begin_path_transform() {
       path_transform_owner_snapshot_ = std::as_const(*layer);
     }
   }
-  if (status_callback_) {
-    status_callback_(tr("Transform path: drag inside to move, handles to scale, outside to "
+  if (gesture_hint_callback_) {
+    gesture_hint_callback_(tr("Transform path: drag inside to move, handles to scale, outside to "
                         "rotate. Enter commits, Esc cancels."));
   }
   update_tool_cursor();

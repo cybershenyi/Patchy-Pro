@@ -15,6 +15,7 @@
 #include <QHBoxLayout>
 #include <QHash>
 #include <QTreeWidget>
+#include <QListWidget>
 #include "ui/localization.hpp"
 #include <QInputDialog>
 #include <QKeyEvent>
@@ -310,13 +311,13 @@ HotkeyEditorPanel::HotkeyEditorPanel(HotkeyRegistry& registry, QMenuBar* menu_ba
   // search row off it, and the header widens its margin by the bar while it shows.
   auto* layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 0, 0, 0);
-  layout->setSpacing(10);
+  layout->setSpacing(4);
 
   header_ = new QWidget(this);
   header_->setObjectName(QStringLiteral("hotkeyEditorHeader"));
   auto* header_layout = new QVBoxLayout(header_);
   header_layout->setContentsMargins(0, 0, 12, 0);
-  header_layout->setSpacing(10);
+  header_layout->setSpacing(4);
   layout->addWidget(header_);
 
   auto* top_row = new QWidget(header_);
@@ -354,7 +355,8 @@ HotkeyEditorPanel::HotkeyEditorPanel(HotkeyRegistry& registry, QMenuBar* menu_ba
       header_);
   hint->setProperty("hotkeyDim", true);
   hint->setWordWrap(true);
-  header_layout->addWidget(hint);
+  search_edit_->setToolTip(hint->text());
+  hint->hide();
 
   list_scroll_ = new QScrollArea(this);
   list_scroll_->setObjectName(QStringLiteral("hotkeyListScroll"));
@@ -367,7 +369,17 @@ HotkeyEditorPanel::HotkeyEditorPanel(HotkeyRegistry& registry, QMenuBar* menu_ba
   list_layout_->setContentsMargins(0, 0, 12, 12);
   list_layout_->setSpacing(10);
   list_scroll_->setWidget(list);
-  layout->addWidget(list_scroll_, 1);
+  auto* browser = new QWidget(this);
+  auto* panes = new QHBoxLayout(browser);
+  panes->setContentsMargins(0, 0, 0, 0);
+  panes->setSpacing(6);
+  auto* categories = new QListWidget(browser);
+  categories->setObjectName("hotkeyCategories");
+  categories->setFixedWidth(112);
+  categories->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  panes->addWidget(categories);
+  panes->addWidget(list_scroll_, 1);
+  layout->addWidget(browser, 1);
   const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
   auto* comparison = new QTreeWidget(this);
   comparison->setObjectName("hotkeyBindingComparison");
@@ -377,8 +389,8 @@ HotkeyEditorPanel::HotkeyEditorPanel(HotkeyRegistry& registry, QMenuBar* menu_ba
   layout->addWidget(comparison, 1);
   comparison->hide();
   connect(findChild<QPushButton*>("hotkeySchemeChanges"), &QPushButton::toggled,
-          this, [this, comparison](bool shown) {
-    list_scroll_->setVisible(!shown);
+          this, [this, comparison,browser](bool shown) {
+    browser->setVisible(!shown);
     comparison->setVisible(shown);
     if (shown) refresh_rows();
   });
@@ -413,7 +425,7 @@ HotkeyEditorPanel::HotkeyEditorPanel(HotkeyRegistry& registry, QMenuBar* menu_ba
       font-weight: 600;
     }
     QWidget#hotkeyEditorPanel QLabel[hotkeyCategoryGap="true"] {
-      margin-bottom: 9px;
+      margin-bottom: 3px;
     }
     QWidget#hotkeyEditorPanel QWidget[hotkeyRow="true"] {
       border-bottom: 1px solid @hotkey_header_border;
@@ -441,8 +453,8 @@ HotkeyEditorPanel::HotkeyEditorPanel(HotkeyRegistry& registry, QMenuBar* menu_ba
       border-radius: 3px;
       color: @text_bright;
       font-size: 12px;
-      min-height: 18px;
-      padding: 2px 10px;
+      min-height: 16px;
+      padding: 1px 6px;
     }
     QWidget#hotkeyEditorPanel QPushButton[hotkeyChip="true"]:hover {
       background: @color_button_hover_bg;
@@ -496,6 +508,22 @@ HotkeyEditorPanel::HotkeyEditorPanel(HotkeyRegistry& registry, QMenuBar* menu_ba
   )"));
 
   build_rows(menu_bar);
+  categories->addItem(zh ? QStringLiteral("全部分组") : QStringLiteral("All groups"));
+  QSet<QString> seen;
+  for (const auto& row : rows_) {
+    QString title = panel_titles_.value(row.panel);
+    if (seen.contains(title)) continue;
+    seen.insert(title);
+    auto* entry = new QListWidgetItem(title, categories);
+    entry->setToolTip(title);
+    entry->setData(Qt::UserRole, title);
+  }
+  categories->setCurrentRow(0);
+  connect(categories, &QListWidget::currentItemChanged, this, [this](QListWidgetItem* current) {
+    setProperty("activeHotkeyCategory", current ? current->data(Qt::UserRole) : QVariant{});
+    filter_rows();
+    list_scroll_->verticalScrollBar()->setValue(0);
+  });
   list_layout_->addStretch(1);
   refresh_rows();
 }
@@ -1022,7 +1050,7 @@ QFrame* HotkeyEditorPanel::add_category_panel(const QString& title, bool dimmed)
   auto* panel = new QFrame(list_layout_->parentWidget());
   panel->setProperty("preferencesPanel", true);
   auto* panel_layout = new QVBoxLayout(panel);
-  panel_layout->setContentsMargins(12, 8, 12, 6);
+  panel_layout->setContentsMargins(5, 3, 5, 3);
   panel_layout->setSpacing(0);
   auto* header = new QLabel(title, panel);
   header->setProperty(dimmed ? "hotkeyDim" : "hotkeyCategoryHeader", true);
@@ -1045,7 +1073,7 @@ HotkeyEditorPanel::Row& HotkeyEditorPanel::add_command_row(QFrame* panel, const 
   auto* grid = new QGridLayout(container);
   // The 8px left inset keeps command names off the row's left edge (the chips
   // carry their own padding on the right).
-  grid->setContentsMargins(8, 5, 0, 5);
+  grid->setContentsMargins(4, 1, 0, 1);
   grid->setHorizontalSpacing(8);
   grid->setVerticalSpacing(3);
 
@@ -1103,7 +1131,7 @@ void HotkeyEditorPanel::add_built_in_row(QFrame* panel, const QString& keys, con
   container->setProperty("hotkeyRow", true);
   container->setAttribute(Qt::WA_StyledBackground, true);
   auto* row_layout = new QHBoxLayout(container);
-  row_layout->setContentsMargins(8, 5, 0, 5);
+  row_layout->setContentsMargins(4, 1, 0, 1);
   row_layout->setSpacing(8);
   auto* description_label = new QLabel(description, container);
   description_label->setProperty("hotkeyDim", true);
@@ -1350,11 +1378,13 @@ void HotkeyEditorPanel::filter_rows() {
   // Ctrl+U, not Undo.
   const bool keys_only = filter == ListFilter::WithShortcuts;
   const auto query_tokens = keys_only ? shortcut_query_tokens(needle) : QStringList();
+  const QString category = property("activeHotkeyCategory").toString();
   QHash<QFrame*, bool> panel_visible;
   for (auto& row : rows_) {
     const bool text_matches = needle.isEmpty() || (keys_only ? key_chords_match(row.key_chords, query_tokens)
                                                              : row.search_haystack.contains(needle));
-    const bool visible = row_matches_filter(row, filter) && text_matches;
+    const bool visible = row_matches_filter(row, filter) && text_matches
+                         && (category.isEmpty() || category == panel_titles_.value(row.panel));
     row.container->setVisible(visible);
     panel_visible[row.panel] = panel_visible.value(row.panel, false) || visible;
   }

@@ -141,6 +141,16 @@ std::optional<QRect> move_layer_transform_local_rect(const Layer& layer) {
   if (!layer_has_movable_pixels(layer)) {
     return std::nullopt;
   }
+  if (layer_is_smart_object(layer)) {
+    if (const auto placement = smart_object_placement_from_layer(layer)) {
+      const auto& quad = smart_object_render_quad(*placement);
+      QPolygonF corners;
+      for (std::size_t i = 0; i < quad.size(); i += 2) corners << QPointF(quad[i], quad[i + 1]);
+      const auto frame = corners.boundingRect().toAlignedRect();
+      const auto bounds = layer.bounds();
+      if (!frame.isEmpty()) return frame.translated(-bounds.x, -bounds.y);
+    }
+  }
   if (layer_is_text(layer)) {
     const auto bounds = layer.bounds();
     if (bounds.empty()) {
@@ -1364,19 +1374,11 @@ bool CanvasWidget::begin_free_transform() {
     report_status_error(tr("This layer's vector data is preserved but can't be edited."));
     return false;
   }
-  const auto opaque_rect = opaque_pixel_local_rect(*layer);
-  if (!opaque_rect.has_value()) {
+  const auto local_transform_rect = move_layer_transform_local_rect(*layer);
+  if (!local_transform_rect) {
     report_status_error(tr("Layer has no opaque pixels to transform"));
     return false;
   }
-  // A text layer transforms its whole raster (a box layer's frame, a point layer's tight
-  // bounds): the rect the passive Move-tool controls draw (move_layer_transform_local_rect)
-  // and what Photoshop frames for paragraph text. A handle grabbed on that passive frame must
-  // start the session on the SAME rect: the drag sets the rect corner to the absolute mouse
-  // position, so a session started on the smaller ink rect stretched the ink out to the frame
-  // corner under the cursor on the first mouse move (box text went "instantly giant").
-  const std::optional<QRect> local_transform_rect =
-      layer_is_text(*layer) ? move_layer_transform_local_rect(*layer).value_or(*opaque_rect) : *opaque_rect;
   std::optional<TransformFloatingSelection> floating;
   transform_move_float_reused_ = false;
   if (floating_rect.has_value()) {
@@ -1446,8 +1448,8 @@ bool CanvasWidget::begin_free_transform() {
   setCursor(Qt::ArrowCursor);
   update();
   notify_transform_controls_changed();
-  if (status_callback_ && !transform_move_float_drag_) {
-    status_callback_(shift_keeps_transform_aspect_
+  if (gesture_hint_callback_ && !transform_move_float_drag_) {
+    gesture_hint_callback_(shift_keeps_transform_aspect_
                          ? tr("Drag handles to transform. Shift keeps aspect ratio.")
                          : tr("Drag handles to transform. Shift resizes freely."));
   }
@@ -1849,8 +1851,8 @@ bool CanvasWidget::begin_free_transform_multi(TransformTargetCollection collecti
   setCursor(Qt::ArrowCursor);
   update();
   notify_transform_controls_changed();
-  if (status_callback_) {
-    status_callback_(shift_keeps_transform_aspect_
+  if (gesture_hint_callback_) {
+    gesture_hint_callback_(shift_keeps_transform_aspect_
                          ? tr("Drag handles to transform. Shift keeps aspect ratio.")
                          : tr("Drag handles to transform. Shift resizes freely."));
   }
@@ -6165,8 +6167,8 @@ bool CanvasWidget::begin_transform_selection() {
   setCursor(Qt::ArrowCursor);
   update();
   notify_transform_controls_changed();
-  if (status_callback_) {
-    status_callback_(tr("Drag handles to transform the selection. Enter applies, Esc cancels."));
+  if (gesture_hint_callback_) {
+    gesture_hint_callback_(tr("Drag handles to transform the selection. Enter applies, Esc cancels."));
   }
   return true;
 }
@@ -6719,8 +6721,8 @@ bool CanvasWidget::begin_warp_transform() {
   setCursor(Qt::ArrowCursor);
   update();
   notify_transform_controls_changed();
-  if (status_callback_) {
-    status_callback_(tr("Drag the warp grid handles. Enter applies, Esc cancels."));
+  if (gesture_hint_callback_) {
+    gesture_hint_callback_(tr("Drag the warp grid handles. Enter applies, Esc cancels."));
   }
   return true;
 }
@@ -7592,8 +7594,8 @@ bool CanvasWidget::switch_warp_to_free_transform() {
   setCursor(Qt::ArrowCursor);
   update();
   notify_transform_controls_changed();
-  if (status_callback_) {
-    status_callback_(shift_keeps_transform_aspect_
+  if (gesture_hint_callback_) {
+    gesture_hint_callback_(shift_keeps_transform_aspect_
                          ? tr("Drag handles to transform. Shift keeps aspect ratio.")
                          : tr("Drag handles to transform. Shift resizes freely."));
   }
@@ -7647,8 +7649,8 @@ bool CanvasWidget::resume_pending_warp_session() {
   setCursor(Qt::ArrowCursor);
   update();
   notify_transform_controls_changed();
-  if (status_callback_) {
-    status_callback_(tr("Drag the warp grid handles. Enter applies, Esc cancels."));
+  if (gesture_hint_callback_) {
+    gesture_hint_callback_(tr("Drag the warp grid handles. Enter applies, Esc cancels."));
   }
   return true;
 }

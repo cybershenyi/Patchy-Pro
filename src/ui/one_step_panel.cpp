@@ -12,6 +12,7 @@
 #include <QDragEnterEvent>
 #include <QMouseEvent>
 #include <QPropertyAnimation>
+#include <QStackedWidget>
 #include <QTabBar>
 #include <QTabWidget>
 #include <QTimer>
@@ -99,6 +100,18 @@ OneStepPanel::OneStepPanel(QTabWidget* tabs) : QListWidget(tabs), tabs_(tabs), s
   setDropIndicatorShown(false);
   setAcceptDrops(true);
   viewport()->setAcceptDrops(true);
+  // The tab pages share a stack, so one inset also covers document switches.
+  auto* pages = tabs_->findChild<QStackedWidget*>(QStringLiteral("qt_tabwidget_stackedwidget"), Qt::FindDirectChildrenOnly);
+  if (pages) {
+    const auto margins = pages->contentsMargins();
+    auto update_inset = [this, pages, margins] {
+      auto inset = margins;
+      inset.setLeft(margins.left() + std::clamp(x() + width(), 0, width()));
+      pages->setContentsMargins(inset);
+    };
+    connect(slide_, &QVariantAnimation::valueChanged, pages, update_inset);
+    connect(slide_, &QPropertyAnimation::finished, pages, update_inset);
+  }
   slide_->setDuration(180);
   slide_->setEasingCurve(QEasingCurve::OutCubic);
   connect(slide_, &QPropertyAnimation::finished, this, [this]{ if (!open_) hide(); });
@@ -192,7 +205,7 @@ void OneStepPanel::set_position(bool animate) {
   resize(std::min(158,tabs_->width()), std::max(1,tabs_->height()-top));
   const QPoint end(open_ ? 0 : -width(),top);
   slide_->stop();
-  if (!animate) { move(end); return; }
+  if (!animate) { move(end); slide_->setStartValue(end); slide_->setEndValue(end); return; }
   slide_->setStartValue(pos());
   slide_->setEndValue(end);
   slide_->start();

@@ -32,7 +32,7 @@
 #include "ui/gradient_library.hpp"
 #include "psd/psd_patterns.hpp"
 #include "ui/canvas_widget.hpp"
-#include "ui/color_field_widgets.hpp"
+#include "ui/color_panel.hpp"
 #include "ui/dialog_utils.hpp"
 #include "ui/edit_conversions.hpp"
 #include "ui/image_document_io.hpp"
@@ -111,7 +111,7 @@ QJsonArray numbers(const std::array<int, 7>& a) {
 
 QString inspector_paint_label(VectorFillKind kind) {
   if (kind == VectorFillKind::Gradient) return caption("Gradient", "渐变");
-  if (kind == VectorFillKind::Pattern) return caption("Image", "图片");
+  if (kind == VectorFillKind::Pattern) return caption("Pattern", "图案");
   return caption("Solid", "纯色");
 }
 
@@ -233,146 +233,25 @@ bool encode_inspector_paints(const std::vector<InspectorPaint>& rows, QRect boun
 }
 
 namespace {
-class HsbEditor final : public QWidget, public HsvFieldSource {
-  ColorPlaneWidget* field_;
-  QSlider *hueSlider_, *alpha_;
-  QSpinBox *h_, *s_, *b_, *a_;
-  QLineEdit* hex_;
-  QComboBox *format_;
-  int hue_{};
-  QColor value_;
-
+class ShapeColorEditor final : public QWidget {
  public:
   std::function<void(QColor)> changed;
-  explicit HsbEditor(QWidget* parent) : QWidget(parent) {
+  explicit ShapeColorEditor(QWidget* parent) : QWidget(parent) {
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(5);
-    field_ = new ColorPlaneWidget(*this, this);
-    field_->setCursor(eyedropper_cursor());
-    field_->setMinimumHeight(96);
-    field_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    layout->addWidget(field_);
-    hueSlider_ = new QSlider(Qt::Horizontal);
-    hueSlider_->setRange(0, 359);
-    hueSlider_->setAccessibleName(caption("Hue", "色相"));
-    hueSlider_->setStyleSheet(
-        "QSlider::groove:horizontal{height:9px;border-radius:4px;background:"
-        "qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 red,stop:0.167 "
-        "yellow,stop:0.333 lime,stop:0.5 cyan,stop:0.667 blue,stop:0.833 "
-        "magenta,stop:1 red)}");
-    layout->addWidget(hueSlider_);
-    alpha_ = new QSlider(Qt::Horizontal);
-    alpha_->setRange(0, 100);
-    alpha_->setAccessibleName(caption("Opacity", "不透明度"));
-    layout->addWidget(alpha_);
-    auto* row = new QHBoxLayout;
-    layout->addLayout(row);
-    row->setSpacing(3);
-    format_ = new QComboBox;
-    format_->setObjectName("inspectorColorFormat");
-    format_->addItems({"HSB", "RGB", "HEX"});
-    row->addWidget(format_);
-    const auto spin = [&](QString label, int maximum) {
-      auto* v = new QSpinBox;
-      v->setRange(0, maximum);
-      v->setAccessibleName(label);
-      v->setToolTip(label);
-      v->setButtonSymbols(QAbstractSpinBox::NoButtons);
-      row->addWidget(v);
-      return v;
-    };
-    h_ = spin("H", 359);
-    s_ = spin("S", 100);
-    b_ = spin("B", 100);
-    a_ = spin("α", 100);
-    row->addWidget(new QLabel("%"));
-    hex_ = new QLineEdit;
-    hex_->setObjectName("inspectorPaintHex");
-    hex_->setMaxLength(7);
-    row->insertWidget(1, hex_, 1);
-    hex_->hide();
-    connect(format_, &QComboBox::currentIndexChanged, this, [this](int mode) {
-      for (auto *v : {h_, s_, b_})
-        v->setVisible(mode != 2);
-      hex_->setVisible(mode == 2);
-      set(value_);
-    });
-    const auto change = [this] {
-      if (format_->currentIndex() == 1) {
-        pick(QColor(h_->value(), s_->value(), b_->value(), value_.alpha()));
-      } else {
-        hue_ = h_->value();
-        pick(QColor::fromHsvF(hue_ / 360., s_->value() / 100.,
-                              b_->value() / 100., value_.alphaF()));
-      }
-    };
-    for (auto *v : {h_, s_, b_})
-      connect(v, &QSpinBox::valueChanged, this, change);
-    connect(a_, &QSpinBox::valueChanged, this, [this](int opacity) {
-      QColor c = value_;
-      c.setAlphaF(opacity / 100.);
-      pick(c);
-    });
-    connect(hueSlider_, &QSlider::valueChanged, this, [this](int hue) {
-      hue_ = hue;
-      pick(QColor::fromHsv(hue, value_.hsvSaturation(), value_.value(),
-                           value_.alpha()));
-    });
-    connect(alpha_, &QSlider::valueChanged, a_, &QSpinBox::setValue);
-    connect(hex_, &QLineEdit::editingFinished, this, [this] {
-      auto t = hex_->text().trimmed();
-      if (!t.startsWith('#')) t.prepend('#');
-      QColor c(t);
-      if (c.isValid()) {
-        c.setAlpha(value_.alpha());
-        pick(c);
-      } else
-        set(value_);
-    });
+    layout->setContentsMargins(0,0,0,0);
+    picker_ = new PatchyColorPicker(Qt::black,this);
+    layout->addWidget(picker_);
+    connect(picker_,&PatchyColorPicker::colorSelected,this,[this](QColor c){if(changed) changed(c);});
   }
   void set(QColor c) {
-    value_ = c;
-    if (c.hsvHue() >= 0) hue_ = c.hsvHue();
-    const QSignalBlocker bh(h_), bs(s_), bb(b_), ba(a_), bh2(hueSlider_), ba2(alpha_);
-    const bool rgbMode = format_->currentIndex() == 1;
-    h_->setMaximum(rgbMode ? 255 : 359);
-    s_->setMaximum(rgbMode ? 255 : 100);
-    b_->setMaximum(rgbMode ? 255 : 100);
-    const QString channels = rgbMode ? "RGB" : "HSB";
-    int channel = 0;
-    for (auto *spin : {h_, s_, b_}) {
-      const QString label = channels.mid(channel++, 1);
-      spin->setAccessibleName(label);
-      spin->setToolTip(label);
-    }
-    h_->setValue(rgbMode ? c.red() : hue_);
-    s_->setValue(rgbMode ? c.green() : qRound(100 * c.hsvSaturationF()));
-    b_->setValue(rgbMode ? c.blue() : qRound(100 * c.valueF()));
-    a_->setValue(qRound(100 * c.alphaF()));
-    hueSlider_->setValue(hue_);
-    alpha_->setValue(a_->value());
-    alpha_->setStyleSheet(QStringLiteral("QSlider::groove:horizontal{height:9px;border-radius:"
-                                         "4px;background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
-                                         "stop:0 palette(mid),stop:1 %1)}")
-                              .arg(c.name()));
-    hex_->setText(c.name().mid(1).toUpper());
-    field_->update();
+    const QSignalBlocker block(picker_);
+    picker_->setCurrentColor(c);
+
   }
-  void pick(QColor c) {
-    set(c);
-    if (changed) changed(c);
-  }
-  int hue() const override { return hue_; }
-  int saturation() const override { return value_.hsvSaturation(); }
-  int value() const override { return value_.value(); }
-  void set_saturation_value_from_point(QPoint p, QSize size) override {
-    pick(QColor::fromHsv(hue_, rounded_scaled_channel(p.x(), size.width() - 1, 255),
-                         255 - rounded_scaled_channel(p.y(), size.height() - 1, 255), value_.alpha()));
-  }
-  void set_hue_from_point(QPoint p, QSize size) override {
-    hueSlider_->setValue(rounded_scaled_channel(p.y(), size.height() - 1, 359));
-  }
+  void pick(QColor c) { set(c); if(changed) changed(c); }
+ private:
+  PatchyColorPicker* picker_;
+
 };
 
 QSpinBox* percent_spin(int maximum = 100) {
@@ -499,12 +378,12 @@ protected:
 
 std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget* canvas, InspectorPaint row,
                                                    const PatternStore& patterns, QRect area,
-                                                   const QList<QColor>& documentColors,
                                                    std::function<void(std::optional<InspectorPaint>)> livePreview) {
   const auto bounds = area.size();
   QDialog dialog(anchor->window(), Qt::Tool | Qt::WindowTitleHint | Qt::WindowCloseButtonHint);
   PickerCanvasNavigation navigation(dialog);
   dialog.setObjectName("inspectorPaintPicker");
+  dialog.setProperty("pickerCanvas",QVariant::fromValue(static_cast<QObject*>(canvas)));
   dialog.setSizeGripEnabled(true);
   dialog.setWindowTitle(caption("Shape paint", "形状颜色"));
   auto* layout = new QVBoxLayout(&dialog);
@@ -520,46 +399,12 @@ std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget
                             {picture, VectorFillKind::Pattern}})
     tabs->addTab(page, inspector_paint_label(kind));
   auto* solids = new QVBoxLayout(solid);
-  auto* solidEditor = new HsbEditor(solid);
+  auto* solidEditor = new ShapeColorEditor(solid);
   solids->addWidget(solidEditor);
   auto initial = row.color;
   initial.setAlphaF(row.opacity / 100.);
   solidEditor->set(initial);
-  const auto addSwatches = [&](const QList<QColor> &colors, QString title) {
-    if (colors.isEmpty())
-      return;
-    solids->addWidget(new QLabel(title));
-    auto *area = new QScrollArea;
-    area->setWidgetResizable(true);
-    area->setFrameShape(QFrame::NoFrame);
-    area->setFixedHeight(std::min(3, (int(colors.size()) + 7) / 8) * 26 + 4);
-    auto *grid = new QWidget;
-    area->setWidget(grid);
-    solids->addWidget(area);
-    auto* swatches = new QGridLayout;
-    swatches->setSpacing(3);
-    grid->setLayout(swatches);
-    swatches->setContentsMargins(0, 0, 0, 0);
-    for (int i = 0; i < colors.size(); ++i) {
-      auto c = colors[i];
-      auto* btn = new QToolButton;
-      btn->setCursor(eyedropper_cursor());
-      QPixmap chip(17, 17);
-      chip.fill(c);
-      btn->setIcon(chip);
-      btn->setAutoRaise(true);
-      btn->setToolTip(c.name());
-      swatches->addWidget(btn, i / 8, i % 8);
-      QObject::connect(btn, &QToolButton::clicked, &dialog, [=] { solidEditor->pick(c); });
-    }
-    swatches->setColumnStretch(8, 1);
-  };
-  addSwatches(documentColors, caption("In this file", "此文件中的颜色"));
-  QList<QColor> recent;
-  for (auto c : load_shape_recent_colors())
-    recent.append(color(c));
-  addSwatches(recent, caption("Recent colors", "最近使用"));
-  solids->addStretch();
+
   auto& g = row.value.gradient;
   if (row.value.kind != VectorFillKind::Gradient || g.color_stops.empty()) {
     g = {};
@@ -610,7 +455,7 @@ std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget
   which->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
   which->header()->setStretchLastSection(true);
   gradientLayout->addWidget(which);
-  auto* stopEditor = new HsbEditor(grad);
+  auto* stopEditor = new ShapeColorEditor(grad);
   gradientLayout->addWidget(stopEditor);
   gradientLayout->addStretch();
   int selected = 0;
@@ -1007,12 +852,7 @@ std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget
   });
   dialog.setMinimumWidth(304);
   fitPage();
-  const auto avail = anchor->screen()->availableGeometry();
-  const auto pos = anchor->mapToGlobal(QPoint());
-  dialog.move(
-      std::clamp(pos.x() - dialog.width() - 6, avail.left(),
-                 std::max(avail.left(), avail.right() - dialog.width())),
-      std::clamp(pos.y(), avail.top() + 24, std::max(avail.top() + 24, avail.bottom() - dialog.height() - 24)));
+  place_picker_near_pointer(dialog);
   if (run_non_modal_dialog(dialog) != QDialog::Accepted) return {};
   row.value.kind = tabs->currentIndex() == 0   ? VectorFillKind::Solid
                    : tabs->currentIndex() == 1 ? VectorFillKind::Gradient

@@ -37,6 +37,7 @@
 #include "ui/filter_workflows.hpp"
 #include "ui/dialog_utils.hpp"
 #include "ui/color_panel.hpp"
+#include "ui/studio_paint_picker.hpp"
 #include "ui/layer_style_dialog.hpp"
 #include "ui/layer_list_widget.hpp"
 #include "ui/main_window_shared.hpp"
@@ -944,7 +945,10 @@ void MainWindow::refresh_palette_panel() {
     for (const auto& color : colors) {
       picker_colors.emplace_back(color.red, color.green, color.blue);
     }
-    set_color_picker_document_palette(std::move(picker_colors), mode_active, names);
+    set_color_picker_document_palette(std::move(picker_colors), mode_active, names, [window = QPointer<MainWindow>(this)] {
+      if (!window || !window->has_active_document() || !window->canvas_) return QList<QColor>{};
+      return used_picker_colors(std::as_const(window->document()), *window->canvas_, window->script_engine_host());
+    });
   }
   std::optional<RgbColor> highlight;
   if (mode_active && canvas_ != nullptr) {

@@ -1,6 +1,8 @@
 #include "ui/pinned_reference.hpp"
+#include "ui/export_card_motion.hpp"
 #include "ui/app_settings.hpp"
 #include "ui/tool_cursors.hpp"
+#include "ui/theme_palette.hpp"
 #include "ui/localization.hpp"
 #include <QApplication>
 #include <QDockWidget>
@@ -51,6 +53,67 @@ QImage read_image(const QString& path) {
 }
 constexpr int pinSize = 44;
 constexpr int pinOverhang = 17;
+class ReferenceActionButton final : public QToolButton {
+public:
+  ReferenceActionButton(QWidget* parent, bool close, const QString& label, const QImage& image, std::function<QRect()> bounds)
+      : QToolButton(parent), close_(close), image_(image), bounds_(std::move(bounds)) {
+    setFixedSize(26,26);
+    setCursor(Qt::PointingHandCursor);
+    setToolTip(label);
+    setAccessibleName(label);
+    setFocusPolicy(Qt::StrongFocus);
+    hide();
+  }
+protected:
+  void paintEvent(QPaintEvent*) override {
+    const auto& colors = theme();
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    const bool active = underMouse() || hasFocus() || isDown();
+    const QRectF lens(1.5,1,23,23);
+    auto shadow=colors.text_primary; shadow.setAlpha(45);
+    p.setPen(Qt::NoPen); p.setBrush(shadow);
+    p.drawEllipse(lens.translated(0,1.4));
+    const QRect bounds=bounds_();
+    const QRectF src((x()-bounds.x())*image_.width()/double(bounds.width()),
+                     (y()-bounds.y())*image_.height()/double(bounds.height()),
+                     width()*image_.width()/double(bounds.width()),
+                     height()*image_.height()/double(bounds.height()));
+    // Downsample only the small lens, then expand it to blur the underlying photo.
+    QImage backdrop(4,4,QImage::Format_ARGB32_Premultiplied);
+    backdrop.fill(Qt::transparent);
+    { QPainter blur(&backdrop); blur.setRenderHint(QPainter::SmoothPixmapTransform);
+      blur.drawImage(backdrop.rect(), image_, src); }
+    QPainterPath clip; clip.addEllipse(lens);
+    p.save(); p.setClipPath(clip); p.setRenderHint(QPainter::SmoothPixmapTransform);
+    p.drawImage(rect(),backdrop);
+    QColor tint=active ? (close_ ? colors.icon_danger : colors.accent) : palette().color(QPalette::Base);
+    QLinearGradient glass(lens.topLeft(),lens.bottomLeft());
+    tint.setAlpha(isDown()?245:220); glass.setColorAt(0,tint);
+    tint.setAlpha(active?215:165); glass.setColorAt(1,tint);
+    p.fillRect(rect(),glass); p.restore();
+    auto edge=palette().color(QPalette::Light); edge.setAlpha(175);
+    p.setPen(QPen(edge,.8)); p.setBrush(Qt::NoBrush); p.drawEllipse(lens);
+    p.translate(0,isDown() ? 1 : 0);
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(active ? colors.text_on_accent : colors.text_primary, 1.7,
+                  Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    if (close_) {
+      p.drawLine(9,9,17,17);
+      p.drawLine(17,9,9,17);
+    } else {
+      QPainterPath path;
+      path.moveTo(12,8); path.lineTo(7.5,8); path.lineTo(7.5,18.5); path.lineTo(18,18.5); path.lineTo(18,14);
+      path.moveTo(12,14); path.lineTo(18.5,7.5); path.lineTo(14,7.5);
+      path.moveTo(18.5,7.5); path.lineTo(18.5,12);
+      p.drawPath(path);
+    }
+  }
+private:
+  bool close_;
+  const QImage& image_;
+  std::function<QRect()> bounds_;
+};
 class PinWindow final : public QWidget {
 public:
   PinWindow(QWidget* parent,QImage img,QString title,
@@ -70,15 +133,27 @@ public:
     QSize initial=image_.size();
     initial.scale(std::min(400,available.width()/2),std::min(440,available.height()/2),Qt::KeepAspectRatio);
     scale_window(initial);
-    auto tool=[this](QString text,QString tooltip) {
-      auto* b=new QToolButton(this);b->setText(text);b->setToolTip(tooltip);b->setAccessibleName(tooltip);
-      b->setStyleSheet("QToolButton { background:#302e32; color:white; border:1px solid #767378; border-radius:5px; padding:3px 6px; }");
-      b->adjustSize();b->hide();return b;
-    };
-    open_=tool(QStringLiteral("↗"),QObject::tr("Open as document"));
-    close_=tool(QStringLiteral("×"),QObject::tr("Close"));
+    open_=new ReferenceActionButton(this,false,QObject::tr("Open as document"),image_,[this]{return image_rect();});
+    close_=new ReferenceActionButton(this,true,QObject::tr("Close"),image_,[this]{return image_rect();});
     open_->setObjectName("pinOpenDocument");close_->setObjectName("pinClose");
-    connect(close_,&QToolButton::clicked,this,&QWidget::close);
+    connect(close_,&QToolButton::clicked,this,[this] {
+      if (!isVisible()) return;
+      QPixmap snapshot(size());
+      snapshot.fill(Qt::transparent);
+      render(&snapshot,QPoint(),QRegion(),QWidget::DrawChildren);
+      const QRect photo(mapToGlobal(QPoint()),size());
+      const QRect area=photo.adjusted(-70,-80,70,12);
+      auto* host=new QWidget(parentWidget(),Qt::Tool|Qt::FramelessWindowHint|
+          Qt::WindowStaysOnTopHint|Qt::WindowTransparentForInput|Qt::WindowDoesNotAcceptFocus);
+      host->setObjectName("pinDismissAnimation");
+      host->setAttribute(Qt::WA_TranslucentBackground);
+      host->setAttribute(Qt::WA_ShowWithoutActivating);
+      host->setGeometry(area);
+      host->show();
+      new ExportCardMotion(host,snapshot,photo.translated(-area.topLeft()),{},{},true,
+                           [host]{host->hide(); host->deleteLater();});
+      close();
+    });
     connect(open_,&QToolButton::clicked,this,[this,open,title]{open(image_,title);});
   }
 protected:

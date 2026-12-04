@@ -1006,7 +1006,7 @@ void ui_crop_rotated_commit_straightens_box() {
   CHECK(canvas->crop_session_rect() == QRect(0, 0, 1024, 768));
 }
 
-void ui_crop_enter_commits_expanding_document() {
+void check_expanding_crop_commit(bool double_click) {
   patchy::ui::MainWindow window;
   show_window(window);
   auto* canvas = require_canvas(window);
@@ -1018,6 +1018,11 @@ void ui_crop_enter_commits_expanding_document() {
 
   require_action(window, "toolCropAction")->trigger();
   QApplication::processEvents();
+  auto* fill = window.findChild<QComboBox*>(QStringLiteral("studioCropFill"));
+  CHECK(fill != nullptr);
+  const int previous_fill = fill->currentIndex();
+  auto restore_fill = qScopeGuard([&] { fill->setCurrentIndex(previous_fill); });
+  fill->setCurrentIndex(1);
   canvas->set_snap_enabled(false);
   canvas->set_crop_ratio(0.0, 0.0);
   canvas->zoom_to_document_rect(QRect(850, 650, 320, 220));
@@ -1036,7 +1041,15 @@ void ui_crop_enter_commits_expanding_document() {
   const auto expected_info =
       QStringLiteral("%1 x %2 px").arg(rect->width()).arg(rect->height());
 
-  send_key(*canvas, Qt::Key_Return);
+  if (double_click) {
+    const auto point = canvas->widget_position_for_document_point(QPoint(1060, 782));
+    send_mouse(*canvas, QEvent::MouseButtonPress, point, Qt::LeftButton, Qt::LeftButton);
+    send_mouse(*canvas, QEvent::MouseButtonRelease, point, Qt::LeftButton, Qt::NoButton);
+    send_mouse(*canvas, QEvent::MouseButtonDblClick, point, Qt::LeftButton, Qt::LeftButton);
+    send_mouse(*canvas, QEvent::MouseButtonRelease, point, Qt::LeftButton, Qt::NoButton);
+  } else {
+    send_key(*canvas, Qt::Key_Return);
+  }
   QApplication::processEvents();
   CHECK(canvas->crop_session_rect() == QRect(0, 0, rect->width(), rect->height()));
   CHECK(!canvas->crop_session_has_changes());
@@ -1053,6 +1066,9 @@ void ui_crop_enter_commits_expanding_document() {
   CHECK(info_label->text().contains(QStringLiteral("1024 x 768 px")));
   CHECK(color_close(canvas_pixel(*canvas, QPoint(1000, 750)), original_corner, 8));
 }
+
+void ui_crop_enter_commits_expanding_document() { check_expanding_crop_commit(false); }
+void ui_crop_double_click_commits_expanded_area() { check_expanding_crop_commit(true); }
 
 void ui_crop_escape_resets_and_tool_switch_cancels() {
   patchy::ui::MainWindow window;
@@ -5205,6 +5221,7 @@ std::vector<patchy::test::TestCase> crop_tool_tests() {
       {"ui_crop_alt_drag_out_draws_from_center", ui_crop_alt_drag_out_draws_from_center},
       {"ui_crop_handle_drag_space_slides_box_then_resumes", ui_crop_handle_drag_space_slides_box_then_resumes},
       {"ui_crop_rotated_commit_straightens_box", ui_crop_rotated_commit_straightens_box},
+      {"ui_crop_double_click_commits_expanded_area", ui_crop_double_click_commits_expanded_area},
       {"ui_crop_enter_commits_expanding_document", ui_crop_enter_commits_expanding_document},
       {"ui_crop_escape_resets_and_tool_switch_cancels", ui_crop_escape_resets_and_tool_switch_cancels},
       {"ui_crop_apply_cancel_buttons_follow_session", ui_crop_apply_cancel_buttons_follow_session},

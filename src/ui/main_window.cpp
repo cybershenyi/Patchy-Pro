@@ -1,3 +1,4 @@
+#include "ui/edit_session_clock.hpp"
 #include "ui/ultimate_big_bang.hpp"
 #include "ui/document_recovery.hpp"
 #include "ui/hotkey_editor.hpp"
@@ -5877,6 +5878,70 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
       return QLabel::event(event);
     }
   };
+  auto* timing = new QWidget(statusBar());
+  timing->setObjectName("documentSessionTiming");
+  auto* timingRow = new QHBoxLayout(timing);
+  timingRow->setContentsMargins(2, 0, 2, 0);
+  timingRow->setSpacing(4);
+  auto* timingDetails = new QToolButton(timing);
+  timingDetails->setObjectName("editSessionTime");
+  auto* lap = new QToolButton(timing);
+  timingDetails->setAutoRaise(true);
+  lap->setAutoRaise(true);
+  timingRow->addWidget(timingDetails);
+  timingRow->addWidget(lap);
+  timing->hide();
+  auto* lapMenu = new QMenu(timingDetails);
+  timingDetails->setMenu(lapMenu);
+  timingDetails->setPopupMode(QToolButton::InstantPopup);
+  const auto timingZh = [] { return LocalizationManager::instance().current_language().startsWith("zh"); };
+  auto refreshTiming = [=, this] {
+    auto* clock = EditSessionClock::forCanvas(canvas_);
+    timing->setVisible(clock != nullptr);
+    if (!clock) return;
+    bool zh = timingZh();
+    const auto started = (clock->opened ? (zh ? "打开 " : "Opened ") : (zh ? "创建 " : "Created "))
+                         + clock->start.toString("HH:mm");
+    auto total = EditSessionClock::duration(clock->elapsed());
+    timingDetails->setToolTip(started + " · " + (zh ? "查看分段计时" : "View splits"));
+    timingDetails->setText((width() >= 1150 ? started + "  ·  " : QString())
+                            + (zh ? "编辑 " : "Editing ") + total);
+    lap->setText(zh ? "打点" : "Lap");
+    lap->setToolTip(zh ? "记录本段耗时" : "Record this split");
+  };
+  connect(qApp, &QGuiApplication::applicationStateChanged, timing, [=, this](Qt::ApplicationState state) {
+    if (auto* clock = EditSessionClock::forCanvas(canvas_)) clock->setActive(state == Qt::ApplicationActive);
+    refreshTiming();
+  });
+  connect(lap, &QToolButton::clicked, timing, [=, this] {
+    if (auto* clock = EditSessionClock::forCanvas(canvas_)) {
+      const auto now = clock->elapsed();
+      const auto previous = clock->laps.isEmpty() ? 0 : clock->laps.last();
+      clock->laps.append(now);
+      statusBar()->showMessage((timingZh() ? QStringLiteral("第 %1 段 · ") : QStringLiteral("Lap %1 · "))
+          .arg(clock->laps.size()) + EditSessionClock::duration(now - previous), 1600);
+    }
+  });
+  connect(lapMenu, &QMenu::aboutToShow, timing, [=, this] {
+    lapMenu->clear();
+    if (auto* clock = EditSessionClock::forCanvas(canvas_)) {
+      lapMenu->addSection((clock->opened ? (timingZh() ? "打开 " : "Opened ") : (timingZh() ? "创建 " : "Created "))
+                          + clock->start.toString("yyyy-MM-dd HH:mm:ss"));
+      auto previous = qint64(0);
+      for (qsizetype i=0; i<clock->laps.size(); ++i) {
+        auto end = clock->laps[i];
+        lapMenu->addAction(QStringLiteral("%1   %2   ·   %3").arg(i+1).arg(EditSessionClock::duration(end-previous),
+                          EditSessionClock::duration(end)));
+        previous = end;
+      }
+      lapMenu->addSection((timingZh() ? "当前段  " : "Current split  ") + EditSessionClock::duration(clock->elapsed()-previous));
+    }
+  });
+  auto* clockTick = new QTimer(timing);
+  connect(clockTick, &QTimer::timeout, timing, refreshTiming);
+  register_retranslation(refreshTiming);
+  clockTick->start(500);
+  refreshTiming();
   auto* resources = new ResourceLabel(this);
   resources->setObjectName("studioProcessUsage");
   resources->setToolTip(QStringLiteral("Patchy · CPU / RAM"));
@@ -5966,8 +6031,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     layout->addWidget(buttons);
     const QRect space = shortcuts->screen()->availableGeometry();
     const auto origin = (welcome->isVisible()?static_cast<QWidget*>(welcome):shortcuts)->mapToGlobal(QPoint(0, 0));
-    popup.resize(std::min({width() - 16, space.width(), 880}),
-                 std::min({height() / 2, space.height(), 360}));
+    popup.resize(std::min({width() - 16, space.width(), 690}),
+                 std::min({height() * 2 / 3, space.height(), 500}));
     popup.move(
         std::clamp(origin.x() + shortcuts->width() - popup.width(),
                    space.left(),
@@ -6178,6 +6243,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
   status_selection_info_label_->setToolTip(StatusSelectionInfoLabel::tooltip_text());
   connect(zoom_status_bar_, &ZoomStatusBar::resized, this, [this] { refresh_status_document_info(); });
   register_retranslation([this] { refresh_status_document_info(); });
+  zoom_controls_layout->addWidget(timing);
   zoom_status_bar_->set_left_widget(zoom_status_controls_);
   refresh_document_info();
   statusBar()->showMessage(tr("Ready"));
@@ -7918,7 +7984,7 @@ void MainWindow::configure_canvas(CanvasWidget* canvas) {
     }
     return !duplicate_layers(std::move(roots)).empty();
   });
-  canvas->set_status_callback([this](QString message) { statusBar()->showMessage(message); });
+  canvas->set_status_callback([this](QString message) { statusBar()->showMessage(message); }, false);
   canvas->set_selection_context_actions_callback([this] { return selection_context_actions_; });
   canvas->set_selection_tool_context_actions_callback([this] { return selection_tool_context_actions_; });
   canvas->set_zoom_tool_context_actions_callback([this] { return zoom_tool_context_actions_; });
@@ -10259,8 +10325,10 @@ private:
     clear();
     const auto& names = font_display_names();
     const auto installed = names.sorted(names.without_twins(font_families_without_foundries(QFontDatabase::families())));
+    int label_width = 0;
     const auto append = [&](const QString& family) {
       const auto label = names.display_name(family);
+      label_width = std::max(label_width, fontMetrics().horizontalAdvance(label));
       addItem(label, family);
       setItemData(count() - 1, label + QLatin1Char(' ') + family + ' ' + font_search_spellings(label+' '+family), Qt::UserRole + 1);
     };
@@ -10274,6 +10342,9 @@ private:
     }
     if (!recent.isEmpty()) insertSeparator(count());
     for (const auto& item : installed) if (!recent.contains(item)) append(item);
+    const int popup_width = std::min(label_width + 36, screen()->availableGeometry().width());
+    view()->setMinimumWidth(popup_width);
+    completer()->popup()->setMinimumWidth(popup_width);
     setCurrentIndex(findData(current));
   }
 };

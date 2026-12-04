@@ -10,9 +10,12 @@
 #include "core/vector_shape.hpp"
 
 class QWidget;
+namespace patchy { class Document; }
 namespace patchy::ui {
 class CanvasWidget;
 class ScriptEngineHost;
+
+QList<QColor> used_picker_colors(const Document&, CanvasWidget&, ScriptEngineHost&);
 
 struct InspectorPaint {
   QColor color{Qt::black};  // color-literal-ok: initial document paint color
@@ -27,7 +30,7 @@ struct InspectorPaint {
 
 std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget* canvas,
                                                    InspectorPaint initial, const PatternStore& patterns,
-                                                   QRect area, const QList<QColor>& documentColors,
+                                                   QRect area,
                                                    std::function<void(std::optional<InspectorPaint>)> preview);
 std::vector<InspectorPaint> decode_inspector_paints(const VectorFill&, ScriptEngineHost&, const PatternStore&);
 bool encode_inspector_paints(const std::vector<InspectorPaint>&, QRect bounds, QPointF anchor,

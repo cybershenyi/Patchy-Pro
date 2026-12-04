@@ -48,7 +48,15 @@ enum class WebExportCompare : std::uint8_t { Split, SideBySide, ResultOnly, Quad
 // Everything the dialog remembers (exportForWeb/* settings keys, docs/web-export.md),
 // plus the output size, which is per document and never persisted. Each format keeps its
 // own settings.
+struct WebExportMetadata {
+  DocumentFileInfo info;
+  DocumentPrintSettings print;
+  bool drop_profile{};
+  quint64 revision{};
+};
+
 struct WebExportSettings {
+  std::shared_ptr<const WebExportMetadata> metadata_edit;
   ProofWatermark proof;
   WebExportFormat format{WebExportFormat::Jpeg};
   int jpeg_quality{80};
@@ -178,6 +186,7 @@ void save_web_export_user_presets(const std::vector<WebExportPreset>& presets);
 // One encode the engine runs: a format at a settings signature. `animate` encodes from the
 // whole document (the animated writers need the layers); otherwise from the prepared one.
 struct WebExportJob {
+  std::shared_ptr<const WebExportMetadata> metadata_edit;
   ProofWatermark proof;
   QImage proof_tile;
   WebExportFormat format{WebExportFormat::Jpeg};

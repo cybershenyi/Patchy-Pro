@@ -1620,11 +1620,6 @@ void MainWindow::set_active_layer_from_selection() {
     canvas_->set_selected_layer_ids(selected_ids);
   }
   report_layer_selection_count(selected_ids);
-  if (selected_ids.size() == 1U) {
-    if (const auto* layer = document().find_layer(selected_ids.front()); layer != nullptr && layer_is_artboard(*layer)) {
-      show_artboard_tool_hint_for_move_tool();
-    }
-  }
   // A pure multi-selection change (same active layer) still decides whether
   // Combine Shapes applies.
   refresh_combine_shapes_action_states();
@@ -4818,12 +4813,15 @@ void MainWindow::refresh_options_bar() {
   const auto* active_text = active_id && canvas_ && canvas_->has_selection()
       ? std::as_const(document()).find_layer(*active_id) : nullptr;
   const bool text_selection = active_text && layer_is_text(*active_text);
+  const int folded=current_tool_==CanvasTool::Move && options_flow_container_ ? options_flow_container_->folded_groups() : 0;
   const auto tool_visibility = [&](QWidget* widget, const std::vector<CanvasTool>& tools) {
     // A transform/warp session owns the options bar (Photoshop behavior): the
     // tool's own controls are unusable while one runs (the canvas consumes every
     // click), so they hide instead of stacking next to the session controls and
     // wrapping the bar onto a second row (which shifted the canvas down).
     const auto tool_matches = tools.empty() || std::find(tools.begin(), tools.end(), current_tool_) != tools.end();
+    const int group=widget->property("moveFoldGroup").toInt();
+    if(group && group<=folded)return false;
     if (current_tool_ != CanvasTool::Move && widget->property("textSelectionAlign").toBool() && !text_selection)
       return false;
     return tool_matches && !transform_session_active && vector_option_widget_visible(mode_rules, widget) &&

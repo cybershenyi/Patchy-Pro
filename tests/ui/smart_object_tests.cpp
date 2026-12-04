@@ -1943,6 +1943,12 @@ void ui_smart_object_edit_commit_keeps_canvas_transparency() {
   }
   child_layer.set_pixels(std::move(recolored));
   child_layer.set_bounds(patchy::Rect{0, 0, child_document.width(), child_document.height()});
+  const QSize enlarged(child_document.width() + 40, child_document.height() + 24);
+  child_document.resize_canvas(enlarged.width(), enlarged.height());
+  auto padded_bounds = child_layer.bounds();
+  padded_bounds.x += 20;
+  padded_bounds.y += 12;
+  child_layer.set_bounds(padded_bounds);
   CHECK(patchy::ui::MainWindowTestAccess::save_document(window));
   QApplication::processEvents();
 
@@ -1964,6 +1970,12 @@ void ui_smart_object_edit_commit_keeps_canvas_transparency() {
   // The white Background still shows through the surround in the composite.
   const auto composite = patchy::ui::qimage_from_document(parent_after, true);
   CHECK(composite.pixelColor(2, 2).red() > 240 && composite.pixelColor(2, 2).green() > 240);
+
+  auto* canvas = require_canvas(window);
+  CHECK(canvas->begin_free_transform());
+  const auto frame = canvas->transform_controls_state();
+  CHECK(frame && frame->original_size == QSizeF(enlarged));
+  canvas->cancel_free_transform();
 
   // E4-style acceptance artifact: Photoshop must open and resave this cleanly (the
   // child PSB now carries a 4-channel "Transparency" composite).

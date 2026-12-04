@@ -1,11 +1,13 @@
 #pragma once
 
+#include "ui/theme_palette.hpp"
 #include <QJsonObject>
 #include <QLabel>
 #include <QPainter>
 #include <QVariantAnimation>
 #include <QVBoxLayout>
 #include <optional>
+#include <algorithm>
 
 namespace patchy::ui {
 
@@ -31,7 +33,7 @@ struct PhotoCritique {
 class PhotoScore final : public QWidget {
 public:
   explicit PhotoScore(QWidget* parent) : QWidget(parent) {
-    setMinimumHeight(124);
+    setFixedHeight(76);
     animation_.setDuration(900);
     animation_.setStartValue(0.);
     animation_.setEndValue(1.);
@@ -53,25 +55,31 @@ protected:
     painter.setRenderHint(QPainter::Antialiasing);
     const QRectF card = QRectF(rect()).adjusted(1, 1, -1, -1);
     const qreal progress = animation_.currentValue().toReal();
+    const bool dark = theme().window_bg.lightness() < 145;
+    const QColor ink = dark ? QColor("#f3faf8") : QColor("#123630");
+    const QColor muted = dark ? QColor("#bad0c8") : QColor("#425e55");
+    const QColor accent = dark ? QColor("#72e4bd") : QColor("#007a59");
     painter.setPen(Qt::NoPen);
-    painter.setBrush(palette().brush(QPalette::AlternateBase));
-    painter.drawRoundedRect(card, 12, 12);
-    painter.translate(width() / 2., height() / 2. + (1. - progress) * 10.);
-    const QRectF ring(-47, -47, 94, 94);
-    painter.setPen(QPen(palette().color(QPalette::Mid), 3));
-    painter.setBrush(Qt::NoBrush);
-    painter.drawEllipse(ring);
-    painter.setPen(QPen(palette().color(QPalette::Highlight), 5, Qt::SolidLine, Qt::RoundCap));
-    painter.drawArc(ring, 90 * 16, -qRound(360 * 16 * progress * score_ / 10.));
-    painter.setOpacity(progress);
-    painter.setPen(palette().color(QPalette::Text));
+    painter.setBrush(dark ? QColor("#233630") : QColor("#edf7f2"));
+    painter.drawRoundedRect(card, 10, 10);
     auto number = font();
-    number.setPixelSize(37);
+    number.setPixelSize(38);
     number.setBold(true);
     painter.setFont(number);
-    painter.drawText(QRectF(-43, -32, 86, 53), Qt::AlignCenter, QString::number(score_));
+    painter.setPen(ink);
+    painter.drawText(QRect(12,4,64,height()-8),Qt::AlignCenter,QString::number(qRound(score_*progress)));
     painter.setFont(font());
-    painter.drawText(QRectF(-43, 15, 86, 21), Qt::AlignCenter, QStringLiteral("满分 10"));
+    painter.setPen(muted);
+    painter.drawText(QRect(80,10,width()-100,24),Qt::AlignLeft|Qt::AlignVCenter,QStringLiteral("照片评分   /   10"));
+    const qreal segment = (width()-98.)/10.;
+    for(int i=0;i<10;++i){
+      const QRectF tick(80+i*segment,43,segment-3,8);
+      painter.setPen(Qt::NoPen);
+      painter.setBrush(dark ? QColor("#456057") : QColor("#c5d9d1"));
+      painter.drawRoundedRect(tick,3,3);
+      const qreal filled = std::clamp(score_*progress-i,0.,1.);
+      if(filled>0){painter.setBrush(accent);painter.drawRoundedRect(QRectF(tick.x(),tick.y(),tick.width()*filled,tick.height()),3,3);}
+    }
   }
 
 private:

@@ -4162,16 +4162,16 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
         selection_operation_ == SelectionMode::Replace && !selection_.isEmpty() && lasso_points_.size() >= 3) {
       object_pass_failed = !content_aware_move_object_pass(lasso_points_.boundingRect());
     }
-    if (tool_ == CanvasTool::PatchTool && !selection_.isEmpty() && status_callback_) {
+    if (tool_ == CanvasTool::PatchTool && !selection_.isEmpty() && gesture_hint_callback_) {
       // The patch workflow's second step is not discoverable on its own; say
       // what to do with the freshly drawn region.
-      status_callback_(patch_tool_mode_ == PatchToolMode::Destination
+      gesture_hint_callback_(patch_tool_mode_ == PatchToolMode::Destination
                            ? tr("Drag the selection to where the copy should go")
                            : tr("Drag the selection to a clean area to sample from, or press Enter to "
                                 "remove the object automatically"));
     } else if (tool_ == CanvasTool::ContentAwareMove && !selection_.isEmpty() && !object_pass_failed &&
-               status_callback_) {
-      status_callback_(content_aware_move_mode_ == ContentAwareMoveMode::Extend
+               gesture_hint_callback_) {
+      gesture_hint_callback_(content_aware_move_mode_ == ContentAwareMoveMode::Extend
                            ? tr("Drag the selection to where the copy should go")
                            : tr("Drag the selection to where the object should go"));
     }
@@ -4446,6 +4446,14 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
       event->accept();
       return;
     }
+  }
+  if (tool_ == CanvasTool::Crop && crop_session_active_ && event->button() == Qt::LeftButton &&
+      !transient_read_callback_ && !crop_straighten_armed_ && !spacebar_panning_ &&
+      !event->modifiers().testFlag(Qt::ControlModifier) &&
+      crop_handle_at(event->pos()) == TransformHandle::Move) {
+    commit_crop_session();
+    event->accept();
+    return;
   }
   if (gradient_handles_enabled() && double_click_gradient_fill_handle(event)) {
     event->accept();

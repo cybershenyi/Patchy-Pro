@@ -1,3 +1,4 @@
+#include "ui/canvas_assistant.hpp"
 #include <QUuid>
 #include <QScopedValueRollback>
 #include <QTextLayout>
@@ -746,7 +747,35 @@ void OpenAiImagesDialog::build_ui() {
     const int family=app_settings().value(prefix+"provider",-1).toInt();
     if (family>=0 && family<=2) add_profile(id,family,app_settings().value(prefix+"name").toString());
   }
-  dispatch_button_=new QPushButton(tr("Send to models"),this);
+  auto* syncProfiles=new QTimer(this);
+  syncProfiles->setSingleShot(true);
+  connect(ai_settings_changed(),&QAction::triggered,this,[syncProfiles]{syncProfiles->start(0);});
+  connect(syncProfiles,&QTimer::timeout,this,[this,add_profile,syncProfiles]{
+    if(busy()){syncProfiles->start(500);return;}
+    const auto settings=app_settings();
+    for(const auto& id:settings.value("imageAccounts/list").toStringList()){
+      const auto path="imageAccounts/"+id+"/";const auto name=settings.value(path+"name").toString();
+      const int family=settings.value(path+"provider",-1).toInt();if(QUuid(id).isNull() || family<0 || family>2)continue;
+      const int index=provider_combo_->findData(id);
+      if(index<0){add_profile(id,family,name);continue;}
+      provider_combo_->setItemText(index,name);account_checks_->button(index)->setText(name);
+      provider_combo_->setItemData(index,family,Qt::UserRole+1);
+      if(settings.value(path+"remember").toBool() && (family!=2 || settings.value(path+"url")==settings.value(path+"keyEndpoint"))){
+        if(auto store=openai::make_account_key_store(id))service_keys_[index]=store->load();
+      }
+      if(index==active_account_){
+        key_edit_->setText(service_keys_[index]);client_->set_provider(account_provider(index));
+        endpoint_edit_->setText(settings.value(path+"url").toString());service_model_->setText(settings.value(path+"model").toString());client_->set_base_url(QUrl(endpoint_edit_->text()));
+      }
+    }
+    const int tab=mode_tabs_->currentIndex();if(tab==EditTab || tab==RemoveTab){
+      const auto path=settings.value(tab==EditTab?"imageServices/edit/active":"imageServices/remove/active").toString();
+      for(int i=0;i<provider_combo_->count();++i)if(account_path(i)==path){provider_combo_->setCurrentIndex(i);break;}
+    }
+  });
+  dispatch_button_=new QPushButton(tr("Poker Dealer"),this);
+  dispatch_button_->setIcon(QIcon(QStringLiteral(":/patchy/studio/poker-dealer.png")));
+  dispatch_button_->setIconSize(QSize(20,20));
   dispatch_button_->setObjectName("imageDispatchModels");
   dispatch_button_->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
   connect(dispatch_button_,&QPushButton::clicked,this,&OpenAiImagesDialog::dispatch_models);
@@ -2891,6 +2920,12 @@ void OpenAiImagesDialog::dispatch_models() {
     dispatch_results_->show();dispatch_results_->raise();dispatch_results_->activateWindow();
     return;
   }
+  if (dispatch_results_ && dispatch_results_->isVisible() &&
+      dispatch_results_->property("dealerSession").toLongLong()==window_->openai_target_session_id()) {
+    dispatch_results_->raise();
+    dispatch_results_->activateWindow();
+    return;
+  }
   if (dispatch_results_) delete dispatch_results_;
   lanes_.clear();
   auto* board = new QDialog(this, Qt::Window);
@@ -2902,7 +2937,7 @@ void OpenAiImagesDialog::dispatch_models() {
   dialog.setWindowFlags(Qt::Tool | Qt::WindowTitleHint | Qt::WindowCloseButtonHint | Qt::CustomizeWindowHint);
   dialog.setWindowModality(Qt::NonModal);
   dialog.setObjectName("studioDealer");
-  dialog.setWindowTitle(tr("Send to models"));
+  dialog.setWindowTitle(tr("Poker Dealer"));
   dialog.setMinimumWidth(350);
   studio_dialog_title(&dialog);
   auto* layout = new QVBoxLayout(&dialog);
@@ -3132,7 +3167,7 @@ void OpenAiImagesDialog::dispatch_models() {
       count->addButton(b,n); counts->addWidget(b); b->setChecked(n==initialCount);
     }
     check->setEnabled(valid);
-    check->setChecked(valid && account_checks_->button(index)->isChecked() &&
+    check->setChecked(valid && settings.value(account_path(index)+"dealerDefault",account_checks_->button(index)->isChecked()).toBool() &&
                       (index != 0 || model == model_combo_->currentData().toString()));
     countRow->setEnabled(check->isChecked());
     highlight(check->isChecked());
@@ -3518,7 +3553,7 @@ void OpenAiImagesDialog::dispatch_models() {
     surface->updateGeometry();
     fit_dealer_board(board);
     task_timer_.invalidate(); task_sent_=false;
-    set_busy(true,tr("Send to models")); dispatching_=true;
+    set_busy(true,tr("Poker Dealer")); dispatching_=true;
     for (auto& lane:lanes_) {
       latest_status_.clear(); start_request(lane.get());
       if (!lane->client.busy() && !lane->finished) { lane->status=latest_status_;lane->finished=true; }

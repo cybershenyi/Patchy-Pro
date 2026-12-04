@@ -139,10 +139,18 @@ FlowLayout::RowsMeasure FlowLayout::measure_rows(int width) const {
       collapse = do_layout(rect, true, &include).lines > 1;
     }
     measure.collapse.push_back(collapse);
-    const std::function<bool(QWidget*)> include = [&row, collapse](QWidget* widget) {
+    int folded=0;
+    const std::function<bool(QWidget*)> include = [&row, collapse, &folded](QWidget* widget) {
+      const int group=widget->property("moveFoldGroup").toInt();
+      if(group>0 && group<=folded)return false;
       return row.contains(widget) && !(collapse && is_collapsible(widget));
     };
-    measure.height = std::max(measure.height, do_layout(rect, true, &include).height);
+    auto flow=do_layout(rect,true,&include);
+    if(flow.lines>1 && std::any_of(row.begin(),row.end(),[](QWidget* w){return w->property("moveFoldGroup").toInt()==1;})){
+      while(flow.lines>1 && folded<2){++folded;flow=do_layout(rect,true,&include);}
+    }
+    measure.folded_groups.push_back(folded);
+    measure.height = std::max(measure.height, flow.height);
   }
   cached_width_ = width;
   cached_measure_ = measure;
@@ -269,6 +277,13 @@ bool OptionsFlowContainer::wants_collapse() const {
   return flow->active_row_collapses(width());
 }
 
+int OptionsFlowContainer::folded_groups() const {
+  auto* flow=dynamic_cast<const FlowLayout*>(layout());
+  if(!flow || flow->active_row()<0 || width()<=0)return 0;
+  auto measure=flow->measure_rows(width());
+  return flow->active_row()<int(measure.folded_groups.size()) ? measure.folded_groups[flow->active_row()] : 0;
+}
+
 void OptionsFlowContainer::set_collapse_applied(bool collapsed) {
   const auto* flow = dynamic_cast<const FlowLayout*>(layout());
   const int row = flow != nullptr ? flow->active_row() : -1;
@@ -276,6 +291,9 @@ void OptionsFlowContainer::set_collapse_applied(bool collapsed) {
   if (collapsed != collapse_applied_ && row == applied_row_ && generation == applied_rows_generation_) {
     reserved_width_ = -1;
   }
+  const int groups=folded_groups();
+  if(groups!=applied_groups_ && row==applied_row_)reserved_width_=-1;
+  applied_groups_=groups;
   collapse_applied_ = collapsed;
   applied_row_ = row;
   applied_rows_generation_ = generation;
@@ -287,7 +305,7 @@ bool OptionsFlowContainer::event(QEvent* event) {
   // the width changing: the slider decision must follow, or it stays whatever the controls
   // measured when the bar was last refreshed (GitHub issue 364: the tip picker's name).
   if (event->type() == QEvent::LayoutRequest && !updating_ && collapse_changed_ &&
-      wants_collapse() != collapse_applied_) {
+      (wants_collapse() != collapse_applied_ || folded_groups()!=applied_groups_)) {
     collapse_changed_();
   }
   return handled;
@@ -297,7 +315,7 @@ void OptionsFlowContainer::resizeEvent(QResizeEvent* event) {
   QWidget::resizeEvent(event);
   // A new width can cross the slider-collapse threshold; MainWindow re-runs its
   // visibility pass, which hides or restores the duplicate sliders.
-  if (collapse_changed_ && wants_collapse() != collapse_applied_) {
+  if (collapse_changed_ && (wants_collapse() != collapse_applied_ || folded_groups()!=applied_groups_)) {
     collapse_changed_();
   }
   // Width changed: the wrapped height may differ, so ask the toolbar to relayout.

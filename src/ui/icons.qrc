@@ -6,13 +6,16 @@
     <file alias="1.44.39.md">../../docs/releases/studio-v1.44.39-zh-CN.md</file>
     <file alias="1.44.40.md">../../docs/releases/studio-v1.44.40-zh-CN.md</file>
     <file alias="1.44.41.md">../../docs/releases/studio-v1.44.41-zh-CN.md</file>
+    <file alias="images/snap-guide.svg">../../docs/releases/images/snap-guide.svg</file>
+    <file alias="images/nest-guide.svg">../../docs/releases/images/nest-guide.svg</file>
     <file alias="images/photo-score.png">../../docs/releases/images/photo-score.png</file>
     <file alias="images/canvas-text.png">../../docs/releases/images/canvas-text.png</file>
     <file alias="images/rename-image.png">../../docs/releases/images/rename-image.png</file>
+    <file alias="1.46.44.md">../../docs/releases/studio-v1.46.44-zh-CN.md</file>
     <file alias="1.46.43.md">../../docs/releases/studio-v1.46.43-zh-CN.md</file>
     <file alias="1.46.42.md">../../docs/releases/studio-v1.46.42-local-zh-CN.md</file>
   </qresource>
-  <qresource prefix="/patchy/studio"><file alias="ultimate-bigbang.svg">icons/ultimate-bigbang.svg</file><file alias="snap-toggle.svg">icons/snap-toggle.svg</file><file alias="nest-toggle.svg">icons/nest-toggle.svg</file><file alias="area-compress.svg">icons/area-compress.svg</file><file alias="bigbang.png">icons/bigbang.png</file><file alias="onestep.png">icons/onestep.png</file></qresource>
+  <qresource prefix="/patchy/studio"><file alias="ultimate-bigbang.svg">icons/ultimate-bigbang.svg</file><file alias="snap-toggle.svg">icons/snap-toggle.svg</file><file alias="nest-toggle.svg">icons/nest-toggle.svg</file><file alias="area-compress.svg">icons/area-compress.svg</file><file alias="bigbang.png">icons/bigbang.png</file><file alias="poker-dealer.png">icons/poker-dealer.png</file><file alias="onestep.png">icons/onestep.png</file></qresource>
   <qresource prefix="/patchy/sounds"><file alias="export-complete.wav">sounds/export-complete.wav</file></qresource>
   <qresource prefix="/patchy/licenses/adobe-spectrum">
     <file alias="COPYRIGHT">icons/adobe-spectrum/COPYRIGHT</file>

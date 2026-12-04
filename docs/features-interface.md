@@ -99,4 +99,6 @@ On Mac the Home scale control, title bar percentage and configurable increase/de
 
 - **Patchy Pro 组件与 OneStep** — 多选图层后可在右键菜单创建组件。实例可推回修改、恢复母版、定位母版和解除关联。OneStep 在一个外框内展示源工程和它打开的全部智能对象。
 
-The Character panel supports per-run baseline shift in points. The canvas AI assistant can send the current composite to the configured vision model for a photo critique and an animated ten-point score.
+The Character panel supports per-run baseline shift in points. The canvas AI assistant can send the current composite to the configured vision model for a photo critique and an animated ten-point score. The canvas prompt accepts pasted references and voice transcription before manual submission. Preferences and the assistant share model settings for analysis and image tools. Results show elapsed time, reported tokens and estimated CNY cost when rates are available.
+
+OneStep reserves space beside the document ruler. The color picker supports repeated screen samples until dismissed. Tool group menus align shortcuts and names in separate columns.

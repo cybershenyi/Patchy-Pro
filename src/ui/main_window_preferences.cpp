@@ -1,3 +1,4 @@
+#include "ui/canvas_assistant.hpp"
 #include <QTableWidget>
 #include <QHeaderView>
 #include "ui/studio_controls.hpp"
@@ -2424,6 +2425,9 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
   presets_layout->addStretch(1);
   add_page(presets_page, tr("Presets"), QStringLiteral("presets"));
 
+#ifndef Q_OS_WASM
+  add_page(make_ai_settings_page(page_stack),QStringLiteral("AI 设置"),QStringLiteral("aiModels"));
+#endif
   // Every setting is stored and applied in the accept branch below, and the theme list's live
   // preview is undone by restore_theme, so Cancel, Esc and the chrome X all leave the
   // settings as they were when the dialog opened (GitHub issue 510). Actions that act at

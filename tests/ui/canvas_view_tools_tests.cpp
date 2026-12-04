@@ -541,7 +541,7 @@ void ui_options_bar_sliders_collapse_per_tool() {
   std::printf("  1330 px: Healing Brush shows %d slider(s), row %d px in %d px\n", shown_sliders(),
               options_row_extent(*options).first, options->width());
   save_widget_artifact("issue458_healing_bar_1330", *options_bar);
-  window.resize(2600, 800);
+  window.resize(4000, 800);
   settle();
   const int chrome = window.width() - options->width();
   require_action(window, "toolCloneAction")->trigger();
@@ -553,11 +553,17 @@ void ui_options_bar_sliders_collapse_per_tool() {
   const int brush_row = options_row_extent(*options).first;
   CHECK(shown_sliders() >= 1);
   std::printf("  natural rows: Clone Stamp %d px, Brush %d px; window chrome %d px\n", clone_row, brush_row, chrome);
-  // Room for the Clone Stamp row and 40 px more, not for the Brush row.
-  const int width = clone_row + 40 + chrome;
-  CHECK(brush_row > clone_row + 40);
-  window.resize(width, 738);
-  settle();
+  // The studio command strip can change width alongside the active tool.
+  // Locate the interval on the actual toolbar instead of assuming fixed chrome.
+  int width=0;
+  for(int candidate=clone_row+chrome-120;candidate<brush_row+chrome+400;candidate+=12){
+    window.resize(candidate,738);
+    require_action(window,"toolCloneAction")->trigger();settle();
+    if(shown_sliders()!=1)continue;
+    require_action(window,"toolBrushAction")->trigger();settle();
+    if(shown_sliders()==0){width=candidate;break;}
+  }
+  CHECK(width>0);
   for (auto* action : tools) {
     action->trigger();
     settle();

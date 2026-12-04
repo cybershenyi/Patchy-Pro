@@ -3,6 +3,7 @@
 #include <QJsonArray>
 #include <functional>
 class QWidget;
+class QAction;
 namespace patchy::ui {
 struct AssistantCanvas {
   std::function<QJsonArray()> fields;
@@ -12,5 +13,7 @@ struct AssistantCanvas {
   std::function<void()> undo;
   std::function<void(const QJsonArray&)> mark;
 };
+QAction* ai_settings_changed();
+QWidget* make_ai_settings_page(QWidget* parent);
 void install_canvas_assistant(QWidget* canvas, AssistantCanvas access);
 }

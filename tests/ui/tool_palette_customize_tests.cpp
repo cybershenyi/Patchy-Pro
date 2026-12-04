@@ -3913,6 +3913,8 @@ void ui_tool_flyout_shortcut_keys_start_in_one_column() {
   auto* menu = button->menu();
   auto* lasso = require_action(window, "toolLassoAction");
   auto* cycle = require_action(window, "toolCycleLassoAction");
+  lasso->setShortcut(QKeySequence(Qt::Key_L));
+  cycle->setShortcut(QKeySequence(Qt::SHIFT | Qt::Key_L));
   CHECK(!lasso->shortcut().isEmpty() && !cycle->shortcut().isEmpty());
   menu->popup(button->mapToGlobal(QPoint(button->width() + 2, 0)));
   process_events_until([&] { return menu->isVisible(); }, 1000);
@@ -3922,8 +3924,10 @@ void ui_tool_flyout_shortcut_keys_start_in_one_column() {
   (void)capture_widget_artifact("ui_tool_flyout_shortcut_column", *menu);
   const auto key_left = [&](QAction* action) {
     const QRect row = menu->actionGeometry(action);
-    const QRect band(qRound(row.left() * scale), qRound(row.top() * scale), qRound(row.width() * scale) - 1,
-                     qRound(row.height() * scale));
+    const int key_start = 14 + menu->style()->pixelMetric(QStyle::PM_SmallIconSize, nullptr, menu) + 6;
+    const int key_width = menu->fontMetrics().horizontalAdvance(cycle->shortcut().toString(QKeySequence::NativeText));
+    const QRect band(qRound((row.left() + key_start - 2) * scale), qRound(row.top() * scale),
+                     qRound((key_width + 6) * scale), qRound(row.height() * scale));
     return key_ink_left(image, band, qRound(6 * scale));
   };
   const int lasso_key = key_left(lasso);

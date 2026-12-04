@@ -1,3 +1,4 @@
+#include "ui/export_metadata_editor.hpp"
 #include "ui/studio_controls.hpp"
 #include <QDir>
 #include <QDesktopServices>
@@ -627,6 +628,7 @@ QString web_export_format_summary(const WebExportSettings& settings, WebExportFo
 WebExportJob web_export_job(const WebExportSettings& settings, WebExportFormat format, QSize document_size) {
   WebExportJob job;
   job.format = format;
+  job.metadata_edit = settings.metadata_edit;
   job.proof = settings.proof;
   if (job.proof.enabled) job.proof_tile = proof_watermark_tile(job.proof);
   job.geometry = web_export_geometry_options(settings, document_size);
@@ -699,6 +701,7 @@ WebExportJob web_export_job(const WebExportSettings& settings, WebExportFormat f
                        .arg(job.options.gif_frame_delay_cs);
       break;
   }
+  if (job.metadata_edit) signature += QStringLiteral("|edit%1").arg(job.metadata_edit->revision);
   job.signature = signature;
   return job;
 }
@@ -1250,9 +1253,14 @@ WebExportResult WebExportPreviewEngine::encode(const Document& narrowed_source, 
   const auto extension = web_export_extension(job.format);
   std::vector<std::uint8_t> bytes;
   const auto encode_with_proof = [&](const Document& source, const ImageSaveOptions& options) {
-    if (!job.proof.enabled) return encode_flat_image_bytes(source, extension, options, &result.notices);
+    if (!job.proof.enabled && !job.metadata_edit) return encode_flat_image_bytes(source, extension, options, &result.notices);
     Document marked = source;
-    add_proof_watermark(marked, job.proof, job.proof_tile, job.animate);
+    if (job.metadata_edit) {
+      marked.file_info() = job.metadata_edit->info;
+      marked.print_settings() = job.metadata_edit->print;
+      if (job.metadata_edit->drop_profile) marked.color_state().embedded_icc_profile.clear();
+    }
+    if (job.proof.enabled) add_proof_watermark(marked, job.proof, job.proof_tile, job.animate);
     return encode_flat_image_bytes(marked, extension, options, &result.notices);
   };
   if (job.animate) {
@@ -2311,6 +2319,15 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
   metadata_row->addWidget(metadata_combo, 1);
   metadata_row->addWidget(export_metadata_default_button(*metadata_combo));
   metadata_form->addRow(QObject::tr("Metadata:"), metadata_row);
+  const bool metadataZh = LocalizationManager::instance().current_language().startsWith("zh");
+  auto* editMetadata = new QPushButton(metadataZh ? "修改元数据…" : "Edit metadata…", metadata_group);
+  auto* inspectMetadata = new QPushButton(metadataZh ? "全部标签与地址…" : "All tags and address…", metadata_group);
+  auto* metaButtons = new QHBoxLayout;
+  metaButtons->addWidget(editMetadata);
+  metaButtons->addWidget(inspectMetadata);
+  metadata_form->addRow(metaButtons);
+  std::shared_ptr<const WebExportMetadata> editedMetadata;
+
   auto* thumbnail_check = new QCheckBox(QObject::tr("Include thumbnail"), metadata_group);
   thumbnail_check->setObjectName(QStringLiteral("webExportThumbnailCheck"));
   thumbnail_check->setToolTip(QObject::tr(
@@ -2530,6 +2547,7 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
   };
   const auto read_settings = [&] {
     auto read = settings;
+    read.metadata_edit = editedMetadata;
     read.proof = proof;
     read.proof.enabled = proof_check->isChecked();
     read.format = selected_format();
@@ -3320,6 +3338,40 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
   });
   QObject::connect(jpeg_quality, &QSpinBox::valueChanged, &dialog, [&](int) { on_changed(); });
   QObject::connect(webp_quality, &QSpinBox::valueChanged, &dialog, [&](int) { on_changed(); });
+  auto changeMetadata = [&](bool allTags) {
+    Document staged = *document;
+    bool drop = editedMetadata && editedMetadata->drop_profile;
+    if (editedMetadata) {
+      staged.file_info() = editedMetadata->info;
+      staged.print_settings() = editedMetadata->print;
+      if (drop) staged.color_state().embedded_icc_profile.clear();
+    }
+    if (allTags) {
+      auto change = request_file_info_edit(&dialog, staged, {});
+      if (!change) return;
+      staged.file_info() = std::move(change->info);
+      drop |= change->drop_color_profile;
+    } else {
+      const auto job = web_export_job(read_settings(), selected_format(), document_size);
+      const auto result = engine.cached(job.signature);
+      auto bytes = result && result->bytes ? QLocale().formattedDataSize(result->bytes->size())
+                                           : (metadataZh ? QStringLiteral("正在计算体积") : QStringLiteral("Calculating size"));
+      const bool previouslyAll = read_settings().metadata == metadata::MetadataPolicy::All;
+      bool includeAll = previouslyAll;
+      if (!edit_export_metadata(&dialog, staged, QSize(width_spin->value(),height_spin->value()), bytes, &includeAll)) return;
+      if (includeAll != previouslyAll) {
+        const QSignalBlocker block(metadata_combo);
+        metadata_combo->setCurrentIndex(metadata_combo->findData(metadata_policy_key(
+            includeAll ? metadata::MetadataPolicy::All : metadata::MetadataPolicy::None)));
+      }
+    }
+    static std::atomic<quint64> revision{0};
+    editedMetadata = std::make_shared<WebExportMetadata>(WebExportMetadata{
+      staged.file_info(), staged.print_settings(), drop, ++revision});
+    on_changed();
+  };
+  QObject::connect(editMetadata,&QPushButton::clicked,&dialog,[&] { changeMetadata(false); });
+  QObject::connect(inspectMetadata,&QPushButton::clicked,&dialog,[&] { changeMetadata(true); });
   QObject::connect(metadata_combo, &QComboBox::currentIndexChanged, &dialog, [&](int) { on_changed(); });
   for (auto* spin : {png_rows.colors, png_rows.amount, gif_rows.colors, gif_rows.amount, avif_quality, avif_speed,
                      jxl_quality, jxl_effort}) {

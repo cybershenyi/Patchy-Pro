@@ -593,6 +593,38 @@ QDialog* open_color_window(patchy::ui::MainWindow& window, const char* chip_name
 // has at most 64 colors).
 QPoint picker_cell(int index) { return QPoint(index * 29 + 12, 12); }
 
+void ui_color_picker_opens_with_screen_sampling() {
+  std::unique_ptr<QDialog> dialog(patchy::ui::create_patchy_color_panel(
+      nullptr, Qt::red, QStringLiteral("Text Color"), [](QColor) {}, QDialogButtonBox::Ok));
+  const auto sampler = []() -> QWidget* {
+    for (auto* window : QApplication::topLevelWidgets()) {
+      if (window->isVisible() && window->property("patchyScreenSampler").toBool()) return window;
+    }
+    return nullptr;
+  };
+  dialog->show();
+  QApplication::processEvents();
+  auto* overlay = sampler();
+  CHECK(overlay != nullptr);
+  if (!overlay) return;
+  CHECK(!overlay->mask().contains(overlay->mapFromGlobal(dialog->mapToGlobal(dialog->rect().center()))));
+  for (int i = 0; i < 2; ++i) {
+    send_mouse(*overlay, QEvent::MouseButtonPress, QPoint(4+i,4), Qt::LeftButton, Qt::LeftButton);
+    QApplication::processEvents();
+    overlay = sampler();
+    CHECK(overlay != nullptr);
+    if (!overlay) return;
+  }
+  send_mouse(*overlay, QEvent::MouseButtonPress, QPoint(4,4), Qt::RightButton, Qt::RightButton);
+  CHECK(dialog->isVisible() && sampler() != nullptr);
+  dialog->hide();
+  dialog->show();
+  QApplication::processEvents();
+  CHECK(sampler() != nullptr);
+  dialog->hide();
+  CHECK(sampler() == nullptr);
+}
+
 void ui_color_picker_drag_border_resizes_window() {
   std::unique_ptr<QDialog> dialog(patchy::ui::create_patchy_color_panel(nullptr, QColor(30,80,120),
                                       QStringLiteral("Color"), [](QColor) {}, QDialogButtonBox::Close));
@@ -2097,6 +2129,7 @@ std::vector<patchy::test::TestCase> color_dock_panel_tests() {
        ui_panel_layout_from_before_color_panel_keeps_its_panels},
       {"ui_color_panel_alt_shows_background_cursor", ui_color_panel_alt_shows_background_cursor},
       {"ui_palette_panel_alt_click_sets_background", ui_palette_panel_alt_click_sets_background},
+      {"ui_color_picker_opens_with_screen_sampling", ui_color_picker_opens_with_screen_sampling},
       {"ui_color_picker_drag_border_resizes_window", ui_color_picker_drag_border_resizes_window},
       {"ui_color_picker_foreground_window_alt_pick_sets_background",
        ui_color_picker_foreground_window_alt_pick_sets_background},

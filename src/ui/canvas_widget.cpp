@@ -1965,7 +1965,8 @@ void CanvasWidget::request_layer_deselection() {
   update();
 }
 
-void CanvasWidget::set_status_callback(std::function<void(QString)> callback) {
+void CanvasWidget::set_status_callback(std::function<void(QString)> callback, bool show_gesture_hints) {
+  gesture_hint_callback_ = show_gesture_hints ? callback : std::function<void(QString)>{};
   status_callback_ = std::move(callback);
 }
 

@@ -137,3 +137,7 @@ Releases build the `release` preset into `build\release` (release gate, packagin
 
 - [Home Screen layout](docs/ui-conventions-menus-start-panel.md); [Recent Files list and thumbnail grid, Open Recent](docs/ui-conventions-menus.md) *(legal)*.
 - [Layers panel](docs/layer-panel.md); [drags to another document, Alt-drag duplicate, layer export](docs/layer-drag-duplicate.md); [New Document](docs/new-document.md); [panel column](docs/right-docks.md), [tab groups](docs/right-docks-reordering.md); [Assets panel](docs/assets-panel.md) *(legal)*; [Options bar](docs/options-bar.md); [zoom and navigation](docs/view-navigation.md), [status-bar zoom and info fields](docs/view-navigation-status-bar.md), [view rotation and coordinate mapping](docs/view-navigation-rotation.md), [Painted Pixel Outline](docs/painted-pixel-outline.md) *(legal)*; [float windows, document activation](docs/float-windows.md); [document tabs, Rename File, Revert](docs/document-tabs.md): a rename never replaces a file and never marks the document saved.
+
+## 界面主题验收
+
+- 新增或修改界面后，在浅色和暗色主题下分别渲染并检查。覆盖图标、文字、边框、分隔线、选中、悬停和禁用状态，检查切换主题后已打开的窗口是否及时更新。

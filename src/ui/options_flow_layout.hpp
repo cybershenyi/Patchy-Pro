@@ -91,6 +91,7 @@ public:
   struct RowsMeasure {
     // Per row: hide its kOptionsBarCollapsibleProperty widgets at this width, because
     // that row would wrap with them.
+    std::vector<int> folded_groups;
     std::vector<bool> collapse;
     int height = 0;  // the tallest row once each row's own collapsed widgets are dropped
   };
@@ -140,6 +141,7 @@ public:
   // visibility pass. A change of state on the same row also drops the height
   // reservation: it was learned with the other set of sliders (GitHub issue 364). A
   // tool switch keeps it, so the bar never changes height on one (GitHub issue 91).
+  int folded_groups() const;
   void set_collapse_applied(bool collapsed);
   [[nodiscard]] bool collapse_applied() const { return collapse_applied_; }
   void set_collapse_changed_callback(std::function<void()> callback) { collapse_changed_ = std::move(callback); }
@@ -159,6 +161,7 @@ private:
   [[nodiscard]] bool laid_out() const;
   [[nodiscard]] int height_for(int width) const;
 
+  int applied_groups_ = 0;
   bool collapse_applied_ = false;
   // The row (index and rows generation) collapse_applied_ was applied to.
   int applied_row_ = -1;

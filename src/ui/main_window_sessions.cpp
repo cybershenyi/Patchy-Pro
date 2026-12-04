@@ -1,3 +1,4 @@
+#include "ui/edit_session_clock.hpp"
 #include "ui/studio_controls.hpp"
 #include <QFileInfo>
 #include <QFile>
@@ -139,6 +140,7 @@ void MainWindow::add_document_session(Document document, QString title, QString 
   collect_initial_layer_fx_disclosure(session->document.layers(), session->expanded_layer_effects,
                                       session->collapsed_smart_filters);
   session->canvas = new CanvasWidget(document_tabs_);
+  new EditSessionClock(session->canvas, !session->path.isEmpty());
   session->canvas->setAcceptDrops(true);
   session->canvas->installEventFilter(this);
   configure_canvas(session->canvas);
@@ -512,6 +514,7 @@ void MainWindow::activate_document_canvas(CanvasWidget* canvas, const std::funct
     paths_panel_last_active_layer_.reset();
   }
   if (canvas == nullptr || session_for_canvas(canvas) == nullptr) {
+    if (auto* clock = EditSessionClock::forCanvas(canvas_)) clock->setActive(false);
     canvas_ = nullptr;
     refresh_options_bar();
     refresh_layer_list();
@@ -531,7 +534,11 @@ void MainWindow::activate_document_canvas(CanvasWidget* canvas, const std::funct
     update_start_panel_visibility();
     return;
   }
+  if (canvas_ != canvas) {
+    if (auto* clock = EditSessionClock::forCanvas(canvas_)) clock->setActive(false);
+  }
   canvas_ = canvas;
+  if (auto* clock = EditSessionClock::forCanvas(canvas_)) clock->setActive(qApp->applicationState() == Qt::ApplicationActive);
   if(auto* mode=findChild<QAction*>("studioUltimateBigBang"))mode->setChecked(canvas && canvas->findChild<QWidget*>("ultimateBigBangGuides"));
   if (canvas_changed) {
     apply_active_colors_to_canvas();
@@ -787,6 +794,7 @@ bool MainWindow::close_document_session(DocumentSession& target_session, CloseCo
     // the fallback activation below starts from a clean slate.
     stash_active_brush_settings();
     stash_active_colors();
+    if (auto* clock = EditSessionClock::forCanvas(canvas_)) clock->setActive(false);
     canvas_ = nullptr;
   }
   if (float_window != nullptr) {

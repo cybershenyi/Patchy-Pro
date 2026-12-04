@@ -430,7 +430,7 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
   row->setContentsMargins(2,2,0,2);
   row->setSpacing(2);
   auto* family = make_character_font_combo(tools);
-  family->setFixedWidth(ui_text_length(108));
+  family->setFixedWidth(ui_text_length(185));
   row->addWidget(family);
   auto* face = new QComboBox(tools);
   face->setObjectName("floatingTextFace");

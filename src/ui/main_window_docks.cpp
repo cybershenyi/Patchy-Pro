@@ -3105,6 +3105,7 @@ void MainWindow::create_docks() {
     buttons->addWidget(component);
     auto *settings = new QWidget(panel);
     auto *form = new QFormLayout(settings);
+    form->setRowWrapPolicy(QFormLayout::WrapLongRows);
     form->setContentsMargins(0, 3, 0, 2);
     form->setVerticalSpacing(3);
     body->addWidget(settings);
@@ -3147,6 +3148,8 @@ void MainWindow::create_docks() {
                            QStringList options, int fallback) {
       auto *c = new QComboBox;
       c->addItems(options);
+      c->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+      c->setMinimumContentsLength(3);
       c->setProperty("layoutKey", key);
       c->setProperty("fallback", fallback);
       row->addWidget(c);

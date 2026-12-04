@@ -1,6 +1,10 @@
 #include "ui/studio_dock_columns.hpp"
 #include "ui/studio_workspace_backup.hpp"
 #include <QSaveFile>
+#include <QDropEvent>
+#include <QPainter>
+#include <QStyledItemDelegate>
+#include <QTreeWidgetItemIterator>
 #include "psd/psd_document_io.hpp"
 #include "ui/app_settings.hpp"
 #include "ui/canvas_widget.hpp"
@@ -43,6 +47,88 @@ QString caption(const char *en, const char *zh) {
   return QString::fromUtf8(
       LocalizationManager::instance().current_language() == "zh_CN" ? zh : en);
 }
+constexpr int groupType = QTreeWidgetItem::UserType + 1;
+bool is_action(const QTreeWidgetItem* item) {
+  return item && item->type() != groupType && (!item->parent() || item->parent()->type() == groupType);
+}
+
+class ActionTree final : public QTreeWidget {
+public:
+  using QTreeWidget::QTreeWidget;
+  QList<QTreeWidgetItem*> actions() {
+    QList<QTreeWidgetItem*> result;
+    for (QTreeWidgetItemIterator it(this); *it; ++it)
+      if (is_action(*it)) result.append(*it);
+    return result;
+  }
+  QTreeWidgetItem* named(const QString& name) {
+    for (auto* action : actions()) if (action->text(0) == name) return action;
+    return nullptr;
+  }
+  void saveGroups() {
+    QVariantMap groups;
+    for (int i = 0; i < topLevelItemCount(); ++i) {
+      auto* group = topLevelItem(i);
+      if (group->type() != groupType) continue;
+      QStringList names;
+      for (int j = 0; j < group->childCount(); ++j) names.append(group->child(j)->text(0));
+      groups.insert(group->text(0), names);
+    }
+    app_settings().setValue("customActions/groups", groups);
+  }
+  void moveActions(QTreeWidgetItem* group, const QList<QTreeWidgetItem*>& selection) {
+    for (auto* item : selection) {
+      if (!is_action(item) || item->parent() == group) continue;
+      if (auto* parent = item->parent()) parent->removeChild(item);
+      else takeTopLevelItem(indexOfTopLevelItem(item));
+      group->addChild(item);
+      item->setSelected(true);
+    }
+    group->setExpanded(true);
+    saveGroups();
+  }
+  void restoreGroups() {
+    const auto groups = app_settings().value("customActions/groups").toMap();
+    for (auto it = groups.cbegin(); it != groups.cend(); ++it) {
+      auto* group = new QTreeWidgetItem(this, {it.key()}, groupType);
+      group->setChildIndicatorPolicy(QTreeWidgetItem::ShowIndicator);
+      for (const auto& name : it.value().toStringList()) {
+        if (auto* action = named(name); action && !action->parent())
+          group->addChild(takeTopLevelItem(indexOfTopLevelItem(action)));
+      }
+      group->setExpanded(true);
+    }
+  }
+protected:
+  void dropEvent(QDropEvent* event) override {
+    auto* group = itemAt(event->position().toPoint());
+    if (event->source() != this || !group || group->type() != groupType) { event->ignore(); return; }
+    moveActions(group, selectedItems());
+    event->setDropAction(Qt::CopyAction);
+    event->accept();
+  }
+  void startDrag(Qt::DropActions) override {
+    // A copy drag keeps Qt from removing source rows after our explicit reparenting.
+    QTreeWidget::startDrag(Qt::CopyAction);
+  }
+};
+class ActionColorDelegate final : public QStyledItemDelegate {
+public:
+  using QStyledItemDelegate::QStyledItemDelegate;
+  void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
+    QStyledItemDelegate::paint(painter, option, index);
+    const auto* tree = static_cast<const ActionTree*>(parent());
+    if (!is_action(tree->itemFromIndex(index))) return;
+    painter->save();
+    const QColor color = index.data(Qt::UserRole).value<QColor>();
+    painter->setPen(option.palette.color(option.state.testFlag(QStyle::State_Selected)
+                                           ? QPalette::HighlightedText : QPalette::Text));
+    painter->setBrush(color.isValid() ? QBrush(color) : QBrush(Qt::NoBrush));
+    const QPoint center = option.rect.center();
+    painter->drawRect(QRect(center.x()-4, center.y()-4, 9, 9));
+    painter->restore();
+  }
+};
 // The same field list drives recording and replay. Per-document availability
 // flags and DDS source geometry belong to the target document, not the action.
 template <typename Options, typename Visitor>
@@ -185,11 +271,21 @@ void MainWindow::create_action_panel() {
   auto *column = new QVBoxLayout(body);
   column->setContentsMargins(4, 3, 4, 3);
   column->setSpacing(2);
-  action_tree_ = new QTreeWidget(body);
+  auto* tree = new ActionTree(body);
+  action_tree_ = tree;
+  tree->setSelectionMode(QAbstractItemView::ExtendedSelection);
+  tree->setDragDropMode(QAbstractItemView::DragDrop);
+  tree->setContextMenuPolicy(Qt::CustomContextMenu);
   action_tree_->setObjectName("studioActionList");
   action_tree_->setIndentation(12);
   action_tree_->setExpandsOnDoubleClick(false);
-  action_tree_->setColumnCount(2);
+  action_tree_->setColumnCount(3);
+  tree->setTreePosition(0);
+  tree->header()->setMinimumSectionSize(12);
+  tree->header()->moveSection(2, 0);
+  tree->header()->setSectionResizeMode(2, QHeaderView::Fixed);
+  tree->setColumnWidth(2, 17);
+  tree->setItemDelegateForColumn(2, new ActionColorDelegate(tree));
   action_tree_->header()->setStretchLastSection(false);
   action_tree_->header()->setSectionResizeMode(0, QHeaderView::Stretch);
   action_tree_->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
@@ -210,6 +306,9 @@ void MainWindow::create_action_panel() {
   auto* play = button(QStringLiteral("▶"));
   auto* options = button(QStringLiteral("⋯"));
   options->setObjectName("actionOptionsButton");
+  auto* groupButton = button({});
+  groupButton->setIcon(style()->standardIcon(QStyle::SP_DirIcon));
+  groupButton->setObjectName("actionCreateGroupButton");
   auto* backup = button(QStringLiteral("⚙"));
   backup->setObjectName("studioWorkspaceSettings");
   auto* backupMenu = new QMenu(backup);
@@ -225,6 +324,7 @@ void MainWindow::create_action_panel() {
       b->setToolTip(text);
       b->setAccessibleName(text);
     };
+    label(groupButton, caption("Create group", "创建分组"));
     label(record, caption("Record", "录制"));
     label(stop, caption("Stop", "停止"));
     label(play, caption("Play", "播放"));
@@ -270,7 +370,7 @@ void MainWindow::create_action_panel() {
       return;
     }
     auto* current = action_tree_->currentItem();
-    if (current && current->parent() && current == current->parent()->child(current->parent()->childCount() - 1)) {
+    if (current && is_action(current->parent()) && current == current->parent()->child(current->parent()->childCount() - 1)) {
       recording_name_ = current->parent()->text(0);
       recording_ui(true);
       return;
@@ -298,7 +398,7 @@ void MainWindow::create_action_panel() {
   });
   auto selected = [this]() {
     auto *item = action_tree_->currentItem();
-    return item && item->parent() ? item->parent() : item;
+    return is_action(item) ? item : item && is_action(item->parent()) ? item->parent() : nullptr;
   };
   connect(remove, &QPushButton::clicked, this, [=, this] {
     auto *item = selected();
@@ -322,6 +422,7 @@ void MainWindow::create_action_panel() {
     app_settings().setValue("customActions/colors", colors);
     recorded_actions_.remove(item->text(0));
     delete item;
+    tree->saveGroups();
     app_settings().setValue("customActions/library", recorded_actions_);
   });
   connect(play, &QPushButton::clicked, this, [=, this] {
@@ -348,33 +449,31 @@ void MainWindow::create_action_panel() {
       show_status_error(QString::fromUtf8(e.what()));
     }
   });
-  auto bindShortcut = [this, play](QTreeWidgetItem *item) {
+  auto bindShortcut = [this, play, tree](QTreeWidgetItem *item) {
     const auto name = item->text(0);
     auto *command = new QAction(name, this);
     addAction(command);
-    connect(command, &QAction::triggered, this, [this, play, name] {
-      const auto items = action_tree_->findItems(name, Qt::MatchExactly);
-      if (!items.empty() && recording_name_ != name) {
-        action_tree_->setCurrentItem(items.first());
+    connect(command, &QAction::triggered, this, [this, play, name, tree] {
+      auto* found = tree->named(name);
+      if (found && recording_name_ != name) {
+        action_tree_->setCurrentItem(found);
         play->click();
       }
     });
     register_hotkey(command, "recorded." + name, QKeySequence{},
                     QStringLiteral("Actions"));
-    auto refresh = [this, name, command] {
-      auto items = action_tree_->findItems(name, Qt::MatchExactly);
-      if (!items.isEmpty()) items.front()->setText(1, command->shortcut().toString(QKeySequence::NativeText));
+    auto refresh = [tree, name, command] {
+      if (auto* found = tree->named(name)) found->setText(1, command->shortcut().toString(QKeySequence::NativeText));
     };
     connect(command, &QAction::changed, this, refresh);
     hotkey_registry_.apply_to_actions();
     refresh();
     const QColor color(app_settings().value("customActions/colors").toMap().value(name).toString());
-    if (color.isValid()) {
-      QPixmap chip(12, 12); chip.fill(color); item->setIcon(0, QIcon(chip));
-    }
+    item->setData(2, Qt::UserRole, color);
   };
   for (int i = 0; i < action_tree_->topLevelItemCount(); ++i)
     bindShortcut(action_tree_->topLevelItem(i));
+  tree->restoreGroups();
   if (!app_settings().value("studio/qiuKeysInitialized").toBool()) {
     auto keys =
         hotkey_set_overrides(*find_builtin_hotkey_set(QStringLiteral("qiu")),
@@ -399,9 +498,8 @@ void MainWindow::create_action_panel() {
     hotkey_registry_.apply_overrides(keys);
     app_settings().setValue("studio/exportKeysAssigned", true);
   }
-  connect(stop, &QPushButton::clicked, this, [this, bindShortcut] {
-    for (int i = 0; i < action_tree_->topLevelItemCount(); ++i) {
-      auto *item = action_tree_->topLevelItem(i);
+  connect(stop, &QPushButton::clicked, this, [this, tree, bindShortcut] {
+    for (auto* item : tree->actions()) {
       if (!hotkey_registry_.find_command("recorded." + item->text(0)))
         bindShortcut(item);
     }
@@ -512,10 +610,59 @@ void MainWindow::create_action_panel() {
     const auto steps = recorded_actions_.take(old);
     recorded_actions_.insert(next, steps);
     app_settings().setValue("customActions/library",recorded_actions_);
-    item->setText(0,next); item->setIcon(0,{});
+    item->setText(0,next);
+    tree->saveGroups();
     bindShortcut(item);
     if (!binding.isEmpty()) overrides.insert("recorded."+next,binding);
     hotkey_registry_.apply_overrides(overrides);
+  });
+  connect(groupButton, &QPushButton::clicked, this, [=, this] {
+    const auto selection = tree->selectedItems();
+    bool ok = false;
+    const auto name = QInputDialog::getText(this, caption("Create group", "创建分组"),
+        caption("Group name", "分组名称"), QLineEdit::Normal, {}, &ok).trimmed();
+    if (!ok || name.isEmpty()) return;
+    for (int i = 0; i < tree->topLevelItemCount(); ++i) {
+      auto* item = tree->topLevelItem(i);
+      if (item->type() == groupType && item->text(0) == name) {
+        show_status_error(caption("Group already exists", "分组名称已存在")); return;
+      }
+    }
+    auto* group = new QTreeWidgetItem(tree, {name}, groupType);
+    group->setChildIndicatorPolicy(QTreeWidgetItem::ShowIndicator);
+    tree->moveActions(group, selection);
+  });
+  connect(tree, &QWidget::customContextMenuRequested, this, [=, this](QPoint pos) {
+    auto* item = tree->itemAt(pos);
+    if (item && !item->isSelected()) tree->setCurrentItem(item);
+    QMenu menu(tree);
+    if (is_action(item)) menu.addAction(caption("Rename…", "重命名…"), this, [=, this] {
+      const auto old = item->text(0);
+      bool ok = false;
+      const auto next = QInputDialog::getText(this, caption("Rename action", "重命名动作"),
+          caption("Name", "名称"), QLineEdit::Normal, old, &ok).trimmed();
+      if (!ok || next.isEmpty() || old == next || !recording_name_.isEmpty()) return;
+      if (recorded_actions_.contains(next)) { show_status_error(caption("Name already exists", "动作名称已存在")); return; }
+      const auto id = "recorded." + old;
+      auto keys = hotkey_registry_.overrides();
+      if (const auto* cmd = hotkey_registry_.find_command(id)) {
+        auto* action = cmd->action.data();
+        hotkey_registry_.unregister_command(id);
+        if (action) { removeAction(action); action->deleteLater(); }
+      }
+      if (keys.contains(id)) keys.insert("recorded." + next, keys.take(id));
+      auto colors = app_settings().value("customActions/colors").toMap();
+      if (colors.contains(old)) colors.insert(next, colors.take(old));
+      app_settings().setValue("customActions/colors", colors);
+      recorded_actions_.insert(next, recorded_actions_.take(old));
+      app_settings().setValue("customActions/library", recorded_actions_);
+      item->setText(0, next);
+      tree->saveGroups();
+      bindShortcut(item);
+      hotkey_registry_.apply_overrides(keys);
+    });
+    menu.addAction(caption("Create group…", "创建分组…"), groupButton, &QPushButton::click);
+    menu.exec(tree->viewport()->mapToGlobal(pos));
   });
   connect(action_tree_, &QTreeWidget::itemDoubleClicked, this,
           [options](QTreeWidgetItem *item, int) {
@@ -562,8 +709,7 @@ void MainWindow::create_action_panel() {
         paragraph_dock_->setProperty("panelLanguage", lang);
       }
     }
-    for (int i = 0; i < action_tree_->topLevelItemCount(); ++i) {
-      auto *item = action_tree_->topLevelItem(i);
+    for (auto* item : tree->actions()) {
       const auto steps = recorded_actions_.value(item->text(0)).toList();
       for (int j = 0; j < item->childCount() && j < steps.size(); ++j)
         item->child(j)->setText(0, step_title(steps[j].toMap()));
@@ -618,7 +764,7 @@ void MainWindow::create_action_panel() {
       show_status_error(file.errorString());
     else statusBar()->showMessage(caption("Workspace backup saved", "工作区备份已保存"), 4000);
   });
-  connect(importWorkspace, &QAction::triggered, this, [this,columns,bindShortcut,backupFilter,importWorkspace] {
+  connect(importWorkspace, &QAction::triggered, this, [this,tree,columns,bindShortcut,backupFilter,importWorkspace] {
     if (playing_action_ || !recording_name_.isEmpty()) return;
     const auto path = get_open_file_name(this, importWorkspace->text(), {}, backupFilter);
     if (path.isEmpty()) return;
@@ -659,6 +805,7 @@ void MainWindow::create_action_panel() {
       for (const auto& step : it.value().toList()) new QTreeWidgetItem(item, {step_title(step.toMap())});
       bindShortcut(item);
     }
+    tree->restoreGroups();
     HotkeyOverrideMap keys;
     for (auto it = values.cbegin(); it != values.cend(); ++it)
       if (it.key().startsWith("hotkeys/")) keys.insert(it.key().mid(8), hotkey_shortcuts_from_storage(it.value().toString()));
@@ -720,10 +867,9 @@ void MainWindow::record_step(QString kind, QVariantMap values) {
   steps.append(values);
   recorded_actions_.insert(recording_name_, steps);
   app_settings().setValue("customActions/library", recorded_actions_);
-  const auto items = action_tree_->findItems(recording_name_, Qt::MatchExactly);
-  if (!items.empty()) {
-    new QTreeWidgetItem(items.first(), {step_title(values)});
-    items.first()->setExpanded(true);
+  if (auto* item = static_cast<ActionTree*>(action_tree_)->named(recording_name_)) {
+    new QTreeWidgetItem(item, {step_title(values)});
+    item->setExpanded(true);
   }
 }
 void MainWindow::record_layer_template(QString kind, const Layer &layer) {

@@ -2116,7 +2116,6 @@ private:
   // Selecting an artboard with the Move tool (a canvas click or its Layers panel row)
   // names the Artboard tool and its hotkey in the status bar, since the "+" buttons,
   // handles and copies live there (GitHub issue 259). Nothing with any other tool.
-  void show_artboard_tool_hint_for_move_tool();
   std::optional<LayerId> create_artboard(QRect rect, std::string name, ArtboardBackground background, RgbColor color,
                                          const QString& undo_label);
   // `field_edit`: a value from an artboard X/Y/W/H field (artboard_field_edit_run_).

@@ -19,6 +19,7 @@ class QWidget;
 namespace patchy::ui {
 
 class PatchyColorPickerPrivate;
+void place_picker_near_pointer(QDialog& dialog);
 
 class PatchyColorPicker final : public QWidget {
   Q_OBJECT
@@ -86,7 +87,7 @@ inline constexpr const char* kColorPickerPaletteChoiceKey = "palettes/lastPalett
 // defaults to it while palette mode is on, and refreshes it live. MainWindow's
 // refresh_palette_panel pushes this on every palette change.
 void set_color_picker_document_palette(std::vector<QColor> colors, bool palette_mode_active,
-                                       std::vector<std::string> names = {});
+                                       std::vector<std::string> names = {}, std::function<QList<QColor>()> used = {});
 void set_color_picker_document_palette_name_editor(std::function<void(int, const QString&)> editor);
 
 // Installs the write path for editing the "Current palette" from a picker

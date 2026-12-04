@@ -269,146 +269,7 @@ const char* tool_tooltip_detail_source(CanvasTool tool) {
 
 // Status-bar sentence shown when the tool is picked; nullptr shows the tool
 // name. Reserved for tools whose workflow the name alone does not explain.
-const char* tool_activation_hint_source(CanvasTool tool) {
-  switch (tool) {
-    case CanvasTool::Move:
-      // GitHub issue 446: the drag gestures first, then layer selection.
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Move: drag to move, Shift+drag keeps it horizontal or vertical, %ALT%+drag "
-             "duplicates. %CTRL%+click selects a layer, Shift+click toggles it. %CTRL%+drag selects a rectangle, "
-             "as does a drag on empty space with Auto-Select on.");
-    case CanvasTool::Pen:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Pen: click to add points, drag for curves. On a path, click a segment to add a "
-             "point, click a point to delete it, %ALT%+click converts it, %CTRL%+drag selects or "
-             "moves points.");
-    case CanvasTool::PathSelect:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Path Select: click a shape to select it, drag to move it, %ALT%+drag to duplicate "
-             "it. %CTRL%+T transforms the path, Delete removes the selected shape.");
-    case CanvasTool::DirectSelect:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Direct Select: click or marquee points, drag points or handles. Shift adds, "
-             "arrows nudge, Delete removes, %CTRL%+T transforms the selected points.");
-    case CanvasTool::Crop:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Crop: drag the handles to crop or extend the canvas (%ALT% resizes about the "
-             "center), drag inside to lay out a new box, drag outside it to rotate. Enter crops, Esc "
-             "resets the box.");
-    case CanvasTool::PerspectiveCrop:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Perspective Crop: drag a box or click four corners, then drag the corners "
-             "or sides onto the edges of the area. Drag inside to move it, just outside a corner to rotate it "
-             "(Shift snaps to 15 degrees). The arrow marks the top of the result. Enter crops and straightens, Esc "
-             "clears the corners.");
-    case CanvasTool::Ruler:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Ruler: drag to measure, Shift keeps 45 degrees. Drag an end or the line to "
-             "adjust it, %ALT%+drag an end to add a second leg and measure the angle between them. Straighten "
-             "levels the line.");
-    case CanvasTool::AddAnchor:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Add Anchor Point: click a path segment to insert a point.");
-    case CanvasTool::DeleteAnchor:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Delete Anchor Point: click a point to remove it.");
-    case CanvasTool::ConvertPoint:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Convert Point: click a point to switch it between corner and smooth.");
-    case CanvasTool::Artboard:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Artboard: drag on empty space to add an artboard, drag one or its name to move "
-             "it with its content (%ALT% copies it), drag a handle to resize it, click + to add one beside it, "
-             "double-click a name to rename it. Arrows nudge.");
-    case CanvasTool::RedEye:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Red Eye: click a red pupil, or drag a box around the eye. "
-             "Pupil Size takes in more of the reddish rim, Darken Amount sets how dark the pupil gets.");
-    case CanvasTool::PatchTool:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Patch: draw around the area to fix, then drag the selection to a clean source area, or press Enter to remove the object automatically");
-    case CanvasTool::ContentAwareMove:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Content-Aware Move: draw around an object, then drag the selection to its new place. "
-             "Move fills the spot it leaves, Extend keeps the original.");
-    case CanvasTool::RotateView:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Rotate View: drag to turn the view like a sheet of paper, Shift snaps to 15 "
-             "degrees. Esc turns it upright. Only the view turns; the image is unchanged.");
-    case CanvasTool::TypeMask:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Type Mask: click or drag a box and type. %CTRL%+Enter makes a selection from the "
-             "letters; Shift adds, %ALT% subtracts, Shift+%ALT% intersects. Esc cancels.");
-    // The selection tools name their Shift / Alt combinations (GitHub issue 192); the
-    // cursor already shows the drag, resize and move gestures. Shift+Alt intersects
-    // everywhere except Quick Select and Object Selection, which treat it as Add.
-    case CanvasTool::Marquee:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Rectangular Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, "
-             "Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a square and %SUBTRACT_KEY% draws from the "
-             "center.");
-    case CanvasTool::EllipticalMarquee:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Elliptical Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, "
-             "Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a circle and %SUBTRACT_KEY% draws from the "
-             "center.");
-    case CanvasTool::Lasso:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Lasso: drag around the area to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, "
-             "Shift+%SUBTRACT_KEY%+drag intersects. Press %ALT% mid-drag and let go of the button to click straight "
-             "segments until %ALT% is released.");
-    case CanvasTool::PolygonLasso:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Polygonal Lasso: click to place points. Start with Shift+click to add, "
-             "%SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Shift keeps 45 degrees, %ALT%+drag draws "
-             "freehand. Click the start point, double-click or press Enter to close; Backspace removes the last "
-             "point, Esc cancels.");
-    case CanvasTool::MagneticLasso:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Magnetic Lasso: click an edge and follow it; click to pin a point. Start "
-             "with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Backspace "
-             "removes the last point, Enter closes, Esc cancels.");
-    case CanvasTool::MagicWand:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Magic Wand: click a color to select it. Shift+click adds, %SUBTRACT_KEY%+click subtracts, "
-             "Shift+%SUBTRACT_KEY%+click intersects.");
-    case CanvasTool::QuickSelect:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Quick Select: paint over the area to select; later strokes add to it. "
-             "Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.");
-    case CanvasTool::ObjectSelect:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Object Selection: drag a box around an object or click it. Shift+drag "
-             "adds, %SUBTRACT_KEY%+drag subtracts.");
-    default:
-      return nullptr;
-  }
-}
 
-// The sentence the selection tools' hints end with (GitHub issue 753): the temporary Move, on
-// the tools whose hint names their modifier combinations. Patch and Content-Aware Move have
-// the gesture too, but their hints describe the workflow only.
-const char* selection_tool_move_hint_source(CanvasTool tool) {
-  switch (tool) {
-    case CanvasTool::Marquee:
-    case CanvasTool::EllipticalMarquee:
-    case CanvasTool::Lasso:
-    case CanvasTool::PolygonLasso:
-    case CanvasTool::MagneticLasso:
-    case CanvasTool::MagicWand:
-    case CanvasTool::QuickSelect:
-    case CanvasTool::ObjectSelect:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "%MOVE_KEY%+drag moves the selected pixels.");
-    default:
-      return nullptr;
-  }
-}
-
-// The painting tools' hint (GitHub issue 421), %1 the tool name: only the gestures a
-// user would not find by painting (Shift+click line, the Alt clicks, Alt+right-drag),
-// kept short for small screens. The Ctrl move and layer pick work but are not named.
-const char* paint_tool_hint_source(CanvasTool tool) {
-  switch (tool) {
-    case CanvasTool::Brush:
-    case CanvasTool::MixerBrush:
-    case CanvasTool::ColorReplace:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "%1: Shift+click draws a line, %PICK_KEY%+click picks a color, "
-             "%ALT%+right-drag changes size and softness.");
-    case CanvasTool::Clone:
-    case CanvasTool::Healing:
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "%1: %SOURCE_KEY%+click sets the source, Shift+click draws a line, "
-             "%ALT%+right-drag changes size and softness.");
-    case CanvasTool::Dodge:
-    case CanvasTool::Burn:
-    case CanvasTool::BlurBrush:
-    case CanvasTool::SharpenBrush:
-      // %2 is the opposite tool an Alt stroke paints with (GitHub issue 662).
-      return QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "%1: %SWAP_KEY%+drag paints with %2, Shift+click draws a line, "
-             "%ALT%+right-drag changes size and softness.");
-    default:
-      // The footprint brushes only: the Magic Eraser has the Ctrl move but is a click tool.
-      return tool_uses_brush_footprint_cursor(tool)
-                 ? QT_TRANSLATE_NOOP("patchy::ui::MainWindow",
-                                     "%1: Shift+click draws a line, %ALT%+right-drag changes size and softness.")
-                 : nullptr;
-  }
-}
 
 QString tool_action_object_name(CanvasTool tool) {
   auto name = QString::fromLatin1(tool_action_source(tool));
@@ -629,17 +490,52 @@ protected:
     QMenu::initStyleOption(option, action);
     if (action->isSeparator())
       return;
-    auto key = action->shortcut();
-    if (key.isEmpty() && action->isCheckable() && group_key_action_) {
-      key = group_key_action_->shortcut();
-    }
     const auto name = option->text.section(QLatin1Char('\t'), 0, 0);
-    option->text = key.isEmpty() ? name
-                                 : key.toString(QKeySequence::NativeText) +
-                                       QStringLiteral("   ") + name;
+    option->text = painting_rows_ ? QString() : widest_key() + QStringLiteral("    ") + name;
+  }
+
+  void paintEvent(QPaintEvent* event) override {
+    painting_rows_ = true;
+    QMenu::paintEvent(event);
+    painting_rows_ = false;
+    QPainter painter(this);
+    const int key_width = fontMetrics().horizontalAdvance(widest_key());
+    for (auto* action : actions()) {
+      const QRect row = actionGeometry(action);
+      if (action->isSeparator() || !action->isVisible() || !row.intersects(event->rect())) continue;
+      QStyleOptionMenuItem option;
+      QMenu::initStyleOption(&option, action);
+      painter.setFont(option.font);
+      const auto group = action->isEnabled() ? QPalette::Active : QPalette::Disabled;
+      painter.setPen(option.palette.color(group, activeAction() == action ? QPalette::HighlightedText : QPalette::Text));
+      QRect column = row.adjusted(kFlyoutIconLeft + iconSizeForMenu() + 6, 0, -6, 0);
+      const auto draw = [&](const QRect& logical, const QString& text) {
+        painter.drawText(QStyle::visualRect(layoutDirection(), row, logical),
+                         Qt::AlignLeading | Qt::AlignVCenter, text);
+      };
+      draw(column, key_text(action));
+      column.setLeft(column.left() + key_width + 10);
+      draw(column, option.text.section(QLatin1Char('\t'), 0, 0));
+    }
   }
 
 private:
+  int iconSizeForMenu() const { return style()->pixelMetric(QStyle::PM_SmallIconSize, nullptr, this); }
+  QString key_text(const QAction* action) const {
+    auto key = action->shortcut();
+    if (key.isEmpty() && action->isCheckable() && group_key_action_)
+      key = group_key_action_->shortcut();
+    return key.toString(QKeySequence::NativeText);
+  }
+  QString widest_key() const {
+    QString widest;
+    for (const auto* action : actions()) {
+      const QString key = key_text(action);
+      if (fontMetrics().horizontalAdvance(key) > fontMetrics().horizontalAdvance(widest)) widest = key;
+    }
+    return widest;
+  }
+  bool painting_rows_{false};
   QAction *group_key_action_{nullptr};
 };
 
@@ -2043,23 +1939,6 @@ void MainWindow::build_tool_palette(ActionBuildContext& ctx) {
     }
     refresh_options_bar();
     refresh_document_info();
-    // Tools whose gestures the name does not explain get a one-line hint.
-    if (const auto* hint = tool_activation_hint_source(selected); hint != nullptr) {
-      // The role tokens name the key the active tool modifiers give it (GitHub issue 302).
-      auto message = resolve_tool_modifier_names(tr(hint), selected);
-      if (const auto* move_hint = selection_tool_move_hint_source(selected); move_hint != nullptr) {
-        message += QLatin1Char(' ') + resolve_tool_modifier_names(tr(move_hint), selected);
-      }
-      statusBar()->showMessage(message);
-    } else if (const auto* paint_hint = paint_tool_hint_source(selected); paint_hint != nullptr) {
-      const auto opposite = alt_swapped_toning_tool(selected);
-      statusBar()->showMessage(resolve_tool_modifier_names(
-          opposite != selected ? tr(paint_hint).arg(tool_name(selected), tool_name(opposite))
-                               : tr(paint_hint).arg(tool_name(selected)),
-          selected));
-    } else {
-      statusBar()->showMessage(tool_name(selected));
-    }
     if (selected == CanvasTool::ObjectSelect) {
       // After the switch has painted: a one-time offer of the High Quality model.
       QTimer::singleShot(0, this, [this] {

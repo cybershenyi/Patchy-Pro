@@ -2054,7 +2054,7 @@ public:
   [[nodiscard]] std::optional<LayerId> selected_root_artboard_id() const;
   // The topmost artboard whose name label is under a widget point, for every tool.
   [[nodiscard]] std::optional<LayerId> artboard_label_at(QPoint widget_point) const;
-  void set_status_callback(std::function<void(QString)> callback);
+  void set_status_callback(std::function<void(QString)> callback, bool show_gesture_hints = true);
   // The commands the host offers in the canvas context menu when a right-click
   // lands on the selection (Remove Object, Fill, Stroke, ...); a nullptr entry
   // is a separator. The actions stay owned by the host.
@@ -5985,6 +5985,7 @@ private:
   std::function<void(std::vector<LayerId>, LayerId)> layer_selection_requested_callback_;
   std::function<bool(std::vector<LayerId>)> move_duplicate_requested_callback_;
   std::function<void(QString)> status_callback_;
+  std::function<void(QString)> gesture_hint_callback_;
   std::function<QList<QAction*>()> selection_context_actions_callback_;
   std::function<QList<QAction*>()> selection_tool_context_actions_callback_;
   std::function<QList<QAction*>()> zoom_tool_context_actions_callback_;

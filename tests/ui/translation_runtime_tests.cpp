@@ -60,7 +60,10 @@ void collect_text(const QObject* object, const QString& path, Snapshot& result) 
   // Combo-box item text is application chrome and is collected explicitly below.
   if (qobject_cast<const QAbstractItemView*>(object) != nullptr) return;
   const auto add = [&](const char* property, const QString& text) {
-    result.insert(path + QLatin1Char('/') + QString::fromLatin1(property), text);
+    QString value = text;
+    if (object->objectName() == QStringLiteral("editSessionTime"))
+      value.replace(QRegularExpression(QStringLiteral("[0-9]+(:[0-9]+)+")), QStringLiteral("<time>"));
+    result.insert(path + QLatin1Char('/') + QString::fromLatin1(property), value);
   };
   if (const auto* action = qobject_cast<const QAction*>(object)) {
     if (!action->isSeparator()) {

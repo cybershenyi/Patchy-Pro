@@ -1369,8 +1369,8 @@ void CanvasWidget::set_gradient_fill_handle_hover(GradientHandlePart part) {
   }
   gradient_handle_hover_ = part;
   update();
-  if (part.kind != PartKind::None && status_callback_) {
-    status_callback_(gradient_fill_handle_hint(part));
+  if (part.kind != PartKind::None && gesture_hint_callback_) {
+    gesture_hint_callback_(gradient_fill_handle_hint(part));
   }
 }
 
@@ -1528,8 +1528,8 @@ void CanvasWidget::update_gradient_fill_handle_drag(QPointF widget_point, Qt::Ke
                                : grabs_end || drag.part.kind == PartKind::Line || drag.part.kind == PartKind::AlphaLine
                                    ? GradientHandleCursor::Move
                                                                                : GradientHandleCursor::AlongLine);
-  if (drag.removing && status_callback_) {
-    status_callback_(tr("Release to delete this stop."));
+  if (drag.removing && gesture_hint_callback_) {
+    gesture_hint_callback_(tr("Release to delete this stop."));
   }
   if (edited == drag.current) {
     update();
@@ -2132,8 +2132,8 @@ bool CanvasWidget::open_gradient_opacity_popup(GradientHandlePart part) {
   popup->show();
   spin->setFocus(Qt::PopupFocusReason);
   spin->selectAll();
-  if (status_callback_) {
-    status_callback_(tr("Set the opacity. Enter or a click outside keeps it, Esc puts it back."));
+  if (gesture_hint_callback_) {
+    gesture_hint_callback_(tr("Set the opacity. Enter or a click outside keeps it, Esc puts it back."));
   }
   return true;
 }

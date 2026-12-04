@@ -1028,10 +1028,11 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     connect(action, &QAction::triggered, this, callback);
   };
   const auto align_feature_button = [toolbar](QToolButton* button) {
+    button->setProperty("studioFeatureButton", true);
     button->setIconSize(toolbar->iconSize());
     button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     button->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
-    button->setMinimumHeight(std::max(30, button->fontMetrics().height() + 8));
+    button->setMinimumHeight(std::max(27, button->fontMetrics().height() + 6));
   };
   auto* pin_image = new PinReferenceButton(toolbar);
   align_feature_button(pin_image);
@@ -1063,6 +1064,23 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     return event.isAccepted();
   };
   toolbar->addWidget(pin_image);
+  auto* dealer = new QToolButton(toolbar);
+  dealer->setObjectName("studioPokerDealer");
+  auto* launchDealer = new QAction(QIcon(":/patchy/studio/poker-dealer.png"), QString(), dealer);
+  register_document_action(launchDealer);
+  dealer->setDefaultAction(launchDealer);
+  register_retranslation([launchDealer] {
+    launchDealer->setText(QCoreApplication::translate("patchy::ui::OpenAiImagesDialog","Poker Dealer"));
+    launchDealer->setToolTip(launchDealer->text());
+  });
+  align_feature_button(dealer);
+  toolbar->addWidget(dealer);
+  connect(launchDealer, &QAction::triggered, this, [this] {
+    if (!has_active_document()) return;
+    if (!openai_images_dialog_) open_openai_images_dialog(true);
+    if (openai_images_dialog_)
+      if (auto* button = openai_images_dialog_->findChild<QPushButton*>("imageDispatchModels")) button->click();
+  });
   auto* one_step = new QToolButton(toolbar);
   one_step->setObjectName("studioOneStep");
   one_step->setText(QStringLiteral("OneStep"));
@@ -1365,7 +1383,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     QSignalBlocker blocker(eye);
     const bool on = proofs.current().enabled;
     eye->setChecked(on);
-    // A rubber stamp identifies both actions. The slash and pencil distinguish
+    // A rubber stamp identifies both actions. The slash and gear distinguish
     // a disabled watermark from editing the design.
     const auto stamp = [](QPainter& p, const QColor& ink) {
       p.setPen(QPen(ink, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
@@ -1387,14 +1405,23 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
       stamp(p, ink);
       if (!on) p.drawLine(2, 2, 16, 16);
     }));
-    settings->setIcon(themed_glyph_icon("proof-stamp-edit", 18, &ThemePalette::icon_ink,
+    settings->setIcon(themed_glyph_icon("proof-stamp-settings-gear", 18, &ThemePalette::icon_ink,
         [stamp](QPainter& p, const QColor& ink) {
       p.save();
-      p.scale(0.74, 0.74);
+      p.translate(-1.2, 0);
+      p.scale(0.84, 0.84);
       stamp(p, ink);
       p.restore();
-      p.setPen(QPen(ink, 2, Qt::SolidLine, Qt::RoundCap));
-      p.drawLine(10, 16, 16, 10);
+      p.save();
+      p.translate(13.8, 13.5);
+      p.setPen(QPen(ink, 1.3, Qt::SolidLine, Qt::RoundCap));
+      p.setBrush(Qt::NoBrush);
+      p.drawEllipse(QPointF(0, 0), 2.3, 2.3);
+      for (int i = 0; i < 6; ++i) {
+        p.drawLine(QPointF(0, -2.45), QPointF(0, -3.35));
+        p.rotate(60);
+      }
+      p.restore();
     }));
     eye->setText(QObject::tr("Watermark"));
     settings->setText(QObject::tr("Watermark settings"));
@@ -1414,6 +1441,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   for (auto* button : {eye, settings}) {
     button->setAutoRaise(true);
     align_feature_button(button);
+    if (button == settings) button->setToolButtonStyle(Qt::ToolButtonIconOnly);
     toolbar->addWidget(button);
   }
   if (auto* action = findChild<QAction*>("filterQualityCopyAction")) {
@@ -1436,7 +1464,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   }
   export_button(QT_TR_NOOP("Save PSD, export and close"), "studio-export-archive", [this] { studio_quick_export(true); },
                 "file.archive_export_close", QKeySequence(Qt::Key_F10));
-  export_button(QT_TR_NOOP("Export preview"), "studio-export-preview", [this] { export_for_web(); });
+  export_button(QT_TR_NOOP("Export preview"), "gear", [this] { export_for_web(); });
   export_button(QT_TR_NOOP("Quick export source format"), "studio-export-quick", [this] { studio_quick_export(false); },
                 "file.quick_export_source", QKeySequence(Qt::Key_F12));
   options_flow_container_ = options_content;
@@ -1667,6 +1695,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
              CanvasTool::PolygonLasso, CanvasTool::MagneticLasso, CanvasTool::MagicWand,
              CanvasTool::SelectionBrush, CanvasTool::QuickSelect, CanvasTool::ObjectSelect, CanvasTool::Text});
         button->setProperty("textSelectionAlign", true);
+        button->setProperty("moveFoldGroup",2);
       }
     }
   }
@@ -1689,7 +1718,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     };
     for (const auto& button : distribute_buttons) {
       if (auto* action = layer_distribute_actions_[static_cast<std::size_t>(button.mode)]; action != nullptr) {
-        add_option_action_mirror(action, QLatin1String(button.object_name), {CanvasTool::Move});
+        add_option_action_mirror(action, QLatin1String(button.object_name), {CanvasTool::Move})->setProperty("moveFoldGroup",1);
       }
     }
   }
@@ -1700,6 +1729,16 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   {
     auto* more_menu = new QMenu(move_align_more_button_);
     more_menu->setObjectName(QStringLiteral("moveAlignMoreMenu"));
+    auto* distribution=more_menu->addMenu(tr("&Distribute"));
+    auto* alignment=more_menu->addMenu(tr("&Align"));
+    register_retranslation([distribution,alignment]{distribution->setTitle(tr("&Distribute"));alignment->setTitle(tr("&Align"));});
+    for(auto* action:layer_align_actions_)if(action)alignment->addAction(action);
+    for(auto mode:{DistributeMode::Top,DistributeMode::VerticalCenter,DistributeMode::Bottom,DistributeMode::Left,DistributeMode::HorizontalCenter,DistributeMode::Right})
+      if(auto* action=layer_distribute_actions_[static_cast<std::size_t>(mode)])distribution->addAction(action);
+    connect(more_menu,&QMenu::aboutToShow,more_menu,[this,distribution,alignment]{
+      const int groups=options_flow_container_->folded_groups();
+      distribution->menuAction()->setVisible(groups>=1);alignment->menuAction()->setVisible(groups>=2);
+    });
     for (const auto mode : {DistributeMode::HorizontalSpacing, DistributeMode::VerticalSpacing}) {
       if (auto* action = layer_distribute_actions_[static_cast<std::size_t>(mode)]; action != nullptr) {
         more_menu->addAction(action);
@@ -2765,9 +2804,6 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
       return;
     }
     canvas_->set_crop_straighten_armed(on);
-    if (on && canvas_->crop_straighten_armed()) {
-      statusBar()->showMessage(tr("Drag along something that should be level or upright"));
-    }
     refresh_options_bar();
   });
   add_option_widget(crop_overlay_combo_, {CanvasTool::Crop});

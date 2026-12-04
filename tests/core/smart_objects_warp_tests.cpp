@@ -524,6 +524,14 @@ void smart_object_rescaled_placement_matches_photoshop_replace_rule() {
   CHECK((grown.transform == std::array<double, 8>{60.0, 70.0, 140.0, 70.0, 140.0, 130.0, 60.0, 130.0}));
   CHECK(grown.width == 80.0 && grown.height == 60.0 && grown.resolution == 72.0);
 
+  auto tilted = placement;
+  tilted.non_affine_transform = std::array<double, 8>{80, 85, 120, 85, 116, 115, 82, 115};
+  const auto padded = patchy::rescaled_smart_object_placement(tilted, 80, 60, 72);
+  const auto map = patchy::homography_from_rect_to_quad(0, 0, 80, 60, patchy::smart_object_render_quad(padded));
+  CHECK(map.has_value());
+  const auto old_corner = patchy::apply_homography(*map, 20, 15);
+  CHECK(std::abs(old_corner[0] - 80) < 1e-8 && std::abs(old_corner[1] - 85) < 1e-8);
+
   // A 300 dpi replacement shrinks by 72/300 (physical size preserved; Photoshop
   // additionally rounds the corners to whole pixels, Patchy keeps exact doubles).
   const auto dense = patchy::rescaled_smart_object_placement(placement, 80.0, 60.0, 300.0);

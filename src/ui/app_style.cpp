@@ -5,6 +5,7 @@
 
 #include <QComboBox>
 #include <QFormLayout>
+#include <QDockWidget>
 #include <QIcon>
 #include <QPainter>
 #include <QStyleOptionSpinBox>
@@ -14,7 +15,14 @@
 
 namespace patchy::ui {
 
+static bool inside_dock(const QWidget* widget) {
+  for (; widget; widget = widget->parentWidget())
+    if (qobject_cast<const QDockWidget*>(widget)) return true;
+  return false;
+}
+
 int AppStyle::pixelMetric(PixelMetric metric, const QStyleOption* option, const QWidget* widget) const {
+  if (metric == PM_ScrollView_ScrollBarOverlap && inside_dock(widget)) return 0;
   // QToolBarLayout asks with the bar, QToolBarExtension::sizeHint with the button itself.
   if (metric == PM_ToolBarExtensionExtent && widget != nullptr) {
     const auto* bar = widget->property(kToolBarExtensionHiddenProperty).isValid() ? widget : widget->parentWidget();
@@ -27,6 +35,7 @@ int AppStyle::pixelMetric(PixelMetric metric, const QStyleOption* option, const 
 
 int AppStyle::styleHint(StyleHint hint, const QStyleOption* option, const QWidget* widget,
                         QStyleHintReturn* return_data) const {
+  if (hint == SH_ScrollBar_Transient && inside_dock(widget)) return 0;
   // Sliders: a left-click anywhere on the groove jumps straight to that value and begins
   // dragging, instead of Qt's default page-step that crawls toward the cursor in chunks.
   if (hint == SH_Slider_AbsoluteSetButtons) {

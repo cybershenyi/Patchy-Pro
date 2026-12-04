@@ -5371,6 +5371,62 @@ bool write_inspector_paints(ShapeAppearanceSettings& state, bool isStroke,
 }
 }  // namespace
 
+QList<QColor> used_picker_colors(const Document& document, CanvasWidget& canvas, ScriptEngineHost& host) {
+  const auto& patterns = document.metadata().patterns;
+  QList<QColor> documentColors;
+  const auto addColor = [&](RgbColor c) {
+    const auto value = studio_qcolor(c);
+    if (!documentColors.contains(value))
+      documentColors.append(value);
+  };
+  const auto visit = [&](const auto &layers, const auto &recurse) -> void {
+    for (const auto &entry : layers) {
+      const auto textColor = entry.metadata().find(kLayerMetadataTextColor);
+      if (textColor != entry.metadata().end()) {
+        QColor ink(QString::fromStdString(textColor->second));
+        if (ink.isValid() && !documentColors.contains(ink))
+          documentColors.append(ink);
+      }
+      if (entry.vector_shape()) {
+        const auto appearance = shape_appearance_settings(entry);
+        for (bool stroke : {false, true}) {
+          for (const auto &paint : read_inspector_paints(
+                   appearance, stroke, host, patterns)) {
+            if (paint.value.kind == VectorFillKind::Solid)
+              addColor(studio_rgb(paint.color));
+            if (paint.value.kind == VectorFillKind::Gradient)
+              for (const auto &stop : paint.value.gradient.color_stops)
+                addColor(stop.color);
+          }
+        }
+      }
+      recurse(entry.children(), recurse);
+    }
+  };
+  visit(document.layers(), visit);
+  // Include representative colors from photos as well as exact authored paints.
+  const QImage thumbnail =
+      canvas.automatic_selection_source(true, nullptr)
+          .scaled(32, 32, Qt::KeepAspectRatio, Qt::FastTransformation);
+  QMap<QRgb, int> frequencies;
+  for (int y = 0; y < thumbnail.height(); ++y)
+    for (int x = 0; x < thumbnail.width(); ++x) {
+      const auto c = thumbnail.pixelColor(x, y);
+      if (c.alpha())
+        ++frequencies[c.rgb()];
+    }
+  auto samples = frequencies.keys();
+  std::stable_sort(samples.begin(), samples.end(), [&](QRgb a, QRgb b) {
+    return frequencies.value(a) > frequencies.value(b);
+  });
+  for (const QRgb value : samples.mid(0, 16)) {
+    if (!documentColors.contains(QColor(value)))
+      documentColors.append(QColor(value));
+  }
+
+  return documentColors;
+}
+
 void MainWindow::studio_edit_shape_paint(QWidget *anchor, LayerId id,
                                          bool isStroke, int index) {
   if (!has_active_document() || !canvas_ || preview_dialog_edit_locked() ||
@@ -5392,57 +5448,6 @@ void MainWindow::studio_edit_shape_paint(QWidget *anchor, LayerId id,
   if (!bounds)
     return;
   const auto patterns = document().metadata().patterns;
-  QList<QColor> documentColors;
-  const auto addColor = [&](RgbColor c) {
-    const auto value = studio_qcolor(c);
-    if (!documentColors.contains(value))
-      documentColors.append(value);
-  };
-  const auto visit = [&](const auto &layers, const auto &recurse) -> void {
-    for (const auto &entry : layers) {
-      const auto textColor = entry.metadata().find(kLayerMetadataTextColor);
-      if (textColor != entry.metadata().end()) {
-        QColor ink(QString::fromStdString(textColor->second));
-        if (ink.isValid() && !documentColors.contains(ink))
-          documentColors.append(ink);
-      }
-      if (entry.vector_shape()) {
-        const auto appearance = shape_appearance_settings(entry);
-        for (bool stroke : {false, true}) {
-          for (const auto &paint : read_inspector_paints(
-                   appearance, stroke, script_engine_host(), patterns)) {
-            if (paint.value.kind == VectorFillKind::Solid)
-              addColor(studio_rgb(paint.color));
-            if (paint.value.kind == VectorFillKind::Gradient)
-              for (const auto &stop : paint.value.gradient.color_stops)
-                addColor(stop.color);
-          }
-        }
-      }
-      recurse(entry.children(), recurse);
-    }
-  };
-  visit(std::as_const(document()).layers(), visit);
-  // Include representative colors from photos as well as exact authored paints.
-  const QImage thumbnail =
-      canvas_->automatic_selection_source(true, nullptr)
-          .scaled(32, 32, Qt::KeepAspectRatio, Qt::FastTransformation);
-  QMap<QRgb, int> frequencies;
-  for (int y = 0; y < thumbnail.height(); ++y)
-    for (int x = 0; x < thumbnail.width(); ++x) {
-      const auto c = thumbnail.pixelColor(x, y);
-      if (c.alpha())
-        ++frequencies[c.rgb()];
-    }
-  auto samples = frequencies.keys();
-  std::stable_sort(samples.begin(), samples.end(), [&](QRgb a, QRgb b) {
-    return frequencies.value(a) > frequencies.value(b);
-  });
-  for (const QRgb value : samples.mid(0, 16)) {
-    if (!documentColors.contains(QColor(value)))
-      documentColors.append(QColor(value));
-  }
-
   std::optional<InspectorPaint> picked;
   {
     auto lock = lock_preview_dialog_edits();
@@ -5486,7 +5491,7 @@ void MainWindow::studio_edit_shape_paint(QWidget *anchor, LayerId id,
                               QPointF(bounds->right, bounds->bottom))
                            .toAlignedRect();
     picked = pick_inspector_paint(anchor, canvas_, current[i], patterns, area,
-                                  documentColors, preview);
+                                  preview);
   }
   if (!picked || !has_active_document() || session().session_id != sid)
     return;
@@ -5543,20 +5548,23 @@ QWidget* MainWindow::shape_boolean_buttons(QWidget* parent, QComboBox* draw_mode
     button->setIconSize({20,20});
     button->setObjectName(QStringLiteral("shapeBoolean%1").arg(i));
     auto render = [button, outline=back.united(front), shape=shapes[i], i] {
-      const auto ink=button->palette().color(QPalette::WindowText);
-      QPixmap image(44,44);
-      image.fill(Qt::transparent);
-      image.setDevicePixelRatio(2);
-      QPainter p(&image);
-      p.setRenderHint(QPainter::Antialiasing);
-      if (i) {
-        auto faint=ink; faint.setAlpha(95);
-        p.setPen(QPen(faint,1));
-        p.drawPath(outline);
+      QIcon icon;
+      for (auto mode : {QIcon::Normal, QIcon::Disabled, QIcon::Active, QIcon::Selected}) {
+        const auto ink = mode == QIcon::Disabled ? theme().text_disabled : theme().icon_ink;
+        QPixmap image(44,44);
+        image.fill(Qt::transparent);
+        image.setDevicePixelRatio(2);
+        QPainter painter(&image);
+        painter.setRenderHint(QPainter::Antialiasing);
+        if (i) {
+          painter.setPen(QPen(ink, 1.1));
+          painter.drawPath(outline);
+        }
+        painter.fillPath(shape, ink);
+        painter.end();
+        icon.addPixmap(image,mode);
       }
-      p.fillPath(shape,ink);
-      p.end();
-      button->setIcon(QIcon(image));
+      button->setIcon(icon);
     };
     render();
     connect(&ThemeManager::instance(),&ThemeManager::color_scheme_changed,button,render);
@@ -5612,6 +5620,7 @@ QWidget* MainWindow::build_studio_shape_properties() {
   };
   const auto section = [layout]() {
     auto* box = new QGroupBox;
+    set_themed_style(*box,QStringLiteral("QGroupBox {border:1px solid @panel_card_border;border-radius:4px;margin-top:3px;}"));
     layout->addWidget(box);
     auto* form = new QFormLayout(box);
     form->setContentsMargins(8, 5, 8, 6);

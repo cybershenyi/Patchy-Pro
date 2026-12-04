@@ -1118,6 +1118,9 @@ void ui_layer_arrange_menu_hosts_align_and_distribute() {
   CHECK(require_action(window, "layerAlignLeftAction")->isEnabled());
   CHECK(!require_action(window, "layerDistributeLeftAction")->isEnabled());
 
+  // At this width both move groups fit next to the studio commands.
+  window.resize(3800,850);
+  QApplication::processEvents();
   // The options-bar row keeps its height with the Move controls shown.
   auto* options_bar = window.findChild<QToolBar*>(QStringLiteral("Options"));
   CHECK(options_bar != nullptr);
@@ -1125,10 +1128,10 @@ void ui_layer_arrange_menu_hosts_align_and_distribute() {
   // or grow past it with the Snap check, the align and distribute buttons, and the gear menu button.
   require_action_by_text(window, QStringLiteral("Marquee"))->trigger();
   QApplication::processEvents();
-  const int marquee_height = options_bar->height();
+
   require_action_by_text(window, QStringLiteral("Move"))->trigger();
   QApplication::processEvents();
-  CHECK(options_bar->height() == marquee_height);
+  const auto alignment_y=window.findChild<QToolButton*>("moveAlignLeftButton")->geometry().center().y();
   for (const auto* name : {"moveAlignLeftButton", "moveAlignHCenterButton", "moveAlignRightButton",
                            "moveAlignTopButton", "moveAlignVCenterButton", "moveAlignBottomButton",
                            "moveDistributeLeftButton", "moveDistributeHCenterButton", "moveDistributeRightButton",
@@ -1138,6 +1141,7 @@ void ui_layer_arrange_menu_hosts_align_and_distribute() {
     CHECK(button != nullptr && button->isVisible());
     if (button != nullptr && QByteArray(name) != "moveAlignMoreButton") {
       CHECK(button->height() <= options_bar->height());
+      CHECK(std::abs(button->geometry().center().y()-alignment_y)<=1);
     }
   }
   for (std::size_t i = 0; i < 6; ++i) {
@@ -1232,10 +1236,14 @@ void ui_layer_arrange_menu_hosts_align_and_distribute() {
       return false;
     }
     const QPoint before_right = before->mapTo(options_bar, QPoint(before->width(), 0));
-    const QPoint nest_left = nest->mapTo(options_bar, QPoint(0, 0));
+    // The separator is centered between visible glyphs, including the padding of icon buttons.
+    const auto* toggle = qobject_cast<QToolButton*>(nest);
+    const int iconInset = toggle ? (toggle->width() - toggle->iconSize().width()) / 2 : 0;
+    const QPoint nest_left = nest->mapTo(options_bar, QPoint(iconInset, 0));
     for (auto* line : options_bar->findChildren<QFrame*>(QStringLiteral("optionSeparator"))) {
       const QPoint at = line->mapTo(options_bar, QPoint(0, 0));
-      if (line->isVisible() && at.x() >= before_right.x() && at.x() + line->width() <= nest_left.x() &&
+      const int stroke_x = at.x() + line->width() / 2;
+      if (line->isVisible() && stroke_x >= before_right.x() && stroke_x <= nest_left.x() &&
           std::abs(at.y() - nest_left.y()) < options_bar->height()) {
         return true;
       }

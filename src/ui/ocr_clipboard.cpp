@@ -410,6 +410,11 @@ private:
 
 class BigBangDock final : public QDockWidget {
 public:
+  void setVisible(bool visible) override {
+    if (visible && property("floatOnFirstOpen").toBool()) return;
+    QDockWidget::setVisible(visible);
+  }
+
   explicit BigBangDock(QMainWindow* parent) : QDockWidget(QObject::tr("Big Bang"), parent) {
     setObjectName("studio.bigBangDock");
     scroll = new QScrollArea;

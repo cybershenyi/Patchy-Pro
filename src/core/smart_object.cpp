@@ -1,6 +1,7 @@
 #include "core/smart_object.hpp"
 
 #include "core/document.hpp"
+#include "core/warp_mesh.hpp"
 #include "support/random_uuid.hpp"
 
 #include <algorithm>
@@ -375,6 +376,20 @@ SmartObjectPlacement rescaled_smart_object_placement(const SmartObjectPlacement&
   result.transform[5] = center_y + axis_x_y * half_width + axis_y_y * half_height;
   result.transform[6] = center_x - axis_x_x * half_width + axis_y_x * half_height;
   result.transform[7] = center_y - axis_x_y * half_width + axis_y_y * half_height;
+  if (placement.non_affine_transform) {
+    const auto map = homography_from_rect_to_quad(0, 0, old_width, old_height, *placement.non_affine_transform);
+    if (map) {
+      // Extend the existing perspective across the new transparent margin.
+      auto& corners = *result.non_affine_transform;
+      for (int i = 0; i < 4; ++i) {
+        const double x = old_width / 2 + ((i == 1 || i == 2) ? half_width : -half_width);
+        const double y = old_height / 2 + (i >= 2 ? half_height : -half_height);
+        const auto point = apply_homography(*map, x, y);
+        corners[2 * i] = point[0];
+        corners[2 * i + 1] = point[1];
+      }
+    }
+  }
   result.width = new_width;
   result.height = new_height;
   result.resolution = dpi;

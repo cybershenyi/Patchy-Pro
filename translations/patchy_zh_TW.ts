@@ -26580,26 +26580,6 @@ Patchy 暫存與復原檔案 %4
         <translation>按一下錨點可在轉角與平滑之間切換。</translation>
     </message>
     <message>
-        <source>Pen: click to add points, drag for curves. On a path, click a segment to add a point, click a point to delete it, %ALT%+click converts it, %CTRL%+drag selects or moves points.</source>
-        <translation>筆型:按一下可增加錨點,拖曳可建立曲線。在路徑上,按一下線段可增加錨點,按一下錨點可刪除它,%ALT%+按一下可轉換錨點,%CTRL%+拖曳可選取或移動錨點。</translation>
-    </message>
-    <message>
-        <source>Direct Select: click or marquee points, drag points or handles. Shift adds, arrows nudge, Delete removes, %CTRL%+T transforms the selected points.</source>
-        <translation>直接選取:按一下或以選取框圈選錨點,拖曳錨點或方向控制點。Shift 可加選,方向鍵可微調,Delete 可刪除,%CTRL%+T 可變形選取的錨點。</translation>
-    </message>
-    <message>
-        <source>Add Anchor Point: click a path segment to insert a point.</source>
-        <translation>增加錨點:按一下路徑的線段可插入錨點。</translation>
-    </message>
-    <message>
-        <source>Delete Anchor Point: click a point to remove it.</source>
-        <translation>刪除錨點:按一下錨點可刪除它。</translation>
-    </message>
-    <message>
-        <source>Convert Point: click a point to switch it between corner and smooth.</source>
-        <translation>轉換錨點:按一下錨點可在轉角與平滑之間切換。</translation>
-    </message>
-    <message>
         <source>Marquee Tools</source>
         <translation>選取畫面工具</translation>
     </message>
@@ -31353,10 +31333,6 @@ Y：%2
         <translation>移除物件</translation>
     </message>
     <message>
-        <source>Patch: draw around the area to fix, then drag the selection to a clean source area, or press Enter to remove the object automatically</source>
-        <translation>修補:在要修復的區域周圍描繪,然後將選取範圍拖曳到乾淨的來源區域,或按 Enter 自動移除物件</translation>
-    </message>
-    <message>
         <source>Fill the selection from its surroundings with the content-aware search (Enter)</source>
         <translation>使用內容感知搜尋以周圍內容填滿選取範圍 (Enter)</translation>
     </message>
@@ -32239,10 +32215,6 @@ Baked into images: %1.</source>
     <message>
         <source>Reset the crop box to the canvas (Esc)</source>
         <translation>將裁切框重設為畫布 (Esc)</translation>
-    </message>
-    <message>
-        <source>Crop: drag the handles to crop or extend the canvas (%ALT% resizes about the center), drag inside to lay out a new box, drag outside it to rotate. Enter crops, Esc resets the box.</source>
-        <translation>裁切：拖曳控制點以裁切或擴展畫布（%ALT% 以中心縮放），在內部拖曳可繪製新裁切框，在外部拖曳可旋轉。Enter 裁切，Esc 重設裁切框。</translation>
     </message>
     <message>
         <source>Ratio</source>
@@ -33350,10 +33322,6 @@ Patchy 可以下載更新、取代這個 AppImage 並重新啟動。在此之前
         <translation>在空白處拖曳以新增工作區域，拖曳工作區域可連同內容移動（%ALT% 會複製），拖曳控點可調整大小，按一下 + 可在旁邊新增一個。</translation>
     </message>
     <message>
-        <source>Artboard: drag on empty space to add an artboard, drag one or its name to move it with its content (%ALT% copies it), drag a handle to resize it, click + to add one beside it, double-click a name to rename it. Arrows nudge.</source>
-        <translation>工作區域：在空白處拖曳以新增，拖曳工作區域或其名稱可連同內容移動（%ALT% 會複製），拖曳控點可調整大小，按一下 + 可在旁邊新增，按兩下名稱可重新命名。方向鍵可微調位置。</translation>
-    </message>
-    <message>
         <source>Move Tools</source>
         <translation>移動工具</translation>
     </message>
@@ -33696,30 +33664,6 @@ Patchy 可以下載更新、取代這個 AppImage 並重新啟動。在此之前
         </translation>
     </message>
     <message>
-        <source>Rectangular Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a square and %SUBTRACT_KEY% draws from the center.</source>
-        <translation>矩形選取畫面：拖曳以選取。Shift+拖曳加入，%SUBTRACT_KEY%+拖曳減去，Shift+%SUBTRACT_KEY%+拖曳取交集。沒有選取範圍時，Shift 繪製正方形，%SUBTRACT_KEY% 從中心繪製。</translation>
-    </message>
-    <message>
-        <source>Elliptical Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a circle and %SUBTRACT_KEY% draws from the center.</source>
-        <translation>橢圓選取畫面：拖曳以選取。Shift+拖曳加入，%SUBTRACT_KEY%+拖曳減去，Shift+%SUBTRACT_KEY%+拖曳取交集。沒有選取範圍時，Shift 繪製正圓，%SUBTRACT_KEY% 從中心繪製。</translation>
-    </message>
-    <message>
-        <source>Magnetic Lasso: click an edge and follow it; click to pin a point. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Backspace removes the last point, Enter closes, Esc cancels.</source>
-        <translation>磁性套索：按一下邊緣並沿著它移動，按一下可固定一個點。以 Shift+點按開始為加入，以 %SUBTRACT_KEY%+點按開始為減去，以 Shift+%SUBTRACT_KEY%+點按開始為取交集。Backspace 刪除最後一個點，Enter 封閉，Esc 取消。</translation>
-    </message>
-    <message>
-        <source>Magic Wand: click a color to select it. Shift+click adds, %SUBTRACT_KEY%+click subtracts, Shift+%SUBTRACT_KEY%+click intersects.</source>
-        <translation>魔術棒：按一下顏色以選取它。Shift+點按加入，%SUBTRACT_KEY%+點按減去，Shift+%SUBTRACT_KEY%+點按取交集。</translation>
-    </message>
-    <message>
-        <source>Quick Select: paint over the area to select; later strokes add to it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
-        <translation>快速選取：在要選取的區域上塗抹，之後的筆畫會加入選取範圍。Shift+拖曳加入，%SUBTRACT_KEY%+拖曳減去。</translation>
-    </message>
-    <message>
-        <source>Object Selection: drag a box around an object or click it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
-        <translation>物件選取：在物件周圍拖曳出方框，或按一下物件。Shift+拖曳加入，%SUBTRACT_KEY%+拖曳減去。</translation>
-    </message>
-    <message>
         <source>Daily</source>
         <translation>每天</translation>
     </message>
@@ -34016,10 +33960,6 @@ Patchy 可以下載更新、取代這個 AppImage 並重新啟動。在此之前
         <translation>選取並拖曳錨點與方向控制點。%ALT%+按一下可選取整個子路徑,%ALT%+拖曳方向控制點可拆開成對控制點,%CTRL% 可切換到路徑選取。Delete 可刪除選取的錨點。</translation>
     </message>
     <message>
-        <source>Path Select: click a shape to select it, drag to move it, %ALT%+drag to duplicate it. %CTRL%+T transforms the path, Delete removes the selected shape.</source>
-        <translation>路徑選取:按一下形狀即可選取,拖曳即可移動,%ALT%+拖曳即可複製。%CTRL%+T 可變形路徑,Delete 可刪除選取的形狀。</translation>
-    </message>
-    <message>
         <source>Prevent Auto-Nesting</source>
         <translation>防止自動巢狀</translation>
     </message>
@@ -34034,14 +33974,6 @@ Patchy 可以下載更新、取代這個 AppImage 並重新啟動。在此之前
     <message>
         <source>&amp;Vibrance...</source>
         <translation>自然飽和度(&amp;V)...</translation>
-    </message>
-    <message>
-        <source>Switch to the Artboard tool to add, resize or duplicate artboards</source>
-        <translation>切換到工作區域工具以新增、調整大小或複製工作區域</translation>
-    </message>
-    <message>
-        <source>Switch to the Artboard tool (%1) to add, resize or duplicate artboards</source>
-        <translation>切換到工作區域工具 (%1) 以新增、調整大小或複製工作區域</translation>
     </message>
     <message>
         <source>Show %1</source>
@@ -34148,14 +34080,6 @@ Patchy 可以下載更新、取代這個 AppImage 並重新啟動。在此之前
     <message>
         <source>Click to place points, Shift keeps 45 degrees, %ALT%+drag draws freehand. Click the start point, double-click or press Enter to close.</source>
         <translation>按一下可放置點，按住 Shift 可保持 45 度，%ALT%+拖曳可徒手繪製。按一下起點、按兩下或按 Enter 即可封閉。</translation>
-    </message>
-    <message>
-        <source>Lasso: drag around the area to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. Press %ALT% mid-drag and let go of the button to click straight segments until %ALT% is released.</source>
-        <translation>套索：沿區域周圍拖曳以選取。Shift+拖曳加入，%SUBTRACT_KEY%+拖曳減去，Shift+%SUBTRACT_KEY%+拖曳取交集。拖曳時按下 %ALT% 並放開滑鼠按鈕，即可按一下繪製直線段，直到放開 %ALT%。</translation>
-    </message>
-    <message>
-        <source>Polygonal Lasso: click to place points. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Shift keeps 45 degrees, %ALT%+drag draws freehand. Click the start point, double-click or press Enter to close; Backspace removes the last point, Esc cancels.</source>
-        <translation>多邊形套索：按一下可放置點。以 Shift+點按開始為加入，以 %SUBTRACT_KEY%+點按開始為減去，以 Shift+%SUBTRACT_KEY%+點按開始為取交集。按住 Shift 可保持 45 度，%ALT%+拖曳可徒手繪製。按一下起點、按兩下或按 Enter 即可封閉；Backspace 刪除最後一個點，Esc 取消。</translation>
     </message>
     <message>
         <source>New &amp;Layer...</source>
@@ -34476,10 +34400,6 @@ Patchy 可以下載更新、取代這個 AppImage 並重新啟動。在此之前
     <message>
         <source>Drag a box or click four corners around a skewed area, then drag the corners or sides onto its edges. The arrow marks the top of the result; Enter straightens it into a rectangle.</source>
         <translation>拖出一個框或在傾斜區域周圍按一下四個角, 然後把各個角或邊拖到其邊緣上。箭頭標示結果的頂部; 按 Enter 將其拉正為矩形。</translation>
-    </message>
-    <message>
-        <source>Perspective Crop: drag a box or click four corners, then drag the corners or sides onto the edges of the area. Drag inside to move it, just outside a corner to rotate it (Shift snaps to 15 degrees). The arrow marks the top of the result. Enter crops and straightens, Esc clears the corners.</source>
-        <translation>透視裁切: 拖出一個框或按一下四個角, 然後把各個角或邊拖到區域的邊緣上。在內部拖曳可移動它, 在角的外側拖曳可旋轉它 (按住 Shift 以 15 度為間隔)。箭頭標示結果的頂部。按 Enter 裁切並拉正, 按 Esc 清除四個角。</translation>
     </message>
     <message>
         <source>Size of the tool palette&apos;s icons and buttons, relative to the interface scale.</source>
@@ -34895,10 +34815,6 @@ Patchy 可以下載更新、取代這個 AppImage 並重新啟動。在此之前
         <translation>紅眼</translation>
     </message>
     <message>
-        <source>Red Eye: click a red pupil, or drag a box around the eye. Pupil Size takes in more of the reddish rim, Darken Amount sets how dark the pupil gets.</source>
-        <translation>紅眼: 按一下紅色瞳孔，或在眼睛周圍拖出一個框。瞳孔大小越大，包含的偏紅邊緣越多；變暗量決定瞳孔變得多暗。</translation>
-    </message>
-    <message>
         <source>Pupil Size:</source>
         <translation>瞳孔大小:</translation>
     </message>
@@ -35253,24 +35169,8 @@ The open document keeps its blend modes either way.</source>
         <translation>套用</translation>
     </message>
     <message>
-        <source>Move: drag to move, Shift+drag keeps it horizontal or vertical, %ALT%+drag duplicates. %CTRL%+click selects a layer, Shift+click toggles it. %CTRL%+drag selects a rectangle, as does a drag on empty space with Auto-Select on.</source>
-        <translation>移動：拖曳以移動，Shift+拖曳保持水平或垂直，%ALT%+拖曳以複製。%CTRL%+點按選取圖層，Shift+點按切換選取。%CTRL%+拖曳框選；開啟自動選取時，在空白處拖曳也可框選。</translation>
-    </message>
-    <message>
         <source>&amp;Target Path</source>
         <translation>目標路徑(&amp;T)</translation>
-    </message>
-    <message>
-        <source>%1: Shift+click draws a line, %PICK_KEY%+click picks a color, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1：Shift+點按畫直線，%PICK_KEY%+點按拾取顏色，%ALT%+右鍵拖曳變更大小與柔和度。</translation>
-    </message>
-    <message>
-        <source>%1: %SOURCE_KEY%+click sets the source, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1：%SOURCE_KEY%+點按設定來源，Shift+點按畫直線，%ALT%+右鍵拖曳變更大小與柔和度。</translation>
-    </message>
-    <message>
-        <source>%1: Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1：Shift+點按畫直線，%ALT%+右鍵拖曳變更大小與柔和度。</translation>
     </message>
     <message>
         <source>%ALT%-click to hide the layer or the selection</source>
@@ -35411,10 +35311,6 @@ The open document keeps its blend modes either way.</source>
     <message>
         <source>Drag to measure, Shift keeps 45 degrees. Drag an end or the line to adjust it, %ALT%+drag an end to measure an angle.</source>
         <translation>拖曳以測量，Shift 保持 45 度。拖曳端點或線條可調整，%ALT%+拖曳端點可測量角度。</translation>
-    </message>
-    <message>
-        <source>Ruler: drag to measure, Shift keeps 45 degrees. Drag an end or the line to adjust it, %ALT%+drag an end to add a second leg and measure the angle between them. Straighten levels the line.</source>
-        <translation>尺標工具：拖曳以測量，Shift 保持 45 度。拖曳端點或線條可調整，%ALT%+拖曳端點可新增第二條邊並測量兩邊之間的角度。拉直會使線條水平。</translation>
     </message>
     <message>
         <source>Pick Tools</source>
@@ -36999,10 +36895,6 @@ Locked: %1</source>
         <translation>內容感知移動</translation>
     </message>
     <message>
-        <source>Content-Aware Move: draw around an object, then drag the selection to its new place. Move fills the spot it leaves, Extend keeps the original.</source>
-        <translation>內容感知移動：圈選物件，然後將選取範圍拖曳到新位置。「移動」會填滿留下的位置，「延伸」會保留原件。</translation>
-    </message>
-    <message>
         <source>Angle</source>
         <translation>角度</translation>
     </message>
@@ -37229,10 +37121,6 @@ Locked: %1</source>
     <message>
         <source>Drag to turn the view, Shift snaps to 15 degrees. Esc or Reset View turns it upright. The image does not change.</source>
         <translation>拖曳以旋轉檢視，Shift 以 15 度為步長。Esc 或「重設檢視」將其轉回正向。影像不變。</translation>
-    </message>
-    <message>
-        <source>Rotate View: drag to turn the view like a sheet of paper, Shift snaps to 15 degrees. Esc turns it upright. Only the view turns; the image is unchanged.</source>
-        <translation>旋轉檢視：拖曳以像轉動紙張一樣旋轉檢視，Shift 以 15 度為步長。Esc 將其轉回正向。只旋轉檢視，影像不變。</translation>
     </message>
     <message>
         <source>Hand Tools</source>
@@ -37465,10 +37353,6 @@ Locked: %1</source>
         <translation>變更色標</translation>
     </message>
     <message>
-        <source>%1: %SWAP_KEY%+drag paints with %2, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1：%SWAP_KEY%+拖曳以%2繪製，Shift+點按畫直線，%ALT%+右鍵拖曳變更大小與柔和度。</translation>
-    </message>
-    <message>
         <source>Pages as layers</source>
         <translation>頁面作為圖層</translation>
     </message>
@@ -37495,10 +37379,6 @@ Locked: %1</source>
     <message>
         <source>Type, then commit: the letters become a selection and no layer is made. Shift+click adds, %ALT%+click subtracts, Shift+%ALT%+click intersects.</source>
         <translation>輸入後確認：文字會變成選取範圍，不建立圖層。Shift+按一下為增加，%ALT%+按一下為減去，Shift+%ALT%+按一下為交集。</translation>
-    </message>
-    <message>
-        <source>Type Mask: click or drag a box and type. %CTRL%+Enter makes a selection from the letters; Shift adds, %ALT% subtracts, Shift+%ALT% intersects. Esc cancels.</source>
-        <translation>文字遮色片：按一下或拖曳出文字框後輸入。%CTRL%+Enter 以文字建立選取範圍；Shift 增加，%ALT% 減去，Shift+%ALT% 交集。Esc 取消。</translation>
     </message>
     <message>
         <source>Type Tools</source>
@@ -38434,10 +38314,6 @@ Locked: %1</source>
     <message>
         <source>Files dropped on a canvas:</source>
         <translation>拖放到版面上的檔案：</translation>
-    </message>
-    <message>
-        <source>%MOVE_KEY%+drag moves the selected pixels.</source>
-        <translation>%MOVE_KEY%+拖曳可移動選取的像素。</translation>
     </message>
     <message>
         <source>Add to Assets</source>
@@ -39775,7 +39651,7 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation>以生成 1 張不超過 261 萬畫素的圖為例：純文字生圖 %1，編輯 1 張輸入圖共 %2。</translation>
     </message>
     <message>
-        <source>Send to models</source>
+        <source>Poker Dealer</source>
         <translation>發牌手</translation>
     </message>
     <message>

@@ -1,3 +1,7 @@
+#include "ui/export_metadata_editor.hpp"
+#include "ui/edit_session_clock.hpp"
+#include "formats/metadata/metadata_containers.hpp"
+#include <QHeaderView>
 #include <QJsonDocument>
 #include <QJsonArray>
 #include "ui/ultimate_big_bang.hpp"
@@ -39,6 +43,9 @@
 #include "ui/text_font_service.hpp"
 #include <QRawFont>
 #include "ui/theme_manager.hpp"
+#include "ui/photo_critique.hpp"
+#include "ui/options_flow_layout.hpp"
+#include "ui/canvas_assistant.hpp"
 #include "ui/web_export.hpp"
 #include "ui/zoomable_image_preview.hpp"
 #include <QApplication>
@@ -809,7 +816,7 @@ public:
     auto* disk = w.findChild<QAbstractButton*>("welcomeScratchSettings");
     auto* capacity = disk->findChild<QLabel*>("welcomeScratchCapacity");
     auto* usage = disk->findChild<QProgressBar*>("welcomeScratchUsage");
-    require(title && title->isVisible() && title->text().contains("1.46.43"), "current release at startup");
+    require(title && title->isVisible() && title->text().contains("1.46.44"), "current release at startup");
     require(title->mapTo(&w, QPoint(0,0)).x()<w.width()/3, "release at top left");
     require(history && previous && previous->isHidden(), "history initially folded");
     require(capacity->text().contains('\n') && capacity->height() >= capacity->sizeHint().height()
@@ -842,10 +849,10 @@ public:
     notes->setMaximumWidth(QWIDGETSIZE_MAX);
     history->click();
     const auto past = previous->findChildren<QToolButton*>("welcomePastRelease");
-    require(previous->isVisible() && past.size()==5 && past.front()->text()=="1.46.42"
-            && past.back()->text()=="1.44.38","five latest prior releases in order");
+    require(previous->isVisible() && past.size()==5 && past.front()->text()=="1.46.43"
+            && past.back()->text()=="1.44.39","five latest prior releases in order");
     past.front()->click();
-    require(previous->findChild<QTextBrowser*>()->toPlainText().contains("1.46.42"),"offline history text");
+    require(previous->findChild<QTextBrowser*>()->toPlainText().contains("1.46.43"),"offline history text");
     history->click();
     auto* welcome=w.findChild<QPushButton*>("welcomeHotkeys");
     auto* menu=welcome->menu();
@@ -927,7 +934,8 @@ public:
     require(w.canvas_->primary_color().rgb()==patch.pixelColor(0,0).rgb(),"reference eyedropper reads original pixels");
     ref->findChild<QToolButton*>("pinOpenDocument")->click();
     require(w.document().width()==45 && w.document().height()==31,"open original reference at native resolution");
-    ref->close();
+    ref->findChild<QToolButton*>("pinClose")->click();
+    require(w.findChild<QWidget*>("pinDismissAnimation") && !ref->isVisible(),"pin closes with shared dust effect");
     w.activate_document_session(*src);
     show_ocr_clipboard(&w,{},src->title,src->canvas);
     auto* dock=w.findChild<QDockWidget*>("studio.bigBangDock");
@@ -996,6 +1004,10 @@ public:
     QTimer::singleShot(300,&settle,&QEventLoop::quit);settle.exec();
     auto* strip=w.findChild<QListWidget*>("studioOneStepProjects");
     require(strip && strip->count()==3 && !strip->item(0)->icon().isNull(),"OneStep displays open projects");
+    const auto ruler_clear = [&] {
+      return w.canvas_->mapToGlobal(QPoint(0,0)).x() >= strip->mapToGlobal(QPoint(strip->width(),0)).x();
+    };
+    require(ruler_clear(),"OneStep reserves the canvas and ruler space");
     const QPoint target=strip->visualItemRect(strip->item(0)).center();
     QMimeData layers;
     layers.setData(kLayerDragMimeType,layer_ids_to_mime_data({group_id}));
@@ -1005,6 +1017,7 @@ public:
     require(w.active_session()==dst && dst->document.layers().back().children().front().bounds()==original,
             "layer panel copies group at exact coordinates across different canvas sizes");
     w.activate_document_session(*src);
+    require(ruler_clear(),"OneStep keeps ruler clear across tab changes");
     w.select_layers_in_layer_list({child_id},child_id);
     const auto press=src->canvas->mapToGlobal(src->canvas->view_transform().map_to_widget({56,65}).toPoint());
     const auto end=strip->viewport()->mapToGlobal(target);
@@ -1317,6 +1330,126 @@ public:
     require(w.document_tabs_->count()==documents, "consolidate restores each document tab");
     std::cout<<"PASS welcome profiles, pinned image sampling and document, phrase shelves and dock, folder delete/undo, two OneStep routes and PSD reread"<<std::endl;
   }
+  static void check_release_panels(){
+    app_settings().setValue("customActions/groups", QVariantMap{{"Editing",QStringList{"新建白图层"}}});
+    MainWindow window;
+    window.resize(1250,800);
+    window.show();
+    auto* actions = window.findChild<QTreeWidget*>("studioActionList");
+    require(actions && actions->header()->visualIndex(2)==0 && actions->treePosition()==0,
+            "color column precedes tree disclosure");
+    require(!actions->findItems("Editing",Qt::MatchExactly).isEmpty(),"persisted action group");
+    HotkeyEditorPanel editor(window.hotkey_registry_, window.menuBar());
+    editor.resize(650,450);editor.show();
+    auto* categories=editor.findChild<QListWidget*>("hotkeyCategories");
+    require(categories && categories->count()>4,"shortcut categories");
+    categories->setCurrentRow(1);
+    Document doc(20,20,PixelFormat::rgba8());
+    QImage pixels(20,20,QImage::Format_RGBA8888);pixels.fill(Qt::green);
+    doc.add_pixel_layer("Image",pixels_from_image_native(pixels));
+    window.add_document_session(doc,"Timing");
+    auto* clock=EditSessionClock::forCanvas(window.canvas_);
+    require(clock && !clock->opened,"new document has a creation clock");
+    clock->setActive(true);
+    QThread::msleep(35);
+    clock->setActive(false);
+    auto elapsed=clock->elapsed();
+    QThread::msleep(15);
+    require(elapsed>=30 && elapsed==clock->elapsed(),"clock pauses and resumes");
+    auto* lap=window.findChild<QWidget*>("documentSessionTiming");
+    auto* lapButton=lap->findChildren<QToolButton*>().last();
+    lapButton->click();lapButton->click();
+    require(clock->laps.size()==2,"lap marks belong to document");
+    const auto dir=qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+    auto* stamp=window.findChild<QToolButton*>("proofWatermarkSettings");
+    auto* toggle=window.findChild<QToolButton*>("proofWatermarkToggle");
+    require(stamp->toolButtonStyle()==Qt::ToolButtonIconOnly && !stamp->toolTip().isEmpty(),"icon-only watermark settings");
+    auto* dealer=window.findChild<QToolButton*>("studioPokerDealer");
+    auto* one=window.findChild<QToolButton*>("studioOneStep");
+    require(dealer && one && !dealer->icon().pixmap(20,20).isNull() && dealer->x()<one->x(),"dealer icon and order");
+
+    for(auto mode:{ColorSchemePreference::Light,ColorSchemePreference::Dark}){
+      ThemeManager::instance().set_preference(mode,false);QApplication::processEvents();
+      auto setting=stamp->icon().pixmap(36,36).toImage();
+      require(!setting.isNull() && setting!=toggle->icon().pixmap(36,36).toImage(),"watermark settings is distinct");
+      if(!dir.isEmpty()){
+        auto suffix=mode==ColorSchemePreference::Light?"light":"dark";
+        editor.grab().save(dir+"/hotkeys-"+suffix+".png");
+        stamp->grab().save(dir+"/watermark-"+suffix+".png");
+      }
+    }
+    QTimer::singleShot(0,[] {
+      auto* panel=qobject_cast<QDialog*>(QApplication::activeModalWidget());
+      auto fields=panel->findChildren<QLineEdit*>(QString(),Qt::FindDirectChildrenOnly);
+      require(fields.size()>=7,"editable EXIF controls");
+      for(auto [i,value] : std::array<std::pair<int,const char*>,3>{{{1,"Test camera"},{5,"-31.25"},{6,"121.5"}}}){
+        fields[i]->setText(value); fields[i]->setModified(true);
+      }
+      panel->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+    });
+    require(edit_export_metadata(&window,doc,{20,20},"1 KB"),"accept export metadata");
+    WebExportSettings cfg;
+    cfg.metadata=metadata::MetadataPolicy::All;
+    cfg.metadata_edit=std::make_shared<WebExportMetadata>(WebExportMetadata{doc.file_info(),doc.print_settings(),false,1});
+    for(auto format:{WebExportFormat::Jpeg,WebExportFormat::Png}){
+      auto job=web_export_job(cfg,format,{20,20});
+      auto result=WebExportPreviewEngine::encode(doc,job,WebExportPreviewEngine::prepare(doc,job.geometry,true,nullptr));
+      require(result.bytes!=nullptr,"metadata output encoded");
+      auto camera=metadata::summarize_camera(metadata::extract_file_info(*result.bytes));
+      require(camera.model=="Test camera" && camera.latitude && camera.longitude &&
+              std::abs(*camera.latitude+31.25)<0.00001 && std::abs(*camera.longitude-121.5)<0.00001,
+              "EXIF camera and GPS survive output");
+    }
+    std::cout<<"PASS document timing, action color column, action groups, shortcut categories, watermark themes, JPEG/PNG metadata"<<std::endl;
+  }
+  static void check_assistant_themes(){
+    MainWindow w;w.resize(1250,800);w.show();
+    QWidget bar;auto* flow=new FlowLayout(&bar,0,0);flow->setContentsMargins(0,0,0,0);
+    QSet<QWidget*> widgets;
+    for(int group:{0,2,1}){
+      auto* b=new QPushButton("Tool");b->setFixedSize(80,22);b->setProperty("moveFoldGroup",group);flow->addWidget(b);widgets.insert(b);
+    }
+    flow->set_rows({widgets});
+    require(flow->measure_rows(250).folded_groups.front()==0 && flow->measure_rows(170).folded_groups.front()==1
+            && flow->measure_rows(90).folded_groups.front()==2,"distribution folds before alignment");
+    QWidget canvas;canvas.resize(900,450);canvas.show();
+    install_canvas_assistant(&canvas,{[] {return QJsonArray{};},[]{return QImage{};},[]{return qint64(-1);},{},{},{}});
+    auto* launch=canvas.findChild<QPushButton*>("canvasAssistantLaunch");
+    require(launch,"canvas assistant entry");launch->click();
+    auto* composer=canvas.findChild<QWidget*>("assistantComposer");
+    auto* entry=composer->findChild<QPlainTextEdit*>();
+    auto* dialog=canvas.findChild<QDialog*>();
+    entry->setPlainText("比较两张参考图");
+    require(dialog->findChild<QPlainTextEdit*>()->toPlainText()==entry->toPlainText(),"shared canvas draft");
+    QImage ref(40,30,QImage::Format_RGB32);ref.fill(Qt::green);
+    QApplication::clipboard()->setImage(ref);entry->paste();entry->paste();
+    auto* refs=composer->findChild<QToolButton*>();require(refs->text().contains("2"),"paste two images");
+    QMetaObject::invokeMethod(refs->menu(),"aboutToShow");refs->menu()->actions().last()->trigger();
+    require(refs->text().contains("1"),"remove a reference");
+    for(auto* button:dialog->findChildren<QPushButton*>())if(button->text()=="接口设置")button->click();
+    require(dialog->findChildren<QDialog*>().isEmpty() && dialog->findChild<QLineEdit*>(),"inline account settings");
+    const auto dir=qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+    auto* operations=w.shape_boolean_buttons(&w);
+    PhotoScore score(nullptr);score.resize(380,76);
+    for(auto mode:{ColorSchemePreference::Dark,ColorSchemePreference::Light}){
+      ThemeManager::instance().set_preference(mode,false);QApplication::processEvents();
+      score.reveal(2);QEventLoop loop;QTimer::singleShot(940,&loop,&QEventLoop::quit);loop.exec();
+      const auto name=mode==ColorSchemePreference::Dark?"dark":"light";
+      const auto image=score.grab().toImage();
+      require((image.pixelColor(10,15).lightness()<145)==(mode==ColorSchemePreference::Dark),"score surface follows theme");
+      if(!dir.isEmpty()){image.save(dir+"/score-"+name+".png");dialog->grab().save(dir+"/accounts-"+name+".png");}
+      for(auto state:{QIcon::Normal,QIcon::Disabled}){
+        for(auto* button:operations->findChildren<QToolButton*>()){
+          const auto glyph=button->icon().pixmap(QSize(22,22),state).toImage();
+          int readable=0;for(int y=0;y<glyph.height();++y)for(int x=0;x<glyph.width();++x){
+            auto pixel=glyph.pixelColor(x,y);if(pixel.alpha()>128 && std::abs(pixel.lightness()-theme().window_bg.lightness())>45)++readable;
+          }
+          require(readable>=12,"boolean icon visible in enabled and disabled states");
+        }
+      }
+    }
+    std::cout<<"PASS assistant draft, references, inline settings, light and dark score and icons"<<std::endl;
+  }
   static void check_inspector_paints(const QString& dir) {
     MainWindow w;
     w.show();
@@ -1356,14 +1489,8 @@ public:
           canvas->set_zoom(previous);
         }
         if (tab == 0) {
-          auto *f = tabs->currentWidget()->findChild<QComboBox *>(
-              "inspectorColorFormat");
-          require(f && f->currentText() == "HSB", "HSB default");
-          f->setCurrentIndex(1);
-          for (auto *spin : tabs->currentWidget()->findChildren<QSpinBox *>())
-            require(spin->prefix().isEmpty(), "numeric clipboard values");
-          f->setCurrentIndex(2);
-          f->setCurrentIndex(0);
+          require(tabs->currentWidget()->findChild<QWidget*>("patchyAdvancedColorPicker") &&
+                  tabs->currentWidget()->findChild<QWidget*>("documentColorStrip"),"shared picker and document colors");
           const auto capture = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
           if (!capture.isEmpty())
             dlg->grab().save(capture + "/shape-picker.png");
@@ -2054,7 +2181,7 @@ public:
       QApplication::processEvents();
       require(w.findChild<QDockWidget *>("customActionsDock")->isHidden(),
               "welcome hides actions");
-      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.46.43 Beta");
+      const auto studioTitle = QStringLiteral("Patchy Pro 2026 · 1.46.44 Beta");
       require(w.windowTitle() == studioTitle, "welcome window title");
       {
         const QString folder = dir + "/Templates";
@@ -2426,7 +2553,7 @@ public:
     require(w.tool_palette_customization_.two_columns, "persisted toolbar");
 
     auto* item = w.action_tree_->currentItem();
-    require(item && item->text(0)=="Workflow" && !item->icon(0).isNull(), "persisted name and color");
+    require(item && item->text(0)=="Workflow" && item->data(2,Qt::UserRole).value<QColor>().isValid(), "persisted name and color");
     const auto* cmd = w.hotkey_registry_.find_command("recorded.Workflow");
     require(cmd && cmd->action && cmd->action->shortcut()==QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F12), "persisted shortcut");
     cmd->action->trigger();
@@ -3157,8 +3284,8 @@ public:
         QMouseEvent press(QEvent::MouseButtonPress,pos,w.canvas_->mapToGlobal(pos),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
         QApplication::sendEvent(w.canvas_,&press);
         if (auto *dialog = w.findChild<QDialog *>("inspectorPaintPicker")) {
-          if (auto *hex = dialog->findChild<QLineEdit *>("inspectorPaintHex"))
-            sample = QColor("#" + hex->text());
+          if (auto *hex = dialog->findChild<QLineEdit *>("patchyColorHtmlEdit"))
+            sample = QColor(hex->text());
           dialog->reject();
         }
       });
@@ -3204,6 +3331,8 @@ int main(int argc, char **argv) {
   patchy::ui::openai::isolate_key_stores_for_testing(tmp.filePath("test-credentials"));
   patchy::ui::LocalizationManager::instance().set_language(qEnvironmentVariable("PATCHY_TEST_LANGUAGE", QStringLiteral("en")), false);
   try {
+    if(argc==2 && QByteArray(argv[1])=="--check-release-panels"){patchy::ui::StudioActionTest::check_release_panels();return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-assistant-themes"){patchy::ui::StudioActionTest::check_assistant_themes();return 0;}
     if (argc == 3 && QByteArray(argv[1]) == "--check-bill-fonts") {
       using namespace patchy::ui;
       const QDir fonts(QCoreApplication::applicationDirPath()+"/fonts/patchy-pro");

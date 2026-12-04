@@ -565,6 +565,9 @@ const ThemePalette& light_palette() {
 
     // Everything below is a place where a mechanical flip is the wrong answer.
 
+    light.panel_card_border = rgb(0x858b90);
+    light.field_border = rgb(0x777f85);
+    light.text_disabled = rgb(0x686e73);
     light.script_card_bg = light.window_bg;
     light.script_keyword = rgb(0x185e9d);
     light.script_literal = rgb(0x18675e);

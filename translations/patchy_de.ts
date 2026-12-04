@@ -26662,26 +26662,6 @@ Freier Speicher: %5</translation>
         <translation>Klicken Sie auf einen Punkt, um zwischen Eck- und Übergangspunkt zu wechseln.</translation>
     </message>
     <message>
-        <source>Pen: click to add points, drag for curves. On a path, click a segment to add a point, click a point to delete it, %ALT%+click converts it, %CTRL%+drag selects or moves points.</source>
-        <translation>Zeichenstift: Klicken Sie, um Punkte hinzuzufügen, ziehen Sie für Kurven. Auf einem Pfad fügt ein Klick auf ein Segment einen Punkt hinzu, ein Klick auf einen Punkt löscht ihn, %ALT%+Klick wandelt ihn um, %CTRL%+Ziehen wählt Punkte aus oder verschiebt sie.</translation>
-    </message>
-    <message>
-        <source>Direct Select: click or marquee points, drag points or handles. Shift adds, arrows nudge, Delete removes, %CTRL%+T transforms the selected points.</source>
-        <translation>Direktauswahl: Klicken Sie auf Punkte oder ziehen Sie ein Auswahlrechteck um sie, ziehen Sie Punkte oder Griffe. Shift fügt hinzu, Pfeiltasten verschieben schrittweise, Delete entfernt, %CTRL%+T transformiert die ausgewählten Punkte.</translation>
-    </message>
-    <message>
-        <source>Add Anchor Point: click a path segment to insert a point.</source>
-        <translation>Ankerpunkt hinzufügen: Klicken Sie auf ein Pfadsegment, um einen Punkt einzufügen.</translation>
-    </message>
-    <message>
-        <source>Delete Anchor Point: click a point to remove it.</source>
-        <translation>Ankerpunkt löschen: Klicken Sie auf einen Punkt, um ihn zu entfernen.</translation>
-    </message>
-    <message>
-        <source>Convert Point: click a point to switch it between corner and smooth.</source>
-        <translation>Punkt umwandeln: Klicken Sie auf einen Punkt, um zwischen Eck- und Übergangspunkt zu wechseln.</translation>
-    </message>
-    <message>
         <source>Marquee Tools</source>
         <translation>Auswahlrechteck-Werkzeuge</translation>
     </message>
@@ -31453,10 +31433,6 @@ Y: %2
         <translation>Objekt entfernen</translation>
     </message>
     <message>
-        <source>Patch: draw around the area to fix, then drag the selection to a clean source area, or press Enter to remove the object automatically</source>
-        <translation>Ausbessern: Umfahren Sie den zu korrigierenden Bereich und ziehen Sie die Auswahl dann auf einen sauberen Quellbereich, oder drücken Sie Enter, um das Objekt automatisch zu entfernen</translation>
-    </message>
-    <message>
         <source>Fill the selection from its surroundings with the content-aware search (Enter)</source>
         <translation>Die Auswahl mit der inhaltsbasierten Suche aus ihrer Umgebung füllen (Enter)</translation>
     </message>
@@ -32347,10 +32323,6 @@ In Bilder umgewandelt: %1.</translation>
     <message>
         <source>Reset the crop box to the canvas (Esc)</source>
         <translation>Zuschneiderahmen auf die Arbeitsfläche zurücksetzen (Esc)</translation>
-    </message>
-    <message>
-        <source>Crop: drag the handles to crop or extend the canvas (%ALT% resizes about the center), drag inside to lay out a new box, drag outside it to rotate. Enter crops, Esc resets the box.</source>
-        <translation>Freistellen: Griffe ziehen, um zuzuschneiden oder die Arbeitsfläche zu erweitern (%ALT% skaliert um die Mitte), innen ziehen für einen neuen Rahmen, außerhalb ziehen zum Drehen. Eingabe schneidet zu, Esc setzt den Rahmen zurück.</translation>
     </message>
     <message>
         <source>Ratio</source>
@@ -33464,10 +33436,6 @@ Patchy kann das Update herunterladen, dieses AppImage ersetzen und neu starten. 
         <translation>Auf leere Fläche ziehen, um eine Zeichenfläche hinzuzufügen; eine Zeichenfläche ziehen, um sie mit ihrem Inhalt zu verschieben (%ALT% kopiert sie); einen Griff ziehen, um die Größe zu ändern; auf + klicken, um daneben eine hinzuzufügen.</translation>
     </message>
     <message>
-        <source>Artboard: drag on empty space to add an artboard, drag one or its name to move it with its content (%ALT% copies it), drag a handle to resize it, click + to add one beside it, double-click a name to rename it. Arrows nudge.</source>
-        <translation>Zeichenfläche: Auf leere Fläche ziehen, um eine Zeichenfläche hinzuzufügen; eine Zeichenfläche oder ihren Namen ziehen, um sie mit Inhalt zu verschieben (%ALT% kopiert sie); einen Griff ziehen, um die Größe zu ändern; auf + klicken, um daneben eine hinzuzufügen; auf einen Namen doppelklicken, um ihn umzubenennen. Pfeiltasten verschieben schrittweise.</translation>
-    </message>
-    <message>
         <source>Move Tools</source>
         <translation>Verschieben-Werkzeuge</translation>
     </message>
@@ -33813,30 +33781,6 @@ Patchy kann das Update herunterladen, dieses AppImage ersetzen und neu starten. 
         </translation>
     </message>
     <message>
-        <source>Rectangular Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a square and %SUBTRACT_KEY% draws from the center.</source>
-        <translation>Auswahlrechteck: Ziehen, um auszuwählen. Umschalt+Ziehen fügt hinzu, %SUBTRACT_KEY%+Ziehen zieht ab, Umschalt+%SUBTRACT_KEY%+Ziehen bildet die Schnittmenge. Ohne Auswahl zeichnet Umschalt ein Quadrat und %SUBTRACT_KEY% vom Mittelpunkt aus.</translation>
-    </message>
-    <message>
-        <source>Elliptical Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a circle and %SUBTRACT_KEY% draws from the center.</source>
-        <translation>Auswahlellipse: Ziehen, um auszuwählen. Umschalt+Ziehen fügt hinzu, %SUBTRACT_KEY%+Ziehen zieht ab, Umschalt+%SUBTRACT_KEY%+Ziehen bildet die Schnittmenge. Ohne Auswahl zeichnet Umschalt einen Kreis und %SUBTRACT_KEY% vom Mittelpunkt aus.</translation>
-    </message>
-    <message>
-        <source>Magnetic Lasso: click an edge and follow it; click to pin a point. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Backspace removes the last point, Enter closes, Esc cancels.</source>
-        <translation>Magnetisches Lasso: Auf eine Kante klicken und ihr folgen; ein Klick setzt einen Punkt. Mit Umschalt+Klick beginnen, um hinzuzufügen, mit %SUBTRACT_KEY%+Klick, um abzuziehen, mit Umschalt+%SUBTRACT_KEY%+Klick für die Schnittmenge. Rücktaste entfernt den letzten Punkt, Eingabe schließt, Esc bricht ab.</translation>
-    </message>
-    <message>
-        <source>Magic Wand: click a color to select it. Shift+click adds, %SUBTRACT_KEY%+click subtracts, Shift+%SUBTRACT_KEY%+click intersects.</source>
-        <translation>Zauberstab: Auf eine Farbe klicken, um sie auszuwählen. Umschalt+Klick fügt hinzu, %SUBTRACT_KEY%+Klick zieht ab, Umschalt+%SUBTRACT_KEY%+Klick bildet die Schnittmenge.</translation>
-    </message>
-    <message>
-        <source>Quick Select: paint over the area to select; later strokes add to it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
-        <translation>Schnellauswahl: Über den Bereich malen, um ihn auszuwählen; weitere Striche fügen hinzu. Umschalt+Ziehen fügt hinzu, %SUBTRACT_KEY%+Ziehen zieht ab.</translation>
-    </message>
-    <message>
-        <source>Object Selection: drag a box around an object or click it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
-        <translation>Objektauswahl: Einen Rahmen um ein Objekt ziehen oder darauf klicken. Umschalt+Ziehen fügt hinzu, %SUBTRACT_KEY%+Ziehen zieht ab.</translation>
-    </message>
-    <message>
         <source>Daily</source>
         <translation>Täglich</translation>
     </message>
@@ -34133,10 +34077,6 @@ Patchy kann das Update herunterladen, dieses AppImage ersetzen und neu starten. 
         <translation>Punkte und Griffe auswählen und ziehen. %ALT%+Klick wählt einen ganzen Teilpfad aus, %ALT%+Ziehen an einem Griff trennt das Paar, %CTRL% wechselt zur Pfadauswahl. Delete entfernt die ausgewählten Punkte.</translation>
     </message>
     <message>
-        <source>Path Select: click a shape to select it, drag to move it, %ALT%+drag to duplicate it. %CTRL%+T transforms the path, Delete removes the selected shape.</source>
-        <translation>Pfadauswahl: Klicken Sie auf eine Form, um sie auszuwählen, ziehen Sie, um sie zu verschieben, %ALT%+Ziehen dupliziert sie. %CTRL%+T transformiert den Pfad, Delete entfernt die ausgewählte Form.</translation>
-    </message>
-    <message>
         <source>Prevent Auto-Nesting</source>
         <translation>Automatisches Einordnen verhindern</translation>
     </message>
@@ -34151,14 +34091,6 @@ Patchy kann das Update herunterladen, dieses AppImage ersetzen und neu starten. 
     <message>
         <source>&amp;Vibrance...</source>
         <translation>&amp;Dynamik...</translation>
-    </message>
-    <message>
-        <source>Switch to the Artboard tool to add, resize or duplicate artboards</source>
-        <translation>Zum Zeichenflächen-Werkzeug wechseln, um Zeichenflächen hinzuzufügen, zu skalieren oder zu duplizieren</translation>
-    </message>
-    <message>
-        <source>Switch to the Artboard tool (%1) to add, resize or duplicate artboards</source>
-        <translation>Zum Zeichenflächen-Werkzeug (%1) wechseln, um Zeichenflächen hinzuzufügen, zu skalieren oder zu duplizieren</translation>
     </message>
     <message>
         <source>Show %1</source>
@@ -34266,14 +34198,6 @@ Patchy kann das Update herunterladen, dieses AppImage ersetzen und neu starten. 
     <message>
         <source>Click to place points, Shift keeps 45 degrees, %ALT%+drag draws freehand. Click the start point, double-click or press Enter to close.</source>
         <translation>Klicken, um Punkte zu setzen, Umschalt hält 45 Grad ein, %ALT%+Ziehen zeichnet freihand. Zum Schließen auf den Startpunkt klicken, doppelklicken oder Eingabe drücken.</translation>
-    </message>
-    <message>
-        <source>Lasso: drag around the area to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. Press %ALT% mid-drag and let go of the button to click straight segments until %ALT% is released.</source>
-        <translation>Lasso: Um den Bereich ziehen, um ihn auszuwählen. Umschalt+Ziehen fügt hinzu, %SUBTRACT_KEY%+Ziehen zieht ab, Umschalt+%SUBTRACT_KEY%+Ziehen bildet die Schnittmenge. Während des Ziehens %ALT% drücken und die Maustaste loslassen, um gerade Segmente zu klicken, bis %ALT% losgelassen wird.</translation>
-    </message>
-    <message>
-        <source>Polygonal Lasso: click to place points. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Shift keeps 45 degrees, %ALT%+drag draws freehand. Click the start point, double-click or press Enter to close; Backspace removes the last point, Esc cancels.</source>
-        <translation>Polygon-Lasso: Klicken, um Punkte zu setzen. Mit Umschalt+Klick beginnen, um hinzuzufügen, mit %SUBTRACT_KEY%+Klick, um abzuziehen, mit Umschalt+%SUBTRACT_KEY%+Klick für die Schnittmenge. Umschalt hält 45 Grad ein, %ALT%+Ziehen zeichnet freihand. Zum Schließen auf den Startpunkt klicken, doppelklicken oder Eingabe drücken; Rücktaste entfernt den letzten Punkt, Esc bricht ab.</translation>
     </message>
     <message>
         <source>New &amp;Layer...</source>
@@ -34594,10 +34518,6 @@ Patchy kann das Update herunterladen, dieses AppImage ersetzen und neu starten. 
     <message>
         <source>Drag a box or click four corners around a skewed area, then drag the corners or sides onto its edges. The arrow marks the top of the result; Enter straightens it into a rectangle.</source>
         <translation>Ziehen Sie einen Rahmen auf oder klicken Sie vier Ecken um einen verzerrten Bereich, und ziehen Sie dann die Ecken oder Seiten auf seine Kanten. Der Pfeil zeigt die Oberkante des Ergebnisses; Enter richtet ihn zu einem Rechteck aus.</translation>
-    </message>
-    <message>
-        <source>Perspective Crop: drag a box or click four corners, then drag the corners or sides onto the edges of the area. Drag inside to move it, just outside a corner to rotate it (Shift snaps to 15 degrees). The arrow marks the top of the result. Enter crops and straightens, Esc clears the corners.</source>
-        <translation>Perspektivisches Freistellen: Rahmen aufziehen oder vier Ecken klicken, dann die Ecken oder Seiten auf die Kanten des Bereichs ziehen. Innen ziehen verschiebt ihn, knapp außerhalb einer Ecke ziehen dreht ihn (Umschalt rastet in 15-Grad-Schritten ein). Der Pfeil zeigt die Oberkante des Ergebnisses. Enter stellt frei und richtet aus, Esc entfernt die Ecken.</translation>
     </message>
     <message>
         <source>Size of the tool palette&apos;s icons and buttons, relative to the interface scale.</source>
@@ -35013,10 +34933,6 @@ Patchy kann das Update herunterladen, dieses AppImage ersetzen und neu starten. 
         <translation>Rote Augen</translation>
     </message>
     <message>
-        <source>Red Eye: click a red pupil, or drag a box around the eye. Pupil Size takes in more of the reddish rim, Darken Amount sets how dark the pupil gets.</source>
-        <translation>Rote Augen: Klicken Sie auf eine rote Pupille oder ziehen Sie einen Rahmen um das Auge. Pupillengröße nimmt mehr vom rötlichen Rand mit, Abdunkelungsbetrag legt fest, wie dunkel die Pupille wird.</translation>
-    </message>
-    <message>
         <source>Pupil Size:</source>
         <translation>Pupillengröße:</translation>
     </message>
@@ -35372,24 +35288,8 @@ Das geöffnete Dokument behält seine Füllmethoden in beiden Fällen.</translat
         <translation>Anwenden</translation>
     </message>
     <message>
-        <source>Move: drag to move, Shift+drag keeps it horizontal or vertical, %ALT%+drag duplicates. %CTRL%+click selects a layer, Shift+click toggles it. %CTRL%+drag selects a rectangle, as does a drag on empty space with Auto-Select on.</source>
-        <translation>Verschieben: Ziehen verschiebt, Umschalt+Ziehen hält es waagerecht oder senkrecht, %ALT%+Ziehen dupliziert. %CTRL%+Klick wählt eine Ebene aus, Umschalt+Klick schaltet sie um. %CTRL%+Ziehen wählt ein Rechteck aus, mit „Autom. auswählen“ auch Ziehen auf leerer Fläche.</translation>
-    </message>
-    <message>
         <source>&amp;Target Path</source>
         <translation>Ziel&amp;pfad</translation>
-    </message>
-    <message>
-        <source>%1: Shift+click draws a line, %PICK_KEY%+click picks a color, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1: Umschalt+Klick zeichnet eine Linie, %PICK_KEY%+Klick nimmt eine Farbe auf, %ALT%+Rechtsziehen ändert Größe und Weichheit.</translation>
-    </message>
-    <message>
-        <source>%1: %SOURCE_KEY%+click sets the source, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1: %SOURCE_KEY%+Klick legt die Quelle fest, Umschalt+Klick zeichnet eine Linie, %ALT%+Rechtsziehen ändert Größe und Weichheit.</translation>
-    </message>
-    <message>
-        <source>%1: Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1: Umschalt+Klick zeichnet eine Linie, %ALT%+Rechtsziehen ändert Größe und Weichheit.</translation>
     </message>
     <message>
         <source>%ALT%-click to hide the layer or the selection</source>
@@ -35530,10 +35430,6 @@ Das geöffnete Dokument behält seine Füllmethoden in beiden Fällen.</translat
     <message>
         <source>Drag to measure, Shift keeps 45 degrees. Drag an end or the line to adjust it, %ALT%+drag an end to measure an angle.</source>
         <translation>Zum Messen ziehen, Umschalt hält 45 Grad. Ein Ende oder die Linie ziehen, um sie anzupassen, %ALT%+Ziehen an einem Ende misst einen Winkel.</translation>
-    </message>
-    <message>
-        <source>Ruler: drag to measure, Shift keeps 45 degrees. Drag an end or the line to adjust it, %ALT%+drag an end to add a second leg and measure the angle between them. Straighten levels the line.</source>
-        <translation>Lineal: zum Messen ziehen, Umschalt hält 45 Grad. Ein Ende oder die Linie ziehen, um sie anzupassen, %ALT%+Ziehen an einem Ende fügt einen zweiten Schenkel hinzu und misst den Winkel dazwischen. Gerade ausrichten macht die Linie waagerecht.</translation>
     </message>
     <message>
         <source>Pick Tools</source>
@@ -37119,10 +37015,6 @@ Fixiert: %1</translation>
         <translation>Inhaltsbasiert verschieben</translation>
     </message>
     <message>
-        <source>Content-Aware Move: draw around an object, then drag the selection to its new place. Move fills the spot it leaves, Extend keeps the original.</source>
-        <translation>Inhaltsbasiert verschieben: Umranden Sie ein Objekt und ziehen Sie die Auswahl an seinen neuen Platz. Verschieben füllt die frei werdende Stelle, Erweitern behält das Original.</translation>
-    </message>
-    <message>
         <source>Angle</source>
         <translation>Winkel</translation>
     </message>
@@ -37349,10 +37241,6 @@ Fixiert: %1</translation>
     <message>
         <source>Drag to turn the view, Shift snaps to 15 degrees. Esc or Reset View turns it upright. The image does not change.</source>
         <translation>Ziehen dreht die Ansicht, Umschalt rastet in 15-Grad-Schritten ein. Esc oder Ansicht zurücksetzen richtet sie wieder gerade aus. Das Bild ändert sich nicht.</translation>
-    </message>
-    <message>
-        <source>Rotate View: drag to turn the view like a sheet of paper, Shift snaps to 15 degrees. Esc turns it upright. Only the view turns; the image is unchanged.</source>
-        <translation>Ansicht drehen: Ziehen dreht die Ansicht wie ein Blatt Papier, Umschalt rastet in 15-Grad-Schritten ein. Esc richtet sie wieder gerade aus. Nur die Ansicht dreht sich, das Bild bleibt unverändert.</translation>
     </message>
     <message>
         <source>Hand Tools</source>
@@ -37586,10 +37474,6 @@ Fixiert: %1</translation>
         <translation>Farbunterbrechung ändern</translation>
     </message>
     <message>
-        <source>%1: %SWAP_KEY%+drag paints with %2, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1: %SWAP_KEY%+Ziehen malt mit %2, Umschalt+Klick zeichnet eine Linie, %ALT%+Rechtsziehen ändert Größe und Weichheit.</translation>
-    </message>
-    <message>
         <source>Pages as layers</source>
         <translation>Seiten als Ebenen</translation>
     </message>
@@ -37616,10 +37500,6 @@ Fixiert: %1</translation>
     <message>
         <source>Type, then commit: the letters become a selection and no layer is made. Shift+click adds, %ALT%+click subtracts, Shift+%ALT%+click intersects.</source>
         <translation>Text eingeben, dann bestätigen: Die Buchstaben werden zur Auswahl, es entsteht keine Ebene. Umschalt+Klick fügt hinzu, %ALT%+Klick zieht ab, Umschalt+%ALT%+Klick bildet die Schnittmenge.</translation>
-    </message>
-    <message>
-        <source>Type Mask: click or drag a box and type. %CTRL%+Enter makes a selection from the letters; Shift adds, %ALT% subtracts, Shift+%ALT% intersects. Esc cancels.</source>
-        <translation>Textmaske: Klicken oder einen Rahmen ziehen und tippen. %CTRL%+Eingabe erstellt eine Auswahl aus den Buchstaben; Umschalt fügt hinzu, %ALT% zieht ab, Umschalt+%ALT% bildet die Schnittmenge. Esc bricht ab.</translation>
     </message>
     <message>
         <source>Type Tools</source>
@@ -38568,10 +38448,6 @@ Fixiert: %1</translation>
     <message>
         <source>Files dropped on a canvas:</source>
         <translation>Auf eine Arbeitsfläche gezogene Dateien:</translation>
-    </message>
-    <message>
-        <source>%MOVE_KEY%+drag moves the selected pixels.</source>
-        <translation>%MOVE_KEY%+Ziehen verschiebt die ausgewählten Pixel.</translation>
     </message>
     <message>
         <source>Add to Assets</source>
@@ -39915,7 +39791,7 @@ Dies kann nicht rückgängig gemacht werden. Die Dateien selbst werden nicht gel
         <translation>Ein Ausgabebild bis 2,61 MP: nur Text %1, Bearbeitung eines Eingabebildes %2.</translation>
     </message>
     <message>
-        <source>Send to models</source>
+        <source>Poker Dealer</source>
         <translation>An Modelle senden</translation>
     </message>
     <message>

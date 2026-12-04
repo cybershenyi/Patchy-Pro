@@ -83,7 +83,7 @@ class OpenAiImagesDialog final : public QDialog {
   // `window` may be null (the offscreen dialog sweep): the reference buttons and results
   // then have nowhere to go.
   explicit OpenAiImagesDialog(MainWindow* window, QWidget* parent = nullptr, bool docked = false);
-  void show_operation(Tab tab);
+  void show_operation(Tab tab, bool focus_prompt = true);
   bool wants_selection_preview() const;
   void set_selection_preview(const QImage& image, QSize bounds = {});
   int selection_expansion() const;
@@ -297,6 +297,8 @@ class OpenAiImagesDialog final : public QDialog {
   QLabel* selection_caption_{nullptr};
   QWidget* selection_row_{};
   QButtonGroup* expansion_group_{};
+  QButtonGroup* reference_ranges_{};
+  int reference_scope() const;
   QLabel* expansion_hint_{};
   QLabel* selection_preview_{nullptr};
 

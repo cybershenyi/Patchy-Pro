@@ -1,3 +1,4 @@
+#include <QDockWidget>
 #include "ui/pinned_reference.hpp"
 #include "ui/one_step_panel.hpp"
 #include "ui/image_document_io.hpp"
@@ -1041,6 +1042,8 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   auto* one_step = new QToolButton(toolbar);
   one_step->setObjectName("studioOneStep");
   one_step->setText(QStringLiteral("OneStep"));
+  one_step->setIcon(QIcon(QStringLiteral(":/patchy/studio/onestep.png")));
+  one_step->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
   one_step->setCheckable(true);
   toolbar->addWidget(one_step);
   connect(one_step, &QToolButton::toggled, this, [this, panel = QPointer<OneStepPanel>()](bool open) mutable {
@@ -1076,19 +1079,26 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   auto* ocr = new QAction(this);
   register_document_action(ocr);
   auto* ocr_button = new QToolButton(toolbar);
+  ocr->setCheckable(true);
+  ocr->setIcon(QIcon(QStringLiteral(":/patchy/studio/bigbang.png")));
   ocr_button->setDefaultAction(ocr);
+  ocr_button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
   ocr_button->setObjectName("studioOcrClipboard");
   register_retranslation([ocr] {
     ocr->setText(QObject::tr("Big Bang"));
     ocr->setToolTip(QObject::tr("Recognize and copy text"));
   });
   toolbar->addWidget(ocr_button);
-  connect(ocr,&QAction::triggered,this,[this] {
-    if (!has_active_document()) return;
+  connect(ocr,&QAction::triggered,this,[this,ocr](bool open) {
+    if (!open) {
+      if (auto* dock = findChild<QDockWidget*>("studio.bigBangDock")) dock->hide();
+      return;
+    }
+    if (!has_active_document()) { ocr->setChecked(false); return; }
     finish_active_text_editor();
     QString error;
     const auto source = ocr_source_image(document(),std::nullopt,std::nullopt,&error);
-    if (!source) { show_status_error(error); return; }
+    if (!source) { ocr->setChecked(false); show_status_error(error); return; }
     show_ocr_clipboard(this,source->image,session().title,canvas_);
   });
   auto& proofs = ProofWatermarks::instance();
@@ -1154,9 +1164,20 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   }
   if (auto* action = findChild<QAction*>("filterQualityCopyAction")) {
     auto* quality = new QToolButton(toolbar);
+    quality->setObjectName("studioAreaCompression");
     quality->setDefaultAction(action);
+    const auto refresh = [quality,action] {
+      const auto language = LocalizationManager::instance().current_language();
+      quality->setText(language == "zh_TW" ? QStringLiteral("區域壓縮") :
+                       language.startsWith("zh") ? QStringLiteral("区域压缩") : QStringLiteral("Area Compress"));
+      quality->setIcon(QIcon(QStringLiteral(":/patchy/studio/area-compress.svg")));
+      quality->setToolTip(action->text() + "  " + action->shortcut().toString(QKeySequence::NativeText));
+    };
+    connect(action,&QAction::changed,quality,refresh);
+    register_retranslation(refresh);
+    refresh();
     quality->setAutoRaise(true);
-    quality->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    quality->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     toolbar->addWidget(quality);
   }
   export_button(QT_TR_NOOP("Save PSD, export and close"), "studio-export-archive", [this] { studio_quick_export(true); },

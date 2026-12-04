@@ -4,6 +4,7 @@
 #include <QImage>
 #include <QListWidget>
 #include <QPointer>
+#include <QSet>
 #include <functional>
 #include <optional>
 
@@ -29,6 +30,9 @@ public:
   void set_open(bool open);
 protected:
   bool handle_pointer_event(QObject*, QEvent*);
+  void mousePressEvent(QMouseEvent*) override;
+  void mouseMoveEvent(QMouseEvent*) override;
+  void mouseReleaseEvent(QMouseEvent*) override;
   void dragEnterEvent(QDragEnterEvent*) override;
   void dragMoveEvent(QDragMoveEvent*) override;
   void dropEvent(QDropEvent*) override;
@@ -38,6 +42,11 @@ private:
   bool accept_drag(QDropEvent*, bool drop);
   QTabWidget* tabs_;
   QPropertyAnimation* slide_;
+  QList<qint64> order_;
+  QSet<qint64> excluded_;
+  QPoint press_;
+  std::optional<qint64> pressed_;
+  bool reordering_{};
   bool open_{};
 };
 } // namespace patchy::ui

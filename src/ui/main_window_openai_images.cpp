@@ -417,10 +417,23 @@ QImage selection_thumbnail(const CanvasWidget& canvas, const QImage& composite, 
 
 }  // namespace
 
+namespace {
+class ImageToolsDock final : public QDockWidget {
+public:
+  using QDockWidget::QDockWidget;
+  std::function<void(bool)> enter_tools;
+protected:
+  void enterEvent(QEnterEvent* event) override {
+    QDockWidget::enterEvent(event);
+    if (enter_tools) enter_tools(false);
+  }
+};
+}
+
 void MainWindow::install_openai_docks() {
   auto* menu = menuBar()->findChild<QMenu*>("windowMenu");
   auto add = [this, menu](const char* id, const QString& title) {
-    auto* dock = new QDockWidget(title, this);
+    auto* dock = new ImageToolsDock(title, this);
     dock->setObjectName(id);
     addDockWidget(Qt::RightDockWidgetArea, dock);
     if (menu) menu->addAction(dock->toggleViewAction());
@@ -503,6 +516,25 @@ void MainWindow::install_openai_docks() {
     });
     timer->start(150);
   });
+  tools->enter_tools = [this, last_session = std::int64_t{-1}, last_region = QRegion{},
+                        last_mask = qint64{}, last_bounds = QRect{}](bool just_opened) mutable {
+    auto* dialog = qobject_cast<OpenAiImagesDialog*>(openai_images_dialog_.data());
+    if (!dialog || !has_active_document() || !canvas_ || !canvas_->has_selection()) {
+      last_session = -1;
+      return;
+    }
+    const auto selection = canvas_->capture_selection_snapshot();
+    const bool changed = last_session != session().session_id || last_region != selection.selection ||
+                         last_mask != selection.mask_alpha.cacheKey() || last_bounds != selection.mask_bounds;
+    if (changed || just_opened) dialog->show_operation(OpenAiImagesDialog::EditTab, false);
+    last_session = session().session_id;
+    last_region = selection.selection;
+    last_mask = selection.mask_alpha.cacheKey();
+    last_bounds = selection.mask_bounds;
+  };
+  connect(tools,&QDockWidget::visibilityChanged,tools,[tools](bool visible) {
+    if (visible) tools->enter_tools(true);
+  });
 }
 
 void MainWindow::open_openai_images_dialog(bool edit_selection) {
@@ -510,6 +542,7 @@ void MainWindow::open_openai_images_dialog(bool edit_selection) {
   if (!dock) return;
   dock->show();
   dock->raise();
+  static_cast<ImageToolsDock*>(dock)->enter_tools(false);
   auto* dialog = qobject_cast<OpenAiImagesDialog*>(openai_images_dialog_.data());
   if (dialog) dialog->show_operation(edit_selection ? OpenAiImagesDialog::EditTab : OpenAiImagesDialog::RemoveTab);
 }

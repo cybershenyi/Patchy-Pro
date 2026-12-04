@@ -1,5 +1,12 @@
 #include "ui/app_settings.hpp"
 #include <QDockWidget>
+#include <QGraphicsEffect>
+#include <QPainter>
+#include <QShortcut>
+#include <QVariantAnimation>
+#include <QStyle>
+#include <cmath>
+#include "ui/localization.hpp"
 #include <QDrag>
 #include <QDragEnterEvent>
 #include <QElapsedTimer>
@@ -49,9 +56,58 @@ QStringList split_tokens(const QString &text, bool characters) {
   }
   return result;
 }
+// One cached paint source for every word, with a short reveal from top to bottom.
+class WordBurst final : public QGraphicsEffect {
+ public:
+  qreal progress{};
+ protected:
+  void draw(QPainter* painter) override {
+    QPoint origin;
+    const auto source = sourcePixmap(Qt::LogicalCoordinates, &origin, NoPad);
+    if (source.isNull()) return;
+    const auto extent = source.deviceIndependentSize();
+    const int bands = std::clamp(int(extent.height()/30), 1, 12);
+    for (int i=0; i<bands; ++i) {
+      const qreal phase = std::clamp((progress - .28*i/bands)/.64, 0., 1.);
+      painter->save();
+      painter->setOpacity(phase);
+      painter->setClipRect(QRectF(origin.x(), origin.y()+extent.height()*i/bands,
+                                  extent.width(), extent.height()/bands+0.5), Qt::IntersectClip);
+      painter->drawPixmap(QPointF(origin)+QPointF(0,4*(1-phase)),source);
+      painter->restore();
+    }
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing);
+    painter->translate(origin + QPoint(std::min(36,int(extent.width()/2)),std::min(17,int(extent.height()/2))));
+    painter->setOpacity(std::sin(progress*3.14159)*.85);
+    for (int i=0;i<9;++i) {
+      painter->rotate(40);
+      const auto r=(8+18*progress)*(i%2 ? .78 : 1.);
+      painter->setPen(QPen(i%2 ? QColor("#b6eaff") : QColor("#66bcff"),1.8,Qt::SolidLine,Qt::RoundCap));
+      painter->drawLine(QPointF(r,0),QPointF(r+5*(1-progress),0));
+    }
+    painter->restore();
+  }
+};
 class WordTiles final : public QWidget {
 public:
  explicit WordTiles(QLabel* status) : status_(status), flow_(new FlowLayout(this, 4, 5)) {}
+ int count() const { return cells_.size(); }
+ void reveal() {
+   if (!isVisible() || style()->styleHint(QStyle::SH_Widget_Animation_Duration,nullptr,this) <= 0) return;
+   auto* effect = new WordBurst;
+   setGraphicsEffect(effect);
+   auto* anim = new QVariantAnimation(this);
+   anim->setDuration(820);
+   anim->setStartValue(0.);
+   anim->setEndValue(1.);
+   connect(anim,&QVariantAnimation::valueChanged,effect,[effect](const QVariant& value) {
+     effect->progress=value.toReal();
+     effect->update();
+   });
+   connect(anim,&QVariantAnimation::finished,this,[this] { setGraphicsEffect(nullptr); });
+   anim->start(QAbstractAnimation::DeleteWhenStopped);
+ }
  void appendLine(const QString& line) {
    if (!cells_.isEmpty()) pending_ += QLatin1Char('\n');
    for (const auto& token : split_tokens(line, false)) {
@@ -289,12 +345,24 @@ class BigBangDock final : public QDockWidget {
 public:
   explicit BigBangDock(QMainWindow* parent) : QDockWidget(QObject::tr("Big Bang"), parent) {
     setObjectName("studio.bigBangDock");
-    auto* scroll = new QScrollArea;
+    scroll = new QScrollArea;
+    scroll->setObjectName("bigBangContentScroll");
+    scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
-    auto* panel = new QWidget;
+    panel = new QWidget;
     auto* layout = new QVBoxLayout(panel);
-    layout->setSpacing(8);
+    layout->setSpacing(6);
+    status = new QLabel;
+    status->setObjectName("bigBangStatus");
+    status->setTextFormat(Qt::PlainText);
+    status->setWordWrap(true);
+    layout->addWidget(status);
+    setFocusPolicy(Qt::StrongFocus);
+    auto* escape = new QShortcut(QKeySequence(Qt::Key_Escape),this);
+    escape->setContext(Qt::WidgetWithChildrenShortcut);
+    connect(escape,&QShortcut::activated,this,&QWidget::hide);
     auto section = [&](const char* title, QWidget* body, const char* key) {
       auto* header = new QToolButton;
       header->setText(QObject::tr(title));
@@ -319,14 +387,13 @@ public:
     auto* result = new QWidget;
     result_layout = new QVBoxLayout(result);
     result_layout->setContentsMargins(0, 0, 0, 4);
-    status = new QLabel;
-    status->setTextFormat(Qt::PlainText);
-    status->setWordWrap(true);
-    result_layout->addWidget(status);
     all = new QPushButton(QObject::tr("Copy all"));
     result_layout->addWidget(all, 0, Qt::AlignRight);
     connect(all, &QPushButton::clicked, this, [this] {
-      if (current) QApplication::clipboard()->setText(current->property("bigBangLines").toStringList().join('\n'));
+      if (current) {
+        QApplication::clipboard()->setText(current->property("bigBangLines").toStringList().join('\n'));
+        status->setText(QObject::tr("Copied to clipboard"));
+      }
     });
     section(QT_TRANSLATE_NOOP("QObject", "Recognized words"), result, "words");
     for (bool global : {false,true}) {
@@ -344,6 +411,9 @@ public:
     layout->addWidget(credit);
     scroll->setWidget(panel);
     setWidget(scroll);
+    panel->installEventFilter(this);
+    connect(this,&QDockWidget::topLevelChanged,this,[this] { schedule_fit(); });
+    connect(this,&QDockWidget::visibilityChanged,this,[this] { schedule_fit(); });
     bind(nullptr, {});
   }
   void bind(QWidget* owner, const QString& title) {
@@ -352,19 +422,26 @@ public:
     local->bind(owner);
     show_result();
   }
-  void show_result() {
+  void show_result(bool animate=false) {
     if (words) delete words;
     words = new WordTiles(status);
-    result_layout->insertWidget(1, words);
+    result_layout->insertWidget(0, words);
     const QStringList lines = current ? current->property("bigBangLines").toStringList() : QStringList{};
     for (const auto& line : lines) words->appendLine(line);
     const auto message = current ? current->property("bigBangStatus").toString() : QString();
-    status->setText(message);
+    const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+    QString label = message;
+    if (!lines.isEmpty()) label = (zh ? QStringLiteral("识别完成 · %1 个词块") : QStringLiteral("Ready · %1 words")).arg(words->count());
+    else if (label.isEmpty()) label = zh ? QStringLiteral("等待识别") : QStringLiteral("Ready to scan");
+    status->setText(label);
+    if (animate && !lines.isEmpty()) QTimer::singleShot(0, words, &WordTiles::reveal);
+    schedule_fit();
     all->setEnabled(!lines.isEmpty());
   }
   void changeEvent(QEvent* event) override {
     QDockWidget::changeEvent(event);
     if (event->type() != QEvent::LanguageChange || !credit) return;
+    show_result();
     setWindowTitle(QObject::tr("Big Bang"));
     toggleViewAction()->setToolTip(windowTitle());
     credit->setText(QObject::tr("Inspired by Smartisan BigBang"));
@@ -374,6 +451,37 @@ public:
       if (!source.isEmpty()) header->setText(QObject::tr(source.constData()));
     }
   }
+  bool eventFilter(QObject* obj,QEvent* e) override {
+    if (obj == panel && e->type()==QEvent::LayoutRequest) schedule_fit();
+    return QDockWidget::eventFilter(obj,e);
+  }
+  void schedule_fit() {
+    if (fit_pending || !isVisible() || !isFloating()) return;
+    fit_pending=true;
+    QTimer::singleShot(0,this,[this] {
+      fit_pending=false;
+      if (!isVisible() || !isFloating() || !widget()->isVisible()) return;
+      const auto area=screen()->availableGeometry().adjusted(4,4,-4,-4);
+      const int chrome=std::max(0,height()-scroll->height())+2*scroll->frameWidth();
+      const int available=std::max(1,area.height()-std::max(0,frameGeometry().height()-height()));
+      const auto measure=[&](int w) {
+        return std::max(panel->layout()->totalHeightForWidth(w),panel->layout()->totalMinimumSize().height())+chrome+8;
+      };
+      int w=std::min(area.width(),std::max(width(),360));
+      int h=measure(w);
+      while (h>available && w<area.width()) {
+        w=std::min(w+64,area.width());
+        h=measure(w);
+      }
+      resize(w,std::min(available,h));
+      const auto frame=frameGeometry();
+      move(std::clamp(frame.left(),area.left(),std::max(area.left(),area.right()-frame.width()+1)),
+           std::clamp(frame.top(),area.top(),std::max(area.top(),area.bottom()-frame.height()+1)));
+    });
+  }
+  QWidget* panel{};
+  QScrollArea* scroll{};
+  bool fit_pending{};
   QLabel* credit{};
   QPointer<QWidget> current;
   QString document_title;
@@ -407,6 +515,8 @@ void show_ocr_clipboard(QMainWindow* parent, QImage image, const QString& title,
   dock->bind(owner, title);
   dock->show();
   dock->raise();
+  if (dock->isFloating()) dock->activateWindow();
+  dock->setFocus(Qt::OtherFocusReason);
   if (image.isNull()) return;
   const auto request = owner->property("bigBangRequest").toULongLong() + 1;
   owner->setProperty("bigBangRequest", request);
@@ -449,7 +559,7 @@ void show_ocr_clipboard(QMainWindow* parent, QImage image, const QString& title,
       owner->setProperty("bigBangStatus", QObject::tr("Click to copy. Drag across words to copy them together."));
     }
     owner->setProperty("bigBangLines", out->lines);
-    if (dock && dock->current == owner) dock->show_result();
+    if (dock && dock->current == owner) dock->show_result(true);
 
   });
   QObject::connect(worker, &QThread::finished, worker, &QObject::deleteLater);

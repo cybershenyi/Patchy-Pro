@@ -5,6 +5,14 @@
 #include "ui/theme_qss.hpp"
 
 #include <QCoreApplication>
+#include <QGraphicsOpacityEffect>
+#include <QImageReader>
+#include <QPropertyAnimation>
+#include <QRegularExpression>
+#include <QTabBar>
+#include <QTabWidget>
+#include <QToolButton>
+#include "ui/localization.hpp"
 #include <QDialog>
 #include <QThread>
 #include <QTimer>
@@ -327,5 +335,88 @@ bool request_file_rename(QWidget* parent, const QString& current_path,
   (void)exec_dialog(dialog);
   return renamed;
 }
+
+#ifdef Q_OS_MACOS
+void suggest_dropped_image_name(QTabWidget* tabs, QWidget* canvas, const QString& path,
+                                std::function<void(const QString&)> accept) {
+  const QFileInfo info(path);
+  static const QRegularExpression opaque(QStringLiteral(
+      "^(?:(?:mmexport|wx_camera)[_-]?[0-9]{10,}|(?:(?:wx|img)[_-]?)?(?:[a-f0-9]{16,}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}|(?=[a-z0-9]*[0-9])(?=[a-z0-9]*[a-z])[a-z0-9]{26,}))$"),
+      QRegularExpression::CaseInsensitiveOption);
+  if (!opaque.match(info.completeBaseName()).hasMatch() ||
+      !QImageReader::supportedImageFormats().contains(info.suffix().toLower().toLatin1())) return;
+  canvas->setProperty("imageNamingSource",path);
+  QTimer::singleShot(2200,canvas,[=] {
+    if (tabs->indexOf(canvas)<0 || canvas->property("imageNamingSource").toString()!=path) return;
+    auto result = std::make_shared<QString>();
+    auto* worker = QThread::create([path,result] {
+      QImageReader file(path);
+      file.setAutoTransform(true);
+      const auto size=file.size();
+      if (size.isValid() && std::max(size.width(),size.height())>1700)
+        file.setScaledSize(size.scaled(1700,1700,Qt::KeepAspectRatio));
+      const auto image=file.read();
+      if (!image.isNull()) *result=suggested_image_stem(image);
+    });
+    QObject::connect(worker,&QThread::finished,canvas,[=] {
+      const auto ext=split_file_name(info.fileName()).extension;
+      if (canvas->property("imageNamingSource").toString()!=path || result->isEmpty() || !file_name_problem(*result,ext).isEmpty() || tabs->indexOf(canvas)<0) return;
+      const auto proposed=*result+ext;
+      auto* card=new QFrame(tabs);
+      card->setObjectName("droppedImageNameSuggestion");
+      card->setProperty("imageNamingSource",path);
+      card->setAutoFillBackground(true);
+      card->setFrameShape(QFrame::StyledPanel);
+      card->setFocusPolicy(Qt::NoFocus);
+      card->hide();
+      QObject::connect(canvas,&QObject::destroyed,card,&QObject::deleteLater);
+      const bool zh=LocalizationManager::instance().current_language().startsWith("zh");
+      auto* row=new QHBoxLayout(card);
+      row->setContentsMargins(7,4,7,4);
+      auto* preview=new QLabel(card);
+      preview->setTextFormat(Qt::PlainText);
+      preview->setText(preview->fontMetrics().elidedText(proposed,Qt::ElideMiddle,190));
+      preview->setToolTip(proposed);
+      row->addWidget(preview);
+      auto* apply=new QToolButton(card);
+      apply->setObjectName("applyDroppedImageName");
+      apply->setText(zh ? QStringLiteral("采用图中名称") : QStringLiteral("Use image name"));
+      apply->setToolTip(QDir(info.absolutePath()).filePath(proposed));
+      auto* skip=new QToolButton(card);
+      skip->setText(zh ? QStringLiteral("忽略") : QStringLiteral("Dismiss"));
+      for(auto* button:{apply,skip}) { button->setFocusPolicy(Qt::NoFocus); row->addWidget(button); }
+      QObject::connect(skip,&QToolButton::clicked,card,&QWidget::deleteLater);
+      QObject::connect(apply,&QToolButton::clicked,card,[=] { accept(QDir(info.absolutePath()).filePath(proposed)); card->deleteLater(); });
+      auto* opacity=new QGraphicsOpacityEffect(card);
+      card->setGraphicsEffect(opacity);
+      auto* fade=new QPropertyAnimation(opacity,"opacity",card);
+      auto present=[=] {
+        if (tabs->currentWidget()!=canvas) {
+          if (card->property("presented").toBool()) card->deleteLater();
+          return;
+        }
+        if(card->property("presented").toBool()) return;
+        card->setProperty("presented",true);
+        card->adjustSize();
+        auto* bar=tabs->tabBar();
+        const auto anchor=bar->mapTo(tabs,bar->tabRect(tabs->indexOf(canvas)).bottomLeft());
+        card->move(std::clamp(anchor.x(),0,std::max(0,tabs->width()-card->width())),anchor.y()+4);
+        opacity->setOpacity(0);
+        card->show(); card->raise();
+        fade->setDuration(340); fade->setStartValue(0.); fade->setEndValue(1.); fade->start();
+        QTimer::singleShot(5340,card,[=] {
+          fade->setDirection(QAbstractAnimation::Backward);
+          QObject::connect(fade,&QPropertyAnimation::finished,card,&QObject::deleteLater);
+          fade->start();
+        });
+      };
+      QObject::connect(tabs,&QTabWidget::currentChanged,card,present);
+      present();
+    });
+    QObject::connect(worker,&QThread::finished,worker,&QObject::deleteLater);
+    worker->start();
+  });
+}
+#endif
 
 }  // namespace patchy::ui

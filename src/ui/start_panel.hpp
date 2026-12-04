@@ -154,6 +154,7 @@ class StartPanel final : public QWidget {
   QWidget* recent_zoom_{};
   QPushButton* return_button_{};
   QPushButton* clipboard_button_{nullptr};
+  QBoxLayout* desktop_header_{nullptr};
   QWidget* column_{nullptr};
   QVBoxLayout* column_layout_{nullptr};
   QHBoxLayout* header_row_{nullptr};

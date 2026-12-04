@@ -9,6 +9,9 @@
 #include <QGridLayout>
 #include <QTimer>
 #include "ui/start_panel.hpp"
+#include "ui/welcome_release_notes.hpp"
+#include <QAbstractButton>
+#include <QStyleOptionFocusRect>
 #include "ui/scratch_location.hpp"
 #include <QProgressBar>
 #include <QTimer>
@@ -357,6 +360,30 @@ QWidget* thumbnail_slider(RecentFileList* list, const QString& key) {
   return group;
 }
 
+// Cocoa push buttons use a single-line size hint. The capacity card needs
+// room for both text lines, the usage bar and the layout margins.
+class ScratchCapacityButton final : public QAbstractButton {
+ public:
+  using QAbstractButton::QAbstractButton;
+  QSize sizeHint() const override { return layout()->sizeHint(); }
+  QSize minimumSizeHint() const override { return layout()->minimumSize(); }
+ protected:
+  void paintEvent(QPaintEvent*) override {
+    QPainter painter(this);
+    if (underMouse() || isDown()) {
+      painter.setRenderHint(QPainter::Antialiasing);
+      painter.setPen(Qt::NoPen);
+      painter.setBrush(palette().brush(QPalette::Midlight));
+      painter.drawRoundedRect(rect(), 4, 4);
+    }
+    if (hasFocus()) {
+      QStyleOptionFocusRect option;
+      option.initFrom(this);
+      option.rect = rect().adjusted(1,1,-1,-1);
+      style()->drawPrimitive(QStyle::PE_FrameFocusRect, &option, &painter, this);
+    }
+  }
+};
 }  // namespace
 
 StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
@@ -422,11 +449,12 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   usage->setTextVisible(false);
   usage->setFixedHeight(7);
   usage->setRange(0, 100);
-  auto* scratch = new QPushButton(this);
+  auto* scratch = new ScratchCapacityButton(this);
+  scratch->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+  scratch->setFocusPolicy(Qt::StrongFocus);
   scratch->setObjectName("welcomeScratchSettings");
   scratch->setAccessibleName(QCoreApplication::translate("patchy::ui::MainWindow", "Scratch disk"));
   scratch->setCursor(Qt::PointingHandCursor);
-  scratch->setStyleSheet(QStringLiteral("QPushButton#welcomeScratchSettings{border:0;border-radius:4px;background:transparent;} QPushButton#welcomeScratchSettings:hover{background:palette(midlight);}"));
   auto* capacity = new QVBoxLayout(scratch);
   capacity->setContentsMargins(6,5,6,5);
   spaceLabel->setAttribute(Qt::WA_TransparentForMouseEvents);
@@ -446,7 +474,7 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
     const bool known = volume.isReady() && total > 0 && free >= 0;
     usage->setVisible(known);
     usage->setAccessibleName(label);
-    spaceLabel->setToolTip(path);
+    spaceLabel->parentWidget()->setToolTip(path);
     if (!known) { spaceLabel->setText(label); return; }
     const QLocale locale;
     spaceLabel->setText(label + "\n" + (zh ? QStringLiteral("%1 可用，共 %2") : QStringLiteral("%1 free of %2"))
@@ -459,7 +487,17 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   connect(diskTimer, &QTimer::timeout, this, [this, refreshSpace] { if (isVisible()) refreshSpace(); });
   diskTimer->start(15000);
 #endif
+#ifdef Q_OS_WASM
   content_layout->addLayout(center_row);
+#else
+  desktop_header_ = new QBoxLayout(QBoxLayout::LeftToRight);
+  auto* notes = new WelcomeReleaseNotes(this);
+  desktop_header_->addWidget(notes, 1, Qt::AlignTop);
+  desktop_header_->addLayout(center_row, 2);
+  desktop_header_->setSpacing(ui_text_length(16));
+  content_layout->addLayout(desktop_header_);
+  retranslation_callbacks_.push_back([notes] { notes->retranslate(); });
+#endif
 #ifndef Q_OS_WASM
   content_layout->addSpacing(std::max(row_gap, 0));
 #endif
@@ -1322,6 +1360,9 @@ void StartPanel::pin_recent_header_buttons() {
 }
 
 void StartPanel::update_buttons_placement() {
+  if (desktop_header_) {
+    desktop_header_->setDirection(width() < ui_text_length(930) ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+  }
   pin_recent_header_buttons();
   const bool beside = buttons_fit_beside_header();
   buttons_beside_header_ = beside;

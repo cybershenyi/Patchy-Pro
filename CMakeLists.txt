@@ -1838,6 +1838,7 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       src/ui/recent_thumbnail_sources.cpp
       src/ui/start_panel.hpp
       src/ui/start_panel.cpp
+      src/ui/welcome_release_notes.cpp
       src/ui/smart_object_render.hpp
       src/ui/smart_object_render.cpp
       src/ui/divide_photos_dialog.hpp

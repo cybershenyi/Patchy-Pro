@@ -3732,6 +3732,9 @@ void MainWindow::create_docks() {
   for (const auto &spec : panel_specs)
     makeDock(spec);
   auto* big_bang = create_big_bang_dock(this);
+  if (auto* button = findChild<QToolButton*>("studioOcrClipboard")) {
+    connect(big_bang, &QDockWidget::visibilityChanged, button->defaultAction(), &QAction::setChecked);
+  }
   if (auto* menu = menuBar()->findChild<QMenu*>("windowMenu")) menu->addAction(big_bang->toggleViewAction());
   // The native docks own the contents. Keep the legacy layout model out
   // of the workspace splitter so it can never reserve canvas width.

@@ -853,6 +853,9 @@ QString photoshop_style_template() {
       border: 2px solid @accent_bright;
       padding: 0;
     }
+    QLabel#layerContentThumbnail[textGlyph="true"], QLabel#layerContentThumbnail[textGlyph="true"][layerTargetActive="true"] {
+      background: transparent; border: none; padding: 0;
+    }
     QToolButton#maskEditModeChip {
       background: @accent_bright;
       color: @text_on_accent_bright;

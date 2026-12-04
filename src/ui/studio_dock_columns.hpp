@@ -2,6 +2,8 @@
 
 #include "ui/app_settings.hpp"
 #include <QDockWidget>
+#include <QPainter>
+#include <QStyleOptionToolButton>
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -16,6 +18,39 @@
 
 namespace patchy::ui {
 
+// Center the ink on the clickable rectangle independently of the UI font baseline.
+class StudioHeaderButton final : public QToolButton {
+ public:
+  using QToolButton::QToolButton;
+ protected:
+  void changeEvent(QEvent* e) override {
+    QToolButton::changeEvent(e);
+    if (e->type()==QEvent::LanguageChange && objectName()=="bigBangClose") {
+      setAccessibleName(QObject::tr("Close"));
+      setToolTip(QObject::tr("Close") + QStringLiteral(" (Esc)"));
+    }
+  }
+  void paintEvent(QPaintEvent*) override {
+    QPainter painter(this);
+    QStyleOptionToolButton option;
+    initStyleOption(&option);
+    option.text.clear();
+    option.features = QStyleOptionToolButton::None;
+    style()->drawComplexControl(QStyle::CC_ToolButton, &option, &painter, this);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.translate(QRectF(rect()).center());
+    painter.setPen(QPen(palette().color(QPalette::ButtonText), 1.65, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    if (text()==QStringLiteral("≡")) {
+      for (const int y : {-4,0,4}) painter.drawLine(QPointF(-6,y),QPointF(6,y));
+    } else if (text()==QStringLiteral("×")) {
+      painter.drawLine(QPointF(-4.5,-4.5),QPointF(4.5,4.5));
+      painter.drawLine(QPointF(-4.5,4.5),QPointF(4.5,-4.5));
+    } else {
+      if (text()==QStringLiteral("«")) painter.scale(-1,1);
+      for (const int x : {-5,1}) painter.drawPolyline(QPolygonF{{qreal(x),-4},{x+4.,0},{qreal(x),4}});
+    }
+  }
+};
 // Follow the current Qt layout, including tab groups. A panel moved by the
 // user belongs to the column it actually occupies, regardless of its tool.
 class StudioDockColumns final : public QObject {
@@ -50,14 +85,25 @@ public:
       row->addWidget(name);
       row->addStretch(1);
       auto button = [&](QString text) {
-        auto *b = new QToolButton(title);
+        auto *b = new StudioHeaderButton(title);
         b->setText(text);
         b->setAutoRaise(true);
         b->setFocusPolicy(Qt::NoFocus);
-        b->setFixedSize(20, 20);
-        row->addWidget(b);
+        b->setFixedSize(26, 26);
+        row->addWidget(b,0,Qt::AlignVCenter);
         return b;
       };
+      if (d->objectName() == "studio.bigBangDock") {
+        auto* dismiss = button(QStringLiteral("×"));
+        dismiss->setObjectName("bigBangClose");
+        auto translate_close = [dismiss] {
+          dismiss->setAccessibleName(QObject::tr("Close"));
+          dismiss->setToolTip(QObject::tr("Close") + QStringLiteral(" (Esc)"));
+        };
+        translate_close();
+        connect(d,&QWidget::windowTitleChanged,dismiss,translate_close);
+        connect(dismiss,&QToolButton::clicked,d,&QWidget::hide);
+      }
       auto* options = button(QStringLiteral("≡"));
       auto* menu = new QMenu(options);
       auto* detach = menu->addAction(QStringLiteral("浮动／停靠"));

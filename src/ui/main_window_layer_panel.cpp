@@ -1162,21 +1162,6 @@ QString text_layer_summary(const Layer& layer, const Document& document) {
            color, flow, source);
 }
 
-int color_luminance(const QColor& color) {
-  return static_cast<int>(std::round((0.2126 * color.red()) + (0.7152 * color.green()) + (0.0722 * color.blue())));
-}
-
-QColor readable_text_thumbnail_color(const QColor& preferred, const QColor& background) {
-  const auto fallback = color_luminance(background) < 128 ? QColor(238, 244, 252) : QColor(32, 38, 48);
-  if (!preferred.isValid()) {
-    return fallback;
-  }
-  if (std::abs(color_luminance(preferred) - color_luminance(background)) >= 96) {
-    return preferred;
-  }
-  return fallback;
-}
-
 void draw_adjustment_thumbnail_frame(QPainter& painter, int size, const QColor& accent) {
   QLinearGradient background(QPointF(0.0, 0.0), QPointF(0.0, static_cast<double>(size)));
   background.setColorAt(0.0, QColor(68, 76, 87));
@@ -1632,24 +1617,10 @@ QPixmap layer_content_thumbnail(const Layer& layer, int document_width, int docu
     return pixmap;
   }
   if (layer_is_text(layer)) {
-    const QColor background(35, 38, 44);
     QPixmap pixmap(kSize, kSize);
-    pixmap.fill(background);
+    pixmap.fill(Qt::transparent);
     QPainter painter(&pixmap);
-    // The frame must be stroked without antialiasing: an AA 1px rect on integer
-    // coordinates leaves the left/top edges as one half-covered column but
-    // smears the right/bottom edges across two, which reads as a bevel.
-    painter.setPen(QPen(theme().layer_thumbnail_border, 1));
-    painter.drawRect(QRect(0, 0, kSize - 1, kSize - 1));
     painter.setRenderHint(QPainter::Antialiasing);
-    QColor text_color;
-    if (const auto found = layer.metadata().find(kLayerMetadataTextColor); found != layer.metadata().end()) {
-      const QColor stored(QString::fromStdString(found->second));
-      if (stored.isValid()) {
-        text_color = stored;
-      }
-    }
-    text_color = readable_text_thumbnail_color(text_color, background);
     auto font = painter.font();
     font.setBold(true);
     font.setPixelSize(std::max(6, (20 * kSize + kGlyph / 2) / kGlyph));
@@ -1675,17 +1646,13 @@ QPixmap layer_content_thumbnail(const Layer& layer, int document_width, int docu
         }
       }
     }
-    // Integer division floors, biasing a half-pixel remainder up/left, which offsets the
-    // down/right weight the drop shadow adds.
     const QPoint baseline = probe_baseline + QPoint((kSize - ink_rect.width()) / 2 - ink_rect.x(),
                                                     (kSize - ink_rect.height()) / 2 - ink_rect.y());
-    painter.setPen(QColor(12, 14, 18, 180));
-    painter.drawText(baseline + QPoint(1, 1), glyph);
-    painter.setPen(text_color);
+    painter.setPen(theme().text_primary);
     painter.drawText(baseline, glyph);
     if (font_badge && !missing_text_families_for_layer(layer).isEmpty()) {
       painter.scale(glyph_scale, glyph_scale);
-      draw_missing_font_thumbnail_badge(painter, kGlyph, background);
+      draw_missing_font_thumbnail_badge(painter, kGlyph, theme().layer_row_bg);
     }
     return pixmap;
   }
@@ -2138,7 +2105,8 @@ QWidget* make_layer_row_widget(const Layer& layer, QListWidgetItem* item, QWidge
     thumbnail->setToolTip(layer_content_thumbnail_tooltip(layer));
     thumbnail->setProperty("layerTargetActive", content_target_active);
     // Folder and artboard glyphs are icons, not tiles, so they get no slot ring (#514).
-    thumbnail->setProperty("layerThumbnailSlot", layer.kind() != LayerKind::Group);
+    thumbnail->setProperty("layerThumbnailSlot", layer.kind() != LayerKind::Group && !layer_is_text(layer));
+    thumbnail->setProperty("textGlyph", layer_is_text(layer));
     // Thumbnails stay enabled even when the layer is hidden: a disabled QLabel
     // repaints its pixmap through the style's grayscale disabled-icon filter,
     // and Photoshop keeps hidden-layer thumbnails full color (the eye already

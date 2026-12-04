@@ -213,6 +213,17 @@ class ReferenceList final : public QListWidget {
 };
 
 // Refit after Qt has measured wrapped model status text and reference tiles.
+void fit_dealer_board(QDialog* board) {
+  if (!board->isVisible()) {
+    board->adjustSize();
+    return;
+  }
+  const int width = board->width();
+  const auto* layout = board->layout();
+  const int height = layout->hasHeightForWidth() ? layout->totalHeightForWidth(width) : board->sizeHint().height();
+  board->resize(width, std::max(height, board->minimumSizeHint().height()));
+}
+
 class DealerDeckFit final : public QObject {
  public:
   DealerDeckFit(QWidget* surface, QWidget* viewport, std::function<void()> fit)
@@ -1308,6 +1319,7 @@ void OpenAiImagesDialog::build_ui() {
   expansion->setSpacing(3);
   expansion->addWidget(new QLabel(tr("Selection expansion"), selection_row_));
   expansion_group_ = new QButtonGroup(this);
+  expansion_group_->setObjectName("aiSelectionExpansion");
   const QStringList options{tr("No expansion"), tr("Small expansion"), tr("Large expansion")};
   for (int i = 0; i < options.size(); ++i) {
     auto* option = new QPushButton(options[i], selection_row_);
@@ -1580,7 +1592,8 @@ void OpenAiImagesDialog::build_ui() {
   scope->setObjectName("removeReferenceScope");
   auto* scopeRow = new FlowLayout(scope, 4, 3);
   scopeRow->setContentsMargins(0,0,0,0);
-  auto* ranges = new QButtonGroup(scope);
+  reference_ranges_ = new QButtonGroup(scope);
+  auto* ranges = reference_ranges_;
   for (const auto& label : {tr("Medium area"), tr("Large area"), tr("Extra large area")}) {
     auto* button = new QPushButton(label, scope);
     button->setCheckable(true);
@@ -1884,11 +1897,15 @@ void OpenAiImagesDialog::selected_result_changed(std::int64_t session_id, std::u
   results_group_->button(index)->setChecked(true);
 }
 
-void OpenAiImagesDialog::show_operation(Tab tab) {
-  if (busy()) return;
+int OpenAiImagesDialog::reference_scope() const {
+  return include_surroundings_->isChecked() ? reference_ranges_->checkedId() : -1;
+}
+
+void OpenAiImagesDialog::show_operation(Tab tab, bool focus_prompt) {
+  if (busy() || (!focus_prompt && dispatch_results_ && dispatch_results_->property("dealerConfiguring").toBool())) return;
   mode_tabs_->setCurrentIndex(tab);
   if (tab == RemoveTab) count_group_->button(1)->setChecked(true);
-  if (tab == EditTab) edit_prompt_edit_->setFocus(Qt::OtherFocusReason);
+  if (tab == EditTab && focus_prompt) edit_prompt_edit_->setFocus(Qt::OtherFocusReason);
 }
 
 void OpenAiImagesDialog::load_settings() {
@@ -2390,9 +2407,10 @@ void OpenAiImagesDialog::generate_masked(bool remove, DispatchLane* lane) {
   QRect region;
   QImage context;
   QImage coverage;
-  const bool selection_only = lane ? lane->scope<0 : !include_surroundings_->isChecked();
+  const int scope = lane ? lane->scope : reference_scope();
+  const bool selection_only = scope < 0;
   if (window_ == nullptr ||
-      !window_->openai_masked_source(&session_id, &region, &context, &coverage, &error, /*whole_when_none=*/!remove, !selection_only, lane ? lane->scope : -1, lane ? lane->expansion : selection_expansion())) {
+      !window_->openai_masked_source(&session_id, &region, &context, &coverage, &error, /*whole_when_none=*/!remove, !selection_only, scope, lane ? lane->expansion : selection_expansion())) {
     show_status(error.isEmpty() ? tr("Open a document first.") : error, true);
     return;
   }
@@ -2642,7 +2660,7 @@ void OpenAiImagesDialog::update_dispatch() {
       }
       for (auto* field:dispatch_results_->findChildren<QWidget*>())
         if (field->property("dealerLock").toBool()) field->setEnabled(true);
-      dispatch_results_->adjustSize();
+      fit_dealer_board(dispatch_results_);
     }
     dispatching_=false;
     set_busy(false);
@@ -2691,6 +2709,15 @@ void OpenAiImagesDialog::dispatch_models() {
   }
   if (dispatch_results_ && dispatch_results_->property("dealerConfiguring").toBool() &&
       dispatch_results_->property("dealerSession").toLongLong()==window_->openai_target_session_id()) {
+    // Returning from API settings keeps per-model overrides unless the user changed
+    // the corresponding control in the tools panel while the board was hidden.
+    auto* board = dispatch_results_;
+    if (board->property("panelExpansion").toInt() != selection_expansion())
+      board->findChild<QButtonGroup*>("dealerSelectionExpansion")->button(selection_expansion())->setChecked(true);
+    if (board->property("panelScope").toInt() != reference_scope()) {
+      for (auto* group : board->findChildren<QButtonGroup*>("dealerReferenceScope"))
+        group->button(reference_scope()+1)->setChecked(true);
+    }
     if (key_edit_->isModified()) save_remembered_key();
     dispatch_results_->setProperty("dealerConfiguring",false);
     dispatch_results_->show();dispatch_results_->raise();dispatch_results_->activateWindow();
@@ -2756,6 +2783,7 @@ void OpenAiImagesDialog::dispatch_models() {
   auto* dimensions = new QLabel(board);
   sample->addWidget(dimensions);
   auto* expand = new QButtonGroup(board);
+  expand->setObjectName("dealerSelectionExpansion");
   auto* expandControls = new QWidget(board);
   auto* expandLayout = new QVBoxLayout(expandControls);
   expandLayout->setContentsMargins(0,0,0,0);
@@ -2788,30 +2816,27 @@ void OpenAiImagesDialog::dispatch_models() {
   };
   sample->addStretch();
   deck->addLayout(sample);
-  auto* referenceBox = new QWidget(board);
+  auto* referenceBox = new QFrame(board);
+  referenceBox->setObjectName("dealerReferenceFrame");
+  set_themed_style(*referenceBox, QStringLiteral(
+      "QFrame#dealerReferenceFrame {border:1px solid @field_border; border-radius:7px; background:@field_bg_large;}"));
   referenceBox->setProperty("dealerLock", true);
   auto* referenceLayout = new QVBoxLayout(referenceBox);
-  referenceLayout->setContentsMargins(0, 0, 0, 0);
+  referenceLayout->setContentsMargins(9, 6, 9, 6);
+  referenceLayout->setSpacing(5);
   auto* referenceHeader = new QHBoxLayout;
   referenceHeader->addWidget(new QLabel(panel_text("Reference images", "参考图"), referenceBox));
-  referenceHeader->addStretch();
   auto* addReference = new QPushButton(tr("Add File..."), referenceBox);
   auto* pasteReference = new QPushButton(tr("Paste"), referenceBox);
   addReference->setObjectName("dealerAddReference");
   pasteReference->setObjectName("dealerPasteReference");
   referenceHeader->addWidget(addReference);
   referenceHeader->addWidget(pasteReference);
+  referenceHeader->addStretch();
   referenceLayout->addLayout(referenceHeader);
-  auto* referenceFrame = new QFrame(referenceBox);
-  referenceFrame->setObjectName("dealerReferenceFrame");
-  set_themed_style(*referenceFrame, QStringLiteral(
-      "QFrame#dealerReferenceFrame {border:1px solid @field_border; border-radius:7px; background:@field_bg_large;}"));
-  auto* referenceInset = new QVBoxLayout(referenceFrame);
-  referenceInset->setContentsMargins(5,5,5,5);
-  auto* refs = new QListView(referenceFrame);
+  auto* refs = new QListView(referenceBox);
   refs->setFrameShape(QFrame::NoFrame);
   refs->setStyleSheet(QStringLiteral("QListView#dealerReferences {border:0; background:transparent;}"));
-  referenceInset->addWidget(refs);
   refs->setObjectName("dealerReferences");
   refs->setViewMode(QListView::IconMode);
   refs->setMovement(QListView::Static);
@@ -2822,15 +2847,15 @@ void OpenAiImagesDialog::dispatch_models() {
   refs->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
   refs->setModel(references_list_->model());
   refs->setItemDelegate(new ReferenceDelegate(refs, [this](int row) { remove_reference(row); }));
-  referenceLayout->addWidget(referenceFrame);
+  referenceLayout->addWidget(refs);
   layout->addWidget(referenceBox);
   const auto fitReferences = [=, this] {
-    referenceFrame->setVisible(reference_count() > 0);
+    refs->setVisible(reference_count() > 0);
     refs->setFixedHeight(refs->gridSize().height() + refs->style()->pixelMetric(QStyle::PM_ScrollBarExtent));
     const bool room = reference_count() < openai::kMaxReferenceImages - (operation != CreateTab);
     addReference->setEnabled(room);
     pasteReference->setEnabled(room && clipboard_offers_reference());
-    board->adjustSize();
+    fit_dealer_board(board);
   };
   connect(refs->model(), &QAbstractItemModel::rowsInserted, board, fitReferences);
   connect(refs->model(), &QAbstractItemModel::rowsRemoved, board, fitReferences);
@@ -2895,6 +2920,7 @@ void OpenAiImagesDialog::dispatch_models() {
     auto* card = new QFrame(&dialog);
     card->setObjectName("dealerModel");
     card->setMinimumWidth(narrowScreen ? 186 : 225);
+    card->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
     // Distinct model outlines also identify their reference boxes in the photograph.
     const QColor colors[]{QColor(52,155,228), QColor(177,135,235), QColor(29,177,148), QColor(226,157,66)}; // color-literal-ok: Model identity palette on the range preview.
     const auto color = colors[rows.size() % 4];
@@ -2965,7 +2991,8 @@ void OpenAiImagesDialog::dispatch_models() {
     auto* scopes=new QHBoxLayout(scopeRow);
     scopes->setContentsMargins(0,0,0,0);scopes->setSpacing(2);
     auto* scope=new QButtonGroup(scopeRow);
-    const int initial=include_surroundings_->isChecked() ? settings.value("imageServices/removeScope",0).toInt()+1 : 0;
+    scope->setObjectName("dealerReferenceScope");
+    const int initial=reference_scope()+1;
     const QStringList captions={tr("None"),tr("Medium area"),tr("Large area"),tr("Extra large area")};
     for (int i=0;i<captions.size();++i) {
       auto* option=new QToolButton(scopeRow);
@@ -3061,7 +3088,7 @@ void OpenAiImagesDialog::dispatch_models() {
         break;
       }
     });
-    deck->addWidget(card);
+    deck->addWidget(card,1);
     rows.push_back({index,model,check,count,countRow,setting,scope,scopeRow,tiles,status,cancel,card,color});
   };
   for (const auto* model : kModelIds) add(0, QString::fromLatin1(model));
@@ -3177,7 +3204,7 @@ void OpenAiImagesDialog::dispatch_models() {
     if ((r.provider==0 && r.model!=model_combo_->currentData().toString()) || (r.provider==2 && current!=2)) {
       r.card->hide();
       auto* action=choices->addAction(r.model);
-      connect(action,&QAction::triggered,board,[card=r.card,action,board]{card->show();action->setEnabled(false);board->adjustSize();});
+      connect(action,&QAction::triggered,board,[card=r.card,action,board]{card->show();action->setEnabled(false);fit_dealer_board(board);});
     }
   }
   connect(more,&QPushButton::clicked,choices,[more,choices]{choices->popup(more->mapToGlobal(more->rect().center()));});
@@ -3221,6 +3248,8 @@ void OpenAiImagesDialog::dispatch_models() {
   connect(config,&QPushButton::clicked,board,[=,this] {
     if (busy()) return;
     board->hide();
+    board->setProperty("panelExpansion",selection_expansion());
+    board->setProperty("panelScope",reference_scope());
     board->setProperty("dealerConfiguring",true);
     mode_tabs_->setCurrentIndex(ConfigTab);
     for (QWidget* host=this;host;host=host->parentWidget()) {
@@ -3240,7 +3269,7 @@ void OpenAiImagesDialog::dispatch_models() {
 
   });
   const int availableWidth=board->screen()->availableGeometry().width()-32;
-  board->setMinimumWidth(std::min(availableWidth,std::max(860,surface->sizeHint().width()+48)));
+  board->setMinimumWidth(std::min(availableWidth, 780));
   scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   scroll->setSizeAdjustPolicy(QAbstractScrollArea::AdjustToContents);
   const auto fitDeck = [=] {
@@ -3252,7 +3281,7 @@ void OpenAiImagesDialog::dispatch_models() {
       height += scroll->style()->pixelMetric(QStyle::PM_ScrollBarExtent);
     if (height+2 == scroll->minimumHeight()) return;
     scroll->setFixedHeight(height+2);
-    board->adjustSize();
+    fit_dealer_board(board);
     if (board->isVisible()) {
       const auto room = board->screen()->availableGeometry();
       const int excess = board->frameGeometry().bottom() - room.bottom();
@@ -3312,7 +3341,7 @@ void OpenAiImagesDialog::dispatch_models() {
     board->setObjectName("dealerResults");
     submit->setText(tr("Waiting for results…"));submit->setEnabled(false);
     surface->updateGeometry();
-    board->adjustSize();
+    fit_dealer_board(board);
     task_timer_.invalidate(); task_sent_=false;
     set_busy(true,tr("Send to models")); dispatching_=true;
     for (auto& lane:lanes_) {
@@ -3331,8 +3360,14 @@ void OpenAiImagesDialog::dispatch_models() {
     }
   });
   timer->start(500);
-  board->adjustSize();
+  fit_dealer_board(board);
   const auto room=dispatch_button_->screen()->availableGeometry();
+  // Include the non-model columns and scroll frame in the opening width.
+  // On smaller displays the cards keep their usable minimum and scroll horizontally.
+  const int outside_viewport = board->width() - scroll->viewport()->width();
+  const int opening_width = std::min(availableWidth, std::max(board->width(),
+      deck->minimumSize().width() + outside_viewport + 2));
+  board->resize(opening_width,board->height());
   const auto anchor=dispatch_button_->mapToGlobal(QPoint(dispatch_button_->width(),dispatch_button_->height()));
   board->move(std::clamp(anchor.x()-board->width(),room.left(),std::max(room.left(),room.right()-board->width())),
               std::clamp(anchor.y()+4,room.top()+24,std::max(room.top()+24,room.bottom()-board->height()-24)));

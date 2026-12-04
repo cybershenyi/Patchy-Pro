@@ -3603,7 +3603,25 @@ bool MainWindow::open_dropped_files(QDropEvent* event, std::optional<std::int64_
     begin_open_batch();
     const auto open_batch = qScopeGuard([this] { end_open_batch(); });
     for (const auto& path : open_paths) {
+#ifdef Q_OS_MACOS
+      const auto first_new_id=next_session_id_;
+#endif
       open_document_path(path);
+#ifdef Q_OS_MACOS
+      for (const auto& opened:sessions_) {
+        if (opened->session_id<first_new_id || !same_stored_path(opened->path,path)) continue;
+        const auto id=opened->session_id;
+        suggest_dropped_image_name(document_tabs_,opened->canvas,path,[this,id,path](const QString& target) {
+          auto* doc=session_with_id(id);
+          if (!doc || !same_stored_path(doc->path,path)) return;
+          const auto renamed=rename_file_without_replacing(path,target);
+          if (renamed.status==FileRenameStatus::Renamed) adopt_renamed_document_path(path,target);
+          else if (renamed.status==FileRenameStatus::TargetExists) show_status_error(tr("A file named %1 already exists in this folder.").arg(QFileInfo(target).fileName()));
+          else show_status_error(tr("Could not rename the file: %1").arg(renamed.detail));
+        });
+        break;
+      }
+#endif
     }
     // A dropped folder opens like File > Open Folder: its images as tabs.
     if (pin_on_home) return;
@@ -4936,6 +4954,7 @@ void MainWindow::adopt_renamed_document_path(const QString& old_path, const QStr
     }
     // Only where the file lives changes: no save mark, so unsaved edits stay unsaved
     // and the next Save writes them to the new name.
+    if (target_session->canvas) target_session->canvas->setProperty("imageNamingSource", {});
     target_session->path = new_path;
     // A file opened by its content (GitHub issue 362) renamed to fit it saves in place again.
     if (formats::extensions_share_format(target_session->content_extension.toStdString(),
@@ -4956,6 +4975,10 @@ void MainWindow::adopt_renamed_document_path(const QString& old_path, const QStr
       recovery_coordinator_->refresh_sidecar(target_session->session_id);
     }
 #endif
+  }
+  if (document_tabs_) {
+    for (auto* card : document_tabs_->findChildren<QWidget*>("droppedImageNameSuggestion"))
+      if (same_stored_path(card->property("imageNamingSource").toString(),old_path)) card->deleteLater();
   }
   replace_recent_file(old_path, new_path);
   refresh_document_tab_titles();

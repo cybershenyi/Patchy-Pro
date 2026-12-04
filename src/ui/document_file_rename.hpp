@@ -12,6 +12,7 @@
 #include <functional>
 
 class QWidget;
+class QTabWidget;
 
 namespace patchy::ui {
 
@@ -54,6 +55,8 @@ bool request_file_rename(QWidget* parent, const QString& current_path,
                          QRect tab_anchor = {}, std::function<QImage()> source_image = {},
                          bool start_image_naming = false);
 #ifdef Q_OS_MACOS
+void suggest_dropped_image_name(QTabWidget* tabs, QWidget* canvas, const QString& path,
+                                std::function<void(const QString&)> accept);
 QString suggested_image_stem(const QImage& image);
 #endif
 

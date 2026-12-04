@@ -6,6 +6,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QImageReader>
+#include <QHoverEvent>
 #include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
@@ -25,7 +26,6 @@ QIcon red_pin() {
   p.setRenderHint(QPainter::Antialiasing);
   p.scale(3,3);
   p.translate(16,15);
-  p.rotate(12);
   QLinearGradient metal(-1,0,2,0);
   metal.setColorAt(0,QColor("#717a84")); metal.setColorAt(.55,Qt::white); metal.setColorAt(1,QColor("#69747b"));
   p.setPen(Qt::NoPen); p.setBrush(metal);
@@ -44,27 +44,27 @@ QIcon red_pin() {
 QImage read_image(const QString& path) {
   QImageReader reader(path); reader.setAutoTransform(true); return reader.read();
 }
-QRect fitted(QSize image,QSize box) {
-  QSize size=image.scaled(box,Qt::KeepAspectRatio);
-  return QRect(QPoint((box.width()-size.width())/2,(box.height()-size.height())/2),size);
-}
+constexpr int pinSize = 44;
+constexpr int pinOverhang = 17;
 class PinWindow final : public QWidget {
 public:
   PinWindow(QWidget* parent,QImage img,QString title,
             std::function<void(const QImage&,const QString&)> open,
             std::function<bool(std::optional<QColor>,bool)> sample)
-      : QWidget(parent,Qt::Tool|Qt::FramelessWindowHint|Qt::WindowStaysOnTopHint),
+      : QWidget(parent,Qt::Tool|Qt::FramelessWindowHint|Qt::WindowStaysOnTopHint|Qt::NoDropShadowWindowHint),
         image_(std::move(img)),sample_(std::move(sample)) {
     setObjectName("studioPinnedReference");
     setWindowTitle(title);
+    setAttribute(Qt::WA_TranslucentBackground);
     setAttribute(Qt::WA_DeleteOnClose);
     setAttribute(Qt::WA_MacAlwaysShowToolWindow);
     setAttribute(Qt::WA_ShowWithoutActivating);
     setMouseTracking(true);
+    setAttribute(Qt::WA_Hover);
     const auto available=screen()->availableGeometry();
     QSize initial=image_.size();
     initial.scale(std::min(400,available.width()/2),std::min(440,available.height()/2),Qt::KeepAspectRatio);
-    resize(initial.expandedTo({90,70}));
+    scale_window(initial);
     auto tool=[this](QString text,QString tooltip) {
       auto* b=new QToolButton(this);b->setText(text);b->setToolTip(tooltip);b->setAccessibleName(tooltip);
       b->setStyleSheet("QToolButton { background:#302e32; color:white; border:1px solid #767378; border-radius:5px; padding:3px 6px; }");
@@ -78,43 +78,56 @@ public:
   }
 protected:
   void paintEvent(QPaintEvent*) override {
-    QPainter p(this);p.fillRect(rect(),QColor("#313136"));
+    QPainter p(this);
     p.setRenderHint(QPainter::SmoothPixmapTransform);
-    p.drawImage(fitted(image_.size(),size()),image_);
-    p.setPen(QColor(0,0,0,120));p.drawRect(rect().adjusted(0,0,-1,-1));
-    red_pin_icon_.paint(&p,QRect(3,0,28,28));
+    p.drawImage(image_rect(),image_);
+    p.save();
+    p.translate(pin_rect().topLeft());
+    p.scale(pinSize / 32.0, pinSize / 32.0);
+    red_pin_icon_.paint(&p,QRect(0,0,32,32));
+    p.restore();
     if (underMouse()) {
       p.setPen(QPen(Qt::white,1.5));for (int k : {5,9,13}) p.drawLine(width()-k,height()-3,width()-3,height()-k);
     }
   }
   void resizeEvent(QResizeEvent*) override {
-    if (close_) {close_->move(width()-close_->width()-4,4);open_->move(close_->x()-open_->width()-3,4);}
+    if (close_) {close_->move(width()-close_->width()-4,pinOverhang+4);open_->move(close_->x()-open_->width()-3,pinOverhang+4);}
   }
-  void enterEvent(QEnterEvent*) override {open_->show();close_->show();update();}
+  void enterEvent(QEnterEvent* event) override {
+    update_pointer(event->position().toPoint());
+    open_->show();
+    close_->show();
+    update();
+    QWidget::enterEvent(event);
+  }
+  bool event(QEvent* event) override {
+    if (event->type() == QEvent::HoverMove && QApplication::mouseButtons() == Qt::NoButton)
+      update_pointer(static_cast<QHoverEvent*>(event)->position().toPoint());
+    return QWidget::event(event);
+  }
   void leaveEvent(QEvent*) override {open_->hide();close_->hide();update();}
   void mousePressEvent(QMouseEvent* e) override {
     if(e->button()!=Qt::LeftButton)return;
     start_=e->globalPosition().toPoint(); original_=geometry();
     const auto pt=e->position().toPoint();
     resizing_=pt.x()>=width()-17 && pt.y()>=height()-17;
-    picking_=!resizing_ && !QRect(0,0,32,30).contains(pt) && sample_(std::nullopt,false);
+    picking_=!resizing_ && image_rect().contains(pt) && !pin_rect().contains(pt) && sample_(std::nullopt,false);
     if(picking_) pick(pt);
   }
   void mouseMoveEvent(QMouseEvent* e) override {
     const auto pt=e->position().toPoint();
     if(!e->buttons().testFlag(Qt::LeftButton)) {
-      if(pt.x()>=width()-17 && pt.y()>=height()-17)setCursor(Qt::SizeFDiagCursor);
-      else if(!QRect(0,0,32,30).contains(pt) && sample_(std::nullopt,false))setCursor(eyedropper_cursor());
-      else setCursor(Qt::OpenHandCursor);
+      update_pointer(pt);
       return;
     }
     const QPoint delta=e->globalPosition().toPoint()-start_;
     if(picking_) pick(pt);
     else if(resizing_) {
+      const QSize original_image(original_.width(), original_.height()-pinOverhang);
       const double scale=std::abs(delta.x())>=std::abs(delta.y()) ?
           (original_.width()+delta.x())/double(original_.width()) :
-          (original_.height()+delta.y())/double(original_.height());
-      scale_window(original_.size()*std::max(0.05,scale));
+          (original_image.height()+delta.y())/double(original_image.height());
+      scale_window(original_image*std::max(0.05,scale));
     } else move(original_.topLeft()+delta);
   }
   void mouseReleaseEvent(QMouseEvent* e) override {
@@ -122,16 +135,27 @@ protected:
   }
   void wheelEvent(QWheelEvent* e) override {
     const auto d=e->pixelDelta().isNull() ? e->angleDelta().y()/120. : e->pixelDelta().y()/60.;
-    scale_window(size()*std::pow(1.12,d));e->accept();
+    scale_window(image_rect().size()*std::pow(1.12,d));e->accept();
   }
 private:
+  void update_pointer(QPoint pt) {
+    if (pt.x() >= width()-17 && pt.y() >= height()-17) setCursor(Qt::SizeFDiagCursor);
+    else if (image_rect().contains(pt) && !pin_rect().contains(pt) && sample_(std::nullopt,false))
+      setCursor(eyedropper_cursor());
+    else setCursor(Qt::OpenHandCursor);
+  }
+  QRect pin_rect() const { return {(width()-pinSize)/2, 0, pinSize, pinSize}; }
+  QRect image_rect() const { return {0, pinOverhang, width(), height()-pinOverhang}; }
   void scale_window(QSize next) {
-    const auto limit=screen()->availableGeometry().size();
-    next=next.boundedTo(limit).expandedTo({72,56});
-    resize(image_.size().scaled(next,Qt::KeepAspectRatio).expandedTo({72,56}));
+    const auto available = screen()->availableGeometry().size();
+    const double w = image_.width(), h = image_.height();
+    const double maximum = std::min(available.width()/w, (available.height()-pinOverhang)/h);
+    const double minimum = std::min(maximum, 86.0/std::max(w,h));
+    const double scale = std::clamp(std::min(next.width()/w, next.height()/h), minimum, maximum);
+    setFixedSize(std::max(1,qRound(w*scale)), std::max(1,qRound(h*scale)) + pinOverhang);
   }
   void pick(QPoint pt,bool finish=false) {
-    const auto dst=fitted(image_.size(),size());
+    const auto dst=image_rect();
     if (dst.isEmpty() || (!dst.contains(pt) && !finish)) return;
     pt.setX(std::clamp(pt.x(), dst.left(), dst.right()));
     pt.setY(std::clamp(pt.y(), dst.top(), dst.bottom()));

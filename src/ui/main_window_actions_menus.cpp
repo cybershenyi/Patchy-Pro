@@ -2991,7 +2991,7 @@ void MainWindow::build_menu_bar_actions(ActionBuildContext& ctx) {
   bind_action_text(openai_images_action,
                    QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "AI Image Tools"));
 #ifndef Q_OS_WASM
-  connect(openai_images_action, &QAction::triggered, this, [this] { open_openai_images_dialog(); });
+  connect(openai_images_action, &QAction::triggered, this, [this] { open_openai_images_dialog(canvas_ && canvas_->has_selection()); });
   // Plugins > Companions (docs/companions.md); the Plugins menu owns it.
   auto* companion_menu = new CompanionMenu(plugins_menu, *this);
   companion_menu->set_builtin_action(openai_images_action);

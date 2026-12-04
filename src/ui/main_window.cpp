@@ -5887,8 +5887,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
   register_retranslation(shortcutTitle);
   shortcutTitle();
   statusBar()->addPermanentWidget(shortcuts);
-  if (auto* scratch = start_panel_->findChild<QPushButton*>("welcomeScratchSettings")) {
-    connect(scratch, &QPushButton::clicked, this, [this] {
+  if (auto* scratch = start_panel_->findChild<QAbstractButton*>("welcomeScratchSettings")) {
+    connect(scratch, &QAbstractButton::clicked, this, [this] {
       set_stored_preferences_last_page(QStringLiteral("scratchDisk"));
       show_preferences(PreferencesPage::Last);
     });

@@ -76,7 +76,7 @@ void collect_text(const QObject* object, const QString& path, Snapshot& result) 
   if (const auto* label = qobject_cast<const QLabel*>(object); label && label->objectName()!="studioProcessUsage") {
     auto value = label->text();
     if (label->objectName() == "welcomeScratchCapacity")
-      value.replace(QRegularExpression(QStringLiteral("[\\d.,]+")), "#");
+      value.replace(QRegularExpression(QStringLiteral("[\\d.,]+(?:\\s*[KMGT]iB)?")), "#");
     add("text", value);
   }
   if (const auto* button = qobject_cast<const QAbstractButton*>(object)) add("text", button->text());

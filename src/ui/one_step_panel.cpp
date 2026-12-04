@@ -1,7 +1,14 @@
 #include "ui/one_step_panel.hpp"
 #include "ui/canvas_widget.hpp"
 #include "ui/layer_list_widget.hpp"
+#include <algorithm>
 #include <QApplication>
+#include <QMenu>
+#include <QPainter>
+#include <QStyledItemDelegate>
+#include <QTextLayout>
+#include "ui/localization.hpp"
+#include "ui/theme_palette.hpp"
 #include <QDragEnterEvent>
 #include <QMouseEvent>
 #include <QPropertyAnimation>
@@ -10,15 +17,66 @@
 #include <QTimer>
 
 namespace patchy::ui {
+namespace {
+class ProjectCard final : public QStyledItemDelegate {
+ public:
+  using QStyledItemDelegate::QStyledItemDelegate;
+  QSize sizeHint(const QStyleOptionViewItem& opt,const QModelIndex&) const override {
+    return {144,88+2*opt.fontMetrics.lineSpacing()+12};
+  }
+  void paint(QPainter* p,const QStyleOptionViewItem& opt,const QModelIndex& index) const override {
+    p->save();
+    p->setRenderHint(QPainter::Antialiasing);
+    const auto r=opt.rect.adjusted(4,3,-4,-3);
+    const bool active=opt.state.testFlag(QStyle::State_Selected);
+    p->setPen(active ? theme().accent : theme().panel_border_strong);
+    p->setBrush(active ? theme().layer_row_selected_bg : theme().window_bg);
+    p->drawRoundedRect(r,6,6);
+    const QRect image=r.adjusted(6,6,-6,-5-2*opt.fontMetrics.lineSpacing());
+    qvariant_cast<QIcon>(index.data(Qt::DecorationRole)).paint(p,image,Qt::AlignCenter);
+    const auto name=index.data().toString();
+    const QRect caption(r.left()+6,image.bottom()+3,r.width()-12,2*opt.fontMetrics.lineSpacing());
+    QTextLayout text(name,opt.font);
+    QTextOption options; options.setWrapMode(QTextOption::WrapAnywhere); text.setTextOption(options);
+    text.beginLayout();
+    auto first=text.createLine();
+    if (first.isValid()) first.setLineWidth(caption.width());
+    text.endLayout();
+    if(first.isValid()) {
+      const auto length=first.textLength();
+      p->setFont(opt.font);
+      p->setPen(theme().text_primary);
+      QRect line=caption; line.setHeight(opt.fontMetrics.lineSpacing());
+      p->drawText(line,Qt::AlignCenter,name.left(length));
+      line.translate(0,line.height());
+      p->drawText(line,Qt::AlignCenter,opt.fontMetrics.elidedText(name.mid(length),Qt::ElideLeft,line.width()));
+    }
+    p->restore();
+  }
+};
+}
 OneStepPanel::OneStepPanel(QTabWidget* tabs) : QListWidget(tabs), tabs_(tabs), slide_(new QPropertyAnimation(this,"pos",this)) {
   setObjectName("studioOneStepProjects");
   setAccessibleName("OneStep");
-  setViewMode(QListView::IconMode);
+  setViewMode(QListView::ListMode);
+  setItemDelegate(new ProjectCard(this));
   setFlow(QListView::TopToBottom);
   setMovement(QListView::Static);
   setWrapping(false);
   setUniformItemSizes(true);
-  setGridSize({138,112});
+  setContextMenuPolicy(Qt::CustomContextMenu);
+  connect(this,&QWidget::customContextMenuRequested,this,[this](QPoint pos) {
+    const auto* card=itemAt(pos);
+    const qint64 id=card ? card->data(Qt::UserRole).toLongLong() : -1;
+    const bool zh=LocalizationManager::instance().current_language().startsWith("zh");
+    QMenu menu(this);
+    auto* hide=card ? menu.addAction(zh ? QStringLiteral("从 OneStep 移除") : QStringLiteral("Remove from OneStep")) : nullptr;
+    auto* restore=excluded_.isEmpty() ? nullptr : menu.addAction(zh ? QStringLiteral("显示已移除的工程") : QStringLiteral("Restore hidden projects"));
+    if (menu.isEmpty()) return;
+    if (hide) connect(hide,&QAction::triggered,this,[this,id] { excluded_.insert(id); sync(); });
+    if (restore) connect(restore,&QAction::triggered,this,[this] { excluded_.clear(); sync(); });
+    menu.exec(viewport()->mapToGlobal(pos));
+  });
   setIconSize({118,78});
   setTextElideMode(Qt::ElideMiddle);
   setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -47,11 +105,24 @@ OneStepPanel::OneStepPanel(QTabWidget* tabs) : QListWidget(tabs), tabs_(tabs), s
 }
 void OneStepPanel::sync() {
   const auto docs = projects();
-  for (int i=0; i<docs.size(); ++i) {
-    const auto& doc = docs[i];
+  QHash<qint64,Project> live;
+  for (const auto& doc:docs) {
+    live.insert(doc.id,doc);
+    if(!order_.contains(doc.id)) order_.append(doc.id);
+  }
+  order_.removeIf([&](qint64 id) { return !live.contains(id); });
+  excluded_.removeIf([&](qint64 id) { return !live.contains(id); });
+  int i=0;
+  for (const auto id:order_) {
+    if (excluded_.contains(id)) continue;
+    const auto doc=live.value(id);
     auto* row = item(i);
     if (!row || row->data(Qt::UserRole).toLongLong() != doc.id) {
-      row = new QListWidgetItem;
+      row = nullptr;
+      for(int j=i+1;j<count();++j) {
+        if(item(j)->data(Qt::UserRole).toLongLong()==id) { row=takeItem(j); break; }
+      }
+      if (!row) row = new QListWidgetItem;
       row->setData(Qt::UserRole, doc.id);
       insertItem(i,row);
     }
@@ -62,9 +133,12 @@ void OneStepPanel::sync() {
       if (!image.isNull()) row->setIcon(QPixmap::fromImage(image.scaled(iconSize()*devicePixelRatioF(),Qt::KeepAspectRatio,Qt::SmoothTransformation)));
       row->setData(Qt::UserRole+1, doc.revision);
     }
-    if (doc.active) setCurrentItem(row);
+    if (doc.active && !reordering_) setCurrentItem(row);
+    ++i;
   }
-  while (count()>docs.size()) delete takeItem(count()-1);
+  while (count()>i) delete takeItem(count()-1);
+  if (std::any_of(docs.begin(),docs.end(),[this](const auto& doc) { return doc.active && excluded_.contains(doc.id); }))
+    setCurrentRow(-1);
 }
 void OneStepPanel::set_position(bool animate) {
   const int top = tabs_->tabBar()->isVisible() ? tabs_->tabBar()->geometry().bottom()+1 : 0;
@@ -96,6 +170,35 @@ bool OneStepPanel::accept_drag(QDropEvent* event, bool drop) {
   event->setDropAction(Qt::CopyAction);
   event->accept();
   return true;
+}
+void OneStepPanel::mousePressEvent(QMouseEvent* e) {
+  pressed_.reset();
+  reordering_=false;
+  if(e->button()==Qt::LeftButton) {
+    press_=e->position().toPoint();
+    if (auto* card=itemAt(press_)) pressed_=card->data(Qt::UserRole).toLongLong();
+  }
+  QListWidget::mousePressEvent(e);
+}
+void OneStepPanel::mouseMoveEvent(QMouseEvent* e) {
+  const auto pos=e->position().toPoint();
+  if(pressed_ && (e->buttons() & Qt::LeftButton) &&
+     (reordering_ || (pos-press_).manhattanLength() >= QApplication::startDragDistance())) {
+    reordering_=true;
+    if (pos.y()<14) scrollToItem(item(std::max(0,indexAt(pos).row()-1)));
+    if (pos.y()>viewport()->height()-14) scrollToItem(item(std::min(count()-1,indexAt(pos).row()+1)));
+    if (auto* dest=itemAt(pos)) {
+      const int a=order_.indexOf(*pressed_), b=order_.indexOf(dest->data(Qt::UserRole).toLongLong());
+      if(a>=0 && b>=0 && a!=b) { order_.move(a,b); sync(); }
+    }
+    e->accept(); return;
+  }
+  QListWidget::mouseMoveEvent(e);
+}
+void OneStepPanel::mouseReleaseEvent(QMouseEvent* e) {
+  pressed_.reset();
+  if (reordering_) { reordering_=false; setState(NoState); sync(); e->accept(); return; }
+  QListWidget::mouseReleaseEvent(e);
 }
 void OneStepPanel::dragEnterEvent(QDragEnterEvent* e) {
   if (layer_drag_source_session_from_mime_data(e->mimeData())) { e->setDropAction(Qt::CopyAction); e->accept(); }

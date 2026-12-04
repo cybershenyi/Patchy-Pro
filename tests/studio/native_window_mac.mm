@@ -7,6 +7,9 @@
 #include "ui/main_window.hpp"
 #include "ui/openai_images_dialog.hpp"
 #include <QPushButton>
+#include <QButtonGroup>
+#include <QCheckBox>
+#include <QListWidget>
 #include "ui/theme_manager.hpp"
 #include "ui/theme_palette.hpp"
 #include <QLabel>
@@ -50,12 +53,45 @@ void check_native_dealer(const QString& temp) {
   OpenAiImagesDialog panel(&window,&window,true);
   panel.show_operation(OpenAiImagesDialog::EditTab);
   panel.show();
+  auto* parent_expand=panel.findChild<QButtonGroup*>("aiSelectionExpansion");
+  auto* parent_scope=panel.findChild<QWidget*>("removeReferenceScope")->findChild<QButtonGroup*>();
+  parent_expand->button(2)->click();
+  parent_scope->button(2)->click();
   panel.findChild<QPushButton*>("imageDispatchModels")->click();
   auto* board = panel.findChild<QDialog*>("studioDealer");
   if (!board) throw std::runtime_error("missing dealer");
   QEventLoop loop;
   QTimer::singleShot(250,&loop,&QEventLoop::quit);
   loop.exec();
+  auto* expansion=board->findChild<QButtonGroup*>("dealerSelectionExpansion");
+  const auto scopes=board->findChildren<QButtonGroup*>("dealerReferenceScope");
+  if (!expansion || expansion->checkedId()!=2 || scopes.size()<2)
+    throw std::runtime_error("dealer inherits expansion");
+  for (auto* scope : scopes) if (scope->checkedId()!=3) throw std::runtime_error("dealer inherits whole-image reference");
+  scopes.front()->button(0)->click();
+  if (scopes.back()->checkedId()!=3 || parent_scope->checkedId()!=2)
+    throw std::runtime_error("dealer per-model overrides are independent");
+  auto* frame=board->findChild<QFrame*>("dealerReferenceFrame");
+  auto* add=board->findChild<QPushButton*>("dealerAddReference");
+  auto* paste=board->findChild<QPushButton*>("dealerPasteReference");
+  if (!frame || !frame->isVisible() || !frame->isAncestorOf(add) || !frame->isAncestorOf(paste) ||
+      add->x()>frame->width()/2 || paste->x()-add->geometry().right()>20)
+    throw std::runtime_error("empty reference frame groups both actions beside its title");
+  QList<QFrame*> visible_cards;
+  for (auto* card:board->findChildren<QFrame*>("dealerModel")) if (card->isVisible()) visible_cards.append(card);
+  if (visible_cards.size()<2) throw std::runtime_error("missing model cards");
+  auto* first=visible_cards.front();
+  auto* last=visible_cards.back();
+  if (qEnvironmentVariableIsSet("PATCHY_TEST_CAPTURE_DIR"))
+    board->grab().save(qEnvironmentVariable("PATCHY_TEST_CAPTURE_DIR")+"/dealer-layout.png");
+  auto* results=first->findChild<QListWidget*>();
+  for(int i=0;i<4;++i) results->addItem(QString(45,'X'));
+  for (int width : {850,1060,1250}) {
+    board->resize(width,board->height());
+    QApplication::processEvents();
+    QApplication::processEvents();
+    if (std::abs(first->width()-last->width())>1) throw std::runtime_error("model cards must be equal across window sizes");
+  }
   int titles = 0;
   for (auto* label : board->findChildren<QLabel*>())
     if (label->text() == board->windowTitle() && QFontInfo(label->font()).pixelSize() >= 22) ++titles;

@@ -51,7 +51,10 @@
 #include <QFontComboBox>
 #include <QFontDatabase>
 #include <QGraphicsOpacityEffect>
+#include "ui/tool_cursors.hpp"
 #include <QInputDialog>
+#include <QProgressBar>
+#include <QTextBrowser>
 #include <QInputMethodEvent>
 #include <QKeySequenceEdit>
 #include <QLabel>
@@ -78,6 +81,7 @@
 #include <QTextEdit>
 #include <QTextLayout>
 #include <QTimer>
+#include <QThread>
 #include <QToolBar>
 #include <QToolButton>
 #include <QTreeWidget>
@@ -727,6 +731,31 @@ public:
     MainWindow w;
     w.resize(1250,800);
     w.show();
+    QApplication::processEvents();
+    auto* title = w.findChild<QLabel*>("welcomeReleaseTitle");
+    auto* history = w.findChild<QToolButton*>("welcomeReleaseHistory");
+    auto* previous = w.findChild<QWidget*>("welcomeReleaseHistoryList");
+    auto* disk = w.findChild<QAbstractButton*>("welcomeScratchSettings");
+    auto* capacity = disk->findChild<QLabel*>("welcomeScratchCapacity");
+    auto* usage = disk->findChild<QProgressBar*>("welcomeScratchUsage");
+    require(title && title->isVisible() && title->text().contains("1.46.42"), "current release at startup");
+    require(title->mapTo(&w, QPoint(0,0)).x()<w.width()/3, "release at top left");
+    require(history && previous && previous->isHidden(), "history initially folded");
+    require(capacity->text().contains('\n') && capacity->height() >= capacity->sizeHint().height()
+            && disk->rect().contains(usage->geometry()) && capacity->geometry().bottom()<usage->y(),
+            "both lines and usage bar fit inside scratch card");
+    auto* github = w.findChild<QLabel*>("welcomeReleaseGitHub");
+    require(github && github->openExternalLinks() && github->text().contains("github.com/ikun2027/Patchy-Pro/releases"),
+            "more releases links to fork");
+    const auto capture = qEnvironmentVariable("PATCHY_HOME_CAPTURE");
+    if (!capture.isEmpty()) w.grab().save(capture+"/welcome.png");
+    history->click();
+    const auto past = previous->findChildren<QToolButton*>("welcomePastRelease");
+    require(previous->isVisible() && past.size()==5 && past.front()->text()=="1.44.41"
+            && past.back()->text()=="1.44.37","five latest prior releases in order");
+    past.front()->click();
+    require(previous->findChild<QTextBrowser*>()->toPlainText().contains("1.44.41"),"offline history text");
+    history->click();
     auto* welcome=w.findChild<QPushButton*>("welcomeHotkeys");
     auto* menu=welcome->menu();
     require(menu,"welcome uses a compact menu");
@@ -777,6 +806,31 @@ public:
     auto* ref=w.findChild<QWidget*>("studioPinnedReference");
     require(ref && ref->isWindow() && ref->windowFlags().testFlag(Qt::WindowStaysOnTopHint),"independent topmost reference");
     w.activate_tool(CanvasTool::Eyedropper);
+    const auto mid=ref->rect().center();
+    QEnterEvent entered(mid, mid, ref->mapToGlobal(mid));
+    QApplication::sendEvent(ref,&entered);
+    require(ref->cursor().pixmap().cacheKey()==eyedropper_cursor().pixmap().cacheKey(),
+            "eyedropper cursor on entry before click");
+    for (int step : {120,-120,-120}) {
+      QWheelEvent wheel(mid,ref->mapToGlobal(mid),{},QPoint(0,step),Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);
+      QApplication::sendEvent(ref,&wheel);
+      const auto frame = ref->grab().toImage();
+      const auto ratio = frame.devicePixelRatio();
+      const auto at = [&](int x,int y) { return frame.pixelColor(int(x*ratio),int(y*ratio)); };
+      require(at(3,2).alpha()==0 && at(2,20).rgb()==patch.pixelColor(0,0).rgb() &&
+              at(2,ref->height()-3).rgb()==patch.pixelColor(0,0).rgb(), "transparent margin and image edges at each zoom");
+      bool red_top=false;
+      for(int y=1;y<17;++y) {
+        const auto c=at(ref->width()/2,y);
+        if(c.alpha()>120 && c.red()>150 && c.red()>c.green()*1.5) red_top=true;
+      }
+      require(red_top && std::abs(ref->width()*31.0/45.0 - (ref->height()-17)) <= 1.1,
+              "red pin extends above image at center and window tracks aspect ratio");
+    }
+    auto* step_button=w.findChild<QToolButton*>("studioOneStep");
+    const auto icon=step_button->icon().pixmap({144,144});
+    require(!icon.isNull() && step_button->toolButtonStyle()==Qt::ToolButtonTextBesideIcon,"green OneStep badge with label");
+    if (!capture.isEmpty()) icon.save(capture+"/OneStep.png");
     click_at(ref,QEvent::MouseButtonPress,ref->mapToGlobal(ref->rect().center()));
     click_at(ref,QEvent::MouseButtonRelease,ref->mapToGlobal(ref->rect().center()));
     require(w.canvas_->primary_color().rgb()==patch.pixelColor(0,0).rgb(),"reference eyedropper reads original pixels");
@@ -787,6 +841,33 @@ public:
     show_ocr_clipboard(&w,{},src->title,src->canvas);
     auto* dock=w.findChild<QDockWidget*>("studio.bigBangDock");
     require(dock && dock->isVisible(),"floating Big Bang opened");
+    auto* bb=w.findChild<QToolButton*>("studioOcrClipboard");
+    require(bb->isChecked(),"toolbar reflects open Big Bang");
+    auto* dismiss=dock->findChild<QToolButton*>("bigBangClose");
+    require(dismiss && dismiss->isVisible(),"permanent close in title");
+    const auto* menu_button=dock->findChild<QToolButton*>("studioColumnFold");
+    require(menu_button && menu_button->width()>=24 && menu_button->height()>=24,"larger centered panel controls");
+    QStringList many;
+    for(int i=0;i<18;++i) many.append(QStringLiteral("One two three four five"));
+    src->canvas->setProperty("bigBangLines",many);
+    show_ocr_clipboard(&w,{},src->title,src->canvas);
+    for(int pass=0;pass<6;++pass) QApplication::processEvents();
+    auto* flow_scroll=dock->findChild<QScrollArea*>("bigBangContentScroll");
+    require(flow_scroll && !flow_scroll->verticalScrollBar()->isVisible() &&
+            flow_scroll->verticalScrollBar()->maximum()==0,"90 words and both shelves fit without scrolling");
+    require(dock->findChild<QLabel*>("bigBangStatus")->text().contains("90"),"live status counts words");
+    if (!capture.isEmpty()) dock->grab().save(capture+"/bigbang-panel.png");
+    dismiss->click();
+    require(dock->isHidden() && !bb->isChecked(),"close resets toolbar");
+    show_ocr_clipboard(&w,{},src->title,src->canvas);
+    bb->click();
+    require(dock->isHidden() && !bb->isChecked(),"toolbar toggles closed");
+    show_ocr_clipboard(&w,{},src->title,src->canvas);
+    QApplication::processEvents();
+    QKeyEvent escape_key(QEvent::KeyPress,Qt::Key_Escape,Qt::NoModifier);
+    QApplication::sendEvent(dock,&escape_key);
+    require(dock->isHidden() && !bb->isChecked(),"Escape closes floating Big Bang");
+    show_ocr_clipboard(&w,{},src->title,src->canvas);
     dock->setFloating(false);
     w.tabifyDockWidget(w.findChild<QDockWidget*>("studio.propertiesDock"),dock);
     require(!w.tabifiedDockWidgets(dock).isEmpty(),"Big Bang tabs with Properties");
@@ -847,6 +928,25 @@ public:
     require(w.save_document_to_path(psd),"save transferred layers");
     auto reopened=psd::DocumentIo::read_file(psd.toStdString());
     require(reopened.layers().size()==dst->document.layers().size(),"transfers survive PSD reopen");
+    auto* viewport=strip->viewport();
+    const auto first_id=strip->item(0)->data(Qt::UserRole);
+    const auto first_pos=viewport->mapToGlobal(strip->visualItemRect(strip->item(0)).center());
+    const auto second_pos=viewport->mapToGlobal(strip->visualItemRect(strip->item(1)).center());
+    click_at(viewport,QEvent::MouseButtonPress,first_pos);
+    click_at(viewport,QEvent::MouseMove,second_pos);
+    click_at(viewport,QEvent::MouseButtonRelease,second_pos);
+    require(strip->item(1)->data(Qt::UserRole)==first_id && w.active_session()==dst,"drag reorders cards only");
+    auto use_menu=[&](int action) {
+      QTimer::singleShot(25,strip,[strip,action] {
+        auto* popup=strip->findChild<QMenu*>();
+        if (popup && action<popup->actions().size()) { popup->actions()[action]->trigger(); popup->close(); }
+      });
+      strip->customContextMenuRequested(strip->visualItemRect(strip->item(1)).center());
+    };
+    use_menu(0);
+    require(strip->count()==2 && w.sessions_.size()==3 && w.active_session()==dst,"remove only from OneStep");
+    use_menu(1);
+    require(strip->count()==3 && strip->item(1)->data(Qt::UserRole)==first_id,"restore hidden cards in order");
     app_settings().setValue("studio/archiveRoot", dir + "/archive");
     const QDir daily(studio_today_psd_directory());
     require(QDir().mkpath(daily.path()), "create test archive");
@@ -856,6 +956,25 @@ public:
     Document daily_doc(35,26,PixelFormat::rgba8());
     daily_doc.add_pixel_layer("Editable",PixelBuffer(35,26,PixelFormat::rgba8()));
     w.add_document_session(std::move(daily_doc),"Daily");
+    w.add_text_at({5,5});
+    auto* inline_text = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    inline_text->insertPlainText("Type");
+    w.commit_active_text_editor();
+    auto verify_glyph=[&] {
+      for(auto* label : w.findChildren<QLabel*>("layerContentThumbnail")) {
+        if (!label->property("textGlyph").toBool()) continue;
+        const auto pixels=label->pixmap().toImage();
+        require(!pixels.isNull() && pixels.pixelColor(1,1).alpha()==0 &&
+                pixels.pixelColor(pixels.width()-1,pixels.height()-1).alpha()==0 &&
+                !label->property("layerThumbnailSlot").toBool(),"text T has transparent corners and no slot");
+        return true;
+      }
+      return false;
+    };
+    require(verify_glyph(),"selected text layer has glyph");
+    const auto original_layer=w.document().layers().front().id();
+    w.select_layers_in_layer_list({original_layer},original_layer);
+    require(verify_glyph(),"unselected text layer has glyph");
     w.session().advance_revision();
     auto choose_daily = [&] {
       QTimer::singleShot(0, &w, [&w] {
@@ -875,6 +994,50 @@ public:
     require(existing.open(QIODevice::ReadOnly) && existing.readAll()=="old","existing PSD preserved");
     const auto archived = psd::DocumentIo::read_file(daily.filePath("Daily (2).psd").toStdString());
     require(archived.width()==35 && archived.layers().front().name()=="Editable","daily PSD reopens with editable layers");
+#ifdef Q_OS_MACOS
+    auto wait_for=[&](auto condition,int limit) {
+      QElapsedTimer elapsed;
+      elapsed.start();
+      while (!condition() && elapsed.elapsed()<limit) {
+        QApplication::processEvents(QEventLoop::AllEvents,30);
+        QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);
+        QThread::msleep(10);
+      }
+      return condition();
+    };
+    auto drop_picture=[&](const QString& name) {
+      const QString path=dir+"/"+name;
+      QImage picture(850,170,QImage::Format_RGB32);
+      picture.fill(Qt::white);
+      QPainter painter(&picture);
+      painter.setFont(QFont("Helvetica",44));
+      painter.drawText(picture.rect(),Qt::AlignCenter,QStringLiteral("Summer Studio"));
+      painter.end();
+      require(picture.save(path),"write temporary image");
+      QMimeData mime;
+      mime.setUrls({QUrl::fromLocalFile(path)});
+      QDropEvent dropped(QPointF(0,0),Qt::CopyAction,&mime,Qt::LeftButton,Qt::NoModifier);
+      require(w.open_dropped_files(&dropped),"drop image as a project");
+      require(wait_for([&] {
+        auto* n=w.findChild<QFrame*>("droppedImageNameSuggestion");
+        return n && n->isVisible();
+      },15000),"local Vision suggestion appears");
+      require(QFileInfo::exists(path) && w.active_session()->path==path,"suggestion preserves original until accepted");
+      return path;
+    };
+    const auto first_path=drop_picture("50c417f04e1a8c62a42389df1fcf047b.jpg");
+    auto* accept=w.findChild<QToolButton*>("applyDroppedImageName");
+    require(accept && accept->focusPolicy()==Qt::NoFocus,"nonmodal naming affordance");
+    accept->click();
+    const auto adopted=w.active_session()->path;
+    require(!QFileInfo::exists(first_path) && QFileInfo::exists(adopted) && adopted.endsWith(".jpg")
+            && adopted.contains("Summer",Qt::CaseInsensitive),"one click renames image and project together");
+    require(wait_for([&] { return !w.findChild<QFrame*>("droppedImageNameSuggestion"); },1000),"accepted suggestion closes");
+    const auto ignored=drop_picture("mmexport1700000000000.png");
+    if (!capture.isEmpty()) strip->grab().save(capture+"/one-step-projects.png");
+    require(wait_for([&] { return !w.findChild<QFrame*>("droppedImageNameSuggestion"); },7000)
+            && QFileInfo::exists(ignored) && w.active_session()->path==ignored,"idle suggestion fades and keeps original name");
+#endif
     std::cout<<"PASS welcome profiles, pinned image sampling and document, phrase shelves and dock, folder delete/undo, two OneStep routes and PSD reread"<<std::endl;
   }
   static void check_inspector_paints(const QString& dir) {
@@ -1292,6 +1455,7 @@ public:
       for (auto* button : w.findChildren<QPushButton*>())
         if (button->property("ocrIndex").isValid()) words.push_back(button);
     }
+    QApplication::processEvents();
     require(words.size() >= 2, "recognized words are separate buttons");
     words.front()->click();
     require(QApplication::clipboard()->text() == words.front()->text(), "single OCR word copies immediately");
@@ -2199,6 +2363,14 @@ public:
     toolsDock->hide();
     w.open_openai_images_dialog();
     require(toolsDock->isVisible() && tabs->currentIndex()==0, "reopen tool dock");
+    toolsDock->hide();
+    w.findChild<QAction*>("pluginsOpenAiImagesAction")->trigger();
+    require(toolsDock->isVisible() && tabs->currentIndex()==OpenAiImagesDialog::EditTab,
+            "entering AI tools with a selection opens Edit");
+    tabs->setCurrentIndex(OpenAiImagesDialog::CreateTab);
+    QApplication::processEvents();
+    require(tabs->currentIndex()==OpenAiImagesDialog::CreateTab,"manual operation choice persists");
+
     toolsDock->hide();
     openai::set_key_store_factory_for_testing(nullptr);
     canvas->set_selection_mode(CanvasWidget::SelectionMode::Subtract);

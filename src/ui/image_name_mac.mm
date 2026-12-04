@@ -75,7 +75,20 @@ QString suggested_image_stem(const QImage& image) {
         largest = height;
       }
     }
-    if (title.isEmpty()) return {};
+    if (title.isEmpty()) {
+      CGImageRef pixels = image.toCGImage();
+      if (!pixels) return {};
+      VNImageRequestHandler* reader = [[VNImageRequestHandler alloc] initWithCGImage:pixels options:@{}];
+      CGImageRelease(pixels);
+      VNClassifyImageRequest* classify = [[VNClassifyImageRequest alloc] init];
+      if (![reader performRequests:@[classify] error:nil]) return {};
+      for (VNClassificationObservation* item in classify.results) {
+        if (item.confidence < 0.7) continue;
+        title = QString::fromNSString(item.identifier).section(',',0,0).replace('_',' ').remove(unsafe).simplified().left(28);
+        if (!title.isEmpty()) break;
+      }
+      if (title.isEmpty()) return {};
+    }
     // A repeated pair of Han characters in separate lines can identify the subject of
     // a short status heading. Count each line once and skip generic interface labels.
     QHash<QString, int> frequency;

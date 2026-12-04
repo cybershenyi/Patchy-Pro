@@ -1110,7 +1110,7 @@ QString photoshop_style_template() {
     QPushButton[layerActionButton="true"], QToolButton[layerActionButton="true"] {
       padding: 0;
       /* The Layers footer narrows its buttons down to min-width before it wraps (issue 199). */
-      min-width: 30px;
+      min-width: 24px;
       max-width: 38px;
       min-height: 34px;
       max-height: 34px;
@@ -1409,7 +1409,7 @@ QString layer_footer_size_rules() {
                  "QToolButton[layerActionButton=\"true\"][layerFooterIconSize=\"%1\"] {\n"
                  "  min-width: %2px;\n  max-width: %3px;\n  min-height: %4px;\n  max-height: %4px;\n}\n")
                  .arg(token)
-                 .arg(tool_palette_length(30, factor))
+                 .arg(tool_palette_length(24, factor))
                  .arg(tool_palette_length(38, factor))
                  .arg(tool_palette_length(34, factor));
   }

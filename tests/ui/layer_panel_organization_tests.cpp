@@ -5399,8 +5399,8 @@ void ui_layer_panel_compact_width_keeps_controls_whole() {
     CHECK(column->width() == compact);
     CHECK(!overflow->horizontalScrollBar()->isVisible());
     CHECK(panel->width() == overflow->viewport()->width());
-    // The footer wrapped rather than squeezing its buttons under the compact width.
-    CHECK(delete_button->y() > new_button->geometry().bottom());
+    // The delete action remains on the same line as the other standard actions.
+    CHECK(delete_button->y() == new_button->y());
 
     struct Control {
       const char* name;

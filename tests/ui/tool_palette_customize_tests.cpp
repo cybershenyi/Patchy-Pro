@@ -3430,9 +3430,13 @@ void ui_layer_footer_wraps_one_button_at_a_time() {
         previous_first_row = row_counts.front();
       }
       CHECK(checked_widths > 3);
-      // At Normal the compact width wraps the footer (smaller buttons may still fit one row).
+      // The standard eight Normal icons share one row down to the compact width.
       if (size == patchy::ui::ToolbarIconSize::Normal) {
-        CHECK(previous_first_row < expected_count);
+        if (all_buttons) {
+          CHECK(previous_first_row < expected_count);
+        } else {
+          CHECK(previous_first_row == expected_count);
+        }
       }
       std::cout << "[INFO] footer " << patchy::ui::toolbar_icon_size_token(size).toStdString() << ", "
                 << expected_count << " buttons: opens at " << opening << " px, compact " << compact << " px with "
@@ -3468,7 +3472,7 @@ void ui_layer_footer_icon_size_persists_and_applies() {
     CHECK(button.iconSize() == QSize(icon, icon));
     CHECK(button.minimumHeight() == patchy::ui::tool_palette_length(34, factor) + frame);
     CHECK(button.maximumHeight() == button.minimumHeight());
-    CHECK(button.minimumWidth() == patchy::ui::tool_palette_length(30, factor) + frame);
+    CHECK(button.minimumWidth() == patchy::ui::tool_palette_length(24, factor) + frame);
     CHECK(button.maximumWidth() == patchy::ui::tool_palette_length(38, factor) + frame);
   };
   check_size(*new_button, ToolbarIconSize::Normal);

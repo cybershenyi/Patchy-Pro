@@ -2238,10 +2238,9 @@ void MainWindow::create_docks() {
   layers_layout->addLayout(lock_row);
   layers_layout->addWidget(layer_list_, 1);
 
-  // One row of full-width buttons at 5 px spacing is the row the column opens
-  // to fit. A narrower column narrows them at 3 px spacing, then wraps them one
-  // button at a time (GitHub issues 199 and 213).
-  auto* layer_buttons = new WrappingButtonRowLayout(5, 3);
+  // Give the icons their full hit height. On a narrow dock, reclaim the gaps
+  // before wrapping so the standard eight actions can share a row.
+  auto* layer_buttons = new WrappingButtonRowLayout(3, 0);
   auto* add_button = new QPushButton(layers_panel);
   auto* add_folder_button = new QPushButton(layers_panel);
   auto* adjustment_button = new QToolButton(layers_panel);

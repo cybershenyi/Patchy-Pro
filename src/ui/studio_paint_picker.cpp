@@ -1,4 +1,5 @@
 #include "ui/studio_paint_picker.hpp"
+#include <QPainterPath>
 
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -14,6 +15,7 @@
 #include <QPushButton>
 #include <QScopeGuard>
 #include <QScreen>
+#include <QScrollArea>
 #include <QSlider>
 #include <QSpinBox>
 #include <QTabWidget>
@@ -232,6 +234,7 @@ class HsbEditor final : public QWidget, public HsvFieldSource {
   QSlider *hueSlider_, *alpha_;
   QSpinBox *h_, *s_, *b_, *a_;
   QLineEdit* hex_;
+  QComboBox *format_;
   int hue_{};
   QColor value_;
 
@@ -242,6 +245,7 @@ class HsbEditor final : public QWidget, public HsvFieldSource {
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(5);
     field_ = new ColorPlaneWidget(*this, this);
+    field_->setCursor(eyedropper_cursor());
     field_->setMinimumHeight(96);
     field_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     layout->addWidget(field_);
@@ -260,10 +264,16 @@ class HsbEditor final : public QWidget, public HsvFieldSource {
     layout->addWidget(alpha_);
     auto* row = new QHBoxLayout;
     layout->addLayout(row);
+    row->setSpacing(3);
+    format_ = new QComboBox;
+    format_->setObjectName("inspectorColorFormat");
+    format_->addItems({"HSB", "RGB", "HEX"});
+    row->addWidget(format_);
     const auto spin = [&](QString label, int maximum) {
       auto* v = new QSpinBox;
       v->setRange(0, maximum);
-      v->setPrefix(label + " ");
+      v->setAccessibleName(label);
+      v->setToolTip(label);
       v->setButtonSymbols(QAbstractSpinBox::NoButtons);
       row->addWidget(v);
       return v;
@@ -272,21 +282,39 @@ class HsbEditor final : public QWidget, public HsvFieldSource {
     s_ = spin("S", 100);
     b_ = spin("B", 100);
     a_ = spin("α", 100);
-    auto* hexRow = new QHBoxLayout;
-    layout->addLayout(hexRow);
-    hexRow->addWidget(new QLabel("HEX"));
+    row->addWidget(new QLabel("%"));
     hex_ = new QLineEdit;
     hex_->setObjectName("inspectorPaintHex");
     hex_->setMaxLength(7);
-    hexRow->addWidget(hex_);
-    auto* pipette = new QLabel(QStringLiteral("⌖  ") + caption("Pick on canvas", "可直接在画布取色"));
-    hexRow->addWidget(pipette);
+    row->insertWidget(1, hex_, 1);
+    hex_->hide();
+    connect(format_, &QComboBox::currentIndexChanged, this, [this](int mode) {
+      for (auto *v : {h_, s_, b_})
+        v->setVisible(mode != 2);
+      hex_->setVisible(mode == 2);
+      set(value_);
+    });
     const auto change = [this] {
-      hue_ = h_->value();
-      pick(QColor::fromHsvF(hue_ / 360., s_->value() / 100., b_->value() / 100., a_->value() / 100.));
+      if (format_->currentIndex() == 1) {
+        pick(QColor(h_->value(), s_->value(), b_->value(), value_.alpha()));
+      } else {
+        hue_ = h_->value();
+        pick(QColor::fromHsvF(hue_ / 360., s_->value() / 100.,
+                              b_->value() / 100., value_.alphaF()));
+      }
     };
-    for (auto* v : {h_, s_, b_, a_}) connect(v, &QSpinBox::valueChanged, this, change);
-    connect(hueSlider_, &QSlider::valueChanged, h_, &QSpinBox::setValue);
+    for (auto *v : {h_, s_, b_})
+      connect(v, &QSpinBox::valueChanged, this, change);
+    connect(a_, &QSpinBox::valueChanged, this, [this](int opacity) {
+      QColor c = value_;
+      c.setAlphaF(opacity / 100.);
+      pick(c);
+    });
+    connect(hueSlider_, &QSlider::valueChanged, this, [this](int hue) {
+      hue_ = hue;
+      pick(QColor::fromHsv(hue, value_.hsvSaturation(), value_.value(),
+                           value_.alpha()));
+    });
     connect(alpha_, &QSlider::valueChanged, a_, &QSpinBox::setValue);
     connect(hex_, &QLineEdit::editingFinished, this, [this] {
       auto t = hex_->text().trimmed();
@@ -303,9 +331,20 @@ class HsbEditor final : public QWidget, public HsvFieldSource {
     value_ = c;
     if (c.hsvHue() >= 0) hue_ = c.hsvHue();
     const QSignalBlocker bh(h_), bs(s_), bb(b_), ba(a_), bh2(hueSlider_), ba2(alpha_);
-    h_->setValue(hue_);
-    s_->setValue(qRound(100 * c.hsvSaturationF()));
-    b_->setValue(qRound(100 * c.valueF()));
+    const bool rgbMode = format_->currentIndex() == 1;
+    h_->setMaximum(rgbMode ? 255 : 359);
+    s_->setMaximum(rgbMode ? 255 : 100);
+    b_->setMaximum(rgbMode ? 255 : 100);
+    const QString channels = rgbMode ? "RGB" : "HSB";
+    int channel = 0;
+    for (auto *spin : {h_, s_, b_}) {
+      const QString label = channels.mid(channel++, 1);
+      spin->setAccessibleName(label);
+      spin->setToolTip(label);
+    }
+    h_->setValue(rgbMode ? c.red() : hue_);
+    s_->setValue(rgbMode ? c.green() : qRound(100 * c.hsvSaturationF()));
+    b_->setValue(rgbMode ? c.blue() : qRound(100 * c.valueF()));
     a_->setValue(qRound(100 * c.alphaF()));
     hueSlider_->setValue(hue_);
     alpha_->setValue(a_->value());
@@ -328,7 +367,7 @@ class HsbEditor final : public QWidget, public HsvFieldSource {
                          255 - rounded_scaled_channel(p.y(), size.height() - 1, 255), value_.alpha()));
   }
   void set_hue_from_point(QPoint p, QSize size) override {
-    h_->setValue(rounded_scaled_channel(p.y(), size.height() - 1, 359));
+    hueSlider_->setValue(rounded_scaled_channel(p.y(), size.height() - 1, 359));
   }
 };
 
@@ -354,21 +393,97 @@ class GradientRail final : public QWidget {
     const auto l = gradient_fill_line(gradient_,bounds_);
     return {canvas_->widget_position_f({l.start_x,l.start_y}),canvas_->widget_position_f({l.end_x,l.end_y})};
   }
-  QPointF stopPosition(float t) const { return rail().pointAt(gradient_.reverse ? 1-t : t) + QPointF(0,16); }
- protected:
+  QPointF pointAt(double t) const {
+    auto line = rail();
+    if (gradient_.reverse)
+      t = 1 - t;
+    if (gradient_.type == LayerStyleGradientType::Angle) {
+      line.setAngle(line.angle() - 360 * t);
+      return line.p2();
+    }
+    return line.pointAt(t);
+  }
+  QPointF stopOffset(double t) const {
+    const auto axis = rail().unitVector();
+    const auto d = axis.p2() - axis.p1();
+    return QPointF(-d.y(), d.x()) *
+           ((gradient_.type == LayerStyleGradientType::Angle && t > .5) ? -17
+                                                                        : 17);
+  }
+  QPointF stopPosition(float t) const { return pointAt(t) + stopOffset(t); }
+  double locationAt(QPointF pt) const {
+    const auto line = rail();
+    double t;
+    if (gradient_.type == LayerStyleGradientType::Angle) {
+      t = QLineF(line.p1(), pt).angleTo(line) / 360.;
+    } else {
+      const auto d = line.p2() - line.p1();
+      t = QPointF::dotProduct(pt - line.p1(), d) /
+          std::max(0.0001, QPointF::dotProduct(d, d));
+    }
+    return std::clamp(gradient_.reverse ? 1 - t : t, 0., 1.);
+  }
+  float midpoint(int i) const {
+    const auto &a = gradient_.color_stops[i - 1];
+    const auto &b = gradient_.color_stops[i];
+    return a.location + (b.location - a.location) * b.midpoint;
+  }
+  int activeStop{};
+
+protected:
   void paintEvent(QPaintEvent*) override {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     const auto line = rail();
-    p.setPen(QPen(Qt::black,3));
-    p.drawLine(line);
+    const auto center = line.p1();
+    const auto d = line.p2() - center;
+    const QPointF side(-d.y(), d.x());
+    QPainterPath path;
+    path.moveTo(center);
+    path.lineTo(line.p2());
+    if (gradient_.type == LayerStyleGradientType::Radial ||
+        gradient_.type == LayerStyleGradientType::Angle)
+      path.addEllipse(center, line.length(), line.length());
+    else if (gradient_.type == LayerStyleGradientType::Diamond) {
+      path.moveTo(center + d);
+      path.lineTo(center + side);
+      path.lineTo(center - d);
+      path.lineTo(center - side);
+      path.closeSubpath();
+    }
+    p.setPen(QPen(QColor(0, 0, 0, 135), 3));
+    p.drawPath(path);
     p.setPen(QPen(Qt::white,1));
-    p.drawLine(line);
-    p.setBrush(Qt::black);
-    for (auto pt : {line.p1(),line.p2()}) p.drawEllipse(pt,5,5);
-    for (const auto& stop : gradient_.color_stops) {
-      p.setBrush(color(stop.color));
-      p.drawEllipse(stopPosition(stop.location),5,5);
+    p.drawPath(path);
+    p.setBrush(Qt::white);
+    for (auto pt : {line.p1(), line.p2()})
+      p.drawEllipse(pt, 4, 4);
+    for (int i = 1; i < int(gradient_.color_stops.size()); ++i) {
+      p.save();
+      p.translate(pointAt(midpoint(i)));
+      p.rotate(45);
+      p.setBrush(Qt::white);
+      p.setPen(Qt::darkGray);
+      p.drawRect(QRectF(-3, -3, 6, 6));
+      p.restore();
+    }
+    for (int i = 0; i < int(gradient_.color_stops.size()); ++i) {
+      const auto &stop = gradient_.color_stops[i];
+      const auto rect =
+          QRectF(stopPosition(stop.location) - QPointF(7, 7), QSizeF(14, 14));
+      p.fillRect(rect, Qt::white);
+      for (int y = 0; y < 2; ++y)
+        for (int x = 0; x < 2; ++x)
+          p.fillRect(QRectF(rect.x() + 7 * x, rect.y() + 7 * y, 7, 7),
+                     (x + y) % 2 ? Qt::white : Qt::lightGray);
+      auto c = color(stop.color);
+      c.setAlphaF(gradient_stop_opacity(gradient_, stop.location));
+      p.fillRect(rect, c);
+      p.setPen(QPen(i == activeStop ? palette().highlight().color()
+                                    : QColor(Qt::white),
+                    2));
+      p.setBrush(Qt::NoBrush);
+      p.drawRect(rect);
     }
   }
  private:
@@ -404,22 +519,25 @@ std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget
   auto initial = row.color;
   initial.setAlphaF(row.opacity / 100.);
   solidEditor->set(initial);
-  solidEditor->changed = [&](QColor c) {
-    row.color = c.toRgb();
-    row.color.setAlpha(255);
-    row.opacity = qRound(100 * c.alphaF());
-  };
-  auto colors = documentColors;
-  for (auto c : load_shape_recent_colors())
-    if (!colors.contains(color(c))) colors.append(color(c));
-  if (!colors.isEmpty()) {
-    solids->addWidget(new QLabel(caption("Document and recent colors", "文档与最近颜色")));
+  const auto addSwatches = [&](const QList<QColor> &colors, QString title) {
+    if (colors.isEmpty())
+      return;
+    solids->addWidget(new QLabel(title));
+    auto *area = new QScrollArea;
+    area->setWidgetResizable(true);
+    area->setFrameShape(QFrame::NoFrame);
+    area->setFixedHeight(std::min(3, (int(colors.size()) + 7) / 8) * 26 + 4);
+    auto *grid = new QWidget;
+    area->setWidget(grid);
+    solids->addWidget(area);
     auto* swatches = new QGridLayout;
     swatches->setSpacing(3);
-    solids->addLayout(swatches);
-    for (int i = 0; i < std::min<int>(24, colors.size()); ++i) {
+    grid->setLayout(swatches);
+    swatches->setContentsMargins(0, 0, 0, 0);
+    for (int i = 0; i < colors.size(); ++i) {
       auto c = colors[i];
       auto* btn = new QToolButton;
+      btn->setCursor(eyedropper_cursor());
       QPixmap chip(17, 17);
       chip.fill(c);
       btn->setIcon(chip);
@@ -429,7 +547,12 @@ std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget
       QObject::connect(btn, &QToolButton::clicked, &dialog, [=] { solidEditor->pick(c); });
     }
     swatches->setColumnStretch(8, 1);
-  }
+  };
+  addSwatches(documentColors, caption("In this file", "此文件中的颜色"));
+  QList<QColor> recent;
+  for (auto c : load_shape_recent_colors())
+    recent.append(color(c));
+  addSwatches(recent, caption("Recent colors", "最近使用"));
   solids->addStretch();
   auto& g = row.value.gradient;
   if (row.value.kind != VectorFillKind::Gradient || g.color_stops.empty()) {
@@ -490,17 +613,34 @@ std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget
   rail.hide();
   QTimer previewTimer;
   previewTimer.setSingleShot(true);
-  QObject::connect(&previewTimer,&QTimer::timeout,&dialog,[&] {
-    if (tabs->currentIndex()!=1) { livePreview(std::nullopt); return; }
+  QObject::connect(&previewTimer, &QTimer::timeout, &dialog, [&] {
+    if (tabs->currentIndex() == 2) {
+      livePreview(std::nullopt);
+      return;
+    }
     auto draft=row;
-    draft.value.kind=VectorFillKind::Gradient;
+    draft.value.kind = tabs->currentIndex() == 0 ? VectorFillKind::Solid
+                                                 : VectorFillKind::Gradient;
+    if (draft.value.kind == VectorFillKind::Solid)
+      draft.value.color = rgb(row.color);
     livePreview(draft);
   });
   const auto refreshCanvas = [&] {
+    rail.activeStop = selected;
     rail.setGeometry(canvas->rect());
     rail.setVisible(tabs->currentIndex()==1);
-    if (rail.isVisible()) { rail.raise(); rail.update(); }
-    if (!previewTimer.isActive()) previewTimer.start(24);
+    if (rail.isVisible()) {
+      rail.raise();
+      rail.update();
+    }
+    if (!previewTimer.isActive())
+      previewTimer.start(24);
+  };
+  solidEditor->changed = [&](QColor c) {
+    row.color = c.toRgb();
+    row.color.setAlpha(255);
+    row.opacity = qRound(100 * c.alphaF());
+    refreshCanvas();
   };
   const auto redraw = [&] {
     refreshCanvas();
@@ -541,7 +681,8 @@ std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget
     auto it = std::ranges::find_if(g.alpha_stops, [&](auto s) { return std::abs(s.location - old) < .00001; });
     if (it != g.alpha_stops.end()) g.alpha_stops.erase(it);
     g.alpha_stops.push_back({newLocation, newColor.alphaF()});
-    g.color_stops[selected] = {newLocation, rgb(newColor)};
+    g.color_stops[selected].location = newLocation;
+    g.color_stops[selected].color = rgb(newColor);
     std::stable_sort(g.color_stops.begin(), g.color_stops.end(),
                      [](auto a, auto b) { return a.location < b.location; });
     std::stable_sort(g.alpha_stops.begin(), g.alpha_stops.end(),
@@ -562,6 +703,8 @@ std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget
   QObject::connect(which, &QTreeWidget::currentItemChanged, &dialog, [&](QTreeWidgetItem* item) {
     if (!item) return;
     selected = which->indexOfTopLevelItem(item);
+    rail.activeStop = selected;
+    rail.update();
     const auto& stop = g.color_stops[selected];
     const QSignalBlocker block(location);
     location->setValue(qRound(100 * stop.location));
@@ -730,9 +873,12 @@ std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget
   QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
   QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
   QPointer<CanvasWidget> target(canvas);
-  enum class Drag { None, Start, End, Rail, Stop };
+  QImage sampleSource;
+  enum class Drag { None, Start, End, Rail, Stop, Midpoint };
   Drag drag=Drag::None;
+  int midpointIndex = 0;
   QPoint press;
+  QPointF stopDragOffset;
   GradientFillLine initialLine{};
   if (target)
     target->set_transient_read_interaction(
@@ -750,24 +896,52 @@ std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget
             if (event.phase==CanvasReadPhase::Press) {
               press=event.document_position;
               initialLine=gradient_fill_line(g,gradientBounds);
-              if (QLineF(pt,line.p1()).length()<9) drag=Drag::Start;
+              if (QLineF(pt, line.p1()).length() < 9)
+                drag = g.type == LayerStyleGradientType::Linear ? Drag::Start
+                                                                : Drag::Rail;
               else if (QLineF(pt,line.p2()).length()<9) drag=Drag::End;
               else {
                 for (int i=0; i<int(g.color_stops.size()); ++i)
                   if (QLineF(pt,rail.stopPosition(g.color_stops[i].location)).length()<9) {
-                    selected=i; which->setCurrentItem(which->topLevelItem(i)); drag=Drag::Stop; break;
+                    selected = i;
+                    stopDragOffset = rail.stopOffset(g.color_stops[i].location);
+                    which->setCurrentItem(which->topLevelItem(i));
+                    drag = Drag::Stop;
+                    break;
+                  }
+                for (int i = 1;
+                     drag == Drag::None && i < int(g.color_stops.size()); ++i)
+                  if (QLineF(pt, rail.pointAt(rail.midpoint(i))).length() < 7) {
+                    midpointIndex = i;
+                    drag = Drag::Midpoint;
                   }
                 if (drag==Drag::None && QLineF(pt,line.pointAt(t)).length()<6) drag=Drag::Rail;
               }
               if (drag!=Drag::None) return;
             } else if (drag!=Drag::None) {
-              if (event.phase==CanvasReadPhase::Release) { drag=Drag::None; return; }
+              if (event.phase == CanvasReadPhase::Release ||
+                  event.phase == CanvasReadPhase::Cancel) {
+                drag = Drag::None;
+                return;
+              }
               if (event.phase!=CanvasReadPhase::Drag) return;
               if (drag==Drag::Stop) {
                 const auto stop=g.color_stops[selected];
                 auto c=color(stop.color); c.setAlphaF(gradient_stop_opacity(g,stop.location));
-                const auto stopT=length2>0 ? QPointF::dotProduct(pt-QPointF(0,16)-line.p1(),delta)/length2 : 0.;
-                editStop(std::clamp(g.reverse ? 1.-stopT : stopT,0.,1.),c);
+                editStop(rail.locationAt(pt - stopDragOffset), c);
+              } else if (drag == Drag::Midpoint) {
+                const auto start = g.color_stops[midpointIndex - 1].location;
+                const auto end = g.color_stops[midpointIndex].location;
+                if (end > start) {
+                  const auto mid =
+                      (rail.locationAt(pt) - start) / (end - start);
+                  set_gradient_color_midpoint(g, midpointIndex, mid);
+                  for (size_t i = 1; i < g.alpha_stops.size(); ++i)
+                    if (g.alpha_stops[i - 1].location == start &&
+                        g.alpha_stops[i].location == end)
+                      set_gradient_alpha_midpoint(g, i, mid);
+                  redraw();
+                }
               } else {
                 auto moved=initialLine;
                 const auto d=event.document_position-press;
@@ -781,12 +955,16 @@ std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget
               return;
             }
           }
-          if (!target || event.phase != CanvasReadPhase::Press || tabs->currentIndex() == 2) return;
-          QString error;
-          const auto src = target->automatic_selection_source(true, &error);
-          if (src.rect().contains(event.document_position))
+          if (!target || tabs->currentIndex() == 2)
+            return;
+          if (event.phase == CanvasReadPhase::Press)
+            sampleSource = target->automatic_selection_source(true, nullptr);
+          if (event.phase != CanvasReadPhase::Press &&
+              event.phase != CanvasReadPhase::Drag)
+            return;
+          if (sampleSource.rect().contains(event.document_position))
             (tabs->currentIndex() == 0 ? solidEditor : stopEditor)
-                ->pick(src.pixelColor(event.document_position));
+                ->pick(sampleSource.pixelColor(event.document_position));
         },
         eyedropper_cursor());
   auto cleanup = qScopeGuard([&] {

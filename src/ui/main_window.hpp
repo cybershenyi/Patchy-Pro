@@ -2034,7 +2034,8 @@ private:
   QWidget* build_color_properties();
   QWidget* build_studio_shape_properties();
   QWidget* shape_boolean_buttons(QWidget* parent, QComboBox* draw_mode = nullptr);
-  QColor studio_request_paint_color(QColor initial);
+  void studio_edit_shape_paint(QWidget *anchor, LayerId id, bool stroke,
+                               int index);
   void studio_pick_shape_color(LayerId id, bool stroke, QColor sampled = QColor{});
   bool studio_pick_stroke_{false};
   std::vector<std::function<void()>> color_properties_sync_;

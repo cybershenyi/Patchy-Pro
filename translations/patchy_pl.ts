@@ -1052,6 +1052,10 @@
         <translation>Promień narożnika</translation>
     </message>
     <message>
+        <source>Maximum radius</source>
+        <translation>Maksymalny promień</translation>
+    </message>
+    <message>
         <source>Individual corners</source>
         <translation>Osobne narożniki</translation>
     </message>

@@ -1050,6 +1050,10 @@
         <translation>圆角</translation>
     </message>
     <message>
+        <source>Maximum radius</source>
+        <translation>超大圆角</translation>
+    </message>
+    <message>
         <source>Individual corners</source>
         <translation>分别设置四角</translation>
     </message>
@@ -37978,7 +37982,7 @@ Locked: %1</source>
     </message>
     <message>
         <source>Copy to other documents</source>
-        <translation>复制到其他工程</translation>
+        <translation>复制到其他文档</translation>
     </message>
     <message>
         <source>View preview</source>

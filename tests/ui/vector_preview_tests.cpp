@@ -900,6 +900,7 @@ void check_free_transform_stays_sharp(bool on_artboard) {
 
     require_hotkey_action(window, QStringLiteral("edit.free_transform"))->trigger();
     CHECK(canvas->free_transform_active());
+    canvas->set_vector_preview_enabled(false);
     settle(*canvas);
     save_widget_artifact("dynamic_vector_free_transform_" + label, *canvas);
     CHECK(split_edge_cells(canvas->grab().toImage(), *canvas, size) > 20);
@@ -923,6 +924,7 @@ void check_free_transform_stays_sharp(bool on_artboard) {
     settle(*canvas);
     CHECK(split_edge_cells(canvas->grab().toImage(), *canvas, size) > 20);
 
+    canvas->set_vector_preview_enabled(true);
     canvas->finish_free_transform();
     CHECK(!canvas->free_transform_active());
     settle(*canvas);

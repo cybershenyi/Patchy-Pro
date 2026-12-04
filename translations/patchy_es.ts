@@ -1051,6 +1051,10 @@
         <translation>Radio de esquina</translation>
     </message>
     <message>
+        <source>Maximum radius</source>
+        <translation>Radio máximo</translation>
+    </message>
+    <message>
         <source>Individual corners</source>
         <translation>Esquinas individuales</translation>
     </message>

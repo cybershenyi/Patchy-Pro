@@ -13,6 +13,8 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHash>
+#include <QTreeWidget>
+#include "ui/localization.hpp"
 #include <QInputDialog>
 #include <QKeyEvent>
 #include <QKeySequence>
@@ -365,6 +367,20 @@ HotkeyEditorPanel::HotkeyEditorPanel(HotkeyRegistry& registry, QMenuBar* menu_ba
   list_layout_->setSpacing(10);
   list_scroll_->setWidget(list);
   layout->addWidget(list_scroll_, 1);
+  const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+  auto* comparison = new QTreeWidget(this);
+  comparison->setObjectName("hotkeyBindingComparison");
+  comparison->setRootIsDecorated(false);
+  comparison->setHeaderLabels(zh ? QStringList{"命令", "Patchy 默认", "所选方案"}
+                                 : QStringList{"Command", "Patchy default", "Selected set"});
+  layout->addWidget(comparison, 1);
+  comparison->hide();
+  connect(findChild<QPushButton*>("hotkeySchemeChanges"), &QPushButton::toggled,
+          this, [this, comparison](bool shown) {
+    list_scroll_->setVisible(!shown);
+    comparison->setVisible(shown);
+    if (shown) refresh_rows();
+  });
   list_scroll_->verticalScrollBar()->installEventFilter(this);
 
   connect(search_edit_, &QLineEdit::textChanged, this, [this] {
@@ -541,6 +557,7 @@ void HotkeyEditorPanel::load_shortcut_sets() {
 // and Reset All on the first line pushed the page past the window in German.
 QWidget* HotkeyEditorPanel::build_set_row(QWidget* parent) {
   auto* row = new QWidget(parent);
+  row->setObjectName("hotkeySetControls");
   auto* grid = new QGridLayout(row);
   grid->setContentsMargins(0, 0, 0, 0);
   grid->setHorizontalSpacing(8);
@@ -564,6 +581,11 @@ QWidget* HotkeyEditorPanel::build_set_row(QWidget* parent) {
   fit_combo_popup_to_entries(*set_combo_);
   label->setBuddy(set_combo_);
   row_layout->addWidget(set_combo_);
+  const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+  auto* changes = new QPushButton(zh ? QStringLiteral("查看改键") : QStringLiteral("Show changes"), row);
+  changes->setObjectName("hotkeySchemeChanges");
+  changes->setCheckable(true);
+  row_layout->addWidget(changes);
   rename_set_button_ = new QPushButton(tr("Rename..."), row);
   rename_set_button_->setObjectName(QStringLiteral("hotkeySetRenameButton"));
   rename_set_button_->setToolTip(tr("Name this set of yours"));
@@ -802,6 +824,8 @@ void HotkeyEditorPanel::shortcut_set_chosen(int index) {
 }
 
 QString HotkeyEditorPanel::shortcut_set_name(const QString& set_id) const {
+  if (set_id == "recommended" && LocalizationManager::instance().current_language().startsWith("zh"))
+    return QStringLiteral("超好用的推荐快捷键");
   if (set_id == QLatin1String(kPatchyHotkeySetId)) {
     return tr("Patchy default");
   }
@@ -875,11 +899,14 @@ QString HotkeyEditorPanel::unique_set_name(const QString& base) const {
 void HotkeyEditorPanel::put_staged_in_custom_set() {
   // Custom keeps the tool modifiers of the set its keys came from (GitHub issue 302).
   const auto style = set_tool_modifier_style(active_set_id_);
+  const auto* previous = find_user_set(active_set_id_);
+  const QString base = previous ? previous->base_id : active_set_id_;
   if (auto* custom = find_user_set(QString::fromLatin1(kCustomHotkeySetId)); custom != nullptr) {
     custom->overrides = staged_;
     custom->tool_modifiers = style;
+    custom->base_id = base;
   } else {
-    user_sets_.push_back({QString::fromLatin1(kCustomHotkeySetId), QString(), staged_, style});
+    user_sets_.push_back({QString::fromLatin1(kCustomHotkeySetId), QString(), staged_, style, base});
   }
   active_set_id_ = QString::fromLatin1(kCustomHotkeySetId);
 }
@@ -1244,6 +1271,20 @@ void HotkeyEditorPanel::refresh_rows() {
                               .toLower();
   }
 
+  if (auto* comparison = findChild<QTreeWidget*>("hotkeyBindingComparison"); comparison && !comparison->isHidden()) {
+    comparison->clear();
+    auto label = [](const QList<QKeySequence>& keys) {
+      QStringList names;
+      for (const auto& key : keys) names << key.toString(QKeySequence::NativeText);
+      return names.isEmpty() ? QStringLiteral("—") : names.join(QStringLiteral(" / "));
+    };
+    for (const auto& command : registry_.commands()) {
+      const auto current = resolution_.effective.value(command.id);
+      if (!hotkey_shortcut_lists_equivalent(command.default_shortcuts, current))
+        new QTreeWidgetItem(comparison, {display_label(command.id), label(command.default_shortcuts), label(current)});
+    }
+    comparison->resizeColumnToContents(0);
+  }
   filter_rows();
   sync_set_combo();
 }

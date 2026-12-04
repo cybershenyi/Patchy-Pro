@@ -1682,7 +1682,8 @@ QImage render_widget_image(QWidget& widget, const QRegion& region) {
 
 QRect canvas_content_rect(const QWidget& canvas) {
   QRect content = canvas.rect();
-  for (const auto* bar : canvas.findChildren<QScrollBar*>()) {
+  for (const auto *bar : canvas.findChildren<QScrollBar *>(
+           QString(), Qt::FindDirectChildrenOnly)) {
     if (bar->isHidden()) {
       continue;
     }

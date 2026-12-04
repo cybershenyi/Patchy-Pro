@@ -1050,6 +1050,10 @@
         <translation>圓角</translation>
     </message>
     <message>
+        <source>Maximum radius</source>
+        <translation>超大圓角</translation>
+    </message>
+    <message>
         <source>Individual corners</source>
         <translation>個別設定四角</translation>
     </message>

@@ -105,7 +105,7 @@ void ui_single_text_layer_psb_keeps_transparency_without_mask() {
   CHECK(layer.pixels().format().channels == 4);
 }
 
-void ui_layer_context_menu_keeps_edit_styles_on_top() {
+void ui_layer_context_menu_groups_style_commands() {
   patchy::ui::MainWindow window;
   show_window(window);
   patchy::Document built(32, 24, patchy::PixelFormat::rgba8());
@@ -117,7 +117,7 @@ void ui_layer_context_menu_keeps_edit_styles_on_top() {
   CHECK(layer_list != nullptr && layer_list->count() > 0);
 
   bool saw_menu = false;
-  QString first_action_name;
+  QStringList row_order;
   QStringList submenu_names;
   QStringList style_menu_rows;
   int poll_attempts = 0;
@@ -132,9 +132,8 @@ void ui_layer_context_menu_keeps_edit_styles_on_top() {
       if (menu != nullptr && menu->objectName() == QStringLiteral("layerContextMenu") && menu->isVisible()) {
         saw_menu = true;
         const auto actions = menu->actions();
-        if (!actions.isEmpty()) {
-          first_action_name = actions.front()->objectName();
-        }
+        for (auto* action : actions)
+          row_order << (action->menu() ? action->menu()->objectName() : action->objectName());
         for (auto* action : actions) {
           if (action->menu() != nullptr) {
             submenu_names << action->menu()->objectName();
@@ -165,9 +164,8 @@ void ui_layer_context_menu_keeps_edit_styles_on_top() {
   }
   poller.stop();
   CHECK(saw_menu);
-  // Edit Layer Styles... stays the FIRST item, always; the bulky groups live in
-  // submenus now.
-  CHECK(first_action_name == QStringLiteral("layerBlendingOptionsAction"));
+  const int edit = row_order.indexOf("layerBlendingOptionsAction");
+  CHECK(edit > 0 && row_order.value(edit + 1) == "layerContextStyleMenu");
   CHECK(submenu_names.contains(QStringLiteral("layerContextStyleMenu")));
   // GitHub issue 756: the saved and imported styles lead the Layer Style submenu.
   CHECK((style_menu_rows == QStringList{"layerStylePresetsAction", "-", "layerCopyStyleAction",
@@ -2245,7 +2243,7 @@ void ui_pdf_export_editable_keeps_layers_and_matches_composite() {
 std::vector<patchy::test::TestCase> import_print_resolution_tests_part1() {
   return {
       {"ui_single_text_layer_psb_keeps_transparency_without_mask", ui_single_text_layer_psb_keeps_transparency_without_mask},
-      {"ui_layer_context_menu_keeps_edit_styles_on_top", ui_layer_context_menu_keeps_edit_styles_on_top},
+      {"ui_layer_context_menu_groups_style_commands", ui_layer_context_menu_groups_style_commands},
       {"ui_file_import_menu_actions_registered", ui_file_import_menu_actions_registered},
       {"ui_scanner_import_creates_untitled_document", ui_scanner_import_creates_untitled_document},
       {"ui_linux_scanner_dialog_scans_sane_test_backend", ui_linux_scanner_dialog_scans_sane_test_backend},

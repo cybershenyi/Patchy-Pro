@@ -2182,6 +2182,37 @@ Document read_document(std::span<const std::uint8_t> bytes, ReadOptions options)
   }
   if (const auto heights = find_image_resource_payload(image_resources, kImageResourcePatchyAutoHeight))
     apply_text_layer_flag_resource(document, *heights, kPatchyAutoHeightMagic, kLayerMetadataTextAutoHeight);
+  if (const auto data = find_image_resource_payload(image_resources, 4217);
+      data && data->size() >= 4) {
+    BigEndianReader reader(*data);
+    if (reader.read_u32() == 0x50445331) {
+      std::map<std::pair<uint32_t, uint8_t>, std::string> entries;
+      while (reader.remaining() >= 7) {
+        const auto id = reader.read_u32();
+        const auto kind = reader.read_u8();
+        const auto size = reader.read_u16();
+        if (size > 8192 || size > reader.remaining() || kind < 1 || kind > 2) {
+          entries.clear();
+          break;
+        }
+        const auto value = reader.read_span(size);
+        entries[{id, kind}] = std::string(value.begin(), value.end());
+      }
+      const auto restore = [&](auto &self, std::vector<Layer> &layers) -> void {
+        for (auto &l : layers) {
+          if (auto id = photoshop_layer_id(l))
+            for (uint8_t kind : {1, 2}) {
+              auto entry = entries.find({*id, kind});
+              if (entry != entries.end())
+                l.metadata()[kind == 1 ? "paut" : "pcmp"] = entry->second;
+            }
+          self(self, l.children());
+        }
+      };
+      if (!reader.remaining() && !entries.empty())
+        restore(restore, document.layers());
+    }
+  }
   if (const auto names = find_image_resource_payload(image_resources, kImageResourcePatchyCustomTextNames))
     apply_text_layer_flag_resource(document, *names, kPatchyCustomTextNamesMagic, kTextLayerCustomName);
   if (const auto recognized = find_image_resource_payload(image_resources, kImageResourcePatchyRecognizedText)) {

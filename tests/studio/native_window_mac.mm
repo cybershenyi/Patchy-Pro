@@ -28,6 +28,19 @@
 #include <stdexcept>
 
 namespace patchy::ui {
+void send_native_cmd_q(QWidget* focus) {
+  NSWindow* window = reinterpret_cast<NSView*>(focus->window()->winId()).window;
+  [NSApp activateIgnoringOtherApps:YES];
+  [window makeKeyAndOrderFront:nil];
+  focus->setFocus();
+  QApplication::processEvents();
+  NSEvent* key = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
+                             modifierFlags:NSEventModifierFlagCommand timestamp:NSProcessInfo.processInfo.systemUptime
+                              windowNumber:window.windowNumber context:nil characters:@"q" charactersIgnoringModifiers:@"q"
+                                 isARepeat:NO keyCode:12];
+  [NSApp postEvent:key atStart:YES];
+  QApplication::processEvents();
+}
 void check_native_dealer(const QString& temp) {
   MainWindow window;
   window.show();

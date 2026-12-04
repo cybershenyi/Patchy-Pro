@@ -4,7 +4,7 @@ Split from [ui-conventions.md](ui-conventions.md): menu-bar and context-menu str
 
 ## Menus
 
-- The layer context menu keeps **Edit Layer Styles...** first (`ui_layer_context_menu_keeps_edit_styles_on_top`), except the Background's ([background-layer.md](background-layer.md)).
+- The layer context menu places **Edit Layer Styles...** directly above **Layer Style** (`ui_layer_context_menu_groups_style_commands`), except the Background's ([background-layer.md](background-layer.md)).
 - `reserve_menu_icon_column` keeps the check-and-icon column (Qt adds it only for an icon or check) in every menu-bar menu (issue 131). `install_menu_separator_click_guard` (app-wide, from MainWindow) keeps a QMenu open on a separator click (issue 317).
 - A menu-bar command live with no document is listed in `command_works_without_document`; others `register_document_action` (issue 162).
 - Help > Search Commands lists every enabled menu-bar command: a menu that refreshes its commands in `aboutToShow` refreshes them in `show_command_search` too ([command-search.md](command-search.md)).

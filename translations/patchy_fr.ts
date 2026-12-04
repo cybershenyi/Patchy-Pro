@@ -1051,6 +1051,10 @@
         <translation>Rayon des angles</translation>
     </message>
     <message>
+        <source>Maximum radius</source>
+        <translation>Rayon maximal</translation>
+    </message>
+    <message>
         <source>Individual corners</source>
         <translation>Angles individuels</translation>
     </message>

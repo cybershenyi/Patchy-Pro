@@ -1,87 +1,94 @@
-#include "ui/appearance_properties.hpp"
-#include <QDialogButtonBox>
-#include <QCheckBox>
-#include "ui/proof_watermark.hpp"
-#include "ui/studio_paint_picker.hpp"
-#include "ui/shape_appearance_dialog.hpp"
-#include "ui/zoomable_image_preview.hpp"
-#include <QLayout>
-#include "ui/studio_controls.hpp"
-#include "ui/ocr_clipboard.hpp"
-#include "ui/web_export.hpp"
-#include "ui/document_file_rename.hpp"
-#include "ui/image_document_io.hpp"
-#include "ui/document_recovery.hpp"
-#include "ui/scratch_location.hpp"
-#include <QWheelEvent>
-#include <QSlider>
-#include <QPainter>
-#include "ui/recent_file_list.hpp"
-#include "core/vector_shape.hpp"
-#include "ui/studio_workspace_backup.hpp"
-#include "ui/text_document.hpp"
-#include <QTextBlock>
-#include <QTextLayout>
-#include "core/smart_filter.hpp"
+#include "core/gradient_fill_drag.hpp"
 #include "core/layer_render_utils.hpp"
+#include "core/smart_filter.hpp"
 #include "core/smart_object.hpp"
-#include "ui/openai_images_dialog.hpp"
-#include <QTabWidget>
-#include <QTabBar>
-#include <QScrollArea>
-#include <QScrollBar>
+#include "core/vector_shape.hpp"
 #include "psd/psd_document_io.hpp"
 #include "ui/app_settings.hpp"
-#include "ui/image_save_options_dialog.hpp"
-#include "ui/image_save_option_keys.hpp"
+#include "ui/hotkey_editor.hpp"
+#include "ui/hotkey_sets.hpp"
+#include "ui/appearance_properties.hpp"
 #include "ui/canvas_widget.hpp"
+#include "ui/document_file_rename.hpp"
+#include "ui/document_recovery.hpp"
+#include "ui/image_document_io.hpp"
+#include "ui/image_save_option_keys.hpp"
+#include "ui/image_save_options_dialog.hpp"
 #include "ui/localization.hpp"
 #include "ui/main_window.hpp"
 #include "ui/new_layer_dialog.hpp"
-#include "ui/theme_manager.hpp"
-#include <QApplication>
-#include <QInputMethodEvent>
-#include <QFileSystemModel>
+#include "ui/ocr_clipboard.hpp"
+#include "ui/openai_images_dialog.hpp"
+#include "ui/proof_watermark.hpp"
+#include "ui/recent_file_list.hpp"
+#include "ui/scratch_location.hpp"
+#include "ui/shape_appearance_dialog.hpp"
 #include "ui/start_panel.hpp"
+#include "ui/studio_controls.hpp"
+#include "ui/studio_layout.hpp"
+#include "ui/studio_paint_picker.hpp"
+#include "ui/studio_workspace_backup.hpp"
+#include "ui/text_document.hpp"
+#include "ui/text_font_service.hpp"
+#include <QRawFont>
+#include "ui/theme_manager.hpp"
+#include "ui/web_export.hpp"
+#include "ui/zoomable_image_preview.hpp"
+#include <QApplication>
+#include <QCheckBox>
+#include <QClipboard>
 #include <QComboBox>
 #include <QCompleter>
-#include <QFontDatabase>
+#include <QDialogButtonBox>
 #include <QDockWidget>
-#include <QFileInfo>
-#include <QStandardPaths>
-#include <QUuid>
-#include <QScopeGuard>
-#include <QFileDialog>
-#include <QMessageBox>
-#include <QClipboard>
-#include <QFontComboBox>
-#include <QEventLoop>
-#include <QDropEvent>
 #include <QDrag>
-#include <QVariantAnimation>
+#include <QDropEvent>
+#include <QEventLoop>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QFileSystemModel>
+#include <QFontComboBox>
+#include <QFontDatabase>
 #include <QGraphicsOpacityEffect>
-#include <QMimeData>
-#include <QListWidget>
 #include <QInputDialog>
+#include <QInputMethodEvent>
 #include <QKeySequenceEdit>
-#include <QLineEdit>
 #include <QLabel>
-#include <QToolBar>
+#include <QLayout>
+#include <QLineEdit>
+#include <QListWidget>
 #include <QMenuBar>
+#include <QMessageBox>
+#include <QMimeData>
 #include <QMouseEvent>
-#include <QPushButton>
-#include <QSpinBox>
-#include <QTemporaryDir>
-#include <QTextEdit>
+#include <QPainter>
 #include <QPlainTextEdit>
+#include <QPushButton>
+#include <QScopeGuard>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QSlider>
+#include <QSpinBox>
+#include <QStandardPaths>
+#include <QTabBar>
+#include <QTabWidget>
+#include <QTemporaryDir>
+#include <QTextBlock>
+#include <QTextEdit>
+#include <QTextLayout>
 #include <QTimer>
+#include <QToolBar>
 #include <QToolButton>
 #include <QTreeWidget>
+#include <QUuid>
+#include <QVariantAnimation>
+#include <QWheelEvent>
 #include <iostream>
 
 namespace patchy::ui {
 double export_lift_position(QWidget* window);
 void check_export_lift_path(QWidget* window, QRect canvas, QRect landing);
+void send_native_cmd_q(QWidget*);
 void check_native_dealer(const QString& temp);
 void verify_native_studio_window(const QString& temp);
 static void require(bool ok, const char *why) {
@@ -402,6 +409,266 @@ public:
     require(std::as_const(window.document()).layers().size() == before + 2, "composed action replays both steps");
     std::cout << "PASS append and compose recorded actions" << std::endl;
   }
+  static void check_design_controls() {
+    MainWindow w;
+    w.show();
+    auto* welcome = w.findChild<QPushButton*>("welcomeHotkeys");
+    require(welcome && welcome->isVisible() && !welcome->text().isEmpty(),"welcome shortcut profile");
+    for (const auto* title : {"Target A","Target B","Source"}) {
+      Document doc(500,300,PixelFormat::rgba8());
+      doc.add_pixel_layer("Base",PixelBuffer(500,300,PixelFormat::rgba8()));
+      w.add_document_session(std::move(doc),title);
+    }
+    LiveShapeParams p;
+    p.kind=LiveShapeKind::Rectangle; p.left=50; p.top=50; p.right=250; p.bottom=150;
+    w.commit_live_shape(p);
+    auto id=*w.document().active_layer_id();
+    w.activate_tool(CanvasTool::Move);
+    w.canvas_->repaint();
+    QApplication::processEvents();
+    auto* dot=w.canvas_->findChild<QWidget*>("shapeCornerHandle0");
+    require(dot && dot->isVisible(),"corner handle shows on selected rectangle");
+    auto from=dot->mapToGlobal(QPoint(8,8));
+    for (auto type : {QEvent::MouseButtonPress,QEvent::MouseMove,QEvent::MouseButtonRelease}) {
+      const auto global=type==QEvent::MouseButtonPress?from:from+QPoint(10,10);
+      QMouseEvent e(type,dot->mapFromGlobal(global),global,type==QEvent::MouseMove?Qt::NoButton:Qt::LeftButton,
+                    type==QEvent::MouseButtonRelease?Qt::NoButton:Qt::LeftButton,Qt::AltModifier);
+      QApplication::sendEvent(dot,&e);
+    }
+    const auto rounded=shape_appearance_settings(*std::as_const(w.document()).find_layer(id)).geometry;
+    require(rounded && rounded->corner_radii[0]>0 && rounded->corner_radii[1]==0,"drag one independent corner");
+    w.undo();
+    require(shape_appearance_settings(*std::as_const(w.document()).find_layer(id)).geometry->corner_radii[0]==0,
+            "undo radius drag");
+    w.add_text_at({60,70});
+    auto* editor=w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    editor->insertPlainText("Center anchor");
+    editor->selectAll();
+    w.apply_text_alignment_to_active_editor("center");
+    w.commit_active_text_editor();
+    auto text=*w.document().active_layer_id();
+    auto center=[&] {
+      const auto& l=*std::as_const(w.document()).find_layer(text);
+      const auto b=visible_alpha_local_bounds(l);
+      return l.bounds().x+b->x+.5*b->width;
+    };
+    const auto original=center();
+    w.text_size_spin_->setValue(w.text_size_spin_->value()*.7);
+    require(std::abs(center()-original)<=1,"centered type size anchor");
+    w.activate_tool(CanvasTool::Marquee);
+    PixelBuffer mask(80,60,PixelFormat::gray8()); std::fill(mask.data().begin(),mask.data().end(),255);
+    w.canvas_->set_selection_from_coverage(QRect(170,90,80,60),mask);
+    w.refresh_options_bar();
+    auto* align=w.findChild<QToolButton*>("moveAlignHCenterButton");
+    require(align && !align->isHidden(),"text selection align in options bar");
+    align->click();
+    require(std::abs(center()-210)<7,"align text to pixel selection");
+    {
+      HotkeyEditorPanel profile(w.hotkey_registry_, w.menuBar());
+      profile.apply_shortcut_set("recommended");
+      profile.findChild<QPushButton*>("hotkeySchemeChanges")->click();
+      auto* changes = profile.findChild<QTreeWidget*>("hotkeyBindingComparison");
+      require(changes && changes->topLevelItemCount() >= 10, "visible list of actual remappings");
+      const auto captureDir = qEnvironmentVariable("PATCHY_TEST_CAPTURE_DIR");
+      if (!captureDir.isEmpty()) {
+        profile.resize(840, 530);
+        profile.show();
+        QApplication::processEvents();
+        const auto alignRows = changes->findItems(QKeySequence("Ctrl+Q").toString(QKeySequence::NativeText),
+                                                  Qt::MatchExactly, 2);
+        require(!alignRows.isEmpty(), "diff includes vertical alignment");
+        changes->setCurrentItem(alignRows.first());
+        changes->scrollToItem(alignRows.first(), QAbstractItemView::PositionAtCenter);
+        require(profile.grab().save(captureDir + "/recommended.png"), "save keyboard scheme illustration");
+        profile.hide();
+      }
+      profile.commit();
+    }
+    if (QApplication::platformName()=="cocoa") {
+      int triggered=0;
+      auto* action=w.findChild<QAction*>("layerAlignVCenterAction");
+      const auto countConnection = QObject::connect(action,&QAction::triggered,&w,[&triggered] { ++triggered; });
+      require(action->isEnabled() && action->shortcuts().contains(QKeySequence("Ctrl+Q")), "recommended vertical binding");
+      QTimer watchdog;
+      watchdog.setInterval(75);
+      QObject::connect(&watchdog,&QTimer::timeout,[] {
+        if (auto* d=qobject_cast<QDialog*>(QApplication::activeModalWidget())) d->reject();
+      });
+      watchdog.start();
+      send_native_cmd_q(w.canvas_);
+      require(triggered==1,"AppKit Command+Q dispatches vertical alignment exactly once");
+      const auto& l=*std::as_const(w.document()).find_layer(text);
+      const auto ink=visible_alpha_local_bounds(l);
+      require(ink && std::abs(l.bounds().y+ink->y+.5*ink->height-120)<7,"AppKit vertical alignment moves text");
+      QObject::disconnect(countConnection);
+      std::cout << "PASS native Command+Q applied vertical alignment exactly once" << std::endl;
+    }
+    auto* face=w.canvas_->findChild<QComboBox*>("floatingTextFace");
+    w.canvas_->repaint(); QApplication::processEvents();
+    require(face && face->model()==w.text_style_combo_->model(),"floating type shares styles");
+#ifdef Q_OS_MACOS
+    if (QFontDatabase::hasFamily("MiSans")) {
+      w.refresh_text_style_combo("MiSans",{});
+      require(w.text_style_combo_->itemData(0).toString().isEmpty(),"Regular first");
+      const auto families=available_text_family_styles("MiSans");
+      if (families.contains("Regular") && families.contains("Normal")) {
+        require(w.text_style_combo_->findData("Normal")>0,"separate Normal and Regular rows");
+        const auto regular=QRawFont::fromFont(render_text_font_for_display_family("MiSans",47,false,false,0,{}));
+        require(regular.styleName()=="Regular","MiSans renders actual Regular face");
+      }
+    }
+#endif
+    auto& src=w.session();
+    Layer group(w.document().allocate_layer_id(),"Design group",LayerKind::Group);
+    group.add_child(Layer(w.document().allocate_layer_id(),"Child",PixelBuffer(2,2,PixelFormat::rgba8())));
+    const auto groupId=w.document().add_layer(std::move(group)).id();
+    w.document().set_active_layer(groupId);
+    w.refresh_layer_list();w.select_layers_in_layer_list({groupId},groupId);
+    QMenu menu;
+    w.add_layer_context_export_menu(&menu,true);
+    auto* destinations=menu.findChild<QMenu*>("layerContextCopyDestinations");
+    require(destinations && destinations->findChildren<QCheckBox*>().size()==2,"two target documents");
+    for(auto* choice:destinations->findChildren<QCheckBox*>()) choice->setChecked(true);
+    destinations->actions().last()->trigger();
+    for(const auto& session:w.sessions_) if(session.get()!=&src) {
+      const auto& group=session->document.layers().back();
+      require(group.kind()==LayerKind::Group && group.children().size()==1 && group.children()[0].name()=="Child",
+              "group copied to each checked document");
+    }
+    std::cout<<"PASS shortcut profile, corner drag and undo, centered size, selection alignment, shared weights, document copies\n";
+  }
+  static void check_design_workflow(const QString &dir) {
+    MainWindow w;
+    w.show();
+    Document d(550, 240, PixelFormat::rgba8());
+    d.add_pixel_layer("Base", PixelBuffer(550, 240, PixelFormat::rgba8()));
+    w.add_document_session(std::move(d), "Button design");
+    LiveShapeParams p;
+    p.kind = LiveShapeKind::RoundedRectangle;
+    p.left = 15;
+    p.top = 20;
+    p.right = 220;
+    p.bottom = 100;
+    w.commit_live_shape(p);
+    const auto shape = *w.document().active_layer_id();
+    w.add_text_at({45, 40});
+    auto *editor = w.canvas_->findChild<QTextEdit *>("inlineTextEditor");
+    require(editor, "new text editor");
+    editor->insertPlainText("Button");
+    w.commit_active_text_editor();
+    const auto text = *w.document().active_layer_id();
+    w.select_layers_in_layer_list({shape, text}, text);
+    w.refresh_layer_controls();
+    auto button = [&](const QString &command) {
+      for (auto *panel : w.findChildren<QWidget *>("studioLayoutComponents"))
+        for (auto *b : panel->findChildren<QPushButton *>())
+          if (b->text() == command)
+            return b;
+      throw std::runtime_error("missing design command");
+    };
+    button("Auto layout")->click();
+    const auto frame = *w.document().active_layer_id();
+    const auto width = [&] {
+      return w.document()
+                 .find_layer(shape)
+                 ->vector_shape()
+                 ->path.bounds()
+                 ->right -
+             w.document()
+                 .find_layer(shape)
+                 ->vector_shape()
+                 ->path.bounds()
+                 ->left;
+    };
+    const double first = width();
+    require(!studio_layer_settings(*w.document().find_layer(frame), "paut")
+                 .isEmpty(),
+            "auto layout created");
+    w.edit_text_layer(text);
+    editor = w.canvas_->findChild<QTextEdit *>("inlineTextEditor");
+    require(editor, "edit label");
+    editor->selectAll();
+    editor->insertPlainText("This is a much longer button label");
+    w.commit_active_text_editor();
+    require(width() > first + 20, "background grew after editing text");
+    w.undo();
+    require(std::abs(width() - first) < 1, "one undo restores text and layout");
+    w.select_layers_in_layer_list({frame}, frame);
+    button("Create component")->click();
+    const auto main = *w.document().active_layer_id();
+    require(
+        studio_layer_settings(*w.document().find_layer(main), "pcmp")["master"]
+            .toBool(),
+        "create main component");
+    button("New instance")->click();
+    const auto instance = *w.document().active_layer_id();
+    require(main != instance, "create instance");
+    auto &parent = w.session();
+    const auto source = [&](LayerId id) {
+      return smart_object_source_uuid(*parent.document.find_layer(id));
+    };
+    require(source(main) == source(instance), "initial shared source");
+    w.select_layers_in_layer_list({main}, main);
+    w.refresh_layer_controls();
+    w.open_smart_object_contents();
+    w.add_text_at({2, 3});
+    editor = w.canvas_->findChild<QTextEdit *>("inlineTextEditor");
+    require(editor, "template editor");
+    editor->insertPlainText("Master");
+    w.commit_active_text_editor();
+    const auto before = source(main);
+    require(w.commit_smart_object_child_session(w.session()), "save template");
+    w.activate_document_session(parent);
+    require(source(main) != before && source(main) == source(instance),
+            "master edit updates instance");
+    w.select_layers_in_layer_list({instance}, instance);
+    w.refresh_layer_controls();
+    w.open_smart_object_contents();
+    w.add_text_at({3, 5});
+    editor = w.canvas_->findChild<QTextEdit *>("inlineTextEditor");
+    require(editor, "instance editor");
+    editor->insertPlainText("Override");
+    w.commit_active_text_editor();
+    require(w.commit_smart_object_child_session(w.session()),
+            "save component override");
+    w.activate_document_session(parent);
+    require(source(main) != source(instance), "instance edit isolates content");
+    w.select_layers_in_layer_list({instance}, instance);
+    w.refresh_layer_controls();
+    button("Push contents to main")->click();
+    require(source(main) == source(instance), "push instance into template");
+    const auto capture = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+    if (!capture.isEmpty()) {
+      for (auto *panel : w.findChildren<QWidget *>("studioLayoutComponents")) {
+        if (panel->isVisible()) {
+          panel->grab().save(capture + "/component.png");
+          break;
+        }
+      }
+    }
+    const auto path = dir + "/component.psd";
+    require(w.save_document_to_path(path), "save component PSD");
+    const auto reopened = psd::DocumentIo::read_file(path.toStdString());
+    require(studio_component_master(
+                reopened,
+                studio_layer_settings(*parent.document.find_layer(instance),
+                                      "pcmp")["family"]
+                    .toString()),
+            "component identity survives PSD");
+    w.open_text_character_dialog();
+    for (int i = 0; i < 6; ++i) {
+      auto *b =
+          w.findChild<QToolButton *>(QString("characterLayerAlign%1").arg(i));
+      require(b && b->defaultAction() == w.layer_align_actions_[i],
+              "six character alignment actions");
+    }
+    QTimer::singleShot(100, &w, [&] {
+      auto *popup = w.findChild<QDialog *>("statusHotkeysPopup");
+      if (popup)
+        popup->reject();
+    });
+    w.findChild<QToolButton *>("statusHotkeys")->click();
+  }
   static void check_inspector_paints(const QString& dir) {
     MainWindow w;
     w.show();
@@ -426,11 +693,53 @@ public:
         auto* tabs=dlg->findChild<QTabWidget*>("paintModes");
         if(!tabs || tabs->count()!=3 || dlg->isModal()){dlg->reject();return;}
         tabs->setCurrentIndex(tab);
+        if (tab == 0) {
+          auto *f = tabs->currentWidget()->findChild<QComboBox *>(
+              "inspectorColorFormat");
+          require(f && f->currentText() == "HSB", "HSB default");
+          f->setCurrentIndex(1);
+          for (auto *spin : tabs->currentWidget()->findChildren<QSpinBox *>())
+            require(spin->prefix().isEmpty(), "numeric clipboard values");
+          f->setCurrentIndex(2);
+          f->setCurrentIndex(0);
+          const auto capture = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+          if (!capture.isEmpty())
+            dlg->grab().save(capture + "/shape-picker.png");
+        }
         if(tab==1) {
           QEventLoop previewLoop;
           QTimer::singleShot(160,&previewLoop,&QEventLoop::quit);
           previewLoop.exec();
           require(content()->fill.kind==VectorFillKind::Gradient,"gradient appears on canvas before acceptance");
+          const auto g = content()->fill.gradient;
+          const auto line = gradient_fill_line(g, {10, 10, 70, 70});
+          const auto pt = [&](double x, double y) {
+            return w.canvas_->widget_position_f({x, y}).toPoint();
+          };
+          const auto start = pt(line.start_x, line.start_y),
+                     end = pt(line.end_x, line.end_y);
+          const auto drag = [&](QPoint from, QPoint to) {
+            for (auto kind : {QEvent::MouseButtonPress, QEvent::MouseMove,
+                              QEvent::MouseButtonRelease}) {
+              const auto point = kind == QEvent::MouseButtonPress ? from : to;
+              QMouseEvent event(
+                  kind, point, w.canvas_->mapToGlobal(point),
+                  kind == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                  kind == QEvent::MouseButtonRelease ? Qt::NoButton
+                                                     : Qt::LeftButton,
+                  Qt::NoModifier);
+              QApplication::sendEvent(w.canvas_, &event);
+            }
+            QTimer::singleShot(90, &previewLoop, &QEventLoop::quit);
+            previewLoop.exec();
+          };
+          drag((start + end) / 2, (start + 3 * end) / 4);
+          require(content()->fill.gradient.color_stops[1].midpoint > .6,
+                  "drag gradient midpoint on canvas");
+          drag(end, end + QPoint(12, 18));
+          require(std::abs(content()->fill.gradient.angle_degrees -
+                           g.angle_degrees) > 1,
+                  "rotate gradient on canvas");
         }
         if(sample){
           auto* canvas=w.canvas_;
@@ -490,7 +799,7 @@ public:
           name->setText(path);
           QMetaObject::invokeMethod(chooser,"accept",Qt::QueuedConnection);
         });
-        QTimer::singleShot(5000,dlg,[dlg]{
+        QTimer::singleShot(5000,dlg,[]{
           if(auto* open=qobject_cast<QFileDialog*>(QApplication::activeModalWidget()))open->reject();
         });
         choose.start(80);
@@ -2110,9 +2419,13 @@ public:
         const auto pos=w.canvas_->widget_position_for_document_point(point);
         QMouseEvent press(QEvent::MouseButtonPress,pos,w.canvas_->mapToGlobal(pos),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
         QApplication::sendEvent(w.canvas_,&press);
-        if(auto* dialog=w.findChild<QDialog*>("patchyColorDialog")) dialog->accept();
+        if (auto *dialog = w.findChild<QDialog *>("inspectorPaintPicker")) {
+          if (auto *hex = dialog->findChild<QLineEdit *>("inspectorPaintHex"))
+            sample = QColor("#" + hex->text());
+          dialog->reject();
+        }
       });
-      sample=w.studio_request_paint_color(expected==Qt::red ? Qt::green : Qt::red);
+      w.studio_pick_shape_color(*w.document().active_layer_id(), false);
       require(sample.isValid() && sample.rgb()==expected.rgb(),"sample canvas directly in the shape color picker");
       const auto shapeFile = dir + "/studio-shape.psd";
       require(w.save_document_to_path(shapeFile), "save multilayer fill");
@@ -2191,6 +2504,13 @@ int main(int argc, char **argv) {
       }, anchor, [image] { return image; });
       std::cout << "anchored=" << anchored << " result=" << renamed.toStdString() << std::endl;
       return accepted && anchored && renamed.endsWith(".psd") ? 0 : 1;
+    }
+    if (argc == 2 && QByteArray(argv[1]) == "--check-design-controls") {
+      patchy::ui::StudioActionTest::check_design_controls(); return 0;
+    }
+    if (argc == 2 && QByteArray(argv[1]) == "--check-design-workflow") {
+      patchy::ui::StudioActionTest::check_design_workflow(tmp.path());
+      return 0;
     }
     if (argc == 2 && (QByteArray(argv[1]) == "--check-inspector-paints" || QByteArray(argv[1]) == "--check-native-paints")) {patchy::ui::StudioActionTest::check_inspector_paints(tmp.path());return 0;}
     if (argc == 2 && QByteArray(argv[1]) == "--check-record-compose") { patchy::ui::StudioActionTest::check_composition(); return 0; }

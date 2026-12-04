@@ -400,16 +400,16 @@ void CanvasWidget::update_tool_cursor() {
     setCursor(Qt::ArrowCursor);  // the rulers and their corner, whatever the tool (GitHub issue 472)
     return;
   }
+  if (transient_read_callback_) {
+    setCursor(transient_read_cursor_);
+    return;
+  }
   if (spacebar_panning_ || tool_ == CanvasTool::Pan) {
     apply_hand_cursor(QApplication::keyboardModifiers());
     return;
   }
   if (tool_ == CanvasTool::RotateView) {
     setCursor(rotating_view_ ? QCursor(Qt::ClosedHandCursor) : rotate_cursor());
-    return;
-  }
-  if (transient_read_callback_) {
-    setCursor(transient_read_cursor_);
     return;
   }
   if (apply_preview_point_cursor()) {

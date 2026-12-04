@@ -70,12 +70,17 @@ void CanvasWidget::invalidate_vector_preview() noexcept {
 
 bool CanvasWidget::vector_preview_available_for_view() const noexcept {
   // The sharp vector frame is rendered axis-aligned; a rotated view shows the composite.
-  return vector_preview_enabled_ && document_ != nullptr && isVisible() && view_axis_aligned() &&
-      view_zoom() > 1.0 && !pointer_gesture_active() &&
-      (!transforming_layer_ || free_transform_vector_preview_possible()) && !warping_layer_ && !tiling_preview_enabled_ &&
-      layer_edit_target_ == LayerEditTarget::Content && !quick_mask_active_ &&
-      mask_display_mode_ == MaskDisplayMode::None && !curves_clipping_mode_ &&
-      !processing_operation_active();
+  return (vector_preview_enabled_ ||
+          free_transform_vector_preview_possible()) &&
+         document_ != nullptr && isVisible() && view_axis_aligned() &&
+         view_zoom() > 1.0 &&
+         (!pointer_gesture_active() ||
+          (dragging_transform_ && free_transform_vector_preview_possible())) &&
+         (!transforming_layer_ || free_transform_vector_preview_possible()) &&
+         !warping_layer_ && !tiling_preview_enabled_ &&
+         layer_edit_target_ == LayerEditTarget::Content &&
+         !quick_mask_active_ && mask_display_mode_ == MaskDisplayMode::None &&
+         !curves_clipping_mode_ && !processing_operation_active();
 }
 
 VectorPreviewView CanvasWidget::vector_preview_view() const noexcept {
@@ -105,7 +110,7 @@ bool CanvasWidget::vector_preview_settled() const noexcept {
 void CanvasWidget::prepare_vector_preview() {
   // A Free Transform session previews the document as its commit would leave it; any
   // change of the session (or its start and end) is a new scene.
-  auto transform_key = vector_preview_enabled_ ? free_transform_vector_preview_key() : std::nullopt;
+  auto transform_key = free_transform_vector_preview_key();
   if (transform_key != vector_preview_transform_key_) {
     invalidate_vector_preview();
     vector_preview_transform_key_ = transform_key;

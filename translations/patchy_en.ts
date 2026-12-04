@@ -1051,6 +1051,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Maximum radius</source>
+        <translation>Maximum radius</translation>
+    </message>
+    <message>
         <source>Individual corners</source>
         <translation type="unfinished"></translation>
     </message>

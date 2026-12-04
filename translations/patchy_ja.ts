@@ -1050,6 +1050,10 @@
         <translation>角の半径</translation>
     </message>
     <message>
+        <source>Maximum radius</source>
+        <translation>最大の角丸</translation>
+    </message>
+    <message>
         <source>Individual corners</source>
         <translation>角ごとに設定</translation>
     </message>

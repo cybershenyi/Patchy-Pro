@@ -963,8 +963,12 @@ std::optional<Document> prepare_compound_vector_psd(const Document& document) {
     for (const auto& layer : layers) {
       if (const auto id = photoshop_layer_id(layer)) { ++native_ids[*id]; }
       if (compound_vector_group_kind(layer) != CompoundVectorGroupKind::None ||
-          layer_has_continuous_drop_shadow(layer) || recognized_text_group_value(layer).has_value() ||
-          layer.metadata().contains(kLayerMetadataTextAutoHeight) || layer.metadata().contains(kTextLayerCustomName)) {
+          layer_has_continuous_drop_shadow(layer) ||
+          recognized_text_group_value(layer).has_value() ||
+          layer.metadata().contains("pcmp") ||
+          layer.metadata().contains("paut") ||
+          layer.metadata().contains(kLayerMetadataTextAutoHeight) ||
+          layer.metadata().contains(kTextLayerCustomName)) {
         marked.push_back(layer.id());
       }
       self(self, layer.children());
@@ -1443,6 +1447,9 @@ std::vector<std::uint8_t> image_resources_for_document(const Document& document,
   } else {
     remove_image_resource(*parsed, kImageResourcePatchyPalette);
   }
+  BigEndianWriter design;
+  design.write_u32(
+      0x50445331); // PDS1: per-layer layout and component properties
   BigEndianWriter custom_names;
   custom_names.write_u32(kPatchyCustomTextNamesMagic);
   BigEndianWriter auto_height;
@@ -1450,6 +1457,20 @@ std::vector<std::uint8_t> image_resources_for_document(const Document& document,
   BigEndianWriter compound_entries;
   const auto collect_compound = [&](const auto& self, const std::vector<Layer>& layers) -> void {
     for (const auto& layer : layers) {
+      if (const auto id = photoshop_layer_id(layer)) {
+        for (const char *key : {"paut", "pcmp"}) {
+          const auto it = layer.metadata().find(key);
+          if (it == layer.metadata().end() || it->second.empty() ||
+              it->second.size() > 8192)
+            continue;
+          design.write_u32(*id);
+          design.write_u8(key[1] == 'a' ? 1 : 2);
+          design.write_u16(it->second.size());
+          design.write_bytes(
+              std::span(reinterpret_cast<const uint8_t *>(it->second.data()),
+                        it->second.size()));
+        }
+      }
       if (const auto id = photoshop_layer_id(layer); id && layer.metadata().contains(kTextLayerCustomName))
         custom_names.write_u32(*id);
       if (const auto id = photoshop_layer_id(layer); id && layer.metadata().contains(kLayerMetadataTextAutoHeight))
@@ -1463,6 +1484,10 @@ std::vector<std::uint8_t> image_resources_for_document(const Document& document,
     }
   };
   collect_compound(collect_compound, document.layers());
+  if (layered && design.bytes().size() > 4)
+    upsert_image_resource(*parsed, 4217, design.bytes());
+  else
+    remove_image_resource(*parsed, 4217);
   if (custom_names.bytes().size() > 4)
     upsert_image_resource(*parsed, kImageResourcePatchyCustomTextNames, custom_names.bytes());
   else

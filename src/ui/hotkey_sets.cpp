@@ -326,7 +326,47 @@ constexpr std::array kQiuEntries{
     HotkeySetEntry{"color.swap", "Z"},
 };
 
+constexpr std::array kFigmaEntries{
+    HotkeySetEntry{"tools.rect", "R"}, HotkeySetEntry{"tools.ellipse", "O"},
+    HotkeySetEntry{"tools.line", "L"}, HotkeySetEntry{"tools.pen", "P"},
+    HotkeySetEntry{"tools.type", "T"}, HotkeySetEntry{"tools.move", "V"},
+    HotkeySetEntry{"tools.hand", "H"}, HotkeySetEntry{"tools.eyedropper", "I"},
+    HotkeySetEntry{"layer.new_folder", "Ctrl+G"}, HotkeySetEntry{"layer.ungroup", "Ctrl+Shift+G"},
+};
+constexpr std::array kRecommendedEntries{
+    HotkeySetEntry{"brush.larger", "C\n]"},
+    HotkeySetEntry{"brush.smaller", "X\n["},
+    HotkeySetEntry{"color.swap", "Z"},
+    HotkeySetEntry{"edit.copy", "Ctrl+C\nF3"},
+    HotkeySetEntry{"edit.redo", "Ctrl+Shift+Z"},
+    HotkeySetEntry{"edit.remove_object", "Shift+F5"},
+    HotkeySetEntry{"edit.undo", "Ctrl+Z"},
+    HotkeySetEntry{"file.close", "Ctrl+Alt+Q"},
+    HotkeySetEntry{"file.preferences", "Ctrl+K"},
+    HotkeySetEntry{"layer.align_horizontal_centers", "Ctrl+W"},
+    HotkeySetEntry{"layer.align_vertical_centers", "Ctrl+Q"},
+    HotkeySetEntry{"layer.move_down", "Ctrl+["},
+    HotkeySetEntry{"layer.move_up", "Ctrl+]"},
+    HotkeySetEntry{"layer.toggle_visibility", "Ctrl+,"},
+    HotkeySetEntry{"recorded.ModSFprodisplay", "F4"},
+    HotkeySetEntry{"recorded.Mod苹方", "F2"},
+    HotkeySetEntry{"recorded.打组变红", "F7"},
+    HotkeySetEntry{"recorded.新建白图层", "F1"},
+    HotkeySetEntry{"select.contract", "Ctrl+Shift+F6"},
+    HotkeySetEntry{"select.expand", "Ctrl+Shift+F5"},
+    HotkeySetEntry{"tools.crop", "N"},
+    HotkeySetEntry{"tools.custom_shape", "U"},
+    HotkeySetEntry{"tools.direct_select", "A"},
+    HotkeySetEntry{"tools.ellipse", "O"},
+    HotkeySetEntry{"tools.path_select", "Q"},
+    HotkeySetEntry{"tools.spot_healing", "J"},
+    HotkeySetEntry{"view.gamut_warning", "Ctrl+Shift+Y"},
+    HotkeySetEntry{"view.proof_colors", "Ctrl+Y"},
+    HotkeySetEntry{"window.brush_settings", "F5"},
+};
 constexpr std::array kHotkeySets{
+    HotkeySet{"recommended", "Recommended shortcuts", kRecommendedEntries},
+    HotkeySet{"figma", "Figma", kFigmaEntries},
     HotkeySet{"qiu", "秋哥专用", kQiuEntries},
     HotkeySet{
         "photoshop",
@@ -394,7 +434,7 @@ const HotkeySet* find_builtin_hotkey_set(QStringView id) {
 HotkeyOverrideMap hotkey_set_overrides(const HotkeySet& set, const std::vector<HotkeyCommand>& commands) {
   HotkeyOverrideMap overrides;
   for (const auto& entry : set.entries) {
-    const auto id = QString::fromLatin1(entry.id);
+    const auto id = QString::fromUtf8(entry.id);
     const auto* command = find_command(commands, id);
     if (command == nullptr) {
       continue;
@@ -435,7 +475,8 @@ std::vector<UserHotkeySet> load_user_hotkey_sets(const std::vector<HotkeyCommand
       continue;
     }
     sets.push_back({id, settings.value(QStringLiteral("name")).toString(), std::move(read.overrides),
-                    tool_modifier_style_from_token(settings.value(QStringLiteral("toolModifiers")).toString())});
+                    tool_modifier_style_from_token(settings.value(QStringLiteral("toolModifiers")).toString()),
+                    settings.value("base").toString()});
   }
   settings.endArray();
   settings.endGroup();
@@ -457,6 +498,7 @@ void store_user_hotkey_sets(const std::vector<UserHotkeySet>& sets, const QStrin
     settings.setArrayIndex(index);
     settings.setValue(QStringLiteral("id"), set.id);
     settings.setValue(QStringLiteral("name"), set.name);
+    settings.setValue("base", set.base_id);
     settings.setValue(QStringLiteral("shortcuts"), QString::fromUtf8(hotkey_overrides_to_json(set.overrides)));
     settings.setValue(QStringLiteral("toolModifiers"), tool_modifier_style_token(set.tool_modifiers));
   }

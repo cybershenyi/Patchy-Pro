@@ -1660,6 +1660,7 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       src/ui/default_custom_shapes.hpp
       src/ui/default_custom_shapes.cpp
       src/ui/shape_appearance_dialog.hpp
+      src/ui/studio_layout.cpp
       src/ui/studio_paint_picker.cpp
       src/ui/shape_appearance_dialog.cpp
       src/ui/shape_appearance_panel.hpp
@@ -2060,6 +2061,7 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
         src/ui/dialog_utils_mac.mm
         src/ui/image_name_mac.mm
         src/ui/display_hdr_info_mac.mm
+        src/ui/mac_quit_shortcut.mm
         src/ui/scanner_import_mac.mm
         src/ui/sound_effects_mac.mm
       )
@@ -2067,7 +2069,7 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       # keep its Objective-C object lifetime explicit through ARC without changing the
       # existing dialog utility translation unit. The sound backend retains live
       # NSSounds the same ARC way.
-      set_source_files_properties(src/ui/scanner_import_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+      set_source_files_properties(src/ui/mac_quit_shortcut.mm src/ui/scanner_import_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
       set_source_files_properties(src/ui/image_name_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
       set_source_files_properties(src/ui/sound_effects_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
       set_source_files_properties(src/ui/display_hdr_info_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")

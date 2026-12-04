@@ -1052,6 +1052,10 @@
         <translation>Радиус угла</translation>
     </message>
     <message>
+        <source>Maximum radius</source>
+        <translation>Максимальный радиус</translation>
+    </message>
+    <message>
         <source>Individual corners</source>
         <translation>Отдельные углы</translation>
     </message>

@@ -1823,6 +1823,22 @@ QPixmap layer_content_thumbnail(const Layer& layer, int document_width, int docu
   QPixmap pixmap = QPixmap::fromImage(image);
   QPainter painter(&pixmap);
   draw_thumbnail_frame(painter, tile);
+  if (layer.vector_shape() && !layer.vector_shape()->path.subpaths.empty()) {
+    const int side = std::min(
+        {std::clamp(kSize / 3, 8, 15), tile.width() - 2, tile.height() - 2});
+    if (side >= 6) {
+      const QRect badge(tile.width() - side - 1, tile.height() - side - 1, side,
+                        side);
+      painter.fillRect(badge, QColor(42, 44, 48));
+      const auto box = badge.adjusted(2, 2, -2, -2);
+      painter.setBrush(Qt::NoBrush);
+      painter.setPen(Qt::white);
+      painter.drawRect(box);
+      for (auto pt :
+           {box.topLeft(), box.topRight(), box.bottomLeft(), box.bottomRight()})
+        painter.fillRect(QRect(pt - QPoint(1, 1), QSize(2, 2)), Qt::white);
+    }
+  }
   return pixmap;
 }
 

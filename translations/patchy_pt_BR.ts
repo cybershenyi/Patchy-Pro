@@ -1051,6 +1051,10 @@
         <translation>Raio do canto</translation>
     </message>
     <message>
+        <source>Maximum radius</source>
+        <translation>Raio máximo</translation>
+    </message>
+    <message>
         <source>Individual corners</source>
         <translation>Cantos individuais</translation>
     </message>

@@ -1050,6 +1050,10 @@
         <translation>모퉁이 반경</translation>
     </message>
     <message>
+        <source>Maximum radius</source>
+        <translation>최대 모서리 반경</translation>
+    </message>
+    <message>
         <source>Individual corners</source>
         <translation>모퉁이별 설정</translation>
     </message>

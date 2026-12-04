@@ -1051,6 +1051,10 @@
         <translation>Eckenradius</translation>
     </message>
     <message>
+        <source>Maximum radius</source>
+        <translation>Maximaler Radius</translation>
+    </message>
+    <message>
         <source>Individual corners</source>
         <translation>Einzelne Ecken</translation>
     </message>

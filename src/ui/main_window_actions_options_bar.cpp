@@ -1293,7 +1293,14 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     };
     sync();
     connect(action, &QAction::changed, button, sync);
-    connect(button, &QToolButton::clicked, action, [action] { action->trigger(); });
+    connect(button, &QToolButton::clicked, action, [this, button, action] {
+      if (current_tool_ != CanvasTool::Move && button->property("textSelectionAlign").toBool()) {
+        const QScopedValueRollback target(align_to_canvas_, false);
+        action->trigger();
+      } else {
+        action->trigger();
+      }
+    });
     options_flow->addWidget(button);
     register_option_action(button, tools);
     return button;
@@ -1304,8 +1311,11 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
                                               "moveAlignVCenterButton", "moveAlignBottomButton"};
     for (std::size_t i = 0; i < layer_align_actions_.size(); ++i) {
       if (layer_align_actions_[i] != nullptr) {
-        add_option_action_mirror(layer_align_actions_[i], QLatin1String(align_button_names[i]),
-                                 {CanvasTool::Move});
+        auto* button = add_option_action_mirror(layer_align_actions_[i], QLatin1String(align_button_names[i]),
+            {CanvasTool::Move, CanvasTool::Marquee, CanvasTool::EllipticalMarquee, CanvasTool::Lasso,
+             CanvasTool::PolygonLasso, CanvasTool::MagneticLasso, CanvasTool::MagicWand,
+             CanvasTool::SelectionBrush, CanvasTool::QuickSelect, CanvasTool::ObjectSelect, CanvasTool::Text});
+        button->setProperty("textSelectionAlign", true);
       }
     }
   }

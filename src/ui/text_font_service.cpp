@@ -396,6 +396,13 @@ QStringList available_text_family_styles(const QString& family) {
   }
   const auto query_family = text_style_query_family(resolved);
   auto styles = QFontDatabase::styles(query_family);
+#ifdef Q_OS_MACOS
+  if (query_family.compare("MiSans", Qt::CaseInsensitive) == 0) {
+    const auto installed = installed_misans_styles();
+    for (const auto& face : installed)
+      if (!styles.contains(face, Qt::CaseInsensitive)) styles.append(face);
+  }
+#endif
   // Qt's Windows database fills a family's faces in lazily. Push the four flag combinations
   // through the matcher to force population, folding in the REAL faces they resolve to
   // (QRawFont reports the matched face where QFontInfo may echo the requested one back); a
@@ -423,7 +430,16 @@ QStringList available_text_family_styles(const QString& family) {
       styles.append(style);
     }
   }
-  const auto ordered = text_styles_in_photoshop_order(text_style_sort_facts(query_family, styles));
+  auto ordered = text_styles_in_photoshop_order(text_style_sort_facts(query_family, styles));
+#ifdef Q_OS_MACOS
+  if (query_family.compare("MiSans", Qt::CaseInsensitive) == 0) {
+    auto known = installed_misans_styles();
+    if (known.removeOne("Regular")) known.prepend("Regular");
+    for (const auto& face : ordered)
+      if (!known.contains(face, Qt::CaseInsensitive)) known.append(face);
+    ordered = known;
+  }
+#endif
   cache.insert(cache_key, ordered);
   return ordered;
 }
@@ -1277,6 +1293,18 @@ QFont render_text_font_for_display_family(const QString& family, int pixel_size,
       }
     }
   }
+#ifdef Q_OS_MACOS
+  if (family.compare("MiSans", Qt::CaseInsensitive) == 0 && !italic) {
+    const auto face = requested_style.isEmpty() ? QString(bold ? "Bold" : "Regular") : requested_style;
+    const auto alias = misans_render_family(face);
+    if (!alias.isEmpty()) {
+      auto families = font.families();
+      families.prepend(alias);
+      font.setFamilies(families);
+    }
+    font.setStyleName(face);
+  }
+#endif
   configure_text_font_smoothing(font, anti_alias);
   return font;
 }

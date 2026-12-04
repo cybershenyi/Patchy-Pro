@@ -6998,8 +6998,7 @@ void ui_layer_context_menu_offers_shape_appearance_for_shape_layers() {
 
   QStringList shape_layer_actions;
   CHECK(collect_menu_actions(shape_layer_actions));
-  // Edit Layer Styles... stays first; the appearance editor rides second.
-  CHECK(shape_layer_actions.indexOf(QStringLiteral("layerContextEditShapeAppearanceAction")) == 1);
+  CHECK(shape_layer_actions.contains(QStringLiteral("layerContextEditShapeAppearanceAction")));
 
   // A plain pixel layer (after undoing the shape) offers no appearance entry.
   require_action_by_text(window, QStringLiteral("Undo"))->trigger();

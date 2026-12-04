@@ -1,3 +1,4 @@
+#include "ui/studio_layout.hpp"
 // CanvasWidget's free-transform and warp implementation, split out of
 // canvas_widget.cpp: the free-transform session (begin/cancel/finish/commit,
 // preview caches, controls state), the transform controls drawing and hit
@@ -225,8 +226,11 @@ bool has_styled_ancestor(const Document& document, LayerId id) {
 
 bool transform_preview_needs_compositing(const Document& document, const Layer& layer) {
   // A layer on an artboard clips to it (docs/artboards.md): the raw blit has no clip.
-  return layer_is_text(layer) || layer_needs_composited_transform_preview(layer) || layer_has_visible_content_above(document, layer.id()) ||
-         artboard_owning_layer(document, layer.id()) != nullptr || has_styled_ancestor(document, layer.id());
+  return layer_is_text(layer) || layer_is_vector_shape(layer) ||
+         layer_needs_composited_transform_preview(layer) ||
+         layer_has_visible_content_above(document, layer.id()) ||
+         artboard_owning_layer(document, layer.id()) != nullptr ||
+         has_styled_ancestor(document, layer.id());
 }
 
 // The sibling list holding `id`, searched depth-first; nullptr when absent.
@@ -2945,7 +2949,7 @@ void CanvasWidget::refresh_transform_composited_preview_cache(bool processing_wa
   if (render_layer == nullptr) {
     return;
   }
-  std::optional<TransformedImage> glyphs;
+  std::optional<TransformedImage> sharp_pixels;
   if (!transform_floating_ && !transform_has_pending_warp_ && !transform_is_distorted() && layer_is_text(*layer)) {
     const auto delta = transform_session_delta();
     const auto bounds = to_qrect(layer->bounds());
@@ -2955,21 +2959,35 @@ void CanvasWidget::refresh_transform_composited_preview_cache(bool processing_wa
     preview.metadata()[kLayerMetadataTextTransform] =
         serialize_layer_affine_transform(compose_layer_affine_transform(affine_from_qtransform(delta),original));
     if (rerender_text_layer_through_stored_transform(preview)) {
-      glyphs.emplace();
-      glyphs->bounds = preview.bounds();
-      glyphs->image = qimage_from_pixel_buffer(std::as_const(preview).pixels());
+      sharp_pixels.emplace();
+      sharp_pixels->bounds = preview.bounds();
+      sharp_pixels->image =
+          qimage_from_pixel_buffer(std::as_const(preview).pixels());
     }
   }
-  const auto compute = [document = render_document_source, layer = render_layer, glyphs,
-                        layer_id = *transform_layer_id_,
-                        source = transform_source_image_, mask_source, floating_preview,
-                        source_to_document =
-                            transform_session_source_to_document(transform_source_image_.size()),
-                        delta = transform_session_delta(),
-                        live_drag,
-                        interpolation =
-                            transform_interpolation_]() -> std::pair<std::vector<RenderedDocumentPatch>, QRect> {
-    const auto transformed_result = glyphs ? *glyphs : resample_transformed_rgba8(source, source_to_document, interpolation);
+  if (!transform_floating_) {
+    if (const auto key = free_transform_vector_preview_key()) {
+      const auto preview = free_transform_vector_preview_document(*key);
+      if (const auto *transformed = preview.find_layer(key->first)) {
+        sharp_pixels.emplace();
+        sharp_pixels->bounds = transformed->bounds();
+        sharp_pixels->image = qimage_from_pixel_buffer(transformed->pixels());
+      }
+    }
+  }
+  const auto compute =
+      [document = render_document_source, layer = render_layer, sharp_pixels,
+       layer_id = *transform_layer_id_, source = transform_source_image_,
+       mask_source, floating_preview,
+       source_to_document =
+           transform_session_source_to_document(transform_source_image_.size()),
+       delta = transform_session_delta(), live_drag,
+       interpolation = transform_interpolation_]()
+      -> std::pair<std::vector<RenderedDocumentPatch>, QRect> {
+    const auto transformed_result =
+        sharp_pixels ? *sharp_pixels
+                     : resample_transformed_rgba8(source, source_to_document,
+                                                  interpolation);
     if (transformed_result.image.isNull()) {
       return {};
     }
@@ -5914,7 +5932,7 @@ void CanvasWidget::commit_free_transform() {
           patchy::transform_layer_vector_data_projective(*document_, *layer, homography_from_qtransform(delta),
                                                          Rect::from_size(document_->width(), document_->height()));
         } else {
-          patchy::transform_layer_vector_data(
+          resize_studio_vector(
               *document_, *layer, matrix,
               Rect::from_size(document_->width(), document_->height()));
         }
@@ -6195,7 +6213,8 @@ void CanvasWidget::commit_transform_selection() {
 
 bool CanvasWidget::free_transform_vector_preview_possible() const {
   // The session's pixel source is built lazily (the first drag), so it is not required here.
-  if (!transforming_layer_ || document_ == nullptr || !transform_targets_.empty() || !transform_layer_id_.has_value() ||
+  if (transform_floating_ || !transforming_layer_ || document_ == nullptr ||
+      !transform_targets_.empty() || !transform_layer_id_.has_value() ||
       transform_has_pending_warp_) {
     return false;
   }
@@ -6226,7 +6245,7 @@ Document CanvasWidget::free_transform_vector_preview_document(const std::pair<La
     if (transform_has_perspective(delta)) {
       patchy::transform_layer_vector_data_projective(preview, *layer, homography_from_qtransform(delta), canvas);
     } else {
-      patchy::transform_layer_vector_data(
+      resize_studio_vector(
           preview, *layer, {delta.m11(), delta.m12(), delta.m21(), delta.m22(), delta.dx(), delta.dy()}, canvas);
     }
   });
@@ -6285,7 +6304,7 @@ void CanvasWidget::commit_free_transform_multi() {
       if (transform_has_perspective(delta)) {
         patchy::transform_layer_vector_data_projective(*document_, layer, homography_from_qtransform(delta), canvas);
       } else {
-        patchy::transform_layer_vector_data(*document_, layer, matrix, canvas);
+        resize_studio_vector(*document_, layer, matrix, canvas);
       }
     });
   };

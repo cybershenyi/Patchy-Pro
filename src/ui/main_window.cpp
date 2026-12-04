@@ -1,12 +1,20 @@
-#include "ui/scratch_location.hpp"
 #include "ui/document_recovery.hpp"
+#include "ui/hotkey_editor.hpp"
+#include "ui/scratch_location.hpp"
+#include "ui/studio_layout.hpp"
+#include "ui/hotkey_sets.hpp"
+#include "ui/studio_corner_handles.hpp"
+#include "core/vector_live_shapes.hpp"
+#include "ui/appearance_properties.hpp"
+#include <QDialogButtonBox>
 #include <QDirIterator>
-#include <QHelpEvent>
-#include <QToolTip>
-#include <future>
-#include <QInputDialog>
 #include <QElapsedTimer>
+#include <QHelpEvent>
+#include <QInputDialog>
+#include <QScreen>
+#include <QToolTip>
 #include <ctime>
+#include <future>
 #ifdef Q_OS_MACOS
 #include <mach/mach.h>
 #elif defined(Q_OS_WIN)
@@ -72,6 +80,7 @@
 #include "ui/image_document_io.hpp"
 #include "ui/ocr_recognition.hpp"
 #include "ui/localization.hpp"
+#include "ui/text_language_font.hpp"
 #include "ui/filter_workflows.hpp"
 #include "ui/dialog_utils.hpp"
 #include "ui/theme_palette.hpp"
@@ -270,6 +279,9 @@
 int qInitResources_icons();
 
 namespace patchy::ui {
+#ifdef Q_OS_MACOS
+void install_canvas_quit_dispatch(QWidget*, HotkeyRegistry&);
+#endif
 
 namespace {
 
@@ -4183,7 +4195,14 @@ QPoint resize_mode_ink_offset(QTextEdit& editor, const Rect& bounds, const Pixel
       editor.setProperty("patchy.resizeModeInkAnchor", QVariant());
     }
   }
-  return editor.property("patchy.resizeModeInkOffset").toPoint();
+  auto offset = editor.property("patchy.resizeModeInkOffset").toPoint();
+  const auto center = editor.property("patchy.fontSizeInkCenter");
+  if (center.isValid() && text_editor_alignment_flow(editor)==TextAlignmentFlow::Point &&
+      text_editor_anchor_alignment_factor(editor)==.5) {
+    if (const auto ink = visible_alpha_local_bounds(pixels))
+      offset.setX(qRound(center.toDouble() - (bounds.x + ink->x + .5*ink->width)));
+  }
+  return offset;
 }
 
 std::optional<QRectF> psd_point_text_source_visible_rect(const Layer& layer) {
@@ -5725,6 +5744,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
   default_tab_groups_ = panel_column_->tab_groups();
   install_window_panel_entries();
   hotkey_registry_.apply_to_actions();
+#ifdef Q_OS_MACOS
+  install_canvas_quit_dispatch(this, hotkey_registry_);
+#endif
   refresh_crop_key_hints();  // the Overlay tooltip names the O key only while a tool still holds it
   // The shortcut set's tool modifiers (GitHub issue 302): Alt, or Ctrl for GIMP-style and Krita-style.
   set_active_tool_modifier_style(load_active_tool_modifier_style());
@@ -5837,6 +5859,68 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
   auto* resources = new ResourceLabel(this);
   resources->setObjectName("studioProcessUsage");
   resources->setToolTip(QStringLiteral("Patchy · CPU / RAM"));
+  auto *shortcuts = new QToolButton(this);
+  shortcuts->setObjectName("statusHotkeys");
+  shortcuts->setAutoRaise(true);
+  auto shortcutTitle = [shortcuts] {
+    shortcuts->setText(QStringLiteral("⌨  ") + tr("Hotkeys"));
+  };
+  register_retranslation(shortcutTitle);
+  shortcutTitle();
+  statusBar()->addPermanentWidget(shortcuts);
+  auto* welcome = start_panel_->findChild<QPushButton*>("welcomeHotkeys");
+  auto refreshProfile = [this,welcome] {
+    const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+    const auto& cmds = hotkey_registry_.commands();
+    auto id = load_active_hotkey_set_id();
+    if (id.isEmpty()) id=matching_hotkey_set_id(hotkey_registry_.overrides(),cmds);
+    QString title;
+    auto name = [zh](const QString& key) {
+      if (key=="recommended" && zh) return QStringLiteral("超好用的推荐快捷键");
+      if (key=="photoshop") return QStringLiteral("Photoshop");
+      if (const auto* set=find_builtin_hotkey_set(key)) return QString::fromUtf8(set->label);
+      return key=="patchy" ? QStringLiteral("Patchy") : key;
+    };
+    for (const auto& user : load_user_hotkey_sets(cmds))
+      if (id==user.id) {
+        title = user.base_id.isEmpty()?user.name:name(user.base_id);
+        title += zh ? QStringLiteral("（用户已修改）") : QStringLiteral(" (modified)");
+        break;
+      }
+    if (title.isEmpty()) title=id.isEmpty()?(zh?QStringLiteral("自定义"):QStringLiteral("Custom")):name(id);
+    welcome->setText(tr("Hotkeys")+"  ·  "+title);
+  };
+  QTimer::singleShot(0, welcome, refreshProfile);
+  register_retranslation(refreshProfile);
+  refreshProfile();
+  connect(welcome,&QPushButton::clicked,shortcuts,&QToolButton::click);
+  connect(shortcuts, &QToolButton::clicked, this, [this, shortcuts,welcome,refreshProfile] {
+    QDialog popup(this, Qt::Popup);
+    popup.setObjectName("statusHotkeysPopup");
+    auto *layout = new QVBoxLayout(&popup);
+    auto *editor = new HotkeyEditorPanel(hotkey_registry_, menuBar(), &popup);
+    if (!welcome->isVisible()) editor->findChild<QWidget *>("hotkeySetControls")->hide();
+    layout->addWidget(editor, 1);
+    auto *buttons = new QDialogButtonBox(
+        QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &popup);
+    connect(buttons, &QDialogButtonBox::accepted, &popup, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &popup, &QDialog::reject);
+    layout->addWidget(buttons);
+    const QRect space = shortcuts->screen()->availableGeometry();
+    const auto origin = (welcome->isVisible()?static_cast<QWidget*>(welcome):shortcuts)->mapToGlobal(QPoint(0, 0));
+    popup.resize(std::min({width() - 16, space.width(), 880}),
+                 std::min({height() / 2, space.height(), 360}));
+    popup.move(
+        std::clamp(origin.x() + shortcuts->width() - popup.width(),
+                   space.left(),
+                   std::max(space.left(), space.right() + 1 - popup.width())),
+        std::max(space.top(), origin.y() - popup.height()));
+    if (auto *search = editor->findChild<QLineEdit *>("hotkeySearchEdit"))
+      search->setFocus();
+    if (popup.exec() == QDialog::Accepted)
+      editor->commit();
+    refreshProfile();
+  });
   statusBar()->addPermanentWidget(resources);
   auto* sampler = new QTimer(resources);
   QElapsedTimer elapsed;
@@ -7315,6 +7399,46 @@ void MainWindow::show_import_notes_status(const QStringList& notices) {
 
 void MainWindow::configure_canvas(CanvasWidget* canvas) {
   canvas->setObjectName(QStringLiteral("canvas"));
+  auto cornerTarget = [this, canvas]() -> std::optional<CornerHandleTarget> {
+    if (canvas != canvas_ || !has_active_document() || canvas->edit_locked() ||
+        canvas->free_transform_active() || canvas->warp_transform_active() ||
+        (canvas->tool() != CanvasTool::Move && canvas->tool() != CanvasTool::Rectangle &&
+         canvas->tool() != CanvasTool::PathSelect && canvas->tool() != CanvasTool::DirectSelect)) return {};
+    const auto id = document().active_layer_id();
+    const auto* layer = id ? std::as_const(document()).find_layer(*id) : nullptr;
+    if (!layer || !layer->vector_shape() || !layer->visible() || layer_id_locks_image_pixels(*id) ||
+        selected_layer_ids().size() > 1) return {};
+    const auto& shape = *layer->vector_shape();
+    if (shape.origination.size() != 1) return {};
+    const auto params = resolve_live_shape_group(shape.path, shape.origination, shape.origination.front().index);
+    if (!params || (params->kind != LiveShapeKind::Rectangle && params->kind != LiveShapeKind::RoundedRectangle))
+      return {};
+    return CornerHandleTarget{*id, *params};
+  };
+  auto setRadius = [this](LayerId id, int corner, double value, bool first) {
+    auto* layer = document().find_layer(id);
+    if (!layer) return;
+    auto state = shape_appearance_settings(*layer);
+    if (!state.geometry) return;
+    auto& shape = *state.geometry;
+    if (corner < 0) shape.corner_radii.fill(value);
+    else shape.corner_radii[corner] = value;
+    shape.kind = std::ranges::any_of(shape.corner_radii, [](double r){return r>0;})
+        ? LiveShapeKind::RoundedRectangle : LiveShapeKind::Rectangle;
+    if (first) {
+      commit_shape_appearance_edit({id},state);
+    } else {
+      auto changed = shape_appearance_edit_layers({layer},state,false);
+      if (!changed.empty()) {
+        *layer=std::move(changed.front());
+        canvas_->document_changed();
+        refresh_layer_thumbnails();
+        refresh_paths_panel();
+      }
+    }
+    refresh_layer_controls();
+  };
+  for (int i=0;i<4;++i) new StudioCornerHandle(canvas,i,cornerTarget,setRadius);
 #ifndef Q_OS_WASM
   install_openai_selection_bar(canvas);
 #endif
@@ -7368,7 +7492,10 @@ void MainWindow::configure_canvas(CanvasWidget* canvas) {
       [this, canvas](QString label, CanvasWidget::SelectionSnapshot before, bool coalesce) {
         if (auto* target_session = session_for_canvas(canvas); target_session != nullptr) {
           push_selection_history(*target_session, std::move(label), std::move(before), coalesce);
-          if (canvas == canvas_) refresh_saved_selection_actions();
+          if (canvas == canvas_) {
+            refresh_saved_selection_actions();
+            refresh_options_bar();
+          }
         }
       });
   canvas->set_quick_mask_changed_callback([this, canvas] {
@@ -9535,6 +9662,8 @@ void MainWindow::commit_text_editor(QTextEdit* editor, QPoint document_point, st
     record_layer_template(QStringLiteral("text"), text_layer);
     document().add_layer(std::move(text_layer));
   }
+  if (committed_layer_id && reflow_text_owner(document(), *committed_layer_id))
+    canvas_->document_changed();
   refresh_layer_list();
   refresh_layer_controls();
   // Bounded, not a full recomposite (a full document_changed() here cost a whole recomposite
@@ -10169,7 +10298,8 @@ void MainWindow::open_text_character_dialog() {
       button->setFocusPolicy(Qt::NoFocus);
       button->setIcon(text_character_style_icon(icon));
       button->setIconSize(QSize(21, 21));
-      button->setFixedSize(28, 26);
+      button->setFixedSize(25, 24);
+      button->setFlat(true);
       button->setToolTip(detail.isEmpty() ? name : name + QLatin1Char('\n') + detail);
       button->setAccessibleName(name);
       return button;
@@ -10210,7 +10340,8 @@ void MainWindow::open_text_character_dialog() {
       return button;
     };
     // -1 and -2 are the faux pair; every other entry is a style index.
-    constexpr std::array<std::array<int, 8>, 2> kRows{{{-1, -2, 4, 5, 0, 1, 2, 3}, {8, 9, 10, 11, 12, 13, 6, 7}}};
+    constexpr std::array<std::array<int, 8>, 2> kRows{
+        {{-1, -2, 0, 1, 2, 3, 4, 5}, {8, 9, 10, 11, 12, 13, 6, 7}}};
     for (std::size_t r = 0; r < kRows.size(); ++r) {
       auto* row = new QWidget(rows);
       row->setObjectName(r == 0 ? QStringLiteral("textCharacterStyleRow1") : QStringLiteral("textCharacterStyleRow2"));
@@ -10220,7 +10351,7 @@ void MainWindow::open_text_character_dialog() {
 
       for (std::size_t slot = 0; slot < kRows[r].size(); ++slot) {
         if (slot == 4) {
-          row_layout->addSpacing(8);
+          row_layout->addSpacing(4);
         }
         const int entry = kRows[r][slot];
         QPushButton* button = nullptr;
@@ -10240,7 +10371,22 @@ void MainWindow::open_text_character_dialog() {
       row_layout->addStretch(1);
       rows_layout->addWidget(row);
     }
-    rows_layout->addWidget(make_text_resizing_row(rows));
+    layout->addWidget(make_text_resizing_row(dialog), 8, 0, 1, 4);
+    auto *align = new QHBoxLayout;
+    align->setContentsMargins(0, 2, 0, 0);
+    align->setSpacing(2);
+    for (size_t i = 0; i < layer_align_actions_.size(); ++i) {
+      if (i == 3)
+        align->addSpacing(6);
+      auto *button = new QToolButton(dialog);
+      button->setObjectName(QString("characterLayerAlign%1").arg(i));
+      button->setAutoRaise(true);
+      button->setFocusPolicy(Qt::NoFocus);
+      button->setDefaultAction(layer_align_actions_[i]);
+      align->addWidget(button);
+    }
+    align->addStretch();
+    layout->addLayout(align, 9, 0, 1, 4);
     layout->addWidget(rows, 5, 0, 1, 4);
   }
 
@@ -10268,7 +10414,7 @@ void MainWindow::open_text_character_dialog() {
   // Auto leading sits directly under the field it governs.
   text_character_auto_leading_ = new QCheckBox(tr("Auto leading"), dialog);
   text_character_auto_leading_->setObjectName(QStringLiteral("textCharacterAutoLeading"));
-  layout->addWidget(text_character_auto_leading_, 2, 2, 1, 2);
+  layout->addWidget(text_character_auto_leading_, 2, 0, 1, 2);
 
   text_character_tracking_spin_ = new QSpinBox(dialog);
   text_character_tracking_spin_->setObjectName(QStringLiteral("textCharacterTrackingSpin"));
@@ -10277,7 +10423,8 @@ void MainWindow::open_text_character_dialog() {
   text_character_tracking_spin_->setToolTip(tr("Space between characters, in 1/1000 em (Photoshop tracking)"));
   configure_dialog_spinbox(text_character_tracking_spin_);
   configure_text_character_spin(text_character_tracking_spin_);
-  field(2,0,QStringLiteral("VA"), tr("Tracking:"), text_character_tracking_spin_);
+  field(2, 2, QStringLiteral("VA"), tr("Tracking:"),
+        text_character_tracking_spin_);
 
   text_character_h_scale_spin_ = new QSpinBox(dialog);
   text_character_h_scale_spin_->setObjectName(QStringLiteral("textCharacterHScaleSpin"));
@@ -10285,7 +10432,8 @@ void MainWindow::open_text_character_dialog() {
   text_character_h_scale_spin_->setSuffix(tr(" %"));
   configure_dialog_spinbox(text_character_h_scale_spin_);
   configure_text_character_spin(text_character_h_scale_spin_);
-  field(3,0,QStringLiteral("T↔"), tr("Horizontal scale:"), text_character_h_scale_spin_);
+  field(3, 2, QStringLiteral("T↔"), tr("Horizontal scale:"),
+        text_character_h_scale_spin_);
 
   text_character_v_scale_spin_ = new QSpinBox(dialog);
   text_character_v_scale_spin_->setObjectName(QStringLiteral("textCharacterVScaleSpin"));
@@ -10293,7 +10441,8 @@ void MainWindow::open_text_character_dialog() {
   text_character_v_scale_spin_->setSuffix(tr(" %"));
   configure_dialog_spinbox(text_character_v_scale_spin_);
   configure_text_character_spin(text_character_v_scale_spin_);
-  field(3,2,QStringLiteral("↕T"), tr("Vertical scale:"), text_character_v_scale_spin_);
+  field(3, 0, QStringLiteral("↕T"), tr("Vertical scale:"),
+        text_character_v_scale_spin_);
 
   text_character_rotate_roman_ = new QCheckBox(tr("Rotate Latin (vertical text)"), dialog);
   text_character_rotate_roman_->setObjectName(QStringLiteral("textCharacterRotateRoman"));
@@ -10315,7 +10464,8 @@ void MainWindow::open_text_character_dialog() {
   text_character_anti_alias_combo_->addItem(tr("Windows LCD"), kTextAntiAliasWindowsLcd);
   text_character_anti_alias_combo_->addItem(tr("Windows"), kTextAntiAliasWindows);
   set_text_smoothing_combo_value(text_character_anti_alias_combo_, text_anti_alias_);
-  field(4,0,QStringLiteral("aa"), tr("Anti-alias:"), text_character_anti_alias_combo_);
+  field(7, 2, QStringLiteral("aa"), tr("Anti-alias:"),
+        text_character_anti_alias_combo_);
   auto* color = new QPushButton(dialog);
   color->setObjectName("studioCharacterColor");
   color->setAccessibleName(tr("Text color"));
@@ -11326,33 +11476,23 @@ void MainWindow::fill_text_style_combo(const QString& family, const QString& pre
         break;
       }
     }
+#ifdef Q_OS_MACOS
+    if (query_family.compare("MiSans", Qt::CaseInsensitive) == 0) {
+      const auto exact = misans_render_family(style);
+      if (!exact.isEmpty()) item_font.setFamilies({exact});
+      item_font.setStyleName(style);
+    }
+#endif
     return item_font;
   };
-  // Regular is the face every family has and the one nothing needs to record, so it is the
-  // empty style everywhere below the UI; only the picker spells it out. It sits at its weight in
-  // Photoshop's order (available_text_family_styles), not on top (issue 649); a family that
-  // lists no Regular or Normal face still gets the row, sorted in at weight 400.
-  const auto is_regular_key = [](const QString& style) {
-    const auto key = style.trimmed().toCaseFolded();
-    return key.isEmpty() || key == QStringLiteral("regular") || key == QStringLiteral("normal");
-  };
   auto styles = available_text_family_styles(family);
-  if (std::none_of(styles.cbegin(), styles.cend(), is_regular_key)) {
-    styles.append(QStringLiteral("Regular"));
-    styles = order_text_family_styles(family, styles);
-  }
-  bool regular_added = false;
+  const bool hasRegular = styles.contains("Regular", Qt::CaseInsensitive);
+  const QString baseFace = !hasRegular && styles.contains("Normal", Qt::CaseInsensitive)
+                               ? QStringLiteral("Normal") : QStringLiteral("Regular");
+  text_style_combo_->addItem(tr("Regular"), QString());
+  text_style_combo_->setItemData(0, style_item_font(baseFace), Qt::FontRole);
   for (const auto& style : styles) {
-    if (is_regular_key(style)) {
-      if (regular_added) {
-        continue;  // Regular and Normal both name the one empty style
-      }
-      regular_added = true;
-      text_style_combo_->addItem(tr("Regular"), QString());
-      text_style_combo_->setItemData(text_style_combo_->count() - 1, style_item_font(QStringLiteral("Regular")),
-                                     Qt::FontRole);
-      continue;
-    }
+    if (style.isEmpty() || style.compare(baseFace, Qt::CaseInsensitive) == 0) continue;
     text_style_combo_->addItem(style, style);
     text_style_combo_->setItemData(text_style_combo_->count() - 1, style_item_font(style), Qt::FontRole);
   }
@@ -11414,7 +11554,9 @@ void MainWindow::apply_text_style_to_editor(QTextEdit& editor, const QString& st
   // A pick the flags can already express lives in the flags alone, matching the PSD reader:
   // ordinary Bold/Italic text stays on runs v3/v4 and only a face like Black or Demi records
   // the style name.
-  const bool record_style = !style.isEmpty() && !text_style_is_flag_expressible(style);
+  const bool distinct_normal = style.compare("Normal", Qt::CaseInsensitive) == 0 &&
+                               available_text_family_styles(family).contains("Regular", Qt::CaseInsensitive);
+  const bool record_style = !style.isEmpty() && (distinct_normal || !text_style_is_flag_expressible(style));
   mutate_text_editor_character_formats(editor, [&style, &family, flags, record_style](QTextCharFormat& format) {
     auto font = format.font();
     font.setBold(flags.bold);
@@ -15316,6 +15458,17 @@ void MainWindow::apply_text_size_to_editor(QTextEdit& editor, std::optional<doub
   const auto document_text_size = points.has_value()
                                       ? text_editor_document_size_for_points(editor, *points, document())
                                       : std::max(1, editor.property("patchy.documentTextSize").toInt());
+  if (!editor.property("patchy.fontSizeInkCenter").isValid() && !text_editor_is_vertical(editor) &&
+      text_editor_alignment_flow(editor)==TextAlignmentFlow::Point && text_editor_anchor_alignment_factor(editor)==.5) {
+    const auto id = editor.property("patchy.editingLayerId");
+    const auto* layer = id.isValid() ? std::as_const(document()).find_layer(id.toULongLong()) : nullptr;
+    if (layer && !layer_has_active_text_warp(*layer)) {
+      const auto tx=canonical_text_affine_transform_for_layer(*layer);
+      if (!tx || !affine_transform_has_non_translation_linear_part(*tx))
+        if (const auto ink=visible_alpha_local_bounds(layer->pixels()))
+          editor.setProperty("patchy.fontSizeInkCenter", layer->bounds().x + ink->x + ink->width*.5);
+    }
+  }
   const auto editor_pixel_size = std::max(8, static_cast<int>(std::round(document_text_size * canvas_->zoom())));
   QTextCharFormat format;
   format.setProperty(QTextFormat::FontPixelSize, editor_pixel_size);

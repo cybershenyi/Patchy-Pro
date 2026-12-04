@@ -201,7 +201,7 @@ void ui_hotkey_sets_have_no_conflicts() {
   HotkeyGroupRestorer restore;
   patchy::ui::MainWindow window;
   const auto& commands = window.hotkey_registry().commands();
-  CHECK(patchy::ui::builtin_hotkey_sets().size() == 3);
+  CHECK(patchy::ui::builtin_hotkey_sets().size() == 6);
   QSet<QString> set_ids;
   for (const auto& set : patchy::ui::builtin_hotkey_sets()) {
     const auto set_id = QString::fromLatin1(set.id);
@@ -209,8 +209,9 @@ void ui_hotkey_sets_have_no_conflicts() {
     set_ids.insert(set_id);
     QSet<QString> entry_ids;
     for (const auto& entry : set.entries) {
-      const auto id = QString::fromLatin1(entry.id);
+      const auto id = QString::fromUtf8(entry.id);
       const auto* command = window.hotkey_registry().find_command(id);
+      if (!command && id.startsWith("recorded.")) continue; // Optional user actions.
       if (command == nullptr) {
         std::fprintf(stderr, "set %s names an unknown command %s\n", set.id, entry.id);
       }
@@ -222,7 +223,7 @@ void ui_hotkey_sets_have_no_conflicts() {
       entry_ids.insert(id);
     }
     const auto overrides = patchy::ui::hotkey_set_overrides(set, commands);
-    CHECK(overrides.size() > 10);
+    CHECK(set_id == "figma" ? !overrides.isEmpty() : overrides.size() > 10);
     for (auto it = overrides.constBegin(); it != overrides.constEnd(); ++it) {
       for (const auto& sequence : it.value()) {
         const auto combination = sequence[0];
@@ -246,7 +247,13 @@ void ui_hotkey_sets_have_no_conflicts() {
                    suppression.sequence.toString(QKeySequence::PortableText).toUtf8().constData(),
                    suppression.id.toUtf8().constData(), suppression.winner_id.toUtf8().constData());
     }
-    CHECK(resolved.suppressions.empty());
+    // Studio presets intentionally reclaim default chords (e.g. Cmd+Q).
+    if (set_id == "recommended" || set_id == "figma" || set_id == "qiu") {
+      for (const auto& suppressed : resolved.suppressions)
+        CHECK(!overrides.value(suppressed.id).contains(suppressed.sequence));
+    } else {
+      CHECK(resolved.suppressions.empty());
+    }
     CHECK(patchy::ui::matching_hotkey_set_id(overrides, commands) == set_id);
     // Exporting a set and importing the file gives the set back whole.
     const auto reread = patchy::ui::hotkey_overrides_from_json(patchy::ui::hotkey_overrides_to_json(overrides), commands);
@@ -288,8 +295,8 @@ void ui_hotkey_editor_shortcut_set_combo_applies_set() {
     auto* panel = hotkey_panel(dialog);
     auto* combo = dialog.findChild<QComboBox*>(QStringLiteral("hotkeySetCombo"));
     CHECK(combo != nullptr);
-    CHECK(combo->count() == 4);
-    CHECK(combo->currentData().toString() == QStringLiteral("patchy"));
+    CHECK(combo->count() == 1 + static_cast<int>(patchy::ui::builtin_hotkey_sets().size()));
+    CHECK(combo->currentData().toString() == panel->active_shortcut_set_id());
     // Every shipped set says it is built in, so nobody expects to edit it in place.
     CHECK(combo->itemText(combo->findData(QStringLiteral("patchy"))) == QStringLiteral("Patchy default (built-in)"));
     CHECK(combo->itemText(combo->findData(QStringLiteral("photoshop"))) ==
@@ -301,7 +308,7 @@ void ui_hotkey_editor_shortcut_set_combo_applies_set() {
     CHECK(gimp_index > 0);
     combo->setCurrentIndex(gimp_index);
     emit combo->activated(gimp_index);
-    process_events_until([&] { return !panel->staged_overrides().isEmpty(); });
+    process_events_until([&] { return panel->active_shortcut_set_id() == "gimp"; });
     CHECK(same_overrides(panel->staged_overrides(), gimp_overrides));
     CHECK(combo->currentData().toString() == QStringLiteral("gimp"));
     drove = true;
@@ -333,7 +340,7 @@ void ui_hotkey_editor_shortcut_set_combo_applies_set() {
     panel->apply_shortcut_set(QStringLiteral("patchy"));
     CHECK(panel->staged_overrides().isEmpty());
     CHECK(combo->currentData().toString() == QStringLiteral("patchy"));
-    CHECK(combo->count() == 4);
+    CHECK(combo->count() == 1 + static_cast<int>(patchy::ui::builtin_hotkey_sets().size()));
     drove = true;
     dialog.accept();
   });
@@ -494,7 +501,7 @@ void ui_hotkey_editor_exports_and_imports_files() {
     CHECK(combo != nullptr);
     CHECK(combo->currentText() == QStringLiteral("shared"));
     CHECK(combo->currentData().toString() == panel->active_shortcut_set_id());
-    CHECK(combo->count() == 6);  // four built-in sets, a separator, "shared"
+    CHECK(combo->count() == 3 + static_cast<int>(patchy::ui::builtin_hotkey_sets().size()));  // default, separator, shared
     auto* rename = dialog.findChild<QPushButton*>(QStringLiteral("hotkeySetRenameButton"));
     auto* remove = dialog.findChild<QPushButton*>(QStringLiteral("hotkeySetDeleteButton"));
     CHECK(rename != nullptr && rename->isEnabled());

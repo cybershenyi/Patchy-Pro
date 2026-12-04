@@ -1,3 +1,4 @@
+#include "ui/studio_layout.hpp"
 // MainWindow's smart-object implementation, split out of main_window.cpp:
 // export/open/commit/refresh/update/relink/embed/replace smart-object
 // contents, convert-to-smart-object, new-smart-object-via-copy, and the
@@ -330,12 +331,16 @@ void MainWindow::open_smart_object_contents() {
     }
     return;
   }
-  const auto uuid = smart_object_source_uuid(*layer);
+  auto uuid = smart_object_source_uuid(*layer);
   const auto* source = document().metadata().smart_objects.find(uuid);
   auto& parent_session = session();
   const auto parent_session_id = parent_session.session_id;
+  const auto cmp = studio_layer_settings(*layer, "pcmp");
+  const bool instanceContents = !cmp.isEmpty() && !cmp["master"].toBool();
   for (auto* child : open_smart_object_child_sessions(parent_session_id)) {
-    if (child->smart_object_link->source_uuid == uuid) {
+    if (child->smart_object_link->source_uuid == uuid &&
+        child->canvas->property("componentEditLayer").toULongLong() ==
+            (instanceContents ? *active : 0)) {
       activate_document_session(*child);
       return;
     }
@@ -398,6 +403,9 @@ void MainWindow::open_smart_object_contents() {
                        QString(), tr("Open"));
   auto& child_session = session();
   child_session.smart_object_link = DocumentSession::SmartObjectLink{parent_session_id, uuid};
+  if (instanceContents)
+    child_session.canvas->setProperty("componentEditLayer",
+                                      QVariant::fromValue<qulonglong>(*active));
   apply_opening_view(child_session);
   statusBar()->showMessage(
       resolve_modifier_names(tr("Editing smart object contents. Save (%CTRL%+S) applies them back to %1"))
@@ -550,8 +558,40 @@ bool MainWindow::commit_smart_object_child_session(DocumentSession& child_sessio
   const auto refreshed_source_uuid = generate_smart_object_uuid();
   updated.uuid = refreshed_source_uuid;
   auto updated_document = parent->document;
+  std::string previous_source = link.source_uuid;
+  const auto private_id =
+      child_session.canvas->property("componentEditLayer").toULongLong();
   bool source_replaced = false;
+  auto *instance =
+      private_id ? updated_document.find_layer(private_id) : nullptr;
+  if (private_id &&
+      (!instance || smart_object_source_uuid(*instance) != link.source_uuid)) {
+    show_status_error(
+        tr("The smart object no longer exists in %1").arg(parent->title));
+    return false;
+  }
+  const auto *master =
+      instance
+          ? studio_component_master(
+                updated_document,
+                studio_layer_settings(*instance, "pcmp")["family"].toString())
+          : nullptr;
+  if (instance && master &&
+      smart_object_source_uuid(*master) == link.source_uuid) {
+    auto placement = smart_object_placement_from_layer(*instance);
+    if (!placement)
+      return false;
+    previous_source = generate_smart_object_uuid();
+    placement->uuid = previous_source;
+    store_smart_object_placement(*instance, *placement);
+    auto &independent = updated_document.metadata().smart_objects.add_embedded(
+        updated.uuid, updated.filename, updated.filetype, updated.file_bytes);
+    independent.creator = updated.creator;
+    source_replaced = true;
+  }
   for (auto& block : updated_document.metadata().smart_objects.blocks) {
+    if (source_replaced)
+      break;
     for (auto& candidate_source : block.sources) {
       if (candidate_source.uuid != link.source_uuid) {
         continue;
@@ -569,7 +609,7 @@ bool MainWindow::commit_smart_object_child_session(DocumentSession& child_sessio
     return false;
   }
   if (!refresh_smart_object_layers_for_source(
-          updated_document, link.source_uuid, *rendered_image, content_dpi,
+          updated_document, previous_source, *rendered_image, content_dpi,
           false, true, refreshed_source_uuid)) {
     show_critical_message(
         this, tr("Save failed"),

@@ -1,4 +1,3 @@
-#include "ui/fill_sampling.hpp"
 #include "core/artboard.hpp"
 #include "core/layer.hpp"
 #include "core/layer_alignment.hpp"
@@ -11,7 +10,10 @@
 #include "ui/appearance_edits.hpp"
 #include "ui/appearance_properties.hpp"
 #include "ui/fill_dialog.hpp"
+#include "ui/fill_sampling.hpp"
+#include "ui/localization.hpp"
 #include "ui/palette_panel.hpp"
+#include "ui/studio_layout.hpp"
 #include "ui/theme_script_host.hpp"
 #include <QAbstractItemView>
 #include <QAction>
@@ -19,8 +21,6 @@
 #include <QApplication>
 #include <QByteArray>
 #include <QCheckBox>
-#include <QWidgetAction>
-#include "ui/localization.hpp"
 #include <QColor>
 #include <QComboBox>
 #include <QCoreApplication>
@@ -66,6 +66,7 @@
 #include <QVBoxLayout>
 #include <QVariant>
 #include <QWidget>
+#include <QWidgetAction>
 #include <Qt>
 #include <QtGlobal>
 #include <span>
@@ -2944,6 +2945,11 @@ std::vector<LayerId> MainWindow::duplicate_layers(std::vector<LayerId> ids) {
     }
     clear_background_locks_if_copy_of_background(*duplicate, (*it)->id(), std::as_const(doc).layers(), doc.width(),
                                                  doc.height());
+    auto component = studio_layer_settings(*duplicate, "pcmp");
+    if (component["master"].toBool()) {
+      component["master"] = false;
+      set_studio_layer_settings(*duplicate, "pcmp", component);
+    }
     duplicate->set_name(next_duplicate_name((*it)->name(), existing_names));
     existing_names.insert(duplicate->name());
     clones_bottom_to_top.push_back(std::move(*duplicate));
@@ -4804,15 +4810,8 @@ void MainWindow::show_layer_context_menu(QPoint position) {
         return layer != nullptr && !layer_id_locks_image_pixels(id) && layer_can_rasterize_layer_style(*layer);
       });
 
-  // The flat menu outgrew the screen (July 2026, and again at 1366x768 in #461), so related
-  // actions live in submenus. Edit Layer Styles... deliberately stays the FIRST item, always;
-  // ui_layer_context_menu_fits_short_screens caps the top-level rows and the menu height.
   QMenu menu(this);
   menu.setObjectName(QStringLiteral("layerContextMenu"));
-  if (layer_blending_options_action_ != nullptr) {
-    layer_blending_options_action_->setEnabled(active_layer != nullptr);
-    menu.addAction(layer_blending_options_action_);
-  }
   refresh_smart_object_action_states();
   for (auto* action : {layer_convert_smart_object_action_, layer_smart_object_via_copy_action_, layer_smart_object_to_layers_action_}) {
     if (action && action->isEnabled()) menu.addAction(action);
@@ -4878,6 +4877,10 @@ void MainWindow::show_layer_context_menu(QPoint position) {
     menu.addAction(layer_clipping_mask_action_);
   }
   refresh_layer_style_action_states();
+  if (layer_blending_options_action_ != nullptr) {
+    layer_blending_options_action_->setEnabled(active_layer != nullptr);
+    menu.addAction(layer_blending_options_action_);
+  }
   auto* style_menu = menu.addMenu(tr("Layer Style"));
   style_menu->setObjectName(QStringLiteral("layerContextStyleMenu"));
   // The saved and imported styles first: this submenu is where #756's reporter looked for them.
@@ -4916,6 +4919,7 @@ void MainWindow::show_layer_context_menu(QPoint position) {
                                           group_target ? tr("Duplicate Group") : tr("Duplicate Layer"));
   auto* rename_action = menu.addAction(simple_icon(QStringLiteral("RN")),
                                        group_target ? tr("Rename Group...") : tr("Rename Layer..."));
+  rename_action->setObjectName("layerContextRenameAction");
   auto* delete_action = menu.addAction(simple_icon(QStringLiteral("trash")),
                                        group_target ? tr("Delete Group") : tr("Delete Layer"));
   // Color and Ungroup apart from Delete (GitHub issue 656).
@@ -5454,7 +5458,11 @@ QAction* MainWindow::add_layer_context_export_menu(QMenu* menu, bool group_targe
   // also sends the layer somewhere else. The row menu and the Background's menu (#657) share it.
   menu->addSeparator();
   if (auto* copy = findChild<QAction*>("editCopySvgAction")) menu->addAction(copy);
-  auto* destinations = menu->addMenu(tr("Copy to other documents"));
+  auto* destinations = new QMenu(tr("Copy to other documents"), menu);
+  destinations->setObjectName("layerContextCopyDestinations");
+  auto* before = menu->findChild<QAction*>("layerContextRenameAction", Qt::FindDirectChildrenOnly);
+  if (!before) before = menu->findChild<QAction*>("layerContextDeleteAction", Qt::FindDirectChildrenOnly);
+  menu->insertMenu(before, destinations);
   destinations->setEnabled(sessions_.size()>1);
   const auto source = session().session_id;
   const auto ids = selected_or_active_layer_ids();
@@ -5463,6 +5471,7 @@ QAction* MainWindow::add_layer_context_export_menu(QMenu* menu, bool group_targe
     if (!target || target->session_id==source) continue;
     auto* row = new QWidgetAction(destinations);
     auto* check = new QCheckBox(target->title);
+    check->setToolTip(target->path);
     row->setDefaultWidget(check);
     destinations->addAction(row);
     choices.append({check,target->session_id});

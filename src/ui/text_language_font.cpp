@@ -6,6 +6,7 @@
 #include <QSet>
 #ifdef Q_OS_MACOS
 #include <CoreFoundation/CoreFoundation.h>
+#include <CoreText/CoreText.h>
 #endif
 #include <QMutex>
 #include <QMutexLocker>
@@ -305,6 +306,65 @@ QByteArray unicode_gbk_cmap(const QByteArray& table) {
   append_u16(cmap, 12); append_u16(cmap, 0); append_u32(cmap, 16 + groups.size());
   append_u32(cmap, 0); append_u32(cmap, groups.size() / 12);
   return cmap + groups;
+}
+#endif
+
+#ifdef Q_OS_MACOS
+// CoreText knows each PostScript face even when Qt folds two weights into one slot.
+static QString misans_face_path(const QString& style) {
+  const QString ps = "MiSans-" + style;
+  auto name = ps.toCFString();
+  auto font = CTFontCreateWithName(name, 16, nullptr);
+  CFRelease(name);
+  if (!font) return {};
+  auto matched = CTFontCopyPostScriptName(font);
+  auto url = static_cast<CFURLRef>(CTFontCopyAttribute(font, kCTFontURLAttribute));
+  CFRelease(font);
+  QString path;
+  if (matched && url && QString::fromCFString(matched) == ps) {
+    if (auto value = CFURLCopyFileSystemPath(url, kCFURLPOSIXPathStyle)) {
+      path = QString::fromCFString(value);
+      CFRelease(value);
+    }
+  }
+  if (matched) CFRelease(matched);
+  if (url) CFRelease(url);
+  return path;
+}
+
+QStringList installed_misans_styles() {
+  QStringList styles;
+  for (const auto* style : {"Thin", "ExtraLight", "Light", "Normal", "Regular",
+                            "Medium", "Demibold", "Semibold", "Bold", "Heavy"})
+    if (!misans_face_path(style).isEmpty()) styles.append(style);
+  return styles;
+}
+
+QString misans_render_family(const QString& style) {
+  static QMutex mutex;
+  static QHash<QString, QString> cache;
+  QMutexLocker guard(&mutex);
+  if (cache.contains(style)) return cache.value(style);
+  QFont probe("MiSans");
+  probe.setStyleName(style);
+  QString family;
+  if (QRawFont::fromFont(probe).styleName().compare(style, Qt::CaseInsensitive) != 0) {
+    QRawFont raw(misans_face_path(style), 16, QFont::PreferDefaultHinting);
+    if (raw.isValid() && raw.familyName().compare("MiSans", Qt::CaseInsensitive) == 0 &&
+        raw.styleName().compare(style, Qt::CaseInsensitive) == 0) {
+      std::map<QByteArray,QByteArray> tables;
+      for (const auto* tag : kFaceTables) {
+        auto data = raw.fontTable(tag);
+        if (!data.isEmpty()) tables.emplace(QByteArray(tag,4), std::move(data));
+      }
+      const QString alias = kLanguageFamilyPrefix + "MiSans " + style;
+      tables["name"] = language_copy_name_table(alias, style);
+      if (QFontDatabase::addApplicationFontFromData(sfnt_from_tables(tables)) >= 0)
+        family = alias;
+    }
+  }
+  cache.insert(style, family);
+  return family;
 }
 #endif
 

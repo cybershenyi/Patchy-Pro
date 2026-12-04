@@ -3365,6 +3365,31 @@ std::vector<FooterButtonRect> visible_footer_buttons(QWidget& panel) {
 // default eight or every footer button, the footer keeps every button on one row while it fits;
 // as the column narrows, buttons move to the next row one at a time, every row but the last
 // full, in the same columns; nothing overlaps or leaves the panel, down to the compact width.
+void ui_layer_footer_standard_actions_share_one_row() {
+  CustomizationSettingsGuard settings_guard;
+  patchy::ui::set_stored_layer_footer_icon_size(
+      patchy::ui::ToolbarIconSize::Normal);
+  auto &&[window, canvas] = ShownWindowFixture{};
+  window.apply_tool_palette_customization(ToolPaletteCustomization{});
+  auto *panel = window.findChild<QWidget *>(QStringLiteral("layersPanel"));
+  CHECK(panel != nullptr);
+  for (const int width : {300, 286, 270}) {
+    patchy::ui::MainWindowTestAccess::set_right_dock_stack_width(window, width);
+    settle();
+    const auto buttons = visible_footer_buttons(*panel);
+    CHECK(buttons.size() == 8);
+    CHECK(buttons.back().button->objectName() ==
+          QStringLiteral("layerDeleteButton"));
+    int right = -1;
+    for (const auto &button : buttons) {
+      CHECK(button.rect.top() == buttons.front().rect.top());
+      CHECK(panel->rect().contains(button.rect));
+      CHECK(button.rect.left() > right);
+      right = button.rect.right();
+    }
+  }
+}
+
 void ui_layer_footer_wraps_one_button_at_a_time() {
   CustomizationSettingsGuard settings_guard;
   for (const auto size : patchy::ui::kToolbarIconSizes) {
@@ -4364,49 +4389,82 @@ void ui_tool_palette_customize_combos_show_their_entries() {
 
 std::vector<patchy::test::TestCase> tool_palette_customize_tests() {
   return {
-      {"ui_tool_palette_customize_hidden_tools_keep_hotkeys", ui_tool_palette_customize_hidden_tools_keep_hotkeys},
-      {"ui_tool_names_match_the_palette_labels", ui_tool_names_match_the_palette_labels},
+      {"ui_tool_palette_customize_hidden_tools_keep_hotkeys",
+       ui_tool_palette_customize_hidden_tools_keep_hotkeys},
+      {"ui_tool_names_match_the_palette_labels",
+       ui_tool_names_match_the_palette_labels},
       {"ui_tool_palette_two_columns_place_tools_side_by_side",
        ui_tool_palette_two_columns_place_tools_side_by_side},
-      {"ui_tool_palette_wheel_scrolls_overflowing_column", ui_tool_palette_wheel_scrolls_overflowing_column},
+      {"ui_tool_palette_wheel_scrolls_overflowing_column",
+       ui_tool_palette_wheel_scrolls_overflowing_column},
       {"ui_tool_palette_scroll_mode_keeps_expand_button_reachable",
        ui_tool_palette_scroll_mode_keeps_expand_button_reachable},
-      {"ui_tool_palette_wheel_rows_can_be_hidden", ui_tool_palette_wheel_rows_can_be_hidden},
-      {"ui_tool_palette_separators_can_be_hidden", ui_tool_palette_separators_can_be_hidden},
-      {"ui_layer_footer_buttons_hide_from_their_menu", ui_layer_footer_buttons_hide_from_their_menu},
-      {"ui_layers_panel_gear_opens_layer_button_customize", ui_layers_panel_gear_opens_layer_button_customize},
+      {"ui_tool_palette_wheel_rows_can_be_hidden",
+       ui_tool_palette_wheel_rows_can_be_hidden},
+      {"ui_tool_palette_separators_can_be_hidden",
+       ui_tool_palette_separators_can_be_hidden},
+      {"ui_layer_footer_buttons_hide_from_their_menu",
+       ui_layer_footer_buttons_hide_from_their_menu},
+      {"ui_layers_panel_gear_opens_layer_button_customize",
+       ui_layers_panel_gear_opens_layer_button_customize},
       {"ui_tool_palette_customize_dialog_applies_cancels_and_resets",
        ui_tool_palette_customize_dialog_applies_cancels_and_resets},
-      {"ui_script_tool_palette_reads_and_sets", ui_script_tool_palette_reads_and_sets},
+      {"ui_script_tool_palette_reads_and_sets",
+       ui_script_tool_palette_reads_and_sets},
       {"ui_tool_palette_settings_from_an_older_version_show_new_tools",
        ui_tool_palette_settings_from_an_older_version_show_new_tools},
-      {"ui_tool_palette_dialog_lists_every_palette_tool", ui_tool_palette_dialog_lists_every_palette_tool},
-      {"ui_preferences_opens_customize_tool_palette", ui_preferences_opens_customize_tool_palette},
-      {"ui_tool_group_plain_letter_walks_without_shift", ui_tool_group_plain_letter_walks_without_shift},
-      {"ui_tool_palette_footer_items_hide_and_preview", ui_tool_palette_footer_items_hide_and_preview},
-      {"ui_tool_flyout_open_modes_click_and_hover", ui_tool_flyout_open_modes_click_and_hover},
-      {"ui_tool_flyout_hover_waits_for_wayland_input_serial", ui_tool_flyout_hover_waits_for_wayland_input_serial},
-      {"ui_layer_footer_optional_buttons_start_hidden", ui_layer_footer_optional_buttons_start_hidden},
+      {"ui_tool_palette_dialog_lists_every_palette_tool",
+       ui_tool_palette_dialog_lists_every_palette_tool},
+      {"ui_preferences_opens_customize_tool_palette",
+       ui_preferences_opens_customize_tool_palette},
+      {"ui_tool_group_plain_letter_walks_without_shift",
+       ui_tool_group_plain_letter_walks_without_shift},
+      {"ui_tool_palette_footer_items_hide_and_preview",
+       ui_tool_palette_footer_items_hide_and_preview},
+      {"ui_tool_flyout_open_modes_click_and_hover",
+       ui_tool_flyout_open_modes_click_and_hover},
+      {"ui_tool_flyout_hover_waits_for_wayland_input_serial",
+       ui_tool_flyout_hover_waits_for_wayland_input_serial},
+      {"ui_layer_footer_optional_buttons_start_hidden",
+       ui_layer_footer_optional_buttons_start_hidden},
       {"ui_layer_footer_move_and_merge_buttons_follow_modifiers",
        ui_layer_footer_move_and_merge_buttons_follow_modifiers},
-      {"ui_layer_footer_merge_visible_and_rasterize_buttons", ui_layer_footer_merge_visible_and_rasterize_buttons},
-      {"ui_layer_footer_rasterize_button_opens_its_menu", ui_layer_footer_rasterize_button_opens_its_menu},
-      {"ui_layer_footer_order_resolves_unknown_and_missing_ids", ui_layer_footer_order_resolves_unknown_and_missing_ids},
-      {"ui_layer_footer_follows_stored_order", ui_layer_footer_follows_stored_order},
-      {"ui_tool_palette_dialog_reorders_layer_buttons", ui_tool_palette_dialog_reorders_layer_buttons},
-      {"ui_layer_footer_presets_set_order_and_shown_buttons", ui_layer_footer_presets_set_order_and_shown_buttons},
-      {"ui_tool_palette_dialog_layer_button_presets", ui_tool_palette_dialog_layer_button_presets},
-      {"ui_layer_footer_wraps_one_button_at_a_time", ui_layer_footer_wraps_one_button_at_a_time},
-      {"ui_layer_footer_icon_size_persists_and_applies", ui_layer_footer_icon_size_persists_and_applies},
-      {"ui_layer_footer_arrange_icons_draw_in_both_schemes", ui_layer_footer_arrange_icons_draw_in_both_schemes},
-      {"ui_tool_palette_single_tool_group_is_a_plain_button", ui_tool_palette_single_tool_group_is_a_plain_button},
-      {"ui_tool_palette_no_tool_groups_shows_every_tool", ui_tool_palette_no_tool_groups_shows_every_tool},
-      {"ui_tool_flyout_click_mode_hands_the_click_on", ui_tool_flyout_click_mode_hands_the_click_on},
+      {"ui_layer_footer_merge_visible_and_rasterize_buttons",
+       ui_layer_footer_merge_visible_and_rasterize_buttons},
+      {"ui_layer_footer_rasterize_button_opens_its_menu",
+       ui_layer_footer_rasterize_button_opens_its_menu},
+      {"ui_layer_footer_order_resolves_unknown_and_missing_ids",
+       ui_layer_footer_order_resolves_unknown_and_missing_ids},
+      {"ui_layer_footer_follows_stored_order",
+       ui_layer_footer_follows_stored_order},
+      {"ui_tool_palette_dialog_reorders_layer_buttons",
+       ui_tool_palette_dialog_reorders_layer_buttons},
+      {"ui_layer_footer_presets_set_order_and_shown_buttons",
+       ui_layer_footer_presets_set_order_and_shown_buttons},
+      {"ui_tool_palette_dialog_layer_button_presets",
+       ui_tool_palette_dialog_layer_button_presets},
+      {"ui_layer_footer_standard_actions_share_one_row",
+       ui_layer_footer_standard_actions_share_one_row},
+      {"ui_layer_footer_wraps_one_button_at_a_time",
+       ui_layer_footer_wraps_one_button_at_a_time},
+      {"ui_layer_footer_icon_size_persists_and_applies",
+       ui_layer_footer_icon_size_persists_and_applies},
+      {"ui_layer_footer_arrange_icons_draw_in_both_schemes",
+       ui_layer_footer_arrange_icons_draw_in_both_schemes},
+      {"ui_tool_palette_single_tool_group_is_a_plain_button",
+       ui_tool_palette_single_tool_group_is_a_plain_button},
+      {"ui_tool_palette_no_tool_groups_shows_every_tool",
+       ui_tool_palette_no_tool_groups_shows_every_tool},
+      {"ui_tool_flyout_click_mode_hands_the_click_on",
+       ui_tool_flyout_click_mode_hands_the_click_on},
       {"ui_tool_palette_two_column_footer_sits_centered_under_the_tools",
        ui_tool_palette_two_column_footer_sits_centered_under_the_tools},
-      {"ui_tool_flyout_shortcut_keys_start_in_one_column", ui_tool_flyout_shortcut_keys_start_in_one_column},
-      {"ui_tool_palette_customize_preview_fits_its_height", ui_tool_palette_customize_preview_fits_its_height},
-      {"ui_tool_palette_customize_combos_show_their_entries", ui_tool_palette_customize_combos_show_their_entries},
+      {"ui_tool_flyout_shortcut_keys_start_in_one_column",
+       ui_tool_flyout_shortcut_keys_start_in_one_column},
+      {"ui_tool_palette_customize_preview_fits_its_height",
+       ui_tool_palette_customize_preview_fits_its_height},
+      {"ui_tool_palette_customize_combos_show_their_entries",
+       ui_tool_palette_customize_combos_show_their_entries},
       {"ui_tool_palette_customize_tree_text_follows_the_scheme",
        ui_tool_palette_customize_tree_text_follows_the_scheme},
   };

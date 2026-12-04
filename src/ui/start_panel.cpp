@@ -511,6 +511,10 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   // Under the header to start with: a row of its own width (no stretches, whose spacing cost
   // 20 px), centered. The first resize decides where it belongs.
   column_layout->addWidget(buttons_, 0, Qt::AlignHCenter);
+  auto* shortcuts = new QPushButton(column);
+  shortcuts->setObjectName("welcomeHotkeys");
+  shortcuts->setCursor(Qt::PointingHandCursor);
+  column_layout->addWidget(shortcuts, 0, Qt::AlignHCenter);
 #ifdef Q_OS_WASM
   column_layout->addSpacing(6);
 #endif

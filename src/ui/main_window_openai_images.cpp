@@ -1,3 +1,4 @@
+#include "ui/ui_text_size.hpp"
 #include "ui/font_picker.hpp"
 #include <QApplication>
 // Plugins > OpenAI Image Tools (docs/openai-images.md): the window side of the dialog. Results are
@@ -293,6 +294,14 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
   auto* family = make_character_font_combo(tools);
   family->setMaximumWidth(138);
   row->addWidget(family);
+  auto* face = new QComboBox(tools);
+  face->setObjectName("floatingTextFace");
+  face->setFixedWidth(ui_text_length(92));
+  bind_translated_tooltip(face, QT_TR_NOOP("Font style"));
+  row->addWidget(face);
+  connect(face, &QComboBox::activated, this, [this, canvas](int index) {
+    if (canvas_ == canvas && text_style_combo_) text_style_combo_->setCurrentIndex(index);
+  });
   auto* size = new QSpinBox(tools);
   size->setRange(1,10000);
   size->setSuffix(" px");
@@ -335,6 +344,11 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
     tools->setVisible(text);
     if (!text) return {};
     const QSignalBlocker blockFamily(family), blockSize(size);
+    if (text_style_combo_) {
+      const QSignalBlocker blockFace(face);
+      if (face->model() != text_style_combo_->model()) face->setModel(text_style_combo_->model());
+      face->setCurrentIndex(text_style_combo_->currentIndex());
+    }
     if (text_font_combo_) sync_character_font_combo(family, text_options_bar_family());
     if (text_size_spin_ && !size->hasFocus()) size->setValue(text_points_to_pixels(text_size_spin_->value(),doc));
     const auto ink=current_text_color();

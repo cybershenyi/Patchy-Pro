@@ -57,6 +57,7 @@ struct UserHotkeySet {
   // The tool modifiers of the set it came from (GitHub issue 302): Custom made from GIMP-style
   // keeps GIMP's, an imported file carries its own.
   ToolModifierStyle tool_modifiers{ToolModifierStyle::Patchy};
+  QString base_id{};
 };
 // The stored sets, read against the registered commands (unknown ids and keys are dropped).
 [[nodiscard]] std::vector<UserHotkeySet> load_user_hotkey_sets(const std::vector<HotkeyCommand>& commands);

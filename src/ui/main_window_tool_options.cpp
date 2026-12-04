@@ -4777,12 +4777,18 @@ void MainWindow::refresh_options_bar() {
     collapse_sliders = options_flow_container_->wants_collapse();
     options_flow_container_->set_collapse_applied(collapse_sliders);
   }
+  const auto active_id = has_document ? document().active_layer_id() : std::nullopt;
+  const auto* active_text = active_id && canvas_ && canvas_->has_selection()
+      ? std::as_const(document()).find_layer(*active_id) : nullptr;
+  const bool text_selection = active_text && layer_is_text(*active_text);
   const auto tool_visibility = [&](QWidget* widget, const std::vector<CanvasTool>& tools) {
     // A transform/warp session owns the options bar (Photoshop behavior): the
     // tool's own controls are unusable while one runs (the canvas consumes every
     // click), so they hide instead of stacking next to the session controls and
     // wrapping the bar onto a second row (which shifted the canvas down).
     const auto tool_matches = tools.empty() || std::find(tools.begin(), tools.end(), current_tool_) != tools.end();
+    if (current_tool_ != CanvasTool::Move && widget->property("textSelectionAlign").toBool() && !text_selection)
+      return false;
     return tool_matches && !transform_session_active && vector_option_widget_visible(mode_rules, widget) &&
            crop_option_widget_visible(widget) && marquee_option_widget_visible(widget) &&
            (shape_pixel_options_ == nullptr || shape_pixel_options_->widget_visible(widget, current_tool_)) &&

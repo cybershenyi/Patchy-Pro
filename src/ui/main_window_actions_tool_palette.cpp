@@ -617,82 +617,30 @@ private:
   bool painting_{false};
 };
 
-// The flyout's shortcut keys start together in a column of their own (GitHub issue 499): the
-// style right-aligns them, so a narrow key and a wide one ended together and started ragged.
-// QMenu still sizes the menu with each row's key, and the column is the width it reserves for
-// the widest; while the menu paints, the style gets each row without its key, and the keys
-// are drawn after it, left aligned where that column starts.
+// Format the menu labels only. The actions are shared by the palette, hotkey
+// editor and command search, which all need their original translated names.
 class ToolFlyoutMenu final : public QMenu {
 public:
   using QMenu::QMenu;
-
-  // The keys' column ends this far before a row's right edge, where the style's keys ended.
-  static constexpr int kKeyRightPadding = 14;
+  void set_group_key_action(QAction *action) { group_key_action_ = action; }
 
 protected:
   void initStyleOption(QStyleOptionMenuItem* option, const QAction* action) const override {
     QMenu::initStyleOption(option, action);
-    if (painting_) {
-      if (const auto tab = option->text.indexOf(QLatin1Char('\t')); tab >= 0) {
-        option->text.truncate(tab);
-      }
-    }
-  }
-
-  void paintEvent(QPaintEvent* event) override {
-    painting_ = true;
-    QMenu::paintEvent(event);
-    painting_ = false;
-    struct Key {
-      QAction* action;
-      QString text;
-    };
-    std::vector<Key> keys;
-    const QFontMetrics metrics(font());
-    int widest = 0;
-    for (auto* action : actions()) {
-      if (!action->isVisible() || action->isSeparator()) {
-        continue;
-      }
-      if (auto text = key_text(*action); !text.isEmpty()) {
-        widest = std::max(widest, metrics.horizontalAdvance(text));
-        keys.push_back({action, std::move(text)});
-      }
-    }
-    if (keys.empty()) {
+    if (action->isSeparator())
       return;
+    auto key = action->shortcut();
+    if (key.isEmpty() && action->isCheckable() && group_key_action_) {
+      key = group_key_action_->shortcut();
     }
-    const auto& colors = theme();
-    QPainter painter(this);
-    painter.setFont(font());
-    for (const auto& key : keys) {
-      const QRect row = actionGeometry(key.action);
-      if (!row.isValid() || !event->rect().intersects(row)) {
-        continue;
-      }
-      painter.setPen(!key.action->isEnabled()        ? colors.text_disabled
-                     : activeAction() == key.action ? colors.text_on_accent
-                                                    : colors.text_primary);
-      painter.drawText(QRect(row.right() + 1 - kKeyRightPadding - widest, row.top(), widest, row.height()),
-                       Qt::AlignLeft | Qt::AlignVCenter | Qt::TextSingleLine, key.text);
-    }
+    const auto name = option->text.section(QLatin1Char('\t'), 0, 0);
+    option->text = key.isEmpty() ? name
+                                 : key.toString(QKeySequence::NativeText) +
+                                       QStringLiteral("   ") + name;
   }
 
 private:
-  // The key QMenu shows for the row: text after a tab, else the shortcut (a flyout is a
-  // context menu to Qt, so only while the action shows its shortcut there).
-  [[nodiscard]] static QString key_text(const QAction& action) {
-    const auto text = action.text();
-    if (const auto tab = text.indexOf(QLatin1Char('\t')); tab >= 0) {
-      return text.mid(tab + 1);
-    }
-    if (!action.isShortcutVisibleInContextMenu()) {
-      return {};
-    }
-    return action.shortcut().toString(QKeySequence::NativeText);
-  }
-
-  bool painting_{false};
+  QAction *group_key_action_{nullptr};
 };
 
 // Opens a flyout beside its button (GitHub issue 284). QToolButton puts a vertical bar's
@@ -1598,10 +1546,17 @@ void MainWindow::build_tool_palette(ActionBuildContext& ctx) {
   // (GitHub issue 711). Pressed again in the group it keeps the active member, or with
   // Preferences' "Use Shift for tool switch" off (GitHub issue 628) moves to the next one,
   // wrapping. Only that letter is taken over; a key the user bound to a member still selects it.
-  const auto configure_tool_flyout = [this, &cluster](QToolBar* palette, QMenu* menu, QToolButton* button,
-                                                      QAction* default_action, const QList<QAction*>& actions,
-                                                      const char* cycle_source, const char* cycle_object_name,
-                                                      const char* cycle_id, QKeySequence cycle_shortcut) {
+  const auto configure_tool_flyout = [this,
+                                      &cluster](QToolBar *palette,
+                                                ToolFlyoutMenu *menu,
+                                                QToolButton *button,
+                                                QAction *default_action,
+                                                const QList<QAction *> &actions,
+                                                const char *cycle_source,
+                                                const char *cycle_object_name,
+                                                const char *cycle_id,
+                                                QKeySequence cycle_shortcut) {
+    menu->set_group_key_action(default_action);
     button->setProperty("toolFlyout", true);
     button->setToolButtonStyle(Qt::ToolButtonIconOnly);
     // Hold's popup mode; ToolFlyoutOpener sets the one the stored open mode asks for.
@@ -1796,6 +1751,12 @@ void MainWindow::build_tool_palette(ActionBuildContext& ctx) {
   configure_tool_flyout(tool_palette, wand_menu, wand_tool_button, magic_wand_action, wand_actions,
                         QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Cycle Wand Tools"),
                         "toolCycleWandAction", "tools.cycle.wand", QKeySequence(Qt::SHIFT | Qt::Key_W));
+  if (wand_actions.size() == 3) {
+    wand_tool_button->setDefaultAction(
+        wand_actions.back()); // Object Selection when the models are available
+    wand_tool_button->setMenu(wand_menu);
+    wand_tool_button->setToolTip(wand_actions.back()->toolTip());
+  }
   auto* crop_menu = new ToolFlyoutMenu(tr("Crop Tools"), tool_palette);
   crop_menu->setObjectName(QStringLiteral("cropToolMenu"));
   bind_widget_text(crop_menu, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Crop Tools"));
@@ -2360,6 +2321,7 @@ void MainWindow::build_tool_palette(ActionBuildContext& ctx) {
     button->setProperty("toolFlyout", true);
     button->setPopupMode(QToolButton::DelayedPopup);
     auto* menu = new ToolFlyoutMenu(button);
+    menu->set_group_key_action(screen_mode_cycle_action_);
     menu->setObjectName(QStringLiteral("screenModeFlyoutMenu"));
     menu->addActions({screen_mode_standard_action_, screen_mode_full_with_menus_action_, screen_mode_full_action_});
     menu->addSeparator();

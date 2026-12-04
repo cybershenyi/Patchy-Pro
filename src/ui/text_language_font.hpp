@@ -24,6 +24,11 @@
 
 namespace patchy::ui {
 
+#ifdef Q_OS_MACOS
+QStringList installed_misans_styles();
+QString misans_render_family(const QString& style);
+#endif
+
 // Repair GBK-only system faces in memory before measuring or drawing them.
 void ensure_legacy_gbk_font(const QString& family);
 

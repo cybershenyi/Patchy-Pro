@@ -1051,6 +1051,10 @@
         <translation>Raggio angolo</translation>
     </message>
     <message>
+        <source>Maximum radius</source>
+        <translation>Raggio massimo</translation>
+    </message>
+    <message>
         <source>Individual corners</source>
         <translation>Angoli singoli</translation>
     </message>

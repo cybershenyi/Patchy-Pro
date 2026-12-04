@@ -13203,18 +13203,6 @@ Each item&apos;s own View setting still applies.</source>
         <translation>要包含的文件信息元数据。“无”写出的文件最小。</translation>
     </message>
     <message>
-        <source>Convert to sRGB (from %1)</source>
-        <translation>转换为 sRGB（从 %1）</translation>
-    </message>
-    <message>
-        <source>Browsers show untagged images as sRGB. Unchecked, the file keeps its color profile.</source>
-        <translation>浏览器将未标记的图像显示为 sRGB。取消勾选时，文件保留其颜色配置文件。</translation>
-    </message>
-    <message>
-        <source>sRGB, no profile needed</source>
-        <translation>sRGB，无需配置文件</translation>
-    </message>
-    <message>
         <source>Split</source>
         <translation>拆分</translation>
     </message>
@@ -17079,6 +17067,18 @@ Patchy 临时文件和恢复文件 %4
     <message>
         <source>Save to today’s PSD folder</source>
         <translation>保存到当天的 PSD 文件夹</translation>
+    </message>
+    <message>
+        <source>Keep document profile</source>
+        <translation>保留文档配置</translation>
+    </message>
+    <message>
+        <source>Export color space</source>
+        <translation>导出色域</translation>
+    </message>
+    <message>
+        <source>This export uses sRGB.</source>
+        <translation>此格式将以 sRGB 导出。</translation>
     </message>
 </context>
 <context>
@@ -38628,6 +38628,122 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Baseline shift</source>
         <translation>基线偏移</translation>
+    </message>
+    <message>
+        <source>Panel layout</source>
+        <translation>面板布局</translation>
+    </message>
+    <message>
+        <source>Two columns for typography, layers, properties, AI image tools and actions.</source>
+        <translation>双栏放置字符、图层、属性、AI 图像工具和动作。</translation>
+    </message>
+    <message>
+        <source>A single column with properties and layers.</source>
+        <translation>属性和图层集中在一栏。</translation>
+    </message>
+    <message>
+        <source>Layers, properties and actions for preparing animation frames.</source>
+        <translation>图层、属性和动作用于准备动画帧。</translation>
+    </message>
+    <message>
+        <source>Color and palette tabs above layers.</source>
+        <translation>颜色与色板位于图层上方。</translation>
+    </message>
+    <message>
+        <source>Properties, history and image information above layers.</source>
+        <translation>属性、历史记录和图像信息位于图层上方。</translation>
+    </message>
+    <message>
+        <source>Typography and colors above layers and paths.</source>
+        <translation>字符与颜色位于图层和路径上方。</translation>
+    </message>
+    <message>
+        <source>Reset Workspace</source>
+        <translation>重置工作区</translation>
+    </message>
+    <message>
+        <source>Workspace</source>
+        <translation>工作区</translation>
+    </message>
+    <message>
+        <source>Choose what to back up</source>
+        <translation>选择要备份的内容</translation>
+    </message>
+    <message>
+        <source>Recorded actions</source>
+        <translation>录制的动作</translation>
+    </message>
+    <message>
+        <source>Application and tool preferences</source>
+        <translation>应用与工具设置</translation>
+    </message>
+    <message>
+        <source>Export selected…</source>
+        <translation>导出所选…</translation>
+    </message>
+    <message>
+        <source>Export all…</source>
+        <translation>一键导出全部…</translation>
+    </message>
+    <message>
+        <source>Restore from backup…</source>
+        <translation>从备份恢复…</translation>
+    </message>
+    <message>
+        <source>Patchy settings backup (*.patchybackup)</source>
+        <translation>Patchy 设置备份 (*.patchybackup)</translation>
+    </message>
+    <message>
+        <source>Back Up Settings</source>
+        <translation>备份设置</translation>
+    </message>
+    <message>
+        <source>Backup saved.</source>
+        <translation>备份已保存。</translation>
+    </message>
+    <message>
+        <source>This backup could not be read.</source>
+        <translation>无法读取此备份。</translation>
+    </message>
+    <message>
+        <source>Replace these settings on the next launch?</source>
+        <translation>下次启动时替换以下设置？</translation>
+    </message>
+    <message>
+        <source>Restart Patchy Pro to finish restoring the backup.</source>
+        <translation>重启 Patchy Pro 即可完成恢复。</translation>
+    </message>
+    <message>
+        <source>The restore could not be scheduled.</source>
+        <translation>无法安排恢复。</translation>
+    </message>
+    <message>
+        <source>Backup and Migration</source>
+        <translation>备份与迁移</translation>
+    </message>
+    <message>
+        <source>Author Recommended (Default)</source>
+        <translation>作者推荐（默认）</translation>
+    </message>
+    <message>
+        <source>Essentials</source>
+        <translation>基本功能</translation>
+    </message>
+    <message>
+        <source>Motion</source>
+        <translation>动感</translation>
+    </message>
+    <message>
+        <source>Painting</source>
+        <translation>绘画</translation>
+    </message>
+    <message>
+        <source>Photography</source>
+        <translation>摄影</translation>
+    </message>
+    <message>
+        <source>Graphic and Web</source>
+        <translation>图形和 Web</translation>
     </message>
 </context>
 <context>

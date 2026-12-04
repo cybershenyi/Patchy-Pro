@@ -3291,10 +3291,12 @@ void ui_preferences_presets_page_opens_each_manager() {
     ColorSchemeRestorer::apply(preference);
     const bool dark = preference == patchy::ui::ColorSchemePreference::Dark;
     run_preferences_dialog(window, /*accept=*/false, [&](QDialog& dialog) {
-      // The last page of the list (Seth, October 28, 2026).
+      // Presets stays available; migration is at the bottom on desktop.
       auto* list = preferences_page_list(dialog);
-      CHECK(list != nullptr && list->count() > 0 &&
-            list->item(list->count() - 1)->data(Qt::UserRole).toString() == QStringLiteral("presets"));
+      CHECK(list != nullptr && list->count() > 0);
+#ifndef Q_OS_WASM
+      CHECK(list->item(list->count() - 1)->data(Qt::UserRole).toString() == QStringLiteral("backupMigration"));
+#endif
       CHECK(select_preferences_page(dialog, QStringLiteral("Presets")));
       QApplication::processEvents();
       auto* page = preferences_current_page(dialog);

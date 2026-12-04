@@ -43,6 +43,7 @@ enum class WebExportFormat : std::uint8_t { Jpeg, Webp, Png, Gif, Avif, Jxl };
 
 enum class WebExportResample : std::uint8_t { Smooth, PixelArt };
 // Persisted as exportForWeb/compare ("split", "sideBySide", "result", "quad"). Append-only.
+enum class WebExportGamut { Standard, DisplayP3, AdobeRgb };
 enum class WebExportCompare : std::uint8_t { Split, SideBySide, ResultOnly, Quad, Single };
 
 // Everything the dialog remembers (exportForWeb/* settings keys, docs/web-export.md),
@@ -105,7 +106,8 @@ struct WebExportSettings {
   WebExportResample resample{WebExportResample::Smooth};
   bool trim{false};
   bool convert_to_srgb{true};
-  WebExportCompare compare{WebExportCompare::Split};
+  WebExportGamut wide_gamut{WebExportGamut::Standard};
+  WebExportCompare compare{WebExportCompare::Single};
   bool reveal_when_done{false};
   // Per document: the output size before any trim (0 = the document's own size), and the
   // whole-pixel factor in Pixel art mode.
@@ -193,6 +195,7 @@ struct WebExportJob {
   ImageSaveOptions geometry;
   ImageSaveOptions options;
   bool convert_to_srgb{true};
+  WebExportGamut wide_gamut{WebExportGamut::Standard};
   bool animate{false};
   // Identifies the output: equal signatures give equal bytes.
   QString signature;
@@ -263,7 +266,8 @@ public:
   [[nodiscard]] static std::shared_ptr<const Document> prepare(const Document& narrowed_source,
                                                                const ImageSaveOptions& geometry,
                                                                bool convert_to_srgb,
-                                                               std::vector<std::string>* notices);
+                                                               std::vector<std::string>* notices,
+                                                               WebExportGamut gamut = WebExportGamut::Standard);
 
   // Implementation detail, shared with the worker completions in web_export.cpp.
   struct State;

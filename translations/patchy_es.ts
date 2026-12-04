@@ -13239,18 +13239,6 @@ El ajuste propio de cada elemento en el menú Vista sigue aplicándose.</transla
         <translation>Metadatos de Información de archivo que se incluyen. Ninguno escribe el archivo más pequeño.</translation>
     </message>
     <message>
-        <source>Convert to sRGB (from %1)</source>
-        <translation>Convertir a sRGB (desde %1)</translation>
-    </message>
-    <message>
-        <source>Browsers show untagged images as sRGB. Unchecked, the file keeps its color profile.</source>
-        <translation>Los navegadores muestran las imágenes sin perfil como sRGB. Desmarcado, el archivo conserva su perfil de color.</translation>
-    </message>
-    <message>
-        <source>sRGB, no profile needed</source>
-        <translation>sRGB, no necesita perfil</translation>
-    </message>
-    <message>
         <source>Split</source>
         <translation>Dividido</translation>
     </message>
@@ -17136,6 +17124,18 @@ Espacio disponible: %5</translation>
     <message>
         <source>Save to today’s PSD folder</source>
         <translation>Guardar en la carpeta PSD de hoy</translation>
+    </message>
+    <message>
+        <source>Keep document profile</source>
+        <translation>Keep document profile</translation>
+    </message>
+    <message>
+        <source>Export color space</source>
+        <translation>Export color space</translation>
+    </message>
+    <message>
+        <source>This export uses sRGB.</source>
+        <translation>This export uses sRGB.</translation>
     </message>
 </context>
 <context>
@@ -38765,6 +38765,122 @@ Esta acción no se puede deshacer. Los archivos en sí no se eliminan.</translat
     <message>
         <source>Baseline shift</source>
         <translation>Desplazamiento de línea base</translation>
+    </message>
+    <message>
+        <source>Panel layout</source>
+        <translation>Panel layout</translation>
+    </message>
+    <message>
+        <source>Two columns for typography, layers, properties, AI image tools and actions.</source>
+        <translation>Two columns for typography, layers, properties, AI image tools and actions.</translation>
+    </message>
+    <message>
+        <source>A single column with properties and layers.</source>
+        <translation>A single column with properties and layers.</translation>
+    </message>
+    <message>
+        <source>Layers, properties and actions for preparing animation frames.</source>
+        <translation>Layers, properties and actions for preparing animation frames.</translation>
+    </message>
+    <message>
+        <source>Color and palette tabs above layers.</source>
+        <translation>Color and palette tabs above layers.</translation>
+    </message>
+    <message>
+        <source>Properties, history and image information above layers.</source>
+        <translation>Properties, history and image information above layers.</translation>
+    </message>
+    <message>
+        <source>Typography and colors above layers and paths.</source>
+        <translation>Typography and colors above layers and paths.</translation>
+    </message>
+    <message>
+        <source>Reset Workspace</source>
+        <translation>Reset Workspace</translation>
+    </message>
+    <message>
+        <source>Workspace</source>
+        <translation>Workspace</translation>
+    </message>
+    <message>
+        <source>Choose what to back up</source>
+        <translation>Choose what to back up</translation>
+    </message>
+    <message>
+        <source>Recorded actions</source>
+        <translation>Recorded actions</translation>
+    </message>
+    <message>
+        <source>Application and tool preferences</source>
+        <translation>Application and tool preferences</translation>
+    </message>
+    <message>
+        <source>Export selected…</source>
+        <translation>Export selected…</translation>
+    </message>
+    <message>
+        <source>Export all…</source>
+        <translation>Export all…</translation>
+    </message>
+    <message>
+        <source>Restore from backup…</source>
+        <translation>Restore from backup…</translation>
+    </message>
+    <message>
+        <source>Patchy settings backup (*.patchybackup)</source>
+        <translation>Patchy settings backup (*.patchybackup)</translation>
+    </message>
+    <message>
+        <source>Back Up Settings</source>
+        <translation>Back Up Settings</translation>
+    </message>
+    <message>
+        <source>Backup saved.</source>
+        <translation>Backup saved.</translation>
+    </message>
+    <message>
+        <source>This backup could not be read.</source>
+        <translation>This backup could not be read.</translation>
+    </message>
+    <message>
+        <source>Replace these settings on the next launch?</source>
+        <translation>Replace these settings on the next launch?</translation>
+    </message>
+    <message>
+        <source>Restart Patchy Pro to finish restoring the backup.</source>
+        <translation>Restart Patchy Pro to finish restoring the backup.</translation>
+    </message>
+    <message>
+        <source>The restore could not be scheduled.</source>
+        <translation>The restore could not be scheduled.</translation>
+    </message>
+    <message>
+        <source>Backup and Migration</source>
+        <translation>Backup and Migration</translation>
+    </message>
+    <message>
+        <source>Author Recommended (Default)</source>
+        <translation>Author Recommended (Default)</translation>
+    </message>
+    <message>
+        <source>Essentials</source>
+        <translation>Essentials</translation>
+    </message>
+    <message>
+        <source>Motion</source>
+        <translation>Motion</translation>
+    </message>
+    <message>
+        <source>Painting</source>
+        <translation>Painting</translation>
+    </message>
+    <message>
+        <source>Photography</source>
+        <translation>Photography</translation>
+    </message>
+    <message>
+        <source>Graphic and Web</source>
+        <translation>Graphic and Web</translation>
     </message>
 </context>
 <context>

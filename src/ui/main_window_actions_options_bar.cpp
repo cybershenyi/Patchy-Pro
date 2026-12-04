@@ -1154,6 +1154,10 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
       };
     }
     panel->set_open(open);
+    app_settings().setValue("studio/oneStepOpen",open);
+  });
+  QTimer::singleShot(0,one_step,[one_step] {
+    one_step->setChecked(app_settings().value("studio/oneStepOpen",false).toBool());
   });
   auto* ultimate = new QAction(this);
   ultimate->setObjectName("studioUltimateBigBang");

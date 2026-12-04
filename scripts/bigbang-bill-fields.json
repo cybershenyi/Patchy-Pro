@@ -110,5 +110,34 @@
       "font": "aliBill",
       "defaultAlign": "center"
     }
+  ],
+  "64fcd945b6728c84f0ff6804cdddd663f9ad6841392934c043fc00cff4a97255": [
+    {
+      "key": "amount",
+      "x": 390,
+      "y": 709,
+      "w": 423,
+      "h": 85,
+      "font": "aliBill",
+      "system": "iOS",
+      "app": "支付宝",
+      "color": "#333333",
+      "bg": "#ffffff",
+      "calibratedBounds": true,
+      "defaultAlign": "center"
+    },
+    {
+      "key": "creationTime",
+      "x": 381,
+      "y": 982,
+      "w": 384,
+      "h": 31,
+      "font": "sfDisplay",
+      "system": "iOS",
+      "app": "支付宝",
+      "color": "#333333",
+      "bg": "#ffffff",
+      "calibratedBounds": true
+    }
   ]
 }

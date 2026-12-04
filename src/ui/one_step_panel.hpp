@@ -10,6 +10,7 @@
 
 class QPropertyAnimation;
 class QTabWidget;
+class QLabel;
 namespace patchy::ui {
 class CanvasWidget;
 inline QEvent::Type one_step_transfer_event() {
@@ -29,6 +30,8 @@ public:
   std::function<std::vector<LayerId>()> selection;
   void set_open(bool open);
 protected:
+  void resizeEvent(QResizeEvent*) override;
+  void changeEvent(QEvent*) override;
   void paintEvent(QPaintEvent*) override;
   bool handle_pointer_event(QObject*, QEvent*);
   void mousePressEvent(QMouseEvent*) override;
@@ -41,6 +44,8 @@ private:
   void sync();
   void set_position(bool animate);
   bool accept_drag(QDropEvent*, bool drop);
+  QLabel* credit_{};
+  void layoutCredit();
   QTabWidget* tabs_;
   QPropertyAnimation* slide_;
   QList<qint64> order_;

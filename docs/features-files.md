@@ -78,3 +78,5 @@ Affinity features not supported yet, or only partly supported:
 - Rotated or sheared frame text renders without its rotation (artistic text rotates correctly)
 - Multi-page documents open the first spread only
 - Affinity 1.x-era files: embedded-document placement can land slightly off
+
+Studio opens Export Preview in Single image mode and remembers the last view. The metadata editor offers camera presets, and Export color space can retain the document profile or convert to sRGB, Display P3 or Adobe RGB. GIF uses sRGB.

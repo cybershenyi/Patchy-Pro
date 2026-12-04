@@ -217,12 +217,12 @@ class SelectionBar final : public QFrame {
       "QFrame#openAiSelectionBar QPushButton:disabled{color:@text_disabled;}"
       "QToolButton#selectionBarPin:checked{background:@button_hover_bg;color:@icon_accent;}"));
     auto* body = new QHBoxLayout(this);
-    body->setContentsMargins(0,0,0,0);
-    body->setSpacing(0);
+    body->setContentsMargins(4,0,4,0);
+    body->setSpacing(6);
     auto* row = new QHBoxLayout;
     body->addLayout(row);
     row->setSpacing(2);
-    row->setContentsMargins(7, 4, 6, 4);
+    row->setContentsMargins(0, 4, 0, 4);
     for (bool edit : {true, false}) {
       auto* button =
           new QPushButton(edit ? MainWindow::tr("Fill with AI") : MainWindow::tr("Remove selection with AI"), this);
@@ -262,14 +262,27 @@ class SelectionBar final : public QFrame {
     connect(local, &QPushButton::clicked, this, [this, fill = std::move(content_fill)] {
       if (eligible_() && canvas_->has_selection()) fill();
     });
-    grip_ = new QToolButton(this);
-    grip_->setObjectName("selectionBarHandle");
-    grip_->setText(QStringLiteral("⠿"));
-    grip_->setCursor(Qt::OpenHandCursor);
-    grip_->setFocusPolicy(Qt::NoFocus);
-    grip_->setToolTip(MainWindow::tr("Drag to move"));
-    grip_->installEventFilter(this);
-    row->addWidget(grip_);
+    auto makeGrip = [this](const QString& name) {
+      auto* grip = new QToolButton(this);
+      grip->setObjectName(name);
+      grip->setFocusPolicy(Qt::NoFocus);
+      grip->setFixedSize(20,30);
+      grip->setCursor(Qt::OpenHandCursor);
+      grip->setToolTip(MainWindow::tr("Drag to move"));
+      grip->setAccessibleName(grip->toolTip());
+      grip->setIcon(themed_glyph_icon("context-bar-grip",16,&ThemePalette::icon_ink,
+          [](QPainter& p,const QColor& ink) {
+            p.setPen(QPen(ink,1.8,Qt::SolidLine,Qt::RoundCap));
+            for(int y=2;y<=14;y+=4) p.drawLine(6,y,10,y);
+          }));
+      set_themed_style(*grip,"QToolButton{background:transparent;border:0;padding:0;border-radius:7px;} QToolButton:hover{background:@button_hover_bg;}");
+      grip->installEventFilter(this);
+      return grip;
+    };
+    grip_ = makeGrip("selectionBarHandle");
+    rightGrip_ = makeGrip("selectionBarRightHandle");
+    body->insertWidget(0,grip_);
+    body->addWidget(rightGrip_);
     pin_ = new QToolButton(this);
     pin_->setObjectName("selectionBarPin");
     pin_->setIcon(themed_glyph_icon("selection-pin",18,&ThemePalette::icon_ink,
@@ -301,14 +314,15 @@ class SelectionBar final : public QFrame {
   }
 
  protected:
-  void paintEvent(QPaintEvent*) override {paint_mist_surface(*this,canvas_,canvas_->mapFromGlobal(mapToGlobal(QPoint())));}
+  void paintEvent(QPaintEvent*) override {paint_mist_surface(*this,canvas_,canvas_->mapFromGlobal(mapToGlobal(QPoint())),true);}
   bool eventFilter(QObject* watched, QEvent* e) override {
-    if (watched == grip_) {
+    if (watched == grip_ || watched == rightGrip_) {
+      auto* grip = static_cast<QToolButton*>(watched);
       if (e->type() == QEvent::MouseButtonPress) {
         auto* m = static_cast<QMouseEvent*>(e);
         if (m->button() != Qt::LeftButton) return false;
         dragOffset_ = m->globalPosition().toPoint() - mapToGlobal(QPoint());
-        grip_->setCursor(Qt::ClosedHandCursor);
+        grip->setCursor(Qt::ClosedHandCursor);
         return true;
       }
       if (dragOffset_ && (e->type() == QEvent::MouseMove || e->type() == QEvent::MouseButtonRelease)) {
@@ -320,7 +334,7 @@ class SelectionBar final : public QFrame {
             pinnedPosition_ = pos();
             app_settings().setValue("studio/selectionBarScreenPosition", pinnedPosition_);
           }
-          grip_->setCursor(Qt::OpenHandCursor);
+          grip->setCursor(Qt::OpenHandCursor);
           dragOffset_.reset();
         }
         return true;
@@ -338,7 +352,7 @@ class SelectionBar final : public QFrame {
 
  private:
   QPoint clampPosition(QPoint p) const {
-    auto* target = QGuiApplication::screenAt(p + grip_->geometry().center());
+    auto* target = QGuiApplication::screenAt(p + dragOffset_.value_or(rect().center()));
     if (!target) target = canvas_->screen();
     const QRect area = target->availableGeometry();
     return {std::clamp(p.x(),area.left(),std::max(area.left(),area.right()-width()+1)),
@@ -390,6 +404,7 @@ class SelectionBar final : public QFrame {
   }
   QList<QPushButton*> actions_;
   QToolButton* grip_;
+  QToolButton* rightGrip_;
   QToolButton* pin_;
   std::optional<QPoint> dragOffset_;
   QPoint anchor_, offset_, pinnedPosition_;
@@ -525,7 +540,7 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
     align.append(button);
   }
   row->addStretch();
-  static_cast<QHBoxLayout*>(bar->layout())->insertWidget(0,tools);
+  static_cast<QHBoxLayout*>(bar->layout())->insertWidget(1,tools);
   tools->hide();
   connect(family, &QComboBox::activated, this, [this, canvas, family](int index) {
     const auto name = family->itemData(index).toString();
@@ -643,7 +658,11 @@ void MainWindow::install_openai_docks() {
   panel->hide();
   register_retranslation([this, tools, panel] {
     tools->setWindowTitle(tr("AI Image Tools"));
-    for (auto* grip : findChildren<QToolButton*>("selectionBarHandle")) grip->setToolTip(tr("Drag to move"));
+    for (auto name : {"selectionBarHandle","selectionBarRightHandle"})
+      for (auto* grip : findChildren<QToolButton*>(name)) {
+        grip->setToolTip(tr("Drag to move"));
+        grip->setAccessibleName(grip->toolTip());
+      }
     for (auto* pin : findChildren<QToolButton*>("selectionBarPin")) pin->setToolTip(tr("Pin position"));
     panel->caption->setText(tr("Alternative results"));
     for (size_t i = 0; i < panel->buttons.size(); ++i) panel->buttons[i]->setText(tr("Result %1").arg(i + 1));

@@ -1641,7 +1641,7 @@ void MainWindow::set_home_screen_chrome_hidden(bool hidden) {
     if (browsing_home_) {
       setProperty("studioLayoutBeforeBrowsing", saveState());
     } else if (property("studioDefaultDockLayout").isValid() && !property("studioSizeOnDocumentOpen").toBool()) {
-      app_settings().setValue("studio/dockLayout5", saveState());
+      save_studio_workspace();
     }
     QStringList activeTabs;
     for (auto* dock : findChildren<QDockWidget*>(QString(), Qt::FindDirectChildrenOnly)) {

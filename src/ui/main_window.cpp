@@ -5512,7 +5512,15 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
   // Installed before the first statusBar() call so every showMessage goes through the
   // subclass that hosts the zoom percentage box (see ui/zoom_status_bar.hpp).
   zoom_status_bar_ = new ZoomStatusBar(this);
+  // Use the operating system’s fixed-width face for frequently changing numbers.
+  auto statusFont = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+#ifdef Q_OS_MACOS
+  statusFont.setFamily(QStringLiteral("Menlo"));
+#endif
+  statusFont.setFeature(QFont::Tag("tnum"), 1);
+  zoom_status_bar_->setFont(statusFont);
   setStatusBar(zoom_status_bar_);
+  zoom_status_bar_->setStyleSheet(QStringLiteral("QStatusBar, QStatusBar QLabel, QStatusBar QLineEdit, QToolButton#editSessionTime {font-family: '%1';}").arg(statusFont.family()));
 #ifndef Q_OS_WASM
   start_document_recovery();
 #endif
@@ -6131,7 +6139,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
                 : file.isFile() ? format(file.size()) : QStringLiteral("—");
             const auto scratch = disk->latest.path.isEmpty() ? QStringLiteral("…") : format(disk->latest.used);
             resources->setText(QObject::tr("File %1   Scratch %2   CPU %3%   RAM %4 MB")
-              .arg(size,scratch,QString::number(cpu,'f',1),bytes ? QString::number(bytes / 1048576) : QStringLiteral("—")));
+              .arg(size,scratch,QString::number(cpu,'f',1).rightJustified(6,QChar(0x2007)),
+                   (bytes ? QString::number(bytes / 1048576) : QStringLiteral("—")).rightJustified(5,QChar(0x2007))));
 
           });
   resources->details = [this,disk] {
@@ -7423,7 +7432,7 @@ void MainWindow::closeEvent(QCloseEvent* event) {
   set_panels_hidden(false);
   restore_standard_screen_chrome();
   if (!home_screen_chrome_hidden_)
-    app_settings().setValue("studio/dockLayout5", saveState());
+    save_studio_workspace();
   save_window_geometry();
   save_panel_layout();
   // An asset being written in the background is listed before the window goes.
@@ -10380,7 +10389,9 @@ void configure_text_character_spin(Spin* spin) {
 }  // namespace
 
 QComboBox* make_character_font_combo(QWidget* parent) {
-  return new CharacterFamilyCombo(parent);
+  auto* combo = new CharacterFamilyCombo(parent);
+  combo->setProperty("systemFontFamilyList",true);
+  return combo;
 }
 
 void sync_character_font_combo(QComboBox* combo, const QString& family) {
@@ -10521,8 +10532,9 @@ void MainWindow::open_text_character_dialog() {
     auto* rows = new QWidget(dialog);
     rows->setObjectName(QStringLiteral("textCharacterStyleRow"));
     auto* rows_layout = new QVBoxLayout(rows);
-    rows_layout->setContentsMargins(0, 0, 0, 0);
-    rows_layout->setSpacing(2);
+    rows_layout->setContentsMargins(0, 6, 0, 3);
+    rows_layout->setSpacing(3);
+    rows->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Fixed);
     const auto style_button = [&](int index, QWidget* parent) {
       const auto& style = styles[static_cast<std::size_t>(index)];
       auto* button = make_button(parent, style.object_name, index < 8 ? index : index + 2, style.tooltip, QString());

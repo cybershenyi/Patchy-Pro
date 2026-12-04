@@ -179,7 +179,7 @@ void ui_web_export_defaults_and_options() {
   CHECK(loaded.jpeg_optimize);
   CHECK(loaded.metadata == patchy::metadata::MetadataPolicy::None);
   CHECK(!loaded.thumbnail);
-  CHECK(loaded.compare == patchy::ui::WebExportCompare::Split);
+  CHECK(loaded.compare == patchy::ui::WebExportCompare::Single);
 
   const QSize size(200, 100);
   auto settings = loaded;

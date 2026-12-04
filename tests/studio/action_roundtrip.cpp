@@ -1,3 +1,6 @@
+#include "ui/assistant_date_edit.hpp"
+#include <QColorSpace>
+#include "ui/studio_workspace_backup.hpp"
 #include "ui/export_metadata_editor.hpp"
 #include "ui/edit_session_clock.hpp"
 #include "formats/metadata/metadata_containers.hpp"
@@ -985,7 +988,12 @@ public:
       return nullptr;
     };
     require(chip(local,phrase.text()),"new chip is immediately available");
+    auto* copyStatus=dock->findChild<QLabel*>("bigBangStatus");
+    chip(global,"Public copy")->click();
+    require(QApplication::clipboard()->text()=="Public copy" && copyStatus->text()==QObject::tr("Copied to clipboard"),"global phrase copy feedback");
+    copyStatus->clear();
     chip(local,phrase.text())->click();
+    require(copyStatus->text()==QObject::tr("Copied to clipboard"),"local phrase copy feedback");
     require(QApplication::clipboard()->text()==phrase.text(),"silent copy preserves ampersand");
     w.activate_document_session(*dst);
     require(!chip(local,phrase.text()) && chip(global,"Public copy"),"local phrases isolated across projects");
@@ -1405,6 +1413,160 @@ public:
     }
     std::cout<<"PASS document timing, action color column, action groups, shortcut categories, watermark themes, JPEG/PNG metadata"<<std::endl;
   }
+  static void check_calibrated_amount(const QString& file) {
+#ifdef Q_OS_MACOS
+    MainWindow window;
+    window.show();
+    window.open_document_path(file);
+    require(window.has_active_document(),"open the local calibration fixture");
+    auto* canvas=window.canvas_;
+    auto* bang=window.findChild<QAction*>("studioUltimateBigBang");
+    bang->trigger();
+    QString fieldKey;
+    for(int attempt=0;attempt<60 && fieldKey.isEmpty();++attempt) {
+      QEventLoop loop;
+      QTimer::singleShot(50,&loop,&QEventLoop::quit);
+      loop.exec();
+      for(const auto& entry : assistant_recognized_fields(canvas)) {
+        const auto field=entry.toObject();
+        if (field["y"].toDouble()>670 && field["y"].toDouble()<820 &&
+            field["value"].toString().contains(QRegularExpression(QStringLiteral("[0-9]"))))
+          fieldKey=field["key"].toString();
+      }
+    }
+    require(!fieldKey.isEmpty() && pick_assistant_field(canvas,fieldKey),"OCR selects the calibrated amount");
+    bool found=false;
+    for(const auto& layer : std::as_const(window.document()).layers())
+      for(const auto& child : layer.children())
+        if(const auto box=studio_layer_settings(child,"paut")["originalBox"].toArray();box.size()==4)
+          found|=box[0].toInt()==388 && box[1].toInt()==707 && box[2].toInt()==427 && box[3].toInt()==89;
+    require(found,"overlay uses exact ink bounds plus the removal margin");
+    std::cout<<"PASS calibration fixture uses the measured rectangle"<<std::endl;
+#else
+    (void)file;
+#endif
+  }
+  static void check_release_workspace_features() {
+    using Gamut=WebExportGamut;
+    const QString stamp="2026–12–04 17:16:11";
+    const QDate today(2026,12,5);
+    require(preserve_assistant_date_parts(stamp,"2026-12-06 21:00:00","时间改成明天晚上9点",today)==
+            QStringLiteral("2026–12–06 21:16:11"),"relative hour keeps minutes and seconds");
+    require(preserve_assistant_date_parts(stamp,"2026-12-06 18:30:00","日期改成明天下午6点半",today)==
+            QStringLiteral("2026–12–06 18:30:11"),"half hour keeps seconds");
+    require(preserve_assistant_date_parts(stamp,"2026-12-06 18:30:10","明天下午6点整",today)==
+            QStringLiteral("2026–12–06 18:00:00"),"whole hour clears minutes and seconds");
+    require(load_web_export_settings().compare==WebExportCompare::Single,"single image is default");
+    Document doc(64,40,PixelFormat::rgba8());
+    doc.add_pixel_layer("Base",PixelBuffer(64,40,PixelFormat::rgba8()));
+    for (auto choice : {Gamut::DisplayP3,Gamut::AdobeRgb}) {
+      WebExportSettings settings;
+      settings.wide_gamut=choice;
+      const auto png=web_export_job(settings,WebExportFormat::Png,{64,40});
+      const auto bytes=WebExportPreviewEngine::encode(doc,png,{}).bytes;
+      const auto image=QImage::fromData(QByteArray(reinterpret_cast<const char*>(bytes->data()),qsizetype(bytes->size())));
+      require(image.colorSpace().isValid() && image.colorSpace()!=QColorSpace(QColorSpace::SRgb),"wide gamut PNG has a wide ICC profile");
+      require(web_export_job(settings,WebExportFormat::Gif,{64,40}).wide_gamut==Gamut::Standard,"GIF uses standard color");
+    }
+    const QVariantMap backup{{"tools/brushSize",57}};
+    auto settings=app_settings();
+    settings.setValue("hotkeys/example","Alt+F9");
+    settings.setValue(pending_backup_key,encode_settings_backup(backup,8));
+    apply_pending_settings_backup();
+    require(settings.value("tools/brushSize").toInt()==57 &&
+            settings.value("hotkeys/example").toString()=="Alt+F9","partial backup leaves shortcuts alone");
+    MainWindow window;
+    window.show();
+    window.add_document_session(std::move(doc),"Workspace test");
+    QApplication::processEvents();
+    auto* layers=window.findChild<QDockWidget*>("studio.layersDock");
+    auto* properties=window.findChild<QDockWidget*>("studio.propertiesDock");
+    require(layers && properties && layers->x()<properties->x(),"recommended workspace has two columns");
+    window.switch_studio_workspace("photography");
+    QApplication::processEvents();
+    require(layers->isVisible() && properties->isVisible() && layers->x()==properties->x(),"photography uses one dock column");
+    window.switch_studio_workspace("author");
+    QApplication::processEvents();
+    require(layers->x()<properties->x(),"recommended workspace restored");
+    std::cout<<"PASS workspaces, partial migration, default view, two embedded profiles and date components"<<std::endl;
+  }
+  static void check_action_row_edits() {
+    MainWindow w;
+    w.show();
+    auto* tree=w.findChild<QTreeWidget*>("studioActionList");
+    auto* item=tree->topLevelItem(0);
+    require(item,"action present");
+    auto context=[&](int col,const QString& label) {
+      tree->scrollToItem(item);
+      const QPoint where(tree->columnViewportPosition(col)+tree->columnWidth(col)/2,
+                         tree->visualItemRect(item).center().y());
+      QTimer::singleShot(0,[label] {
+        auto* menu=qobject_cast<QMenu*>(QApplication::activePopupWidget());
+        require(menu,"action context menu");
+        for (auto* action:menu->actions()) {
+          if(action->text()!=label) continue;
+          menu->setActiveAction(action);
+          QKeyEvent enter(QEvent::KeyPress,Qt::Key_Return,{});
+          QApplication::sendEvent(menu,&enter);
+          return;
+        }
+        menu->close();
+      });
+      tree->customContextMenuRequested(where);
+      QApplication::processEvents();
+    };
+    context(2,"Blue");
+    require(item->data(2,Qt::UserRole).value<QColor>()==QColor("#469beb"),"swatch context menu sets blue");
+    context(0,"Rename…");
+    auto* editor=tree->findChild<QLineEdit*>();
+    require(editor && !QApplication::activeModalWidget(),"rename edits within the row");
+    editor->setText("QA inline");
+    QKeyEvent enter(QEvent::KeyPress,Qt::Key_Return,{});
+    QApplication::sendEvent(editor,&enter);
+    QApplication::processEvents();
+    require(item->text(0)=="QA inline" && w.recorded_actions_.contains("QA inline") &&
+            item->data(2,Qt::UserRole).value<QColor>()==QColor("#469beb"),"inline rename preserves color");
+    context(2,"None");
+    require(!item->data(2,Qt::UserRole).value<QColor>().isValid(),"swatch can clear color");
+    std::cout<<"PASS inline rename and color menu"<<std::endl;
+  }
+  static void check_one_step_and_phrases() {
+    for (bool expected : {false,true,false}) {
+      MainWindow w;
+      w.show();
+      Document doc(160,80,PixelFormat::rgba8());
+      doc.add_pixel_layer("Base",PixelBuffer(160,80,PixelFormat::rgba8()));
+      w.add_document_session(std::move(doc),"Workspace");
+      QEventLoop wait;
+      QTimer::singleShot(240,&wait,&QEventLoop::quit);
+      wait.exec();
+      auto* toggle=w.findChild<QToolButton*>("studioOneStep");
+      require(toggle && toggle->isChecked()==expected,"OneStep restores last explicit choice");
+      if (expected) {
+        auto* list=w.findChild<QListWidget*>("studioOneStepProjects");
+        auto* credit=list->findChild<QLabel*>("oneStepCredit");
+        require(credit && credit->isVisible() && credit->y()>list->viewport()->geometry().bottom(),
+                "OneStep credit stays below scrolling projects");
+      }
+      toggle->click();
+      require(app_settings().value("studio/oneStepOpen").toBool()==!expected,"OneStep saves both states");
+      show_ocr_clipboard(&w,{},"Workspace",w.canvas_);
+      auto* dock=w.findChild<QDockWidget*>("studio.bigBangDock");
+      auto* status=dock->findChild<QLabel*>("bigBangStatus");
+      for(auto name:{"documentPhraseShelf","globalPhraseShelf"}) {
+        auto* shelf=dock->findChild<QWidget*>(name);
+        auto* entry=shelf->findChild<QLineEdit*>();
+        entry->setText(name);
+        QMetaObject::invokeMethod(entry,"returnPressed");
+        status->clear();
+        for(auto* chip:shelf->findChildren<QPushButton*>())
+          if(chip->toolTip()==name && !chip->isHidden()) chip->click();
+        require(status->text()==QObject::tr("Copied to clipboard") && QApplication::clipboard()->text()==name,
+                "phrase click copies full text and confirms at top");
+      }
+    }
+    std::cout<<"PASS OneStep reopen, footer geometry and both phrase shelves"<<std::endl;
+  }
   static void check_assistant_themes(){
     MainWindow w;w.resize(1250,800);w.show();
     Document doc(160,80,PixelFormat::rgba8());
@@ -1474,10 +1636,17 @@ public:
     auto* refs=composer->findChild<QToolButton*>();require(composer->findChild<QLabel*>("referenceCount")->text().contains("2"),"paste two images");
     QMetaObject::invokeMethod(refs->menu(),"aboutToShow");refs->menu()->actions().last()->trigger();
     require(composer->findChild<QLabel*>("referenceCount")->text().contains("1"),"remove a reference");
-    for(auto* button:dialog->findChildren<QPushButton*>())if(button->text()=="接口设置")button->click();
+    for(auto* button:dialog->findChildren<QPushButton*>())if(button->accessibleName()=="接口设置")button->click();
     require(dialog->findChildren<QDialog*>().isEmpty() && dialog->findChild<QLineEdit*>(),"inline account settings");
     const auto dir=qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
     auto* operations=w.shape_boolean_buttons(&w);
+    for (QWidget* readout : {w.findChild<QWidget*>("studioProcessUsage"),w.findChild<QWidget*>("editSessionTime")}) {
+      require(readout,"status readout exists");
+      const QFontMetricsF metrics(readout->font());
+      for (QChar digit : QStringLiteral("0123456789"))
+        require(qAbs(metrics.horizontalAdvance(digit)-metrics.horizontalAdvance(QChar('0'))) < .02,
+                "status digits have equal advances");
+    }
     PhotoScore score(nullptr);score.resize(380,76);
     for(auto mode:{ColorSchemePreference::Dark,ColorSchemePreference::Light}){
       ThemeManager::instance().set_preference(mode,false);QApplication::processEvents();
@@ -2427,7 +2596,7 @@ public:
         require(d, "options dialog");
         d->findChild<QLineEdit*>()->setText("Workflow");
         d->findChild<QKeySequenceEdit*>()->setKeySequence(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F12));
-        d->findChild<QComboBox*>("actionColor")->setCurrentIndex(3);
+        d->findChild<QToolButton*>("actionColor3")->click();
         d->accept();
       });
       dock->findChild<QPushButton*>("actionOptionsButton")->click();
@@ -3380,6 +3549,10 @@ int main(int argc, char **argv) {
   patchy::ui::LocalizationManager::instance().set_language(qEnvironmentVariable("PATCHY_TEST_LANGUAGE", QStringLiteral("en")), false);
   try {
     if(argc==2 && QByteArray(argv[1])=="--check-release-panels"){patchy::ui::StudioActionTest::check_release_panels();return 0;}
+    if(argc==3 && QByteArray(argv[1])=="--check-calibrated-amount"){patchy::ui::StudioActionTest::check_calibrated_amount(QString::fromLocal8Bit(argv[2]));return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-release-workspace-features"){patchy::ui::StudioActionTest::check_release_workspace_features();return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-action-row-edits"){patchy::ui::StudioActionTest::check_action_row_edits();return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-one-step-phrases"){patchy::ui::StudioActionTest::check_one_step_and_phrases();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-assistant-themes"){patchy::ui::StudioActionTest::check_assistant_themes();return 0;}
     if (argc == 3 && QByteArray(argv[1]) == "--check-bill-fonts") {
       using namespace patchy::ui;

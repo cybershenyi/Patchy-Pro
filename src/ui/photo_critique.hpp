@@ -4,6 +4,7 @@
 #include <QJsonObject>
 #include <QLabel>
 #include <QPainter>
+#include <QPainterPath>
 #include <QVariantAnimation>
 #include <QVBoxLayout>
 #include <optional>
@@ -13,7 +14,7 @@ namespace patchy::ui {
 
 struct PhotoCritique {
   int score;
-  QString notes;
+  QStringList sections;
 
   static std::optional<PhotoCritique> parse(const QJsonObject& response) {
     const int score = response.value("score").toInt(-1);
@@ -26,14 +27,14 @@ struct PhotoCritique {
       if (value.isEmpty()) return std::nullopt;
       sections << title + "\n" + value;
     }
-    return PhotoCritique{score, sections.join("\n\n")};
+    return PhotoCritique{score, sections};
   }
 };
 
 class PhotoScore final : public QWidget {
 public:
   explicit PhotoScore(QWidget* parent) : QWidget(parent) {
-    setFixedHeight(76);
+    setFixedHeight(194);
     animation_.setDuration(900);
     animation_.setStartValue(0.);
     animation_.setEndValue(1.);
@@ -41,7 +42,8 @@ public:
     connect(&animation_, &QVariantAnimation::valueChanged, this, [this] { update(); });
   }
 
-  void reveal(int score) {
+  void reveal(int score, QImage photo = {}) {
+    photo_ = std::move(photo);
     animation_.stop();
     score_ = score;
     setAccessibleName(QStringLiteral("照片得分 %1 / 10").arg(score));
@@ -53,36 +55,49 @@ protected:
   void paintEvent(QPaintEvent*) override {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
-    const QRectF card = QRectF(rect()).adjusted(1, 1, -1, -1);
-    const qreal progress = animation_.currentValue().toReal();
-    const bool dark = theme().window_bg.lightness() < 145;
-    const QColor ink = dark ? QColor("#f3faf8") : QColor("#123630");
-    const QColor muted = dark ? QColor("#bad0c8") : QColor("#425e55");
-    const QColor accent = dark ? QColor("#72e4bd") : QColor("#007a59");
+    painter.fillRect(rect(), theme().field_bg_large);
+    const QRect photoArea(0, 0, width() * 59 / 100, height());
+    if (!photo_.isNull()) {
+      QRect target(QPoint(), photo_.size().scaled(photoArea.size(), Qt::KeepAspectRatio));
+      target.moveCenter(photoArea.center());
+      QPainterPath clip;
+      clip.addRoundedRect(target, 9, 9);
+      painter.save();
+      painter.setClipPath(clip);
+      painter.setRenderHint(QPainter::SmoothPixmapTransform);
+      painter.drawImage(target, photo_);
+      painter.restore();
+    }
+    const int left = photoArea.right() + 17;
+    const int span = width() - left - 5;
+    const qreal value = score_ * animation_.currentValue().toReal();
+    QFont numeral = font();
+    numeral.setPixelSize(66);
+    numeral.setBold(true);
+    painter.setFont(numeral);
+    painter.setPen(theme().icon_success);
+    const QString digits = QString::number(qRound(value));
+    const int baseline = height()/2 + 12;
+    painter.drawText(left, baseline, digits);
+    const int afterScore = left + painter.fontMetrics().horizontalAdvance(digits) + 8;
+    QFont denominator = font();
+    denominator.setPixelSize(28);
+    painter.setFont(denominator);
+    painter.setPen(theme().text_primary);
+    painter.drawText(afterScore, baseline, QStringLiteral("/ 10"));
     painter.setPen(Qt::NoPen);
-    painter.setBrush(dark ? QColor("#233630") : QColor("#edf7f2"));
-    painter.drawRoundedRect(card, 10, 10);
-    auto number = font();
-    number.setPixelSize(38);
-    number.setBold(true);
-    painter.setFont(number);
-    painter.setPen(ink);
-    painter.drawText(QRect(12,4,64,height()-8),Qt::AlignCenter,QString::number(qRound(score_*progress)));
-    painter.setFont(font());
-    painter.setPen(muted);
-    painter.drawText(QRect(80,10,width()-100,24),Qt::AlignLeft|Qt::AlignVCenter,QStringLiteral("照片评分   /   10"));
-    const qreal segment = (width()-98.)/10.;
-    for(int i=0;i<10;++i){
-      const QRectF tick(80+i*segment,43,segment-3,8);
-      painter.setPen(Qt::NoPen);
-      painter.setBrush(dark ? QColor("#456057") : QColor("#c5d9d1"));
-      painter.drawRoundedRect(tick,3,3);
-      const qreal filled = std::clamp(score_*progress-i,0.,1.);
-      if(filled>0){painter.setBrush(accent);painter.drawRoundedRect(QRectF(tick.x(),tick.y(),tick.width()*filled,tick.height()),3,3);}
+    for (int i = 0; i < 10; ++i) {
+      QRectF tick(left + i * span/10., baseline + 18, span/10. - 2, 9);
+      painter.setBrush(theme().option_separator);
+      painter.drawRoundedRect(tick, 3, 3);
+      tick.setWidth(tick.width() * std::clamp(value - i, 0., 1.));
+      painter.setBrush(theme().icon_success);
+      painter.drawRoundedRect(tick, 3, 3);
     }
   }
 
 private:
+  QImage photo_;
   int score_{};
   QVariantAnimation animation_;
 };

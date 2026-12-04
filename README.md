@@ -2,7 +2,7 @@
 
 Patchy Pro 是基于开源图像编辑器 Patchy 的中文 PSD 编辑器。你可以在同一张画布上圈选多处交给 AI 修图，并排比较不同模型的返图，再把导出的成品直接拖进聊天窗口。
 
-**macOS 1.46.45 Beta** · [下载 macOS 版（Apple 芯片）](https://github.com/ikun2027/Patchy-Pro/releases/download/studio-v1.46.45/Patchy-Pro-1.46.45-Beta-arm64.dmg) · [Windows 1.46.43（x64 便携包）](https://github.com/ikun2027/Patchy-Pro/releases/download/studio-v1.46.43/Patchy-Pro-1.46.43-Beta-windows-x64.zip) · [本版更新](docs/releases/studio-v1.46.45-zh-CN.md) · [版本记录](https://github.com/ikun2027/Patchy-Pro/releases)
+**1.46.46 Beta** · [下载 macOS 版（Apple 芯片）](https://github.com/ikun2027/Patchy-Pro/releases/download/studio-v1.46.46/Patchy-Pro-1.46.46-Beta-arm64.dmg) · [Windows 1.46.46（x64 便携包）](https://github.com/ikun2027/Patchy-Pro/releases/download/studio-v1.46.46/Patchy-Pro-1.46.46-Beta-windows-x64.zip) · [本版更新](docs/releases/studio-v1.46.46-zh-CN.md) · [版本记录](https://github.com/ikun2027/Patchy-Pro/releases)
 
 Mac 打开 DMG 后将 App 拖入「应用程序」。此测试版使用本地签名，尚未经过 Apple 公证。Windows 请完整解压 ZIP，再运行 `patchy.exe`。
 
@@ -14,20 +14,26 @@ Mac 打开 DMG 后将 App 拖入「应用程序」。此测试版使用本地签
 
 ![暗色主题的文字浮窗](docs/releases/images/text-mist-dark.png)
 
-## 工作区
+## 工作区与备份
+
+首次启动采用「作者推荐」双栏。在「首选项 → 工作区」或「窗口 → 工作区」可切换基本功能、动感、绘画、摄影、图形和 Web。各工作区单独记住调整。
+
+![欢迎页功能预览布局参考](docs/releases/images/update-panel-feature-preview.png)
+
+「首选项 → 备份与迁移」可按类别导出快捷键、工作区、录制动作和应用及工具设置，也可一键导出。换机后导入备份，重启生效。
 
 ![发牌手工具栏图标](src/ui/icons/poker-dealer.png)
 
 - **发牌手**在 OneStep 左侧，AI 图像工具面板也有同一枚扑克牌图标。打开任一入口即可选择参评模型。
 - **动作面板**支持右键重命名。选中多个动作后点底部文件夹即可建组，也可把动作拖入已有分组。
 - **文档计时**显示本次打开或创建时刻与前台编辑时长。每完成一步点「打点」，点计时数字可查看各段用时。
-- **导出前预览**可检查全部元数据，修改相机、镜头、经纬度、编辑时间和 DPI。保存时按所选元数据范围写入目标格式。
+- **导出前预览**可检查全部元数据，修改相机、镜头、经纬度、编辑时间和 DPI。可以用机型预设填写相机信息，也可选择保留文档配置或导出为 sRGB、Display P3、Adobe RGB。
 
 ## 画布右上角的 AI 助手
 
 打开一张照片，点击画布右上角的 **AI 助手**，选择「锐评当前照片」，再点「给当前照片打分」，也可从画布右上角一键锐评。选择支持图片输入的模型并配置自己的密钥后，助手会把当前画布预览发给该模型。点评返回时，动画揭晓 1 至 10 分的摄影评分，并列出第一观感、优点、短板和下一次拍摄时可以尝试的调整。
 
-![评分揭晓后的圆环示例，8 分，满分 10 分](docs/releases/images/photo-score.png)
+![照片评分功能示意](docs/releases/images/photo-score.png)
 
 ## AI 图像工具与发牌手
 

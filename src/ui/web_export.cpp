@@ -38,6 +38,7 @@
 #include <QJsonObject>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QColorSpace>
 #include <QCoreApplication>
 #include <QDialog>
 #include <QDoubleSpinBox>
@@ -154,7 +155,7 @@ constexpr std::size_t kCachedResults = 12;
 }
 
 [[nodiscard]] WebExportCompare compare_from_key(const QString& key) {
-  if (key == QStringLiteral("single")) return WebExportCompare::Single;
+  if (key == QStringLiteral("split")) return WebExportCompare::Split;
   if (key == QStringLiteral("sideBySide")) {
     return WebExportCompare::SideBySide;
   }
@@ -164,22 +165,65 @@ constexpr std::size_t kCachedResults = 12;
   if (key == QStringLiteral("quad")) {
     return WebExportCompare::Quad;
   }
-  return WebExportCompare::Split;
+  return WebExportCompare::Single;
 }
 
-[[nodiscard]] QString geometry_signature(const ImageSaveOptions& geometry, bool convert_to_srgb) {
+constexpr auto kWideGamutKey = "exportForWeb/wideGamut";
+
+QString gamut_key(WebExportGamut gamut) {
+  if (gamut==WebExportGamut::DisplayP3) return QStringLiteral("display-p3");
+  if (gamut==WebExportGamut::AdobeRgb) return QStringLiteral("adobe-rgb");
+  return {};
+}
+
+WebExportGamut gamut_from_key(const QString& key) {
+  if (key=="display-p3") return WebExportGamut::DisplayP3;
+  if (key=="adobe-rgb") return WebExportGamut::AdobeRgb;
+  return WebExportGamut::Standard;
+}
+
+const std::vector<std::uint8_t>& export_profile(WebExportGamut gamut) {
+  static const auto p3=create_rgb_matrix_profile({.description="Display P3",.red_x=.680,.red_y=.320,
+                                                    .green_x=.265,.green_y=.690});
+  static const auto adobe=create_rgb_matrix_profile({.description="Adobe RGB (1998) compatible",
+                                                      .green_x=.210,.green_y=.710,.gamma=2.19921875});
+  static const std::vector<std::uint8_t> srgb;
+  if (gamut==WebExportGamut::DisplayP3) return p3;
+  if (gamut==WebExportGamut::AdobeRgb) return adobe;
+  return srgb;
+}
+
+void convert_export_profile(Document& document,bool srgb,WebExportGamut gamut) {
+  if (gamut==WebExportGamut::Standard && !(srgb && rgb_profile_needs_conversion(document.color_state().embedded_icc_profile)))
+    return;
+  const auto& destination=export_profile(gamut);
+  auto& color=document.color_state();
+  if (gamut!=WebExportGamut::Standard && !color.embedded_icc_profile.empty() &&
+      !is_usable_rgb_profile(color.embedded_icc_profile)) color.embedded_icc_profile.clear();
+  if (auto& palette=document.palette_editing(); palette) {
+    if (const auto transform=RgbProfileTransform::create(color.embedded_icc_profile,destination,
+                                                         RenderingIntent::RelativeColorimetric,true))
+      for (auto& entry : palette->palette.colors) entry=transform->convert_color(entry);
+  }
+  if (!convert_document_rgb_profile(document,destination,RenderingIntent::RelativeColorimetric,true,TextRasters::Convert))
+    throw std::runtime_error("Unable to convert the export color profile.");
+}
+
+[[nodiscard]] QString geometry_signature(const ImageSaveOptions& geometry, bool convert_to_srgb, WebExportGamut gamut) {
   return QStringLiteral("w%1h%2s%3t%4c%5")
       .arg(geometry.export_width)
       .arg(geometry.export_height)
       .arg(geometry.export_scale)
       .arg(geometry.export_trim_transparent ? 1 : 0)
-      .arg(convert_to_srgb ? 1 : 0);
+      .arg(convert_to_srgb ? 1 : 0) + gamut_key(gamut);
 }
 
 [[nodiscard]] QImage display_image(QImage image) {
   if (image.isNull()) {
     return image;
   }
+  if (image.colorSpace().isValid() && image.colorSpace()!=QColorSpace(QColorSpace::SRgb))
+    image.convertToColorSpace(QColorSpace(QColorSpace::SRgb));
   return image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
 }
 
@@ -223,7 +267,11 @@ QImage decode_web_export_bytes(WebExportFormat format, std::span<const std::uint
       const auto& top = std::as_const(eight_bit).layers().back();
       return display_image(render_layer_isolated(eight_bit, top));
     }
-    return display_image(qimage_from_document(eight_bit, true));
+    auto image=qimage_from_document(eight_bit,true);
+    const auto& profile=eight_bit.color_state().embedded_icc_profile;
+    if (!profile.empty())
+      image.setColorSpace(QColorSpace::fromIccProfile(QByteArray(reinterpret_cast<const char*>(profile.data()),qsizetype(profile.size()))));
+    return display_image(std::move(image));
   }
   const auto extension = web_export_extension(format).toLatin1();
   return display_image(QImage::fromData(
@@ -426,6 +474,7 @@ WebExportSettings load_web_export_settings() {
                           ? WebExportResample::PixelArt
                           : WebExportResample::Smooth;
   settings.trim = stored.value(QLatin1String(kTrimKey), false).toBool();
+  settings.wide_gamut = gamut_from_key(stored.value(kWideGamutKey).toString());
   settings.convert_to_srgb = stored.value(QLatin1String(kConvertToSrgbKey), true).toBool();
   settings.compare = compare_from_key(stored.value(QLatin1String(kCompareKey)).toString());
   settings.reveal_when_done = stored.value(QLatin1String(kRevealKey), false).toBool();
@@ -471,6 +520,7 @@ void save_web_export_settings(const WebExportSettings& settings) {
   stored.setValue(QLatin1String(kResampleKey), resample_key(settings.resample));
   stored.setValue(QLatin1String(kTrimKey), settings.trim);
   stored.setValue(QLatin1String(kConvertToSrgbKey), settings.convert_to_srgb);
+  stored.setValue(kWideGamutKey,gamut_key(settings.wide_gamut));
   stored.setValue(QLatin1String(kCompareKey), compare_key(settings.compare));
   stored.setValue(QLatin1String(kRevealKey), settings.reveal_when_done);
 }
@@ -633,13 +683,15 @@ WebExportJob web_export_job(const WebExportSettings& settings, WebExportFormat f
   if (job.proof.enabled) job.proof_tile = proof_watermark_tile(job.proof);
   job.geometry = web_export_geometry_options(settings, document_size);
   job.options = web_export_image_options(settings, format, document_size);
-  job.convert_to_srgb = settings.convert_to_srgb;
+  const bool stripProfile=job.metadata_edit && job.metadata_edit->drop_profile;
+  job.wide_gamut = format==WebExportFormat::Gif || stripProfile ? WebExportGamut::Standard : settings.wide_gamut;
+  job.convert_to_srgb = settings.convert_to_srgb || stripProfile || format==WebExportFormat::Gif;
   job.animate = (format == WebExportFormat::Webp && settings.webp_animate) ||
                 (format == WebExportFormat::Gif && settings.gif_animate) ||
                 (format == WebExportFormat::Jxl && settings.jxl_animate) ||
                 (format == WebExportFormat::Png && settings.png_animate);
   auto signature = web_export_format_key(format) + QLatin1Char('|') +
-                   geometry_signature(job.geometry, job.convert_to_srgb) + QLatin1Char('|') +
+                   geometry_signature(job.geometry, job.convert_to_srgb, job.wide_gamut) + QLatin1Char('|') +
                    metadata_policy_key(settings.metadata) +
                    QStringLiteral("|f%1%2").arg(job.options.export_fill_transparent ? 1 : 0)
                        .arg(job.options.export_fill_transparent ? job.options.export_background_color.name(QColor::HexRgb)
@@ -840,6 +892,7 @@ namespace {
   json.insert(QStringLiteral("scale"), preset.scale_percent);
   json.insert(QStringLiteral("trim"), values.trim);
   json.insert(QStringLiteral("convertToSrgb"), values.convert_to_srgb);
+  json.insert(QStringLiteral("wideGamut"),gamut_key(values.wide_gamut));
   return json;
 }
 
@@ -891,6 +944,7 @@ namespace {
                         ? WebExportResample::PixelArt
                         : WebExportResample::Smooth;
   values.trim = flag("trim", values.trim);
+  values.wide_gamut = gamut_from_key(json.value(QStringLiteral("wideGamut")).toString());
   values.convert_to_srgb = flag("convertToSrgb", values.convert_to_srgb);
   preset.scale_percent =
       std::clamp(json.value(QStringLiteral("scale")).toDouble(100.0), 0.01, 100.0 * kMaxOutputPixels);
@@ -1019,6 +1073,7 @@ WebExportSettings apply_web_export_preset(const WebExportPreset& preset, WebExpo
   current.resample = from.resample;
   current.trim = from.trim;
   current.convert_to_srgb = from.convert_to_srgb;
+  current.wide_gamut = from.wide_gamut;
   const auto percent = preset.scale_percent;
   const auto scale = std::clamp(static_cast<int>(std::lround(percent / 100.0)), 1, kMaxPixelScale);
   current.pixel_scale = scale;
@@ -1106,12 +1161,16 @@ PreparedSources prepared_sources(WebExportPreviewEngine::State& state, const Web
     state.narrowed = narrowed.has_value() ? std::make_shared<const Document>(std::move(*narrowed))
                                           : std::shared_ptr<const Document>(state.source, &eight_bit);
   }
-  const auto key = geometry_signature(job.geometry, job.convert_to_srgb);
+  const auto key = geometry_signature(job.geometry, job.convert_to_srgb, job.wide_gamut);
   if (state.prepared == nullptr || state.prepared_key != key) {
     state.prepared_notices.clear();
     state.prepared =
-        WebExportPreviewEngine::prepare(*state.narrowed, job.geometry, job.convert_to_srgb, &state.prepared_notices);
-    state.prepared_image = display_image(flat_export_qimage(*state.prepared, true));
+        WebExportPreviewEngine::prepare(*state.narrowed, job.geometry, job.convert_to_srgb, &state.prepared_notices, job.wide_gamut);
+    auto preparedImage=flat_export_qimage(*state.prepared,true);
+    const auto& profile=state.prepared->color_state().embedded_icc_profile;
+    if (!profile.empty())
+      preparedImage.setColorSpace(QColorSpace::fromIccProfile(QByteArray(reinterpret_cast<const char*>(profile.data()),qsizetype(profile.size()))));
+    state.prepared_image=display_image(std::move(preparedImage));
     state.prepared_key = key;
   }
   return PreparedSources{state.narrowed, state.prepared, state.prepared_image, state.prepared_notices};
@@ -1237,13 +1296,10 @@ void WebExportPreviewEngine::close() {
 std::shared_ptr<const Document> WebExportPreviewEngine::prepare(const Document& narrowed_source,
                                                                 const ImageSaveOptions& geometry,
                                                                 bool convert_to_srgb,
-                                                                std::vector<std::string>* notices) {
+                                                                std::vector<std::string>* notices,
+                                                                WebExportGamut gamut) {
   auto prepared = std::make_shared<Document>(export_transformed_document(narrowed_source, geometry, notices));
-  if (convert_to_srgb && rgb_profile_needs_conversion(prepared->color_state().embedded_icc_profile)) {
-    // The stand-in is one pixel layer, so every pixel converts (no stored colors stay).
-    (void)convert_document_rgb_profile(*prepared, {}, RenderingIntent::RelativeColorimetric, true,
-                                       TextRasters::Convert);
-  }
+  convert_export_profile(*prepared,convert_to_srgb,gamut);
   return prepared;
 }
 
@@ -1263,36 +1319,28 @@ WebExportResult WebExportPreviewEngine::encode(const Document& narrowed_source, 
     if (job.proof.enabled) add_proof_watermark(marked, job.proof, job.proof_tile, job.animate);
     return encode_flat_image_bytes(marked, extension, options, &result.notices);
   };
+  std::optional<Document> converted_animation;
   if (job.animate) {
-    // The animated writers read the layers: the whole document with every option.
-    if (job.convert_to_srgb && rgb_profile_needs_conversion(narrowed_source.color_state().embedded_icc_profile)) {
-      // This copy keeps its layers but is only flattened, so its text converts too.
-      Document converted = narrowed_source;
-      (void)convert_document_rgb_profile(converted, {}, RenderingIntent::RelativeColorimetric, true,
-                                         TextRasters::Convert);
-      bytes = encode_with_proof(converted, job.options);
-    } else {
-      bytes = encode_with_proof(narrowed_source, job.options);
+    const Document* source=&narrowed_source;
+    if (job.wide_gamut!=WebExportGamut::Standard ||
+        (job.convert_to_srgb && rgb_profile_needs_conversion(narrowed_source.color_state().embedded_icc_profile))) {
+      converted_animation.emplace(narrowed_source);
+      convert_export_profile(*converted_animation,job.convert_to_srgb,job.wide_gamut);
+      source=&*converted_animation;
     }
+    bytes=encode_with_proof(*source,job.options);
   } else {
-    const Document& source = prepared != nullptr ? *prepared : narrowed_source;
-    auto options = prepared != nullptr ? without_export_transforms(job.options) : job.options;
-    // The fill is the one transform applied to the prepared image (JPEG's background).
+    const auto materialized = !prepared && job.wide_gamut!=WebExportGamut::Standard
+      ? prepare(narrowed_source,job.geometry,job.convert_to_srgb,&result.notices,job.wide_gamut)
+      : prepared;
+    const Document& source = materialized ? *materialized : narrowed_source;
+    auto options = materialized ? without_export_transforms(job.options) : job.options;
     options.export_fill_transparent = job.options.export_fill_transparent;
     options.export_background_color = job.options.export_background_color;
     bytes = encode_with_proof(source, options);
   }
   if (job.animate) {
-    // Every frame of the file as written, and the source frames the writer encoded, both
-    // capped together at kWebExportAnimationCacheBytes.
-    const Document* frame_source = &narrowed_source;
-    std::optional<Document> converted;
-    if (job.convert_to_srgb && rgb_profile_needs_conversion(narrowed_source.color_state().embedded_icc_profile)) {
-      converted.emplace(narrowed_source);
-      (void)convert_document_rgb_profile(*converted, {}, RenderingIntent::RelativeColorimetric, true,
-                                         TextRasters::Convert);
-      frame_source = &*converted;
-    }
+    const Document* frame_source=converted_animation ? &*converted_animation : &narrowed_source;
     auto first = decode_web_export_bytes(job.format, bytes);
     const auto frame_bytes = std::max<std::size_t>(
         1, static_cast<std::size_t>(std::max(1, first.width())) * static_cast<std::size_t>(std::max(1, first.height())) * 4U);
@@ -1810,7 +1858,6 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
       (layers.size() >= 2 &&
        std::any_of(layers.begin(), layers.end(), [](const Layer& layer) { return layer.visible(); })) ||
       animation_export_layers(*document).size() >= 2;
-  const bool non_srgb = web_export_has_non_srgb_profile(*document);
 
   auto settings = load_web_export_settings();
   settings.proof = ProofWatermarks::instance().current();
@@ -2334,20 +2381,13 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
       "Adds a small preview image (about 5 to 10 KB) that some viewers and file browsers show. Works with every "
       "Metadata choice: with None the file holds only the thumbnail."));
   metadata_form->addRow(QString(), thumbnail_check);
-  QCheckBox* convert_check = nullptr;
-  if (non_srgb) {
-    const auto profile_name =
-        QString::fromStdString(document_rgb_profile_name(document->color_state().embedded_icc_profile));
-    convert_check = new QCheckBox(QObject::tr("Convert to sRGB (from %1)").arg(profile_name), metadata_group);
-    convert_check->setObjectName(QStringLiteral("webExportConvertToSrgbCheck"));
-    convert_check->setToolTip(
-        QObject::tr("Browsers show untagged images as sRGB. Unchecked, the file keeps its color profile."));
-    metadata_form->addRow(QObject::tr("Color:"), convert_check);
-  } else {
-    auto* color_label = new QLabel(QObject::tr("sRGB, no profile needed"), metadata_group);
-    color_label->setObjectName(QStringLiteral("webExportColorLabel"));
-    metadata_form->addRow(QObject::tr("Color:"), color_label);
-  }
+  auto* gamutCombo=new QComboBox(metadata_group);
+  gamutCombo->setObjectName(QStringLiteral("webExportGamut"));
+  gamutCombo->addItem(QObject::tr("Keep document profile"),QStringLiteral("keep"));
+  gamutCombo->addItem(QStringLiteral("sRGB"),QStringLiteral("srgb"));
+  gamutCombo->addItem(QStringLiteral("Display P3"),QStringLiteral("display-p3"));
+  gamutCombo->addItem(QStringLiteral("Adobe RGB (1998)"),QStringLiteral("adobe-rgb"));
+  metadata_form->addRow(QObject::tr("Export color space"),gamutCombo);
   controls->addWidget(metadata_group);
   controls->addStretch(1);
   // One label column across the sections, so every field starts at one x (GitHub issue 571).
@@ -2594,7 +2634,9 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
                         ? WebExportResample::PixelArt
                         : WebExportResample::Smooth;
     read.trim = trim_check->isChecked();
-    read.convert_to_srgb = convert_check == nullptr || convert_check->isChecked();
+    const auto gamut=gamutCombo->currentData().toString();
+    read.convert_to_srgb = gamut=="srgb";
+    read.wide_gamut = gamut_from_key(gamut);
     read.compare = static_cast<WebExportCompare>(std::max(0, compare_buttons->checkedId()));
     read.reveal_when_done = reveal_check->isChecked();
     read.width = width_spin->value();
@@ -3086,6 +3128,9 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
     if (syncing) {
       return;
     }
+    const bool usesSrgb=selected_format()==WebExportFormat::Gif || (editedMetadata && editedMetadata->drop_profile);
+    gamutCombo->setEnabled(!usesSrgb);
+    gamutCombo->setToolTip(usesSrgb ? QObject::tr("This export uses sRGB.") : QString());
     refresh_visibility();
     refresh_format_rows();
     show_result();
@@ -3143,9 +3188,10 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
     thumbnail_check->setChecked(values.thumbnail);
     resample_combo->setCurrentIndex(std::max(0, resample_combo->findData(resample_key(values.resample))));
     trim_check->setChecked(values.trim);
-    if (convert_check != nullptr) {
-      convert_check->setChecked(values.convert_to_srgb);
-    }
+    const auto gamut=values.wide_gamut==WebExportGamut::Standard
+        ? (values.convert_to_srgb ? QStringLiteral("srgb") : QStringLiteral("keep"))
+        : gamut_key(values.wide_gamut);
+    gamutCombo->setCurrentIndex(gamutCombo->findData(gamut));
     if (auto* button = compare_buttons->button(static_cast<int>(values.compare))) {
       button->setChecked(true);
     }
@@ -3184,17 +3230,13 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
     }
     return nullptr;
   };
-  // A preset as this document can take it: no animation on a one-layer document, and an sRGB
-  // document always converts (it has nothing to convert).
+  // A one-layer document cannot use the preset’s animation option.
   const auto effective_preset = [&](WebExportPreset preset) {
     if (!offer_animation) {
       preset.settings.webp_animate = false;
       preset.settings.gif_animate = false;
       preset.settings.jxl_animate = false;
       preset.settings.png_animate = false;
-    }
-    if (convert_check == nullptr) {
-      preset.settings.convert_to_srgb = true;
     }
     return preset;
   };
@@ -3410,9 +3452,7 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
                       trim_check}) {
     QObject::connect(check, &QCheckBox::toggled, &dialog, [&](bool) { on_changed(); });
   }
-  if (convert_check != nullptr) {
-    QObject::connect(convert_check, &QCheckBox::toggled, &dialog, [&](bool) { on_changed(); });
-  }
+  QObject::connect(gamutCombo,&QComboBox::currentIndexChanged,&dialog,[&]{ on_changed(); });
   QObject::connect(single, &QPushButton::pressed, &dialog, [&] {
     single_original = !single->isChecked() || !single_original;
   });

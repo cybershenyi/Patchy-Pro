@@ -1,4 +1,5 @@
 #include "ui/localization.hpp"
+#include "ui/status_document_info.hpp"
 #include "ui/main_window.hpp"
 #include <QAction>
 #include <QApplication>
@@ -78,6 +79,9 @@ void collect_text(const QObject* object, const QString& path, Snapshot& result) 
   }
   if (const auto* label = qobject_cast<const QLabel*>(object); label && label->objectName()!="studioProcessUsage") {
     auto value = label->text();
+    // Width-dependent elision varies with live resource counters. Compare every translated part.
+    if (auto* info=qobject_cast<const patchy::ui::StatusDocumentInfoLabel*>(label))
+      value=info->parts().join(QLatin1Char('|'));
     if (label->objectName() == "welcomeScratchCapacity")
       value.replace(QRegularExpression(QStringLiteral("[\\d.,]+(?:\\s*[KMGT]iB)?")), "#");
     add("text", value);
@@ -90,7 +94,8 @@ void collect_text(const QObject* object, const QString& path, Snapshot& result) 
   // Family names belong to the font database, which can discover additional
   // platform fonts lazily. They are not translated application strings.
   if (const auto* combo = qobject_cast<const QComboBox*>(object);
-      combo != nullptr && qobject_cast<const QFontComboBox*>(object) == nullptr) {
+      combo != nullptr && qobject_cast<const QFontComboBox*>(object) == nullptr &&
+      !combo->property("systemFontFamilyList").toBool()) {
     for (int index = 0; index < combo->count(); ++index) {
       result.insert(path + QStringLiteral("/item[%1]").arg(index), combo->itemText(index));
     }

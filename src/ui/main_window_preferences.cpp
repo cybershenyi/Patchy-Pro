@@ -91,6 +91,8 @@
 #include <QEvent>
 #include <QDir>
 #include <QFile>
+#include <QSaveFile>
+#include "ui/studio_workspace_backup.hpp"
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFontMetrics>
@@ -2425,8 +2427,131 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
   presets_layout->addStretch(1);
   add_page(presets_page, tr("Presets"), QStringLiteral("presets"));
 
+  auto [workspaceHost, workspaceLayout] = make_tab_page(page_stack);
+  auto* workspacePage=workspaceLayout->parentWidget();
+  auto* workspacePicker = new QComboBox(workspacePage);
+  workspacePicker->setObjectName("preferencesWorkspacePreset");
+  for (const auto& [id,label] : workspace_presets()) workspacePicker->addItem(label,id);
+  workspacePicker->setCurrentIndex(workspacePicker->findData(active_workspace()));
+  auto* workspaceLabel = new QLabel(tr("Panel layout"),workspacePage);
+  workspaceLabel->setBuddy(workspacePicker);
+  workspaceLayout->addWidget(workspaceLabel);
+  workspaceLayout->addWidget(workspacePicker);
+  auto* workspaceDescription = new QLabel(workspacePage);
+  workspaceDescription->setWordWrap(true);
+  workspaceLayout->addWidget(workspaceDescription);
+  const auto describe_workspace=[&](int i) {
+    const QStringList descriptions{
+      tr("Two columns for typography, layers, properties, AI image tools and actions."),
+      tr("A single column with properties and layers."),
+      tr("Layers, properties and actions for preparing animation frames."),
+      tr("Color and palette tabs above layers."),
+      tr("Properties, history and image information above layers."),
+      tr("Typography and colors above layers and paths.")};
+    workspaceDescription->setText(descriptions.value(i));
+  };
+  connect(workspacePicker,&QComboBox::currentIndexChanged,workspacePage,describe_workspace);
+  describe_workspace(workspacePicker->currentIndex());
+  auto* resetWorkspace = new QCheckBox(tr("Reset Workspace"),workspacePage);
+  workspaceLayout->addWidget(resetWorkspace);
+  workspaceLayout->addStretch();
+  add_page(workspaceHost,tr("Workspace"),QStringLiteral("workspace"));
+
 #ifndef Q_OS_WASM
-  add_page(make_ai_settings_page(page_stack),QStringLiteral("AI 设置"),QStringLiteral("aiModels"));
+  auto [aiHost, aiLayout] = make_tab_page(page_stack);
+  aiLayout->addWidget(make_ai_settings_page(aiLayout->parentWidget()));
+  add_page(aiHost,QStringLiteral("AI 设置"),QStringLiteral("aiModels"));
+#endif
+#ifndef Q_OS_WASM
+  auto [backupHost, backupLayout] = make_tab_page(page_stack);
+  auto* backupPage=backupLayout->parentWidget();
+  auto* backupTitle = new QLabel(tr("Choose what to back up"),backupPage);
+  backupLayout->addWidget(backupTitle);
+  const QStringList backupLabels{tr("Hotkeys"),tr("Workspace"),tr("Recorded actions"),tr("Application and tool preferences")};
+  QList<QCheckBox*> backupChecks;
+  for (const auto& label : backupLabels) {
+    auto* check = new QCheckBox(label,backupPage);
+    check->setChecked(true);
+    backupChecks.append(check);
+    backupLayout->addWidget(check);
+  }
+  auto* backupButtons = new QHBoxLayout;
+  auto* exportSelected = new QPushButton(tr("Export selected…"),backupPage);
+  auto* exportAll = new QPushButton(tr("Export all…"),backupPage);
+  auto* importBackup = new QPushButton(tr("Restore from backup…"),backupPage);
+  for (auto* button : {exportSelected,exportAll,importBackup}) {
+    button->setAutoDefault(false);
+    backupButtons->addWidget(button);
+  }
+  backupButtons->addStretch();
+  backupLayout->addLayout(backupButtons);
+  auto* backupStatus = new QLabel(backupPage);
+  backupStatus->setWordWrap(true);
+  backupLayout->addWidget(backupStatus);
+  backupLayout->addStretch();
+  const auto filter=tr("Patchy settings backup (*.patchybackup)");
+  const auto selected_categories=[backupChecks] {
+    int mask=0;
+    for (int i=0;i<backupChecks.size();++i)
+      if (backupChecks[i]->isChecked()) mask|=1 << i;
+    return mask;
+  };
+  for (auto* check : backupChecks)
+    connect(check,&QCheckBox::toggled,backupPage,[=]{exportSelected->setEnabled(selected_categories()!=0);});
+  const auto export_backup=[this,&dialog,filter,backupStatus](int categories) {
+    auto path=get_save_file_name(&dialog,tr("Back Up Settings"),QStringLiteral("Patchy Pro.patchybackup"),filter);
+    if (path.isEmpty()) return;
+    if (!path.endsWith(".patchybackup",Qt::CaseInsensitive)) path+=QStringLiteral(".patchybackup");
+    if (categories & (1 << static_cast<int>(BackupCategory::Workspace))) {
+      if (!home_screen_chrome_hidden_) save_studio_workspace();
+      write_panel_layout();
+    }
+    if (categories & (1 << static_cast<int>(BackupCategory::Preferences))) {
+      flush_pending_brush_rotation();
+      save_tool_settings();
+    }
+    auto settings=app_settings();
+    QVariantMap exported;
+    for (const auto& key : settings.allKeys()) {
+      const auto category=backup_category(key);
+      if (category != BackupCategory::Excluded && (categories & (1 << static_cast<int>(category))))
+        exported.insert(key,settings.value(key));
+    }
+    if (categories & (1 << static_cast<int>(BackupCategory::Actions)))
+      exported.insert("customActions/library",recorded_actions_);
+    const auto data=encode_settings_backup(exported,categories);
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly) || file.write(data)!=data.size() || !file.commit())
+      backupStatus->setText(file.errorString());
+    else backupStatus->setText(tr("Backup saved."));
+  };
+  connect(exportSelected,&QPushButton::clicked,backupPage,[=]{export_backup(selected_categories());});
+  connect(exportAll,&QPushButton::clicked,backupPage,[=]{export_backup(15);});
+  connect(importBackup,&QPushButton::clicked,backupPage,[&dialog,filter,backupStatus,backupLabels] {
+    const auto path=get_open_file_name(&dialog,tr("Restore from backup…"),{},filter);
+    if (path.isEmpty()) return;
+    QFile file(path);
+    QVariantMap restored;
+    int categories=0;
+    const auto data=file.open(QIODevice::ReadOnly) ? file.read(32 * 1024 * 1024 + 1) : QByteArray{};
+    if (data.size()>32 * 1024 * 1024 || !decode_settings_backup(data,restored,categories)) {
+      backupStatus->setText(tr("This backup could not be read."));
+      return;
+    }
+    QStringList labels;
+    for (int i=0;i<backupLabels.size();++i)
+      if (categories & (1 << i)) labels.append(backupLabels[i]);
+    if (QMessageBox::question(&dialog,tr("Restore from backup…"),
+          tr("Replace these settings on the next launch?") + QStringLiteral("\n\n") + labels.join(QLatin1Char('\n')),
+          QMessageBox::Yes | QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Yes) return;
+    auto destination=app_settings();
+    destination.setValue(pending_backup_key,data);
+    destination.sync();
+    backupStatus->setText(destination.status()==QSettings::NoError
+                           ? tr("Restart Patchy Pro to finish restoring the backup.")
+                           : tr("The restore could not be scheduled."));
+  });
+  add_page(backupHost,tr("Backup and Migration"),QStringLiteral("backupMigration"));
 #endif
   // Every setting is stored and applied in the accept branch below, and the theme list's live
   // preview is undone by restore_theme, so Cancel, Esc and the chrome X all leave the
@@ -2658,6 +2783,7 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
     set_stored_preferences_last_page(current_page->data(Qt::UserRole).toString());
   }
   if (dialog_result == QDialog::Accepted) {
+    switch_studio_workspace(workspacePicker->currentData().toString(), resetWorkspace->isChecked());
     if (const auto code = language_combo->currentData().toString(); !code.isEmpty()) {
       LocalizationManager::instance().set_language(code);
     }

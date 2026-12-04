@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <QApplication>
 #include <QMenu>
+#include <QLabel>
+#include "ui/theme_qss.hpp"
 #include <QPainter>
 #include <QStyledItemDelegate>
 #include <QTextLayout>
@@ -72,6 +74,12 @@ class ProjectCard final : public QStyledItemDelegate {
 OneStepPanel::OneStepPanel(QTabWidget* tabs) : QListWidget(tabs), tabs_(tabs), slide_(new QPropertyAnimation(this,"pos",this)) {
   setObjectName("studioOneStepProjects");
   setAccessibleName("OneStep");
+  credit_=new QLabel(this);
+  credit_->setObjectName("oneStepCredit");
+  credit_->setAlignment(Qt::AlignCenter);
+  credit_->setWordWrap(true);
+  set_themed_style(*credit_,"color:@text_secondary;background:transparent;");
+  layoutCredit();
   setViewMode(QListView::ListMode);
   setItemDelegate(new ProjectCard(this));
   setFlow(QListView::TopToBottom);
@@ -129,6 +137,23 @@ OneStepPanel::OneStepPanel(QTabWidget* tabs) : QListWidget(tabs), tabs_(tabs), s
     OneStepPanel* panel_;
   };
   qApp->installEventFilter(new InputObserver(this));
+}
+void OneStepPanel::layoutCredit() {
+  if (!credit_) return;
+  const bool zh=LocalizationManager::instance().current_language().startsWith("zh");
+  credit_->setText(zh ? QStringLiteral("灵感来源于锤子科技 OneStep") : QStringLiteral("Inspired by Smartisan OneStep"));
+  const int w=std::max(1,width()-12);
+  const int h=std::max(credit_->fontMetrics().height(),credit_->heightForWidth(w))+8;
+  if(viewportMargins().bottom()!=h) setViewportMargins(0,0,0,h);
+  credit_->setGeometry(6,height()-h,w,h);
+}
+void OneStepPanel::resizeEvent(QResizeEvent* e) {
+  QListWidget::resizeEvent(e);
+  layoutCredit();
+}
+void OneStepPanel::changeEvent(QEvent* e) {
+  QListWidget::changeEvent(e);
+  if(e->type()==QEvent::LanguageChange || e->type()==QEvent::FontChange) layoutCredit();
 }
 void OneStepPanel::sync() {
   const auto docs = projects();

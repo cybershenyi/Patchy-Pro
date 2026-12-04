@@ -93,7 +93,7 @@ The welcome screen links to the fork and shows the number of entries in the [Stu
 
 On Mac, the pencil beside each document tab title starts Name from image for that tab. The suggestion appears in the rename dialog for review before the name changes.
 
-The editor toolbar opens a floating OCR results window. Click a line to copy it or right-click to split it into selectable words. The two watermark controls show or hide a proof overlay and open its template settings. The Image Size dialog can set print resolution to 300 PPI in one click while keeping the original pixel dimensions. The theme switch has an adjacent shortcut to interface settings.
+The editor toolbar opens a floating OCR results window. Recognized words fade in at their final positions. Both phrase shelves confirm copies at the top of the OCR window. The contextual toolbar can be dragged by either end. OneStep restores its last open or closed state. In Actions, rename a row in place or right-click its swatch to change the label color. Action Options displays all label colors in one row. The status bar uses system fixed-width digits for timing and resource readings. Click a line to copy it or right-click to split it into selectable words. The two watermark controls show or hide a proof overlay and open its template settings. The Image Size dialog can set print resolution to 300 PPI in one click while keeping the original pixel dimensions. The theme switch has an adjacent shortcut to interface settings.
 
 On Mac the Home scale control, title bar percentage and configurable increase/decrease shortcuts share the interface scale. Type a percentage on Home or use its minus and plus buttons. Scroll over a numeric field for fine adjustment. With Shift held, the first three wheel notches move five steps each, then ten steps per notch until the direction changes or scrolling pauses. Home folder settings select the archive root and the image export folder independently.
 
@@ -102,3 +102,5 @@ On Mac the Home scale control, title bar percentage and configurable increase/de
 The Character panel supports per-run baseline shift in points. The canvas AI assistant can send the current composite to the configured vision model for a photo critique and an animated ten-point score. The canvas prompt accepts pasted references and voice transcription before manual submission. Preferences and the assistant share model settings for analysis and image tools. Results show elapsed time, reported tokens and estimated CNY cost when rates are available.
 
 OneStep reserves space beside the document ruler. The color picker supports repeated screen samples until dismissed. Tool group menus align shortcuts and names in separate columns.
+
+Studio offers six workspace presets in Preferences and the Window menu. Backup and Migration exports selected groups of settings to a portable backup and restores those groups at the next launch.

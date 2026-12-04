@@ -91,7 +91,7 @@ class ReleasePicture final : public QWidget {
 public:
   using QWidget::QWidget;
   QPixmap image;
-  QSize sizeHint() const override { return {ui_text_length(220),ui_text_length(65)}; }
+  QSize sizeHint() const override { return {ui_text_length(340),ui_text_length(88)}; }
 protected:
   void paintEvent(QPaintEvent*) override {
     if (image.isNull()) return;
@@ -131,7 +131,7 @@ std::function<void()> add_gallery(QBoxLayout* row, const QList<Figure>& figures,
   caption->setObjectName("releaseFigureCaption");
   caption->setWordWrap(true);
   layout->addWidget(caption);
-  row->addWidget(frame,6);
+  row->addWidget(frame,6,Qt::AlignTop);
   const auto refresh = [=] {
     const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
     for (int i=0;i<figures.size();++i) {
@@ -232,8 +232,8 @@ WelcomeReleaseNotes::WelcomeReleaseNotes(QWidget* parent) : QFrame(parent) {
   github->setObjectName("welcomeReleaseGitHub");
   github->setOpenExternalLinks(true);
   github->setTextInteractionFlags(Qt::TextBrowserInteraction);
-  intro->addWidget(github);
   intro->addStretch();
+  intro->addWidget(github);
   update_text_ = [=] {
     const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
     title->setText((zh ? QStringLiteral("本次更新") : QStringLiteral("What’s new"))+"   "+current);

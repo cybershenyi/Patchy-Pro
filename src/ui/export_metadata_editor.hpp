@@ -1,5 +1,9 @@
 #pragma once
 #include "ui/file_info_dialog.hpp"
+#include "ui/ui_text_size.hpp"
+#include <QToolButton>
+#include <QMenu>
+#include <QScreen>
 #include "ui/localization.hpp"
 #include "formats/metadata/exif_tags.hpp"
 #include "formats/metadata/tiff_ifd.hpp"
@@ -27,6 +31,7 @@ inline bool edit_export_metadata(QWidget* parent, Document& doc, QSize size, QSt
   QDialog panel(parent);
   panel.setWindowTitle(title("修改元数据", "Edit metadata"));
   QFormLayout form(&panel);
+  form.setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
   auto& info = doc.file_info();
   const auto camera = md::summarize_camera(info);
   const auto parsed = info.exif ? md::parse_tiff(*info.exif) : std::nullopt;
@@ -43,10 +48,65 @@ inline bool edit_export_metadata(QWidget* parent, Document& doc, QSize size, QSt
   auto tag = [&](QString label, const std::string& value, IfdKind kind, uint16_t id, std::string_view ns, std::string_view key) {
     tags.push_back({field(label, QString::fromStdString(value)), kind,id,ns,key});
   };
+  auto* presets = new QToolButton(&panel);
+  presets->setObjectName("exportCameraPreset");
+  presets->setText(title("选择机型…", "Choose a camera…"));
+  presets->setPopupMode(QToolButton::InstantPopup);
+  auto* cameraMenu = new QMenu(presets);
+  presets->setMenu(cameraMenu);
+  form.addRow(title("机型预设", "Camera preset"), presets);
   tag(title("相机厂商","Camera make"), camera.make, IfdKind::Ifd0, md::exif_tag::kMake, md::xmp_ns::kTiff, "Make");
   tag(title("相机型号","Camera model"), camera.model, IfdKind::Ifd0, md::exif_tag::kModel, md::xmp_ns::kTiff, "Model");
   tag(title("镜头型号","Lens model"), camera.lens, IfdKind::Exif, md::exif_tag::kLensModel, md::xmp_ns::kAux, "Lens");
   tag(title("编辑软件","Editing software"), camera.software, IfdKind::Ifd0, md::exif_tag::kSoftware, md::xmp_ns::kXmp, "CreatorTool");
+  // Use manufacturer specifications for descriptions, including the equivalent
+  // focal length where published. These are editable presets, not EXIF detection.
+  const auto addCamera = [&](QMenu* brand, const char* make, const char* model, const char* lens) {
+    const std::array<QString,3> values{QString::fromLatin1(make),QString::fromLatin1(model),QString::fromLatin1(lens)};
+    auto* action=brand->addAction(values[1]);
+    QObject::connect(action,&QAction::triggered,&panel,[&,values] {
+      for (std::size_t i=0; i<values.size(); ++i) {
+        auto* input=tags[i].box;
+        const bool modified=input->isModified() || input->text()!=values[i];
+        input->setText(values[i]);
+        input->setModified(modified);
+      }
+    });
+  };
+  auto* apple=cameraMenu->addMenu("Apple");
+  for (auto legacy : {"iPhone 17 Pro","iPhone 17 Pro Max","iPhone 16 Pro","iPhone 16 Pro Max",
+                      "iPhone 15 Pro","iPhone 15 Pro Max"})
+    addCamera(apple,"Apple",legacy,"Main 24 mm eq. f/1.78");
+  for (auto latest : {"iPhone 18 Pro","iPhone 18 Pro Max"})
+    addCamera(apple,"Apple",latest,"Fusion Main 24 mm eq.");
+  auto* xiaomi=cameraMenu->addMenu("Xiaomi");
+  addCamera(xiaomi,"Xiaomi","Xiaomi 17 Ultra","Leica Main 23 mm eq. f/1.67");
+  addCamera(xiaomi,"Xiaomi","Xiaomi 15 Ultra","Leica Main 23 mm eq. f/1.63");
+  auto* vivo=cameraMenu->addMenu("vivo");
+  addCamera(vivo,"vivo","vivo X300 Ultra","ZEISS Main 35 mm eq.");
+  addCamera(vivo,"vivo","vivo X300 Pro","ZEISS Main 24 mm eq.");
+  addCamera(vivo,"vivo","vivo X200 Pro","ZEISS Main 23 mm eq. f/1.57");
+  auto* oppo=cameraMenu->addMenu("OPPO");
+  addCamera(oppo,"OPPO","OPPO Find X9 Ultra","Hasselblad Main 23 mm eq. f/1.5");
+  addCamera(oppo,"OPPO","OPPO Find X9 Pro","Main 23 mm eq.");
+  addCamera(oppo,"OPPO","OPPO Find X8 Ultra","Main 23 mm eq. f/1.8");
+  auto* samsung=cameraMenu->addMenu("Samsung");
+  addCamera(samsung,"Samsung","Galaxy S26 Ultra","Wide 200 MP f/1.4");
+  addCamera(samsung,"Samsung","Galaxy S25 Ultra","Wide 200 MP f/1.7");
+  auto* dji=cameraMenu->addMenu("DJI");
+  addCamera(dji,"DJI","Osmo Pocket 4","20 mm eq. f/2.0");
+  addCamera(dji,"DJI","Osmo Pocket 3","20 mm eq. f/2.0");
+  addCamera(dji,"DJI","Osmo Action 6","155 deg f/2.0-4.0");
+  auto* insta=cameraMenu->addMenu("Insta360");
+  addCamera(insta,"Insta360","Insta360 X6","Dual fisheye 7.78 mm eq.");
+  addCamera(insta,"Insta360","Insta360 X5","Dual fisheye 6 mm eq.");
+  addCamera(insta,"Insta360","Insta360 X4","Dual fisheye 6.7 mm eq.");
+  addCamera(insta,"Insta360","Insta360 Ace Pro 2","13 mm eq. f/2.6");
+  auto* cameras=cameraMenu->addMenu(title("数码相机", "Digital cameras"));
+  addCamera(cameras,"Canon","Canon EOS R6 Mark III","");
+  addCamera(cameras,"SONY","ILCE-7M4","");
+  addCamera(cameras,"FUJIFILM","X100VI","FUJINON 23 mm f/2");
+  addCamera(cameras,"RICOH IMAGING COMPANY, LTD.","RICOH GR IV","GR LENS 18.3 mm f/2.8");
   const auto* base = stream.find(IfdKind::Ifd0);
   auto* entry = base ? base->find(md::exif_tag::kDateTime) : nullptr;
   tag(title("编辑日期","Modified"), entry ? stream.string_value(*entry) : std::string{}, IfdKind::Ifd0,
@@ -128,6 +188,11 @@ inline bool edit_export_metadata(QWidget* parent, Document& doc, QSize size, QSt
     if (exportAll) *exportAll = include->isChecked();
     panel.accept();
   });
+  const int screenWidth = panel.screen()->availableGeometry().width();
+  const auto* software = tags[3].box;
+  const int textWidth = software->fontMetrics().horizontalAdvance(software->text());
+  panel.resize(std::min(screenWidth - 32, std::max(ui_text_length(580), textWidth + ui_text_length(160))),
+               panel.sizeHint().height());
   return panel.exec()==QDialog::Accepted;
 }
 }

@@ -239,7 +239,7 @@ class ShapeColorEditor final : public QWidget {
   explicit ShapeColorEditor(QWidget* parent) : QWidget(parent) {
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0,0,0,0);
-    picker_ = new PatchyColorPicker(Qt::black,this);
+    picker_ = new PatchyColorPicker(Qt::black,this);  // color-literal-ok: default document fill
     layout->addWidget(picker_);
     connect(picker_,&PatchyColorPicker::colorSelected,this,[this](QColor c){if(changed) changed(c);});
   }

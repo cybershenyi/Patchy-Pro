@@ -5,6 +5,8 @@ The canvas selection toolbar offers generative fill, AI removal and content-awar
 
 Character and both Properties panels share the three horizontal text resizing modes.
 
+The photo critique dialog pairs the submitted canvas preview with its animated score, four critique sections and request usage.
+
 Studio’s Home button opens recent files while keeping the editing session open. Choose Return to editor to resume.
 
 [Back to Patchy](../README.md) | [Screenshot gallery](screenshots.md)

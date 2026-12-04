@@ -523,7 +523,15 @@ public:
     for (const auto& line : fields.lines) {
       const auto& b = line.box;
       if (QRectF(b.x,b.y,b.width,b.height).adjusted(-1,-1,1,1).contains(point)) {
-        if(edit_(line,pixels_,fieldHint(line)))
+        const auto hint=fieldHint(line);
+        auto fitted=line;
+        if (hint["calibratedBounds"].toBool()) {
+          fitted.box={hint["x"].toDouble(),hint["y"].toDouble(),hint["w"].toDouble(),hint["h"].toDouble()};
+          fitted.quad=ocr::quad_from_box(fitted.box);
+          fitted.angle_degrees=0.;
+          fitted.words.clear();
+        }
+        if(edit_(fitted,pixels_,hint))
           reveal(QRectF(b.x,b.y,b.width,b.height).toAlignedRect().adjusted(-3,-3,3,3),true);
         return true;
       }

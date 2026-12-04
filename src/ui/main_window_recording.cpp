@@ -18,6 +18,8 @@
 #include "ui/web_export.hpp"
 #include <QBoxLayout>
 #include <QCheckBox>
+#include <QButtonGroup>
+#include <QLineEdit>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -47,6 +49,30 @@ QString caption(const char *en, const char *zh) {
   return QString::fromUtf8(
       LocalizationManager::instance().current_language() == "zh_CN" ? zh : en);
 }
+auto actionColors() {
+  return QList<QPair<QString,QString>>{
+        {caption("None","无"),{}}, {caption("Red","红色"),"#e54848"}, {caption("Orange","橙色"),"#f59636"},
+        {caption("Yellow","黄色"),"#ecd951"}, {caption("Green","绿色"),"#5aae68"},
+        {caption("Blue","蓝色"),"#469beb"}, {caption("Violet","紫色"),"#a575cf"},
+        {caption("Gray","灰色"),"#909090"}};
+}
+QIcon swatchIcon(const QString& hex, const QPalette& palette) {
+  QPixmap pix(16,16);
+  pix.fill(Qt::transparent);
+  QPainter p(&pix);
+  p.setPen(palette.color(QPalette::Text));
+  if (!hex.isEmpty()) p.setBrush(QColor(hex));
+  p.drawRect(2,2,11,11);
+  return QIcon(pix);
+}
+class ActionNameDelegate final : public QStyledItemDelegate {
+ public:
+  using QStyledItemDelegate::QStyledItemDelegate;
+  std::function<void(const QModelIndex&,QString)> rename;
+  void setModelData(QWidget* editor,QAbstractItemModel*,const QModelIndex& index) const override {
+    if (auto* field=qobject_cast<QLineEdit*>(editor)) rename(index,field->text().trimmed());
+  }
+};
 constexpr int groupType = QTreeWidgetItem::UserType + 1;
 bool is_action(const QTreeWidgetItem* item) {
   return item && item->type() != groupType && (!item->parent() || item->parent()->type() == groupType);
@@ -560,19 +586,27 @@ void MainWindow::create_action_panel() {
     connect(&command,&QCheckBox::clicked,&dialog,applyFunction);
     updateFunction();
     form.addRow(caption("Function key","功能键"),&functionRow);
-    QComboBox color;
-    color.setObjectName("actionColor");
-    color.addItem(caption("None", "无"), QString());
-    for (auto [label, hex] : QList<QPair<QString,QString>>{
-        {caption("Red","红色"),"#e54848"}, {caption("Orange","橙色"),"#f59636"},
-        {caption("Yellow","黄色"),"#ecd951"}, {caption("Green","绿色"),"#5aae68"},
-        {caption("Blue","蓝色"),"#469beb"}, {caption("Violet","紫色"),"#a575cf"},
-        {caption("Gray","灰色"),"#909090"}}) {
-      QPixmap chip(14, 14); chip.fill(QColor(hex)); color.addItem(QIcon(chip),label,hex);
-    }
+    QWidget swatches;
+    QHBoxLayout swatchRow(&swatches);
+    swatchRow.setContentsMargins(0,0,0,0);
+    swatchRow.setSpacing(3);
+    QButtonGroup colorsGroup;
     auto colors = app_settings().value("customActions/colors").toMap();
-    color.setCurrentIndex(std::max(0,color.findData(colors.value(old))));
-    form.addRow(caption("Color","颜色"), &color);
+    int swatchId=0;
+    for (const auto& [label,hex] : actionColors()) {
+      auto* button=new QToolButton(&swatches);
+      button->setObjectName(QStringLiteral("actionColor%1").arg(swatchId));
+      button->setProperty("hex",hex);
+      button->setIcon(swatchIcon(hex,dialog.palette()));
+      button->setToolTip(label);
+      button->setAccessibleName(label);
+      button->setCheckable(true);
+      colorsGroup.addButton(button,swatchId++);
+      button->setChecked(hex==colors.value(old).toString());
+      swatchRow.addWidget(button);
+    }
+    swatchRow.addStretch();
+    form.addRow(caption("Color","颜色"), &swatches);
     QDialogButtonBox buttons(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
     form.addRow(&buttons);
     connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
@@ -602,7 +636,8 @@ void MainWindow::create_action_panel() {
       }
     }
     colors.remove(old);
-    if (color.currentIndex() > 0) colors.insert(next,color.currentData());
+    if (auto* chosenColor=colorsGroup.checkedButton(); chosenColor && colorsGroup.checkedId()>0)
+      colors.insert(next,chosenColor->property("hex"));
     app_settings().setValue("customActions/colors", colors);
     auto action = cmd->action;
     hotkey_registry_.unregister_command(oldId);
@@ -632,16 +667,14 @@ void MainWindow::create_action_panel() {
     group->setChildIndicatorPolicy(QTreeWidgetItem::ShowIndicator);
     tree->moveActions(group, selection);
   });
-  connect(tree, &QWidget::customContextMenuRequested, this, [=, this](QPoint pos) {
-    auto* item = tree->itemAt(pos);
-    if (item && !item->isSelected()) tree->setCurrentItem(item);
-    QMenu menu(tree);
-    if (is_action(item)) menu.addAction(caption("Rename…", "重命名…"), this, [=, this] {
-      const auto old = item->text(0);
-      bool ok = false;
-      const auto next = QInputDialog::getText(this, caption("Rename action", "重命名动作"),
-          caption("Name", "名称"), QLineEdit::Normal, old, &ok).trimmed();
-      if (!ok || next.isEmpty() || old == next || !recording_name_.isEmpty()) return;
+  auto* nameDelegate=new ActionNameDelegate(tree);
+  tree->setItemDelegateForColumn(0,nameDelegate);
+  tree->setEditTriggers(QAbstractItemView::NoEditTriggers);
+  nameDelegate->rename=[=,this](const QModelIndex& index,const QString& next) {
+      auto* item=tree->itemFromIndex(index);
+      if (!is_action(item)) return;
+      const auto old=item->text(0);
+      if (next.isEmpty() || old==next || !recording_name_.isEmpty()) return;
       if (recorded_actions_.contains(next)) { show_status_error(caption("Name already exists", "动作名称已存在")); return; }
       const auto id = "recorded." + old;
       auto keys = hotkey_registry_.overrides();
@@ -660,6 +693,32 @@ void MainWindow::create_action_panel() {
       tree->saveGroups();
       bindShortcut(item);
       hotkey_registry_.apply_overrides(keys);
+  };
+  connect(tree,&QWidget::customContextMenuRequested,this,[=,this](QPoint pos) {
+    auto* item=tree->itemAt(pos);
+    if (item && !item->isSelected()) tree->setCurrentItem(item);
+    QMenu menu(tree);
+    if (is_action(item) && tree->columnAt(pos.x())==2) {
+      const auto name=item->text(0);
+      const auto current=app_settings().value("customActions/colors").toMap().value(name).toString();
+      for (const auto& [label,hex] : actionColors()) {
+        auto* choice=menu.addAction(swatchIcon(hex,menu.palette()),label);
+        choice->setCheckable(true);
+        choice->setChecked(current==hex);
+        choice->setData(hex);
+      }
+      if (auto* picked=menu.exec(tree->viewport()->mapToGlobal(pos))) {
+        const auto hex=picked->data().toString();
+        auto colors=app_settings().value("customActions/colors").toMap();
+        if (hex.isEmpty()) colors.remove(name); else colors.insert(name,hex);
+        app_settings().setValue("customActions/colors",colors);
+        if (auto* target=tree->named(name)) target->setData(2,Qt::UserRole,QColor(hex));
+      }
+      return;
+    }
+    if (is_action(item) && recording_name_.isEmpty()) menu.addAction(caption("Rename…","重命名…"),tree,[tree,item] {
+      item->setFlags(item->flags()|Qt::ItemIsEditable);
+      tree->editItem(item,0);
     });
     menu.addAction(caption("Create group…", "创建分组…"), groupButton, &QPushButton::click);
     menu.exec(tree->viewport()->mapToGlobal(pos));
@@ -817,12 +876,34 @@ void MainWindow::create_action_panel() {
     statusBar()->showMessage(caption("Workspace restored", "工作区、快捷键和动作已恢复"), 4000);
   });
   size_default_studio_workspace();
+  properties->raise();
   setProperty("studioDefaultDockLayout", saveState());
-  const auto state = app_settings().value("studio/dockLayout5").toByteArray();
+  const auto settings = app_settings();
+  const QString preset = active_workspace();
+  const auto state = settings.value("studio/workspaces/layouts/"+preset,
+                                    settings.value("studio/dockLayout5")).toByteArray();
+  if (auto* menuBarWindow=menuBar()->findChild<QMenu*>("windowMenu")) {
+    auto* workspaces=new QMenu(menuBarWindow);
+    workspaces->menuAction()->setMenuRole(QAction::NoRole);
+    menuBarWindow->insertMenu(menuBarWindow->actions().value(1),workspaces);
+    register_retranslation([workspaces] {workspaces->setTitle(tr("Workspace"));});
+    connect(workspaces,&QMenu::aboutToShow,this,[this,workspaces] {
+      workspaces->clear();
+      for (const auto& [id,label] : workspace_presets()) {
+        auto* action=workspaces->addAction(label,this,[this,id]{switch_studio_workspace(id);});
+        action->setCheckable(true);
+        action->setChecked(id==active_workspace());
+      }
+      workspaces->addSeparator();
+      workspaces->addAction(tr("Reset Workspace"),this,[this]{switch_studio_workspace(active_workspace(),true);});
+    });
+  }
   if (!state.isEmpty() && restoreState(state)) {
     columns->restoreCollapsed();
-  } else {
+  } else if (preset == "author") {
     setProperty("studioSizeOnDocumentOpen", true);
+  } else {
+    arrange_studio_workspace(preset);
   }
   // Older saved workspaces sometimes captured the Home Screen with Options hidden.
   // Migrate its visibility once, then respect explicit changes in the Window menu.
@@ -834,6 +915,100 @@ void MainWindow::create_action_panel() {
   QTimer::singleShot(0, this, [this] { install_title_language_button(this); });
 #endif
 }
+QList<QPair<QString,QString>> MainWindow::workspace_presets() const {
+  return {{"author",tr("Author Recommended (Default)")}, {"essentials",tr("Essentials")},
+          {"motion",tr("Motion")}, {"painting",tr("Painting")},
+          {"photography",tr("Photography")}, {"graphics",tr("Graphic and Web")}};
+}
+
+QString MainWindow::active_workspace() const {
+  const auto saved=app_settings().value("studio/workspaces/active","author").toString();
+  for (const auto& [id,label] : workspace_presets()) {
+    if (id==saved) return id;
+  }
+  return QStringLiteral("author");
+}
+
+void MainWindow::save_studio_workspace() {
+  const auto state=saveState();
+  auto settings=app_settings();
+  settings.setValue("studio/dockLayout5",state);
+  settings.setValue("studio/workspaces/layouts/"+active_workspace(),state);
+}
+
+void MainWindow::switch_studio_workspace(const QString& preset,bool reset) {
+  if (preset==active_workspace() && !reset) return;
+  const bool home=home_screen_chrome_hidden_;
+  set_home_screen_chrome_hidden(false);
+  if (!reset) save_studio_workspace();
+  for (auto* dock : findChildren<QDockWidget*>(QString(),Qt::FindDirectChildrenOnly)) {
+    if (!dock->property("foldMembers").toStringList().isEmpty())
+      if (auto* fold=dock->findChild<QToolButton*>("studioColumnFold")) fold->click();
+  }
+  auto settings=app_settings();
+  const auto state=settings.value("studio/workspaces/layouts/"+preset).toByteArray();
+  if (reset || state.isEmpty() || !restoreState(state)) arrange_studio_workspace(preset);
+  settings.setValue("studio/workspaces/active",preset);
+  setProperty("studioSizeOnDocumentOpen",false);
+  save_studio_workspace();
+  if (home) {
+    setProperty("studioLayoutBeforeBrowsing",saveState());
+    set_home_screen_chrome_hidden(true);
+  }
+}
+
+void MainWindow::arrange_studio_workspace(const QString& preset) {
+  restoreState(property("studioDefaultDockLayout").toByteArray());
+  auto* properties=findChild<QDockWidget*>("studio.propertiesDock");
+  properties->raise();
+  if (preset=="author") {
+    size_default_studio_workspace();
+    return;
+  }
+
+  const auto dock=[this](const char* name) {return findChild<QDockWidget*>(QString::fromLatin1(name));};
+  auto* layers=dock("studio.layersDock");
+  auto* channels=dock("studio.channelsDock");
+  auto* paths=dock("studio.pathsDock");
+  auto* actions=dock("customActionsDock");
+  auto* color=dock("studio.colorDock");
+  auto* palette=dock("studio.paletteDock");
+  auto* history=dock("studio.historyDock");
+  auto* info=dock("studio.infoDock");
+  const QList<QDockWidget*> panels{character_dock_,paragraph_dock_,layers,channels,paths,properties,actions,
+                                  color,palette,history,info,dock("studio.openAiToolsDock")};
+  for (auto* panel : panels) {
+    if (!panel) continue;
+    panel->hide();
+    removeDockWidget(panel);
+  }
+  QList<QDockWidget*> upper{properties};
+  QList<QDockWidget*> lower{layers};
+  if (preset=="painting") upper={color,palette,properties};
+  if (preset=="photography") upper={properties,history,info};
+  if (preset=="graphics") upper={properties,character_dock_,paragraph_dock_,palette};
+  if (preset=="motion") upper={actions,properties};
+  if (preset!="motion") lower.append(channels);
+  if (preset=="graphics") lower.append(paths);
+  addDockWidget(Qt::RightDockWidgetArea,upper.front());
+  splitDockWidget(upper.front(),layers,Qt::Vertical);
+  const auto add_tabs=[this](const QList<QDockWidget*>& group) {
+    for (auto* panel : group) {
+      if (panel!=group.front()) tabifyDockWidget(group.front(),panel);
+      panel->show();
+    }
+  };
+  add_tabs(upper);
+  add_tabs(lower);
+  for (auto* panel : panels)
+    if (panel && !upper.contains(panel) && !lower.contains(panel))
+      addDockWidget(Qt::RightDockWidgetArea,panel);
+  upper.front()->raise();
+  layers->raise();
+  resizeDocks({layers},{300},Qt::Horizontal);
+  resizeDocks({upper.front(),layers},{2,3},Qt::Vertical);
+}
+
 void MainWindow::size_default_studio_workspace() {
   auto* layers = findChild<QDockWidget*>("studio.layersDock");
   auto* properties = findChild<QDockWidget*>("studio.propertiesDock");
@@ -851,7 +1026,7 @@ void MainWindow::size_default_studio_workspace() {
   layout()->activate();
   resizeDocks({character_dock_, properties}, {280, 280}, Qt::Horizontal);
   resizeDocks({character_dock_, layers}, {typeHeight, available - typeHeight}, Qt::Vertical);
-  resizeDocks({properties, actions}, {available * 2 / 5, available * 3 / 5}, Qt::Vertical);
+  resizeDocks({properties, actions}, {available * 4 / 5, available / 5}, Qt::Vertical);
   layout()->activate();
   for (auto* panel : panels) {
     panel->setMaximumWidth(QWIDGETSIZE_MAX);

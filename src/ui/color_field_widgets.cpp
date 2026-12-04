@@ -82,8 +82,8 @@ void ColorPlaneWidget::paintEvent(QPaintEvent* event) {
   if(property("compactPlane").toBool()){
     painter.setRenderHint(QPainter::Antialiasing); painter.setBrush(Qt::NoBrush);
     const QPointF at(std::clamp(cursor_x,6.,std::max(6.,max_x-6.)),std::clamp(cursor_y,6.,std::max(6.,max_y-6.)));
-    painter.setPen(QPen(Qt::black,3)); painter.drawEllipse(at,5,5);
-    painter.setPen(QPen(Qt::white,2)); painter.drawEllipse(at,5,5);
+    painter.setPen(QPen(Qt::black,3)); painter.drawEllipse(at,5,5);  // color-literal-ok: contrast over sampled color
+    painter.setPen(QPen(Qt::white,2)); painter.drawEllipse(at,5,5);  // color-literal-ok: contrast over sampled color
   } else draw_crosshair_marker(painter,QPointF(cursor_x,cursor_y));
 }
 
@@ -134,7 +134,7 @@ void HueSliderWidget::paintEvent(QPaintEvent* event) {
     painter.setRenderHint(QPainter::Antialiasing);
     painter.setPen(Qt::NoPen); painter.setBrush(gradient);
     painter.drawRoundedRect(track,track.height()/2,track.height()/2);
-    painter.setPen(QPen(Qt::white,2)); painter.setBrush(QColor::fromHsv(source_.hue(),255,255));
+    painter.setPen(QPen(Qt::white,2)); painter.setBrush(QColor::fromHsv(source_.hue(),255,255));  // color-literal-ok: contrast over sampled color
     painter.drawEllipse(QPointF(track.left()+track.width()*source_.hue()/359.,track.center().y()),6,6);
     return;
   }

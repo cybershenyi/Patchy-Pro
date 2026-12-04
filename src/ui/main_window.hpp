@@ -4885,6 +4885,11 @@ private:
   int home_screen_hidden_column_width_{0};
   void set_home_screen_chrome_hidden(bool hidden);
   void size_default_studio_workspace();
+  QString active_workspace() const;
+  QList<QPair<QString, QString>> workspace_presets() const;
+  void save_studio_workspace();
+  void switch_studio_workspace(const QString& preset, bool reset = false);
+  void arrange_studio_workspace(const QString& preset);
   // The toolbars and the status bar of the Home Screen's hiding (the column is separate).
   void hide_home_screen_bars();
   bool home_screen_bars_pending_{false};

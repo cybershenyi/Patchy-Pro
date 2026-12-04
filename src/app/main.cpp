@@ -5,6 +5,7 @@
 #include "ui/theme_script_host.hpp"
 #include "ui/app_data_migration.hpp"
 #include "ui/app_settings.hpp"
+#include "ui/studio_workspace_backup.hpp"
 #include "ui/ui_font.hpp"
 #include "ui/ui_text_size.hpp"
 #include "ui/background_workers.hpp"
@@ -502,6 +503,9 @@ int main(int argc, char* argv[]) {
   if (qgetenv("QT_QPA_PLATFORM").split(':').first() == "offscreen") {
     qputenv("DBUS_SESSION_BUS_ADDRESS", "disabled:");
   }
+#endif
+#ifndef Q_OS_WASM
+  if (!headless_mode && !connector_mode) patchy::ui::apply_pending_settings_backup();
 #endif
   patchy::startup_trace::Scope gui_scale_phase("settings.gui_scale");
   apply_gui_scale_factor();

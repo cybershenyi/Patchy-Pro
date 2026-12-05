@@ -21,7 +21,7 @@ QRect bigbang_avatar(const QImage&);
 using RecognizedFieldEdit = std::function<bool(const ocr::Line&, const QImage&, const QJsonObject&)>;
 QJsonArray assistant_recognized_fields(CanvasWidget*);
 bool pick_assistant_field(CanvasWidget*, const QString& key);
-bool press_bigbang_field(CanvasWidget* canvas, QPointF position);
+bool press_bigbang_field(CanvasWidget* canvas, QPointF position, bool edit = true);
 void scan_editable_fields(CanvasWidget* canvas,QImage image,const QString& path,RecognizedFieldEdit edit,
                           std::function<void(QString)> status,std::function<void(QRect)> avatar);
 void sync_bigbang_dates(Document&,LayerId,const std::function<bool(Layer&,const QString&)>& replace);

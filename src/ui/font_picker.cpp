@@ -1,4 +1,5 @@
 #include "ui/font_picker.hpp"
+#include "ui/localization.hpp"
 
 #include "ui/action_icons.hpp"
 #include "ui/app_settings.hpp"
@@ -817,6 +818,26 @@ public:
         } else if (pending_.size() == pending_before) {
           ++hidden_matches;
         }
+      }
+      if (!favorites_only_) {
+        for (const auto& candidate : font_app_search_families(text)) {
+          const bool installed = std::ranges::any_of(families_, [&](const QString& family) {
+            return font_brand_family_matches(family, candidate) ||
+                   font_brand_family_matches(names_.display_name(family), candidate);
+          });
+          if (!installed) {
+            const auto suffix = LocalizationManager::instance().current_language().startsWith("zh")
+                ? QStringLiteral("（未安装）") : QStringLiteral(" (Not installed)");
+            rows.push_back({FontPickerRowKind::empty_note, candidate + suffix, false});
+          }
+        }
+      }
+      const auto brand = font_brand_search_family(text);
+      if (!brand.isEmpty()) {
+        std::stable_partition(rows.begin(),rows.end(),[&](const FontListRow& row) {
+          return row.kind!=FontPickerRowKind::family || row.text.compare(text,Qt::CaseInsensitive)==0 ||
+              names_.display_name(row.text).compare(text,Qt::CaseInsensitive)==0;
+        });
       }
     } else if (!favorites_only_) {
       for (const auto& family : families_) {

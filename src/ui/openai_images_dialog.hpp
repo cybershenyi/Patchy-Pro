@@ -85,6 +85,7 @@ class OpenAiImagesDialog final : public QDialog {
   // then have nowhere to go.
   explicit OpenAiImagesDialog(MainWindow* window, QWidget* parent = nullptr, bool docked = false);
   void show_operation(Tab tab, bool focus_prompt = true);
+  bool stage_assistant_request(Tab tab, const QString& prompt, const QList<QImage>& references, bool dealer);
   bool wants_selection_preview() const;
   void set_selection_preview(const QImage& image, QSize bounds = {});
   int selection_expansion() const;
@@ -141,6 +142,9 @@ class OpenAiImagesDialog final : public QDialog {
     int scope{-1};
     int expansion{1};
     QElapsedTimer elapsed;
+    qint64 finished_ms{};
+    double low_cny{-1}, high_cny{-1};
+    bool estimated{};
     QSize request_size;
     bool finished{};
     QString status;
@@ -287,6 +291,8 @@ class OpenAiImagesDialog final : public QDialog {
   openai::Provider task_provider_{openai::Provider::OpenAI};
   int task_input_images_{0};
   QString task_cost_;
+  double task_low_cny_{-1}, task_high_cny_{-1};
+  bool task_estimated_{};
   void remember_image_cost(const openai::GenerateResult& result);
   QString task_quality_;
   QString task_dimensions_;

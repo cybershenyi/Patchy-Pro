@@ -78,6 +78,9 @@ OneStepPanel::OneStepPanel(QTabWidget* tabs) : QListWidget(tabs), tabs_(tabs), s
   credit_->setObjectName("oneStepCredit");
   credit_->setAlignment(Qt::AlignCenter);
   credit_->setWordWrap(true);
+  auto credit_font = credit_->font();
+  if (credit_font.pointSizeF() > 2) credit_font.setPointSizeF(credit_font.pointSizeF() - 1);
+  credit_->setFont(credit_font);
   set_themed_style(*credit_,"color:@text_secondary;background:transparent;");
   layoutCredit();
   setViewMode(QListView::ListMode);
@@ -141,7 +144,7 @@ OneStepPanel::OneStepPanel(QTabWidget* tabs) : QListWidget(tabs), tabs_(tabs), s
 void OneStepPanel::layoutCredit() {
   if (!credit_) return;
   const bool zh=LocalizationManager::instance().current_language().startsWith("zh");
-  credit_->setText(zh ? QStringLiteral("灵感来源于锤子科技 OneStep") : QStringLiteral("Inspired by Smartisan OneStep"));
+  credit_->setText(zh ? QStringLiteral("灵感来源于\n锤子科技OneStep") : QStringLiteral("Inspired by\nSmartisan OneStep"));
   const int w=std::max(1,width()-12);
   const int h=std::max(credit_->fontMetrics().height(),credit_->heightForWidth(w))+8;
   if(viewportMargins().bottom()!=h) setViewportMargins(0,0,0,h);

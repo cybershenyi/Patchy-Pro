@@ -2619,12 +2619,14 @@ void ui_text_options_bar_groups_its_controls() {
       return first;
     };
     CHECK(at(QStringLiteral("textSmoothingCombo")) < 0);
-    CHECK(run_at({QStringLiteral("textSizeSpin"), QStringLiteral("|"), QStringLiteral("textFauxBoldButton"),
-                  QStringLiteral("textFauxItalicButton"), QStringLiteral("textUnderlineButton"), QStringLiteral("|"),
+    for (const char* name : {"textFauxBoldButton", "textFauxItalicButton", "textUnderlineButton",
+                             "textRtlButton", "textWarpButton"}) {
+      CHECK(at(QLatin1String(name)) < 0);
+    }
+    CHECK(run_at({QStringLiteral("textSizeSpin"), QStringLiteral("|"),
                   QStringLiteral("textColorButton"), QStringLiteral("|"), QStringLiteral("textAlignLeftButton"),
                   QStringLiteral("textAlignCenterButton"), QStringLiteral("textAlignRightButton"),
                   QStringLiteral("|"), QStringLiteral("textJustifyButton"), QStringLiteral("textOrientationButton"),
-                  QStringLiteral("textRtlButton"), QStringLiteral("|"), QStringLiteral("textWarpButton"),
                   QStringLiteral("|"), QStringLiteral("textCharacterButton")}) >= 0);
     std::printf("  text%s row right edge: %d of %d px\n", suffix.c_str(), options_row_extent(*options).first,
                 options->width());
@@ -2632,7 +2634,7 @@ void ui_text_options_bar_groups_its_controls() {
     // and their checked face differs from the unchecked one.
     auto* justify = window.findChild<QPushButton*>(QStringLiteral("textJustifyButton"));
     CHECK(justify != nullptr);
-    for (const char* name : {"textOrientationButton", "textRtlButton"}) {
+    for (const char* name : {"textOrientationButton"}) {
       auto* toggle = window.findChild<QPushButton*>(QLatin1String(name));
       CHECK(toggle != nullptr);
       if (toggle == nullptr || justify == nullptr) {
@@ -10553,7 +10555,6 @@ void ui_options_bar_tracks_active_tool() {
   auto* text_font = window.findChild<QFontComboBox*>(QStringLiteral("textFontCombo"));
   auto* text_size = window.findChild<QDoubleSpinBox*>(QStringLiteral("textSizeSpin"));
   auto* text_style = window.findChild<QComboBox*>(QStringLiteral("textStyleCombo"));
-  auto* text_bold = window.findChild<QPushButton*>(QStringLiteral("textFauxBoldButton"));
   auto* text_color = window.findChild<QToolButton*>(QStringLiteral("textColorButton"));
   auto* brush_size = window.findChild<QSpinBox*>(QStringLiteral("brushSizeSpin"));
   auto* brush_size_slider = window.findChild<QSlider*>(QStringLiteral("brushSizeSlider"));
@@ -10586,7 +10587,6 @@ void ui_options_bar_tracks_active_tool() {
   CHECK(text_size->buttonSymbols() == QAbstractSpinBox::NoButtons);
   CHECK(text_size->minimum() <= 0.01);
   CHECK(text_style != nullptr);
-  CHECK(text_bold != nullptr);
   CHECK(text_color != nullptr);
   CHECK(brush_size != nullptr);
   CHECK(brush_size_slider != nullptr);

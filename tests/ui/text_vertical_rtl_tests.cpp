@@ -1596,7 +1596,7 @@ void ui_rtl_alignment_controls_show_and_set_sides() {
   auto* center = window.findChild<QPushButton*>(QStringLiteral("textAlignCenterButton"));
   auto* right = window.findChild<QPushButton*>(QStringLiteral("textAlignRightButton"));
   auto* justify = window.findChild<QPushButton*>(QStringLiteral("textJustifyButton"));
-  auto* rtl_toggle = window.findChild<QPushButton*>(QStringLiteral("textRtlButton"));
+  auto* rtl_toggle = require_action(window, "typeDirectionRightToLeftAction");
   CHECK(layer_list != nullptr && left != nullptr && center != nullptr && right != nullptr && justify != nullptr &&
         rtl_toggle != nullptr);
   CHECK(layer_named("Rtl") != nullptr && layer_named("Ltr") != nullptr && layer_named("Mixed") != nullptr &&
@@ -1683,7 +1683,8 @@ void ui_rtl_alignment_controls_show_and_set_sides() {
   CHECK(stored("Ltr") == QStringList{QStringLiteral("right")});
   CHECK(ink_columns(*layer_named("Ltr")).first > 190);
   CHECK(bar_alignment(window) == QStringLiteral("right"));
-  click(rtl_toggle);
+  if (rtl_toggle != nullptr) rtl_toggle->trigger();
+  QApplication::processEvents();
   report("RTL on", "Ltr");
   CHECK(stored("Ltr") == QStringList{QStringLiteral("right")});
   CHECK(ink_columns(*layer_named("Ltr")).second < 190);

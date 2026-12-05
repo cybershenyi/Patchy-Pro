@@ -1,7 +1,10 @@
 #include "ui/tool_palette_footer.hpp"
 
 #include "ui/theme_palette.hpp"
+#include "ui/app_settings.hpp"
+#include "ui/action_icons.hpp"
 #include "ui/icon_theme.hpp"
+#include "ui/project_ledger.hpp"
 #include "ui/theme_qss.hpp"
 #include <QDesktopServices>
 #include <QHBoxLayout>
@@ -10,11 +13,14 @@
 #include <QAction>
 #include <QCoreApplication>
 #include <QEvent>
+#include <QFileInfo>
 #include <QResizeEvent>
 #include <QPaintEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPen>
+#include <QPropertyAnimation>
+#include <QTimer>
 
 #include <algorithm>
 
@@ -26,7 +32,8 @@ constexpr int kSwatchSize = 22;
 constexpr int kGlyphSize = 14;
 // QToolBar#toolPalette's border-right (main_window_theme.cpp).
 constexpr int kPaletteBorder = 1;
-constexpr int kProfileRowHeight = 21;
+constexpr int kLedgerHeight = 52;
+constexpr int kArchiveHeight = 32;
 
 QColor ink_for(const QWidget& widget) {
   const auto& palette = theme();
@@ -182,32 +189,165 @@ ToolPaletteFooter::ToolPaletteFooter(QAction* default_colors, QAction* swap_colo
   quick_mask_->setIconSize(QSize(22, 22));
   // The QSS polish resizes the button after construction.
   quick_mask_->installEventFilter(this);
-  profile_links_ = new QWidget(this);
-  profile_links_->setObjectName(QStringLiteral("studioProfileLinks"));
-  auto* profiles = new QHBoxLayout(profile_links_);
-  profiles->setContentsMargins(0,0,0,0);
-  profiles->setSpacing(0);
-  const auto addProfile = [this,profiles](const QString& platform,const QString& icon) {
-    auto* button=new QToolButton(profile_links_);
-    button->setObjectName(icon);
-    button->setIcon(themed_svg_icon(icon));
-    button->setToolTip(platform);
-    button->setAccessibleName(platform);
-    button->setCursor(Qt::PointingHandCursor);
-    button->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Ignored);
-    set_themed_style(*button, QStringLiteral(
-        "QToolButton{background:transparent;border:0;min-width:0;min-height:0;padding:0;}"
-        "QToolButton:hover,QToolButton:pressed{background:@button_hover_bg;border-radius:3px;}"));
-    profiles->addWidget(button,1);
-    connect(button,&QToolButton::clicked,this,[button] {
-      const auto url=button->property("profileUrl").toUrl();
-      if (url.isValid() && url.scheme()==QStringLiteral("https")) QDesktopServices::openUrl(url);
-    });
-  };
-  addProfile(QStringLiteral("GitHub"), QStringLiteral("profile-github"));
-  addProfile(QStringLiteral("小红书"), QStringLiteral("profile-rednote"));
-  addProfile(QStringLiteral("哔哩哔哩"), QStringLiteral("profile-bilibili"));
   set_scale(1.0);
+}
+
+void ToolPaletteFooter::configure_archive(std::function<void(const QString&)> open) {
+  archive_button_ = new QToolButton(parentWidget());
+  archive_button_->setObjectName(QStringLiteral("projectLedgerReopenArchive"));
+  archive_button_->setAutoRaise(true);
+  archive_button_->setCursor(Qt::PointingHandCursor);
+  archive_button_->setFocusPolicy(Qt::StrongFocus);
+  connect(archive_button_, &QToolButton::clicked, this, [open = std::move(open)] {
+    open(app_settings().value("studio/recentF10Path").toString());
+  });
+  refresh_archive();
+}
+
+void ToolPaletteFooter::refresh_archive() {
+  if (!archive_button_) return;
+  auto settings = app_settings();
+  const auto path = settings.value("studio/recentF10Path").toString();
+  archive_button_->setVisible(!path.isEmpty());
+  if (!path.isEmpty()) {
+    QPixmap thumbnail;
+    thumbnail.loadFromData(settings.value("studio/recentF10Thumbnail").toByteArray());
+    const auto title = project_ledger::label("刚保存的 PSD", "Last saved PSD");
+    archive_button_->setIcon(thumbnail.isNull() ? style()->standardIcon(QStyle::SP_FileIcon) : QIcon(thumbnail));
+    archive_button_->setAccessibleName(title);
+    archive_button_->setToolTip(project_ledger::label("重新打开刚保存的 PSD", "Reopen the last saved PSD") +
+                                QLatin1Char('\n') + QFileInfo(path).fileName());
+  }
+  apply_rows();
+}
+
+void ToolPaletteFooter::configure_ledger(std::function<QJsonObject()> current, std::function<bool(QJsonObject)> save) {
+  ledger_current_=std::move(current);
+  ledger_save_=std::move(save);
+  ledger_rows_=new QWidget(parentWidget());
+  ledger_rows_->setObjectName("projectLedgerFields");
+  auto* rows=new QVBoxLayout(ledger_rows_);
+  rows->setContentsMargins(3,3,3,2);
+  rows->setSpacing(3);
+  ledger_customer_=new QLineEdit(ledger_rows_);
+  ledger_fee_=new QLineEdit(ledger_rows_);
+  ledger_customer_->setObjectName("projectLedgerCustomer");
+  ledger_fee_->setObjectName("projectLedgerFee");
+  ledger_customer_->setMaxLength(150);
+  ledger_fee_->setMaxLength(20);
+  set_themed_style(*ledger_rows_,QStringLiteral(
+      "QWidget#projectLedgerFields{background:transparent;border:0;}"
+      "QLabel#projectLedgerCurrency{color:@text_secondary;font-weight:600;}"
+      "QLineEdit{min-width:0;min-height:0;padding:1px 4px;background:@field_bg;color:@text_primary;"
+      "border:1px solid @field_border;border-radius:5px;} QLineEdit:focus{border-color:@accent;}"
+      "QLineEdit#projectLedgerFee{padding:1px 2px;}"
+      "QToolButton#projectLedgerSave{min-width:0;min-height:0;padding:0;background:transparent;border:1px solid transparent;border-radius:5px;}"
+      "QToolButton#projectLedgerSave:hover{background:@button_hover_bg;border-color:@accent;}"));
+  rows->addWidget(ledger_customer_,1);
+  auto* paymentRow = new QHBoxLayout;
+  paymentRow->setSpacing(2);
+  auto* yuan = new QLabel(QStringLiteral("¥"),ledger_rows_);
+  yuan->setObjectName("projectLedgerCurrency");
+  yuan->setAlignment(Qt::AlignCenter);
+  yuan->setFixedWidth(11);
+  yuan->setToolTip(QStringLiteral("人民币"));
+  paymentRow->addWidget(yuan);
+  paymentRow->addWidget(ledger_fee_,1);
+  auto* saveButton=new QToolButton(ledger_rows_);
+  saveButton->setObjectName("projectLedgerSave");
+  saveButton->setAutoRaise(true);
+  saveButton->setFixedSize(17,18);
+  saveButton->setIconSize({12,12});
+  saveButton->setCursor(Qt::PointingHandCursor);
+  const auto makeCheck = [](bool saved) {
+    return themed_glyph_icon(saved ? "ledger-confirmed" : "ledger-confirm", 12, &ThemePalette::icon_ink,
+        [saved](QPainter& painter, const QColor& ink) {
+          const QColor color = saved ? (ink.lightnessF() > 0.5 ? QColor("#7de8a3") : QColor("#167446")) : ink;
+          painter.setPen(QPen(color, 1.45, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+          painter.drawPolyline(QPolygonF{{2.2, 6.1}, {4.8, 8.7}, {9.8, 3.6}});
+        });
+  };
+  saveButton->setIcon(makeCheck(false));
+  auto* bounce = new QPropertyAnimation(saveButton, "iconSize", saveButton);
+  bounce->setDuration(250);
+  bounce->setStartValue(QSize(11, 11));
+  bounce->setKeyValueAt(0.45, QSize(16, 16));
+  bounce->setEndValue(QSize(12, 12));
+  for (auto* input : {ledger_customer_, ledger_fee_}) {
+    connect(input, &QLineEdit::textEdited, saveButton, [saveButton, makeCheck, bounce] {
+      bounce->stop();
+      saveButton->setIconSize({12, 12});
+      saveButton->setIcon(makeCheck(false));
+    });
+  }
+  paymentRow->addWidget(saveButton);
+  rows->addLayout(paymentRow,1);
+  const auto openDetails=[this] {
+    if (auto edited=project_ledger::edit(window(),ledger_current_())) ledger_save_(std::move(*edited));
+    refresh_ledger(true,true);
+  };
+  for (auto* input : {ledger_customer_,ledger_fee_}) {
+    input->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+    input->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(input,&QLineEdit::customContextMenuRequested,this,[input,openDetails](const QPoint& pos) {
+      std::unique_ptr<QMenu> menu(input->createStandardContextMenu());
+      menu->addSeparator();
+      menu->addAction(project_ledger::label("订单详情","Order details"),input,openDetails);
+      menu->exec(input->mapToGlobal(pos));
+    });
+  }
+  const auto commit = [this, saveButton, makeCheck, bounce] {
+    if (!ledger_rows_->isVisible()) return;
+    auto order=ledger_current_();
+    if (ledger_customer_->isModified()) order["customer"]=ledger_customer_->text().trimmed();
+    if (ledger_fee_->isModified()) {
+      order["currency"] = QStringLiteral("CNY");
+      if (ledger_fee_->text().trimmed().isEmpty()) order.remove("fee");
+      else if (const auto amount=project_ledger::inputAmount(ledger_fee_->text())) order["fee"]=*amount;
+      else {
+        QToolTip::showText(ledger_fee_->mapToGlobal(QPoint(0,ledger_fee_->height())),
+            project_ledger::label("请输入有效的订单金额","Enter a valid order amount"),ledger_fee_);
+        return;
+      }
+    }
+    if ((!ledger_customer_->isModified() && !ledger_fee_->isModified()) || !ledger_save_(order)) return;
+    ledger_customer_->setModified(false);
+    ledger_fee_->setModified(false);
+    refresh_ledger(true);
+    saveButton->setIcon(makeCheck(true));
+    bounce->start();
+    QToolTip::showText(saveButton->mapToGlobal(QPoint(saveButton->width(), 0)),
+                       project_ledger::label("已保存", "Saved"), saveButton, QRect(), 1500);
+  };
+  connect(saveButton,&QToolButton::clicked,this,commit);
+  connect(ledger_customer_,&QLineEdit::editingFinished,this,commit);
+  connect(ledger_fee_,&QLineEdit::editingFinished,this,commit);
+  refresh_ledger(false);
+}
+
+void ToolPaletteFooter::refresh_ledger(bool active, bool replaceDraft) {
+  if (!ledger_rows_) return;
+  const auto order=active ? ledger_current_() : QJsonObject{};
+  if (!active || replaceDraft || !ledger_customer_->isModified()) ledger_customer_->setText(order["customer"].toString());
+  if (!active || replaceDraft || !ledger_fee_->isModified()) ledger_fee_->setText(order["fee"].isDouble() ? project_ledger::units(order["fee"].toInteger()) : QString());
+  retranslate_ledger();
+  const bool wasShown=!ledger_rows_->isHidden();
+  ledger_rows_->setVisible(active);
+  if (wasShown!=active) apply_rows();
+}
+
+void ToolPaletteFooter::retranslate_ledger() {
+  if (!ledger_rows_) return;
+  ledger_customer_->setPlaceholderText(project_ledger::label("客户名","Client"));
+  ledger_fee_->setPlaceholderText(QStringLiteral("0.00"));
+  if (auto* save=ledger_rows_->findChild<QToolButton*>("projectLedgerSave")) {
+    save->setToolTip(project_ledger::label("保存记账","Save order"));
+    save->setAccessibleName(save->toolTip());
+  }
+  ledger_customer_->setToolTip(project_ledger::label("客户名 · 右键打开订单详情","Customer · Right-click for order details"));
+  ledger_fee_->setToolTip(project_ledger::label("项目记账 · 输入人民币金额并点右侧勾保存 · 右键查看详情","Project ledger · Enter a CNY amount and click the checkmark to save"));
+  ledger_customer_->setAccessibleName(project_ledger::label("客户昵称","Customer"));
+  ledger_fee_->setAccessibleName(project_ledger::label("订单金额","Agreed fee"));
 }
 
 void ToolPaletteFooter::set_scale(double palette_factor) {
@@ -250,7 +390,9 @@ void ToolPaletteFooter::apply_rows() {
     screen_mode_->setVisible(screen_mode_shown);
   }
   height_ = (shows_colors_ ? well_height_ : 0) + (shows_quick_mask_ ? length(kQuickMaskRowHeight) : 0) +
-            (screen_mode_shown ? length(kScreenModeRowHeight) : 0) + length(kProfileRowHeight);
+            (screen_mode_shown ? length(kScreenModeRowHeight) : 0) +
+            (ledger_rows_ && !ledger_rows_->isHidden() ? length(kLedgerHeight) : 0) +
+            (archive_button_ && !archive_button_->isHidden() ? length(kArchiveHeight) : 0);
   setFixedHeight(height_);
   place_controls();
   updateGeometry();
@@ -261,9 +403,6 @@ void ToolPaletteFooter::apply_rows() {
 }
 
 void ToolPaletteFooter::set_center_x(double x) {
-  if (x == center_x_) {
-    return;
-  }
   center_x_ = x;
   place_controls();
 }
@@ -306,13 +445,19 @@ void ToolPaletteFooter::place_controls() {
     screen_mode_->move(left + std::max(0, (cell - mode_size.width()) / 2),
                        row_top + std::max(0, (length(kScreenModeRowHeight) - mode_size.height()) / 2));
   }
-  const auto profile_height=length(kProfileRowHeight);
-  const auto profile_width=std::max(1,std::min(width()-4,length(58)));
-  profile_links_->setGeometry(std::max(0,(width()-profile_width)/2),height_-profile_height,
-                              profile_width,profile_height);
-  const auto icon_size=std::min(length(15),profile_width/3);
-  for (auto* button : profile_links_->findChildren<QToolButton*>())
-    button->setIconSize(QSize(icon_size,icon_size));
+  int bottom = parentWidget()->height() - parentWidget()->contentsMargins().bottom() - 2;
+  if (ledger_rows_ && !ledger_rows_->isHidden()) {
+    const int budgetHeight = length(kLedgerHeight);
+    bottom -= budgetHeight;
+    ledger_rows_->setGeometry(1, std::max(0, bottom), std::max(1, width() - 3), budgetHeight);
+    ledger_rows_->raise();
+  }
+  if (archive_button_ && !archive_button_->isHidden()) {
+    const auto rowHeight = length(kArchiveHeight);
+    archive_button_->setIconSize(QSize(length(24), length(24)));
+    archive_button_->setGeometry(1, std::max(0, bottom - rowHeight), std::max(1, width() - 3), rowHeight);
+    archive_button_->raise();
+  }
 }
 
 void ToolPaletteFooter::set_screen_mode_button(QToolButton* button) {

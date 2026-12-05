@@ -119,84 +119,36 @@ QPushButton* bar_button(patchy::ui::MainWindow& window, const char* name) {
   return button;
 }
 
-// The bar's B / I / U are the Character panel's faux bold, faux italic and underline: one undo
-// step each, and the bar and the panel show each other's changes.
+// Styling remains available in Character while the Type bar stays compact.
 void ui_text_options_bar_style_toggles_follow_the_character_panel() {
   patchy::test::register_test_fonts(patchy::test::TestFontRole::UiDefault);
   patchy::ui::MainWindow window;
   const auto ids = build_bar_text_layers(window);
   show_window(window);
-  require_canvas(window)->set_zoom(1.0);
   auto& document = MainWindowTestAccess::document(window);
   require_action_by_text(window, QStringLiteral("Type"))->trigger();
-  auto* bold = bar_button(window, "textFauxBoldButton");
-  auto* italic = bar_button(window, "textFauxItalicButton");
-  auto* underline = bar_button(window, "textUnderlineButton");
-  if (bold == nullptr || italic == nullptr || underline == nullptr) {
-    return;
-  }
-  CHECK(bold->isVisible() && italic->isVisible() && underline->isVisible());
-  CHECK(bold->focusPolicy() == Qt::NoFocus);
   select_row(window, QStringLiteral("Beta"));
-  CHECK(bold->isEnabled() && !bold->isChecked() && !italic->isChecked() && !underline->isChecked());
-
+  for (const char* name : {"textFauxBoldButton", "textFauxItalicButton", "textUnderlineButton"})
+    CHECK(window.findChild<QPushButton*>(QLatin1String(name)) == nullptr);
+  auto* panel = bar_button(window, "textCharacterButton");
+  if (panel == nullptr) return;
+  panel->click();
+  QApplication::processEvents();
+  auto* bold = window.findChild<QPushButton*>("textCharacterFauxBold");
+  auto* italic = window.findChild<QPushButton*>("textCharacterFauxItalic");
+  auto* underline = window.findChild<QPushButton*>("textCharacterUnderlineButton");
+  CHECK(bold && italic && underline);
+  if (!bold || !italic || !underline) return;
   const auto depth = MainWindowTestAccess::active_session_undo_depth(window);
   bold->click();
   QApplication::processEvents();
   CHECK(MainWindowTestAccess::active_session_undo_depth(window) == depth + 1);
   CHECK(first_line_column(document, ids.beta, patchy::kLayerMetadataTextRuns, 11).toInt() != 0);
   CHECK(first_line_column(document, ids.alpha, patchy::kLayerMetadataTextRuns, 11).toInt() == 0);
-  CHECK(bold->isChecked());
-
-  bool drove = false;
-  QTimer::singleShot(0, guarded([&] {
-    auto* dialog = window.findChild<QDialog*>(QStringLiteral("textCharacterDialog"));
-    CHECK(dialog != nullptr);
-    if (dialog == nullptr) {
-      return;
-    }
-    auto* panel_bold = dialog->findChild<QPushButton*>(QStringLiteral("textCharacterFauxBold"));
-    auto* panel_italic = dialog->findChild<QPushButton*>(QStringLiteral("textCharacterFauxItalic"));
-    auto* panel_underline = dialog->findChild<QPushButton*>(QStringLiteral("textCharacterUnderlineButton"));
-    CHECK(panel_bold != nullptr && panel_italic != nullptr && panel_underline != nullptr);
-    if (panel_bold != nullptr && panel_italic != nullptr && panel_underline != nullptr) {
-      // Bar to panel.
-      CHECK(panel_bold->isChecked() && !panel_italic->isChecked() && !panel_underline->isChecked());
-      italic->click();
-      QApplication::processEvents();
-      CHECK(panel_italic->isChecked());
-      // Panel to bar.
-      panel_underline->click();
-      QApplication::processEvents();
-      CHECK(underline->isChecked());
-      panel_bold->click();
-      QApplication::processEvents();
-      CHECK(!bold->isChecked());
-      drove = true;
-    }
-    dialog->reject();
-  }));
-  bar_button(window, "textCharacterButton")->click();
+  italic->click();
+  underline->click();
   QApplication::processEvents();
-  CHECK(drove);
-  CHECK(MainWindowTestAccess::active_session_undo_depth(window) == depth + 4);
-  CHECK(first_line_column(document, ids.beta, patchy::kLayerMetadataTextRuns, 11).toInt() == 0);
-  CHECK(first_line_column(document, ids.beta, patchy::kLayerMetadataTextRuns, 13).toInt() != 0);
-
-  // The bar follows the selection, and undo.
-  select_row(window, QStringLiteral("Alpha"));
-  CHECK(!bold->isChecked() && !italic->isChecked() && !underline->isChecked());
-  select_row(window, QStringLiteral("Beta"));
-  CHECK(!bold->isChecked() && italic->isChecked() && underline->isChecked());
-  require_action_by_text(window, QStringLiteral("Undo"))->trigger();
-  QApplication::processEvents();
-  select_row(window, QStringLiteral("Beta"));
-  CHECK(bold->isChecked() && italic->isChecked() && underline->isChecked());
-
-  // With no text layer to edit there is nothing to toggle.
-  select_row(window, QStringLiteral("Background"));
-  CHECK(!bold->isEnabled() && !bold->isChecked());
-  CHECK(!bar_button(window, "textRtlButton")->isEnabled());
+  CHECK(italic->isChecked() && underline->isChecked());
 }
 
 // Justify sits on top of L / C / R: L, C and R name the last line, Justify all shows Justify
@@ -300,70 +252,24 @@ void ui_text_options_bar_justify_toggle_sets_the_justify_modes() {
   CHECK(justify->isEnabled());
 }
 
-// RTL is checked only for an explicit right to left paragraph; a press sets right to left, the
-// next left to right, and the Paragraph panel's Direction list follows both ways.
+// Paragraph direction stays available in the Type menu after it moves off the bar.
 void ui_text_options_bar_rtl_toggle_sets_the_paragraph_direction() {
   patchy::test::register_test_fonts(patchy::test::TestFontRole::UiDefault);
   patchy::ui::MainWindow window;
   const auto ids = build_bar_text_layers(window);
   show_window(window);
-  require_canvas(window)->set_zoom(1.0);
   auto& document = MainWindowTestAccess::document(window);
   require_action_by_text(window, QStringLiteral("Type"))->trigger();
-  auto* rtl = bar_button(window, "textRtlButton");
-  auto* vertical = bar_button(window, "textOrientationButton");
-  if (rtl == nullptr || vertical == nullptr) {
-    return;
-  }
-  CHECK(rtl->isVisible() && rtl->focusPolicy() == Qt::NoFocus);
-  // Issue 673 follow-up: an icon button, named for screen readers, explained by its tooltip.
-  CHECK(rtl->text().isEmpty() && !rtl->icon().isNull());
-  CHECK(rtl->accessibleName() == QStringLiteral("RTL") && !rtl->toolTip().isEmpty());
+  CHECK(window.findChild<QPushButton*>("textRtlButton") == nullptr);
   select_row(window, QStringLiteral("Beta"));
-  CHECK(rtl->isEnabled() && !rtl->isChecked());
   const auto depth = MainWindowTestAccess::active_session_undo_depth(window);
-  rtl->click();
+  require_action(window, "typeDirectionRightToLeftAction")->trigger();
   QApplication::processEvents();
   CHECK(MainWindowTestAccess::active_session_undo_depth(window) == depth + 1);
   CHECK(direction_of(document, ids.beta) == QStringLiteral("rtl"));
-  CHECK(rtl->isChecked());
-  rtl->click();
+  require_action(window, "typeDirectionLeftToRightAction")->trigger();
   QApplication::processEvents();
   CHECK(direction_of(document, ids.beta) == QStringLiteral("ltr"));
-  CHECK(!rtl->isChecked());
-  // Type > Direction: Right to left checks it, Auto does not.
-  require_action(window, "typeDirectionRightToLeftAction")->trigger();
-  QApplication::processEvents();
-  CHECK(rtl->isChecked());
-  require_action(window, "typeDirectionAutoAction")->trigger();
-  QApplication::processEvents();
-  CHECK(!rtl->isChecked());
-
-  bool drove = false;
-  QTimer::singleShot(0, guarded([&] {
-    auto* dialog = window.findChild<QDialog*>(QStringLiteral("textParagraphDialog"));
-    CHECK(dialog != nullptr);
-    if (dialog == nullptr) {
-      return;
-    }
-    auto* direction = dialog->findChild<QComboBox*>(QStringLiteral("textDirectionCombo"));
-    CHECK(direction != nullptr);
-    if (direction != nullptr) {
-      direction->setCurrentIndex(direction->findData(static_cast<int>(Qt::RightToLeft)));
-      QApplication::processEvents();
-      CHECK(rtl->isChecked());
-      rtl->click();
-      QApplication::processEvents();
-      CHECK(direction->currentData().toInt() == static_cast<int>(Qt::LeftToRight));
-      drove = true;
-    }
-    dialog->reject();
-  }));
-  bar_button(window, "textParagraphButton")->click();
-  QApplication::processEvents();
-  CHECK(drove);
-  select_row(window, QStringLiteral("Alpha"));
-  CHECK(!rtl->isChecked());
 }
 
 // The Smoothing list left the bar; the saved default (tools/textSmoothing) still seeds new text,

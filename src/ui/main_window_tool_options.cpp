@@ -2488,13 +2488,23 @@ void MainWindow::choose_text_color() {
     color_dialog_->close();
   }
 
-  const bool opened_in_session = canvas_->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor")) != nullptr;
+  const auto* active_editor = canvas_->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor"));
+  const bool opened_in_session = active_editor != nullptr;
+  auto initial = current_text_color();
+  if (const auto* layer = text_character_target_layer()) initial.setAlphaF(layer->fill_opacity());
+  if (active_editor) {
+    const auto opacity = active_editor->property("patchy.textPickerFillOpacity");
+    if (opacity.isValid()) initial.setAlphaF(opacity.toFloat());
+  }
   auto* dialog = create_patchy_color_panel(
-      this, current_text_color(), tr("Text Color"),
-      [this, opened_in_session](QColor color) {
+      this, initial, tr("Text Color"),
+      [this, opened_in_session, last_alpha = initial.alpha()](QColor color) mutable {
         if (canvas_ == nullptr) {
           return;
         }
+        const auto fill_opacity = color.alpha() != last_alpha
+                                     ? std::optional<float>(color.alphaF()) : std::nullopt;
+        last_alpha = color.alpha();
         color.setAlpha(255);
         // Each pick goes to the session open NOW and its current selection, never to the one
         // the window was opened from: another word or another text layer selected while the
@@ -2502,6 +2512,7 @@ void MainWindow::choose_text_color() {
         auto* editor = canvas_->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor"));
         if (editor != nullptr && !editor->property(kTextEditorFinishedProperty).toBool()) {
           canvas_->set_primary_color(color);
+          if (fill_opacity) editor->setProperty("patchy.textPickerFillOpacity", *fill_opacity);
           editor->setProperty("patchy.documentTextColor", color);
           apply_text_color_to_active_editor();
         } else if (opened_in_session) {
@@ -2510,13 +2521,13 @@ void MainWindow::choose_text_color() {
         } else {
           // No session when the panel opened: the selected text layers take the color (issue 31).
           canvas_->set_primary_color(color);
-          apply_text_color_to_selected_layers_debounced(color);
+          apply_text_color_to_selected_layers_debounced(color, fill_opacity);
         }
         refresh_color_buttons();
         statusBar()->showMessage(tr("Text color changed"));
       },
       // Live like the Foreground Color window, but this window reads OK (GitHub issue 371).
-      QDialogButtonBox::Ok);
+      QDialogButtonBox::Ok, qobject_cast<QWidget*>(sender()));
   dialog->setProperty("patchy.colorTarget", QStringLiteral("text"));
   track_color_window_drag(*dialog);
   color_dialog_ = dialog;

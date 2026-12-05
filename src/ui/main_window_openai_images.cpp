@@ -1,4 +1,7 @@
 #include "ui/canvas_assistant.hpp"
+#include "ui/focus_tools.hpp"
+#include "ui/project_ledger.hpp"
+#include "ui/tool_palette_footer.hpp"
 #include "ui/mist_surface.hpp"
 #include "ui/theme_qss.hpp"
 #include "ui/action_icons.hpp"
@@ -18,6 +21,7 @@
 // plain pixel layers; nothing about the request is kept on them for regeneration
 // (docs/legal-constraints.md, "Prompt-driven image generation").
 #include "core/adjustment_layer.hpp"
+#include "core/artboard.hpp"
 #include "core/smart_object.hpp"
 #include "core/vector_shape.hpp"
 #include "psd/psd_document_io.hpp"
@@ -215,7 +219,8 @@ class SelectionBar final : public QFrame {
       "background:transparent;color:@text_primary;border:0;border-radius:12px;padding:3px 7px;min-height:18px;}"
       "QFrame#openAiSelectionBar QPushButton:hover,QToolButton#selectionBarPin:hover,QToolButton#selectionBarHandle:hover{background:@button_hover_bg;}"
       "QFrame#openAiSelectionBar QPushButton:disabled{color:@text_disabled;}"
-      "QToolButton#selectionBarPin:checked{background:@button_hover_bg;color:@icon_accent;}"));
+      "QToolButton#selectionBarPin{border-radius:8px;padding:2px 5px;}"
+      "QToolButton#selectionBarPin:checked{background:@tab_selected_bg;}"));
     auto* body = new QHBoxLayout(this);
     body->setContentsMargins(4,0,4,0);
     body->setSpacing(6);
@@ -285,26 +290,24 @@ class SelectionBar final : public QFrame {
     body->addWidget(rightGrip_);
     pin_ = new QToolButton(this);
     pin_->setObjectName("selectionBarPin");
-    pin_->setIcon(themed_glyph_icon("selection-pin",18,&ThemePalette::icon_ink,
-        [](QPainter& p,const QColor& ink){
-          p.setPen(QPen(ink,1.55,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
-          p.translate(9,9);p.rotate(32);QPainterPath path;
-          path.moveTo(-3,-6);path.lineTo(3,-6);path.lineTo(2,-2);path.lineTo(4,1);
-          path.lineTo(-4,1);path.lineTo(-2,-2);path.closeSubpath();p.drawPath(path);p.drawLine(0,1,0,7);
-        }));
+    pin_->setFixedSize(29, 25);
     pin_->setIconSize({16,16});
     pin_->setCheckable(true);
     pin_->setFocusPolicy(Qt::NoFocus);
-    pin_->setToolTip(MainWindow::tr("Pin position"));
+    pin_->setCursor(Qt::PointingHandCursor);
+    updatePin();
     row->addWidget(pin_);
     connect(pin_, &QToolButton::toggled, this, [this](bool pinned) {
       auto settings = app_settings();
       settings.setValue("studio/selectionBarPinned", pinned);
       if (pinned) {
         pinnedPosition_ = pos();
+        pendingUnlockPosition_.reset();
         settings.setValue("studio/selectionBarScreenPosition", pinnedPosition_);
+      } else {
+        pendingUnlockPosition_ = pos();
       }
-      offset_ = {};
+      updatePin();
       sync();
     });
     hide();
@@ -330,6 +333,7 @@ class SelectionBar final : public QFrame {
         move(clampPosition(global - *dragOffset_));
         if (e->type() == QEvent::MouseButtonRelease) {
           offset_ = pos() - anchor_;
+          if (!pin_->isChecked() && pendingUnlockPosition_) pendingUnlockPosition_ = pos();
           if (pin_->isChecked()) {
             pinnedPosition_ = pos();
             app_settings().setValue("studio/selectionBarScreenPosition", pinnedPosition_);
@@ -351,6 +355,31 @@ class SelectionBar final : public QFrame {
   }
 
  private:
+  void updatePin() {
+    const bool pinned = pin_->isChecked();
+    const auto label = pinned ? (LocalizationManager::instance().current_language().startsWith("zh") ? QStringLiteral("解锁位置") : QStringLiteral("Unpin position")) : MainWindow::tr("Pin position");
+    pin_->setToolTip(label);
+    pin_->setAccessibleName(label);
+    pin_->setIcon(themed_glyph_icon(pinned ? "context-pin-filled" : "context-pin-outline", 18,
+        pinned ? &ThemePalette::icon_accent : &ThemePalette::icon_ink,
+        [pinned](QPainter& p, const QColor& ink) {
+          p.setPen(QPen(ink,1.35,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
+          p.translate(9,9);
+          p.rotate(pinned ? 0 : 32);
+          QPainterPath path;
+          path.moveTo(-3,-6);
+          path.lineTo(3,-6);
+          path.lineTo(2,-2);
+          path.lineTo(4,1);
+          path.lineTo(-4,1);
+          path.lineTo(-2,-2);
+          path.closeSubpath();
+          if (pinned) p.fillPath(path, ink);
+          p.drawPath(path);
+          p.drawLine(0,1,0,7);
+        }));
+  }
+
   QPoint clampPosition(QPoint p) const {
     auto* target = QGuiApplication::screenAt(p + dragOffset_.value_or(rect().center()));
     if (!target) target = canvas_->screen();
@@ -382,10 +411,11 @@ class SelectionBar final : public QFrame {
       QSignalBlocker block(pin_);
       auto settings = app_settings();
       pin_->setChecked(settings.value("studio/selectionBarPinned", false).toBool());
+      updatePin();
       pinnedPosition_ = settings.value("studio/selectionBarScreenPosition", canvas_->mapToGlobal(settings.value("studio/selectionBarPosition").toPoint())).toPoint();
     }
     if (visible.isEmpty() && !pin_->isChecked()) {
-      hide();
+      if (!pendingUnlockPosition_) hide();
       return;
     }
     adjustSize();
@@ -395,6 +425,10 @@ class SelectionBar final : public QFrame {
     const int y = std::clamp(top >= viewport.top() ? top : visible.bottom() + 7, viewport.top(),
                              std::max(viewport.top(), viewport.bottom() - height() + 1));
     anchor_ = canvas_->mapToGlobal(QPoint(x,y));
+    if (pendingUnlockPosition_) {
+      offset_ = *pendingUnlockPosition_ - anchor_;
+      pendingUnlockPosition_.reset();
+    }
     const QPoint target = clampPosition(pin_->isChecked()
         ? pinnedPosition_ : anchor_ + offset_);
     if (pos() != target) move(target);
@@ -408,7 +442,7 @@ class SelectionBar final : public QFrame {
   QToolButton* grip_;
   QToolButton* rightGrip_;
   QToolButton* pin_;
-  std::optional<QPoint> dragOffset_;
+  std::optional<QPoint> dragOffset_, pendingUnlockPosition_;
   QPoint anchor_, offset_, pinnedPosition_;
   bool reloadPin_{true};
   CanvasWidget* canvas_;
@@ -427,6 +461,24 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
     if(canvas!=canvas_)return QImage{};
     auto src=ocr_source_image(document(),{},{},nullptr);
     return src ? src->image : QImage{};
+  };
+  access.photoRegion = [this,canvas] {
+    return canvas == canvas_ ? canvas->capture_selection_snapshot().selection : QRegion{};
+  };
+  access.photoSelection = [this,canvas](const QRegion& selected) {
+    if (canvas != canvas_ || selected.isEmpty()) return QImage{};
+    const auto composite = canvas->current_composite();
+    const auto bounds = selected.boundingRect().intersected(composite.rect());
+    if (bounds.isEmpty()) return QImage{};
+    auto preview = composite.copy(bounds).convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    const auto outside = QRegion(bounds).subtracted(selected).translated(-bounds.topLeft());
+    if (!outside.isEmpty()) {
+      QPainter painter(&preview);
+      painter.setClipRegion(outside);
+      painter.setCompositionMode(QPainter::CompositionMode_Clear);
+      painter.fillRect(preview.rect(),Qt::transparent);
+    }
+    return preview;
   };
   access.fields=[this,canvas] {
     QJsonArray fields;
@@ -486,9 +538,164 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
   access.mark=[this,canvas,overlay](const QJsonArray& regions) {
     if (canvas==canvas_) overlay->setRegions(regions, {document().width(), document().height()});
   };
+  access.layers = [this,canvas](bool selectionOnly) {
+    QList<AssistantLayerPreview> snapshots;
+    if (canvas != canvas_ || !active_session()) return snapshots;
+    const auto selected = selectionOnly ? selected_layer_ids() : std::vector<LayerId>{};
+    const auto& doc = std::as_const(*this).document();
+    const auto visit = [&](auto&& self, const auto& layers) -> void {
+      for (const auto& layer : layers) {
+        if (!selectionOnly || std::ranges::find(selected,layer.id()) != selected.end()) {
+          const auto box = layer.bounds();
+          QJsonObject details{{"id",QString::number(layer.id())},{"name",QString::fromStdString(layer.name())},
+                              {"kind",int(layer.kind())},{"bounds",QJsonArray{box.x,box.y,box.width,box.height}}};
+          if (const auto text = layer.metadata().find(kLayerMetadataText); text != layer.metadata().end())
+            details["text"] = QString::fromStdString(text->second).left(160);
+          QImage preview;
+          if (layer.kind() == LayerKind::Adjustment) {
+            details["role"] = QStringLiteral("adjustment");
+            if (const auto adjustment=adjustment_settings_from_layer(layer))
+              details["adjustment"] = QString::fromStdString(adjustment_display_name(adjustment->kind));
+          } else if (layer.kind() == LayerKind::Group) {
+            details["role"] = QStringLiteral("group");
+            QJsonArray children;
+            for (const auto& child : layer.children()) children.append(QString::fromStdString(child.name()).left(80));
+            details["children"] = children;
+          } else if (!layer.pixels().empty() || details.contains("text") || layer.kind() == LayerKind::SmartObject ||
+                     layer.kind() == LayerKind::Vector) {
+            if (layer.visible()) {
+              const auto rendered = ocr_source_image(doc,layer.id(),{},nullptr);
+              if (rendered) preview=rendered->image.scaled(112,112,Qt::KeepAspectRatio,Qt::SmoothTransformation);
+            }
+            if (preview.isNull()) preview=cached_layer_content_thumbnail(layer,doc.width(),doc.height()).toImage();
+          }
+          if (!preview.isNull() || details.contains("role") || details.contains("text"))
+            snapshots.append({details,preview});
+        }
+        self(self,layer.children());
+      }
+    };
+    visit(visit,doc.layers());
+    return snapshots;
+  };
+  access.rename = [this,canvas](const QJsonArray& changes) {
+    if (canvas != canvas_ || !active_session() || script_engine_host().run_active()) return 0;
+    QHash<LayerId,QString> plan;
+    for (const auto& change : changes) {
+      const auto object=change.toObject();
+      bool ok=false;
+      const auto id=object["id"].toString().toULongLong(&ok);
+      const auto name=object["name"].toString().simplified().left(100);
+      if (ok && !name.isEmpty()) {
+        if (const auto* layer=std::as_const(document()).find_layer(id); layer && layer->name()!=name.toStdString())
+          plan.insert(id,name);
+      }
+    }
+    if (plan.isEmpty()) return 0;
+    push_undo_snapshot(QStringLiteral("AI 重命名图层"));
+    for (auto it=plan.cbegin(); it!=plan.cend(); ++it) {
+      auto* layer=document().find_layer(it.key());
+      layer->set_name(it.value().toStdString());
+      if (layer_is_text(*layer)) layer->metadata()[kTextLayerCustomName] = "true";
+    }
+    refresh_layer_list();
+    refresh_layer_controls();
+    return int(plan.size());
+  };
+  access.milestoneContext = [this,canvas] {
+    QJsonObject context;
+    if (canvas != canvas_ || !active_session()) return context;
+    const auto& doc = std::as_const(*this).document();
+    int count = 0;
+    const auto countLayers = [&](auto&& self,const auto& list) -> void {
+      for (const auto& layer : list) { ++count; self(self,layer.children()); }
+    };
+    countLayers(countLayers,doc.layers());
+    context["layers"]=count;
+    if (const auto id=doc.active_layer_id(); id) {
+      if (const auto* layer=doc.find_layer(*id))
+        context["activeLayer"]=QString::fromStdString(layer->name()).left(100);
+    }
+    if (const auto bounds=canvas->selected_document_rect())
+      context["selection"]=QJsonArray{bounds->x(),bounds->y(),bounds->width(),bounds->height()};
+    for (auto* sibling : statusBar()->findChildren<QWidget*>("studioFocusTools",Qt::FindDirectChildrenOnly))
+      context["recentRest"]=static_cast<FocusTools*>(sibling)->recentRestReminder();
+    return context;
+  };
+  access.milestoneImage = [this,canvas] {
+    if (canvas!=canvas_ || !active_session()) return QImage{};
+    const auto& doc=std::as_const(*this).document();
+    std::optional<QRect> crop;
+    if (const auto active=doc.active_layer_id(); active) {
+      if (const auto* layer=artboard_owning_layer(doc,*active)) {
+        const auto bounds=layer->artboard()->rect;
+        crop=QRect(bounds.x,bounds.y,bounds.width,bounds.height);
+      }
+    }
+    const auto image=ocr_source_image(doc,{},crop,nullptr);
+    return image ? image->image : QImage{};
+  };
+  access.importOrder = [this,canvas](const QJsonObject& proposed) {
+    if (canvas != canvas_ || !active_session()) return false;
+    const auto id=session().session_id;
+    const auto revision=session().revision;
+    auto reviewed=project_ledger::edit(canvas->window(),project_ledger::forDocument(document().file_info()),proposed);
+    if (!reviewed || canvas!=canvas_ || !active_session() || session().session_id!=id || session().revision!=revision)
+      return false;
+    if ((*reviewed)["project"].toString().isEmpty()) (*reviewed)["project"]=QFileInfo(session().title).completeBaseName();
+    if ((*reviewed)["date"].toString().isEmpty()) (*reviewed)["date"]=QDate::currentDate().toString(Qt::ISODate);
+    if (!project_ledger::store(document().file_info(),*reviewed)) return false;
+    mark_session_modified(session());
+    if (const auto* clock = EditSessionClock::forCanvas(canvas_))
+      project_ledger::updateProjectTiming(std::as_const(*this).document().file_info(), session().path, *clock);
+    if (tool_palette_footer_) tool_palette_footer_->refresh_ledger(true,true);
+    QStringList filled;
+    if (!(*reviewed)["customer"].toString().isEmpty())
+      filled << QStringLiteral("客户名 %1").arg((*reviewed)["customer"].toString());
+    if ((*reviewed)["fee"].isDouble())
+      filled << QStringLiteral("订单金额 %1").arg(project_ledger::money((*reviewed)["fee"].toInteger(),project_ledger::currency(*reviewed)));
+    for (const auto payment : (*reviewed)["payments"].toArray()) {
+      const auto row = payment.toObject();
+      if (!row["minor"].isDouble()) continue;
+      const auto kind = row["kind"].toString();
+      filled << project_ledger::kindLabel(kind) + ' ' +
+          project_ledger::money(row["minor"].toInteger(),row["currency"].toString());
+    }
+    statusBar()->showMessage(QStringLiteral("识别成功 · 已填入左下角记账")+
+                             (filled.isEmpty()?QString{}:QStringLiteral(" · ")+filled.join(QStringLiteral("、"))),5000);
+    return true;
+  };
+  access.stageImage = [this,canvas](const AssistantImagePlan& plan, const QList<QImage>& references, bool dealer) {
+    if (canvas!=canvas_ || !openai_can_place_selection()) return false;
+    const bool create=plan.operation==AssistantImagePlan::Operation::Create;
+    const QRegion full(QRect(0,0,document().width(),document().height()));
+    const auto region = QRegion(plan.outline, Qt::OddEvenFill).intersected(full);
+    if (!create && region.isEmpty()) return false;
+    if (const auto* tools=qobject_cast<OpenAiImagesDialog*>(openai_images_dialog_.data()); tools && tools->busy())
+      return false;
+    open_openai_images_dialog(!create);
+    auto* tools=qobject_cast<OpenAiImagesDialog*>(openai_images_dialog_.data());
+    if (!tools || canvas!=canvas_) return false;
+    auto before=canvas->capture_selection_snapshot();
+    if (!create) {
+      CanvasWidget::SelectionSnapshot suggested;
+      suggested.selection=region;
+      suggested.display_region=region;
+      canvas->apply_selection_snapshot(suggested);
+    }
+    const auto tab=create ? OpenAiImagesDialog::CreateTab : plan.operation==AssistantImagePlan::Operation::Remove
+        ? OpenAiImagesDialog::RemoveTab : OpenAiImagesDialog::EditTab;
+    if (!tools->stage_assistant_request(tab, plan.prompt, references, dealer)) {
+      if (!create) canvas->apply_selection_snapshot(before);
+      return false;
+    }
+    if (!create) push_selection_history(session(), LocalizationManager::instance().current_language().startsWith("zh")
+                                                  ? QStringLiteral("AI 建议选区") : QStringLiteral("AI suggested selection"), std::move(before));
+    return true;
+  };
   install_canvas_assistant(canvas,std::move(access));
   auto* bar = new SelectionBar(canvas, this, [this, canvas] {
-    if (canvas != canvas_ || !has_active_document() || preview_dialog_edit_locked() || canvas->quick_mask_active() ||
+    if (browsing_home_ || canvas != canvas_ || !has_active_document() || preview_dialog_edit_locked() || canvas->quick_mask_active() ||
         canvas->free_transform_active() || canvas->layer_edit_target() != CanvasWidget::LayerEditTarget::Content)
       return false;
     return true;
@@ -500,7 +707,9 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
       "QWidget#floatingTypography QComboBox,QWidget#floatingTypography QSpinBox{"
       "background:@button_hover_bg;color:@text_primary;border:0;border-radius:8px;padding:2px 4px;}"
       "QWidget#floatingTypography QLineEdit{background:transparent;border:0;color:@text_primary;}"
-      "QWidget#floatingTypography QToolButton{background:transparent;border:0;border-radius:8px;padding:2px;}"
+      "QWidget#floatingTypography QComboBox::drop-down,QWidget#floatingTypography QSpinBox::up-button,"
+      "QWidget#floatingTypography QSpinBox::down-button{background:transparent;border:0;}"
+      "QWidget#floatingTypography QToolButton{background:transparent;border:1px solid @field_border;border-radius:7px;padding:2px;}"
       "QWidget#floatingTypography QToolButton:hover,QWidget#floatingTypography QToolButton:checked{background:@button_hover_bg;}"));
 
   auto* row = new QHBoxLayout(tools);
@@ -522,26 +731,12 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
   size->setRange(1,10000);
   size->setSuffix(" px");
   size->setKeyboardTracking(false);
+  size->setButtonSymbols(QAbstractSpinBox::NoButtons);
   row->addWidget(size);
   auto* color = new QToolButton(tools);
   bind_translated_tooltip(color, QT_TR_NOOP("Text color"));
   row->addWidget(color);
   connect(color,&QToolButton::clicked,this,&MainWindow::choose_text_color);
-  QList<QToolButton*> align;
-  for (auto* origin : {text_align_left_button_, text_align_center_button_, text_align_right_button_}) {
-    auto* button = new QToolButton(tools);
-    button->setCheckable(true);
-    button->setFocusPolicy(Qt::NoFocus);
-    if (origin) {
-      button->setIcon(origin->icon());
-      const char* alignment = origin==text_align_left_button_ ? QT_TR_NOOP("Align Left") :
-                              origin==text_align_center_button_ ? QT_TR_NOOP("Align Center") : QT_TR_NOOP("Align Right");
-      bind_translated_tooltip(button, alignment);
-      connect(button,&QToolButton::clicked,origin,&QPushButton::click);
-    }
-    row->addWidget(button);
-    align.append(button);
-  }
   row->addStretch();
   static_cast<QHBoxLayout*>(bar->layout())->insertWidget(1,tools);
   tools->hide();
@@ -571,11 +766,6 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
     if (color->property("ink").value<QColor>()!=ink) {
       color->setProperty("ink",ink);
       QPixmap chip(16,16);chip.fill(ink);color->setIcon(QIcon(chip));
-    }
-    int i=0;
-    for (auto* origin : {text_align_left_button_,text_align_center_button_,text_align_right_button_}) {
-      if (origin) align[i]->setChecked(origin->isChecked());
-      ++i;
     }
     const auto b=layer->bounds();
     return QRect(b.x,b.y,b.width,b.height);
@@ -666,7 +856,7 @@ void MainWindow::install_openai_docks() {
         grip->setToolTip(tr("Drag to move"));
         grip->setAccessibleName(grip->toolTip());
       }
-    for (auto* pin : findChildren<QToolButton*>("selectionBarPin")) pin->setToolTip(tr("Pin position"));
+    for (auto* pin : findChildren<QToolButton*>("selectionBarPin")) pin->setToolTip(pin->isChecked() ? (LocalizationManager::instance().current_language().startsWith("zh") ? QStringLiteral("解锁位置") : QStringLiteral("Unpin position")) : tr("Pin position"));
     panel->caption->setText(tr("Alternative results"));
     for (size_t i = 0; i < panel->buttons.size(); ++i) panel->buttons[i]->setText(tr("Result %1").arg(i + 1));
     for (auto* button : findChildren<QPushButton*>("openAiSelectionFill")) button->setText(tr("Fill with AI"));

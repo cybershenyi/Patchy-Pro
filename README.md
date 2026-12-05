@@ -2,9 +2,13 @@
 
 Patchy Pro 是基于开源图像编辑器 Patchy 的中文 PSD 编辑器。你可以在同一张画布上圈选多处交给 AI 修图，并排比较不同模型的返图，再把导出的成品直接拖进聊天窗口。
 
-**1.46.47 Beta** · [下载 macOS 版（Apple 芯片）](https://github.com/ikun2027/Patchy-Pro/releases/download/studio-v1.46.47/Patchy-Pro-1.46.47-Beta-arm64.dmg) · [Windows 1.46.47（x64 便携包）](https://github.com/ikun2027/Patchy-Pro/releases/download/studio-v1.46.47/Patchy-Pro-1.46.47-Beta-windows-x64.zip) · [本版更新](docs/releases/studio-v1.46.47-zh-CN.md) · [版本记录](https://github.com/ikun2027/Patchy-Pro/releases)
+**1.46.48 Beta** · [下载 macOS 版（Apple 芯片）](https://github.com/ikun2027/Patchy-Pro/releases/download/studio-v1.46.48/Patchy-Pro-1.46.48-Beta-arm64.dmg) · [Windows 1.46.48（x64 便携包）](https://github.com/ikun2027/Patchy-Pro/releases/download/studio-v1.46.48/Patchy-Pro-1.46.48-Beta-windows-x64.zip) · [本版更新](docs/releases/studio-v1.46.48-zh-CN.md) · [版本记录](https://github.com/ikun2027/Patchy-Pro/releases)
 
 Mac 打开 DMG 后将 App 拖入「应用程序」。此测试版使用本地签名，尚未经过 Apple 公证。Windows 请完整解压 ZIP，再运行 `patchy.exe`。
+
+## 欢迎页与声音
+
+欢迎页的三个图标可以打开项目仓库、作者的小红书和 B 站主页。单击本版配图可打开大图。底栏可分别打开白噪音与在线音乐，白噪音支持最多三路独立音量混音。
 
 ## 选区与文字浮窗
 
@@ -31,7 +35,7 @@ Mac 打开 DMG 后将 App 拖入「应用程序」。此测试版使用本地签
 
 ## 画布右上角的 AI 助手
 
-打开一张照片，点击画布右上角的 **AI 助手**，选择「锐评当前照片」，再点「给当前照片打分」，也可从画布右上角一键锐评。选择支持图片输入的模型并配置自己的密钥后，助手会把当前画布预览发给该模型。点评返回时，动画揭晓 1 至 10 分的摄影评分，并列出第一观感、优点、短板和下一次拍摄时可以尝试的调整。
+打开一张照片，点击画布右上角的 **AI 助手**，或「锐评照片」，选择整幅图或当前选区，再在评价面板点击「开始评分」。选择支持图片输入的模型并配置自己的密钥后，助手会把当前画布预览发给该模型。点评返回时，动画揭晓 1 至 10 分的摄影评分，并列出第一观感、优点、短板和下一次拍摄时可以尝试的调整。
 
 ![照片评分功能示意](docs/releases/images/photo-score.png)
 

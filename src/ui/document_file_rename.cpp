@@ -220,7 +220,8 @@ FileRenameResult rename_file_without_replacing(const QString& from, const QStrin
 
 bool request_file_rename(QWidget* parent, const QString& current_path,
                          const std::function<QString(const QString& new_path)>& attempt,
-                         QRect tab_anchor, std::function<QImage()> source_image, bool start_image_naming) {
+                         QRect tab_anchor, std::function<QImage()> source_image, bool start_image_naming,
+                         const QString& proposed_stem) {
   const QFileInfo current(current_path);
   const auto current_name = current.fileName();
   const auto parts = split_file_name(current_name);
@@ -238,7 +239,7 @@ bool request_file_rename(QWidget* parent, const QString& current_path,
   auto* form = new QFormLayout();
   auto* field_row = new QHBoxLayout();
   field_row->setSpacing(4);
-  auto* name_edit = new QLineEdit(parts.stem, &dialog);
+  auto* name_edit = new QLineEdit(proposed_stem.isEmpty() ? parts.stem : proposed_stem, &dialog);
   name_edit->setObjectName(QStringLiteral("renameFileNameEdit"));
   name_edit->setMinimumWidth(300);
   field_row->addWidget(name_edit, 1);

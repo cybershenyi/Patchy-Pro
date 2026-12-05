@@ -1,5 +1,6 @@
 #pragma once
 #include "ui/file_info_dialog.hpp"
+#include "ui/edit_session_clock.hpp"
 #include "ui/ui_text_size.hpp"
 #include "ui/theme_qss.hpp"
 #include <QToolButton>
@@ -44,6 +45,8 @@ inline bool edit_export_metadata(QWidget* parent, Document& doc, QSize size, QSt
     return edit;
   };
   form.addRow(new QLabel(QStringLiteral("%1 × %2 px   ·   %3").arg(size.width()).arg(size.height()).arg(bytes), &panel));
+  if (const auto editTime = EditSessionClock::read(packet); editTime > 0)
+    form.addRow(title("累计编辑时间", "Total editing time"), new QLabel(EditSessionClock::duration(editTime), &panel));
   struct TagField { QLineEdit* box; IfdKind kind; uint16_t tag; std::string_view ns, key; };
   std::vector<TagField> tags;
   auto tag = [&](QString label, const std::string& value, IfdKind kind, uint16_t id, std::string_view ns, std::string_view key) {

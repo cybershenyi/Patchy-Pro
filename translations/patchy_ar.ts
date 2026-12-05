@@ -29077,36 +29077,12 @@ Disk space available: %5</translation>
         <translation>نمط الخط</translation>
     </message>
     <message>
-        <source>Bold (faux bold: thickens the current face)</source>
-        <translation>غامق (غامق مصطنع: يزيد سمك نمط الخط الحالي)</translation>
-    </message>
-    <message>
-        <source>Italic (faux italic: slants the current face)</source>
-        <translation>مائل (مائل مصطنع: يميل نمط الخط الحالي)</translation>
-    </message>
-    <message>
         <source>Text color</source>
         <translation>لون النص</translation>
     </message>
     <message>
         <source>Justify: spread lines to both edges; the last line follows Left, Center or Right</source>
         <translation>ضبط: توزيع الأسطر حتى الحافتين؛ والسطر الأخير يتبع اليسار أو الوسط أو اليمين</translation>
-    </message>
-    <message>
-        <source>Right to left paragraph direction (press again for left to right)</source>
-        <translation>اتجاه الفقرة من اليمين إلى اليسار (اضغط مرة أخرى للاتجاه من اليسار إلى اليمين)</translation>
-    </message>
-    <message>
-        <source>RTL</source>
-        <translation>RTL</translation>
-    </message>
-    <message>
-        <source>Warp...</source>
-        <translation>التواء...</translation>
-    </message>
-    <message>
-        <source>Warp Text (Photoshop-style styles: arc, flag, fish, ...)</source>
-        <translation>التواء النص (أنماط على طريقة Photoshop: قوس، علم، سمكة، ...)</translation>
     </message>
     <message>
         <source>Character...</source>

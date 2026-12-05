@@ -26392,14 +26392,6 @@ Patchy 临时文件和恢复文件 %4
         <translation>右对齐</translation>
     </message>
     <message>
-        <source>Warp...</source>
-        <translation>变形...</translation>
-    </message>
-    <message>
-        <source>Warp Text (Photoshop-style styles: arc, flag, fish, ...)</source>
-        <translation>文字变形 (Photoshop 风格的样式：扇形、旗帜、鱼形等)</translation>
-    </message>
-    <message>
         <source>Character...</source>
         <translation>字符...</translation>
     </message>
@@ -37473,24 +37465,8 @@ Locked: %1</source>
         <translation>消除锯齿:</translation>
     </message>
     <message>
-        <source>Bold (faux bold: thickens the current face)</source>
-        <translation>粗体（仿粗体：加粗当前字体样式）</translation>
-    </message>
-    <message>
-        <source>Italic (faux italic: slants the current face)</source>
-        <translation>斜体（仿斜体：倾斜当前字体样式）</translation>
-    </message>
-    <message>
         <source>Justify: spread lines to both edges; the last line follows Left, Center or Right</source>
         <translation>两端对齐：将各行拉伸到两侧边缘；末行按左对齐、居中或右对齐</translation>
-    </message>
-    <message>
-        <source>RTL</source>
-        <translation>RTL</translation>
-    </message>
-    <message>
-        <source>Right to left paragraph direction (press again for left to right)</source>
-        <translation>段落方向从右到左（再按一次为从左到右）</translation>
     </message>
     <message>
         <source>Filter</source>

@@ -1,3 +1,4 @@
+#include "ui/color_panel.hpp"
 // CanvasWidget's tool cursor policy, split out of canvas_widget.cpp:
 // update_tool_cursor (the per-tool switch with the cached brush cursors),
 // apply_selection_cursor_for_mode and apply_zoom_cursor, and the selection /
@@ -402,6 +403,10 @@ void CanvasWidget::update_tool_cursor() {
   }
   if (transient_read_callback_) {
     setCursor(transient_read_cursor_);
+    return;
+  }
+  if (!spacebar_panning_ && canvas_color_picker_active(*this)) {
+    setCursor(eyedropper_cursor());
     return;
   }
   if (spacebar_panning_ || tool_ == CanvasTool::Pan) {

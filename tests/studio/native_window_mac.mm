@@ -82,6 +82,18 @@ void check_native_dealer(const QString& temp) {
   if (visible_cards.size()<2) throw std::runtime_error("missing model cards");
   auto* first=visible_cards.front();
   auto* last=visible_cards.back();
+  auto* addModel=board->findChild<QPushButton*>("dealerAddModel");
+  if (!addModel || !addModel->isVisible() || addModel->size() != first->size() || first->width()>=first->height())
+    throw std::runtime_error("dealer starts with portrait cards and a matching add card");
+  board->resize(board->maximumWidth()+100,board->height());
+  QTimer::singleShot(80,&loop,&QEventLoop::quit);
+  loop.exec();
+  if (board->width()!=board->maximumWidth() || first->width()>first->height() ||
+      addModel->size()!=first->size())
+    throw std::runtime_error("dealer width and added model cards stop at the square limit");
+  board->resize(board->minimumWidth(),board->height());
+  QTimer::singleShot(80,&loop,&QEventLoop::quit);
+  loop.exec();
   if (qEnvironmentVariableIsSet("PATCHY_TEST_CAPTURE_DIR"))
     board->grab().save(qEnvironmentVariable("PATCHY_TEST_CAPTURE_DIR")+"/dealer-layout.png");
   auto* results=first->findChild<QListWidget*>();

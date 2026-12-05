@@ -5,6 +5,8 @@
 #include <QShortcut>
 #include <QVariantAnimation>
 #include <QStyle>
+#include <QStylePainter>
+#include <QStyleOptionButton>
 #include <cmath>
 #include "ui/localization.hpp"
 #include <QDrag>
@@ -15,9 +17,11 @@
 #include <QMimeData>
 #include <QPointer>
 #include <QScreen>
+#include <QResizeEvent>
 #include <QToolButton>
 #include <QTimer>
 #include "ui/ocr_clipboard.hpp"
+#include "ui/big_bang_burst.hpp"
 #include "ui/section_disclosure.hpp"
 #include "ui/ocr_recognition.hpp"
 #include "ui/options_flow_layout.hpp"
@@ -68,19 +72,35 @@ class WordBurst final : public QGraphicsEffect {
     const QRectF field = tiles_->rect();
     if (field.isEmpty()) return;
     QPoint offset;
-    const auto pixels = sourcePixmap(Qt::LogicalCoordinates,&offset,QGraphicsEffect::NoPad);
+    const auto pixels = sourcePixmap(Qt::LogicalCoordinates, &offset, QGraphicsEffect::NoPad);
+    if (pixels.isNull()) return;
     const auto* cells = tiles_->layout();
-    // Each row fades into its final position, with a small delay down the page.
+    const QPointF center = field.center();
+    const qreal front = big_bang_wavefront(progress);
     for (int i=0; i<cells->count(); ++i) {
-      const QRect cell=cells->itemAt(i)->geometry();
-      const qreal delay=.22*cell.top()/std::max(1.,field.height());
-      const qreal t=std::clamp((progress-delay)/.78,0.,1.);
+      const QRectF cell = cells->itemAt(i)->geometry();
+      const QPointF delta = cell.center() - center;
+      const qreal radius = std::hypot(delta.x()/field.width(), delta.y()/field.height());
+      const qreal t = std::clamp((progress - radius*.66 - (i%5)*.011)/.43, 0., 1.);
+      if (t<=0.) continue;
+      const qreal settle = std::pow(1.-t,3.);
       painter->save();
       painter->setOpacity(t*t*(3.-2.*t));
+      painter->translate(cell.center() + QPointF(-delta.x()*.33*settle,(-delta.y()*.33-11)*settle));
+      painter->scale(1.-.23*settle,1.-.23*settle);
+      painter->translate(-cell.center());
       painter->setClipRect(cell,Qt::IntersectClip);
       painter->drawPixmap(offset,pixels);
+      const qreal flash = std::max(0., 1. - std::abs(front - radius*2.) / .27);
+      if (flash > 0. && progress < 1.) {
+        painter->setRenderHint(QPainter::Antialiasing);
+        painter->setPen(QPen(QColor(168,238,255,qRound(200*flash)),1.3));  // color-literal-ok: cyan burst artwork
+        painter->setBrush(QColor(50,167,230,qRound(48*flash)));  // color-literal-ok: cyan burst artwork
+        painter->drawRoundedRect(cell.adjusted(1.,1.,-1.,-1.),3.,3.);
+      }
       painter->restore();
     }
+    paint_big_bang_burst(*painter,field,progress);
   }
 
  private:
@@ -121,10 +141,12 @@ public:
  }
  int count() const { return cells_.size(); }
  void reveal() {
+   if (!isVisible() || cells_.isEmpty()) return;
+   flow_->activate();
    auto* effect = new WordBurst(this);
    setGraphicsEffect(effect);
    auto* anim = new QVariantAnimation(this);
-   anim->setDuration(420);
+   anim->setDuration(830);
    anim->setStartValue(0.);
    anim->setEndValue(1.);
    connect(anim,&QVariantAnimation::valueChanged,effect,[effect](const QVariant& value) {
@@ -275,6 +297,37 @@ private:
    }
  }
 };
+class PhraseChip final : public QPushButton {
+public:
+  PhraseChip(const QString& phrase, QWidget* parent) : QPushButton(phrase, parent) {
+    setAccessibleName(phrase);
+  }
+
+  QSize sizeHint() const override {
+    const int available = std::max(36, parentWidget()->width() - 8);
+    const auto natural = QPushButton::sizeHint();
+    if (natural.width() <= available && !text().contains(u'\n')) return natural;
+    const auto bounds = fontMetrics().boundingRect(QRect(0, 0, available - 20, 0), wrap_flags, text());
+    return {available, std::max(natural.height(), bounds.height() + 10)};
+  }
+
+  QSize minimumSizeHint() const override { return {36, fontMetrics().height() + 10}; }
+
+protected:
+  void paintEvent(QPaintEvent*) override {
+    QStylePainter painter(this);
+    QStyleOptionButton option;
+    initStyleOption(&option);
+    option.text.clear();
+    painter.drawControl(QStyle::CE_PushButton, option);
+    painter.drawItemText(rect().adjusted(10, 4, -10, -4), wrap_flags,
+                         palette(), isEnabled(), text(), QPalette::ButtonText);
+  }
+
+private:
+  static constexpr int wrap_flags = Qt::AlignLeft | Qt::AlignVCenter | Qt::TextWrapAnywhere;
+};
+
 class PhraseShelf final : public QWidget {
 public:
   explicit PhraseShelf(bool global, CopyStatus* status, QWidget* parent) : QWidget(parent), global_(global), status_(status) {
@@ -303,6 +356,15 @@ public:
     refresh();
   }
 protected:
+  void resizeEvent(QResizeEvent* event) override {
+    QWidget::resizeEvent(event);
+    if (event->size().width() == event->oldSize().width()) return;
+    QTimer::singleShot(0, this, [this] {
+      for (int i = 0; i < flow_->count(); ++i) flow_->itemAt(i)->widget()->updateGeometry();
+      flow_->invalidate();
+      tiles_.updateGeometry();
+    });
+  }
   void changeEvent(QEvent* event) override {
     QWidget::changeEvent(event);
     if (event->type()==QEvent::LanguageChange && add_) {
@@ -345,7 +407,7 @@ private:
       delete item;
     }
     for (const auto& text : phrases()) {
-      auto* chip = new QPushButton(fontMetrics().elidedText(text.simplified(), Qt::ElideRight, 190).replace("&", "&&"), &tiles_);
+      auto* chip = new PhraseChip(text, &tiles_);
       chip->setToolTip(text);
       chip->setFocusPolicy(Qt::NoFocus);
       flow_->addWidget(chip);
@@ -419,7 +481,21 @@ public:
         display(expanded);
         if (!is_result) app_settings().setValue(setting, expanded);
       });
-      layout->addWidget(header);
+      if (is_result) {
+        auto* row = new QHBoxLayout;
+        row->addWidget(header);
+        row->addStretch();
+        retry = new QPushButton(panel);
+        retry->setObjectName("bigBangRetry");
+        row->addWidget(retry);
+        layout->addLayout(row);
+        connect(retry, &QPushButton::clicked, this, [this, parent] {
+          if (current && !current->property("bigBangRecognizing").toBool())
+            show_ocr_clipboard(parent, current->property("bigBangRetryImage").value<QImage>(), document_title, current);
+        });
+      } else {
+        layout->addWidget(header);
+      }
       layout->addWidget(body);
     };
     auto* result = new QWidget;
@@ -471,8 +547,13 @@ public:
     if (!lines.isEmpty()) label = (zh ? QStringLiteral("识别完成 · %1 个词块") : QStringLiteral("Ready · %1 words")).arg(words->count());
     else if (label.isEmpty()) label = zh ? QStringLiteral("等待识别") : QStringLiteral("Ready to scan");
     status->setText(label);
-    if (animate && !lines.isEmpty()) words->reveal();
+    const bool recognizing = current && current->property("bigBangRecognizing").toBool();
+    retry->setEnabled(current && !recognizing && !current->property("bigBangRetryImage").value<QImage>().isNull());
+    retry->setText(recognizing ? (zh ? QStringLiteral("识别中…") : QStringLiteral("Recognizing…"))
+                              : (zh ? QStringLiteral("重新识别") : QStringLiteral("Recognize again")));
     schedule_fit();
+    if (animate && !lines.isEmpty())
+      QTimer::singleShot(0,words,[tiles=words] { tiles->reveal(); });
     all->setEnabled(!lines.isEmpty());
   }
   void keyPressEvent(QKeyEvent* event) override {
@@ -532,6 +613,7 @@ public:
   WordTiles* words{};
   QVBoxLayout* result_layout{};
   QPushButton* all{};
+  QPushButton* retry{};
   QToolButton* result_header{};
   PhraseShelf* local{};
 };
@@ -557,6 +639,7 @@ void show_ocr_clipboard(QMainWindow* parent, QImage image, const QString& title,
   QPointer<BigBangDock> dock = static_cast<BigBangDock*>(native ? native : create_big_bang_dock(parent));
   QWidget* owner = document_owner ? document_owner : parent;
   if (!image.isNull()) {
+    owner->setProperty("bigBangRetryImage", image);
     owner->setProperty("bigBangRecognizing",true);
     owner->setProperty("bigBangStatus", QObject::tr("Recognizing text…"));
     owner->setProperty("bigBangLines", QStringList{});

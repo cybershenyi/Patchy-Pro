@@ -1,3 +1,4 @@
+#include <QDockWidget>
 #include "core/artboard.hpp"
 #include "core/layer.hpp"
 #include "core/layer_alignment.hpp"
@@ -5655,8 +5656,21 @@ void MainWindow::create_jpeg_quality_copy() {
   const auto key = QStringLiteral("studio/jpegCopyQuality");
   const auto saved = app_settings().value(key, QStringLiteral("70%")).toString();
   QDialog dialog(this);
-  dialog.setWindowTitle(tr("Percentage Quality Copy..."));
+  const bool zh_compression = LocalizationManager::instance().current_language().startsWith("zh");
+  dialog.setWindowTitle(zh_compression ? QStringLiteral("区域压缩") : QStringLiteral("Region Compression"));
+  auto* dock = findChild<QDockWidget*>(QStringLiteral("studio.layersDock"));
+  const QRect dock_anchor = dock && dock->isVisible()
+    ? QRect(dock->mapToGlobal(QPoint()), dock->size())
+    : QRect(mapToGlobal(QPoint(width() - 24, 80)), QSize(1, 1));
+  dialog.setProperty("studioLeftDialogAnchor", dock_anchor);
   auto* layout = new QVBoxLayout(&dialog);
+  auto* description = new QLabel(zh_compression
+      ? QStringLiteral("为选区添加类似图片经网络转发后的压缩质感，减少清晰度差异，让选区与周围画面更自然地融合。")
+      : QStringLiteral("Give the selection the softer JPEG texture of a shared image so it blends naturally with its surroundings."), &dialog);
+  description->setWordWrap(true);
+  description->setMinimumWidth(280);
+  description->setMaximumWidth(330);
+  layout->addWidget(description);
   auto* action = findChild<QAction*>("filterQualityCopyAction");
   auto* label = new QLabel(tr("JPEG quality:"), &dialog);
   if (action) label->setText(label->text() + "   " + action->shortcut().toString(QKeySequence::NativeText));

@@ -1082,6 +1082,8 @@ GenerateResult parse_images_response(const QByteArray& body, QString* error) {
   result.input_tokens = usage.value(QStringLiteral("input_tokens")).toInteger();
   result.output_tokens = usage.value(QStringLiteral("output_tokens")).toInteger();
   result.total_tokens = usage.value(QStringLiteral("total_tokens")).toInteger(result.input_tokens + result.output_tokens);
+  result.billed_cost = usage.value(QStringLiteral("cost")).toDouble(-1);
+  result.billed_currency = usage.value(QStringLiteral("currency")).toString().toUpper();
   const auto details = usage.value("input_tokens_details").toObject();
   result.text_input = details.value("text_tokens").toInteger(-1);
   result.image_input = details.value("image_tokens").toInteger(-1);
@@ -1569,6 +1571,15 @@ void Client::generate_series(QString path, QByteArray body, int remaining, Gener
     collected.images.push_back(std::move(result.images.front()));
     if(!result.encoded.empty()) collected.encoded.push_back(std::move(result.encoded.front()));
     collected.total_tokens += result.total_tokens;
+    if (collected.images.size()==1) {
+      collected.billed_cost=result.billed_cost;
+      collected.billed_currency=result.billed_currency;
+    } else if (collected.billed_cost>=0 && result.billed_cost>=0 && collected.billed_currency==result.billed_currency) {
+      collected.billed_cost+=result.billed_cost;
+    } else {
+      collected.billed_cost=-1;
+      collected.billed_currency.clear();
+    }
     if (remaining > 1) generate_series(path,body, remaining - 1, std::move(collected), done, failed);
     else done(std::move(collected));
   }, fail);

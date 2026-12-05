@@ -36,6 +36,10 @@ int AppStyle::pixelMetric(PixelMetric metric, const QStyleOption* option, const 
 int AppStyle::styleHint(StyleHint hint, const QStyleOption* option, const QWidget* widget,
                         QStyleHintReturn* return_data) const {
   if (hint == SH_ScrollBar_Transient && inside_dock(widget)) return 0;
+  // Standalone dock tab bars require the exact horizontal flag. A stylesheet
+  // alignment also carries a vertical flag, which QTabBar treats as centered.
+  if (hint == SH_TabBar_Alignment && widget && widget->objectName()=="studioTitleTabs")
+    return Qt::AlignLeft;
   // Sliders: a left-click anywhere on the groove jumps straight to that value and begins
   // dragging, instead of Qt's default page-step that crawls toward the cursor in chunks.
   if (hint == SH_Slider_AbsoluteSetButtons) {

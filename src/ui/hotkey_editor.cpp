@@ -610,6 +610,20 @@ QWidget* HotkeyEditorPanel::build_set_row(QWidget* parent) {
   delete_set_button_->setObjectName(QStringLiteral("hotkeySetDeleteButton"));
   delete_set_button_->setToolTip(tr("Remove this set of yours"));
   row_layout->addWidget(delete_set_button_);
+  auto* save_set = new QPushButton(zh ? QStringLiteral("另存为预设…") : QStringLiteral("Save as preset…"), row);
+  save_set->setObjectName(QStringLiteral("hotkeySavePreset"));
+  file_line->addWidget(save_set);
+  connect(save_set, &QPushButton::clicked, this, [this, zh] {
+    const auto title = zh ? QStringLiteral("另存为快捷键预设") : QStringLiteral("Save Shortcut Preset");
+    const auto name = ask_set_name(title, unique_set_name(shortcut_set_name(active_set_id_)), {});
+    if (!name) return;
+    const auto style = staged_tool_modifier_style();
+    const auto id = next_user_set_id();
+    user_sets_.push_back({id,*name,staged_,style,active_set_id_});
+    active_set_id_ = id;
+    refresh_rows();
+    rebuild_set_combo();
+  });
   row_layout->addStretch(1);
   auto* import_button = new QPushButton(tr("Import..."), row);
   import_button->setObjectName(QStringLiteral("hotkeyImportButton"));

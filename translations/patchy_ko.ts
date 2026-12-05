@@ -26796,14 +26796,6 @@ Disk space available: %5</source>
         <translation>오른쪽에서 왼쪽으로</translation>
     </message>
     <message>
-        <source>Warp...</source>
-        <translation>뒤틀기...</translation>
-    </message>
-    <message>
-        <source>Warp Text (Photoshop-style styles: arc, flag, fish, ...)</source>
-        <translation>텍스트 뒤틀기(Photoshop 방식의 호, 깃발, 물고기 등의 스타일)</translation>
-    </message>
-    <message>
         <source>Character...</source>
         <translation>문자...</translation>
     </message>
@@ -37473,24 +37465,8 @@ Locked: %1</source>
         <translation>앤티앨리어싱:</translation>
     </message>
     <message>
-        <source>Bold (faux bold: thickens the current face)</source>
-        <translation>굵게(가상 볼드체: 현재 글꼴 스타일을 두껍게 합니다)</translation>
-    </message>
-    <message>
-        <source>Italic (faux italic: slants the current face)</source>
-        <translation>기울임꼴(가상 기울임꼴: 현재 글꼴 스타일을 기울입니다)</translation>
-    </message>
-    <message>
         <source>Justify: spread lines to both edges; the last line follows Left, Center or Right</source>
         <translation>양쪽 맞춤: 줄을 양쪽 가장자리까지 늘립니다. 마지막 줄은 왼쪽, 가운데 또는 오른쪽 정렬을 따릅니다</translation>
-    </message>
-    <message>
-        <source>RTL</source>
-        <translation>RTL</translation>
-    </message>
-    <message>
-        <source>Right to left paragraph direction (press again for left to right)</source>
-        <translation>오른쪽에서 왼쪽 단락 방향(다시 누르면 왼쪽에서 오른쪽)</translation>
     </message>
     <message>
         <source>Filter</source>

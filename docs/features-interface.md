@@ -75,13 +75,17 @@ settings folder. Character is a dock with font and size controls. On macOS the
 title-bar language button switches between Simplified Chinese and English. The Studio main window
 displays “Patchy Pro 2026”. Each document tab shows its file name and an asterisk for unsaved edits.
 
-The right dock columns resize independently. AI Image Tools wraps prompts in a narrow dock and shows provider pricing under Config. On macOS the native title strip follows the tool options bar color above the welcome screen and document workspace.
+The right dock columns resize independently. On startup a group of three visible tabs selects its first tab. AI Image Tools wraps prompts in a narrow dock and shows provider pricing under Config. On macOS the native title strip follows the tool options bar color above the welcome screen and document workspace.
 
 The welcome screen shows the current day's archive first and supports pinned folder cards with thumbnails, filtering and separate list or grid choices. Recent files and each folder have separate thumbnail zoom and height settings. Drag the bottom grip to show more rows, or focus it and use the arrow keys. When Home is opened from a canvas, the back arrow occupies the Home button’s position and returns to that canvas. Double-click a document tab to rename it. The status bar reports saved file size, temporary and recovery file usage, CPU load and resident RAM. Hover for folder paths and available disk space.
+
+The welcome-page project ledger shows CNY orders, editing durations and an estimated hourly rate. Drag the edge of a table heading to resize its column. Column widths are remembered. PSD editing time accumulates across sessions. The ambient mixer plays up to three sounds at once, with individual volume controls. On macOS, the online music shortcut can play supported NetEase public embeds. Starting either online music or ambient sound pauses the other. The shortcut editor can switch and save named presets directly.
 
 Color Master is one clip-able adjustment layer. Properties shows white balance, vibrance, hue/saturation and brightness/contrast controls and a reset button. Patchy saves the combined RGB transform in a PSD Color Lookup adjustment and restores its editable controls when reopened.
 
 On a vector shape, Properties offers solid fill stacks, stroke opacity and alignment, dash and join settings, and separate live rectangle radii. Double-click its thumbnail to choose a fill color, or Shift-double-click for the stroke. I picks a fill from the canvas and Shift+I targets the stroke.
+
+The Studio toolbar preview shows two JPEG compression icons side by side. Both open Create JPEG Compressed Copy.
 
 F12 writes an image to the desktop’s PS导出 folder. F10 writes a dated PSD archive as well and closes the document after both files succeed. The export preview lifts 5% from the visible image before flying directly to its card at the top right of the application window, including at custom interface scales. The receipt names each file and links to its folder.
 

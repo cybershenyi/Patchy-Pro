@@ -26960,14 +26960,6 @@ Disk space available: %5</source>
         <translation>Справа налево</translation>
     </message>
     <message>
-        <source>Warp...</source>
-        <translation>Деформация...</translation>
-    </message>
-    <message>
-        <source>Warp Text (Photoshop-style styles: arc, flag, fish, ...)</source>
-        <translation>Деформированный текст (стили в стиле Photoshop: дуга, флаг, рыба, ...)</translation>
-    </message>
-    <message>
         <source>Character...</source>
         <translation>Символ...</translation>
     </message>
@@ -37715,24 +37707,8 @@ Locked: %1</source>
         <translation>Сглаживание:</translation>
     </message>
     <message>
-        <source>Bold (faux bold: thickens the current face)</source>
-        <translation>Жирный (псевдожирный: утолщает текущее начертание)</translation>
-    </message>
-    <message>
-        <source>Italic (faux italic: slants the current face)</source>
-        <translation>Курсив (псевдокурсив: наклоняет текущее начертание)</translation>
-    </message>
-    <message>
         <source>Justify: spread lines to both edges; the last line follows Left, Center or Right</source>
         <translation>По ширине: растягивает строки до обоих краёв; последняя строка выравнивается влево, по центру или вправо</translation>
-    </message>
-    <message>
-        <source>RTL</source>
-        <translation>RTL</translation>
-    </message>
-    <message>
-        <source>Right to left paragraph direction (press again for left to right)</source>
-        <translation>Направление абзаца справа налево (нажмите ещё раз для слева направо)</translation>
     </message>
     <message>
         <source>Filter</source>

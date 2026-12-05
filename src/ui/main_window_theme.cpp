@@ -50,6 +50,7 @@ QString photoshop_style_template() {
       background: @panel_title_bg;
       border: none;
     }
+    QTabBar#studioTitleTabs { margin: 0; padding: 0; }
     QWidget#studioPanelTitle { border-bottom: 1px solid @panel_border_strong; }
     QLabel#studioPanelName, QTabBar#studioTitleTabs::tab {
       font-size: 11px; font-weight: normal; padding: 0px 6px;
@@ -58,8 +59,13 @@ QString photoshop_style_template() {
       min-height: 20px;
     }
     QLabel#studioPanelName, QTabBar#studioTitleTabs::tab:selected {
-      background: @window_bg; color: @text_bright;
+      background: @panel_title_bg; color: @text_primary; border: 1px solid @accent;
     }
+    QWidget#studioPanelTitle[bigBangTitle="true"] QLabel#studioPanelName {
+      background: transparent; border: none; color: @text_primary;
+    }
+    QTabBar#studioTitleTabs::tab:hover:!selected { background: @tab_hover_bg; color: @text_primary; }
+    QTabBar#studioTitleTabs::tab:disabled { color: @text_disabled; }
     QWidget#studioPanelTitle QToolButton::menu-indicator { width: 0px; }
     QWidget#propertiesPanel QPushButton#studioSection, QWidget#propertiesPanel QPushButton#studioSection:checked {
       text-align:left; color:@text_bright; background:@window_bg; border:0;
@@ -697,7 +703,7 @@ QString photoshop_style_template() {
        opaque window_bg over the row background - which is what silently hid the
        selection highlight for months. */
     QWidget#layerMainRow, QWidget#layerSmartFiltersRow, QWidget#layerSmartFilterEntryRow,
-    QWidget#layerRowColorTint {
+    QWidget#layerRowColorTint, QWidget#layerEffectsRow, QWidget#layerEffectEntryRow {
       background: transparent;
     }
     /* Row color "Whole row" (GitHub issue 680): the tint under the row shows through these too. */
@@ -1229,6 +1235,11 @@ QString photoshop_style_template() {
       background: @tab_selected_bg;
       color: @text_on_raised;
       border-bottom-color: @tab_selected_bg;
+    }
+    QTabBar#panelTabGroupTabBar::tab:selected {
+      background: @tab_bg;
+      color: @text_primary;
+      border-color: @accent;
     }
     /* A QTabWidget always has a current tab, but while a float window holds the
        active document no tab IS the active document: the document tab bar's

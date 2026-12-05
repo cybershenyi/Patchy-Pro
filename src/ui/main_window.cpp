@@ -1,4 +1,6 @@
+#include "ui/project_ledger.hpp"
 #include "ui/edit_session_clock.hpp"
+#include "ui/focus_tools.hpp"
 #include "ui/ultimate_big_bang.hpp"
 #include "ui/document_recovery.hpp"
 #include "ui/hotkey_editor.hpp"
@@ -5900,7 +5902,21 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
   timingRow->addWidget(timingDetails);
   timingRow->addWidget(lap);
   auto* undoLap=new QToolButton(timing);
-  undoLap->setObjectName("undoSessionLap");undoLap->setAutoRaise(true);undoLap->setText(QStringLiteral("↶"));
+  undoLap->setObjectName("undoSessionLap");
+  undoLap->setAutoRaise(true);
+  undoLap->setIconSize({15,15});
+  undoLap->setIcon(themed_glyph_icon("edit-timer-undo-lap", 16, &ThemePalette::status_text,
+      [](QPainter& p, const QColor& ink) {
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(ink,1.45,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
+        QPainterPath path;
+        path.moveTo(3,6);
+        path.lineTo(9.5,6);
+        path.cubicTo(15,6,15,12,9.5,12);
+        path.lineTo(7.5,12);
+        p.drawPath(path);
+        p.drawPolyline(QPolygonF{{6.5,2.7},{3,6},{6.5,9.3}});
+      }));
   timingRow->addWidget(undoLap);
   set_themed_style(*timing,QStringLiteral("QWidget#documentSessionTiming {background:transparent;border:0;} "
       "QWidget#documentSessionTiming QToolButton {background:transparent;color:@text_primary;border:0;padding:2px 4px;} "
@@ -5952,6 +5968,13 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     if (auto* clock = EditSessionClock::forCanvas(canvas_)) {
       lapMenu->addSection((clock->opened ? (timingZh() ? "打开 " : "Opened ") : (timingZh() ? "创建 " : "Created "))
                           + clock->start.toString("yyyy-MM-dd HH:mm:ss"));
+      lapMenu->addSection((timingZh() ? QStringLiteral("累计编辑 ") : QStringLiteral("Total editing ")) +
+                          EditSessionClock::duration(clock->total()));
+      lapMenu->addSection((timingZh() ? QStringLiteral("本次编辑 ") : QStringLiteral("This session ")) +
+                          EditSessionClock::duration(clock->elapsed()));
+      if (clock->lastSession() > 0)
+        lapMenu->addSection((timingZh() ? QStringLiteral("上次编辑 ") : QStringLiteral("Previous session ")) +
+                            EditSessionClock::duration(clock->lastSession()));
       auto previous = qint64(0);
       for (qsizetype i=0; i<clock->laps.size(); ++i) {
         auto end = clock->laps[i];
@@ -5979,6 +6002,11 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
   register_retranslation(shortcutTitle);
   shortcutTitle();
   statusBar()->addPermanentWidget(timing);
+#ifndef Q_OS_WASM
+  auto* focusTools = new FocusTools(statusBar());
+  statusBar()->addPermanentWidget(focusTools);
+  register_retranslation([focusTools] { focusTools->retranslate(); });
+#endif
   statusBar()->addPermanentWidget(shortcuts);
   if (auto* scratch = start_panel_->findChild<QAbstractButton*>("welcomeScratchSettings")) {
     connect(scratch, &QAbstractButton::clicked, this, [this] {
@@ -6014,6 +6042,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
   auto* profiles = new QMenu(welcome);
   profiles->setObjectName("welcomeShortcutProfiles");
   welcome->setMenu(profiles);
+  welcome->setLayoutDirection(Qt::LeftToRight);
+  append_themed_style(*welcome,QStringLiteral(
+      "QPushButton#welcomeHotkeys{padding-right:26px;}"
+      "QPushButton#welcomeHotkeys::menu-indicator{subcontrol-origin:padding;subcontrol-position:center right;right:7px;}"));
   connect(profiles,&QMenu::aboutToShow,this,[this,profiles,refreshProfile] {
     profiles->clear();
     const auto& commands = hotkey_registry_.commands();
@@ -6048,7 +6080,6 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     popup.setObjectName("statusHotkeysPopup");
     auto *layout = new QVBoxLayout(&popup);
     auto *editor = new HotkeyEditorPanel(hotkey_registry_, menuBar(), &popup);
-    if (!welcome->isVisible()) editor->findChild<QWidget *>("hotkeySetControls")->hide();
     layout->addWidget(editor, 1);
     auto *buttons = new QDialogButtonBox(
         QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &popup);
@@ -7061,7 +7092,13 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
     }
   }
 
-  if (canvas_ != nullptr) {
+  // Child widgets emit destruction events while their parent's child list is
+  // being dismantled. Text hit testing only needs pointer input.
+  const auto event_type = event->type();
+  const bool text_pointer_event = event_type == QEvent::MouseButtonPress ||
+      event_type == QEvent::MouseButtonRelease || event_type == QEvent::MouseButtonDblClick ||
+      event_type == QEvent::MouseMove;
+  if (canvas_ != nullptr && text_pointer_event) {
     auto* widget = qobject_cast<QWidget*>(watched);
     if (widget != nullptr && (widget == canvas_ || canvas_->isAncestorOf(widget))) {
       auto* editor = canvas_->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor"));
@@ -7079,7 +7116,7 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
     }
   }
 
-  if (watched == canvas_ && canvas_ != nullptr) {
+  if (watched == canvas_ && canvas_ != nullptr && text_pointer_event) {
     // A mouse event arriving while the canvas sits in a blocking processing wait is wasm's
     // re-entrant DOM delivery into the nested wait loop; the canvas's own guards drop the press
     // and park the release. It must not touch the swallow flag: the click-off text commit runs
@@ -7475,6 +7512,10 @@ void MainWindow::closeEvent(QCloseEvent* event) {
   // close - every session was already confirmed above, and close() would run
   // the float's own close request and re-prompt.
   for (const auto& target_session : sessions_) {
+    if (const auto* clock = EditSessionClock::forCanvas(target_session->canvas)) {
+      clock->checkpoint(target_session->path);
+      project_ledger::updateProjectTiming(std::as_const(target_session->document).file_info(), target_session->path, *clock);
+    }
     if (target_session->float_window != nullptr) {
       target_session->float_window->hide();
     }
@@ -9663,7 +9704,12 @@ void MainWindow::commit_text_editor(QTextEdit* editor, QPoint document_point, st
       qtransform_has_non_translation_linear_part(*text_transform)) {
     stored_box_width = std::max(1, static_cast<int>(std::ceil(rendered.local_rect.width())));
   }
+  const auto fill_opacity = editor->property("patchy.textPickerFillOpacity");
+  const auto apply_fill_opacity = [&](Layer& layer) {
+    if (fill_opacity.isValid()) layer.set_fill_opacity(fill_opacity.toFloat());
+  };
   const auto commit_into_layer = [&](Layer& layer, PixelBuffer committed_pixels) {
+    apply_fill_opacity(layer);
     // Follow the text content only for auto-derived names; a name the user (or the source PSD)
     // chose stays put.  No "Text: " prefix -- the layer list already shows a type badge.
     if (text_layer_name_is_auto(layer)) {
@@ -9765,7 +9811,8 @@ void MainWindow::commit_text_editor(QTextEdit* editor, QPoint document_point, st
       commit_into_layer(candidate, pixels);
       const auto& committed = std::as_const(candidate);
       if (committed.name() == current->name() && committed.bounds() == current->bounds() &&
-          committed.visible() == current->visible() && committed.metadata() == current->metadata() &&
+          committed.visible() == current->visible() && committed.fill_opacity() == current->fill_opacity() &&
+          committed.metadata() == current->metadata() &&
           pixel_buffers_equal(committed.pixels(), current->pixels())) {
         canvas_->document_changed_effect_bounds(pre_commit_dirty.united(to_qrect(layer_render_bounds(*current))));
         refresh_layer_list();
@@ -9792,6 +9839,7 @@ void MainWindow::commit_text_editor(QTextEdit* editor, QPoint document_point, st
         removed_provisional.has_value() ? *removed_provisional : document().allocate_layer_id();
     committed_layer_id = new_layer_id;
     Layer text_layer(new_layer_id, name.toStdString(), std::move(pixels));
+    apply_fill_opacity(text_layer);
     // committed_bounds, not the document point: the buffer starts left of or above the pen when
     // glyph ink overhangs it (rendered_text_bounds_for_editor).
     text_layer.set_bounds(
@@ -10297,6 +10345,18 @@ public:
   QString pathFromIndex(const QModelIndex& index) const override {
     return index.data(Qt::DisplayRole).toString();
   }
+  QStringList splitPath(const QString& path) const override {
+    const auto brand = font_brand_search_family(path);
+    if (brand.isEmpty()) return QCompleter::splitPath(path);
+    // A real family with this exact name still wins over the brand alias.
+    for (int row=0; row<model()->rowCount(); ++row) {
+      const auto item = model()->index(row,0);
+      if (item.data(Qt::DisplayRole).toString().compare(path,Qt::CaseInsensitive)==0 ||
+          item.data(Qt::UserRole).toString().compare(path,Qt::CaseInsensitive)==0)
+        return QCompleter::splitPath(path);
+    }
+    return {brand};
+  }
 };
 
 class CharacterFamilyCombo final : public QComboBox {
@@ -10311,6 +10371,9 @@ public:
     search->setMaxVisibleItems(20);
     setMaxVisibleItems(20);
     setCompleter(search);
+    connect(lineEdit(), &QLineEdit::textEdited, this, [this](const QString& query) {
+      update_app_suggestions(query);
+    });
     lineEdit()->installEventFilter(this);
     rebuild();
     connect(&FontDisplayNamesNotifier::instance(), &FontDisplayNamesNotifier::changed,
@@ -10319,6 +10382,7 @@ public:
   }
 
   void showPopup() override {
+    update_app_suggestions({});
     rebuild();
     QComboBox::showPopup();
     view()->scrollToTop();
@@ -10334,7 +10398,9 @@ protected:
       query.insert(start>=0?start:lineEdit()->cursorPosition(),ime->preeditString());
       if(!ime->preeditString().isEmpty()) QTimer::singleShot(0,this,[this,query]{
         if(!lineEdit()->hasFocus())return;
-        completer()->setCompletionPrefix(query);completer()->complete();
+        update_app_suggestions(query);
+        completer()->setCompletionPrefix(query);
+        completer()->complete();
       });
     }
     if (watched == lineEdit() && event->type() == QEvent::MouseButtonRelease &&
@@ -10346,6 +10412,42 @@ protected:
   }
 
 private:
+  void update_app_suggestions(const QString& query) {
+    const auto candidates = font_app_search_families(query);
+    if (candidates.isEmpty()) {
+      if (completer()->model() != model()) completer()->setModel(model());
+      return;
+    }
+    if (!app_suggestions_) app_suggestions_ = new QStandardItemModel(this);
+    app_suggestions_->clear();
+    const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+    for (const auto& candidate : candidates) {
+      QString label;
+      for (int row = 0; row < count(); ++row) {
+        const auto family = itemData(row).toString();
+        if (family.isEmpty()) continue;
+        if (font_brand_family_matches(family, candidate) || font_brand_family_matches(itemText(row), candidate)) {
+          label = itemText(row);
+          break;
+        }
+      }
+      const bool installed = !label.isEmpty();
+      if (!installed) label = candidate + (zh ? QStringLiteral("（未安装）") : QStringLiteral(" (Not installed)"));
+      auto* suggestion = new QStandardItem(label);
+      suggestion->setData(query, Qt::UserRole + 1);
+      if (!installed) {
+        suggestion->setEnabled(false);
+        suggestion->setForeground(theme().text_secondary);
+      }
+      app_suggestions_->appendRow(suggestion);
+    }
+    if (completer()->model() != app_suggestions_) completer()->setModel(app_suggestions_);
+    completer()->setCompletionPrefix(query);
+    if (lineEdit()->hasFocus()) completer()->complete();
+  }
+
+  QStandardItemModel* app_suggestions_ = nullptr;
+
   void rebuild() {
     const QSignalBlocker guard(this);
     const auto current = currentData();
@@ -10357,7 +10459,13 @@ private:
       const auto label = names.display_name(family);
       label_width = std::max(label_width, fontMetrics().horizontalAdvance(label));
       addItem(label, family);
-      setItemData(count() - 1, label + QLatin1Char(' ') + family + ' ' + font_search_spellings(label+' '+family), Qt::UserRole + 1);
+      auto searchable = label + ' ' + family + ' ' + font_search_spellings(label + ' ' + family);
+      for (const auto* canonical : {"MiSans","HarmonyOS Sans","vivo Sans","OPPO Sans"}) {
+        const auto target = QString::fromLatin1(canonical);
+        if (font_brand_family_matches(family,target) || font_brand_family_matches(label,target))
+          searchable += ' ' + target;
+      }
+      setItemData(count() - 1,searchable,Qt::UserRole + 1);
     };
     QSet<QString> recent;
     for (const auto& entry : stored_recent_font_families()) {
@@ -10710,13 +10818,7 @@ void MainWindow::open_text_character_dialog() {
   color->setAccessibleName(tr("Text color"));
   color->setFixedHeight(18);
   layout->addWidget(color, 4, 2, 1, 2);
-  connect(color, &QPushButton::clicked, this, [this] {
-    choose_text_color();
-    if (color_dialog_) {
-      if (auto* pick = color_dialog_->findChild<QPushButton*>("patchyPickScreenColorButton"))
-        QTimer::singleShot(0, pick, &QPushButton::click);
-    }
-  });
+  connect(color, &QPushButton::clicked, this, &MainWindow::choose_text_color);
   connect(text_character_anti_alias_combo_, QOverload<int>::of(&QComboBox::activated), this, [this](int) {
     choose_text_anti_alias(text_smoothing_combo_value(text_character_anti_alias_combo_));
   });
@@ -10814,8 +10916,6 @@ void MainWindow::apply_text_character_edit(const std::function<bool(QTextEdit&)>
   if (canvas_ == nullptr || preview_dialog_edit_locked()) {
     return;
   }
-  // The bar's toggles read the result again even when a refused edit left the layer as it was.
-  text_options_toggles_sync_key_.clear();
   const QPointer<QWidget> previous_focus(QApplication::focusWidget());
   auto* editor = canvas_->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor"));
   const bool session_open = editor != nullptr && !editor->property(kTextEditorFinishedProperty).toBool();
@@ -10988,7 +11088,6 @@ void MainWindow::sync_text_character_dialog_from_editor() {
   // The Paragraph panel and the options bar's style toggles mirror the same session-or-layer
   // state at every one of these sites.
   sync_text_paragraph_dialog_from_editor();
-  sync_text_options_bar_toggles();
   auto* editor =
       canvas_ != nullptr ? canvas_->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor")) : nullptr;
   const bool session_open = editor != nullptr && !editor->property(kTextEditorFinishedProperty).toBool();
@@ -15118,6 +15217,8 @@ void MainWindow::update_text_editor_preview(QTextEdit* editor) {
   preview_bounds.x += resize_offset.x();
   preview_bounds.y += resize_offset.y();
   QRect dirty = to_qrect(preview_bounds);
+  const auto picker_opacity = editor->property("patchy.textPickerFillOpacity");
+  const auto fill_opacity = picker_opacity.isValid() ? picker_opacity.toFloat() : source->fill_opacity();
   if (settings.area || settings.path) {
     pixels = convert_pixel_buffer_depth(pixels, doc.color_state().bit_depth, SampleKind::Color);
   }
@@ -15128,7 +15229,7 @@ void MainWindow::update_text_editor_preview(QTextEdit* editor) {
       layer->set_pixels(std::move(pixels));
       layer->set_bounds(preview_bounds);
       layer->set_opacity(source->opacity());
-      layer->set_fill_opacity(source->fill_opacity());
+      layer->set_fill_opacity(fill_opacity);
       layer->set_blend_mode(source->blend_mode());
       layer->layer_style() = source->layer_style();
       dirty = dirty.united(to_qrect(layer_render_bounds(*layer)));
@@ -15147,7 +15248,7 @@ void MainWindow::update_text_editor_preview(QTextEdit* editor) {
   preview.set_bounds(preview_bounds);
   preview.metadata()["patchy.internal.text_preview"] = "true";
   preview.set_opacity(source->opacity());
-  preview.set_fill_opacity(source->fill_opacity());
+  preview.set_fill_opacity(fill_opacity);
   preview.set_blend_mode(source->blend_mode());
   preview.layer_style() = source->layer_style();
   const auto preview_id = preview.id();
@@ -15471,11 +15572,7 @@ void MainWindow::sync_text_orientation_controls_from_editor() {
     const auto index = text_direction_combo_->findData(static_cast<int>(direction));
     text_direction_combo_->setCurrentIndex(std::max(0, index));
   }
-  if (text_rtl_button_ != nullptr) {
-    // Auto shows unchecked: only an explicit right to left paragraph checks the toggle.
-    QSignalBlocker blocker(text_rtl_button_);
-    text_rtl_button_->setChecked(direction == Qt::RightToLeft);
-  }
+
   if (text_justify_button_ != nullptr) {
     text_justify_button_->setIcon(text_alignment_icon(Qt::AlignJustify, vertical));
   }
@@ -15873,20 +15970,25 @@ void MainWindow::apply_text_color_to_editor(QTextEdit& editor, QColor color) {
   mark_text_editor_changed(&editor);
 }
 
-void MainWindow::apply_text_color_to_selected_layers_debounced(QColor color) {
+void MainWindow::apply_text_color_to_selected_layers_debounced(QColor color, std::optional<float> fill_opacity) {
+  if (fill_opacity) pending_text_picker_fill_opacity_ = fill_opacity;
   // The picker fires per change (a wheel drag is dozens); each no-session apply commits and
   // re-renders every selected layer as an undo step, so wait for the picker to settle.
   constexpr int kSettleDelayMs = 200;
   const auto generation = ++text_layer_color_apply_generation_;
-  QTimer::singleShot(kSettleDelayMs, this, [this, color, generation] {
-    if (generation != text_layer_color_apply_generation_ || canvas_ == nullptr) {
+  const QPointer<CanvasWidget> target_canvas(canvas_);
+  QTimer::singleShot(kSettleDelayMs, this, [this, color, generation, target_canvas] {
+    if (generation != text_layer_color_apply_generation_) {
       return;
     }
+    const auto opacity = std::exchange(pending_text_picker_fill_opacity_, std::nullopt);
+    if (!target_canvas || canvas_ != target_canvas) return;
     // A session opened meanwhile owns its own color.
     if (canvas_->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor")) != nullptr) {
       return;
     }
-    apply_text_character_edit([this, color](QTextEdit& target) {
+    apply_text_character_edit([this, color, opacity](QTextEdit& target) {
+      if (opacity) target.setProperty("patchy.textPickerFillOpacity", *opacity);
       target.setProperty("patchy.documentTextColor", color);
       apply_text_color_to_editor(target, color);
       return true;
@@ -15974,62 +16076,6 @@ void MainWindow::apply_text_justify_from_options_bar(bool on) {
   }
 }
 
-void MainWindow::sync_text_options_bar_toggles() {
-  if (canvas_ == nullptr || text_faux_bold_button_ == nullptr || text_faux_italic_button_ == nullptr ||
-      text_underline_button_ == nullptr || text_rtl_button_ == nullptr) {
-    return;
-  }
-  // The toggles show only with the Type tools; a tool switch refreshes them through
-  // refresh_options_bar.
-  if (!is_type_tool(current_tool_)) {
-    text_options_toggles_sync_key_.clear();
-    return;
-  }
-  auto* editor = canvas_->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor"));
-  const bool editable = has_active_document() && !preview_dialog_edit_locked();
-  const bool session_open =
-      editable && editor != nullptr && !editor->property(kTextEditorFinishedProperty).toBool();
-  // Type Mask never edits a layer, so there only its own session counts.
-  const auto* layer =
-      editable && !session_open && current_tool_ != CanvasTool::TypeMask ? text_character_target_layer() : nullptr;
-  if (!session_open) {
-    // A layer is read through a render document; skip that while it has not changed.
-    const auto key = layer == nullptr
-                         ? QStringLiteral("none|%1").arg(editable ? 1 : 0)
-                         : QStringLiteral("%1|%2|%3|%4")
-                               .arg(reinterpret_cast<quintptr>(&document()))
-                               .arg(static_cast<qulonglong>(layer->id()))
-                               .arg(static_cast<qulonglong>(layer->render_revision()))
-                               .arg(static_cast<qulonglong>(layer->content_revision()));
-    if (key == text_options_toggles_sync_key_) {
-      return;
-    }
-    text_options_toggles_sync_key_ = key;
-  } else {
-    text_options_toggles_sync_key_.clear();
-  }
-  const auto inputs = layer != nullptr ? text_render_inputs_from_layer(*layer) : std::nullopt;
-  const bool enabled = session_open || inputs.has_value();
-  QTextCharFormat format;
-  if (session_open) {
-    format = text_editor_reference_format(*editor);
-  } else if (inputs.has_value()) {
-    const auto built = build_text_render_document(inputs->settings, inputs->color, inputs->max_width,
-                                                  inputs->paragraph_runs, inputs->rich_text_runs, 1.0);
-    format = QTextCursor(built.document.get()).charFormat();
-  }
-  const auto set = [enabled](QPushButton* button, bool checked) {
-    QSignalBlocker blocker(button);
-    button->setEnabled(enabled);
-    button->setChecked(enabled && checked);
-  };
-  set(text_faux_bold_button_, format.property(kTextFauxBoldFormatProperty).toBool());
-  set(text_faux_italic_button_, format.property(kTextFauxItalicFormatProperty).toBool());
-  set(text_underline_button_, text_character_styles_from_format(format).underline);
-  // Direction is paragraph-level and sync_text_orientation_controls_from_editor checks it.
-  text_rtl_button_->setEnabled(enabled);
-}
-
 void MainWindow::apply_text_smoothing_to_active_editor() {
   if (canvas_ == nullptr || applying_text_options_to_layers_) {
     return;
@@ -16085,9 +16131,8 @@ bool MainWindow::is_text_option_widget(QWidget* widget) const {
     return false;
   };
   return owns(text_font_combo_) || owns(text_style_combo_) || owns(text_size_spin_) ||
-         owns(text_faux_bold_button_) || owns(text_faux_italic_button_) || owns(text_underline_button_) ||
          owns(text_color_button_) || owns(text_align_left_button_) || owns(text_justify_button_) ||
-         owns(text_orientation_button_) || owns(text_rtl_button_) || owns(text_direction_combo_) ||
+         owns(text_orientation_button_) || owns(text_direction_combo_) ||
          owns(text_align_center_button_) || owns(text_align_right_button_) || owns(text_apply_button_) ||
          owns(text_cancel_button_) || owns(text_character_button_) || owns(text_paragraph_button_) ||
          owns(primary_color_button_) ||

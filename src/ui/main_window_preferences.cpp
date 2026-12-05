@@ -655,6 +655,20 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
   const auto current_index = language_combo->findData(current_language);
   language_combo->setCurrentIndex(current_index >= 0 ? current_index : 0);
   application_form->addRow(tr("Language:"), language_combo);
+  const bool popup_labels_zh = current_language.startsWith(QStringLiteral("zh"));
+  auto* popup_position = new QComboBox(application_group);
+  popup_position->setObjectName(QStringLiteral("preferencesPopupPosition"));
+  popup_position->addItem(popup_labels_zh ? QStringLiteral("记住上次的位置") : QStringLiteral("Remember last position"), "remember");
+  popup_position->addItem(popup_labels_zh ? QStringLiteral("跟随触发按钮") : QStringLiteral("Near the trigger"), "anchor");
+  popup_position->addItem(popup_labels_zh ? QStringLiteral("屏幕居中") : QStringLiteral("Center on screen"), "center");
+  popup_position->setCurrentIndex(std::max(0, popup_position->findData(
+      app_settings().value("studio/popupPosition", "remember"))));
+  application_form->addRow(popup_labels_zh ? QStringLiteral("弹窗位置") : QStringLiteral("Popup position"), popup_position);
+  auto* ledger_on_welcome = new QCheckBox(popup_labels_zh ? QStringLiteral("在欢迎页显示项目记账") :
+                                                         QStringLiteral("Show the project ledger on the welcome page"), application_group);
+  ledger_on_welcome->setChecked(app_settings().value("studio/showLedgerOnWelcome", true).toBool());
+  application_form->addRow(ledger_on_welcome);
+
 
   // A number field that takes any whole percent in the range, with - and + buttons in 5%
   // steps and a drop-down of presets beside it (GitHub issue 333: an editable combo did not
@@ -2783,6 +2797,10 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
     set_stored_preferences_last_page(current_page->data(Qt::UserRole).toString());
   }
   if (dialog_result == QDialog::Accepted) {
+    settings.setValue("studio/popupPosition", popup_position->currentData());
+    settings.setValue("studio/showLedgerOnWelcome", ledger_on_welcome->isChecked());
+    if (auto* ledger = start_panel_->findChild<QFrame*>("welcomeProjectLedger"))
+      ledger->setVisible(ledger_on_welcome->isChecked());
     switch_studio_workspace(workspacePicker->currentData().toString(), resetWorkspace->isChecked());
     if (const auto code = language_combo->currentData().toString(); !code.isEmpty()) {
       LocalizationManager::instance().set_language(code);

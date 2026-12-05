@@ -26452,14 +26452,6 @@ Disk space available: %5</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Warp...</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Warp Text (Photoshop-style styles: arc, flag, fish, ...)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Character...</source>
         <translation type="unfinished"></translation>
     </message>
@@ -37508,23 +37500,7 @@ Locked: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Bold (faux bold: thickens the current face)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Italic (faux italic: slants the current face)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Justify: spread lines to both edges; the last line follows Left, Center or Right</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>RTL</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Right to left paragraph direction (press again for left to right)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

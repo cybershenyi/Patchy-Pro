@@ -7,6 +7,14 @@
 
 namespace patchy::ui {
 
+enum class FocusSound { Rain, Wind, Surf, WindowRain = 6, Stream, Fireplace, Thunder, Night, Chimes, Waterfall, Clock, DeepSea, Count };
+[[nodiscard]] QByteArray build_focus_wav(FocusSound sound);
+bool start_focus_audio(FocusSound sound, const QByteArray& wav, double volume);
+void stop_focus_audio(FocusSound sound);
+void pause_focus_audio(FocusSound sound);
+bool resume_focus_audio(FocusSound sound);
+void set_focus_audio_volume(FocusSound sound, double volume);
+
 enum class ToneWave { Sine, Square };
 
 // 44100 Hz 16-bit mono PCM RIFF/WAVE bytes for one tone: a ~5 ms attack ramp,

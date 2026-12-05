@@ -26474,14 +26474,6 @@ Spazio disponibile: %5</translation>
         <translation>Allinea a destra</translation>
     </message>
     <message>
-        <source>Warp...</source>
-        <translation>Altera...</translation>
-    </message>
-    <message>
-        <source>Warp Text (Photoshop-style styles: arc, flag, fish, ...)</source>
-        <translation>Altera testo (stili in stile Photoshop: arco, bandiera, pesce, ...)</translation>
-    </message>
-    <message>
         <source>Character...</source>
         <translation>Carattere...</translation>
     </message>
@@ -37594,24 +37586,8 @@ Bloccato: %1</translation>
         <translation>Anti-alias:</translation>
     </message>
     <message>
-        <source>Bold (faux bold: thickens the current face)</source>
-        <translation>Grassetto (grassetto simulato: ispessisce lo stile attuale)</translation>
-    </message>
-    <message>
-        <source>Italic (faux italic: slants the current face)</source>
-        <translation>Corsivo (corsivo simulato: inclina lo stile attuale)</translation>
-    </message>
-    <message>
         <source>Justify: spread lines to both edges; the last line follows Left, Center or Right</source>
         <translation>Giustifica: estende le righe fino a entrambi i bordi; l&apos;ultima riga segue Sinistra, Centro o Destra</translation>
-    </message>
-    <message>
-        <source>RTL</source>
-        <translation>RTL</translation>
-    </message>
-    <message>
-        <source>Right to left paragraph direction (press again for left to right)</source>
-        <translation>Direzione del paragrafo da destra a sinistra (premi di nuovo per da sinistra a destra)</translation>
     </message>
     <message>
         <source>Filter</source>

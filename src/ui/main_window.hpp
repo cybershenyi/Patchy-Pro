@@ -3542,7 +3542,7 @@ private:
   void return_keyboard_from_options_bar();
   // The text color panel is live; with no session each change would commit every selected
   // layer, so the layer edit waits for the picker to settle on `color`.
-  void apply_text_color_to_selected_layers_debounced(QColor color);
+  void apply_text_color_to_selected_layers_debounced(QColor color, std::optional<float> fill_opacity = {});
   void apply_primary_color_to_active_text_editor(QColor color);
   void apply_text_smoothing_to_active_editor();
   void apply_text_smoothing_to_editor(QTextEdit& editor, int text_anti_alias);
@@ -3554,7 +3554,6 @@ private:
   void choose_text_anti_alias(int value);
   // The options bar's Bold, Italic and Underline (faux bold, faux italic, underline: the
   // Character panel's toggles), Justify and RTL follow the session or the target text layer.
-  void sync_text_options_bar_toggles();
   // Justify on top of L / C / R (GitHub issue 673): pressing L, C or R keeps justify on and
   // changes the last line; the Justify toggle switches between plain and justified.
   void apply_text_alignment_base_from_options_bar(const QString& base);
@@ -4516,18 +4515,13 @@ private:
   int text_anti_alias_{kTextAntiAliasSmooth};
   QComboBox* text_character_anti_alias_combo_{nullptr};
   QToolButton* text_color_button_{nullptr};
-  QPushButton* text_faux_bold_button_{nullptr};
-  QPushButton* text_faux_italic_button_{nullptr};
-  QPushButton* text_underline_button_{nullptr};
   QButtonGroup* text_alignment_group_{nullptr};
   QPushButton* text_align_left_button_{nullptr};
   QPushButton* text_align_center_button_{nullptr};
   QPushButton* text_align_right_button_{nullptr};
   QPushButton* text_justify_button_{nullptr};
   QPushButton* text_orientation_button_{nullptr};
-  QPushButton* text_rtl_button_{nullptr};
   // Layer id and revisions the bar toggles last read, so an unchanged layer costs nothing.
-  QString text_options_toggles_sync_key_;
   // The size the options bar last set on its own (points). While the spin still shows it, a
   // new session re-derives the size from the document / dragged box; a size the user typed
   // sticks (last used, like Photoshop).
@@ -4566,7 +4560,7 @@ private:
   QString text_options_layer_sync_key_;
   // Bumped per text-color change so only the last debounced layer apply runs.
   int text_layer_color_apply_generation_{0};
-  QPushButton* text_warp_button_{nullptr};
+  std::optional<float> pending_text_picker_fill_opacity_;
   // Character panel (leading / tracking / glyph scales) for the live editor session;
   // the dialog and its controls are exempt from the focus-loss auto-commit via
   // is_text_option_widget, unlike Warp which commits first.

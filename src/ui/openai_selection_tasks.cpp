@@ -41,14 +41,22 @@ void OpenAiImagesDialog::send_selection(SelectionGroup& group, QString prompt) {
       !key_edit_->text().trimmed().isEmpty()) key=key_edit_->text().trimmed();
   attempt.client.set_api_key(key);
   attempt.client.generate(request, [this, &attempt](openai::GenerateResult result) {
+    QString cost = QStringLiteral("费用未知");
+    if (result.billed_cost>=0 && !result.billed_currency.isEmpty())
+      cost=QStringLiteral("%1 %2").arg(result.billed_currency).arg(result.billed_cost,0,'f',6);
+    else if (result.total_tokens>0 && attempt.client.provider()==openai::Provider::OpenAI)
+      cost=openai::estimated_cost_summary(5.0*result.total_tokens,30.0*result.total_tokens);
+    QString receipt=QStringLiteral("%1 s · %2").arg(attempt.elapsed.elapsed()/1000.,0,'f',1).arg(cost);
+    if (result.total_tokens>0) receipt+=QStringLiteral(" · %1 token").arg(result.total_tokens);
     attempt.images = result.images;
     attempt.pending = std::move(result);
     attempt.running = false;
-    attempt.status = tr("Result ready");
+    attempt.status = tr("Result ready")+QStringLiteral("\n")+receipt;
     emit selection_history_changed();
   }, [this, &attempt, &group](const QString& error) {
     attempt.running = false;
-    attempt.status = tr("Failed") + QStringLiteral(" · ") + error;
+    attempt.status = tr("Failed") + QStringLiteral(" · ") + error+
+        QStringLiteral("\n%1 s · 费用未知").arg(attempt.elapsed.elapsed()/1000.,0,'f',1);
     if (window_ && group.session == window_->openai_target_session_id() && !busy()) show_status(attempt.status, true);
     emit selection_history_changed();
   });
@@ -229,7 +237,9 @@ void OpenAiImagesDialog::open_selection_history() {
     if (auto* g = selected()) {
       auto& item = *g->attempts.at(versions->currentIndex());
       if (item.running) {
-        item.status=item.client.countdown_seconds() ? tr("Cancelled before sending") : tr("Stopped");
+        const bool queued=item.client.countdown_seconds()>0;
+        item.status=queued ? tr("Cancelled before sending") : tr("Stopped");
+        if (!queued) item.status+=QStringLiteral("\n%1 s · 费用未知").arg(item.elapsed.elapsed()/1000.,0,'f',1);
         item.client.cancel();
         item.running=false;
         emit selection_history_changed();

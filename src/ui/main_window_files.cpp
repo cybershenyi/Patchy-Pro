@@ -1,3 +1,5 @@
+#include "ui/tool_palette_footer.hpp"
+#include "ui/project_ledger.hpp"
 #include <QGraphicsDropShadowEffect>
 #include "ui/studio_controls.hpp"
 // MainWindow's file open/save/import/export implementation, split out of
@@ -4909,6 +4911,11 @@ void MainWindow::rename_document_file(std::int64_t session_id, bool start_image_
     const auto source = ocr_source_image(session->document, {}, {}, &error);
     return source ? source->image : QImage{};
   };
+  const auto order=project_ledger::forDocument(target_session->document.file_info());
+  const auto fileName=target_session->path.isEmpty() ? target_session->title : target_session->path;
+  const auto extension=QFileInfo(fileName).suffix().toLower();
+  const auto suggested=target_session->path.isEmpty() || extension=="psd" || extension=="psb"
+      ? project_ledger::fileStem(QFileInfo(fileName).completeBaseName(),order) : QString();
   if (target_session->path.isEmpty()) {
     (void)request_file_rename(this, target_session->title, [this, session_id](const QString& path) -> QString {
       if (auto* session = session_with_id(session_id)) {
@@ -4916,7 +4923,7 @@ void MainWindow::rename_document_file(std::int64_t session_id, bool start_image_
         refresh_document_tab_titles();
       }
       return {};
-    }, anchor, snapshot, start_image_naming);
+    }, anchor, snapshot, start_image_naming, suggested);
     return;
   }
   const auto old_path = QFileInfo(target_session->path).absoluteFilePath();
@@ -4942,7 +4949,7 @@ void MainWindow::rename_document_file(std::int64_t session_id, bool start_image_
         break;
     }
     return tr("Could not rename the file: %1").arg(result.detail);
-  }, anchor, snapshot, start_image_naming);
+  }, anchor, snapshot, start_image_naming, suggested);
 }
 
 void MainWindow::adopt_renamed_document_path(const QString& old_path, const QString& new_path) {
@@ -7623,6 +7630,14 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
   }
   if (card) card->complete(thumbnail);
   if (save_psd_and_close && target && target == canvas_) {
+    QByteArray thumbnailData;
+    QBuffer buffer(&thumbnailData);
+    if (!thumbnail.isNull() && buffer.open(QIODevice::WriteOnly))
+      thumbnail.scaled(96, 96, Qt::KeepAspectRatio, Qt::SmoothTransformation).save(&buffer, "PNG");
+    auto settings = app_settings();
+    settings.setValue("studio/recentF10Path", paths.back());
+    settings.setValue("studio/recentF10Thumbnail", thumbnailData);
+    if (tool_palette_footer_) tool_palette_footer_->refresh_archive();
     close_active_document();
     if (!card) show_export_receipt(this, paths);
     if (card && card->isVisible()) card->raise();

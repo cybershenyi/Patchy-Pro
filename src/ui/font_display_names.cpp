@@ -312,7 +312,84 @@ QString font_search_spellings(const QString& name) {
   return full+" "+initials;
 }
 
+namespace {
+QString font_brand_key(const QString& text) {
+  auto key = text.normalized(QString::NormalizationForm_KC).toCaseFolded();
+  key.removeIf([](QChar c) { return c.isSpace() || c=='-' || c=='_'; });
+  return key;
+}
+}
+
+QString font_brand_search_family(const QString& query) {
+  static const QHash<QString,QString> aliases = [] {
+    QHash<QString,QString> map;
+    const auto add = [&map](QString family, std::initializer_list<const char*> names) {
+      for (auto* name : names) map.insert(font_brand_key(QString::fromUtf8(name)),family);
+    };
+    add("MiSans", {"小米","Xiaomi","米","猴","MIUI","澎湃","雷军","小米兰亭","雷子",
+                   "Are you OK","小爱同学","小爱","红米","Redmi"});
+    add("HarmonyOS Sans", {"华为","Huawei","鸿蒙","HarmonyOS","加油 China","加油","China","加油华为"});
+    add("vivo Sans", {"vivo","蓝厂","iQOO","田曦薇","OriginOS"});
+    add("OPPO Sans", {"OPPO","绿厂","黑厂","真我","一加","OnePlus","realme","ColorOS"});
+    return map;
+  }();
+  return aliases.value(font_brand_key(query));
+}
+
+bool font_brand_family_matches(const QString& family, const QString& brandFamily) {
+  if (brandFamily.isEmpty()) return false;
+  const QString key = family.simplified();
+  const auto target = font_brand_key(brandFamily);
+  // Some installed releases join the brand and Sans (for example OPPOSans 2.0).
+  for (qsizetype i=1; i<key.size(); ++i) {
+    const auto boundary = key[i];
+    if ((boundary.isSpace() || boundary=='-' || boundary=='_') && font_brand_key(key.left(i))==target)
+      return true;
+  }
+  return font_brand_key(key)==target;
+}
+
+QStringList font_app_search_families(const QString& query) {
+  static const auto aliases = [] {
+    QHash<QString, QStringList> rows;
+    const auto add = [&rows](std::initializer_list<const char*> names, std::initializer_list<const char*> fonts) {
+      QStringList families;
+      for (const auto* font : fonts) families.append(QString::fromUtf8(font));
+      for (const auto* name : names) rows.insert(font_brand_key(QString::fromUtf8(name)), families);
+    };
+    add({"支付宝", "Alipay"}, {"AlibabaSans102 V2 Num_Alipay", "AlipayNumber"});
+    add({"微信", "微信支付", "WeChat", "Weixin"}, {"WeChat Sans Std", "WeChat Sans SS", "WeChatNumber-151125"});
+    add({"美团", "Meituan"}, {"MT New Digital Display", "Meituan Digital Type", "MTfin2.0", "MTfin3.0", "Meituan Type"});
+    add({"京东", "JD", "Jingdong"}, {"京东正黑 V2.3", "JDZhengHei V2.0", "JDZhengHT", "新京东金融数字体", "京东金融数字体"});
+    add({"抖音", "Douyin"}, {"Douyin Sans", "Douyin Number", "Douyin Number ABC", "Byte Number"});
+    add({"拼多多", "PDD", "Pinduoduo"}, {"PDD Sans Std06"});
+    add({"Keep"}, {"KeepSans", "KeepDisplay", "Keep 2.0"});
+    add({"云闪付", "UnionPay"}, {"Unionpay number"});
+    add({"去哪儿", "去哪儿旅行", "Qunar"}, {"QDesign Number", "CtripNumber bold", "20TH bold", "20TH regular"});
+    add({"携程", "携程旅行", "Ctrip", "Trip.com"}, {"Trip Number", "Trip Number TF", "20TH bold", "20TH regular"});
+    add({"同花顺", "THS"}, {"THS JinRongTi", "THS Money font"});
+    add({"Uber", "优步"}, {"Uber Move", "Uber Move Text", "Uber Move Mono"});
+    add({"飞猪", "Fliggy"}, {"Fliggy Sans 102", "Alibaba Sans 102", "Alibaba Sans 102 v1 TaoBao"});
+    add({"淘宝", "Taobao"}, {"Alibaba Sans 102 v1 TaoBao", "ALIBABA Font", "AlipayNumber"});
+    add({"高德", "高德地图", "Amap"}, {"AmapNumber", "Alibaba Sans 102", "AlipayNumber"});
+    add({"同程", "同程旅行", "同城旅行", "Tongcheng"}, {"TongChengCurrency"});
+    add({"今日水印相机", "今日水印", "Xhey"}, {"Alimama ShuHeiTi", "BebasDaka", "DIN Alternate-Elvis", "HYQiHeiX2"});
+    add({"马克水印相机", "马克水印", "Marki"}, {"Source Han Sans CN VF", "Akshar Light", "Roboto Slab", "Alimama ShuHeiTi"});
+    add({"元道经纬相机", "元道相机", "元道"}, {"FZLanTingHeiS-DB-GB", "MiSans", "PangMenZhengDao-3", "Source Han Sans CN"});
+    add({"闲鱼", "Xianyu", "Idlefish"}, {"XIANYU beta", "TEMAI", "Alibaba PuHuiTi 2.0 95 ExtraBold"});
+    return rows;
+  }();
+  return aliases.value(font_brand_key(query));
+}
+
 bool FontDisplayNames::matches_search(const QString& family, const QString& text) const {
+  const auto candidates = font_app_search_families(text);
+  for (const auto& candidate : candidates) {
+    if (font_brand_family_matches(family, candidate) ||
+        font_brand_family_matches(display_name(family), candidate)) return true;
+  }
+  const auto brand = font_brand_search_family(text);
+  if (font_brand_family_matches(family,brand) || font_brand_family_matches(display_name(family),brand)) return true;
   if (family.contains(text, Qt::CaseInsensitive) || font_search_spellings(display_name(family)).contains(text,Qt::CaseInsensitive)) {
     return true;
   }

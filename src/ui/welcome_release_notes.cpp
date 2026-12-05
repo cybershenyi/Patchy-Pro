@@ -6,12 +6,15 @@
 
 #include <QButtonGroup>
 #include <QDesktopServices>
+#include <QDialog>
 #include <QDir>
 #include <QFile>
 #include <QLabel>
 #include <QPainter>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QScreen>
+#include <QStyleOptionFocusRect>
 #include <QResizeEvent>
 #include <QTextBrowser>
 #include <QVBoxLayout>
@@ -87,20 +90,73 @@ void add_reader(QVBoxLayout* layout, QToolButton* toggle, const QString& markdow
   });
 }
 
-class ReleasePicture final : public QWidget {
+class ReleasePicture final : public QAbstractButton {
 public:
-  using QWidget::QWidget;
+  using QAbstractButton::QAbstractButton;
   QPixmap image;
-  QSize sizeHint() const override { return {ui_text_length(340),ui_text_length(88)}; }
+  QSize sizeHint() const override { return {ui_text_length(340), ui_text_length(88)}; }
+
+  void open_preview() {
+    if (image.isNull()) return;
+    QDialog preview(window(), Qt::Dialog | Qt::FramelessWindowHint);
+    preview.setAccessibleName(accessibleName());
+    preview.resize(window()->size().boundedTo(screen()->availableGeometry().size() - QSize(32, 32)));
+    preview.move(window()->mapToGlobal(window()->rect().center()) - preview.rect().center());
+    auto* layout = new QVBoxLayout(&preview);
+    layout->setContentsMargins(0, 0, 0, 0);
+    auto* full = new ReleasePicture(&preview);
+    full->image = image;
+    full->outside_only_ = true;
+    layout->addWidget(full);
+    QObject::connect(full, &QAbstractButton::clicked, &preview, &QDialog::reject);
+    auto* close = new QToolButton(full);
+    close->setText(QStringLiteral("×"));
+    close->setAccessibleName(QObject::tr("Close"));
+    close->setFixedSize(ui_text_length(32), ui_text_length(32));
+    close->setCursor(Qt::PointingHandCursor);
+    full->close_ = close;
+    QObject::connect(close, &QToolButton::clicked, &preview, &QDialog::reject);
+    close->setFocus();
+    preview.exec();
+    window()->activateWindow();
+    setFocus(Qt::OtherFocusReason);
+  }
+
 protected:
   void paintEvent(QPaintEvent*) override {
-    if (image.isNull()) return;
     QPainter painter(this);
-    painter.setRenderHint(QPainter::SmoothPixmapTransform);
-    const auto size = image.size().scaled(this->size(), Qt::KeepAspectRatio);
-    const QRect target((width()-size.width())/2,(height()-size.height())/2,size.width(),size.height());
-    painter.drawPixmap(target,image,image.rect());
+    if (!image.isNull()) {
+      painter.setRenderHint(QPainter::SmoothPixmapTransform);
+      painter.drawPixmap(image_rect(), image, image.rect());
+    }
+    if (hasFocus() && !outside_only_) {
+      QStyleOptionFocusRect focus;
+      focus.initFrom(this);
+      focus.rect = rect().adjusted(1, 1, -1, -1);
+      style()->drawPrimitive(QStyle::PE_FrameFocusRect, &focus, &painter, this);
+    }
   }
+
+  bool hitButton(const QPoint& position) const override {
+    return QAbstractButton::hitButton(position) && (!outside_only_ || !image_rect().contains(position));
+  }
+
+  void resizeEvent(QResizeEvent* event) override {
+    QAbstractButton::resizeEvent(event);
+    if (close_) close_->move(width() - close_->width() - 12, 12);
+  }
+
+private:
+  QRect image_rect() const {
+    const int margin = outside_only_ ? ui_text_length(48) : 0;
+    const auto fitted = image.deviceIndependentSize().toSize().scaled(
+        size().shrunkBy(QMargins(margin, margin, margin, margin)), Qt::KeepAspectRatio);
+    return {(width() - fitted.width()) / 2, (height() - fitted.height()) / 2,
+            fitted.width(), fitted.height()};
+  }
+
+  bool outside_only_ = false;
+  QToolButton* close_ = nullptr;
 };
 
 std::function<void()> add_gallery(QBoxLayout* row, const QList<Figure>& figures, QWidget* parent) {
@@ -126,6 +182,9 @@ std::function<void()> add_gallery(QBoxLayout* row, const QList<Figure>& figures,
   auto* picture = new ReleasePicture(frame);
   picture->setObjectName("releaseFigureImage");
   picture->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
+  picture->setCursor(Qt::PointingHandCursor);
+  picture->setFocusPolicy(Qt::StrongFocus);
+  QObject::connect(picture, &QAbstractButton::clicked, picture, &ReleasePicture::open_preview);
   layout->addWidget(picture);
   auto* caption = new QLabel(frame);
   caption->setObjectName("releaseFigureCaption");
@@ -156,7 +215,7 @@ WelcomeReleaseNotes::WelcomeReleaseNotes(QWidget* parent) : QFrame(parent) {
   setObjectName("welcomeReleaseNotes");
   setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Maximum);
   set_themed_style(*this,QStringLiteral(
-    "QFrame#welcomeReleaseNotes {background:@panel_bg;border:1px solid @panel_card_border;border-radius:7px;}"
+    "QFrame#welcomeReleaseNotes {background:@panel_bg;border:0;border-radius:7px;}"
     "QFrame#releaseGallery,QTextBrowser {background:@panel_inset_bg;border:0;border-radius:5px;}"
     "QPushButton#releaseFigureTab {background:transparent;color:@text_secondary;border:1px solid transparent;"
     "padding:2px 5px;border-radius:3px;min-width:0;}"

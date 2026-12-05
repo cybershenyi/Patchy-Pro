@@ -1,4 +1,6 @@
+#include "ui/project_ledger.hpp"
 #include "ui/edit_session_clock.hpp"
+#include "ui/tool_palette_footer.hpp"
 #include "ui/studio_controls.hpp"
 #include <QFileInfo>
 #include <QFile>
@@ -140,7 +142,14 @@ void MainWindow::add_document_session(Document document, QString title, QString 
   collect_initial_layer_fx_disclosure(session->document.layers(), session->expanded_layer_effects,
                                       session->collapsed_smart_filters);
   session->canvas = new CanvasWidget(document_tabs_);
-  new EditSessionClock(session->canvas, !session->path.isEmpty());
+  const auto& xmp = std::as_const(session->document).file_info().xmp;
+  const auto packet = xmp ? metadata::parse_xmp(*xmp) : std::nullopt;
+  const auto recorded = packet ? EditSessionClock::read(*packet) : 0;
+  const auto localTime = EditSessionClock::isPsd(session->path)
+      ? app_settings().value(EditSessionClock::checkpointKey(session->path)).toList() : QVariantList{};
+  new EditSessionClock(session->canvas, !session->path.isEmpty(),
+      std::max(recorded, localTime.value(0).toLongLong()),
+      localTime.value(0).toLongLong() >= recorded ? localTime.value(1).toLongLong() : 0);
   session->canvas->setAcceptDrops(true);
   session->canvas->installEventFilter(this);
   configure_canvas(session->canvas);
@@ -428,6 +437,13 @@ void MainWindow::update_start_panel_visibility() {
     start_panel_->raise();
   }
   start_panel_->setVisible(show);
+  for (const auto& target : sessions_) {
+    if (!target || !target->canvas) continue;
+    if (auto* bar = target->canvas->findChild<QWidget*>("openAiSelectionBar")) {
+      if (show) bar->hide();
+      else target->canvas->update();
+    }
+  }
   apply_home_screen_minimum_size();
   sync_home_screen_chrome();
 }
@@ -516,6 +532,7 @@ void MainWindow::activate_document_canvas(CanvasWidget* canvas, const std::funct
   if (canvas == nullptr || session_for_canvas(canvas) == nullptr) {
     if (auto* clock = EditSessionClock::forCanvas(canvas_)) clock->setActive(false);
     canvas_ = nullptr;
+    if (tool_palette_footer_) tool_palette_footer_->refresh_ledger(false);
     refresh_options_bar();
     refresh_layer_list();
     refresh_layer_controls();
@@ -538,6 +555,7 @@ void MainWindow::activate_document_canvas(CanvasWidget* canvas, const std::funct
     if (auto* clock = EditSessionClock::forCanvas(canvas_)) clock->setActive(false);
   }
   canvas_ = canvas;
+  if (tool_palette_footer_) tool_palette_footer_->refresh_ledger(true,canvas_changed);
   if (auto* clock = EditSessionClock::forCanvas(canvas_)) clock->setActive(qApp->applicationState() == Qt::ApplicationActive);
   if(auto* mode=findChild<QAction*>("studioUltimateBigBang"))mode->setChecked(canvas && canvas->findChild<QWidget*>("ultimateBigBangGuides"));
   if (canvas_changed) {
@@ -690,7 +708,23 @@ bool MainWindow::close_document_tab(int index) {
   if (document_tabs_ == nullptr || index < 0 || index >= document_tabs_->count()) {
     return false;
   }
-  auto* target_session = session_for_canvas(dynamic_cast<CanvasWidget*>(document_tabs_->widget(index)));
+  auto* page = document_tabs_->widget(index);
+  if (page->objectName() == QStringLiteral("documentTilePage")) {
+    if (preview_dialog_edit_locked()) {
+      show_preview_dialog_edit_lock_message();
+      return false;
+    }
+    std::vector<std::int64_t> tiled;
+    for (const auto& session : sessions_) {
+      if (session->float_window && session->float_window->parentWidget() == page)
+        tiled.push_back(session->session_id);
+    }
+    for (auto id = tiled.rbegin(); id != tiled.rend(); ++id) {
+      if (auto* session = session_with_id(*id)) dock_document_session(*session);
+    }
+    return true;
+  }
+  auto* target_session = session_for_canvas(dynamic_cast<CanvasWidget*>(page));
   return target_session != nullptr && close_document_session(*target_session);
 }
 
@@ -809,6 +843,10 @@ bool MainWindow::close_document_session(DocumentSession& target_session, CloseCo
   // handlers (stroke commits, quick-mask finish, magnetic-lasso cancel) walk
   // canvas->document_, which is owned by the session. Erasing first left a
   // narrow use-after-free window on the freed Document.
+  if (const auto* clock = EditSessionClock::forCanvas(canvas)) {
+    clock->checkpoint(live_session->path);
+    project_ledger::updateProjectTiming(std::as_const(live_session->document).file_info(), live_session->path, *clock);
+  }
   delete canvas;
   // Re-resolve after the teardown events above: they run arbitrary handlers. The
   // removed entry dies at the end of this statement, as the erase did.
@@ -904,7 +942,7 @@ void MainWindow::float_document_session(DocumentSession& target_session) {
     if (!window->isWindow() && !document_tabs_->property("arrangingTiles").toBool()) {
       window->setParent(this, Qt::Window);
       refresh_document_tab_titles();
-      if (auto* title = window->findChild<QPushButton*>("documentTileTitle")) title->hide();
+      if (auto* title = window->findChild<QPushButton*>("documentTileTitle")) title->parentWidget()->hide();
     }
     activate_document_session(target_session);
     return;
@@ -1128,7 +1166,28 @@ void MainWindow::tile_float_windows() {
     const QSignalBlocker guard(document_tabs_);
     const int index = document_tabs_->addTab(page, QStringLiteral("平铺"));
     document_tabs_->setCurrentIndex(index);
-    document_tabs_->tabBar()->setTabButton(index, QTabBar::RightSide, nullptr);
+    auto* bar = document_tabs_->tabBar();
+    for (const auto side : {QTabBar::LeftSide, QTabBar::RightSide}) {
+      if (auto* generated = bar->tabButton(index, side)) {
+        bar->setTabButton(index, side, nullptr);
+        generated->deleteLater();
+      }
+    }
+    auto* close = new QToolButton(bar);
+    close->setObjectName("documentTileClose");
+    close->setText(QStringLiteral("×"));
+    close->setAutoRaise(true);
+    close->setFixedSize(18,18);
+    const auto translateClose = [close] {
+      const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+      const auto text = zh ? QStringLiteral("取消平铺") : QStringLiteral("Exit tiled view");
+      close->setToolTip(text);
+      close->setAccessibleName(text);
+    };
+    register_retranslation([button = QPointer(close), translateClose] { if (button) translateClose(); });
+    translateClose();
+    connect(close, &QToolButton::clicked, page, [this,page] { close_document_tab(document_tabs_->indexOf(page)); });
+    bar->setTabButton(index, QTabBar::LeftSide, close);
   }
   {
     const QSignalBlocker guard(document_tabs_);
@@ -1151,7 +1210,35 @@ void MainWindow::tile_float_windows() {
       title->setFlat(true);
       title->setFocusPolicy(Qt::NoFocus);
       title->setStyleSheet("text-align:left;padding:3px 8px");
-      static_cast<QVBoxLayout*>(tile->layout())->insertWidget(0, title);
+      auto* heading = new QWidget(tile);
+      auto* row = new QHBoxLayout(heading);
+      row->setContentsMargins(4,0,4,0);
+      row->setSpacing(3);
+      const auto id = session->session_id;
+      auto* close = new QToolButton(heading);
+      close->setObjectName("tiledDocumentClose");
+      close->setText(QStringLiteral("×"));
+      close->setAutoRaise(true);
+      close->setFixedSize(18,18);
+      close->setAccessibleName(tr("Close Tab"));
+      bind_tooltip(close, QT_TR_NOOP("Close Tab"));
+      connect(close,&QToolButton::clicked,tile,[this,id] {
+        if (auto* target = session_with_id(id)) close_document_session(*target);
+      });
+      row->addWidget(close);
+      title->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+      row->addWidget(title,1);
+      auto* rename = new QToolButton(heading);
+      rename->setObjectName("tiledDocumentRename");
+      rename->setIcon(simple_icon(QStringLiteral("rename")));
+      rename->setIconSize(QSize(14,14));
+      rename->setAutoRaise(true);
+      rename->setFixedSize(20,20);
+      rename->setAccessibleName(tr("Rename File..."));
+      bind_tooltip(rename, QT_TR_NOOP("Rename File..."));
+      connect(rename,&QToolButton::clicked,tile,[this,id] { rename_document_file(id); });
+      row->addWidget(rename);
+      static_cast<QVBoxLayout*>(tile->layout())->insertWidget(0, heading);
       connect(tile, &QWidget::windowTitleChanged, title, &QPushButton::setText);
       connect(title, &QPushButton::clicked, tile, [this,tile] { handle_float_window_activated(tile); });
       title->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -1160,7 +1247,7 @@ void MainWindow::tile_float_windows() {
       });
     }
     title->setText(session_display_title(*session));
-    title->show();
+    title->parentWidget()->show();
     grid->addWidget(tile, i / columns, i % columns);
     tile->show();
     ++i;

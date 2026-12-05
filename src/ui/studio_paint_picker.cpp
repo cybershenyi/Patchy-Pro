@@ -248,7 +248,7 @@ class ShapeColorEditor final : public QWidget {
     picker_->setCurrentColor(c);
 
   }
-  void pick(QColor c) { set(c); if(changed) changed(c); }
+  void pick(QColor c) { picker_->sampleColor(c); }
  private:
   PatchyColorPicker* picker_;
 
@@ -839,8 +839,7 @@ std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget
             return;
           if (event.phase == CanvasReadPhase::Press)
             sampleSource = target->automatic_selection_source(true, nullptr);
-          if (event.phase != CanvasReadPhase::Press &&
-              event.phase != CanvasReadPhase::Drag)
+          if (event.phase != CanvasReadPhase::Press)
             return;
           if (sampleSource.rect().contains(event.document_position))
             (tabs->currentIndex() == 0 ? solidEditor : stopEditor)
@@ -852,7 +851,7 @@ std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget
   });
   dialog.setMinimumWidth(304);
   fitPage();
-  place_picker_near_pointer(dialog);
+  place_picker_near_pointer(dialog, anchor);
   if (run_non_modal_dialog(dialog) != QDialog::Accepted) return {};
   row.value.kind = tabs->currentIndex() == 0   ? VectorFillKind::Solid
                    : tabs->currentIndex() == 1 ? VectorFillKind::Gradient

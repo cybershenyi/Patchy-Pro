@@ -2081,15 +2081,13 @@ void ui_text_placeholder_survives_options_bar_changes() {
   QApplication::processEvents();
   auto* text_color = window.findChild<QToolButton*>(QStringLiteral("textColorButton"));
   auto* align_center = window.findChild<QPushButton*>(QStringLiteral("textAlignCenterButton"));
-  auto* bold = window.findChild<QPushButton*>(QStringLiteral("textFauxBoldButton"));
   auto* size = window.findChild<QDoubleSpinBox*>(QStringLiteral("textSizeSpin"));
   auto* font_picker = window.findChild<patchy::ui::FontPickerCombo*>(QStringLiteral("textFontCombo"));
   CHECK(text_color != nullptr);
   CHECK(align_center != nullptr);
-  CHECK(bold != nullptr);
   CHECK(size != nullptr);
   CHECK(font_picker != nullptr);
-  if (text_color == nullptr || align_center == nullptr || bold == nullptr || size == nullptr ||
+  if (text_color == nullptr || align_center == nullptr || size == nullptr ||
       font_picker == nullptr) {
     return;
   }
@@ -2180,7 +2178,6 @@ void ui_text_placeholder_survives_options_bar_changes() {
     auto* editor = open_point_text_session(window, *canvas, QPoint(40, 200));
     const bool opened = editor != nullptr;
     bool align_kept = false;
-    bool bold_kept = false;
     bool size_back = false;
     bool font_back = false;
     bool still_selected = false;
@@ -2189,13 +2186,6 @@ void ui_text_placeholder_survives_options_bar_changes() {
       click_widget_like_a_user(*align_center, align_center->rect().center());
       QApplication::processEvents();
       align_kept = QApplication::focusWidget() == editor && placeholder_selected(*editor);
-
-      // Bold styles what will be typed and keeps the keyboard in the editor (GitHub issue 673).
-      click_widget_like_a_user(*bold, bold->rect().center());
-      QApplication::processEvents();
-      bold_kept = QApplication::focusWidget() == editor && placeholder_selected(*editor) && bold->isChecked();
-      click_widget_like_a_user(*bold, bold->rect().center());
-      QApplication::processEvents();
 
       size->setFocus(Qt::MouseFocusReason);
       size->setValue(size->value() + 6.0);
@@ -2225,7 +2215,6 @@ void ui_text_placeholder_survives_options_bar_changes() {
     }
     CHECK(opened);
     CHECK(align_kept);
-    CHECK(bold_kept);
     CHECK(size_back);
     CHECK(font_back);
     CHECK(still_selected);
@@ -2267,7 +2256,7 @@ void ui_text_placeholder_survives_panels_and_warp() {
   auto* size = window.findChild<QDoubleSpinBox*>(QStringLiteral("textSizeSpin"));
   auto* character = window.findChild<QPushButton*>(QStringLiteral("textCharacterButton"));
   auto* paragraph = window.findChild<QPushButton*>(QStringLiteral("textParagraphButton"));
-  auto* warp = window.findChild<QPushButton*>(QStringLiteral("textWarpButton"));
+  auto* warp = require_action(window, "typeWarpTextAction");
   QAction* size_popup_action = nullptr;
   if (size != nullptr) {
     for (auto* action : size->actions()) {
@@ -2416,7 +2405,7 @@ void ui_text_placeholder_survives_panels_and_warp() {
       QApplication::processEvents();
       dialog->accept();
     });
-    warp->click();
+    warp->trigger();
     process_events_for(150);
     warp_ok = ready();
 

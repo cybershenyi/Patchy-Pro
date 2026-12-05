@@ -360,6 +360,8 @@ void install_title_language_button(QWidget* owner) {
       connect(&ThemeManager::instance(), &ThemeManager::color_scheme_changed, this, [this] { apply(); });
     }
     void apply() {
+      const bool assistantDock = owner_->objectName() == "assistantPhotoDock";
+      if (assistantDock && !owner_->isWindow()) return;
       auto* window = ns_window_for_widget(owner_);
       if (!window) return;
       window.appearance = [NSAppearance appearanceNamed:active_color_scheme() == ColorScheme::Dark
@@ -386,7 +388,7 @@ void install_title_language_button(QWidget* owner) {
         }
         [background setNeedsDisplay:YES];
       }
-      if (qobject_cast<QDialog*>(owner_)) {
+      if (assistantDock || qobject_cast<QDialog*>(owner_)) {
         if (owner_->objectName() == "studioDealer") window.titleVisibility = NSWindowTitleHidden;
         if (host && owner_->objectName() == "patchyPreferencesDialog") {
           window.titleVisibility = NSWindowTitleHidden;

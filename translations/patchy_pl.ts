@@ -26960,14 +26960,6 @@ Wolne miejsce: %5</translation>
         <translation>Od prawej do lewej</translation>
     </message>
     <message>
-        <source>Warp...</source>
-        <translation>Wypaczenie...</translation>
-    </message>
-    <message>
-        <source>Warp Text (Photoshop-style styles: arc, flag, fish, ...)</source>
-        <translation>Wypaczanie tekstu (style w stylu Photoshopa: łuk, flaga, ryba, ...)</translation>
-    </message>
-    <message>
         <source>Character...</source>
         <translation>Znak...</translation>
     </message>
@@ -37715,24 +37707,8 @@ Zablokowano: %1</translation>
         <translation>Wygładzanie:</translation>
     </message>
     <message>
-        <source>Bold (faux bold: thickens the current face)</source>
-        <translation>Pogrubienie (sztuczne pogrubienie: pogrubia bieżący krój)</translation>
-    </message>
-    <message>
-        <source>Italic (faux italic: slants the current face)</source>
-        <translation>Kursywa (sztuczna kursywa: pochyla bieżący krój)</translation>
-    </message>
-    <message>
         <source>Justify: spread lines to both edges; the last line follows Left, Center or Right</source>
         <translation>Wyjustuj: rozciąga wiersze do obu krawędzi; ostatni wiersz idzie za wyrównaniem do lewej, do środka lub do prawej</translation>
-    </message>
-    <message>
-        <source>RTL</source>
-        <translation>RTL</translation>
-    </message>
-    <message>
-        <source>Right to left paragraph direction (press again for left to right)</source>
-        <translation>Kierunek akapitu od prawej do lewej (naciśnij ponownie, aby od lewej do prawej)</translation>
     </message>
     <message>
         <source>Filter</source>

@@ -2287,6 +2287,17 @@ QWidget* make_layer_row_widget(const Layer& layer, QListWidgetItem* item, QWidge
     // to stay readable standing alone at row scale.
     add_badge_button(QStringLiteral("layerFxBadgeButton"), QStringLiteral("badge-fx"),
                      QObject::tr("Layer styles. Click to edit them."), std::move(open_layer_styles));
+    auto* collapse = new QToolButton(row);
+    collapse->setObjectName(QStringLiteral("layerFxFoldButton"));
+    collapse->setAutoRaise(true);
+    collapse->setArrowType(effects_expanded ? Qt::UpArrow : Qt::DownArrow);
+    collapse->setFixedSize(16, 19);
+    collapse->setToolTip(effects_expanded ? QObject::tr("Collapse the layer style rows")
+                                         : QObject::tr("Expand the layer style rows"));
+    QObject::connect(collapse, &QToolButton::clicked, row, [parent, id=layer.id(), toggle_effects_expanded] {
+      if (toggle_effects_expanded) QTimer::singleShot(0, parent, [id,toggle_effects_expanded] { toggle_effects_expanded(id); });
+    });
+    badge_row->addWidget(collapse, 0, Qt::AlignVCenter);
   }
   if (layer_is_smart_object(layer)) {
     const bool linked = smart_object_lock_reason(layer) == "external";
@@ -3099,7 +3110,7 @@ QWidget* make_layer_row_widget(const Layer& layer, QListWidgetItem* item, QWidge
       entry_layout->addWidget(more_button, 0, Qt::AlignVCenter);
     }
   }
-  if (const auto effect_rows = layer_effect_rows(layer.layer_style()); !effect_rows.empty()) {
+  if (const auto effect_rows = layer_effect_rows(layer.layer_style()); effects_expanded && !effect_rows.empty()) {
     // The layer's effects as rows (GitHub issue 256): a "Layer Styles" header with a disclosure
     // arrow (closed by default, remembered per session) and the master "effects visible" eye
     // (Photoshop's masterFXSwitch), then, when open, one row per effect in the Layer Style
@@ -5117,7 +5128,7 @@ QListWidgetItem* MainWindow::make_layer_list_item(const LayerListRowSpec& row, s
   const auto effect_count = layer.layer_style().effect_count();
   const auto effects_expanded = session().expanded_layer_effects.contains(layer.id());
   const auto effect_row_count =
-      effect_count > 0 ? 1 + (effects_expanded ? static_cast<int>(effect_count) : 0) : 0;
+      effects_expanded && effect_count > 0 ? 1 + static_cast<int>(effect_count) : 0;
   item->setSizeHint(QSize(0, layer_main_row_height(layer_thumbnail_size_, layer_row_options_.compact) +
                                  26 * (smart_filter_row_count + effect_row_count)));
   if (active.has_value() && *active == layer.id()) {

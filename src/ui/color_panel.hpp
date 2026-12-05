@@ -19,7 +19,9 @@ class QWidget;
 namespace patchy::ui {
 
 class PatchyColorPickerPrivate;
-void place_picker_near_pointer(QDialog& dialog);
+void place_picker_near_pointer(QDialog& dialog, QWidget* anchor = nullptr);
+class CanvasWidget;
+bool canvas_color_picker_active(const CanvasWidget& canvas);
 
 class PatchyColorPicker final : public QWidget {
   Q_OBJECT
@@ -60,6 +62,7 @@ public:
 
 public slots:
   void setCurrentColor(QColor color);
+  void sampleColor(QColor color);
 
 signals:
   void currentColorChanged(QColor color);
@@ -69,10 +72,15 @@ signals:
   void color_drag_finished();
 
 protected:
+  bool eventFilter(QObject* watched, QEvent* event) override;
   void showEvent(QShowEvent* event) override;
   void hideEvent(QHideEvent* event) override;
 
 private:
+  void activate_canvas_sampling();
+  void refresh_canvas_cursors();
+  friend class PatchyColorPickerPrivate;
+  friend bool canvas_color_picker_active(const CanvasWidget& canvas);
   std::unique_ptr<PatchyColorPickerPrivate> impl_;
 };
 
@@ -127,7 +135,8 @@ bool apply_color_to_open_color_picker(QColor color);
 // either just closes it.
 [[nodiscard]] QDialog* create_patchy_color_panel(QWidget* parent, QColor initial, const QString& title,
                                                     std::function<void(QColor)> color_changed,
-                                                    QDialogButtonBox::StandardButton button = QDialogButtonBox::Close);
+                                                    QDialogButtonBox::StandardButton button = QDialogButtonBox::Close,
+                                                    QWidget* anchor = nullptr);
 // Runs the transient picker. Accepting the dialog that launched it while the
 // picker is still open keeps the picked color: its live preview showed it as
 // applied, so OK on the parent must not revert it. Closing the parent any other

@@ -26474,14 +26474,6 @@ Espace disponible : %5</translation>
         <translation>Aligner à droite</translation>
     </message>
     <message>
-        <source>Warp...</source>
-        <translation>Déformation...</translation>
-    </message>
-    <message>
-        <source>Warp Text (Photoshop-style styles: arc, flag, fish, ...)</source>
-        <translation>Déformer le texte (styles à la Photoshop : arc, drapeau, poisson, ...)</translation>
-    </message>
-    <message>
         <source>Character...</source>
         <translation>Caractère...</translation>
     </message>
@@ -37594,24 +37586,8 @@ Verrouillé : %1</translation>
         <translation>Lissage :</translation>
     </message>
     <message>
-        <source>Bold (faux bold: thickens the current face)</source>
-        <translation>Gras (faux gras : épaissit le style actuel)</translation>
-    </message>
-    <message>
-        <source>Italic (faux italic: slants the current face)</source>
-        <translation>Italique (faux italique : incline le style actuel)</translation>
-    </message>
-    <message>
         <source>Justify: spread lines to both edges; the last line follows Left, Center or Right</source>
         <translation>Justifier : étend les lignes jusqu&apos;aux deux bords ; la dernière ligne suit Gauche, Centre ou Droite</translation>
-    </message>
-    <message>
-        <source>RTL</source>
-        <translation>RTL</translation>
-    </message>
-    <message>
-        <source>Right to left paragraph direction (press again for left to right)</source>
-        <translation>Sens du paragraphe de droite à gauche (appuyez à nouveau pour gauche à droite)</translation>
     </message>
     <message>
         <source>Filter</source>

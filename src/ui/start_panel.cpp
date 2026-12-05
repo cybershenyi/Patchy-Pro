@@ -1,4 +1,6 @@
+#include "ui/icon_theme.hpp"
 #include "ui/studio_controls.hpp"
+#include "ui/project_ledger.hpp"
 #include "ui/theme_manager.hpp"
 #include <QGroupBox>
 #include <QSlider>
@@ -90,7 +92,7 @@ namespace {
 // they need (GitHub issue 750 follow-up; it was a fixed 8 rows, or 3 rows of cells).
 constexpr int kMaxRecentEntries = 200;
 
-constexpr int kArtworkSize = 136;
+constexpr int kArtworkSize = 146;
 constexpr int kHeaderSpacing = 18;
 // The cap of the compact block at the top: the header and the three buttons. Its real width
 // is what its widest row asks for, which is the header: the logo, the gap and the widest of
@@ -521,6 +523,9 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   header_text->setSpacing(4);
   auto* title = new OneLineFirstLabel(tr("Patchy Image Editor"), column);
   bind_translated_text(title, QT_TR_NOOP("Patchy Image Editor"), "patchy::ui::StartPanel");
+  retranslation_callbacks_.push_back([title] {
+    title->setText(project_ledger::label("Patchy Pro 图像编辑器","Patchy Pro Image Editor"));
+  });
   title->setObjectName(QStringLiteral("startPanelTitle"));
   title->installEventFilter(this);
   title->setWordWrap(true);
@@ -571,9 +576,14 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   home_row->setObjectName(QStringLiteral("startPanelHomeRow"));
   auto* home_layout = new CreditLineLayout(home_row);
   home_layout->setContentsMargins(0, 0, 0, 0);
-  home_layout->addWidget(make_credit_label("startPanelCredit", QT_TR_NOOP("Created by %1"),
-                                           QStringLiteral("Seth A. Robinson (%1)").arg(website_link)));
-  home_layout->addWidget(make_credit_label("startPanelHome", QT_TR_NOOP("GitHub: %1"), github_link));
+  auto* original = make_credit_label("startPanelCredit", QT_TR_NOOP("Created by %1"), {});
+  home_layout->addWidget(original);
+  retranslation_callbacks_.push_back([original, website_link, github_link] {
+    const auto credit = LocalizationManager::instance().current_language().startsWith("zh")
+        ? QStringLiteral("原版由 Seth A. Robinson（%1）制作，仓库：%2").arg(website_link, github_link)
+        : QStringLiteral("Original by Seth A. Robinson (%1) · %2").arg(website_link, tr("GitHub: %1").arg(github_link));
+    set_themed_label_text(*original, credit);
+  });
 
   header_text->addStretch(1);
   header_text->addWidget(title);
@@ -591,6 +601,51 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
                           tr("%1 additional features").arg(PATCHY_STUDIO_FEATURE_COUNT));
   });
   header_text->addWidget(fork_credit);
+  auto* feedback = new QLabel(column);
+  feedback->setObjectName(QStringLiteral("startPanelFeedback"));
+  feedback->setWordWrap(true);
+  set_themed_style(*feedback, QStringLiteral("color:@text_secondary;"));
+  retranslation_callbacks_.push_back([feedback] {
+    const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+    feedback->setText(zh ? QStringLiteral("欢迎私信或留言，一起改进 Patchy Pro。")
+                         : QStringLiteral("Send a message or leave a comment below to help improve Patchy Pro."));
+  });
+  header_text->addWidget(feedback);
+  struct ProfileLink {
+    const char* label;
+    const char* icon;
+    const char* url;
+  };
+  const ProfileLink profile_links[] = {
+      {"GitHub", "profile-github", "https://github.com/ikun2027/Patchy-Pro"},
+      {"小红书", "profile-rednote", "https://www.xiaohongshu.com/user/profile/62ef3ebd000000001f0050bc"},
+      {"哔哩哔哩", "profile-bilibili", "https://space.bilibili.com/10446131"},
+  };
+  auto* profiles = new QHBoxLayout;
+  profiles->setContentsMargins(0, 0, 0, 0);
+  profiles->setSpacing(6);
+  for (const auto& [label, resource, address] : profile_links) {
+    auto* profile = new QToolButton(column);
+    const auto icon_name = QLatin1String(resource);
+    profile->setObjectName(icon_name);
+    profile->setAccessibleName(QString::fromUtf8(label));
+    profile->setToolTip(profile->accessibleName());
+    profile->setAutoRaise(true);
+    profile->setIconSize({17, 17});
+    profile->setFixedSize(26, 24);
+    profile->setCursor(Qt::PointingHandCursor);
+    profile->setFocusPolicy(Qt::StrongFocus);
+    profile->setIcon(icon_name == QLatin1String("profile-rednote")
+                         ? QIcon(QStringLiteral(":/patchy/icons/profile-rednote.png"))
+                         : themed_svg_icon(icon_name));
+    const QUrl url(QString::fromLatin1(address));
+    profile->setProperty("profileUrl", url);
+    connect(profile, &QToolButton::clicked, this, [url] { QDesktopServices::openUrl(url); });
+    profiles->addWidget(profile);
+  }
+  profiles->addStretch();
+  header_text->addLayout(profiles);
+  header_text->setSpacing(3);
   header_text->addStretch(1);
   header_row->addLayout(header_text);
   header_row->addStretch(1);
@@ -858,6 +913,11 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
 #else
   section_layout->setSpacing(5);
   section_layout->addWidget(new HomeHeightGrip(recent_list_, "studio/home/recent/height"));
+  auto* ledger=project_ledger::dashboard(this);
+  content_layout->addSpacing(ui_text_length(10));
+  content_layout->addWidget(ledger);
+  ledger->setVisible(app_settings().value("studio/showLedgerOnWelcome",true).toBool());
+  retranslation_callbacks_.push_back([ledger]{ledger->retranslate();});
   content_layout->addWidget(recent_section_);
   auto* library = new QWidget;
   auto* cards = new QGridLayout(library);

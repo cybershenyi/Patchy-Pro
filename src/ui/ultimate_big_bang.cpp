@@ -1,4 +1,5 @@
 #include "ui/ultimate_big_bang.hpp"
+#include "ui/big_bang_burst.hpp"
 #include "ui/canvas_widget.hpp"
 #include "ui/ocr_recognition.hpp"
 #include "ui/localization.hpp"
@@ -450,8 +451,13 @@ public:
   QRect revealArea;
   bool redScan{};
   void reveal(QRect bounds, bool overlay) {
-    scan.stop();revealArea=bounds;redScan=overlay;
-    scan.setDuration(1250);scan.setStartValue(0.);scan.setEndValue(1.);scan.start();
+    scan.stop();
+    revealArea=bounds;
+    redScan=overlay;
+    scan.setDuration(overlay ? 1250 : 880);
+    scan.setStartValue(0.);
+    scan.setEndValue(1.);
+    scan.start();
   }
   ocr::Result fields;
   QJsonArray hints;
@@ -479,17 +485,20 @@ protected:
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
     painter.setPen(QPen(QColor(105, 214, 151, 210),1.5));  // color-literal-ok: recognition overlay over document pixels
-    if(scan.state()==QAbstractAnimation::Running && !revealArea.isEmpty()) {
-      const qreal t=scan.currentValue().toReal();
-      const auto target=QRectF(canvas_->widget_position_f(revealArea.topLeft()),
-          canvas_->widget_position_f(revealArea.topLeft()+QPoint(revealArea.width(),revealArea.height()))).normalized();
+    const bool animating = scan.state()==QAbstractAnimation::Running && !revealArea.isEmpty();
+    const qreal t = animating ? scan.currentValue().toReal() : 1.;
+    const auto target = animating ? QRectF(canvas_->widget_position_f(revealArea.topLeft()),
+        canvas_->widget_position_f(revealArea.topLeft() + QPoint(revealArea.width(),revealArea.height()))).normalized() : QRectF{};
+    const bool bursting = animating && !redScan && !target.isEmpty();
+    if (bursting) {
+      painter.setClipRect(canvas_->view_content_rect());
+      paint_big_bang_burst(painter,target,t);
+    } else if (animating && redScan) {
       painter.save();painter.setClipRect(target);
       const qreal x=target.left()+target.width()*t;
-      if(redScan) {
-        painter.setOpacity(1.-t);
-        painter.drawImage(target,pixels_,revealArea);
-        painter.setOpacity(1.);
-      }
+      painter.setOpacity(1.-t);
+      painter.drawImage(target,pixels_,revealArea);
+      painter.setOpacity(1.);
       QLinearGradient beam(x-18,0,x+3,0);
       beam.setColorAt(0,Qt::transparent);beam.setColorAt(.85,QColor(255,85,105,qRound(95*std::sin(t*3.14159))));  // color-literal-ok: recognition overlay over document pixels
       beam.setColorAt(1,Qt::transparent);
@@ -503,7 +512,26 @@ protected:
     for (const auto& line : fields.lines) {
       const auto& a=line.quad[3];
       const auto& b=line.quad[2];
-      painter.drawLine(canvas_->widget_position_f({a.x,a.y}),canvas_->widget_position_f({b.x,b.y}));
+      QPointF start = canvas_->widget_position_f({a.x,a.y});
+      QPointF end = canvas_->widget_position_f({b.x,b.y});
+      if (bursting) {
+        const auto center = (start + end) / 2.;
+        const auto delta = center - target.center();
+        const qreal radius = std::hypot(delta.x()/target.width(), delta.y()/target.height());
+        const qreal phase = std::clamp((t - .67*radius)/.43,0.,1.);
+        const qreal settle = std::pow(1.-phase,3.);
+        painter.save();
+        painter.setOpacity(phase);
+        painter.translate((-delta * .30 + QPointF(0.,-8.)) * settle);
+        if (phase<1.) {
+          auto ink = QColor(124,223,255);  // color-literal-ok: recognition overlay over document pixels
+          painter.setPen(QPen(ink,1.5+2.*settle,Qt::SolidLine,Qt::RoundCap));
+        }
+        painter.drawLine(start,end);
+        painter.restore();
+      } else {
+        painter.drawLine(start,end);
+      }
     }
   }
   bool eventFilter(QObject* object,QEvent* event) override {
@@ -517,12 +545,13 @@ protected:
     return false;
   }
 public:
-  bool press(QPointF position) {
+  bool press(QPointF position, bool edit = true) {
     const auto point = canvas_->document_point_for_widget_position(position);
-    if (avatarBox.contains(point.toPoint())) { avatar_(avatarBox); return true; }
+    if (avatarBox.contains(point.toPoint())) { if (edit) avatar_(avatarBox); return true; }
     for (const auto& line : fields.lines) {
       const auto& b = line.box;
       if (QRectF(b.x,b.y,b.width,b.height).adjusted(-1,-1,1,1).contains(point)) {
+        if (!edit) return true;
         const auto hint=fieldHint(line);
         auto fitted=line;
         if (hint["calibratedBounds"].toBool()) {
@@ -614,9 +643,9 @@ bool pick_assistant_field(CanvasWidget* canvas,const QString& key) {
     return g->press(canvas->widget_position_f({l.box.x+l.box.width/2,l.box.y+l.box.height/2}));
   return false;
 }
-bool press_bigbang_field(CanvasWidget* canvas, QPointF position) {
+bool press_bigbang_field(CanvasWidget* canvas, QPointF position, bool edit) {
   auto* guides = dynamic_cast<FieldGuides*>(canvas->findChild<QWidget*>("ultimateBigBangGuides", Qt::FindDirectChildrenOnly));
-  return guides && guides->press(position);
+  return guides && guides->press(position, edit);
 }
 void scan_editable_fields(CanvasWidget* canvas,QImage image,const QString& path,RecognizedFieldEdit edit,
                           std::function<void(QString)> status, std::function<void(QRect)> avatar) {
@@ -653,13 +682,13 @@ void scan_editable_fields(CanvasWidget* canvas,QImage image,const QString& path,
   QObject::connect(worker,&QThread::finished,guides,[=] {
     guides->fields=std::move(scan->result);
     guides->hints=std::move(scan->hints);
-    if(!guides->fields.lines.empty()) guides->reveal(image.rect(),false);
+    if (scan->error.isEmpty() && !guides->fields.lines.empty()) guides->reveal(image.rect(),false);
     guides->avatarBox=scan->avatar;
     guides->linkDates();
     guides->update();
     if (!scan->error.isEmpty()) status(scan->error);
     else if (guides->fields.lines.empty()) status(message("No text found","没有识别到文字"));
-    else status(message("%1 fields · click underlined text to edit","识别到 %1 处文字 · 点击浅绿色下划线编辑").arg(guides->fields.lines.size()));
+    else status(message("%1 fields · double-click underlined text to edit","识别到 %1 处文字 · 双击浅绿色下划线编辑").arg(guides->fields.lines.size()));
   });
   QObject::connect(worker,&QThread::finished,worker,&QObject::deleteLater);
   worker->start();

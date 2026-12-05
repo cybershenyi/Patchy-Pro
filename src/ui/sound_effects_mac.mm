@@ -39,6 +39,7 @@ AVAudioEngine* g_engine = nil;
 AVAudioPlayerNode* g_player = nil;
 AVAudioFormat* g_connected_format = nil;
 bool g_loop_playing = false;
+NSSound* g_focus_sounds[static_cast<int>(patchy::ui::FocusSound::Count)]{};
 
 void drop_engine() {
   g_engine = nil;
@@ -192,6 +193,33 @@ void stop_wav_loop() {
 }
 
 bool wav_loop_active() { return g_loop_playing; }
+
+bool start_focus_audio(FocusSound sound, const QByteArray& wav, double volume) {
+  stop_focus_audio(sound);
+  if (sound_disabled() || !is_well_formed_wav(wav)) return false;
+  NSData* data = [NSData dataWithBytes:wav.constData() length:static_cast<NSUInteger>(wav.size())];
+  auto* track = [[NSSound alloc] initWithData:data];
+  track.loops = YES;
+  track.volume = static_cast<float>(volume);
+  if (![track play]) return false;
+  g_focus_sounds[static_cast<int>(sound)] = track;
+  return true;
+}
+void stop_focus_audio(FocusSound sound) {
+  auto& track = g_focus_sounds[static_cast<int>(sound)];
+  [track stop];
+  track = nil;
+}
+void pause_focus_audio(FocusSound sound) {
+  [g_focus_sounds[static_cast<int>(sound)] pause];
+}
+bool resume_focus_audio(FocusSound sound) {
+  auto* track = g_focus_sounds[static_cast<int>(sound)];
+  return track.isPlaying || [track resume];
+}
+void set_focus_audio_volume(FocusSound sound, double volume) {
+  g_focus_sounds[static_cast<int>(sound)].volume = static_cast<float>(volume);
+}
 
 void wake_audio_output() {
   // A silent one-shot: NSSounds mix, so the sound it wakes the output for plays over it.

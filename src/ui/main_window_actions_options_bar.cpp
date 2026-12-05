@@ -1031,7 +1031,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     auto* title = new QLabel(button);
     auto* badge = new QLabel(button);
     badge->setObjectName("studioExportShortcut");
-    badge->setStyleSheet("border:1px solid palette(mid); border-radius:3px; padding:0 3px;");
+    badge->setStyleSheet("background:transparent;border:0;padding:0 3px;");
     for (auto* child : {static_cast<QLabel*>(icon), title, badge}) {
       child->setAttribute(Qt::WA_TransparentForMouseEvents);
       row->addWidget(child);
@@ -1080,7 +1080,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     for(auto* dialog : findChildren<QDialog*>()) {
       if(!dialog->isVisible())continue;
       if(auto* picker=dialog->findChild<PatchyColorPicker*>(); picker && picker->isVisible()) {
-        if(color) picker->setCurrentColor(*color);
+        if (color) picker->sampleColor(*color);
         return true;
       }
     }
@@ -1394,25 +1394,28 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     toolbar->addWidget(button);
   }
   if (auto* action = findChild<QAction*>("filterQualityCopyAction")) {
-    auto* quality = new QToolButton(toolbar);
-    quality->setObjectName("studioAreaCompression");
-    quality->setDefaultAction(action);
-    const auto refresh = [quality,action] {
-      const auto language = LocalizationManager::instance().current_language();
-      quality->setText(language == "zh_TW" ? QStringLiteral("區域壓縮") :
-                       language.startsWith("zh") ? QStringLiteral("区域压缩") : QStringLiteral("Area Compress"));
-      quality->setIcon(themed_svg_icon(QStringLiteral("area-compress")));
-      quality->setAccessibleName(quality->text());
-      quality->setToolTip(action->text() + "  " + action->shortcut().toString(QKeySequence::NativeText));
+    const auto add_compression_button = [&](const char* object_name, const QIcon& icon) {
+      auto* button = new QToolButton(toolbar);
+      button->setObjectName(QLatin1String(object_name));
+      button->setDefaultAction(action);
+      const auto refresh = [button, action, icon] {
+        const auto label = LocalizationManager::instance().current_language().startsWith("zh")
+            ? QStringLiteral("区域压缩") : QStringLiteral("Region Compression");
+        const auto shortcut = action->shortcut().toString(QKeySequence::NativeText);
+        button->setIcon(icon);
+        button->setAccessibleName(label);
+        button->setToolTip(shortcut.isEmpty() ? label : label + QStringLiteral("  ") + shortcut);
+      };
+      connect(action, &QAction::changed, button, refresh);
+      register_retranslation(refresh);
+      refresh();
+      button->setAutoRaise(true);
+      align_feature_button(button);
+      button->setProperty("studioAlwaysIconOnly", true);
+      button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+      toolbar->addWidget(button);
     };
-    connect(action,&QAction::changed,quality,refresh);
-    register_retranslation(refresh);
-    refresh();
-    quality->setAutoRaise(true);
-    align_feature_button(quality);
-    quality->setProperty("studioAlwaysIconOnly", true);
-    quality->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    toolbar->addWidget(quality);
+    add_compression_button("studioAreaCompression", QIcon(QStringLiteral(":/patchy/studio/jpeg-region-compress.png")));
   }
   export_button(QT_TR_NOOP("Save PSD, export and close"), "studio-export-archive", [this] { studio_quick_export(true); },
                 "file.archive_export_close", QKeySequence(Qt::Key_F10));
@@ -1508,7 +1511,6 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
       app_settings()
           .value(QStringLiteral("tools/showTransformControls"), canvas_defaults->show_transform_controls())
           .toBool());
-  add_option_widget(move_show_transform_controls_check_, {CanvasTool::Move});
   connect(move_show_transform_controls_check_, &QCheckBox::toggled, this, [this](bool checked) {
     // Every open document follows, so a tab switch never flips the box back.
     for (const auto& session : sessions_) {
@@ -1557,6 +1559,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     move_auto_select_target_combo_->setItemText(1, tr("Group"));
   });
   add_option_widget(move_auto_select_target_combo_, {CanvasTool::Move});
+  add_option_widget(move_show_transform_controls_check_, {CanvasTool::Move});
   // Auto-Select and its target are one group, set apart from the transform types (GitHub
   // issue 350).
   add_option_separator({CanvasTool::Move});
@@ -3164,16 +3167,39 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   // surfaces. The action owns the state; the checkbox follows its toggled signal.
   move_snap_check_ = new QToolButton(toolbar);
   move_snap_check_->setObjectName(QStringLiteral("moveSnapCheck"));
-  auto setupToggle = [this](QToolButton* button, const QString& asset, const char* label) {
+  auto setupToggle = [this](QToolButton* button, bool snap, const char* label) {
     button->setCheckable(true);
-    button->setIcon(QIcon(new PaletteGlyph(QIcon(":/patchy/studio/"+asset))));
+    button->setAutoRaise(true);
+    append_themed_style(*button, QStringLiteral(
+        "QToolButton:checked{background:transparent;border-color:transparent;}"
+        "QToolButton:hover,QToolButton:checked:hover{background:@button_hover_bg;}"));
+    const auto draw = [snap](QPainter& p,const QColor& ink) {
+      p.setPen(QPen(ink,1.5,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
+      if (snap) {
+        QPainterPath u;
+        u.moveTo(4,4);u.lineTo(4,10);u.cubicTo(4,16,14,16,14,10);u.lineTo(14,4);
+        p.drawPath(u);
+        p.drawLine(3,6,6,6);p.drawLine(12,6,15,6);
+      } else {
+        p.drawRoundedRect(QRectF(3,3,12,12),2,2);
+        p.drawRoundedRect(QRectF(7,7,5,5),1,1);
+      }
+    };
+    const auto refresh = [button,snap,draw] {
+      const auto* name = snap ? "move-snap-magnet" : "move-auto-nest-frames";
+      const bool on = button->isChecked();
+      button->setIcon(themed_glyph_icon(QString::fromLatin1(name) + (on ? "-on" : "-off"),18,
+          on ? &ThemePalette::icon_accent : &ThemePalette::icon_ink,draw));
+    };
+    connect(button,&QToolButton::toggled,button,refresh);
+    refresh();
     button->setIconSize({18,18});
     register_retranslation([button,label] {
       auto title=QCoreApplication::translate("patchy::ui::MainWindow",label);
       button->setToolTip(title);button->setAccessibleName(title);
     });
   };
-  setupToggle(move_snap_check_,"snap-toggle.svg",QT_TR_NOOP("Snap"));
+  setupToggle(move_snap_check_,true,QT_TR_NOOP("Snap"));
   move_snap_check_->setChecked(view_snap_action_ != nullptr ? view_snap_action_->isChecked() : view_snap_enabled_);
   add_option_widget(move_snap_check_, {CanvasTool::Move});
   connect(move_snap_check_, &QToolButton::toggled, this, [this](bool checked) {
@@ -3184,7 +3210,6 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   if (view_snap_action_ != nullptr) {
     connect(view_snap_action_, &QAction::toggled, this, [this](bool checked) {
       if (move_snap_check_ != nullptr) {
-        QSignalBlocker blocker(move_snap_check_);
         move_snap_check_->setChecked(checked);
       }
     });
@@ -3192,7 +3217,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   artboard_auto_nest_ = app_settings().value(QStringLiteral("tools/artboardAutoNest"), true).toBool();
   auto* artboard_auto_nest = new QToolButton(toolbar);
   artboard_auto_nest->setObjectName(QStringLiteral("artboardAutoNestCheck"));
-  setupToggle(artboard_auto_nest,"nest-toggle.svg",QT_TR_NOOP("Auto-Nest Layers"));
+  setupToggle(artboard_auto_nest,false,QT_TR_NOOP("Auto-Nest Layers"));
   artboard_auto_nest->setChecked(artboard_auto_nest_);
   add_option_widget(artboard_auto_nest, {CanvasTool::Artboard, CanvasTool::Move});
   connect(artboard_auto_nest, &QToolButton::toggled, this, [this](bool checked) {
@@ -6529,38 +6554,6 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   // keeps the next new layer's value in text_anti_alias_ (tools/textSmoothing).
   text_anti_alias_ = std::clamp(
       app_settings().value(QStringLiteral("tools/textSmoothing"), kDefaultTextAntiAlias).toInt(), 0, 16);
-  // Size | Bold, Italic, Underline (GitHub issue 673): the Character panel's faux bold, faux
-  // italic and underline toggles, the same state and apply path. Qt::NoFocus like the panel's
-  // buttons, so a press never commits a live session.
-  {
-    const auto make_style_toggle = [toolbar](const char* object_name, int icon) {
-      auto* button = new QPushButton(toolbar);
-      button->setObjectName(QLatin1String(object_name));
-      button->setIcon(text_character_style_icon(icon));
-      // The panel's size: the letter glyphs read small at the default 16 px.
-      button->setIconSize(QSize(20, 20));
-      button->setCheckable(true);
-      button->setFixedSize(30, 26);
-      button->setFocusPolicy(Qt::NoFocus);
-      return button;
-    };
-    text_faux_bold_button_ = make_style_toggle("textFauxBoldButton", 8);
-    bind_tooltip(text_faux_bold_button_, QT_TR_NOOP("Bold (faux bold: thickens the current face)"));
-    text_faux_italic_button_ = make_style_toggle("textFauxItalicButton", 9);
-    bind_tooltip(text_faux_italic_button_, QT_TR_NOOP("Italic (faux italic: slants the current face)"));
-    text_underline_button_ = make_style_toggle("textUnderlineButton", 4);
-    bind_tooltip(text_underline_button_, QT_TR_NOOP("Underline"));
-    add_option_separator({CanvasTool::Text, CanvasTool::TypeMask});
-    for (QPushButton* button : {text_faux_bold_button_, text_faux_italic_button_, text_underline_button_}) {
-      add_option_widget(button, {CanvasTool::Text, CanvasTool::TypeMask});
-    }
-    connect(text_faux_bold_button_, &QPushButton::clicked, this,
-            [this](bool on) { apply_text_character_faux_bold_to_active_editor(on); });
-    connect(text_faux_italic_button_, &QPushButton::clicked, this,
-            [this](bool on) { apply_text_character_faux_italic_to_active_editor(on); });
-    connect(text_underline_button_, &QPushButton::clicked, this,
-            [this](bool on) { apply_text_character_style_to_active_editor(4, on); });
-  }
   // No "Color:" label (Photoshop has none either): the swatch and its tooltip name it, and
   // the Type row must fit one line at 1366 px (GitHub issue 91). It is the shape bar's
   // Fill/Stroke swatch button, a framed chip of the color (GitHub issue 343).
@@ -6637,32 +6630,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   text_orientation_button_->setFixedSize(30, 26);
   text_orientation_button_->setFocusPolicy(Qt::NoFocus);
   add_option_widget(text_orientation_button_, {CanvasTool::Text, CanvasTool::TypeMask});
-  // Paragraph direction as one toggle (GitHub issue 673): checked only for an explicit right to
-  // left paragraph; a press sets right to left, a second press left to right. The Paragraph
-  // panel's Direction list and Type > Direction keep Auto.
-  text_rtl_button_ = new QPushButton(toolbar);
-  text_rtl_button_->setIcon(text_flow_toggle_icon(false));
-  text_rtl_button_->setIconSize(QSize(20, 20));
-  text_rtl_button_->setObjectName(QStringLiteral("textRtlButton"));
-  text_rtl_button_->setCheckable(true);
-  bind_tooltip(text_rtl_button_,
-               QT_TR_NOOP("Right to left paragraph direction (press again for left to right)"));
-  text_rtl_button_->setFixedSize(30, 26);
-  text_rtl_button_->setFocusPolicy(Qt::NoFocus);
-  add_option_widget(text_rtl_button_, {CanvasTool::Text, CanvasTool::TypeMask});
-  register_retranslation([this] {
-    text_orientation_button_->setAccessibleName(tr("Vertical"));
-    text_rtl_button_->setAccessibleName(tr("RTL"));
-  });
-  add_option_separator({CanvasTool::Text});
-  text_warp_button_ = new QPushButton(tr("Warp..."), toolbar);
-  bind_widget_text(text_warp_button_, QT_TR_NOOP("Warp..."));
-  text_warp_button_->setObjectName(QStringLiteral("textWarpButton"));
-  bind_tooltip(text_warp_button_, QT_TR_NOOP("Warp Text (Photoshop-style styles: arc, flag, fish, ...)"));
-  // Qt::NoFocus so the press does not auto-commit the session before request_warp_text_dialog
-  // can note its selection and reopen it afterwards (GitHub issue 175).
-  text_warp_button_->setFocusPolicy(Qt::NoFocus);
-  add_option_widget(text_warp_button_, {CanvasTool::Text});
+  register_retranslation([this] { text_orientation_button_->setAccessibleName(tr("Vertical")); });
   // Character panel: works on the LIVE editor session, so Qt::NoFocus is load-bearing here
   // exactly like the session apply/cancel buttons (a focus-taking button would fire the
   // editor's focus-loss auto-commit on mouse press).
@@ -6732,10 +6700,6 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
           [this] { apply_text_alignment_base_from_options_bar(QStringLiteral("right")); });
   connect(text_justify_button_, &QPushButton::clicked, this,
           [this](bool on) { apply_text_justify_from_options_bar(on); });
-  connect(text_rtl_button_, &QPushButton::clicked, this, [this](bool on) {
-    apply_text_direction_to_active_editor(on ? Qt::RightToLeft : Qt::LeftToRight);
-  });
-  connect(text_warp_button_, &QPushButton::clicked, this, [this] { request_warp_text_dialog(); });
   connect(text_orientation_button_, &QPushButton::toggled, this,
           [this](bool checked) { apply_text_orientation(checked); });
   // Session apply/cancel, shown only while an inline text editor is open (the

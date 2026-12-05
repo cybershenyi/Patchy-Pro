@@ -13,8 +13,18 @@
     <file alias="images/rename-image.png">../../docs/releases/images/rename-image.png</file>
     <file alias="1.46.44.md">../../docs/releases/studio-v1.46.44-zh-CN.md</file>
     <file alias="1.46.47.md">../../docs/releases/studio-v1.46.47-zh-CN.md</file>
+    <file alias="1.46.48.md">../../docs/releases/studio-v1.46.48-zh-CN.md</file>
+    <file alias="images/148-welcome-profiles.png">../../docs/releases/images/148-welcome-profiles.png</file>
+    <file alias="images/148-ambience-mixer.png">../../docs/releases/images/148-ambience-mixer.png</file>
+    <file alias="images/148-playback-controls.png">../../docs/releases/images/148-playback-controls.png</file>
+    <file alias="images/147-ledger-columns.png">../../docs/releases/images/147-ledger-columns.png</file>
+    <file alias="images/147-photo-review.png">../../docs/releases/images/147-photo-review.png</file>
+    <file alias="images/147-dealer-deck.png">../../docs/releases/images/147-dealer-deck.png</file>
+    <file alias="images/147-ambience-mixer.png">../../docs/releases/images/147-ambience-mixer.png</file>
     <file alias="images/assistant-ruler-light.png">../../docs/releases/images/assistant-ruler-light.png</file>
     <file alias="images/assistant-ruler-dark.png">../../docs/releases/images/assistant-ruler-dark.png</file>
+    <file alias="images/big-bang.png">../../docs/images/studio-overview/big-bang.png</file>
+    <file alias="images/watermark.png">../../docs/images/studio-overview/watermark.png</file>
     <file alias="1.46.46.md">../../docs/releases/studio-v1.46.46-zh-CN.md</file>
     <file alias="images/update-panel-feature-preview.png">../../docs/releases/images/update-panel-feature-preview.png</file>
     <file alias="images/selection-grips-dark.png">../../docs/releases/images/selection-grips-dark.png</file>
@@ -22,7 +32,7 @@
     <file alias="1.46.43.md">../../docs/releases/studio-v1.46.43-zh-CN.md</file>
     <file alias="1.46.42.md">../../docs/releases/studio-v1.46.42-local-zh-CN.md</file>
   </qresource>
-  <qresource prefix="/patchy/studio"><file alias="ultimate-bigbang.svg">icons/ultimate-bigbang.svg</file><file alias="snap-toggle.svg">icons/snap-toggle.svg</file><file alias="nest-toggle.svg">icons/nest-toggle.svg</file><file alias="bigbang.png">icons/bigbang.png</file><file alias="poker-dealer.png">icons/poker-dealer.png</file><file alias="onestep.png">icons/onestep.png</file></qresource>
+  <qresource prefix="/patchy/studio"><file alias="ultimate-bigbang.svg">icons/ultimate-bigbang.svg</file><file alias="snap-toggle.svg">icons/snap-toggle.svg</file><file alias="nest-toggle.svg">icons/nest-toggle.svg</file><file alias="bigbang.png">icons/bigbang.png</file><file alias="poker-dealer.png">icons/poker-dealer.png</file><file alias="onestep.png">icons/onestep.png</file><file alias="jpeg-region-compress.png">icons/jpeg-region-compress.png</file></qresource>
   <qresource prefix="/patchy/sounds"><file alias="export-complete.wav">sounds/export-complete.wav</file></qresource>
   <qresource prefix="/patchy/licenses/adobe-spectrum">
     <file alias="COPYRIGHT">icons/adobe-spectrum/COPYRIGHT</file>
@@ -102,7 +112,7 @@
     <file alias="expand.svg">icons/expand.svg</file>
     <file alias="area-compress.svg">icons/area-compress.svg</file>
     <file alias="profile-github.svg">icons/profile-github.svg</file>
-    <file alias="profile-rednote.svg">icons/profile-rednote.svg</file>
+    <file alias="profile-rednote.png">icons/profile-rednote.png</file>
     <file alias="profile-bilibili.svg">icons/profile-bilibili.svg</file>
     <file alias="assistant-add.svg">icons/assistant-add.svg</file>
     <file alias="assistant-microphone.svg">icons/assistant-microphone.svg</file>

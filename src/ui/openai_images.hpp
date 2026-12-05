@@ -104,6 +104,8 @@ struct GenerateResult {
   QString partial_error;
   qint64 text_input{-1};
   qint64 image_input{-1};
+  double billed_cost{-1};
+  QString billed_currency;
 };
 
 // Edit and Remove (docs/openai-images.md#edit-and-remove). The fixed instructions: constant

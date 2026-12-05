@@ -1103,7 +1103,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
 
   // Canvas controls own the press first. Move checks its passive handles below.
   if (tool_ != CanvasTool::Move && event->button() == Qt::LeftButton &&
-      marquee_resize_handle_at(event->pos()) == TransformHandle::None && press_bigbang_field(this,event->position())) {
+      marquee_resize_handle_at(event->pos()) == TransformHandle::None && press_bigbang_field(this,event->position(), false)) {
     event->accept();
     return;
   }
@@ -1605,7 +1605,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
         return;
       }
     }
-    if (event->button() == Qt::LeftButton && press_bigbang_field(this,event->position())) {
+    if (event->button() == Qt::LeftButton && press_bigbang_field(this,event->position(), false)) {
       event->accept();
       return;
     }
@@ -4430,6 +4430,10 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
   // A double-click opens editors that read the layer: a gradient commit still being baked
   // (GitHub #714 follow-up) lands first.
   flush_gradient_fill_pending_commit();
+  if (!edit_locked_ && event->button() == Qt::LeftButton && press_bigbang_field(this, event->position())) {
+    event->accept();
+    return;
+  }
   const auto document_point = document_position(event->pos());
   if (edit_locked_) {
     // Under a filter dialog that lets the selection change, only the double-click

@@ -10,11 +10,14 @@
 // issue 212), which MainWindow builds and the footer only places.
 
 #include <QColor>
+#include <QJsonObject>
+#include <functional>
 #include <QPushButton>
 #include <QToolButton>
 #include <QWidget>
 
 class QAction;
+class QLineEdit;
 class QPaintEvent;
 class QResizeEvent;
 
@@ -92,6 +95,11 @@ public:
   // Takes the screen mode button into its row under Quick Mask (a child of the footer).
   void set_screen_mode_button(QToolButton* button);
   [[nodiscard]] QToolButton* screen_mode_button() const noexcept { return screen_mode_; }
+  void configure_archive(std::function<void(const QString&)> open);
+  void refresh_archive();
+  void configure_ledger(std::function<QJsonObject()> current, std::function<bool(QJsonObject)> save);
+  void refresh_ledger(bool active, bool replaceDraft = false);
+  void retranslate_ledger();
   [[nodiscard]] QSize sizeHint() const override { return {cell_width_, height_}; }
   [[nodiscard]] QSize minimumSizeHint() const override { return {cell_width_, height_}; }
 
@@ -129,7 +137,11 @@ private:
   ColorWellGlyphButton* default_{nullptr};
   QToolButton* quick_mask_{nullptr};
   QToolButton* screen_mode_{nullptr};
-  QWidget* profile_links_{nullptr};
+  QToolButton* archive_button_{nullptr};
+  QWidget* ledger_rows_{nullptr};
+  QLineEdit *ledger_customer_{nullptr}, *ledger_fee_{nullptr};
+  std::function<QJsonObject()> ledger_current_;
+  std::function<bool(QJsonObject)> ledger_save_;
   double scale_{1.0};
   double center_x_{-1.0};
   int cell_width_{kWidth};

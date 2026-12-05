@@ -500,19 +500,15 @@ void MainWindow::create_action_panel() {
   for (int i = 0; i < action_tree_->topLevelItemCount(); ++i)
     bindShortcut(action_tree_->topLevelItem(i));
   tree->restoreGroups();
-  if (!app_settings().value("studio/qiuKeysInitialized").toBool()) {
-    auto keys =
-        hotkey_set_overrides(*find_builtin_hotkey_set(QStringLiteral("qiu")),
-                             hotkey_registry_.commands());
-    const auto previous = hotkey_registry_.overrides();
-    for (auto it = previous.cbegin(); it != previous.cend(); ++it)
-      if (it.key().startsWith("recorded."))
-        keys.insert(it.key(), it.value());
-    if (!keys.contains("recorded.新建白图层"))
-      keys.insert("recorded.新建白图层", {QKeySequence(Qt::Key_F1)});
-    hotkey_registry_.apply_overrides(keys);
-    app_settings().setValue("hotkeySets/active", "qiu");
-    app_settings().setValue("studio/qiuKeysInitialized", true);
+  auto shortcutSettings = app_settings();
+  if (!shortcutSettings.value("studio/actionKeysInitialized").toBool()) {
+    if (!shortcutSettings.value("studio/qiuKeysInitialized").toBool()) {
+      auto keys = hotkey_registry_.overrides();
+      if (!keys.contains("recorded.新建白图层"))
+        keys.insert("recorded.新建白图层", {QKeySequence(Qt::Key_F1)});
+      hotkey_registry_.apply_overrides(keys);
+    }
+    shortcutSettings.setValue("studio/actionKeysInitialized", true);
   }
   // Reassign the two Studio export keys once, including shortcuts imported with actions.
   if (!app_settings().value("studio/exportKeysAssigned").toBool()) {

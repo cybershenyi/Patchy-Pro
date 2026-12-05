@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.26)
 
 project(
   Patchy
-  VERSION 1.46.47
+  VERSION 1.46.48
   DESCRIPTION "A native, PSD-oriented image editor foundation"
   LANGUAGES CXX
 )
@@ -2099,6 +2099,7 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
         src/ui/mac_quit_shortcut.mm
         src/ui/scanner_import_mac.mm
         src/ui/sound_effects_mac.mm
+        src/ui/focus_radio_mac.mm
       )
       # The scanner controller uses weak delegates and an asynchronous AppKit sheet;
       # keep its Objective-C object lifetime explicit through ARC without changing the
@@ -2106,13 +2107,14 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       # NSSounds the same ARC way.
       set_source_files_properties(src/ui/mac_quit_shortcut.mm src/ui/scanner_import_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
       set_source_files_properties(src/ui/image_name_mac.mm src/ui/assistant_voice_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
-      set_source_files_properties(src/ui/sound_effects_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+      set_source_files_properties(src/ui/sound_effects_mac.mm src/ui/focus_radio_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
       set_source_files_properties(src/ui/display_hdr_info_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
       # AVFoundation: AVAudioEngine plays the gapless looping theme sounds.
       target_link_libraries(patchy_ui PUBLIC
         "-framework AppKit"
         "-framework QuartzCore"
         "-framework AVFoundation"
+        "-framework WebKit"
         "-framework Quartz"
         "-framework Vision"
         "-framework ImageCaptureCore"
@@ -2588,6 +2590,7 @@ exec \"$(dirname \"$(readlink -f \"$0\")\")/patchy\" --mcp-connector \"$@\"
           COMMAND ${CMAKE_COMMAND} -E copy_if_different "${PROJECT_SOURCE_DIR}/src/filters/gmic/pocketfft/LICENSE.md"
                   "$<TARGET_BUNDLE_CONTENT_DIR:patchy>/Resources/licenses/pocketfft-LICENSE.md")
       endif()
+      file(GLOB PATCHY_STUDIO_AMBIENCE_FILES CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/packaging/studio-ambience/*")
       add_custom_command(
         OUTPUT "${PATCHY_BUNDLE_RESOURCES_STAMP}"
         COMMAND ${CMAKE_COMMAND} -E rm -rf
@@ -2612,10 +2615,13 @@ exec \"$(dirname \"$(readlink -f \"$0\")\")/patchy\" --mcp-connector \"$@\"
                 "$<TARGET_BUNDLE_CONTENT_DIR:patchy>/MacOS/patchy-gegl-host"
         COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_BINARY_DIR}/ai"
                 "$<TARGET_BUNDLE_CONTENT_DIR:patchy>/Resources/ai"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+                "${PROJECT_SOURCE_DIR}/packaging/studio-ambience"
+                "$<TARGET_BUNDLE_CONTENT_DIR:patchy>/Resources/studio-ambience"
         ${PATCHY_BUNDLE_AI_COMMANDS}
         ${PATCHY_BUNDLE_LICENSE_COMMANDS}
         COMMAND ${CMAKE_COMMAND} -E touch "${PATCHY_BUNDLE_RESOURCES_STAMP}"
-        DEPENDS ${PATCHY_BUNDLE_RESOURCE_DEPS}
+        DEPENDS ${PATCHY_BUNDLE_RESOURCE_DEPS} ${PATCHY_STUDIO_AMBIENCE_FILES}
         COMMENT "Staging fonts, translations, and scripts into the Patchy app bundle"
       )
       add_custom_target(patchy_bundle_resources ALL

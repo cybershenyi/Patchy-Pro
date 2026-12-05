@@ -7,13 +7,16 @@
 
 #include "ui/sound_effects.hpp"
 
+#include <QCoreApplication>
 #include <QFile>
 #include <QtGlobal>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <utility>
+#include <vector>
 
 #ifdef Q_OS_WIN
 #include <QTimer>
@@ -27,7 +30,6 @@
 #elif !defined(Q_OS_MACOS) && !defined(Q_OS_WASM)
 // Q_OS_WASM is excluded: wasm Qt ships no QProcess at all (its no-op playback
 // branch below needs none of these).
-#include <QCoreApplication>
 #include <QDir>
 #include <QProcess>
 #include <QStandardPaths>
@@ -175,6 +177,138 @@ int wav_duration_ms(const QByteArray& wav) {
   return static_cast<int>(frames * 1000 / pcm.sample_rate);
 }
 
+QByteArray build_focus_wav(FocusSound sound) {
+  const char* name = nullptr;
+  switch (sound) {
+    case FocusSound::Rain: name = "rain"; break;
+    case FocusSound::WindowRain: name = "window"; break;
+    case FocusSound::Thunder: name = "thunder"; break;
+    case FocusSound::Wind: name = "wind"; break;
+    case FocusSound::Stream: name = "stream"; break;
+    case FocusSound::Waterfall: name = "waterfall"; break;
+    case FocusSound::Surf: name = "surf"; break;
+    case FocusSound::DeepSea: name = "deep"; break;
+    case FocusSound::Night: name = "night"; break;
+    case FocusSound::Fireplace: name = "fire"; break;
+    case FocusSound::Chimes: name = "chimes"; break;
+    case FocusSound::Clock: name = "clock"; break;
+    case FocusSound::Count: break;
+  }
+  if (name) {
+#ifdef Q_OS_MACOS
+    constexpr auto ambience_directory = "/../Resources/studio-ambience/";
+#else
+    constexpr auto ambience_directory = "/studio-ambience/";
+#endif
+    QFile studio(QCoreApplication::applicationDirPath() + QLatin1String(ambience_directory) +
+                 QString::fromLatin1(name) + QStringLiteral(".wav"));
+    if (studio.open(QIODevice::ReadOnly)) {
+      const auto recording = studio.readAll();
+      if (wav_duration_ms(recording) > 0) return recording;
+    }
+  }
+  constexpr int rate = 22050;
+  const int length = rate * (sound == FocusSound::Chimes ? 54 : sound <= FocusSound::Surf ? 8 : 24);
+  constexpr int fade = rate / 8;
+  std::vector<float> samples(length + fade);
+  std::uint32_t seed = 0xcd8192b3u + static_cast<unsigned>(sound) * 0x9e3779b9u;
+  double low = 0, drift = 0, bed = 0, slow = 0;
+  double impulse = 0;
+  const auto decay = [](double t, double rate) { return t >= 0 ? std::exp(-t * rate) : 0.; };
+  for (int i = 0; i < length + fade; ++i) {
+    seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+    const double white = double(seed) / 2147483648.0 - 1;
+    low += .09 * (white - low);
+    drift += .003 * (white - drift);
+    bed += .025 * (white - bed);
+    slow += .0007 * (white - slow);
+    const double phase = 2 * kPi * i / length;
+    const double seconds = double(i) / rate;
+    impulse *= .93;
+    if ((seed & 4095) < 6) impulse += white;
+    double level = 0;
+    switch (sound) {
+      case FocusSound::Rain: level = white * .095 + low * .28 + bed * .36; break;
+      case FocusSound::Wind: level = (drift * 4 + bed * .25) * (.55 + .16 * std::sin(phase)); break;
+      case FocusSound::Surf: level = (low * .18 + drift * 3) * (.46 + .32 * std::sin(phase * 2)); break;
+      case FocusSound::WindowRain:
+        level = low * .24 + bed * .44 + impulse * .32 + white * .035;
+        break;
+      case FocusSound::Stream:
+        level = (white * .06 + low * .34 + bed * .43) * (.67 + .19 * std::sin(phase * 7))
+            + impulse * .10;
+        break;
+      case FocusSound::Fireplace:
+        level = drift * .95 + bed * .27 + impulse * (.32 + .12 * std::sin(phase * 3));
+        break;
+      case FocusSound::Thunder:
+        level = low * .24 + white * .04 + (slow * 15 + drift * 2) *
+            (decay(seconds - 3.0, .65) + .75 * decay(seconds - 15.4, .9));
+        break;
+      case FocusSound::Night:
+        level = bed * .14 + low * .035 + .025 *
+            std::pow(std::max(0., std::sin(phase * 25)), 4) *
+            (.6 + .4 * std::sin(phase * 7)) * std::sin(2 * kPi * 3190 * seconds);
+        break;
+      case FocusSound::Chimes: {
+        // Soft wind under short, irregular clusters of resonant glass taps.
+        struct Strike { double at, pitch, force; };
+        constexpr Strike strikes[] = {
+            {1.6, 1125, .42}, {2.12, 1540, .25}, {8.9, 1320, .46}, {10.1, 1108, .31},
+            {13.6, 1194, .52}, {13.97, 1642, .35}, {15.28, 1386, .40}, {15.88, 1162, .62},
+            {20.6, 1610, .25}, {23.9, 1264, .40}, {28.7, 1170, .49}, {29.15, 1537, .31},
+            {31.4, 1390, .24}, {36.2, 1088, .36}, {38.1, 1502, .33}, {44.9, 1376, .42},
+            {45.32, 1150, .56}, {45.9, 1670, .29}, {48.3, 1261, .25}, {52.6, 1420, .34}};
+        level = (.43 + .16 * std::sin(phase * 3)) * drift + bed * .055;
+        for (const auto& strike : strikes) {
+          const double t = seconds - strike.at;
+          if (t < 0. || t >= 2.6) continue;
+          const double angle = 2 * kPi * strike.pitch * t;
+          level += strike.force * .14 * (1 - decay(t, 115)) *
+              (decay(t, 2.9) * std::sin(angle) + .28 * decay(t, 5.1) * std::sin(angle * 1.71) +
+               .22 * decay(t, 7.2) * std::sin(angle * 2.47) + .11 * decay(t, 12) * std::sin(angle * 3.53));
+        }
+        break;
+      }
+      case FocusSound::Waterfall:
+        level = white * .12 + low * .31 + bed * .44 + drift * 1.2;
+        break;
+      case FocusSound::Clock: {
+        const double beat = std::fmod(seconds, 1.);
+        level = bed * .065 + .17 * std::exp(-beat * 170) *
+            (low + .8 * std::sin(2 * kPi * 1350 * beat));
+        break;
+      }
+      case FocusSound::DeepSea:
+        level = (drift * 2.6 + slow * 4 + bed * .25) * (.56 + .25 * std::sin(phase * 2));
+        break;
+      case FocusSound::Count: break;
+    }
+    samples[i] = float(level);
+  }
+  // Balance the scenes by RMS, with a lower target for isolated taps and thunder.
+  // The soft peak ceiling also leaves headroom when three scenes peak together.
+  double energy = 0;
+  for (int i = 0; i < length; ++i) energy += double(samples[i]) * samples[i];
+  const bool sparse = sound == FocusSound::Chimes || sound == FocusSound::Clock ||
+      sound == FocusSound::Night || sound == FocusSound::Thunder;
+  const double targetRms = sparse ? .087 : .135;
+  const double boost = targetRms / std::max(.001, std::sqrt(energy / length));
+  constexpr double peak = .5;
+  QByteArray format, data;
+  append_u16(format,1); append_u16(format,1);
+  append_u32(format,rate); append_u32(format,rate * 2);
+  append_u16(format,2); append_u16(format,16);
+  data.reserve(length * 2);
+  for (int i = 0; i < length; ++i) {
+    const double blend = i < fade ? double(i) / fade : 1.;
+    const double value = samples[i] * blend + (i < fade ? samples[i + length] * (1. - blend) : 0.);
+    const double balanced = peak * std::tanh(value * boost / peak);
+    append_u16(data, static_cast<std::uint16_t>(static_cast<std::int16_t>(balanced * 32767)));
+  }
+  return make_wav(format,data);
+}
+
 QByteArray build_tone_wav(double frequency_hz, int duration_ms, double volume, ToneWave wave) {
   frequency_hz = std::clamp(frequency_hz, 20.0, 20000.0);
   duration_ms = std::clamp(duration_ms, 1, 4000);
@@ -267,6 +401,11 @@ struct WaveLoop {
   WAVEHDR loop_header{};
 };
 
+WaveLoop& focus_wave(FocusSound sound) {
+  static std::array<WaveLoop, static_cast<int>(FocusSound::Count)> tracks{};
+  return tracks[static_cast<int>(sound)];
+}
+
 WaveLoop& wave_loop() {
   static WaveLoop state;
   return state;
@@ -274,13 +413,11 @@ WaveLoop& wave_loop() {
 
 }  // namespace
 
-void play_wav_loop(QByteArray intro, QByteArray loop) {
-  stop_wav_loop();
+static void start_wave_state(WaveLoop& state, const QByteArray& intro, const QByteArray& loop) {
   auto parts = loop_parts(intro, loop);
   if (parts.loop.data.isEmpty()) {
     return;
   }
-  auto& state = wave_loop();
   // waveOut takes the "fmt " body as a WAVEFORMATEX (or WAVEFORMATEXTENSIBLE); a plain
   // 16-byte PCM body lacks the cbSize field.
   state.format = parts.loop.format_chunk;
@@ -309,8 +446,7 @@ void play_wav_loop(QByteArray intro, QByteArray loop) {
   waveOutWrite(state.device, &state.loop_header, sizeof(WAVEHDR));
 }
 
-void stop_wav_loop() {
-  auto& state = wave_loop();
+static void stop_wave_state(WaveLoop& state) {
   if (state.device == nullptr) {
     return;
   }
@@ -324,6 +460,32 @@ void stop_wav_loop() {
   state = WaveLoop{};
 }
 
+void play_wav_loop(QByteArray intro, QByteArray loop) {
+  stop_wave_state(wave_loop());
+  start_wave_state(wave_loop(), intro, loop);
+}
+void stop_wav_loop() { stop_wave_state(wave_loop()); }
+bool start_focus_audio(FocusSound sound, const QByteArray& wav, double volume) {
+  auto& track = focus_wave(sound);
+  stop_wave_state(track);
+  start_wave_state(track, {}, wav);
+  set_focus_audio_volume(sound, volume);
+  return track.device != nullptr;
+}
+void stop_focus_audio(FocusSound sound) { stop_wave_state(focus_wave(sound)); }
+void pause_focus_audio(FocusSound sound) {
+  if (auto device = focus_wave(sound).device) waveOutPause(device);
+}
+bool resume_focus_audio(FocusSound sound) {
+  auto device = focus_wave(sound).device;
+  return device && waveOutRestart(device) == MMSYSERR_NOERROR;
+}
+void set_focus_audio_volume(FocusSound sound, double volume) {
+  if (auto device = focus_wave(sound).device) {
+    const auto gain = DWORD(std::clamp(volume,0.,1.) * 65535);
+    waveOutSetVolume(device,gain | (gain << 16));
+  }
+}
 bool wav_loop_active() { return wave_loop().device != nullptr; }
 
 void wake_audio_output() {
@@ -497,5 +659,13 @@ bool wav_loop_active() { return false; }
 void wake_audio_output() {}
 
 #endif  // platform playback (macOS lives in sound_effects_mac.mm)
+
+#if !defined(Q_OS_WIN) && !defined(Q_OS_MACOS)
+bool start_focus_audio(FocusSound, const QByteArray&, double) { return false; }
+void stop_focus_audio(FocusSound) {}
+void pause_focus_audio(FocusSound) {}
+bool resume_focus_audio(FocusSound) { return false; }
+void set_focus_audio_volume(FocusSound, double) {}
+#endif
 
 }  // namespace patchy::ui

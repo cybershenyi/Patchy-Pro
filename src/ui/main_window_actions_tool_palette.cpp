@@ -37,6 +37,9 @@
 #include "ui/update_checker.hpp"
 #include "ui/tool_palette_customization.hpp"
 #include "ui/tool_palette_footer.hpp"
+#include <QDesktopServices>
+#include <QDir>
+#include "ui/project_ledger.hpp"
 #include "ui/tool_palette_layout.hpp"
 #include "ui/wayland_popup_anchor.hpp"
 
@@ -2183,6 +2186,37 @@ void MainWindow::build_tool_palette(ActionBuildContext& ctx) {
   register_hotkey(swap_colors_action, "color.swap", QKeySequence(Qt::Key_X), QStringLiteral("color"));
   tool_palette_footer_ = new ToolPaletteFooter(default_colors_action, swap_colors_action, quick_mask_action_, tool_palette);
   tool_palette_footer_->set_scale(tool_palette_factor_);
+#ifndef Q_OS_WASM
+  tool_palette_footer_->configure_ledger([this] {
+    return has_active_document() ? project_ledger::forDocument(std::as_const(*this).document().file_info()) : QJsonObject{};
+  },[this](QJsonObject order) {
+    if (!has_active_document()) return false;
+    if (order["project"].toString().isEmpty()) order["project"]=QFileInfo(session().title).completeBaseName();
+    if (order["date"].toString().isEmpty()) order["date"]=QDate::currentDate().toString(Qt::ISODate);
+    if (!project_ledger::store(document().file_info(),std::move(order))) {
+      show_status_error(project_ledger::label("原 XMP 不完整，无法保存订单","The embedded XMP cannot be updated"));
+      return false;
+    }
+    mark_session_modified(session());
+    if (const auto* clock = EditSessionClock::forCanvas(canvas_))
+      project_ledger::updateProjectTiming(std::as_const(*this).document().file_info(), session().path, *clock);
+    statusBar()->showMessage(project_ledger::label("订单已保存","Order saved"),2500);
+    return true;
+  });
+  tool_palette_footer_->configure_archive([this](const QString& path) {
+    if (QFileInfo(path).isFile()) {
+      open_document_path(path);
+      return;
+    }
+    statusBar()->showMessage(project_ledger::label("刚保存的 PSD 已被移动或删除", "The last saved PSD was moved or deleted"), 5000);
+    const auto folder = QFileInfo(path).absolutePath();
+    if (QDir(folder).exists()) QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
+  });
+  register_retranslation([this] {
+    tool_palette_footer_->retranslate_ledger();
+    tool_palette_footer_->refresh_archive();
+  });
+#endif
   primary_color_button_ = tool_palette_footer_->foreground();
   secondary_color_button_ = tool_palette_footer_->background();
   primary_color_button_->setToolTip(tr("Foreground color"));

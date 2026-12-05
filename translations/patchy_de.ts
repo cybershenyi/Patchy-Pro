@@ -26474,14 +26474,6 @@ Freier Speicher: %5</translation>
         <translation>Rechtsbündig</translation>
     </message>
     <message>
-        <source>Warp...</source>
-        <translation>Verkrümmen...</translation>
-    </message>
-    <message>
-        <source>Warp Text (Photoshop-style styles: arc, flag, fish, ...)</source>
-        <translation>Text verkrümmen (Stile wie in Photoshop: Bogen, Flagge, Fisch, ...)</translation>
-    </message>
-    <message>
         <source>Character...</source>
         <translation>Zeichen...</translation>
     </message>
@@ -37594,24 +37586,8 @@ Fixiert: %1</translation>
         <translation>Glätten:</translation>
     </message>
     <message>
-        <source>Bold (faux bold: thickens the current face)</source>
-        <translation>Fett (Faux-Fett: verstärkt den aktuellen Schriftschnitt)</translation>
-    </message>
-    <message>
-        <source>Italic (faux italic: slants the current face)</source>
-        <translation>Kursiv (Faux-Kursiv: neigt den aktuellen Schriftschnitt)</translation>
-    </message>
-    <message>
         <source>Justify: spread lines to both edges; the last line follows Left, Center or Right</source>
         <translation>Blocksatz: streckt die Zeilen bis an beide Ränder; die letzte Zeile folgt Links, Zentriert oder Rechts</translation>
-    </message>
-    <message>
-        <source>RTL</source>
-        <translation>RTL</translation>
-    </message>
-    <message>
-        <source>Right to left paragraph direction (press again for left to right)</source>
-        <translation>Absatzrichtung rechts nach links (erneut drücken für links nach rechts)</translation>
     </message>
     <message>
         <source>Filter</source>

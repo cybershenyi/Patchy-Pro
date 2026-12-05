@@ -14,6 +14,7 @@
 #include <QTimer>
 #include <QTabBar>
 #include <QSet>
+#include <QScrollArea>
 #include <QSignalBlocker>
 #include <QMenu>
 #include <QMouseEvent>
@@ -118,13 +119,16 @@ public:
       d->setAcceptDrops(true);
       auto *title = new QWidget(d);
       title->setObjectName("studioPanelTitle");
+      if (d->objectName()=="studio.bigBangDock") title->setProperty("bigBangTitle",true);
       auto *row = new QHBoxLayout(title);
-      row->setContentsMargins(3, 0, 3, 0);
+      row->setContentsMargins(4, 0, 4, 0);
       row->setSpacing(0);
       auto* tabs = new StudioTitleTabBar(title);
       tabs->setObjectName("studioTitleTabs");
       tabs->setMovable(true);
+      tabs->setDrawBase(false);
       tabs->setExpanding(false);
+      tabs->setLayoutDirection(Qt::LeftToRight);
       tabs->setUsesScrollButtons(true);
       tabs->setContextMenuPolicy(Qt::CustomContextMenu);
       tabs->finishedGesture=[this]{refresh_.start(0);};
@@ -152,13 +156,13 @@ public:
         auto* chosen=menu.exec(tabs->mapToGlobal(pos));
         if (chosen==left || chosen==right) tabs->moveTab(index,index+(chosen==left ? -1 : 1));
       });
-      row->addWidget(tabs);
+      tabs->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);
+      row->addWidget(tabs,1);
       auto *name = new QLabel(d->windowTitle(), title);
       name->setObjectName("studioPanelName");
       name->setAttribute(Qt::WA_TransparentForMouseEvents);
       connect(d, &QWidget::windowTitleChanged, name, &QLabel::setText);
-      row->addWidget(name);
-      row->addStretch(1);
+      row->addWidget(name,1);
       auto button = [&](QString text) {
         auto *b = new StudioHeaderButton(title);
         b->setText(text);
@@ -217,6 +221,11 @@ public:
                     std::min({d->height(), d->maximumHeight(), 500}));
       });
       d->installEventFilter(this);
+      if (d->widget()) {
+        d->widget()->installEventFilter(this);
+        if (d->objectName() == "studio.propertiesDock" || d->objectName() == "studio.openAiToolsDock")
+          for (auto* child : d->widget()->findChildren<QWidget*>()) child->installEventFilter(this);
+      }
     }
     window_->installEventFilter(this);
     refresh_.start(0);
@@ -268,6 +277,37 @@ private:
         height = std::max(height, tab->widget()->sizeHint().height());
     }
     dock->setMaximumHeight(height + 28);
+  }
+  void fitStackedInspector(QDockWidget* dock) {
+    auto* scroll = qobject_cast<QScrollArea*>(dock->widget());
+    if (!scroll && dock->widget()) scroll = dock->widget()->findChild<QScrollArea*>();
+    if (!scroll || !scroll->widget()) return;
+    bool stacked = onScreen(dock) && !collapsed(dock);
+    if (stacked) {
+      stacked = std::ranges::any_of(panels_, [this,dock](auto* other) {
+        return other != dock && onScreen(other) && sameColumn(dock,other) &&
+            other->y() >= dock->y() + dock->height() - 3;
+      });
+    }
+    int limit = QWIDGETSIZE_MAX, floor = 0;
+    if (stacked) {
+      auto* content = scroll->widget();
+      const int width = scroll->viewport()->width();
+      const int desired = content->hasHeightForWidth() ? content->heightForWidth(width)
+                                                       : content->sizeHint().height();
+      const int title = dock->titleBarWidget()->sizeHint().height();
+      const int available = window_->height() - dock->y() - 130;
+      const int fullHeight = title + std::max({desired,content->minimumSizeHint().height(),120}) +
+          2 * scroll->frameWidth() + 6;
+      limit = std::min(fullHeight,std::max(available,180));
+      floor = limit;
+      const auto scrollPolicy = fullHeight <= limit ? Qt::ScrollBarAlwaysOff : Qt::ScrollBarAsNeeded;
+      if (scroll->verticalScrollBarPolicy() != scrollPolicy) scroll->setVerticalScrollBarPolicy(scrollPolicy);
+    }
+    if (!stacked && scroll->verticalScrollBarPolicy() != Qt::ScrollBarAsNeeded)
+      scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    if (dock->minimumHeight() != floor) dock->setMinimumHeight(floor);
+    if (dock->maximumHeight() != limit) dock->setMaximumHeight(limit);
   }
   bool onScreen(QDockWidget *d) const {
     return d->isVisible() && !d->isFloating() &&
@@ -396,7 +436,32 @@ private:
     tabs->show();
     label->hide();
   }
+  void selectStartupTabs() {
+    if (!chooseInitialTabs_ || std::ranges::none_of(panels_, [this](auto* dock) { return onScreen(dock); }))
+      return;
+    chooseInitialTabs_ = false;
+    QSet<QDockWidget*> seen;
+    for (auto* dock : panels_) {
+      if (seen.contains(dock) || dock->isHidden() || dock->isFloating() || collapsed(dock)) continue;
+      auto group = window_->tabifiedDockWidgets(dock);
+      group.removeIf([](auto* member) { return member->isHidden(); });
+      if (group.size() != 2) continue;
+      group.append(dock);
+      seen.unite(QSet<QDockWidget*>(group.begin(),group.end()));
+      std::sort(group.begin(),group.end(),[this](auto* a,auto* b) { return panels_.indexOf(a) < panels_.indexOf(b); });
+      QStringList ids;
+      for (auto* member : group) ids.append(member->objectName());
+      ids.sort(Qt::CaseSensitive);
+      const auto order = tabOrders_.value(ids.join(u',')).toStringList();
+      const bool validOrder = order.size() == ids.size() &&
+          QSet<QString>(order.begin(),order.end()) == QSet<QString>(ids.begin(),ids.end());
+      const auto first = validOrder ? order.front() : group.front()->objectName();
+      for (auto* member : group) if (member->objectName() == first) member->raise();
+    }
+  }
+
   void refreshHeaders() {
+    selectStartupTabs();
     // QMainWindow creates these tab bars lazily. The visible switchers share
     // the draggable title row with the column controls.
     for (auto* bar : window_->findChildren<QTabBar*>(QString(), Qt::FindDirectChildrenOnly))
@@ -410,6 +475,8 @@ private:
         continue;
       if ((d == character_ || d == paragraph_) && !collapsed(d))
         capHeight(d);
+      if (d->objectName() == "studio.propertiesDock" || d->objectName() == "studio.openAiToolsDock")
+        fitStackedInspector(d);
       auto *fold =
           d->titleBarWidget()->findChild<QToolButton *>("studioColumnFold");
       syncTabs(d);
@@ -519,6 +586,7 @@ private:
     window_->resizeDocks(columns,widths,Qt::Horizontal);
     refreshHeaders();
   }
+  bool chooseInitialTabs_ = true;
   QMainWindow *window_;
   QDockWidget *character_, *paragraph_;
   QList<QDockWidget *> panels_;

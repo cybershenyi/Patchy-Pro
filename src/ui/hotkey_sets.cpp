@@ -248,84 +248,7 @@ constexpr std::array kKritaEntries{
     HotkeySetEntry{"tools.healing", ""},
 };
 
-constexpr std::array kQiuEntries{
-    HotkeySetEntry{"recorded.新建白图层", "F1"},
-    HotkeySetEntry{"filter.liquify", "Shift+Ctrl+X"},
-    HotkeySetEntry{"filter.camera_raw_filter", "Shift+Ctrl+A"},
-    HotkeySetEntry{"file.new", "Ctrl+N"},
-    HotkeySetEntry{"file.open", "Ctrl+O"},
-    HotkeySetEntry{"file.save", "Ctrl+S"},
-    HotkeySetEntry{"file.close", "Alt+Ctrl+Q"},
-    HotkeySetEntry{"file.save_as", "Shift+Ctrl+S"},
-    HotkeySetEntry{"edit.undo", "Ctrl+Z"},
-    HotkeySetEntry{"edit.cut", "Ctrl+X\nF2"},
-    HotkeySetEntry{"edit.copy", "Ctrl+C\nF3"},
-    HotkeySetEntry{"edit.paste", "Ctrl+V\nF4"},
-    HotkeySetEntry{"edit.redo", "Shift+Ctrl+Z"},
-    HotkeySetEntry{"view.rulers", "Ctrl+R"},
-    HotkeySetEntry{"view.zoom_in", "Ctrl++\nCtrl+="},
-    HotkeySetEntry{"view.zoom_out", "Ctrl+-"},
-    HotkeySetEntry{"select.deselect", "Ctrl+D"},
-    HotkeySetEntry{"select.all", "Ctrl+A"},
-    HotkeySetEntry{"select.inverse", "Shift+Ctrl+I\nShift+F7"},
-    HotkeySetEntry{"filter.last", "Meta+Ctrl+F"},
-    HotkeySetEntry{"window.brush_settings", "F5"},
-    HotkeySetEntry{"image.canvas_size", "Alt+Ctrl+C"},
-    HotkeySetEntry{"window.panel_color", "F6"},
-    HotkeySetEntry{"window.panel_info", "F8"},
-    HotkeySetEntry{"window.panel_layers", "F7"},
-    HotkeySetEntry{"layer.new_with_dialog", "Shift+Ctrl+N"},
-    HotkeySetEntry{"view.proof_colors", "Ctrl+Y"},
-    HotkeySetEntry{"view.gamut_warning", "Shift+Ctrl+Y"},
-    HotkeySetEntry{"select.expand", "Shift+Ctrl+F5"},
-    HotkeySetEntry{"select.contract", "Shift+Ctrl+F6"},
-    HotkeySetEntry{"layer.toggle_visibility", "Ctrl+,"},
-    HotkeySetEntry{"layer.merge_visible", "Shift+Ctrl+E"},
-    HotkeySetEntry{"layer.merge_down", "Ctrl+E"},
-    HotkeySetEntry{"view.fit_on_screen", "Ctrl+0"},
-    HotkeySetEntry{"layer.align_vertical_centers", "Ctrl+Q"},
-    HotkeySetEntry{"layer.align_horizontal_centers", "Ctrl+W"},
-    HotkeySetEntry{"edit.paste_in_place", "Shift+Ctrl+V"},
-    HotkeySetEntry{"edit.remove_object", "Shift+F5"},
-    HotkeySetEntry{"file.export_for_web", "Alt+Shift+Ctrl+S"},
-    HotkeySetEntry{"image.levels", "Ctrl+L"},
-    HotkeySetEntry{"image.curves", "Ctrl+M"},
-    HotkeySetEntry{"select.reselect", "Shift+Ctrl+D"},
-    HotkeySetEntry{"edit.free_transform", "Ctrl+T"},
-    HotkeySetEntry{"file.preferences", "Ctrl+K"},
-    HotkeySetEntry{"layer.move_up", "Ctrl+]"},
-    HotkeySetEntry{"layer.move_down", "Ctrl+["},
-    HotkeySetEntry{"layer.new_folder", "Ctrl+G"},
-    HotkeySetEntry{"layer.ungroup", "Shift+Ctrl+G"},
-    HotkeySetEntry{"select.all_layers", "Alt+Ctrl+A"},
-    HotkeySetEntry{"layer.via_copy", "Ctrl+J"},
-    HotkeySetEntry{"layer.via_cut", "Shift+Ctrl+J"},
-    HotkeySetEntry{"layer.quick_export_png", "Shift+Ctrl+'"},
-    HotkeySetEntry{"view.guides", "Ctrl+;"},
-    HotkeySetEntry{"tools.move", "V"},
-    HotkeySetEntry{"tools.marquee", "M"},
-    HotkeySetEntry{"tools.magic_wand", "W"},
-    HotkeySetEntry{"tools.brush", "B"},
-    HotkeySetEntry{"tools.eyedropper", "I"},
-    HotkeySetEntry{"tools.eraser", "E"},
-    HotkeySetEntry{"tools.type", "T"},
-    HotkeySetEntry{"tools.pen", "P"},
-    HotkeySetEntry{"tools.path_select", "Q"},
-    HotkeySetEntry{"tools.direct_select", "A"},
-    HotkeySetEntry{"tools.ellipse", "O"},
-    HotkeySetEntry{"tools.custom_shape", "U"},
-    HotkeySetEntry{"tools.hand", "H"},
-    HotkeySetEntry{"tools.spot_healing", "J"},
-    HotkeySetEntry{"tools.clone", "S"},
-    HotkeySetEntry{"tools.fill", "G"},
-    HotkeySetEntry{"tools.rotate_view", "R"},
-    HotkeySetEntry{"tools.selection_brush", "L"},
-    HotkeySetEntry{"brush.smaller", "X\n["},
-    HotkeySetEntry{"brush.larger", "C\n]"},
-    HotkeySetEntry{"tools.crop", "N"},
-    HotkeySetEntry{"tools.lasso", ""},
-    HotkeySetEntry{"color.swap", "Z"},
-};
+
 
 constexpr std::array kFigmaEntries{
     HotkeySetEntry{"tools.rect", "R"}, HotkeySetEntry{"tools.ellipse", "O"},
@@ -368,7 +291,6 @@ constexpr std::array kRecommendedEntries{
 constexpr std::array kHotkeySets{
     HotkeySet{"recommended", "Recommended shortcuts", kRecommendedEntries},
     HotkeySet{"figma", "Figma", kFigmaEntries},
-    HotkeySet{"qiu", "秋哥专用", kQiuEntries},
     HotkeySet{
         "photoshop",
         QT_TRANSLATE_NOOP("patchy::ui::HotkeyEditorPanel", "Photoshop-style"),
@@ -496,10 +418,10 @@ QString resolve_hotkey_profile(const HotkeyRegistry& registry, std::vector<UserH
   if (auto* builtin=find_builtin_hotkey_set(active);
       builtin && hotkey_override_maps_equivalent(keys,hotkey_set_overrides(*builtin,registry.commands())))
     return active;
-  const auto match=matching_hotkey_set_id(keys,registry.commands());
+  const auto match=active=="qiu" ? QString{} : matching_hotkey_set_id(keys,registry.commands());
   if (!match.isEmpty()) return match;
   auto custom=std::find_if(users.begin(),users.end(),[](const auto& s){return s.id == kCustomHotkeySetId;});
-  const UserHotkeySet snapshot{QString::fromLatin1(kCustomHotkeySetId),{},keys,builtin_set_tool_modifier_style(active),active};
+  const UserHotkeySet snapshot{QString::fromLatin1(kCustomHotkeySetId),{},keys,builtin_set_tool_modifier_style(active),active=="qiu" ? QString{} : active};
   if (custom==users.end()) users.push_back(snapshot); else *custom=snapshot;
   return snapshot.id;
 }

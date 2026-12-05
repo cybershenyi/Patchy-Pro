@@ -28745,36 +28745,12 @@ Disk space available: %5</translation>
         <translation>סגנון גופן</translation>
     </message>
     <message>
-        <source>Bold (faux bold: thickens the current face)</source>
-        <translation>מודגש (הדגשה מלאכותית: מעבה את הגופן הנוכחי)</translation>
-    </message>
-    <message>
-        <source>Italic (faux italic: slants the current face)</source>
-        <translation>נטוי (הטיה מלאכותית: מטה את הגופן הנוכחי)</translation>
-    </message>
-    <message>
         <source>Text color</source>
         <translation>צבע טקסט</translation>
     </message>
     <message>
         <source>Justify: spread lines to both edges; the last line follows Left, Center or Right</source>
         <translation>יישור לשני הצדדים: מתיחת השורות עד שני הקצוות; השורה האחרונה מיושרת לפי שמאל, מרכז או ימין</translation>
-    </message>
-    <message>
-        <source>Right to left paragraph direction (press again for left to right)</source>
-        <translation>כיוון פסקה מימין לשמאל (לחיצה נוספת מחזירה לכיוון משמאל לימין)</translation>
-    </message>
-    <message>
-        <source>RTL</source>
-        <translation>RTL</translation>
-    </message>
-    <message>
-        <source>Warp...</source>
-        <translation>עיקום...</translation>
-    </message>
-    <message>
-        <source>Warp Text (Photoshop-style styles: arc, flag, fish, ...)</source>
-        <translation>עיקום טקסט (סגנונות כמו ב-Photoshop: קשת, דגל, דג, ...)</translation>
     </message>
     <message>
         <source>Character...</source>

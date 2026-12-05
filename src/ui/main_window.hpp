@@ -554,6 +554,8 @@ public:
   void open_ai_setup_dialog();
   // Plugins > OpenAI Image Tools (docs/openai-images.md): single non-modal instance. Not on wasm.
   void open_openai_images_dialog(bool edit_selection = false);
+  void open_image_generation_studio();
+  void open_image_generation_accounts();
   void install_openai_docks();
   void install_openai_selection_bar(CanvasWidget* canvas);
   void refresh_openai_variations();
@@ -1534,7 +1536,7 @@ private:
   // Rename File on the document tab menu (docs/document-tabs.md): asks for a new name
   // and renames the session's file on disk in its folder, never over another file.
   // Unsaved edits stay unsaved; the next Save writes to the new name.
-  void rename_document_file(std::int64_t session_id, bool start_image_naming = false);
+  void rename_document_file(std::int64_t session_id, bool start_image_naming = false, QRect anchor = {});
   // After the file at `old_path` became `new_path`: every session on that file takes
   // the new path and title, plus recent files, the recovery sidecar and the titles.
   void adopt_renamed_document_path(const QString& old_path, const QString& new_path);
@@ -3585,6 +3587,7 @@ private:
   // Character changes apply to the inline selection, or the selected text layer
   // through a hidden session committed immediately without an unwarped preview.
   void open_text_character_dialog();
+  void select_character_font_face(const QString& family, const QString& style);
   void sync_text_character_dialog_from_editor();
   // Every selected unlocked text layer (the active one when nothing is selected); the
   // no-session apply path edits all of them, one hidden session each, as ONE "Type" undo

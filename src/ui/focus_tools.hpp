@@ -451,7 +451,8 @@ class FocusTools final : public QWidget {
       status_->showMessage(label("无法打开内嵌播放器","Could not open the embedded player"),4000);
       return;
     }
-    radioReady_ = radioPlaying_ = true;
+    radioReady_ = true;
+    radioPlaying_ = false;
     radioTitle_ = title;
     control_focus_radio(*window, QStringLiteral("mode:") + app_settings().value("focus/radioMode", "sequence").toString());
     updateRadioButton();
@@ -466,7 +467,8 @@ class FocusTools final : public QWidget {
     bool accepted = false;
     auto* parent = status_->window();
     const QString link = QInputDialog::getText(parent,label("添加网易云链接","Add NetEase link"),
-        label("网易云歌单或电台的完整分享链接","Full URL for a NetEase playlist or radio"),
+        label("粘贴可免费播放的网易云歌单或播客链接（仅限非 VIP 内容）",
+              "Paste a NetEase playlist or podcast link with free-to-play tracks (no VIP content)."),
         QLineEdit::Normal,{},&accepted);
     if (!accepted) return;
     const auto page = neteasePage(link);
@@ -490,17 +492,27 @@ class FocusTools final : public QWidget {
     const auto playlist = label("冒险岛 AI 翻奏音乐 BGM","MapleStory AI Covers BGM");
     const QUrl radio(QStringLiteral("https://music.163.com/#/djradio?id=1502968985"));
     menu->addAction(playlist,this,[this,radio,playlist] { openRadio(radio,playlist); });
+    const auto podcast = label("老罗的十字路口", "Luo Yonghao’s Crossroads");
+    const auto crossroads = neteasePage(QStringLiteral("https://music.163.com/djradio?id=1228129846"));
+    menu->addAction(podcast, this, [this, crossroads, podcast] { openRadio(crossroads, podcast); });
     const auto bookmarks = app_settings().value("focus/radioBookmarks").toMap();
     for (auto it = bookmarks.cbegin(); it != bookmarks.cend(); ++it) {
       const auto url = neteasePage(it.key());
-      if (url.isEmpty() || url == radio) continue;
+      if (url.isEmpty() || url == radio || url == crossroads) continue;
       const auto name = it.value().toString();
       menu->addAction(name,this,[this,url,name] { openRadio(url,name); });
     }
     menu->addSeparator();
 #ifdef Q_OS_MACOS
     if (auto* window = qobject_cast<QMainWindow*>(status_->window()); window && radioReady_) {
-      const auto command = [window](QString action) { control_focus_radio(*window, action); };
+      const auto command = [this, window](QString action) {
+        if (action == "prev" || action == "next" || action.startsWith("track:")) {
+          pauseAmbienceForRadio();
+          radioPlaying_ = true;
+          updateRadioButton();
+        }
+        control_focus_radio(*window, action);
+      };
       menu->addAction(label("上一首","Previous track"),menu,[command] { command(QStringLiteral("prev")); });
       menu->addAction(label("下一首","Next track"),menu,[command] { command(QStringLiteral("next")); });
       auto* modes = menu->addMenu(label("播放方式","Playback mode"));

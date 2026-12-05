@@ -1,5 +1,6 @@
 #include "ui/picker_canvas_navigation.hpp"
 #include "ui/color_panel.hpp"
+#include "ui/ui_text_size.hpp"
 #include "ui/color_field_widgets.hpp"
 
 #include "core/palette_presets.hpp"
@@ -1232,7 +1233,7 @@ public:
 
 protected:
   bool eventFilter(QObject* watched, QEvent* event) override {
-    if (!accessible_window_ && isVisible() && event->type() == QEvent::KeyPress &&
+    if (isVisible() && event->type() == QEvent::KeyPress &&
         static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape && !QApplication::activePopupWidget()) {
       picker_.finish_screen_pick({}, false);
       return true;
@@ -1436,6 +1437,7 @@ void PatchyColorPickerPrivate::build_ui() {
   hue_slider_ = new HueSliderWidget(*this, square_page);
   color_plane_->setProperty("compactPlane",true);
   color_plane_->setMinimumSize(205,154);
+  color_plane_->setFixedHeight(std::max(154, ui_text_length(222)));
   color_plane_->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);
   hue_slider_->setMinimumSize(100,18);
   hue_slider_->setFixedHeight(18);
@@ -1543,7 +1545,16 @@ void PatchyColorPickerPrivate::build_ui() {
   swatch_layout->addWidget(modes);
   QObject::connect(modes,&QComboBox::currentIndexChanged,tabs_,&QTabWidget::setCurrentIndex);
   tabs_->tabBar()->hide();
-  editor_row->addWidget(tabs_);
+  const auto fit_picker_page = [this](int active) {
+    for (int i = 0; i < tabs_->count(); ++i) {
+      auto* page = tabs_->widget(i);
+      page->setSizePolicy(QSizePolicy::Preferred, i == active ? QSizePolicy::Preferred : QSizePolicy::Ignored);
+    }
+    tabs_->updateGeometry();
+  };
+  QObject::connect(tabs_, &QTabWidget::currentChanged, &owner_, fit_picker_page);
+  fit_picker_page(tabs_->currentIndex());
+  editor_row->addWidget(tabs_, 1);
 
   // Shared numeric footer. HSV spins sit in columns 0-1, RGB spins in columns 3-4
   // (column 2 is a gap), and the HTML field gets its own full-width row so its
@@ -1636,21 +1647,17 @@ void PatchyColorPickerPrivate::build_ui() {
   for (int i=0;i<3;++i) {
     auto* page = new QWidget;
     auto* line = new QHBoxLayout(page);
-    line->setContentsMargins(0,0,0,0); line->setSpacing(2);
+    line->setContentsMargins(0,0,0,0); line->setSpacing(4);
     channel_rows.append(line);
     channels->addWidget(page);
   }
   QObject::connect(model,&QComboBox::currentIndexChanged,channels,&QStackedWidget::setCurrentIndex);
   for (auto* spin : {hue_spin_,saturation_spin_,value_spin_}) {
-    spin->setMaximumWidth(46);
-    channel_rows[0]->addWidget(spin);
+    channel_rows[0]->addWidget(spin, 1);
   }
-  channel_rows[0]->addStretch();
   for (auto* spin : {red_spin_,green_spin_,blue_spin_}) {
-    spin->setMaximumWidth(46);
-    channel_rows[1]->addWidget(spin);
+    channel_rows[1]->addWidget(spin, 1);
   }
-  channel_rows[1]->addStretch();
   alpha_spin_->setMaximumWidth(56);
   fields_grid->addWidget(alpha_spin_,1,2);
   fields_grid->addWidget(new QLabel(QStringLiteral("HEX"), picker_column),1,0);
@@ -1671,7 +1678,7 @@ void PatchyColorPickerPrivate::build_ui() {
   for (std::size_t index = 0; index < cmyk_spins_.size(); ++index) {
     cmyk_spins_[index] = create_spin(picker_column, QLatin1String(kCmykSpinNames[index]), 100);
     cmyk_spins_[index]->setAccessibleName(cmyk_fields[index].second);
-    channel_rows[2]->addWidget(cmyk_spins_[index]);
+    channel_rows[2]->addWidget(cmyk_spins_[index], 1);
   }
   color_name_label_ = new QLabel(picker_column);
   color_name_label_->setObjectName(QStringLiteral("patchyColorNameLabel"));
@@ -2524,9 +2531,7 @@ void PatchyColorPickerPrivate::finish_screen_pick(QPoint global_position, bool s
     QTimer::singleShot(0, &owner_,
                        [this, global_position, background] {
                          if (!owner_.isVisible()) return;
-                         QPointer<PatchyColorPicker> owner(&owner_);
                          sample_screen_color(global_position, background);
-                         if (owner && owner->isVisible() && !overlay_) start_screen_pick();
                        });
   }
 }
@@ -2649,6 +2654,10 @@ bool canvas_color_picker_active(const CanvasWidget& canvas) {
   return picker_for_canvas(canvas) != nullptr;
 }
 
+void cancel_canvas_color_picker(const CanvasWidget& canvas) {
+  while (auto* picker = picker_for_canvas(canvas)) picker->stop_canvas_sampling();
+}
+
 bool PatchyColorPickerPrivate::has_canvas() const {
   const auto canvases = root_window(&owner_)->findChildren<CanvasWidget*>();
   return std::ranges::any_of(canvases, [this](const auto* canvas) {
@@ -2658,6 +2667,13 @@ bool PatchyColorPickerPrivate::has_canvas() const {
 
 void PatchyColorPicker::activate_canvas_sampling() {
   impl_->canvas_sampling = true;
+  refresh_canvas_cursors();
+}
+
+void PatchyColorPicker::stop_canvas_sampling() {
+  impl_->canvas_sampling = false;
+  impl_->consumed_canvas_press = false;
+  impl_->finish_screen_pick({}, false);
   refresh_canvas_cursors();
 }
 
@@ -2688,6 +2704,11 @@ bool PatchyColorPicker::eventFilter(QObject* watched, QEvent* event) {
   }
   if (!canvas || canvas->has_transient_read_interaction() || picker_for_canvas(*canvas) != this)
     return false;
+  if (type == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {
+    stop_canvas_sampling();
+    event->accept();
+    return true;
+  }
   if (type == QEvent::Enter || type == QEvent::MouseMove) canvas->refresh_tool_cursor();
   if (type == QEvent::MouseButtonPress || type == QEvent::MouseButtonDblClick ||
       type == QEvent::MouseButtonRelease || type == QEvent::TabletPress ||
@@ -2801,11 +2822,15 @@ QString inline_text_editor_style(QColor color, int pixel_size) {
       .arg(color.blue());
 }
 
-void place_picker_near_pointer(QDialog& dialog, QWidget* anchor) {
+void place_picker_near_pointer(QDialog& dialog, QWidget* anchor, QWidget* dock_edge) {
   const QPoint at = QCursor::pos();
   std::optional<QRect> dock_rect;
   QPoint align = at;
-  for (auto* w = anchor ? anchor : QApplication::widgetAt(at); w; w = w->parentWidget()) {
+  if (dock_edge && dock_edge->isVisible()) {
+    dock_rect = QRect(dock_edge->mapToGlobal(QPoint{}), dock_edge->size());
+    if (anchor) align = anchor->mapToGlobal(QPoint{});
+  }
+  for (auto* w = anchor ? anchor : QApplication::widgetAt(at); !dock_rect && w; w = w->parentWidget()) {
     if (auto* dock = qobject_cast<QDockWidget*>(w); dock && !dock->isFloating()) {
       dock_rect = QRect(dock->mapToGlobal(QPoint{}), dock->size());
       if (anchor) align = anchor->mapToGlobal(QPoint{});
@@ -2834,6 +2859,7 @@ QDialog* create_patchy_color_panel(QWidget* parent, QColor initial, const QStrin
   dialog->setObjectName(QStringLiteral("patchyColorDialog"));
   dialog->setModal(false);
   dialog->setWindowModality(Qt::NonModal);
+  keep_dialog_above_parent_window(*dialog);
   dialog->setAttribute(Qt::WA_DeleteOnClose, true);
   dialog->resize(kColorDialogSize);
 

@@ -604,11 +604,11 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   auto* feedback = new QLabel(column);
   feedback->setObjectName(QStringLiteral("startPanelFeedback"));
   feedback->setWordWrap(true);
-  set_themed_style(*feedback, QStringLiteral("color:@text_secondary;"));
+  feedback->setTextFormat(Qt::RichText);
   retranslation_callbacks_.push_back([feedback] {
     const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
-    feedback->setText(zh ? QStringLiteral("欢迎私信或留言，一起改进 Patchy Pro。")
-                         : QStringLiteral("Send a message or leave a comment below to help improve Patchy Pro."));
+    feedback->setText(zh ? QStringLiteral("欢迎私信或留言，<nobr>一起加速迭代。</nobr>")
+                         : QStringLiteral("Send a message or leave a comment to help speed up development."));
   });
   header_text->addWidget(feedback);
   struct ProfileLink {
@@ -1198,7 +1198,7 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
       color: @start_panel_tagline_text;
       font-size: 12px;
     }
-    QLabel#startPanelCredit, QLabel#startPanelHome, QLabel#startPanelFork {
+    QLabel#startPanelCredit, QLabel#startPanelHome, QLabel#startPanelFork, QLabel#startPanelFeedback {
       background: transparent;
       color: @start_panel_muted_text;
       font-size: 11px;

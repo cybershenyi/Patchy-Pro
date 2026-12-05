@@ -240,3 +240,7 @@ Liberation Sans in memory and marks it Symbol, plus URW's fonts where installed 
 `ui_font_picker_shows_english_names_when_enabled`,
 `ui_preferences_show_font_names_in_english_checkbox`); the popup's older cases are
 `ui_text_font_picker_*` in `tests/ui/text_editor_font_picker_tests.cpp`.
+
+## Character font suggestions
+
+Character search fits the returned rows up to 40 or the available screen height. Additional rows remain reachable by scrolling. App names also match partial names, such as 今日 for 今日水印相机 and 美 for 美团. App aliases include 狗东, 刘强东, and 某东 for JD, and 某宝 for Taobao. Apple aliases match whole search terms and show mod的苹方+text, mod的苹方+display, PingFang SC, SF Pro Text, and SF Pro Display in that order before other matches. Uninstalled families remain visible and disabled.

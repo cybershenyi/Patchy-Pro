@@ -95,11 +95,13 @@ public:
   // Takes the screen mode button into its row under Quick Mask (a child of the footer).
   void set_screen_mode_button(QToolButton* button);
   [[nodiscard]] QToolButton* screen_mode_button() const noexcept { return screen_mode_; }
-  void configure_archive(std::function<void(const QString&)> open);
-  void refresh_archive();
+  void configure_archive(std::function<void(const QString&)> open, std::function<QString()> latest,
+                         std::function<QImage(const QString&)> thumbnail);
+  void refresh_archive(const QString& updated_path = {});
   void configure_ledger(std::function<QJsonObject()> current, std::function<bool(QJsonObject)> save);
   void refresh_ledger(bool active, bool replaceDraft = false);
   void retranslate_ledger();
+  void set_single_column(bool single_column);
   [[nodiscard]] QSize sizeHint() const override { return {cell_width_, height_}; }
   [[nodiscard]] QSize minimumSizeHint() const override { return {cell_width_, height_}; }
 
@@ -130,6 +132,7 @@ private:
   void place_controls();
   // The footer's height and the rows' visibility for the shown rows at the current scale.
   void apply_rows();
+  void update_ledger_layout();
 
   ColorWellSwatch* foreground_{nullptr};
   ColorWellSwatch* background_{nullptr};
@@ -138,6 +141,13 @@ private:
   QToolButton* quick_mask_{nullptr};
   QToolButton* screen_mode_{nullptr};
   QToolButton* archive_button_{nullptr};
+  std::function<QString()> latest_psd_;
+  std::function<QImage(const QString&)> archive_thumbnail_;
+  QString archive_path_;
+  QToolButton* ledger_button_{nullptr};
+  QWidget* ledger_popup_{nullptr};
+  bool ledger_active_{false};
+  bool ledger_compact_{false};
   QWidget* ledger_rows_{nullptr};
   QLineEdit *ledger_customer_{nullptr}, *ledger_fee_{nullptr};
   std::function<QJsonObject()> ledger_current_;

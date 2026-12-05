@@ -1,5 +1,6 @@
 #pragma once
 #include "ui/canvas_widget.hpp"
+#include "ui/theme_palette.hpp"
 #include "core/vector_shape.hpp"
 #include <QMouseEvent>
 #include <QPainter>
@@ -17,6 +18,8 @@ public:
       : QWidget(canvas), canvas_(canvas), corner_(corner), read_(std::move(read)), write_(std::move(write)) {
     setObjectName(QString("shapeCornerHandle%1").arg(corner));
     setFixedSize(16,16);
+    setStyleSheet(QStringLiteral("background: transparent;"));
+    setAttribute(Qt::WA_Hover);
     setCursor(Qt::PointingHandCursor);
     hide();
     canvas->installEventFilter(this);
@@ -40,8 +43,10 @@ protected:
   void paintEvent(QPaintEvent*) override {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
-    p.setPen(QPen(palette().highlight().color(),1.5));
-    p.setBrush(palette().highlightedText());
+    const auto& colors = theme();
+    const bool active = underMouse() || initial_.has_value();
+    p.setPen(QPen(colors.accent, active ? 2.0 : 1.25));
+    p.setBrush(colors.text_on_accent);
     p.drawEllipse(QPointF(8,8),4.5,4.5);
   }
   void mousePressEvent(QMouseEvent* e) override {

@@ -16,6 +16,8 @@ Last task records the operation, outcome, applied result count and elapsed secon
 
 The dock wraps long prompts at the available width and grows the editor up to seven lines. The reference tray expands when images are added. Config shows each supported model’s standard API rates, the date checked and an official pricing link. Custom model IDs use the provider’s tariff.
 
+The API accounts workbench lives inside the image studio and is also opened from AI Image Tools and Poker Dealer. Its left column lists providers and saved profiles, the center edits the selected profile using the existing credential store, and the right column links to provider documentation, key setup, and pricing. Keys are masked by default and masked again when switching profiles. Test connection queries metadata only. A compatible gateway's public model list establishes reachability without proving that the key can submit a generation. The assistant option chooses an image account for prepared image tasks. Chat models remain configured through the assistant's text settings.
+
 For fine text edits, start with surrounding pixels off and edge blend at 0%. Enable surrounding pixels when the background helps reconstruct an object. Try 10–30% blend for a visible seam. After an Edit or Remove response, Patchy compares unchanged image details across the crop. When enough of them agree on the same translation and scale, it registers each result before tone matching and masking. It preserves the usual placement for whole-image edits or when evidence is insufficient.
 
 ## Dialog

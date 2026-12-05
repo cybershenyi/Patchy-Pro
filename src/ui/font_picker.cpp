@@ -832,6 +832,20 @@ public:
           }
         }
       }
+      const auto apple = apple_font_search_families(text);
+      if (!apple.isEmpty()) {
+        const auto priority = [&](const FontListRow& row) {
+          for (qsizetype i=0; i<apple.size(); ++i) {
+            if (row.kind==FontPickerRowKind::empty_note && row.text.startsWith(apple[i])) return i;
+            if (row.kind==FontPickerRowKind::family && (font_brand_family_matches(row.text,apple[i]) ||
+                font_brand_family_matches(names_.display_name(row.text),apple[i]))) return i;
+          }
+          return apple.size();
+        };
+        std::stable_sort(rows.begin(),rows.end(),[&](const auto& left,const auto& right) {
+          return priority(left)<priority(right);
+        });
+      }
       const auto brand = font_brand_search_family(text);
       if (!brand.isEmpty()) {
         std::stable_partition(rows.begin(),rows.end(),[&](const FontListRow& row) {

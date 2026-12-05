@@ -81,20 +81,54 @@ public:
             if (!media.paused) window.patchyFade(1);
           }
         }, true);
+        const playbackTimeout = 12000;
+        let waiting = 0;
+        let failed = 0;
+        const cancelWait = () => {
+          window.clearTimeout(waiting);
+          waiting = 0;
+        };
+        const selectTrack = (index, manual = false) => {
+          cancelWait();
+          if (manual) failed = 0;
+          const rows = tracks();
+          if (!rows[index]) return false;
+          rows[index].click();
+          waiting = window.setTimeout(() => {
+            waiting = 0;
+            const media = player();
+            if (current(tracks()) === index && media && !media.paused && media.currentTime > 0.1) {
+              failed = 0;
+              return;
+            }
+            const available = tracks().length;
+            if (++failed >= available) return;
+            const next = index + 1;
+            if (next < available) selectTrack(next);
+            else if (window.patchyMode === 'repeat' || window.patchyMode === 'shuffle') selectTrack(0);
+          }, playbackTimeout);
+          return true;
+        };
+        window.patchyCancelTrackWait = cancelWait;
+        document.addEventListener('playing', event => {
+          if (!(event.target instanceof HTMLMediaElement)) return;
+          cancelWait();
+          failed = 0;
+        }, true);
         document.addEventListener('ended', event => {
           if (!(event.target instanceof HTMLMediaElement)) return;
           const rows = tracks(), now = current(rows), mode = window.patchyMode;
           if (now < 0 || !rows.length) return;
+          event.stopImmediatePropagation();
           if (mode === 'one') {
-            event.stopImmediatePropagation();
             event.target.currentTime = 0;
-            event.target.play().catch(() => {});
+            event.target.play().catch(() => selectTrack(now + 1));
           } else if (mode === 'shuffle' && rows.length > 1) {
-            event.stopImmediatePropagation();
-            rows[(now+1+Math.floor(Math.random()*(rows.length-1)))%rows.length].click();
-          } else if (now===rows.length-1) {
-            event.stopImmediatePropagation();
-            if (mode==='repeat') rows[0].click();
+            selectTrack((now + 1 + Math.floor(Math.random() * (rows.length - 1))) % rows.length);
+          } else if (now + 1 < rows.length) {
+            selectTrack(now + 1);
+          } else if (mode === 'repeat') {
+            selectTrack(0);
           }
         }, true);
         window.patchyRadioTracks = () => {
@@ -102,7 +136,17 @@ public:
           return {names:rows.map(r => (r.querySelector('.song-name,.name,[title]')?.textContent || r.textContent).trim().replace(/\s+/g,' ')),
                   current:current(rows)};
         };
-        window.patchyRadioTrack = i => tracks()[i]?.click();
+        window.patchyRadioTrack = index => selectTrack(index, true);
+        window.patchyStartUnplayed = () => {
+          if (player()?.currentTime > 0.1) return false;
+          return selectTrack(Math.max(0, current(tracks())), true);
+        };
+        window.patchyRadioStep = step => {
+          const rows = tracks();
+          const now = current(rows);
+          if (!rows.length) return false;
+          return selectTrack(now < 0 ? 0 : (now + step + rows.length) % rows.length, true);
+        };
       })();
     )JS";
     [config.userContentController addUserScript:[[WKUserScript alloc]
@@ -128,11 +172,12 @@ public:
   }
 
   void load(const QUrl& share) {
-    desired_ = true;
+    desired_ = false;
+    ++sequence_;
     const QUrl source(share.fragment());
     const auto id = QUrlQuery(source).queryItemValue(QStringLiteral("id"));
     const int type = source.path() == QStringLiteral("/djradio") ? 4 : 0;
-    const auto embed = QStringLiteral("https://music.163.com/outchain/player?type=%1&id=%2&auto=1&height=430")
+    const auto embed = QStringLiteral("https://music.163.com/outchain/player?type=%1&id=%2&auto=0&height=430")
         .arg(type).arg(id);
     [web_ loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:embed.toNSString()]]];
   }
@@ -141,7 +186,7 @@ public:
     desired_ = !desired_;
     const auto request = ++sequence_;
     if (!desired_) {
-      [web_ evaluateJavaScript:@"window.patchyFade?.(0,true)" completionHandler:nil];
+      [web_ evaluateJavaScript:@"window.patchyCancelTrackWait?.(); window.patchyFade?.(0,true)" completionHandler:nil];
       QTimer::singleShot(450,this,[this,request] {
         if (sequence_ != request || desired_) return;
         [web_ evaluateJavaScript:@"document.querySelector('#player [data-action=pause]')?.click()" completionHandler:nil];
@@ -150,7 +195,7 @@ public:
     } else {
       __weak WKWebView* view = web_;
       [web_ setAllMediaPlaybackSuspended:NO completionHandler:^{
-        [view evaluateJavaScript:@"document.querySelector('#player [data-action=play]')?.click(); window.patchyFade?.(1)" completionHandler:nil];
+        [view evaluateJavaScript:@"if (!window.patchyStartUnplayed?.()) document.querySelector('#player [data-action=play]')?.click(); window.patchyFade?.(1)" completionHandler:nil];
       }];
     }
     return desired_;
@@ -158,8 +203,10 @@ public:
 
   void control(const QString& action) {
     QString script;
+    const bool startsPlayback = action == "prev" || action == "next" || action.startsWith("track:");
     if (action == "prev" || action == "next")
-      script = QStringLiteral("document.querySelector('#player [data-action=%1]')?.click()").arg(action);
+      script = QStringLiteral("if (!window.patchyRadioStep?.(%1)) document.querySelector('#player [data-action=%2]')?.click()")
+                   .arg(action == "prev" ? -1 : 1).arg(action);
     else if (action.startsWith("track:")) {
       bool ok = false;
       const auto index = action.mid(6).toInt(&ok);
@@ -169,7 +216,18 @@ public:
       if (QStringList{"sequence","repeat","one","shuffle"}.contains(mode))
         script = QStringLiteral("window.patchyMode='%1'").arg(mode);
     }
-    if (!script.isEmpty()) [web_ evaluateJavaScript:script.toNSString() completionHandler:nil];
+    if (script.isEmpty()) return;
+    if (startsPlayback) {
+      desired_ = true;
+      ++sequence_;
+      __weak WKWebView* view = web_;
+      NSString* command = script.toNSString();
+      [web_ setAllMediaPlaybackSuspended:NO completionHandler:^{
+        [view evaluateJavaScript:command completionHandler:nil];
+      }];
+    } else {
+      [web_ evaluateJavaScript:script.toNSString() completionHandler:nil];
+    }
   }
 
   void tracks(std::function<void(QStringList,int)> callback) {

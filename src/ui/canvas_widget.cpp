@@ -1,3 +1,4 @@
+#include "ui/color_panel.hpp"
 #include "ui/canvas_widget.hpp"
 #include "ui/quick_mask_trace.hpp"
 
@@ -625,6 +626,8 @@ void CanvasWidget::set_tool(CanvasTool tool) {
   const auto tool_changed = tool_ != tool;
   const auto old_transform_controls_rect = move_transform_controls_rect();
   if (tool_changed) {
+    cancel_canvas_color_picker(*this);
+    if (transient_read_callback_) clear_transient_read_interaction();
     // The resize drag belongs to the old tool's brush; it also holds the pointer lock.
     end_brush_adjust_drag(true);
     close_canvas_context_menu();

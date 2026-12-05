@@ -16,6 +16,10 @@ Related documents:
 - **PDF is a read-only SOURCE** even though the writer exists: `is_read_only_source_extension` lists it explicitly, because an import is a rasterization at one resolution (and even the editable export loses adjustment layers, blend modes, and styles), so Save must never replace a multi-page vector file with a re-render. Save routes to Save As defaulting `.psd`; Save As and Export to `.pdf` still work.
 - Fixtures are synthesized byte by byte in-test (xref offsets computed, never hand-counted).
 
+## Export preview PDF copy
+
+Export Preview can render the current settings to a still image and wrap its pixels in a single-page PDF. This path omits the PDF document information dictionary and writes no XMP, identifiers, source streams, or editable page objects. The PDF retains its page and image dimensions.
+
 ## Export (`ui/pdf_export.{hpp,cpp}` + `ui/pdf_export_editable.cpp`, always built, wasm included)
 
 One page sized `pixels / document PPI` inches per axis via `print_detail::document_{horizontal,vertical}_ppi`, zero margins, `QPageSize::ExactMatch` so a nearly-Letter page cannot snap to Letter, device resolution pinned to the document PPI (`pdf_detail::configure_document_page`, shared by both modes). PDF caps a page at 14400 points; larger shrinks to the cap, pixels untouched. `PdfExportOptions` members include `lossless`, `editable_layers` (decided per save, below), `missing_fonts_as_images` (persists as `saveOptions/pdfMissingFontsAsImages`, the PDF Options checkbox shown only while layers are kept), `jpeg_quality` (from the image-quality presets, below), `auto_grayscale`, `keep_original_image_data` (pass-through, below), `searchable_text` (recognized text written invisibly over image pages, [pdf-searchable-text.md](pdf-searchable-text.md#from-a-document)), and `pages` (`PdfPageSource`, tokens `artboards`/`groups`/`canvas`): one page per artboard (`documents_for_artboards`, [artboards.md](artboards.md)), one per top-level group (`documents_for_top_level_groups`), or the whole canvas. PDF Options (below) picks it. Callers aggregate-initialize positionally: new members go last.

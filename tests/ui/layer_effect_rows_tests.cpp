@@ -120,12 +120,12 @@ QWidget* effect_entry_row(QWidget& row, const QString& name) {
   return nullptr;
 }
 
-// The effect rows start closed: opens them through the header's disclosure arrow.
+// The effect rows start closed. The disclosure stays beside the fx badge.
 void expand_effects(QListWidget& list, const QString& layer_name = QStringLiteral("Badge")) {
   auto* row = list.itemWidget(require_layer_item(list, layer_name));
   CHECK(row != nullptr);
-  auto* disclosure = row->findChild<QToolButton*>(QStringLiteral("layerEffectsDisclosureButton"));
-  CHECK(disclosure != nullptr && !disclosure->isChecked());
+  auto* disclosure = row->findChild<QToolButton*>(QStringLiteral("layerFxFoldButton"));
+  CHECK(disclosure != nullptr && disclosure->arrowType() == Qt::DownArrow);
   const auto global = disclosure->mapToGlobal(disclosure->rect().center());
   click_widget_like_a_user(*list.viewport(), list.viewport()->mapFromGlobal(global));
   for (int pass = 0; pass < 4; ++pass) {
@@ -175,6 +175,21 @@ void ui_layer_effect_rows_toggle_effects_and_render() {
     names.push_back(entry->findChild<QLabel*>(QStringLiteral("layerEffectEntryLabel"))->text());
   }
   CHECK(names == (QStringList{QStringLiteral("Stroke"), QStringLiteral("Color Overlay")}));
+  const auto check_selected_background = [&] {
+    auto* selected = badge_row(*list);
+    auto* main = selected->findChild<QWidget*>(QStringLiteral("layerMainRow"));
+    auto* nested = selected->findChild<QWidget*>(QStringLiteral("layerEffectsRow"));
+    CHECK(main && nested && main->property("layerMainRowSelected").toBool());
+    const auto image = selected->grab().toImage();
+    const auto ratio = image.devicePixelRatio();
+    const auto sample = [&](QWidget* child) {
+      const auto point = child->mapTo(selected, QPoint(child->width() - 3, child->height() / 2));
+      return image.pixelColor(qRound(point.x() * ratio), qRound(point.y() * ratio)).rgb();
+    };
+    CHECK(sample(main) == patchy::ui::theme().layer_row_selected_bg.rgb());
+    CHECK(sample(nested) == patchy::ui::theme().layer_row_bg.rgb());
+  };
+  check_selected_background();
   // The effect rows' tooltips paint a full panel: a row label's own stylesheet once
   // cleared the tip's background through Qt's stylesheet cascade (issue 347).
   for (auto* nested : row->findChildren<QWidget*>()) {
@@ -188,8 +203,8 @@ void ui_layer_effect_rows_toggle_effects_and_render() {
       CHECK(share <= 0.05);
     }
   }
-  CHECK(require_layer_item(*list, QStringLiteral("Badge"))->sizeHint().height() == 44 + 26 * 3);
-  CHECK(require_layer_item(*list, QStringLiteral("Background"))->sizeHint().height() == 44);
+  const auto base_height = require_layer_item(*list, QStringLiteral("Background"))->sizeHint().height();
+  CHECK(require_layer_item(*list, QStringLiteral("Badge"))->sizeHint().height() == base_height + 26 * 3);
   CHECK(row->findChild<QToolButton*>(QStringLiteral("layerFxBadgeButton")) != nullptr);
 
   // Rendered: the overlay greens the square, the stroke rings it in blue.
@@ -252,6 +267,7 @@ void ui_layer_effect_rows_toggle_effects_and_render() {
     }
   }
   CHECK(opaque > 10);
+  check_selected_background();
   save_widget_artifact("ui_layer_effect_rows_light", *layers_dock);
 }
 
@@ -344,11 +360,12 @@ void ui_layer_effect_rows_start_collapsed_and_remember_state() {
 
   auto* row = badge_row(*list);
   CHECK(row != nullptr);
-  CHECK(row->findChildren<QWidget*>(QStringLiteral("layerEffectsRow")).size() == 1);
+  CHECK(row->findChildren<QWidget*>(QStringLiteral("layerEffectsRow")).empty());
   CHECK(effect_entry_count(*list) == 0);
-  auto* disclosure = row->findChild<QToolButton*>(QStringLiteral("layerEffectsDisclosureButton"));
-  CHECK(disclosure != nullptr && !disclosure->isChecked() && disclosure->arrowType() == Qt::RightArrow);
-  CHECK(require_layer_item(*list, QStringLiteral("Badge"))->sizeHint().height() == 44 + 26);
+  auto* disclosure = row->findChild<QToolButton*>(QStringLiteral("layerFxFoldButton"));
+  CHECK(disclosure != nullptr && disclosure->arrowType() == Qt::DownArrow);
+  const auto collapsed_height = require_layer_item(*list, QStringLiteral("Badge"))->sizeHint().height();
+  CHECK(collapsed_height == require_layer_item(*list, QStringLiteral("Background"))->sizeHint().height());
   save_widget_artifact("ui_layer_effect_rows_collapsed_dark", *layers_dock);
   ColorSchemeRestorer::apply(patchy::ui::ColorSchemePreference::Light);
   QApplication::processEvents();
@@ -361,9 +378,9 @@ void ui_layer_effect_rows_start_collapsed_and_remember_state() {
   expand_effects(*list);
   CHECK(effect_entry_count(*list) == 2);
   row = badge_row(*list);
-  disclosure = row->findChild<QToolButton*>(QStringLiteral("layerEffectsDisclosureButton"));
-  CHECK(disclosure != nullptr && disclosure->isChecked() && disclosure->arrowType() == Qt::DownArrow);
-  CHECK(require_layer_item(*list, QStringLiteral("Badge"))->sizeHint().height() == 44 + 26 * 3);
+  disclosure = row->findChild<QToolButton*>(QStringLiteral("layerFxFoldButton"));
+  CHECK(disclosure != nullptr && disclosure->arrowType() == Qt::UpArrow);
+  CHECK(require_layer_item(*list, QStringLiteral("Badge"))->sizeHint().height() == collapsed_height + 26 * 3);
   CHECK(patchy::ui::MainWindowTestAccess::active_session_undo_depth(window) == undo_before);
 
   // A rebuild (hiding another layer through its eye) keeps the list open.
@@ -374,7 +391,7 @@ void ui_layer_effect_rows_start_collapsed_and_remember_state() {
 
   // Close again.
   row = badge_row(*list);
-  click_row_child(*list, *row->findChild<QToolButton*>(QStringLiteral("layerEffectsDisclosureButton")));
+  click_row_child(*list, *row->findChild<QToolButton*>(QStringLiteral("layerFxFoldButton")));
   CHECK(effect_entry_count(*list) == 0);
 
   // The footer's Drop Shadow... adds an effect through the dialog; OK opens the list on it.

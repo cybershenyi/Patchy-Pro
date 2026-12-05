@@ -69,6 +69,8 @@ public:
   // a bar that kept a second row's height stays on line one. Off: controls start at
   // the top of their row.
   void set_center_rows(bool center) { center_rows_ = center; }
+  // Allow wrapping controls to shrink to the row width and supply their wrapped height.
+  void set_fit_wrapping_items(bool fit) { fit_wrapping_items_ = fit; }
 
   // How far a control's visible ink (text, glyph, frame) sits inside its box on the left
   // and right: a label's padding, a checkbox's glyph inset, an icon button's transparent
@@ -112,6 +114,7 @@ private:
   int horizontal_spacing_;
   int vertical_spacing_;
   bool center_rows_ = false;
+  bool fit_wrapping_items_ = false;
   std::function<QMargins(const QWidget&)> ink_insets_;
   std::vector<QSet<QWidget*>> rows_;
   int rows_generation_ = 0;

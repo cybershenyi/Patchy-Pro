@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="rim" x2=".28" y2="1">
+      <stop stop-color="#FFF7DF"/>
+      <stop offset=".32" stop-color="#BDA173"/>
+      <stop offset=".48" stop-color="#FFE3AC"/>
+      <stop offset=".82" stop-color="#765A3D"/>
+      <stop offset="1" stop-color="#C8A77B"/>
+    </linearGradient>
+    <radialGradient id="lacquer" cx=".29" cy=".06" r=".98">
+      <stop stop-color="#7AC6F1"/>
+      <stop offset=".38" stop-color="#205F9C"/>
+      <stop offset="1" stop-color="#102544"/>
+    </radialGradient>
+    <linearGradient id="print" x2=".18" y2="1">
+      <stop stop-color="#FFFDF4"/>
+      <stop offset="1" stop-color="#D0E8F4"/>
+    </linearGradient>
+    <linearGradient id="star" x2=".2" y2="1">
+      <stop stop-color="#FFFEED"/>
+      <stop offset=".54" stop-color="#FFD784"/>
+      <stop offset="1" stop-color="#E29732"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="30" fill="url(#rim)" stroke="#332B27" stroke-width="2.3"/>
+  <rect x="12" y="12" width="104" height="104" rx="25" fill="#12253C"/>
+  <rect x="15" y="15" width="98" height="98" rx="22" fill="url(#lacquer)" stroke="#14365A" stroke-width="1.5"/>
+  <path d="M20 43Q20 21 44 20H81Q90 20 96 24" fill="none" stroke="#D9F5FF" stroke-opacity=".48" stroke-width="2.4" stroke-linecap="round"/>
+  <rect x="30" y="42" width="67" height="55" rx="8" fill="#112439" opacity=".68"/>
+  <rect x="28" y="37" width="67" height="55" rx="8" fill="url(#print)" stroke="#F1F6EE" stroke-width="1.6"/>
+  <rect x="34" y="43" width="55" height="39" rx="4" fill="#214F78"/>
+  <circle cx="47" cy="54" r="4.1" fill="#FFDB8F"/>
+  <path d="M34 76 51 63 60 69 71 56 89 74V82H34Z" fill="#8ECBEA"/>
+  <path d="m39 82 20-9 15 3 15-3v9Z" fill="#498DBC"/>
+  <path d="M91 19Q95 35 110 39Q95 42 91 58Q88 42 72 39Q88 35 91 19Z" fill="#13294B" stroke="#18334D" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M91 19Q95 35 110 39Q95 42 91 58Q88 42 72 39Q88 35 91 19Z" fill="url(#star)" stroke="#FFE3A6" stroke-width="1.5" stroke-linejoin="round"/>
+</svg>

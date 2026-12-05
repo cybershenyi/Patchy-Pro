@@ -209,6 +209,18 @@ QByteArray form_field(const QByteArray& boundary, const char* name, const QByteA
 
 QString default_model() { return QStringLiteral("gpt-image-2.6-sunburst"); }
 
+QStringList image_model_choices() {
+  return {default_model(), QStringLiteral("gpt-image-2.6-flare"),
+          QStringLiteral("gpt-image-2.5-sunburst"), QStringLiteral("gpt-image-2.5-flare"),
+          QStringLiteral("gpt-image-2.5-sunburst-2026-09-08"), QStringLiteral("gpt-image-2.5-flare-2026-09-08"),
+          QStringLiteral("gpt-image-2"), QStringLiteral("gpt-image-2-2026-04-21")};
+}
+
+bool supports_extended_image_quality(const QString& model) {
+  return model.startsWith(QLatin1String("gpt-image-2.5-")) ||
+         model.startsWith(QLatin1String("gpt-image-2.6-"));
+}
+
 QUrl default_base_url() { return QUrl(QStringLiteral("https://api.openai.com/v1")); }
 
 QSize fit_request_size(QSize canvas) { return fit_request_size(canvas, kMatchCanvasMinPixels, kMaxRequestPixels); }
@@ -1172,7 +1184,7 @@ ErrorHelp api_error_help(const QByteArray& body, int http_status) {
 QStringList image_model_ids(const QByteArray& models_body, QString* error) {
   QStringList ids;
   const auto document = QJsonDocument::fromJson(models_body);
-  if (!document.isObject()) {
+  if (!document.isObject() || !document.object().value(QStringLiteral("data")).isArray()) {
     if (error != nullptr) {
       *error = QCoreApplication::translate("patchy::ui::OpenAiImagesDialog", "OpenAI sent a reply Patchy could not read.");
     }
@@ -1424,14 +1436,18 @@ void Client::post_prepared(const QString& path, const QByteArray& content_type, 
   worker->start();
 }
 
-void Client::list_models(std::function<void(QStringList)> done, std::function<void(QString)> failed) {
+void Client::list_models(std::function<void(QStringList)> done, std::function<void(QString)> failed,
+                         bool openrouter_key_check) {
   cancel();
-  last_path_ = QStringLiteral("/models");
+  last_path_ = openrouter_key_check ? QStringLiteral("/key") : QStringLiteral("/models");
   auto* reply = manager_->get(make_request(last_path_));
   watch(reply,
-        [done = std::move(done), failed](const QByteArray& body) {
+        [done = std::move(done), failed, openrouter_key_check](const QByteArray& body) {
           QString error;
-          auto ids = image_model_ids(body, &error);
+          QStringList ids;
+          if (!openrouter_key_check) ids = image_model_ids(body,&error);
+          else if (!QJsonDocument::fromJson(body).object().value(QStringLiteral("data")).isObject())
+            error = QCoreApplication::translate("patchy::ui::OpenAiImagesDialog", "OpenAI sent a reply Patchy could not read.");
           if (!error.isEmpty()) {
             failed(error);
             return;

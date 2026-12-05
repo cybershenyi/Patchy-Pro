@@ -1581,41 +1581,39 @@ QPixmap base_content_thumbnail(const Layer& layer, int document_width, int docum
     return pixmap;
   }
   if (layer_is_text(layer)) {
-    QPixmap pixmap(kSize, kSize);
+    // Vector outline of a fine serif T, painted at the screen's pixel density.
+    const auto density = qApp->devicePixelRatio();
+    QPixmap pixmap(QSize(kSize, kSize) * density);
+    pixmap.setDevicePixelRatio(density);
     pixmap.fill(Qt::transparent);
     QPainter painter(&pixmap);
     painter.setRenderHint(QPainter::Antialiasing);
-    auto font = painter.font();
-    font.setBold(true);
-    font.setPixelSize(std::max(6, (20 * kSize + kGlyph / 2) / kGlyph));
-    painter.setFont(font);
-    // Center the glyph by its actual rendered ink: font metrics can disagree with the
-    // rasterizer's hinting by a pixel or two, which reads as off-center in a 28px tile.
-    const auto glyph = QStringLiteral("T");
-    const QPoint probe_baseline(kSize / 2, kSize * 3 / 2);
-    QImage ink(kSize * 2, kSize * 2, QImage::Format_ARGB32_Premultiplied);
-    ink.fill(Qt::transparent);
-    {
-      QPainter probe(&ink);
-      probe.setRenderHint(QPainter::Antialiasing);
-      probe.setFont(font);
-      probe.setPen(Qt::white);
-      probe.drawText(probe_baseline, glyph);
-    }
-    QRect ink_rect;
-    for (int y = 0; y < ink.height(); ++y) {
-      for (int x = 0; x < ink.width(); ++x) {
-        if (qAlpha(ink.pixel(x, y)) > 32) {
-          ink_rect = ink_rect.isNull() ? QRect(x, y, 1, 1) : ink_rect.united(QRect(x, y, 1, 1));
-        }
-      }
-    }
-    const QPoint baseline = probe_baseline + QPoint((kSize - ink_rect.width()) / 2 - ink_rect.x(),
-                                                    (kSize - ink_rect.height()) / 2 - ink_rect.y());
-    painter.setPen(theme().text_primary);
-    painter.drawText(baseline, glyph);
+    painter.scale(glyph_scale, glyph_scale);
+    static const QPainterPath serif_t = [] {
+      QPainterPath path;
+      path.moveTo(5, 5);
+      path.lineTo(23, 5);
+      path.lineTo(23, 9.4);
+      path.lineTo(21.75, 9.4);
+      path.quadTo(21.35, 6.25, 18.65, 6.25);
+      path.lineTo(15.25, 6.25);
+      path.lineTo(15.25, 19.8);
+      path.quadTo(15.25, 21.7, 17.4, 21.7);
+      path.lineTo(18.4, 21.7);
+      path.lineTo(18.4, 23);
+      path.lineTo(9.6, 23);
+      path.lineTo(9.6, 21.7);
+      path.lineTo(10.6, 21.7);
+      path.quadTo(12.75, 21.7, 12.75, 19.8);
+      path.lineTo(12.75, 6.25);
+      path.lineTo(9.35, 6.25);
+      path.quadTo(6.65, 6.25, 6.25, 9.4);
+      path.lineTo(5, 9.4);
+      path.closeSubpath();
+      return path;
+    }();
+    painter.fillPath(serif_t, theme().text_primary);
     if (font_badge && !missing_text_families_for_layer(layer).isEmpty()) {
-      painter.scale(glyph_scale, glyph_scale);
       draw_missing_font_thumbnail_badge(painter, kGlyph, theme().layer_row_bg);
     }
     return pixmap;
@@ -2291,7 +2289,7 @@ QWidget* make_layer_row_widget(const Layer& layer, QListWidgetItem* item, QWidge
     collapse->setObjectName(QStringLiteral("layerFxFoldButton"));
     collapse->setAutoRaise(true);
     collapse->setArrowType(effects_expanded ? Qt::UpArrow : Qt::DownArrow);
-    collapse->setFixedSize(16, 19);
+    collapse->setFixedSize(kLayerDisclosureSlotWidth, kLayerFolderDisclosureHeight);
     collapse->setToolTip(effects_expanded ? QObject::tr("Collapse the layer style rows")
                                          : QObject::tr("Expand the layer style rows"));
     QObject::connect(collapse, &QToolButton::clicked, row, [parent, id=layer.id(), toggle_effects_expanded] {

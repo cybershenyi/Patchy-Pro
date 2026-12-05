@@ -5,6 +5,7 @@
 #include "ui/export_card_motion.hpp"
 #include "ui/theme_qss.hpp"
 
+#include <QCheckBox>
 #include <QCoreApplication>
 #include <QGraphicsOpacityEffect>
 #include <QImageReader>
@@ -218,10 +219,10 @@ FileRenameResult rename_file_without_replacing(const QString& from, const QStrin
   return rename_once(from, to);
 }
 
-bool request_file_rename(QWidget* parent, const QString& current_path,
-                         const std::function<QString(const QString& new_path)>& attempt,
-                         QRect tab_anchor, std::function<QImage()> source_image, bool start_image_naming,
-                         const QString& proposed_stem) {
+static bool request_file_rename_impl(QWidget* parent, const QString& current_path,
+                                    const std::function<QString(const FileRenameChanges&)>& attempt,
+                                    QRect tab_anchor, std::function<QImage()> source_image, bool start_image_naming,
+                                    const QString& proposed_stem, const QString& paired_path) {
   const QFileInfo current(current_path);
   const auto current_name = current.fileName();
   const auto parts = split_file_name(current_name);
@@ -245,10 +246,23 @@ bool request_file_rename(QWidget* parent, const QString& current_path,
   field_row->addWidget(name_edit, 1);
   auto* extension_label = new QLabel(parts.extension, &dialog);
   extension_label->setObjectName(QStringLiteral("renameFileExtensionLabel"));
-  extension_label->setVisible(!parts.extension.isEmpty());
+  extension_label->setVisible(paired_path.isEmpty() && !parts.extension.isEmpty());
   field_row->addWidget(extension_label);
   form->addRow(QCoreApplication::translate("patchy::ui::MainWindow", "Name:"), field_row);
   body->addLayout(form);
+  QList<QPair<QString, QCheckBox*>> targets{{current_path, nullptr}};
+  if (!paired_path.isEmpty()) {
+    targets.append({paired_path, nullptr});
+    for (auto& [path, checkbox] : targets) {
+      const auto filename = QFileInfo(path).fileName();
+      checkbox = new QCheckBox(&dialog);
+      checkbox->setText(checkbox->fontMetrics().elidedText(filename, Qt::ElideMiddle, 340)
+                            .replace(u'&', QStringLiteral("&&")));
+      checkbox->setToolTip(path);
+      checkbox->setChecked(true);
+      body->addWidget(checkbox);
+    }
+  }
 
   auto* problem_label = new QLabel(&dialog);
   problem_label->setObjectName(QStringLiteral("renameFileProblemLabel"));
@@ -270,9 +284,27 @@ bool request_file_rename(QWidget* parent, const QString& current_path,
     problem_label->setVisible(!problem.isEmpty());
     ok_button->setEnabled(!blocks_ok || problem.isEmpty());
   };
-  QObject::connect(name_edit, &QLineEdit::textChanged, &dialog, [show_problem, extension = parts.extension](const QString& stem) {
-    show_problem(file_name_problem(stem, extension), true);
-  });
+  const auto changes_for = [&](const QString& stem, FileRenameChanges* changes) {
+    for (const auto& [path, checkbox] : targets) {
+      if (checkbox && !checkbox->isChecked()) continue;
+      const QFileInfo file(path);
+      const auto extension = split_file_name(file.fileName()).extension;
+      if (const auto problem = file_name_problem(stem, extension); !problem.isEmpty()) return problem;
+      const auto new_name = stem + extension;
+      if (changes && new_name != file.fileName()) changes->append({path, file.dir().filePath(new_name)});
+    }
+    return QString{};
+  };
+  const auto validate = [&] {
+    show_problem(changes_for(name_edit->text(), nullptr), true);
+    if (targets.size() > 1 && !targets[0].second->isChecked() && !targets[1].second->isChecked()) {
+      ok_button->setEnabled(false);
+    }
+  };
+  QObject::connect(name_edit, &QLineEdit::textChanged, &dialog, validate);
+  for (const auto& target : targets) {
+    if (target.second) QObject::connect(target.second, &QCheckBox::toggled, &dialog, validate);
+  }
 #ifdef Q_OS_MACOS
   if (source_image) {
     auto* suggest = new QPushButton(QCoreApplication::translate("patchy::ui::MainWindow", "Name from image"), &dialog);
@@ -308,17 +340,16 @@ bool request_file_rename(QWidget* parent, const QString& current_path,
   if (tab_anchor.isValid()) dialog.setProperty("documentTabAnchor", tab_anchor);
   bool renamed = false;
   QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, [&] {
-    const auto stem = name_edit->text();
-    if (const auto problem = file_name_problem(stem, parts.extension); !problem.isEmpty()) {
+    FileRenameChanges changes;
+    if (const auto problem = changes_for(name_edit->text(), &changes); !problem.isEmpty()) {
       show_problem(problem, true);
       return;
     }
-    const auto new_name = stem + parts.extension;
-    if (new_name == current_name) {
+    if (changes.isEmpty()) {
       dialog.reject();
       return;
     }
-    const auto error = attempt(current.dir().filePath(new_name));
+    const auto error = attempt(changes);
     if (!error.isEmpty()) {
       // The disk said no (a file of that name, a lock): keep the dialog for
       // another name, with OK live so the same name can be retried.
@@ -336,6 +367,22 @@ bool request_file_rename(QWidget* parent, const QString& current_path,
   name_edit->setFocus();
   (void)exec_dialog(dialog);
   return renamed;
+}
+
+bool request_file_rename(QWidget* parent, const QString& current_path,
+                         const std::function<QString(const QString& new_path)>& attempt,
+                         QRect tab_anchor, std::function<QImage()> source_image, bool start_image_naming,
+                         const QString& proposed_stem) {
+  return request_file_rename_impl(parent, current_path, [&](const FileRenameChanges& changes) {
+    return attempt(changes.front().second);
+  }, tab_anchor, std::move(source_image), start_image_naming, proposed_stem, {});
+}
+
+bool request_export_file_rename(QWidget* parent, const QString& image_path, const QString& psd_path,
+                                const std::function<QString(const FileRenameChanges&)>& attempt,
+                                QRect anchor, QImage image) {
+  return request_file_rename_impl(parent, image_path, attempt, anchor,
+                                  [image = std::move(image)] { return image; }, true, {}, psd_path);
 }
 
 #ifdef Q_OS_MACOS

@@ -286,6 +286,7 @@ private:
 [[nodiscard]] bool web_export_has_non_srgb_profile(const Document& document);
 
 struct WebExportDialogResult {
+  bool pdf_copy{false};
   WebExportSettings settings;
   WebExportJob job;
   // The bytes encoded at exactly these settings, when the preview had them; else empty

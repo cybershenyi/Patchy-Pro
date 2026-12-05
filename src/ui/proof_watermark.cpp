@@ -39,24 +39,38 @@ namespace {
 struct Design {
   const char *id;
   const char *name;
+  const char *chinese_name;
   const char *title;
   const char *line;
+  const char *english_title;
+  const char *english_line;
 };
 const Design designs[] = {
-    {"review", QT_TRANSLATE_NOOP("QObject", "Original proof strip"),
-     "定稿去水印", ""},
-    {"type", QT_TRANSLATE_NOOP("QObject", "Minimal type"), "水印", ""},
-    {"moon", QT_TRANSLATE_NOOP("QObject", "Moon and stars"), "审稿样片",
-     "仅供确认 · 定稿后去水印"},
-    {"wave", QT_TRANSLATE_NOOP("QObject", "Ripple lines"), "定稿后去水印",
-     "CLIENT PROOF"},
-    {"ticket", QT_TRANSLATE_NOOP("QObject", "Delivery ticket"), "定稿结账后发原图",
-     ""},
-    {"frame", QT_TRANSLATE_NOOP("QObject", "Crop marks"), "客户审阅稿",
-     "请确认版式与文案 · 定稿后交付原图"},
-    {"orbit", QT_TRANSLATE_NOOP("QObject", "Orbital seal"), "仅供预览",
-     "REVIEW EDITION"},
-    {"corner", QT_TRANSLATE_NOOP("QObject", "Teaching sample"), "无效样本", "仅作为教学模拟"}};
+    {"review", QT_TRANSLATE_NOOP("QObject", "Original proof strip"), "原版审稿条",
+     "定稿去水印", "", "WATERMARK REMOVED ON APPROVAL", ""},
+    {"type", QT_TRANSLATE_NOOP("QObject", "Minimal type"), "极简文字",
+     "水印", "", "WATERMARK", ""},
+    {"moon", QT_TRANSLATE_NOOP("QObject", "Moon and stars"), "月亮与星星",
+     "审稿样片", "仅供确认 · 定稿后去水印", "PROOF COPY", "FOR REVIEW ONLY"},
+    {"wave", QT_TRANSLATE_NOOP("QObject", "Ripple lines"), "水波线条",
+     "定稿后去水印", "CLIENT PROOF", "WATERMARK REMOVED ON APPROVAL", "CLIENT PROOF"},
+    {"ticket", QT_TRANSLATE_NOOP("QObject", "Delivery ticket"), "交付票据",
+     "定稿结账后发原图", "", "ORIGINAL DELIVERED AFTER PAYMENT", ""},
+    {"frame", QT_TRANSLATE_NOOP("QObject", "Crop marks"), "裁切标记",
+     "客户审阅稿", "请确认版式与文案 · 定稿后交付原图", "CLIENT PROOF", "PLEASE CONFIRM LAYOUT AND COPY"},
+    {"orbit", QT_TRANSLATE_NOOP("QObject", "Orbital seal"), "轨道印记",
+     "仅供预览", "REVIEW EDITION", "PREVIEW ONLY", "REVIEW EDITION"},
+    {"corner", QT_TRANSLATE_NOOP("QObject", "Teaching sample"), "教学样本",
+     "无效样本", "仅作为教学模拟", "INVALID SAMPLE", "FOR TRAINING ONLY"}};
+
+QString preset_title(const Design& design, bool english) {
+  return QString::fromUtf8(english ? design.english_title : design.title);
+}
+
+QString preset_line(const Design& design, bool english) {
+  return QString::fromUtf8(english ? design.english_line : design.line);
+}
+
 const QColor inks[] = {Qt::black, QColor("#16784f"), QColor("#2664bb"), QColor("#c83b32"), Qt::white};  // color-literal-ok: User-selectable inks in the exported watermark.
 int design_inks(const QString& id) {
   if(id=="ticket" || id=="review") return 8;
@@ -115,7 +129,7 @@ public:
 } // namespace
 QJsonObject ProofWatermark::json() const {
   return {{"on", enabled},  {"design", design}, {"text", text},
-          {"scale", scale}, {"angle", angle},   {"opacity", opacity}, {"inks", inks}, {"corner",corner}};
+          {"scale", scale}, {"angle", angle},   {"opacity", opacity}, {"inks", inks}, {"corner",corner}, {"englishPreset", english_preset}};
 }
 ProofWatermark ProofWatermark::from_json(const QJsonObject &v) {
   return {v.value("on").toBool(),
@@ -123,7 +137,8 @@ ProofWatermark ProofWatermark::from_json(const QJsonObject &v) {
           v.value("text").toString(),
           std::clamp(v.value("scale").toInt(100), 10, 400),
           std::clamp(v.value("angle").toInt(-30), -180, 180),
-          std::clamp(v.value("opacity").toInt(30), 0, 100), std::clamp(v.value("inks").toInt(v.isEmpty()?1:design_inks(v.value("design").toString())),1,31), std::clamp(v.value("corner").toInt(3),0,3)};
+          std::clamp(v.value("opacity").toInt(30), 0, 100), std::clamp(v.value("inks").toInt(v.isEmpty()?1:design_inks(v.value("design").toString())),1,31), std::clamp(v.value("corner").toInt(3),0,3),
+          v.value("englishPreset").toBool()};
 }
 static QImage base_tile(const ProofWatermark &m) {
   if (m.design.startsWith("image:")) {
@@ -132,7 +147,7 @@ static QImage base_tile(const ProofWatermark &m) {
       return {};
     return QImage(QDir(asset_dir()).filePath(id + ".png"));
   }
-  if (m.design == "review")
+  if (m.design == "review" && !m.english_preset)
     return QImage(":/patchy/proofs/review.png");
   const auto &d = style(m.design);
   QImage image(540, 170, QImage::Format_ARGB32_Premultiplied);
@@ -145,18 +160,20 @@ static QImage base_tile(const ProofWatermark &m) {
                                           : QColor("#656978");  // color-literal-ok: Default proof ink.
   p.setPen(QPen(ink, 2));
   if (m.design == "corner") {
-    const auto title = m.text.isEmpty() ? QString::fromUtf8(d.title) : m.text;
+    const auto title = m.text.isEmpty() ? preset_title(d, m.english_preset) : m.text;
     QFont face = p.font();
     face.setWeight(QFont::Black);
     face.setPixelSize(59);
     const auto align = m.corner % 2 ? Qt::AlignRight : Qt::AlignLeft;
+    while (face.pixelSize() > 8 && QFontMetrics(face).horizontalAdvance(title) > 528)
+      face.setPixelSize(face.pixelSize() - 1);
     p.setFont(face);
     p.drawText(QRect(6, 13, 528, 77), align | Qt::AlignVCenter,
                QFontMetrics(face).elidedText(title, Qt::ElideRight, 528));
     face.setWeight(QFont::DemiBold);
     face.setPixelSize(35);
     p.setFont(face);
-    p.drawText(QRect(6, 90, 528, 55), align | Qt::AlignVCenter, QString::fromUtf8(d.line));
+    p.drawText(QRect(6, 90, 528, 55), align | Qt::AlignVCenter, preset_line(d, m.english_preset));
     return image;
   }
   QRect box(42, 28, 455, 72);
@@ -206,7 +223,7 @@ static QImage base_tile(const ProofWatermark &m) {
   QFont font;
   font.setPixelSize(m.design == "type" ? 58 : 43);
   font.setBold(true);
-  const QString title = m.text.isEmpty() ? QString::fromUtf8(d.title) : m.text;
+  const QString title = m.text.isEmpty() ? preset_title(d, m.english_preset) : m.text;
   while (font.pixelSize() > 8 &&
          QFontMetrics(font).horizontalAdvance(title) > box.width())
     font.setPixelSize(font.pixelSize() - 1);
@@ -220,7 +237,7 @@ static QImage base_tile(const ProofWatermark &m) {
   font.setLetterSpacing(QFont::AbsoluteSpacing, 2);
   p.setFont(font);
   p.drawText(QRect(box.x(), 99, box.width(), 28), Qt::AlignCenter,
-             QString::fromUtf8(d.line));
+             preset_line(d, m.english_preset));
   return image;
 }
 QImage proof_watermark_tile(const ProofWatermark& m) {
@@ -302,7 +319,8 @@ ProofWatermarks::ProofWatermarks() {
 void ProofWatermarks::apply(ProofWatermark mark) {
   if (mark == current_)
     return;
-  if (mark.text != current_.text || mark.design != current_.design || mark.inks != current_.inks)
+  if (mark.text != current_.text || mark.design != current_.design || mark.inks != current_.inks ||
+      mark.english_preset != current_.english_preset)
     tile_ = proof_watermark_tile(mark);
   current_ = mark;
   app_settings().setValue(
@@ -329,11 +347,21 @@ bool edit_proof_watermark(QWidget *parent, ProofWatermark &mark) {
   gallery->setMovement(QListView::Static);gallery->setResizeMode(QListView::Adjust);gallery->setWrapping(true);
   gallery->setSpacing(2);gallery->setIconSize(QSize(90,27));gallery->setGridSize(QSize(110,52));
   gallery->setFixedHeight(116);gallery->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-  form->addRow(QObject::tr("Template"),gallery);
+  auto* preset_language = new QPushButton;
+  preset_language->setObjectName(QStringLiteral("proofPresetLanguage"));
+  form->addRow(QObject::tr("Template"), preset_language);
+  form->addRow(gallery);
+  const auto update_language_button = [&](bool english) {
+    preset_language->setText(english ? QStringLiteral("简体中文") : QStringLiteral("English"));
+  };
+  bool english_presets = app_settings().value("exportProof/englishPresets", mark.english_preset).toBool();
+  update_language_button(english_presets);
   for (const auto &d : designs) {
     ProofWatermark preset;
     preset.design = d.id; preset.inks=design_inks(preset.design);
-    templates->addItem(QObject::tr(d.name), preset.json().toVariantMap());
+    preset.english_preset = english_presets;
+    templates->addItem(english_presets ? QString::fromUtf8(d.name) : QString::fromUtf8(d.chinese_name),
+                       preset.json().toVariantMap());
   }
   auto saved = app_settings().value("exportProof/templates").toMap();
   for (auto it = saved.begin(); it != saved.end(); ++it)
@@ -403,7 +431,7 @@ bool edit_proof_watermark(QWidget *parent, ProofWatermark &mark) {
     draft.text = title->isEnabled() ? title->text() : QString();
     const bool reload = sample->tile.isNull() ||
                         draft.design != sample->mark.design ||
-                        draft.text != sample->mark.text || draft.inks!=sample->mark.inks || draft.corner!=sample->mark.corner;
+                        draft.text != sample->mark.text || draft.english_preset != sample->mark.english_preset || draft.inks!=sample->mark.inks || draft.corner!=sample->mark.corner;
     sample->mark = draft;
     sample->mark.enabled = true;
     if (reload)
@@ -423,7 +451,7 @@ bool edit_proof_watermark(QWidget *parent, ProofWatermark &mark) {
     title->setEnabled(editable);
     title->setText(p.text);
     title->setPlaceholderText(
-        editable ? QString::fromUtf8(style(p.design).title) : QString());
+        editable ? preset_title(style(p.design), p.english_preset) : QString());
     scale->setValue(p.scale);
     angle->setValue(p.angle);
     opacity->setValue(p.opacity);
@@ -474,6 +502,26 @@ bool edit_proof_watermark(QWidget *parent, ProofWatermark &mark) {
           show(ProofWatermark::from_json(
               QJsonObject::fromVariantMap(templates->itemData(i).toMap())));
       });
+  QObject::connect(preset_language, &QPushButton::clicked, &dialog, [&] {
+    english_presets = !english_presets;
+    update_language_button(english_presets);
+    const int selected = templates->currentIndex();
+    for (int i = 0; i < static_cast<int>(std::size(designs)); ++i) {
+      const auto& design = designs[i];
+      auto preset = ProofWatermark::from_json(QJsonObject::fromVariantMap(templates->itemData(i).toMap()));
+      preset.english_preset = english_presets;
+      templates->setItemData(i, preset.json().toVariantMap());
+      templates->setItemText(i, english_presets ? QString::fromUtf8(design.name) : QString::fromUtf8(design.chinese_name));
+    }
+    populate();
+    const QSignalBlocker block(gallery);
+    gallery->setCurrentRow(selected);
+    if (selected >= 0 && selected < static_cast<int>(std::size(designs))) {
+      draft.english_preset = english_presets;
+      title->setPlaceholderText(title->isEnabled() ? preset_title(style(draft.design), english_presets) : QString());
+      refresh();
+    }
+  });
   for (auto *s : {scale, angle, opacity})
     QObject::connect(s, &QSpinBox::valueChanged, &dialog, refresh);
   QObject::connect(title, &QLineEdit::textChanged, &dialog, refresh);
@@ -553,6 +601,7 @@ bool edit_proof_watermark(QWidget *parent, ProofWatermark &mark) {
     return false;
   app_settings().setValue("exportProof/selectedPreset", templates->currentIndex() < static_cast<int>(std::size(designs))
                           ? "style:" + draft.design : "template:" + templates->currentText());
+  app_settings().setValue("exportProof/englishPresets", english_presets);
   draft.enabled = mark.enabled;
   mark = draft;
   return true;

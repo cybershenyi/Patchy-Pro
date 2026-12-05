@@ -26,6 +26,7 @@ public:
   std::function<QImage(qint64)> thumbnail;
   std::function<bool(qint64, const std::vector<LayerId>&, qint64)> transfer;
   std::function<void(qint64)> activate;
+  std::function<void(qint64, QRect)> rename;
   std::function<std::optional<qint64>(CanvasWidget*)> source_id;
   std::function<std::vector<LayerId>()> selection;
   void set_open(bool open);
@@ -35,6 +36,7 @@ protected:
   void paintEvent(QPaintEvent*) override;
   bool handle_pointer_event(QObject*, QEvent*);
   void mousePressEvent(QMouseEvent*) override;
+  void mouseDoubleClickEvent(QMouseEvent*) override;
   void mouseMoveEvent(QMouseEvent*) override;
   void mouseReleaseEvent(QMouseEvent*) override;
   void dragEnterEvent(QDragEnterEvent*) override;

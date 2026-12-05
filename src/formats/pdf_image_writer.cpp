@@ -89,7 +89,8 @@ std::string format_pdf_number(double value) {
   return text;
 }
 
-ImageWriter::ImageWriter(const std::filesystem::path& path) : replacement_(path) {
+ImageWriter::ImageWriter(const std::filesystem::path& path, bool include_document_info)
+    : replacement_(path), include_document_info_(include_document_info) {
   file_.open(replacement_.temporary_path(), std::ios::binary | std::ios::trunc);
   if (!file_) {
     throw std::runtime_error(PATCHY_TRANSLATE_NOOP("QObject", "The PDF file could not be opened for writing."));
@@ -452,14 +453,17 @@ void ImageWriter::finish() {
   }
   begin_reserved_object(kCatalogObject);
   write("<< /Type /Catalog /Pages " + std::to_string(kPagesObject) + " 0 R" + output_intents + " >>\nendobj\n");
-  const auto info_object = begin_object();
-  std::string info = "<< /Creator (Patchy) /Producer (Patchy)";
-  for (const auto& [key, value] : document_info_) {
-    if (!value.empty() && !key.empty()) {
-      info += " /" + key + " " + utf16_hex_string(value);
+  std::string info_reference;
+  if (include_document_info_) {
+    info_reference = " /Info " + std::to_string(begin_object()) + " 0 R";
+    std::string info = "<< /Creator (Patchy) /Producer (Patchy)";
+    for (const auto& [key, value] : document_info_) {
+      if (!value.empty() && !key.empty()) {
+        info += " /" + key + " " + utf16_hex_string(value);
+      }
     }
+    write(info + " >>\nendobj\n");
   }
-  write(info + " >>\nendobj\n");
 
   if (position_ > kMaximumOffset) {
     throw std::runtime_error(PATCHY_TRANSLATE_NOOP("QObject", "The PDF would be too large to write (over 9 GB)."));
@@ -472,7 +476,7 @@ void ImageWriter::finish() {
   }
   write(xref);
   write("trailer\n<< /Size " + std::to_string(offsets_.size()) + " /Root " + std::to_string(kCatalogObject) +
-        " 0 R /Info " + std::to_string(info_object) + " 0 R >>\nstartxref\n" + std::to_string(xref_position) +
+        " 0 R" + info_reference + " >>\nstartxref\n" + std::to_string(xref_position) +
         "\n%%EOF\n");
   file_.flush();
   file_.close();

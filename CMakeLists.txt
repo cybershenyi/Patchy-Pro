@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.26)
 
 project(
   Patchy
-  VERSION 1.46.48
+  VERSION 1.46.50
   DESCRIPTION "A native, PSD-oriented image editor foundation"
   LANGUAGES CXX
 )
@@ -2590,6 +2590,19 @@ exec \"$(dirname \"$(readlink -f \"$0\")\")/patchy\" --mcp-connector \"$@\"
           COMMAND ${CMAKE_COMMAND} -E copy_if_different "${PROJECT_SOURCE_DIR}/src/filters/gmic/pocketfft/LICENSE.md"
                   "$<TARGET_BUNDLE_CONTENT_DIR:patchy>/Resources/licenses/pocketfft-LICENSE.md")
       endif()
+      set(PATCHY_MODEL_PORTRAITS_DIR "" CACHE PATH "Optional local model portrait artwork")
+      set(patchy_model_portrait_commands)
+      set(patchy_model_portrait_files)
+      if(IS_DIRECTORY "${PATCHY_MODEL_PORTRAITS_DIR}")
+        file(GLOB patchy_model_portrait_files CONFIGURE_DEPENDS "${PATCHY_MODEL_PORTRAITS_DIR}/*.png")
+        if(patchy_model_portrait_files)
+          list(APPEND patchy_model_portrait_commands
+            COMMAND ${CMAKE_COMMAND} -E make_directory
+                    "$<TARGET_BUNDLE_CONTENT_DIR:patchy>/Resources/Model Portraits"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${patchy_model_portrait_files}
+                    "$<TARGET_BUNDLE_CONTENT_DIR:patchy>/Resources/Model Portraits")
+        endif()
+      endif()
       file(GLOB PATCHY_STUDIO_AMBIENCE_FILES CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/packaging/studio-ambience/*")
       add_custom_command(
         OUTPUT "${PATCHY_BUNDLE_RESOURCES_STAMP}"
@@ -2620,8 +2633,9 @@ exec \"$(dirname \"$(readlink -f \"$0\")\")/patchy\" --mcp-connector \"$@\"
                 "$<TARGET_BUNDLE_CONTENT_DIR:patchy>/Resources/studio-ambience"
         ${PATCHY_BUNDLE_AI_COMMANDS}
         ${PATCHY_BUNDLE_LICENSE_COMMANDS}
+        ${patchy_model_portrait_commands}
         COMMAND ${CMAKE_COMMAND} -E touch "${PATCHY_BUNDLE_RESOURCES_STAMP}"
-        DEPENDS ${PATCHY_BUNDLE_RESOURCE_DEPS} ${PATCHY_STUDIO_AMBIENCE_FILES}
+        DEPENDS ${PATCHY_BUNDLE_RESOURCE_DEPS} ${PATCHY_STUDIO_AMBIENCE_FILES} ${patchy_model_portrait_files}
         COMMENT "Staging fonts, translations, and scripts into the Patchy app bundle"
       )
       add_custom_target(patchy_bundle_resources ALL

@@ -217,7 +217,11 @@ FlowLayout::Flow FlowLayout::do_layout(const QRect& rect, bool test_only,
     } else if (widget != nullptr && widget->isHidden()) {
       continue;
     }
-    const QSize hint = flow_item_size(item);
+    QSize hint = flow_item_size(item);
+    if (fit_wrapping_items_ && item->hasHeightForWidth()) {
+      hint.setWidth(std::min(hint.width(), std::max(1, effective.width())));
+      hint.setHeight(std::max(hint.height(), item->heightForWidth(hint.width())));
+    }
     int next_x = x + hint.width() + horizontal_spacing_;
     if (next_x - horizontal_spacing_ > effective.right() + 1 && line_height > 0) {
       place_line();

@@ -1,4 +1,7 @@
 <RCC>
+  <qresource prefix="/patchy/studio">
+    <file alias="ai-image-generation.svg">icons/ai-image-generation.svg</file>
+  </qresource>
   <qresource prefix="/patchy/search"><file alias="pinyin">fonts-pinyin.txt</file></qresource>
   <qresource prefix="/patchy/release-notes">
     <file alias="1.44.37.md">../../docs/releases/studio-v1.44.37-zh-CN.md</file>
@@ -13,7 +16,12 @@
     <file alias="images/rename-image.png">../../docs/releases/images/rename-image.png</file>
     <file alias="1.46.44.md">../../docs/releases/studio-v1.46.44-zh-CN.md</file>
     <file alias="1.46.47.md">../../docs/releases/studio-v1.46.47-zh-CN.md</file>
+    <file alias="1.46.50.md">../../docs/releases/studio-v1.46.50-zh-CN.md</file>
+    <file alias="1.46.49.md">../../docs/releases/studio-v1.46.49-zh-CN.md</file>
     <file alias="1.46.48.md">../../docs/releases/studio-v1.46.48-zh-CN.md</file>
+    <file alias="images/150-onestep-portrait.png">../../docs/releases/images/150-onestep-portrait.png</file>
+    <file alias="images/150-picker-dark.png">../../docs/releases/images/150-picker-dark.png</file>
+    <file alias="images/150-watermark-en.png">../../docs/releases/images/150-watermark-en.png</file>
     <file alias="images/148-welcome-profiles.png">../../docs/releases/images/148-welcome-profiles.png</file>
     <file alias="images/148-ambience-mixer.png">../../docs/releases/images/148-ambience-mixer.png</file>
     <file alias="images/148-playback-controls.png">../../docs/releases/images/148-playback-controls.png</file>

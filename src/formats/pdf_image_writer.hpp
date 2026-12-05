@@ -92,7 +92,7 @@ class ImageWriter {
 public:
   // Creates the temporary file beside `path` and emits the header; `path` itself is not
   // touched until finish(). Throws std::runtime_error when the file cannot be created.
-  explicit ImageWriter(const std::filesystem::path& path);
+  explicit ImageWriter(const std::filesystem::path& path, bool include_document_info = true);
   // An unfinished file (finish() never ran, or abort() did) is removed and `path` keeps
   // whatever it held before.
   ~ImageWriter();
@@ -154,6 +154,7 @@ private:
   // code of characters_[i] being i + 1.
   std::uint32_t hidden_font_object_{0};
   std::vector<char32_t> hidden_characters_;
+  bool include_document_info_{true};
   bool finished_{false};
   bool open_{false};
 };

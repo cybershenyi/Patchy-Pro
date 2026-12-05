@@ -55,6 +55,8 @@ inline constexpr char kModeration[] = "low";
 
 [[nodiscard]] QString estimated_cost_summary(double low_micro_usd, double high_micro_usd);
 [[nodiscard]] QString default_model();
+[[nodiscard]] QStringList image_model_choices();
+[[nodiscard]] bool supports_extended_image_quality(const QString& model);
 [[nodiscard]] QUrl default_base_url();
 
 enum class Provider { OpenAI, Seedream, Compatible };
@@ -394,7 +396,8 @@ class Client final {
   [[nodiscard]] bool busy() const;
 
   // GET /models: the image models this key can use.
-  void list_models(std::function<void(QStringList)> done, std::function<void(QString)> failed);
+  void list_models(std::function<void(QStringList)> done, std::function<void(QString)> failed,
+                   bool openrouter_key_check = false);
   void generate(const GenerateRequest& request, std::function<void(GenerateResult)> done,
                 std::function<void(QString)> failed);
   // POST /responses: a written description of `image` (Describe).

@@ -4895,11 +4895,10 @@ void MainWindow::reopen_document_session(DocumentSession& target_session) {
   }
 }
 
-void MainWindow::rename_document_file(std::int64_t session_id, bool start_image_naming) {
+void MainWindow::rename_document_file(std::int64_t session_id, bool start_image_naming, QRect anchor) {
   const auto* target_session = session_with_id(session_id);
   if (!target_session) return;
-  QRect anchor;
-  if (const int index = document_tabs_->indexOf(target_session->canvas); index >= 0) {
+  if (const int index = document_tabs_->indexOf(target_session->canvas); anchor.isEmpty() && index >= 0) {
     auto* bar = document_tabs_->tabBar();
     anchor = bar->tabRect(index);
     anchor.moveTopLeft(bar->mapToGlobal(anchor.topLeft()));
@@ -4986,6 +4985,32 @@ void MainWindow::adopt_renamed_document_path(const QString& old_path, const QStr
   if (document_tabs_) {
     for (auto* card : document_tabs_->findChildren<QWidget*>("droppedImageNameSuggestion"))
       if (same_stored_path(card->property("imageNamingSource").toString(),old_path)) card->deleteLater();
+  }
+  auto settings = app_settings();
+  if (same_stored_path(settings.value("studio/recentF10Path").toString(), old_path)) {
+    settings.setValue("studio/recentF10Path", new_path);
+    if (tool_palette_footer_) tool_palette_footer_->refresh_archive();
+  }
+  if (EditSessionClock::isPsd(old_path)) {
+    auto orders = project_ledger::orders();
+    bool changed = false;
+    for (auto it = orders.begin(); it != orders.end(); ++it) {
+      auto order = it.value().toObject();
+      if (!same_stored_path(order["path"].toString(), old_path)) continue;
+      order["path"] = new_path;
+      order["project"] = new_name;
+      it.value() = order;
+      changed = true;
+    }
+    if (changed) {
+      settings.setValue(project_ledger::kLocalOrders, QJsonDocument(orders).toJson(QJsonDocument::Compact));
+    }
+    const auto old_key = EditSessionClock::checkpointKey(old_path);
+    const auto new_key = EditSessionClock::checkpointKey(new_path);
+    if (old_key != new_key && settings.contains(old_key)) {
+      settings.setValue(new_key, settings.value(old_key));
+      settings.remove(old_key);
+    }
   }
   replace_recent_file(old_path, new_path);
   refresh_document_tab_titles();
@@ -7167,7 +7192,12 @@ static void show_quick_export_preview(QWidget* owner, const QString& path) {
   auto* controls = new QHBoxLayout;
   layout->addLayout(controls);
   connect_preview_zoom_controls(add_preview_zoom_controls(*controls, &dialog, "quickExport"), view);
-  dialog.resize(QSize(900,650).boundedTo(owner->screen()->availableGeometry().size() * .85));
+  const QRect available = owner->screen()->availableGeometry();
+  const int workspace_height = owner->window()->frameGeometry().intersected(available).height();
+  const int frame_height = std::max(24, dialog.style()->pixelMetric(QStyle::PM_TitleBarHeight, nullptr, &dialog));
+  const int visible_height = workspace_height > 0 ? workspace_height : available.height();
+  dialog.resize(std::min(900, qRound(available.width() * .85)),
+                std::max(1, visible_height - frame_height - 16));
   view->zoom_to_fit();
   run_non_modal_dialog(dialog);
 }
@@ -7188,7 +7218,10 @@ protected:
 
 class QuickExportCard final : public QFrame {
  public:
-  QuickExportCard(QWidget* window, const QString& path, const QPixmap& preview, QRect canvas, QRect visible) : QFrame(window), hoverMotion_(this), path_(QFileInfo(path).absoluteFilePath()) {
+  QuickExportCard(QWidget* window, const QString& path, const QPixmap& preview, QRect canvas, QRect visible,
+                  QString psd_path, std::function<void(const QString&, const QString&)> adopt_path)
+      : QFrame(window), hoverMotion_(this), path_(QFileInfo(path).absoluteFilePath()),
+        psd_path_(std::move(psd_path)), adopt_path_(std::move(adopt_path)) {
     setObjectName("quickExportCard");
     set_themed_style(*this,QStringLiteral(
         "QFrame#quickExportCard {background:transparent;border:0;}"
@@ -7233,22 +7266,9 @@ class QuickExportCard final : public QFrame {
     auto* tools=new QVBoxLayout(controls_);
     tools->setContentsMargins(6,3,6,4);
     tools->setSpacing(2);
-    auto* name = new QLabel(controls_);
+    auto* name = name_ = new QLabel(controls_);
     name->setTextFormat(Qt::PlainText);
-    const auto filename = file.fileName();
-    QTextLayout lines(filename,name->font());
-    QTextOption wrap;
-    wrap.setWrapMode(QTextOption::WrapAnywhere);
-    lines.setTextOption(wrap);
-    lines.beginLayout();
-    auto first = lines.createLine();
-    const int nameWidth=std::max(180,image->width()-22);
-    first.setLineWidth(nameWidth);
-    const int split = first.textLength();
-    lines.endLayout();
-    name->setText(split == filename.size() ? filename : filename.left(split) + QLatin1Char('\n') +
-        name->fontMetrics().elidedText(filename.mid(split),Qt::ElideMiddle,nameWidth));
-    name->setToolTip(filename);
+    update_filename();
     name->setAlignment(Qt::AlignCenter);
     name->setAttribute(Qt::WA_TransparentForMouseEvents);
     tools->addWidget(name);
@@ -7259,21 +7279,28 @@ class QuickExportCard final : public QFrame {
     viewButton->setObjectName("quickExportView");
     auto* folder = new QPushButton(MainWindow::tr("Open export folder"), this);
     folder->setObjectName("quickExportFolder");
-    for (auto* button : {viewButton, folder}) {
+    auto* rename = new QPushButton(MainWindow::tr("Rename"), this);
+    rename->setObjectName("quickExportRename");
+    rename->setIcon(simple_icon(QStringLiteral("RN")));
+    for (auto* button : {viewButton, folder, rename}) {
       button->setCursor(Qt::PointingHandCursor);
       button->setMinimumHeight(28);
       set_themed_style(*button,QStringLiteral(
           "QPushButton {color:@text_primary;border:1px solid @field_border;border-radius:8px;background:@field_bg_large;padding:3px 8px;}"
           "QPushButton:hover,QPushButton:focus {border-color:@accent;background:@button_hover_bg;}"
           "QPushButton:pressed {background:@accent_pressed_bg;}"));
-      button->setIcon(button == folder ? style()->standardIcon(QStyle::SP_DirOpenIcon) : simple_icon("studio-export-preview"));
       actions->addWidget(button, 1);
     }
-    connect(viewButton, &QPushButton::clicked, window, [window, saved = path_] {
-      QTimer::singleShot(0, window, [window, saved] { show_quick_export_preview(window, saved); });
+    viewButton->setIcon(simple_icon("studio-export-preview"));
+    folder->setIcon(style()->standardIcon(QStyle::SP_DirOpenIcon));
+    connect(viewButton, &QPushButton::clicked, this, [this, window] {
+      QTimer::singleShot(0, window, [window, saved = path_] { show_quick_export_preview(window, saved); });
     });
     folder->setToolTip(file.absolutePath());
-    connect(folder, &QPushButton::clicked, this, [file] { QDesktopServices::openUrl(QUrl::fromLocalFile(file.absolutePath())); });
+    connect(folder, &QPushButton::clicked, this, [this] {
+      QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path_).absolutePath()));
+    });
+    connect(rename, &QPushButton::clicked, this, [this] { rename_outputs(); });
     close_ = new QToolButton(this);
     close_->setObjectName("quickExportClose");
     QPixmap cross(40,40);
@@ -7323,6 +7350,7 @@ class QuickExportCard final : public QFrame {
 
   void complete(const QImage& finalImage) {
     if (!finalImage.isNull()) {
+      rename_preview_ = finalImage;
       const auto box = QSize(392,312).boundedTo(parentWidget()->size()*0.65).expandedTo({1,1});
       const auto ratio = devicePixelRatioF();
       thumb_ = QPixmap::fromImage(finalImage.scaled(box*ratio, Qt::KeepAspectRatio, Qt::SmoothTransformation));
@@ -7336,7 +7364,7 @@ class QuickExportCard final : public QFrame {
   }
 
   void dissolve() {
-    if (retired_ || dissolving_ || dragging_) return;
+    if (retired_ || dissolving_ || dragging_ || renaming_) return;
     dissolving_ = true;
     expiry_.stop();
     hoverMotion_.stop();
@@ -7359,7 +7387,7 @@ class QuickExportCard final : public QFrame {
     hide();
     expiry_.stop();
     hoverMotion_.stop();
-    if (!dragging_) deleteLater();
+    if (!dragging_ && !renaming_) deleteLater();
   }
 
  protected:
@@ -7408,8 +7436,83 @@ class QuickExportCard final : public QFrame {
     else setHover(underMouse());
   }
  private:
+  void update_filename() {
+    const auto filename = QFileInfo(path_).fileName();
+    setAccessibleName(filename);
+    QTextLayout layout(filename, name_->font());
+    QTextOption wrap;
+    wrap.setWrapMode(QTextOption::WrapAnywhere);
+    layout.setTextOption(wrap);
+    layout.beginLayout();
+    auto first = layout.createLine();
+    const int width = std::max(180, image_->width() - 22);
+    first.setLineWidth(width);
+    const int split = first.textLength();
+    layout.endLayout();
+    name_->setText(split == filename.size() ? filename : filename.left(split) + QLatin1Char('\n') +
+        name_->fontMetrics().elidedText(filename.mid(split), Qt::ElideMiddle, width));
+    name_->setToolTip(filename);
+  }
+
+  void adopt_output_name(const QString& from, const QString& to) {
+    if (path_ == from) {
+      path_ = to;
+      update_filename();
+      arrangePhoto();
+    }
+    if (psd_path_ == from) psd_path_ = to;
+    adopt_path_(from, to);
+  }
+
+  QString rename_files(const FileRenameChanges& changes) {
+    FileRenameChanges moved;
+    for (const auto& [from, to] : changes) {
+      const auto result = rename_file_without_replacing(from, to);
+      if (result.status == FileRenameStatus::Renamed) {
+        moved.append({from, to});
+        continue;
+      }
+      QString error;
+      if (result.status == FileRenameStatus::TargetExists) {
+        error = MainWindow::tr("A file named %1 already exists in this folder.").arg(QFileInfo(to).fileName());
+      } else if (result.status == FileRenameStatus::SourceMissing) {
+        error = MainWindow::tr("%1 is no longer on disk.").arg(QFileInfo(from).fileName());
+      } else {
+        error = MainWindow::tr("Could not rename the file: %1").arg(result.detail);
+      }
+      // Restore completed moves if another target fails. If an external change
+      // prevents restoration, point the UI at the file's actual new location.
+      for (auto it = moved.crbegin(); it != moved.crend(); ++it) {
+        if (rename_file_without_replacing(it->second, it->first).status != FileRenameStatus::Renamed) {
+          adopt_output_name(it->first, it->second);
+          error += QLatin1Char('\n') + MainWindow::tr("Renamed to %1").arg(QFileInfo(it->second).fileName());
+        }
+      }
+      return error;
+    }
+    for (const auto& [from, to] : moved) adopt_output_name(from, to);
+    return {};
+  }
+
+  void rename_outputs() {
+    if (!ready_ || retired_ || renaming_) return;
+    renaming_ = true;
+    expiry_.stop();
+    const QRect anchor(controls_->mapToGlobal(QPoint()), controls_->size());
+    auto* owner = parentWidget();
+    const QPointer<QuickExportCard> self(this);
+    request_export_file_rename(owner, path_, psd_path_,
+                               [self](const FileRenameChanges& changes) {
+      return self ? self->rename_files(changes) : MainWindow::tr("File is missing");
+    }, anchor, rename_preview_.isNull() ? thumb_.toImage() : rename_preview_);
+    if (!self) return;
+    renaming_ = false;
+    if (retired_) deleteLater();
+    else setHover(underMouse());
+  }
+
   void setHover(bool on) {
-    if (!ready_ || dragging_ || pressed_ || retired_ || dissolving_) return;
+    if (!ready_ || dragging_ || pressed_ || retired_ || dissolving_ || renaming_) return;
     hovered_=on;
     arrangePhoto();
     controls_->setVisible(on);
@@ -7448,7 +7551,10 @@ class QuickExportCard final : public QFrame {
     move(std::max(0, parentWidget()->width() - width() - 8 + dx), 48 + dy);
   }
   QString path_;
+  QString psd_path_;
+  std::function<void(const QString&, const QString&)> adopt_path_;
   QPixmap thumb_;
+  QImage rename_preview_;
   QPoint origin_;
   QTimer expiry_;
   QWidget* controls_{};
@@ -7461,14 +7567,17 @@ class QuickExportCard final : public QFrame {
     const int controlsHeight=controls_->sizeHint().height();
     const bool below=hovered_ && (photo.width()<controlsWidth || photo.height()<controlsHeight+48);
     const QSize slot=(base*1.035).expandedTo(photo);
-    const int innerWidth=below ? std::max(slot.width(),controlsWidth) : slot.width();
+    // Reserve the wider footer slot before hover so both elements share the
+    // same center even when the thumbnail is much narrower than the buttons.
+    const int innerWidth = std::max(slot.width(), controlsWidth);
     setFixedSize(innerWidth+2*pad,slot.height()+2*pad+(below? controlsHeight+4 : 0));
-    const QRect rect(pad+innerWidth-slot.width()+(slot.width()-photo.width())/2,
-                     pad+(slot.height()-photo.height())/2,photo.width(),photo.height());
+    const QRect rect(pad + (innerWidth - photo.width()) / 2,
+                     pad + (slot.height() - photo.height()) / 2, photo.width(), photo.height());
     image_->setFixedSize(photo);
     image_->move(rect.topLeft());
-    controls_->setGeometry(below ? width()-pad-controlsWidth : rect.left()+6,
-                           below ? rect.bottom()+4 : rect.bottom()-controlsHeight-5,controlsWidth,controlsHeight);
+    controls_->setGeometry(pad + (innerWidth - controlsWidth) / 2,
+                           below ? rect.bottom() + 5 : rect.bottom() - controlsHeight - 5,
+                           controlsWidth, controlsHeight);
 #ifdef Q_OS_MACOS
     close_->move(std::clamp(rect.left()+5,0,std::max(0,width()-close_->width())),std::max(0,rect.top()+5));
 #else
@@ -7481,7 +7590,8 @@ class QuickExportCard final : public QFrame {
   qreal zoomAmount_{};
   bool hovered_{};
   QLabel* image_{};
-  bool ready_{}, pressed_{}, dragging_{}, retired_{}, dissolving_{};
+  QLabel* name_{};
+  bool ready_{}, pressed_{}, dragging_{}, retired_{}, dissolving_{}, renaming_{};
 };
 
 static void show_export_receipt(QWidget* window, const QStringList& paths) {
@@ -7575,8 +7685,17 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
     const QRect bounds(canvas_->widget_position_for_document_point({0,0}),
                        canvas_->widget_position_for_document_point({size.width(),size.height()}));
     const auto mapped = [this](QRect r) { return QRect(canvas_->mapTo(this,r.topLeft()),r.size()); };
+    const auto psd_path = save_psd_and_close && !paths.isEmpty() ? paths.back() : QString{};
     card = new QuickExportCard(this, path, preview, mapped(bounds),
-                               mapped(bounds.intersected(canvas_->visibleRegion().boundingRect())));
+                               mapped(bounds.intersected(canvas_->visibleRegion().boundingRect())), psd_path,
+                               [this](const QString& old_path, const QString& new_path) {
+      adopt_renamed_document_path(old_path, new_path);
+      for (auto* open : findChildren<QDialog*>("quickExportPreview", Qt::FindDirectChildrenOnly)) {
+        if (!same_stored_path(open->property("exportPath").toString(), old_path)) continue;
+        open->setProperty("exportPath", new_path);
+        open->setWindowTitle(QFileInfo(new_path).fileName());
+      }
+    });
   };
   // Reserve each new name exclusively so concurrent exports cannot replace an earlier file.
   const auto save_unique = [&](const QString& directory, const QString& suffix, bool copy) {
@@ -7666,6 +7785,47 @@ void MainWindow::export_for_web(const WebExportOpening* opening) {
   }
   const auto choice = request_web_export(this, snapshot, preset);
   if (!choice.has_value() || !has_active_document()) {
+    return;
+  }
+  if (choice->pdf_copy) {
+    const auto base = suggested_file_base_name(session().title, tr("Untitled"));
+    const auto folder = studio_export_folder();
+    if (!QDir().mkpath(folder)) {
+      show_status_error(QCoreApplication::translate("ThemeFile", "Could not create the folder \"%1\".").arg(folder));
+      return;
+    }
+    auto path = get_save_file_name(this, tr("Export for Web"), QDir(folder).filePath(base + QStringLiteral(".pdf")),
+                                   QStringLiteral("PDF (*.pdf)"), nullptr, QStringLiteral("exportPdfCopyFileDialog"));
+    if (path.isEmpty()) return;
+    if (!path.endsWith(QStringLiteral(".pdf"), Qt::CaseInsensitive)) path += QStringLiteral(".pdf");
+    try {
+      auto settings = choice->settings;
+      settings.png_animate = false;
+      auto pdf_job = web_export_job(settings, WebExportFormat::Png, QSize(snapshot->width(), snapshot->height()));
+      pdf_job.metadata_edit.reset();
+      run_save_write(path, /*on_worker*/ true, /*show_progress*/ true, [&](SaveProgress& progress) {
+        const ScopedSaveProgress scope(progress);
+        std::optional<Document> narrowed;
+        const auto& source = document_for_8bit_writer(*snapshot, narrowed);
+        const auto prepared = WebExportPreviewEngine::prepare(source, pdf_job.geometry, pdf_job.convert_to_srgb,
+                                                               nullptr, pdf_job.wide_gamut);
+        auto image = WebExportPreviewEngine::encode(source, pdf_job, prepared).decoded;
+        const auto srgb = QColorSpace(QColorSpace::SRgb);
+        if (image.colorSpace().isValid() && image.colorSpace() != srgb) image.convertToColorSpace(srgb);
+        const QSize points = pdf_detail::document_page_size(*prepared).sizePoints();
+        auto page = pdf_detail::encode_page_image(image, points.width(), points.height(), {});
+        pdf::ImageWriter writer(to_filesystem_path(path), /*include_document_info*/ false);
+        writer.add_page(page);
+        writer.finish();
+      });
+      offer_browser_download_for_saved_file(path);
+      remember_save_directory_for_path(path);
+      finish_file_export(tr("Exported %1").arg(path), choice->settings.reveal_when_done, path, /*reveal_is_file*/ true);
+      show_export_receipt(this, {path});
+    } catch (const std::exception& error) {
+      show_critical_message(this, tr("Export failed"), translated_file_message(error.what()),
+                            QStringLiteral("exportFailedMessageBox"));
+    }
     return;
   }
   const auto& job = choice->job;
@@ -8514,6 +8674,7 @@ void MainWindow::set_recent_files_from_stored(QStringList stored) {
                               }),
                stored.end());
   recent_files_ = std::move(stored);
+  if (tool_palette_footer_) tool_palette_footer_->refresh_archive();
 }
 
 // Rereads the stored lists (no disk access beyond the settings file) and

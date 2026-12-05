@@ -84,7 +84,7 @@ protected:
 
     const QPointF center(photo_.isNull() ? width()/2. : width()-badgeWidth/2. - 8,
                          height()/2. - 7);
-    constexpr qreal diameter = 96;
+    const qreal diameter = std::min(96.0, height() - 43.0);
     const QRectF ring(center.x()-diameter/2,center.y()-diameter/2,diameter,diameter);
     painter.setBrush(Qt::NoBrush);
     painter.setPen(QPen(t.field_border,5,Qt::SolidLine,Qt::RoundCap));

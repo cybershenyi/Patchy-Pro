@@ -719,7 +719,7 @@ QString photoshop_style_template() {
     QWidget#layerRowWidget[layerRowGroup="true"] {
       background: @layer_row_group_bg;
     }
-    QWidget#layerRowWidget[layerRowSelected="true"] {
+    QWidget#layerMainRow[layerMainRowSelected="true"] {
       background: @layer_row_selected_bg;
       border-bottom: 1px solid @layer_row_selected_border;
     }
@@ -963,7 +963,7 @@ QString photoshop_style_template() {
       min-height: 120px;
     }
     QToolButton#layerFolderDisclosureButton, QToolButton#layerEffectsDisclosureButton,
-    QToolButton#layerSmartFiltersDisclosureButton {
+    QToolButton#layerSmartFiltersDisclosureButton, QToolButton#layerFxFoldButton {
       background: transparent;
       color: @layer_glyph_text;
       border: 1px solid transparent;
@@ -975,7 +975,7 @@ QString photoshop_style_template() {
       max-height: 20px;
     }
     QToolButton#layerFolderDisclosureButton:hover, QToolButton#layerEffectsDisclosureButton:hover,
-    QToolButton#layerSmartFiltersDisclosureButton:hover {
+    QToolButton#layerSmartFiltersDisclosureButton:hover, QToolButton#layerFxFoldButton:hover {
       border-color: @layer_button_hover_border;
       background: @layer_button_hover_bg;
     }
@@ -986,7 +986,7 @@ QString photoshop_style_template() {
       background: transparent;
     }
     QToolButton#layerFolderDisclosureButton:disabled, QToolButton#layerEffectsDisclosureButton:disabled,
-    QToolButton#layerSmartFiltersDisclosureButton:disabled {
+    QToolButton#layerSmartFiltersDisclosureButton:disabled, QToolButton#layerFxFoldButton:disabled {
       color: transparent;
       border-color: transparent;
       background: transparent;

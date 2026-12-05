@@ -1042,12 +1042,7 @@ void MainWindow::install_window_panel_entries() {
     action->setMenuRole(QAction::NoRole);
     action->setProperty(kWorksWithoutDocumentProperty, true);
     action->setProperty(kWindowPanelIdProperty, id);
-    if (id == QStringLiteral("propertiesDock")) {
-      register_retranslation([action] { action->setText(LocalizationManager::instance().current_language()=="zh_CN"
-          ? QStringLiteral("属性（Photoshop）") : tr("Properties") + QStringLiteral(" (Photoshop)")); });
-    } else {
-      bind_action_text(action, panel.title);
-    }
+    bind_action_text(action, panel.title);
     register_hotkey(action, QLatin1String(panel.hotkey_id),
                     panel.default_key == Qt::Key_unknown ? QKeySequence() : QKeySequence(panel.default_key));
     connect(action, &QAction::triggered, this, [this, action, id] {
@@ -3504,9 +3499,8 @@ void MainWindow::create_docks() {
   typeForm->addWidget(sizeLabel,1,0);
   typeForm->addWidget(size,1,1);
   bind_widget_text(sizeLabel,QT_TR_NOOP("Size:"));
-  connect(family, &QComboBox::activated, this, [this, family](int index) {
-    const auto name = family->itemData(index).toString();
-    if (!name.isEmpty()) text_font_combo_->setCurrentFont(QFont(name));
+  connect_character_font_choice(family, this, [this](const QString& name, const QString& style) {
+    select_character_font_face(name, style);
   });
   connect(size,&QDoubleSpinBox::valueChanged,text_size_spin_,&QDoubleSpinBox::setValue);
   auto *tracking = new QSpinBox;
@@ -3683,10 +3677,7 @@ void MainWindow::create_docks() {
   designDock->setWidget(designScroll);
   addDockWidget(Qt::RightDockWidgetArea, designDock);
   designDock->hide();
-  register_retranslation([designDock] {
-    designDock->setWindowTitle(LocalizationManager::instance().current_language()=="zh_CN"
-      ? QStringLiteral("属性（Figma）") : tr("Properties") + QStringLiteral(" (Figma)"));
-  });
+  register_retranslation([designDock] { designDock->setWindowTitle(tr("Properties")); });
   if (auto* menu = menuBar()->findChild<QMenu*>("windowMenu"))
     menu->addAction(designDock->toggleViewAction());
   properties_layout->addStretch(0);
@@ -3806,13 +3797,7 @@ void MainWindow::create_docks() {
     addDockWidget(Qt::RightDockWidgetArea, native);
     for (auto [id, title] : kPanelTitles)
       if (spec.id == QLatin1String(id)) {
-        register_retranslation(
-            [native, title] {
-              if (native->objectName() == "studio.propertiesDock")
-                native->setWindowTitle(LocalizationManager::instance().current_language()=="zh_CN"
-                  ? QStringLiteral("属性（Photoshop）") : tr("Properties") + QStringLiteral(" (Photoshop)"));
-              else native->setWindowTitle(tr(title));
-            });
+        register_retranslation([native, title] { native->setWindowTitle(tr(title)); });
       }
 
     native->setVisible(spec.id == "layersDock" || spec.id == "propertiesDock");

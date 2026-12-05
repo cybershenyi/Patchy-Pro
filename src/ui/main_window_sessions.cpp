@@ -73,6 +73,7 @@
 #include <QToolButton>
 #include "ui/action_icons.hpp"
 #include <QTimer>
+#include "ui/ocr_clipboard.hpp"
 #include <QWidget>
 #include <Qt>
 #include <QtGlobal>
@@ -349,6 +350,13 @@ void MainWindow::add_document_session(Document document, QString title, QString 
   // Publish only after insertion: QStackedWidget may send FocusIn even with
   // tab signals blocked, and that must not activate a half-installed session.
   sessions_.add(std::move(session));
+  if (!unattended_automation()) {
+    QTimer::singleShot(2500, canvas, [this, canvas] {
+      if (const auto* target = session_for_canvas(canvas)) {
+        warm_big_bang_document(this, canvas, target->document, target->revision);
+      }
+    });
+  }
   if (background) {
     // The active document, its panels, and the current tab are untouched: selecting
     // the tab later runs activate_document_canvas, which does everything skipped here.

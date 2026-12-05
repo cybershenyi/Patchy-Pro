@@ -1,3 +1,4 @@
+#include "ui/tool_palette_footer.hpp"
 #include "ui/studio_dock_columns.hpp"
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -32,6 +33,7 @@
 #include "ui/appearance_properties.hpp"
 #include "ui/canvas_widget.hpp"
 #include "ui/document_file_rename.hpp"
+#include "ui/dialog_utils.hpp"
 #include "ui/document_recovery.hpp"
 #include "ui/image_document_io.hpp"
 #include "ui/image_save_option_keys.hpp"
@@ -60,6 +62,7 @@
 #include "ui/web_export.hpp"
 #include "ui/zoomable_image_preview.hpp"
 #include <QApplication>
+#include <QBuffer>
 #include <QCheckBox>
 #include <QClipboard>
 #include <QComboBox>
@@ -101,6 +104,8 @@
 #include <QScrollBar>
 #include <QSlider>
 #include <QSpinBox>
+#include <QStackedWidget>
+#include <QStandardItemModel>
 #include <QStandardPaths>
 #include <QTabBar>
 #include <QVersionNumber>
@@ -295,16 +300,22 @@ public:
     require(previewButton && folderButton && previewButton->x()<folderButton->x() &&
             previewButton->y()==folderButton->y() && folderButton->toolTip()==folder,"two adjacent file actions");
     bool fullResolution=false;
+    bool tall_preview=false;
     QTimer::singleShot(180,&window,[&] {
       auto* dialog=window.findChild<QDialog*>("quickExportPreview");
       if (!dialog) return;
       auto* view=dynamic_cast<ZoomableImagePreview*>(dialog->findChild<QWidget*>("quickExportPreviewImage"));
       fullResolution=view && view->image().size()==input.size() && dialog->property("exportPath")==saved;
+      const auto available = window.screen()->availableGeometry();
+      const int workspace_height = window.frameGeometry().intersected(available).height();
+      tall_preview = dialog->frameGeometry().height() >= qRound(workspace_height * .90) &&
+                     dialog->frameGeometry().height() <= available.height();
       dialog->close();
     });
     previewButton->click();
     wait(450);
     require(fullResolution,"preview uses the saved original at full resolution");
+    require(tall_preview, "preview height follows the visible workspace");
     QApplication::sendEvent(card,&enter);
     wait(5500);
     require(card && !card->isHidden(),"hover holds card past timeout");
@@ -361,6 +372,27 @@ public:
               std::abs(actual.width()*size.height()-actual.height()*size.width())<=std::max(size.width(),size.height()),
               "portrait and panoramic photos keep original proportions");
       require(photo->pixmap().toImage().pixelColor(0,0).alpha()==0, "retain transparent photo edges");
+      wait(1050);
+      QApplication::sendEvent(card,&enter);
+      wait(260);
+      auto* tools = card->findChild<QWidget*>("quickExportTools");
+      auto* view = card->findChild<QPushButton*>("quickExportView");
+      auto* folder_action = card->findChild<QPushButton*>("quickExportFolder");
+      const auto* rename_action = card->findChild<QPushButton*>("quickExportRename");
+      require(tools && tools->isVisible() && view && folder_action && rename_action, "export actions appear on hover");
+      const auto button_strip = view->geometry().united(folder_action->geometry()).united(rename_action->geometry())
+                                    .translated(tools->pos());
+      require(std::abs(button_strip.center().x() - photo->geometry().center().x()) <= 1 &&
+                  button_strip.top() > photo->geometry().bottom(),
+              "actions below portrait and panoramic thumbnails share the image center");
+      if (!captureDir.isEmpty()) {
+        for (const auto scheme : {ColorSchemePreference::Light, ColorSchemePreference::Dark}) {
+          ThemeManager::instance().set_preference(scheme,false);
+          QApplication::processEvents();
+          const auto suffix = scheme == ColorSchemePreference::Light ? "light" : "dark";
+          card->grab().save(captureDir + QString("/card-%1-%2.png").arg(size.width()).arg(suffix));
+        }
+      }
     }
     app_settings().setValue("studio/archiveRoot", dir + "/archives");
     app_settings().setValue("studio/archiveDaily", false);
@@ -377,8 +409,41 @@ public:
             app_settings().value("studio/recentF10Path").toString() == archivedPath &&
             !app_settings().value("studio/recentF10Thumbnail").toByteArray().isEmpty(),
             "F10 stores the real archived PSD path and thumbnail");
+    const auto old_image = card->accessibleName();
+    const auto renamed_psd = dir + "/archives/Renamed export.psd";
+    const auto renamed_image = folder + "/Renamed export.png";
+    QFile existing_target(dir + "/archives/Existing project.psd");
+    require(existing_target.open(QIODevice::WriteOnly) && existing_target.write("keep me") == 7,
+            "create a conflicting PSD target");
+    existing_target.close();
+    auto* rename = card->findChild<QPushButton*>("quickExportRename");
+    require(rename != nullptr, "F10 card exposes post-export rename");
+    QTimer::singleShot(0, &window, [&] {
+      auto* dialog = window.findChild<QDialog*>("patchyRenameFileDialog");
+      require(dialog != nullptr, "rename opens the file-name dialog");
+      const auto options = dialog->findChildren<QCheckBox*>();
+      require(options.size() == 2 && options[0]->isChecked() && options[1]->isChecked(),
+              "both names are editable together by default");
+      auto* stem_edit = dialog->findChild<QLineEdit*>("renameFileNameEdit");
+      auto* confirm = dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok);
+      stem_edit->setText("Existing project");
+      confirm->click();
+      require(dialog->isVisible() && QFileInfo::exists(archivedPath) &&
+                  QFileInfo::exists(folder + "/" + old_image) &&
+                  !QFileInfo::exists(folder + "/Existing project.png") && existing_target.size() == 7,
+              "a name collision leaves both original files and the conflicting file intact");
+      stem_edit->setText("Renamed export");
+      confirm->click();
+    });
+    rename->click();
+    require(QFileInfo::exists(renamed_psd) && QFileInfo::exists(renamed_image) &&
+                !QFileInfo::exists(archivedPath) && !QFileInfo::exists(folder + "/" + old_image) &&
+                card->accessibleName() == "Renamed export.png" &&
+                app_settings().value("studio/recentF10Path").toString() == renamed_psd,
+            "renaming updates both output paths, card, and the recent PSD shortcut");
     reopen->click();
-    require(window.has_active_document() && window.session().path == archivedPath, "recent archive reopens the saved PSD");
+    require(window.has_active_document() && window.session().path == renamed_psd,
+            "recent archive reopens the renamed PSD");
     std::cout<<"PASS export card collision, local file drag, hover and fade"<<std::endl;
   }
   static void check_selection_tasks(const QString& dir) {
@@ -867,8 +932,14 @@ public:
         require(receiver.opened == QUrl(QString::fromLatin1(address)), "click opens the matching HTTPS destination");
         region |= QRect(profile->mapTo(&window, QPoint()), profile->size());
       }
-      if (auto* feedback = window.findChild<QLabel*>("startPanelFeedback"))
-        region |= QRect(feedback->mapTo(&window, QPoint()), feedback->size());
+      auto* feedback = window.findChild<QLabel*>("startPanelFeedback");
+      auto* fork_credit = window.findChild<QLabel*>("startPanelFork");
+      const auto chinese = LocalizationManager::instance().current_language().startsWith("zh");
+      require(feedback && fork_credit && feedback->palette().color(QPalette::WindowText)==
+                  fork_credit->palette().color(QPalette::WindowText) &&
+              feedback->text().contains(chinese ? QStringLiteral("一起加速迭代") : QStringLiteral("speed up development")),
+              "welcome feedback uses the adjacent credit color and updated wording");
+      region |= QRect(feedback->mapTo(&window, QPoint()), feedback->size());
       if (!capture.isEmpty()) {
         const auto suffix = theme == ColorSchemePreference::Light ? "/welcome-profiles-light.png" : "/welcome-profiles-dark.png";
         require(window.grab(region.adjusted(-10, -5, 10, 5)).save(capture + suffix), "save profile control preview");
@@ -881,7 +952,7 @@ public:
     family->lineEdit()->setText(query);
     emit family->lineEdit()->textEdited(query);
     auto* fonts = family->completer()->model();
-    require(fonts->rowCount() == 1, "the Character field offers the audited Pinduoduo family");
+    require(fonts->rowCount() >= 1, "the Character field offers the audited Pinduoduo family");
     const auto entry = fonts->index(0, 0);
     const bool installed = QFontDatabase::hasFamily(QStringLiteral("PDD Sans Std06"));
     require(entry.data().toString().startsWith(QStringLiteral("PDD Sans Std06")), "the suggested family is named");
@@ -1036,7 +1107,10 @@ public:
     }
     auto* step_button=w.findChild<QToolButton*>("studioOneStep");
     const auto icon=step_button->icon().pixmap({144,144});
-    require(!icon.isNull() && step_button->toolButtonStyle()==Qt::ToolButtonTextBesideIcon,"green OneStep badge with label");
+    const auto* options_bar = step_button->parentWidget();
+    const auto expected_style = options_bar->width() < 1650 ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon;
+    require(!icon.isNull() && step_button->toolButtonStyle() == expected_style && step_button->text() == "OneStep",
+            "OneStep badge uses the available toolbar width");
     if (!capture.isEmpty()) icon.save(capture+"/OneStep.png");
     click_at(ref,QEvent::MouseButtonPress,ref->mapToGlobal(ref->rect().center()));
     click_at(ref,QEvent::MouseButtonRelease,ref->mapToGlobal(ref->rect().center()));
@@ -1058,6 +1132,7 @@ public:
     QStringList many;
     for(int i=0;i<18;++i) many.append(QStringLiteral("One two three four five"));
     src->canvas->setProperty("bigBangLines",many);
+    dock->hide();
     show_ocr_clipboard(&w,{},src->title,src->canvas);
     for(int pass=0;pass<6;++pass) QApplication::processEvents();
     auto* flow_scroll=dock->findChild<QScrollArea*>("bigBangContentScroll");
@@ -1318,8 +1393,11 @@ public:
     const auto before=w.document().layers().size();
     click_at(view,QEvent::MouseButtonPress,view->mapToGlobal(hit));
     click_at(view,QEvent::MouseButtonRelease,view->mapToGlobal(hit));
+    require(w.document().layers().size()==before, "single click does not edit recognized text");
+    click_at(view,QEvent::MouseButtonDblClick,view->mapToGlobal(hit));
+    click_at(view,QEvent::MouseButtonRelease,view->mapToGlobal(hit));
     require(w.document().layers().size()==before+2 && view->findChild<QTextEdit*>("inlineTextEditor"),
-            "click recognized field opens native inline text on a new layer");
+            "double-clicking a recognized field opens native inline text on a new layer");
     w.finish_active_text_editor();
     const auto& summer=w.document().layers().back();
     require(summer.children().size()==1 && summer.layer_style().color_overlays.front().enabled,
@@ -1371,7 +1449,7 @@ public:
     require(fieldGuides && floatingBar && dateCanvas->children().indexOf(fieldGuides) < dateCanvas->children().indexOf(floatingBar),
             "field guides stay behind the existing floating toolbar");
     auto pick=dateCanvas->widget_position_f(QPointF(date->box.x+4,date->box.y+date->box.height*.5)).toPoint();
-    click_at(dateCanvas,QEvent::MouseButtonPress,dateCanvas->mapToGlobal(pick));
+    click_at(dateCanvas,QEvent::MouseButtonDblClick,dateCanvas->mapToGlobal(pick));
     click_at(dateCanvas,QEvent::MouseButtonRelease,dateCanvas->mapToGlobal(pick));
     auto* editing=dateCanvas->findChild<QTextEdit*>("inlineTextEditor");
     require(editing && editing->toPlainText()==QStringLiteral("2026年12月3日"),"mixed date is one editable text layer");
@@ -1477,10 +1555,26 @@ public:
       return count;
     };
     const auto dir=qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+    auto* launch = window.findChild<QToolButton*>("studioOcrClipboard");
+    auto* shelf = dock->findChild<QWidget*>("globalPhraseShelf");
+    require(shelf != nullptr, "global phrase shelf is available");
+    const QString phrase = QStringLiteral("标注样本放在右下角，保留这些句子完整显示。保留这些句子完整显示。保留这些句子完整显示。");
+    auto* entry = shelf->findChild<QLineEdit*>();
+    entry->setText(phrase);
+    QMetaObject::invokeMethod(entry, "returnPressed");
+    auto* retry = dock->findChild<QPushButton*>("bigBangRetry");
+    require(launch && retry, "Big Bang controls installed");
+    until([&]{return !canvas->property("bigBangLines").toStringList().isEmpty();});
+    require(!dock->isVisible(), "opening a document prepares OCR without showing the panel");
     for (const auto scheme : {ColorSchemePreference::Light,ColorSchemePreference::Dark}) {
       const auto suffix=scheme==ColorSchemePreference::Light?"light":"dark";
       ThemeManager::instance().set_preference(scheme,false);
-      show_ocr_clipboard(&window,fixture,"Burst test",canvas);
+      const auto warm_request = canvas->property("bigBangRequest").toULongLong();
+      launch->click();
+      const auto opening_geometry = dock->geometry();
+      require(canvas->property("bigBangRequest").toULongLong() == warm_request,
+              "opening the panel plays the cached recognition without rescanning");
+
       QWidget* tiles=nullptr;
       until([&] {
         for (auto* button : dock->findChildren<QPushButton*>()) {
@@ -1491,13 +1585,55 @@ public:
         return false;
       });
       wait(350);
-      const auto flying=tiles->grab().toImage();
-      require(cyan(flying)>12,"OCR word tiles show a visible cyan burst after recognition");
+      QPushButton* chip = nullptr;
+      for (auto* button : shelf->findChildren<QPushButton*>()) {
+        if (button->text() == phrase) chip = button;
+      }
+      auto* scroll = dock->findChild<QScrollArea*>("bigBangContentScroll");
+      require(chip && chip->isVisible() && chip->height() >= 2 * chip->fontMetrics().height() &&
+                  chip->parentWidget()->rect().contains(chip->geometry()) &&
+                  scroll && scroll->viewport()->rect().right() >=
+                      chip->mapTo(scroll->viewport(), chip->rect().topRight()).x(),
+              "long phrases wrap without clipping at the dock width");
+      auto* overflow = tiles->findChild<QWidget*>("bigBangBurstOverflow");
+      require(overflow && overflow->isVisible() &&
+                  overflow->windowFlags().testFlag(Qt::WindowTransparentForInput),
+              "Big Bang trails use a transparent window without capturing clicks");
+      QImage outside = overflow->grab().toImage();
+      {
+        QPainter p(&outside);
+        p.scale(outside.devicePixelRatio(), outside.devicePixelRatio());
+        p.setCompositionMode(QPainter::CompositionMode_Clear);
+        p.fillRect(dock->frameGeometry().translated(-overflow->geometry().topLeft()), Qt::transparent);
+      }
+      require(cyan(outside)>12,"Big Bang trails extend past the floating window frame");
+      auto* first = tiles->findChild<QPushButton*>();
+      require(first != nullptr, "cached word tiles are present");
+      first->click();
+      auto* copied = dock->findChild<QPlainTextEdit*>("bigBangCopiedText");
+      require(copied && copied->isVisible() && copied->toPlainText()==QApplication::clipboard()->text(),
+              "copy displays the actual text beside the status");
+      QPushButton* copy_all = nullptr;
+      for (auto* button : dock->findChildren<QPushButton*>()) {
+        if (button->text() != QObject::tr("Copy all")) continue;
+        copy_all = button;
+        break;
+      }
+      require(copy_all != nullptr, "Copy all is available");
+      copy_all->click();
+      require(copied->toPlainText() == canvas->property("bigBangLines").toStringList().join(u'\n'),
+              "Copy all preserves and displays the recognized line breaks");
       require(dock->titleBarWidget()->property("bigBangTitle").toBool(),"standalone Big Bang uses its own title style");
       if (!dir.isEmpty()) dock->grab().save(dir+QString("/word-burst-%1.png").arg(suffix));
       wait(600);
-      require(tiles->graphicsEffect()==nullptr && cyan(tiles->grab().toImage())<cyan(flying),
-              "burst clears away and leaves live word buttons");
+      require(tiles->graphicsEffect()==nullptr && dock->geometry()==opening_geometry,
+              "burst clears and copying leaves window geometry steady");
+      retry->click();
+      require(dock->geometry()==opening_geometry && tiles->findChild<QPushButton*>(),
+              "retry preserves the previous buttons while scanning");
+      until([&]{return !canvas->property("bigBangRecognizing").toBool();});
+      require(canvas->property("bigBangRequest").toULongLong()==warm_request+1 &&
+              dock->geometry()==opening_geometry, "retry runs OCR and never resizes its visible window");
       dock->hide();
 
       scan_editable_fields(canvas,fixture,{},[](const auto&,const auto&,const auto&){return false;},
@@ -1638,6 +1774,70 @@ public:
     (void)file;
 #endif
   }
+  static void check_character_font_weights() {
+    QWidget parent;
+    std::unique_ptr<QComboBox> picker(make_character_font_combo(&parent));
+    QString family;
+    for (const auto& name : QFontDatabase::families()) {
+      if (available_text_family_styles(name).size() > 1 && picker->findData(name) >= 0) {
+        family = name;
+        break;
+      }
+    }
+    require(!family.isEmpty(), "test needs an installed font with multiple styles");
+    picker->lineEdit()->setText(family);
+    emit picker->lineEdit()->textEdited(family);
+    auto* matches = picker->completer()->model();
+    QStringList styles;
+    QModelIndex choice;
+    bool seenParent = false;
+    for (int row = 0; row < matches->rowCount(); ++row) {
+      const auto index = matches->index(row, 0);
+      if (index.data(Qt::UserRole).toString() != family) continue;
+      const auto style = index.data(Qt::UserRole + 2).toString();
+      if (style.isEmpty()) { seenParent = true; continue; }
+      require(seenParent && index.data().toString().startsWith(QChar(0x3000)),
+              "each font style is indented under its family");
+      styles.append(style);
+      choice = index;
+    }
+    require(styles == available_text_family_styles(family), "every installed face appears once");
+    QString selectedFamily, selectedStyle;
+    connect_character_font_choice(picker.get(), &parent, [&](const auto& f, const auto& s) {
+      selectedFamily = f;
+      selectedStyle = s;
+    });
+    emit picker->completer()->activated(choice);
+    require(selectedFamily == family && selectedStyle == styles.back(), "selecting a child emits its family and style");
+    require(picker->completer()->maxVisibleItems()==40 && picker->maxVisibleItems()==40,
+            "the Character font picker caps its visible list at forty rows");
+    const auto apple = font_app_search_families(QStringLiteral("Apple"));
+    require(apple == QStringList({QStringLiteral("mod的苹方+text"),QStringLiteral("mod的苹方+display"),
+            QStringLiteral("PingFang SC"),QStringLiteral("SF Pro Text"),QStringLiteral("SF Pro Display")}),
+            "Apple candidates follow the requested family order");
+    for (const auto* alias : {"果","果子","苹","平方","旧金山","库克","tim","iPhone","iOS","iPad",
+                              "mac","苹方","sf","pf","苹果","苹方SC","pingfangsc"})
+      require(font_app_search_families(QString::fromUtf8(alias))==apple,"Apple alias chooses the same candidate order");
+    require(apple_font_search_families("macaroni").isEmpty() && apple_font_search_families("pf other").isEmpty(),
+            "short aliases only match complete search terms");
+    for (const auto* alias : {"狗东","刘强东","某东"})
+      require(font_app_search_families(QString::fromUtf8(alias))==font_app_search_families(QStringLiteral("京东")),
+              "JD aliases match the same candidates");
+    require(font_app_search_families(QStringLiteral("某宝"))==font_app_search_families(QStringLiteral("淘宝")),
+            "Taobao alias matches the same candidates");
+    require(font_app_search_families(QStringLiteral("今日"))==font_app_search_families(QStringLiteral("今日水印相机")) &&
+            font_app_search_families(QStringLiteral("美"))==font_app_search_families(QStringLiteral("美团")) &&
+            font_app_search_families(QStringLiteral("水印")).contains(QStringLiteral("Alimama ShuHeiTi")) &&
+            font_app_search_families("wechat").contains("WeChat Sans Std") &&
+            font_app_search_families("wech")==font_app_search_families("wechat"),
+            "app name prefixes offer the app's fonts in both scripts");
+    picker->lineEdit()->setText("iOS");
+    emit picker->lineEdit()->textEdited("iOS");
+    auto* apple_rows = picker->completer()->model();
+    auto first = apple_rows->index(0,0).data().toString();
+    require(first.startsWith(QStringLiteral("mod的苹方+text")),"the first candidate row is the modified PingFang Text");
+    std::cout << "PASS Character font weights, indentation and selection" << std::endl;
+  }
   static void check_picker_and_pin() {
     MainWindow window;
     window.resize(1150,760);
@@ -1685,7 +1885,7 @@ public:
     const auto first = picker->currentColor();
     pick({70,30});
     require(first.name()==green.name() && picker->currentColor().name()==violet.name() &&
-            alpha->value()==62, "continuous picks change color and preserve opacity");
+            alpha->value()==62 && dialog->isVisible(), "continuous picks keep the window open and preserve opacity");
     const auto undo = [&] {
       const auto shortcut = QKeySequence(QKeySequence::Undo)[0];
       for (const auto type : {QEvent::ShortcutOverride,QEvent::KeyPress}) {
@@ -1707,9 +1907,24 @@ public:
         window.grab().save(path+"/picker-docks-"+variant+".png");
       }
     }
+    const auto otherTool = canvas->tool() == CanvasTool::Move ? CanvasTool::Brush : CanvasTool::Move;
+    window.activate_tool(otherTool);
+    QApplication::processEvents();
+    require(canvas->tool() == otherTool && !canvas_color_picker_active(*canvas) && dialog->isVisible(),
+            "switching tools ends sampling while the picker stays visible");
+    screenPick->click();
+    require(canvas_color_picker_active(*canvas), "sampling can start again");
     dialog->close();
     QApplication::processEvents();
     require(!canvas_color_picker_active(*canvas),"closing picker exits sampling");
+    window.choose_text_color();
+    QApplication::processEvents();
+    require(canvas_color_picker_active(*canvas), "opening Text Color immediately arms the eyedropper");
+    pick({70,30});
+    require(window.color_dialog_ && window.color_dialog_->isVisible(), "picking from Text Color leaves the window open");
+    window.choose_text_color();
+    QApplication::processEvents();
+    require(!canvas_color_picker_active(*canvas), "the same Text Color control closes and disarms the picker");
     require(!create_assistant_milestone_notice(canvas, QStringLiteral("   "), QStringLiteral("Receipt")),
             "an empty assistant response never creates a notice");
     const auto renderPath=qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
@@ -1749,13 +1964,202 @@ public:
     auto* bar=canvas->findChild<QFrame*>("openAiSelectionBar");
     auto* pin=bar ? bar->findChild<QToolButton*>("selectionBarPin") : nullptr;
     require(bar && pin && bar->isVisible(),"selection floating bar is visible");
-    pin->click();
-    bar->move(bar->pos()+QPoint(60,-20));
-    const auto where=bar->pos();
+    require(pin->isChecked() && app_settings().value("studio/selectionBarPinned").toBool(),
+            "first selection pins the bar near the top-left of the canvas");
     pin->click();
     QApplication::processEvents();
-    require(!pin->isChecked() && bar->pos()==where,"unlock preserves the on-screen position");
+    const auto viewport = canvas->view_content_rect().toAlignedRect();
+    const auto selectionTop = canvas->widget_position_for_document_point(QPoint(10,10)).y();
+    if (selectionTop - viewport.top() >= bar->height() + 20)
+      require(selectionTop - canvas->mapFromGlobal(bar->pos()).y() - bar->height() == 20,
+              "an unpinned bar sits 20 pixels above the selection");
+    require(!pin->isChecked(), "unpin enables selection anchoring");
     std::cout << "PASS picker HSB/HEX/opacity, repeated sampling, undo, themes and floating pin" << std::endl;
+  }
+
+  static void check_image_studio() {
+    QTcpServer server;
+    require(server.listen(QHostAddress::LocalHost), "image studio fixture listens locally");
+    int readModels = 0, generateCalls = 0;
+    QJsonObject actual;
+    QImage image(16, 16, QImage::Format_ARGB32);
+    image.fill(Qt::green);
+    QByteArray png;
+    QBuffer buffer(&png);
+    buffer.open(QIODevice::WriteOnly);
+    require(image.save(&buffer, "PNG"), "encode image studio fixture");
+    QObject::connect(&server, &QTcpServer::newConnection, &server, [&] {
+      auto* socket = server.nextPendingConnection();
+      auto data = std::make_shared<QByteArray>();
+      QObject::connect(socket, &QTcpSocket::readyRead, socket, [&, socket, data] {
+        *data += socket->readAll();
+        const auto header = data->indexOf("\r\n\r\n");
+        if (header < 0) return;
+        int length = 0;
+        for (const auto& line : data->left(header).split('\n'))
+          if (line.toLower().startsWith("content-length:")) length = line.mid(15).trimmed().toInt();
+        if (data->size() < header + 4 + length || socket->property("answered").toBool()) return;
+        socket->setProperty("answered", true);
+        QByteArray out;
+        if (data->startsWith("GET /v1/models")) {
+          ++readModels;
+          out = R"({"data":[{"id":"gpt-image-2.5-sunburst"},{"id":"gpt-image-2-2026-04-21"},{"id":"gpt-image-2.5-test-snapshot"}]})";
+        } else if (data->startsWith("POST /v1/images/generations")) {
+          ++generateCalls;
+          actual = QJsonDocument::fromJson(data->mid(header + 4, length)).object();
+          out = "{\"data\":[{\"b64_json\":\"" + png.toBase64() + "\"}]}";
+        } else {
+          out = "{}";
+        }
+        socket->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: " +
+                      QByteArray::number(out.size()) + "\r\n\r\n" + out);
+        socket->disconnectFromHost();
+      });
+    });
+    app_settings().setValue("imageServices/delaySubmission", false);
+    MainWindow window;
+    window.resize(1200, 800);
+    window.show();
+    window.add_document_session(Document(64, 64, PixelFormat::rgba8()), "Studio fixture");
+    window.open_openai_images_dialog();
+    auto* tools = qobject_cast<OpenAiImagesDialog*>(window.openai_images_dialog_.data());
+    require(tools, "existing image tools account is available");
+    tools->client().set_base_url(QUrl(QString("http://127.0.0.1:%1/v1").arg(server.serverPort())));
+    tools->findChild<QLineEdit*>("openAiImagesKeyEdit")->setText("test-only-key");
+    auto* entry = window.findChild<QToolButton*>("studioImageGeneration");
+    require(entry && !entry->icon().isNull(), "AI image generation toolbar icon exists");
+    entry->click();
+    auto* panel = window.findChild<QDialog*>("studioImageGenerationWindow");
+    require(panel && panel->isVisible(), "the main toolbar opens the independent image studio");
+    require(panel->findChild<QFrame*>("imageStudioComposer") &&
+            panel->findChild<QFrame*>("imageStudioResults"), "the studio has separate prompt and output columns");
+    auto* studioPages = panel->findChild<QStackedWidget*>("imageStudioPages");
+    window.open_image_generation_accounts();
+    require(studioPages && studioPages->currentIndex() == 1 && studioPages->widget(1)->isAncestorOf(tools),
+            "account settings open in the studio using the active account editor");
+    auto* accounts = tools->findChild<QListWidget*>("apiAccountList");
+    auto* accountLeft = tools->findChild<QFrame*>("apiAccountSidebar");
+    auto* accountEditor = tools->findChild<QFrame*>("apiAccountEditor");
+    auto* accountResources = tools->findChild<QFrame*>("apiAccountResources");
+    auto* reveal = tools->findChild<QPushButton*>("apiAccountRevealKey");
+    auto* save = tools->findChild<QPushButton*>("apiAccountSave");
+    auto* key = tools->findChild<QLineEdit*>("openAiImagesKeyEdit");
+    QApplication::processEvents();
+    require(accounts && accounts->count()>=5 && accountLeft->isVisible() && accountEditor->isVisible() &&
+            accountResources->isVisible() && accountLeft->geometry().right()<accountEditor->x() &&
+            accountEditor->geometry().right()<accountResources->x(),
+            "the API workbench shows three separate columns and the provider presets");
+    const auto initialKey = key->text();
+    require(key->echoMode()==QLineEdit::Password && reveal && save, "the workbench masks the key");
+    reveal->click();
+    require(key->echoMode()==QLineEdit::Normal, "reveal makes the key visible on request");
+    accounts->setCurrentRow(1);
+    require(key->echoMode()==QLineEdit::Password && accounts->currentRow()==1 &&
+            tools->client().provider()==openai::Provider::Seedream,
+            "selecting another account remasks its key");
+    accounts->setCurrentRow(0);
+    require(key->text()==initialKey, "account switching preserves the session key");
+    tools->client().set_base_url(QUrl(QString("http://127.0.0.1:%1/v1").arg(server.serverPort())));
+    save->click();
+    require(readModels==0 && generateCalls==0, "saving account settings sends no request");
+    const auto capture = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+    for (const auto scheme : {ColorSchemePreference::Light,ColorSchemePreference::Dark}) {
+      ThemeManager::instance().set_preference(scheme,false);
+      QApplication::processEvents();
+      if (!capture.isEmpty()) panel->grab().save(capture+(scheme==ColorSchemePreference::Light ?
+          "/api-workbench-a-light.png" : "/api-workbench-a-dark.png"));
+    }
+    studioPages->setCurrentIndex(0);
+    require(!panel->isAncestorOf(tools), "returning to the studio restores the tools editor to its dock");
+
+    const auto until = [](auto done) {
+      QElapsedTimer clock;
+      clock.start();
+      while (!done() && clock.elapsed() < 7000) QApplication::processEvents(QEventLoop::AllEvents, 40);
+      return done();
+    };
+    for (auto* button : panel->findChildren<QPushButton*>())
+      if (button->text() == "Check connection / Refresh models") button->click();
+    require(until([&] { return readModels == 1; }) && generateCalls == 0,
+            "connection check issues only a model-list request");
+    auto* configModel = tools->findChild<QComboBox*>("openAiImagesModelCombo");
+    auto* configQuality = tools->findChild<QComboBox*>("openAiImagesQualityCombo");
+    require(configModel && configQuality, "dock model picker and quality exist");
+    for (const auto& id : openai::image_model_choices())
+      require(configModel->findData(id) >= 0, "the dock offers every known model ID");
+    configQuality->setCurrentIndex(configQuality->findData("max"));
+    configModel->setCurrentIndex(configModel->findData("gpt-image-2"));
+    require(configQuality->currentData() == "high", "GPT Image 2 drops unsupported quality values");
+    auto* keyCheck = tools->findChild<QPushButton*>("openAiImagesCheckKeyButton");
+    require(keyCheck, "the dock offers model discovery through the key check");
+    keyCheck->click();
+    require(until([&] { return configModel->findData("gpt-image-2.5-test-snapshot") >= 0; }) &&
+            readModels == 2 && generateCalls == 0, "checking the dock key discovers additional image models");
+    auto* configItems = qobject_cast<QStandardItemModel*>(configModel->model());
+    require(configItems->item(configModel->findData("gpt-image-2-2026-04-21"))->isEnabled() &&
+            !configItems->item(configModel->findData("gpt-image-2.6-sunburst"))->isEnabled(),
+            "selectability reflects the account's model list");
+    auto* model = panel->findChild<QComboBox*>("imageStudioModel");
+    model->setEditText("gpt-image-2.5-sunburst");
+    auto* size = panel->findChild<QComboBox*>("imageStudioSize");
+    require(size && size->findData("3840x2160") >= 0, "extended output sizes are available");
+    size->showPopup();
+    require(until([&] { return size->view()->isVisible(); }), "size list opens");
+    const int wide_option = size->findData("3840x2160");
+    require(size->view()->viewport()->width() >= combo_list_entry_width(*size, wide_option),
+            "size popup fits the full experimental size label");
+    size->hidePopup();
+    panel->findChild<QPlainTextEdit*>("imageStudioPrompt")->setPlainText("A green square");
+    auto* generate = panel->findChild<QPushButton*>("imageStudioGenerate");
+    require(until([&] { return generate->isEnabled(); }), "connection check finishes");
+    generate->click();
+    auto* tasks = panel->findChild<QListWidget*>("imageStudioTasks");
+    require(until([&] { return tasks->count() && !tasks->item(0)->icon().isNull(); }) &&
+            generateCalls == 1 && actual.value("model").toString() == "gpt-image-2.5-sunburst",
+            "generation sends the chosen model and displays returned image");
+    const auto captures = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+    if (!captures.isEmpty()) {
+      for (const auto theme : {ColorSchemePreference::Light, ColorSchemePreference::Dark}) {
+        ThemeManager::instance().set_preference(theme, false);
+        QApplication::processEvents();
+        const auto file = theme == ColorSchemePreference::Light ? "/image-studio-light.png" : "/image-studio-dark.png";
+        require(panel->grab().save(captures + file), "render the image studio result in both themes");
+      }
+    }
+    const auto before = window.document().layers().size();
+    for (auto* button : panel->findChildren<QPushButton*>())
+      if (button->text() == "Insert into current document") button->click();
+    require(window.document().layers().size() == before + 1, "result can be inserted as its own layer");
+    panel->close();
+    std::cout << "PASS independent image studio connection, request, result and insertion" << std::endl;
+  }
+
+  static void check_image_tools_language() {
+    auto& language = LocalizationManager::instance();
+    require(language.set_language("zh_CN", false), "load Simplified Chinese catalog");
+    MainWindow window;
+    window.resize(1240, 760);
+    window.show();
+    OpenAiImagesDialog panel(&window, &window, true);
+    panel.show_operation(OpenAiImagesDialog::EditTab, false);
+    auto* edit = panel.findChild<QToolButton*>("openAiOperation1");
+    auto* dealer = panel.findChild<QPushButton*>("imageDispatchModels");
+    auto* prompt = panel.findChild<QPlainTextEdit*>("openAiImagesEditPromptEdit");
+    auto* target = panel.findChild<QComboBox*>("openAiImagesTargetCombo");
+    require(edit && dealer && prompt && target && edit->text() != "Edit", "panel initially opens in Chinese");
+    prompt->setPlainText(QStringLiteral("原始提示词"));
+    target->setCurrentIndex(1);
+    require(language.set_language("en", false), "switch to English");
+    for (int i = 0; i < 4; ++i) QApplication::processEvents();
+    require(edit->text() == "Edit" && dealer->text() == "Poker Dealer" &&
+                prompt->placeholderText().startsWith("Describe what") && target->currentText() == "Active layer",
+            "already-open AI image tools switch buttons, input hints and choices to English");
+    require(prompt->toPlainText() == QStringLiteral("原始提示词") && edit->isChecked(),
+            "language switch preserves the prompt and selected operation");
+    require(language.set_language("zh_CN", false), "switch back to Chinese");
+    for (int i = 0; i < 4; ++i) QApplication::processEvents();
+    require(edit->text() != "Edit" && target->currentIndex() == 1, "return to Chinese without changing the selection");
+    std::cout<<"PASS live image tools localization and draft preservation"<<std::endl;
   }
 
   static void check_image_intent() {
@@ -1784,7 +2188,12 @@ public:
         const QByteArray plan=R"({"operation":"edit","prompt":"Change only the right half to vibrant orange.","outline":[[500,0],[1000,0],[1000,1000],[500,1000]]})";
         const QString response = requests==1 ? QString::fromUtf8(plan) :
             requests==2 ? QStringLiteral(R"({"score":8,"impression":"蓝色铺得干净。","strength":"留白舒服。","weakness":"留意蓝色的层次。","advice":"保持简洁。"})") :
-                          QStringLiteral(R"({"score":6,"impression":"颜色明确。","strength":"画面简洁。","weakness":"缺少视觉重心。","advice":"下次增加主体。"})");
+                          QString::fromUtf8(QJsonDocument(QJsonObject{{"score",6},
+                              {"impression",QStringLiteral("天空的渐变自然，前景和远山之间有清晰层次。色彩冷暖明确，但前景占了过多面积，观者的注意力容易停留在画面下方。").repeated(2)},
+                              {"strength",QStringLiteral("从蓝色天空过渡到深色山脉，轮廓之间有良好的分离。留白给画面增加呼吸感，色彩选择也保持统一。").repeated(2)},
+                              {"weakness",QStringLiteral("画面缺少明确的视觉重心。既没有可以停留的主体，前景也没有足够细节支撑它在画面中占据的比例。").repeated(2)},
+                              {"advice",QStringLiteral("缩小前景的面积，把重要元素放在背景色更亮的区域。保留天空与山脉的冷暖关系。重新调整构图。").repeated(2)}
+                          }).toJson(QJsonDocument::Compact));
         const auto payload=QJsonDocument(QJsonObject{{"choices",QJsonArray{
             QJsonObject{{"message",QJsonObject{{"content",response}}}}}},
             {"usage",QJsonObject{{"total_tokens",125},{"cost",0.001},{"currency","CNY"}}}}).toJson(QJsonDocument::Compact);
@@ -1855,6 +2264,14 @@ public:
     auto* submit = assistant->findChild<QPushButton*>("assistantSubmit");
     auto* portrait = assistant->findChild<QToolButton*>("assistantPanelPortrait");
     require(scope && score && preview && submit && portrait,"photo review widgets exist");
+    const QSize assistantSize = assistant->size();
+    require(task->count() == 5 && assistantSize.height() > assistantSize.width(),
+            "assistant starts in portrait with five modes");
+    for (int index = 0; index < task->count(); ++index) {
+      task->setCurrentIndex(index);
+      QApplication::processEvents();
+      require(assistant->size() == assistantSize, "all assistant modes use the same portrait window");
+    }
     task->setCurrentIndex(1);
     task->setCurrentIndex(0);
     window.recall_openai_selection(window.openai_target_session_id(),
@@ -1891,9 +2308,19 @@ public:
     waitForScore();
     require(requests==3 && score->accessibleName().contains("6 / 10") && sentImage().size()==QSize(96,64),
             "critique uses the same score widget and can submit the whole canvas");
+    auto* photoNotes = assistant->findChild<QScrollArea*>("assistantPhotoNotes");
+    require(assistant->width() == assistantSize.width() && photoNotes &&
+            photoNotes->verticalScrollBarPolicy() == Qt::ScrollBarAlwaysOff,
+            "rated photo retains panel width and does not draw a scrollbar");
     QEventLoop settleScore;
     QTimer::singleShot(760,&settleScore,&QEventLoop::quit);
     settleScore.exec();
+    if (photoNotes->verticalScrollBar()->maximum() != 0 || assistant->height() < assistantSize.height())
+      std::cerr << "Photo review height " << assistant->height() << " (initial " << assistantSize.height()
+                << "), notes overflow " << photoNotes->verticalScrollBar()->maximum() << " pixels" << std::endl;
+    require(assistant->height() >= assistantSize.height() &&
+            photoNotes->verticalScrollBar()->maximum() == 0,
+            "the photo review grows vertically enough to show all wrapped sections");
     for (const auto scheme : {ColorSchemePreference::Light,ColorSchemePreference::Dark}) {
       ThemeManager::instance().set_preference(scheme,false);
       QApplication::processEvents();
@@ -1967,7 +2394,54 @@ public:
     const auto today=QDate::currentDate().toString(Qt::ISODate);
     auto* name=window.findChild<QLineEdit*>("projectLedgerCustomer");
     auto* fee=window.findChild<QLineEdit*>("projectLedgerFee");
-    require(name && fee && name->isVisible() && fee->y()>name->y(),"two ledger fields above the footer");
+    auto* compact_ledger = window.findChild<QToolButton*>("projectLedgerCompactButton");
+    auto* recent_psd = window.findChild<QToolButton*>("projectLedgerReopenArchive");
+    require(recent_psd && recent_psd->isEnabled() && recent_psd->toolTip().contains("focus-clock.psd"),
+            "the recent PSD fallback is available without an F10 archive");
+    const QColor marker("#df1974");
+    const auto verify_psd_thumbnail = [&](QSize size) {
+      QImage sample(size, QImage::Format_RGB32);
+      sample.fill(marker);
+      QByteArray png;
+      QBuffer buffer(&png);
+      require(buffer.open(QIODevice::WriteOnly) && sample.save(&buffer, "PNG"), "prepare PSD thumbnail fixture");
+      app_settings().setValue("studio/recentF10Path", path);
+      app_settings().setValue("studio/recentF10Thumbnail", png);
+      window.tool_palette_footer_->refresh_archive();
+      const auto pixels = recent_psd->grab().toImage();
+      QRect image_bounds;
+      for (int y = 0; y < pixels.height(); ++y) {
+        for (int x = 0; x < pixels.width(); ++x) {
+          if (pixels.pixelColor(x,y) == marker) image_bounds |= QRect(x,y,1,1);
+        }
+      }
+      require(!image_bounds.isEmpty() &&
+                  std::abs(image_bounds.width() * size.height() - image_bounds.height() * size.width())
+                      <= 2 * std::max(size.width(), size.height()) * pixels.devicePixelRatio(),
+              "PSD toolbar draws the full thumbnail at its original aspect ratio");
+    };
+    auto palette = window.tool_palette_customization();
+    palette.two_columns = true;
+    window.apply_tool_palette_customization(palette);
+    QApplication::processEvents();
+    const auto wide_card = recent_psd->size();
+    verify_psd_thumbnail({20,60});
+    verify_psd_thumbnail({60,20});
+    const auto archive_capture = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+    if (!archive_capture.isEmpty()) recent_psd->grab().save(archive_capture + "/recent-psd-double-column.png");
+    palette.two_columns = false;
+    window.apply_tool_palette_customization(palette);
+    QApplication::processEvents();
+    verify_psd_thumbnail({60,20});
+    verify_psd_thumbnail({20,60});
+    if (!archive_capture.isEmpty()) recent_psd->grab().save(archive_capture + "/recent-psd-single-column.png");
+    require(compact_ledger && compact_ledger->isVisible() && !name->isVisible() &&
+                recent_psd->width() < wide_card.width() && recent_psd->height() < wide_card.height() &&
+                recent_psd->geometry().bottom() < compact_ledger->geometry().top() - 3,
+            "single column has a smaller separated preview and a dedicated ledger button");
+    compact_ledger->click();
+    QApplication::processEvents();
+    require(name && fee && name->isVisible() && fee->y()>name->y(),"ledger fields use a readable two-row form");
     require(fee->fontMetrics().horizontalAdvance(fee->placeholderText())+6 <= fee->width(),
             "the amount hint fits in the toolbar input");
     name->setText(QStringLiteral("小林"));
@@ -1978,7 +2452,11 @@ public:
     QMetaObject::invokeMethod(fee,"editingFinished");
     auto order=ledger::forDocument(window.document().file_info());
     require(order["customer"].toString()==QStringLiteral("小林") && order["fee"].toInteger()==30000,
-            "inline ledger fields store nickname and agreed fee");
+            "ledger fields store nickname and agreed fee");
+    window.findChild<QWidget*>("projectLedgerPopup")->hide();
+    palette.two_columns = true;
+    window.apply_tool_palette_customization(palette);
+    QApplication::processEvents();
     order["cost"]=3000;
     order["payments"]=QJsonArray{QJsonObject{{"kind","payment"},{"date",today},{"minor",30000},{"currency","CNY"}}};
     require(ledger::store(window.document().file_info(),order),"store actual payment");
@@ -2210,6 +2688,57 @@ public:
   static void check_release_workspace_features() {
     QApplication::setStyle(new AppStyle);
     using Gamut=WebExportGamut;
+    {
+      QMainWindow workspace;
+      workspace.setCentralWidget(new QWidget(&workspace));
+      workspace.resize(1000,760);
+      auto* upper = new QDockWidget("Color", &workspace);
+      upper->setObjectName("studio.propertiesDock");
+      auto* scroll = new QScrollArea(upper);
+      auto* content = new QWidget(scroll);
+      auto* contentLayout = new QVBoxLayout(content);
+      auto* field = new QLabel("Expandable options",content);
+      field->setFixedHeight(120);
+      contentLayout->addWidget(field);
+      scroll->setWidget(content);
+      scroll->setWidgetResizable(true);
+      upper->setWidget(scroll);
+      auto* lower = new QDockWidget("Actions", &workspace);
+      lower->setObjectName("studio.actionsDock");
+      lower->setWidget(new QWidget(lower));
+      workspace.addDockWidget(Qt::RightDockWidgetArea,upper);
+      workspace.splitDockWidget(upper,lower,Qt::Vertical);
+      new StudioDockColumns(&workspace,nullptr,nullptr);
+      const auto wait = [](int ms) { QEventLoop loop; QTimer::singleShot(ms,&loop,&QEventLoop::quit); loop.exec(); };
+      workspace.show();
+      wait(220);
+      const int start = lower->y();
+      int peak = 0;
+      QList<int> positions;
+      auto* animation = upper->findChild<QVariantAnimation*>("studioInspectorHeightMotion");
+      require(animation, "the stacked inspector owns a height transition");
+      QObject::connect(animation,&QVariantAnimation::valueChanged,lower,[&](const QVariant&) {
+        QTimer::singleShot(0,lower,[&] { positions.append(lower->y()); });
+      });
+      field->setFixedHeight(240);
+      wait(260);
+      peak = lower->y();
+      require(peak > start + 90 && std::ranges::any_of(positions,[&](int y) { return y>start && y<peak; }),
+              "lower panel moves through intermediate heights as the upper panel grows");
+      positions.clear();
+      field->setFixedHeight(120);
+      wait(260);
+      require(lower->y() == start && std::ranges::any_of(positions,[&](int y) { return y>start && y<peak; }),
+              "lower panel also follows the upper panel as it shrinks");
+      for (const auto theme : {ColorSchemePreference::Light, ColorSchemePreference::Dark}) {
+        ThemeManager::instance().set_preference(theme, false);
+        wait(30);
+        auto* title = upper->titleBarWidget();
+        auto* name = title->findChild<QLabel*>("studioPanelName");
+        require(name && name->width() == name->sizeHint().width() && name->width() < title->width()/2,
+                "the single panel caption keeps a compact selection outline");
+      }
+    }
     const QString stamp="2026–12–04 17:16:11";
     const QDate today(2026,12,5);
     require(preserve_assistant_date_parts(stamp,"2026-12-06 21:00:00","时间改成明天晚上9点",today)==
@@ -2345,6 +2874,11 @@ public:
       Document doc(160,80,PixelFormat::rgba8());
       doc.add_pixel_layer("Base",PixelBuffer(160,80,PixelFormat::rgba8()));
       w.add_document_session(std::move(doc),"Workspace");
+      Document portrait(120,260,PixelFormat::rgba8());
+      QImage sample(120,260,QImage::Format_RGBA8888);
+      sample.fill(QColor(74,118,176));
+      portrait.add_pixel_layer("Sample",pixels_from_image_native(sample));
+      w.add_document_session(std::move(portrait),"Portrait project.psd");
       QEventLoop wait;
       QTimer::singleShot(240,&wait,&QEventLoop::quit);
       wait.exec();
@@ -2355,6 +2889,10 @@ public:
         auto* credit=list->findChild<QLabel*>("oneStepCredit");
         require(credit && credit->isVisible() && credit->y()>list->viewport()->geometry().bottom(),
                 "OneStep credit stays below scrolling projects");
+        require(list->count()==2 && list->visualItemRect(list->item(1)).height() >
+            list->visualItemRect(list->item(0)).height(), "OneStep uses a taller portrait preview");
+        const auto capture=qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+        if (!capture.isEmpty()) list->grab().save(capture + "/one-step-portrait.png");
       }
       toggle->click();
       require(app_settings().value("studio/oneStepOpen").toBool()==!expected,"OneStep saves both states");
@@ -2532,6 +3070,16 @@ public:
     QApplication::sendEvent(entry,&cancelled);
     require(entry->placeholderText()==placeholder,"cancelled preedit restores the hint");
     entry->setPlainText("比较两张参考图");
+    entry->moveCursor(QTextCursor::End);
+    QKeyEvent newline(QEvent::KeyPress,Qt::Key_Return,Qt::NoModifier);
+    QApplication::sendEvent(entry,&newline);
+    require(entry->toPlainText().endsWith('\n') && !dialog->isVisible(),"plain Return inserts a newline without submitting");
+    entry->setPlainText("比较两张参考图");
+    QKeyEvent sendPrompt(QEvent::KeyPress,Qt::Key_Return,Qt::ControlModifier);
+    QApplication::sendEvent(entry,&sendPrompt);
+    QApplication::processEvents();
+    require(dialog->isVisible() && !entry->toPlainText().endsWith('\n'),"primary modifier Return uses the send action");
+    dialog->close();
     QKeyEvent esc(QEvent::KeyPress,Qt::Key_Escape,Qt::NoModifier);QApplication::sendEvent(entry,&esc);
     waitForAnimation();
     require(composer->height()==collapsedHeight && entry->toPlainText()=="比较两张参考图","collapse preserves draft");
@@ -2574,6 +3122,55 @@ public:
     }
     std::cout<<"PASS assistant draft, references, inline settings, light and dark score and icons"<<std::endl;
   }
+  static void check_pdf_copy(const QString& dir) {
+    MainWindow w;
+    w.show();
+    QImage source(132, 96, QImage::Format_RGBA8888);
+    source.fill(QColor(30, 120, 162));
+    Document doc(132, 96, PixelFormat::rgba8());
+    doc.add_pixel_layer("Private layer name", pixels_from_image_native(source));
+    w.add_document_session(std::move(doc), "Export document");
+    const auto destination = dir + QStringLiteral("/public-copy.pdf");
+    bool triggered = false;
+    bool selected = false;
+    QTimer driver;
+    driver.setInterval(25);
+    QObject::connect(&driver, &QTimer::timeout, &w, [&] {
+      auto* modal = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+      if (!modal) return;
+      if (!triggered && modal->objectName() == "webExportDialog") {
+        if (auto* button = modal->findChild<QPushButton*>("webExportPdfCopyButton")) {
+          triggered = true;
+          button->click();
+        }
+      } else if (auto* choose = qobject_cast<QFileDialog*>(modal); choose && !selected) {
+        selected = true;
+        choose->selectFile(destination);
+        static_cast<QDialog*>(choose)->accept();
+      } else if (auto* error = qobject_cast<QMessageBox*>(modal)) {
+        std::cerr << error->text().toStdString() << std::endl;
+        error->reject();
+      }
+    });
+    driver.start();
+    QTimer::singleShot(12000, &driver, [] {
+      if (auto* modal = qobject_cast<QDialog*>(QApplication::activeModalWidget())) modal->reject();
+    });
+    w.export_for_web();
+    QFile file(destination);
+    require(triggered && selected && file.open(QIODevice::ReadOnly), "export preview writes a PDF copy");
+    const auto bytes = file.readAll();
+    require(bytes.startsWith("%PDF-") && bytes.contains("/Subtype /Image") && bytes.contains("/Count 1"),
+            "PDF copy contains a single rendered image page");
+    for (const auto* entry : {"/Creator", "/Producer", "/Info", "/Metadata", "/CreationDate", "/ID [", "/Font", "Private layer name"})
+      require(!bytes.contains(entry), "PDF copy omits document metadata and editing structures");
+    require(w.document().layers().size() == 1, "PDF copy leaves the document intact");
+    if (const auto out = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR"); !out.isEmpty()) {
+      QFile verified(out + "/public-copy.pdf");
+      if (verified.open(QIODevice::WriteOnly)) verified.write(bytes);
+    }
+    std::cout << "PASS raster PDF export without document metadata" << std::endl;
+  }
   static void check_inspector_paints(const QString& dir) {
     MainWindow w;
     w.show();
@@ -2615,9 +3212,25 @@ public:
         if (tab == 0) {
           require(tabs->currentWidget()->findChild<QWidget*>("patchyAdvancedColorPicker") &&
                   tabs->currentWidget()->findChild<QWidget*>("documentColorStrip"),"shared picker and document colors");
+          auto* value=tabs->currentWidget()->findChild<QSpinBox*>("patchyColorValueSpin");
+          auto* alpha=tabs->currentWidget()->findChild<QSpinBox*>("patchyColorOpacitySpin");
+          auto* plane=tabs->currentWidget()->findChild<QWidget*>("patchyColorPlane");
+          require(value && alpha && plane &&
+                  value->mapToGlobal(QPoint(value->width(),0)).x() == alpha->mapToGlobal(QPoint(alpha->width(),0)).x(),
+                  "HSB row aligns with opacity");
+
           const auto capture = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
-          if (!capture.isEmpty())
-            dlg->grab().save(capture + "/shape-picker.png");
+          if (!capture.isEmpty()) {
+            for (const auto scheme : {ColorSchemePreference::Light, ColorSchemePreference::Dark}) {
+              ThemeManager::instance().set_preference(scheme, false);
+              QApplication::processEvents();
+              dlg->grab().save(capture + (scheme==ColorSchemePreference::Light ? "/shape-picker-light.png" : "/shape-picker-dark.png"));
+            }
+          }
+          const auto* opacity = tabs->currentWidget()->findChild<QWidget*>("pickerOpacity");
+          require(opacity && value->mapToGlobal(QPoint{}).y() -
+                      opacity->mapToGlobal(QPoint(0, opacity->height())).y() < 50,
+                  "shape picker keeps the sliders and numeric fields together");
         }
         if(tab==1) {
           QEventLoop previewLoop;
@@ -2976,7 +3589,13 @@ public:
       int buttons=0;
       for (auto* b : d->findChildren<QPushButton*>()) if (b->property("presetValue").isValid()) ++buttons;
       previewFits=sample && sample->height()>250 && std::abs(sample->width()*2/3-sample->height())<6 && buttons==9;
-      if(const auto out=qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR"); !out.isEmpty()) d->grab().save(out+"/watermark.png");
+      const auto out=qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+      if (!out.isEmpty()) d->grab().save(out+"/watermark-zh.png");
+      auto* language = d->findChild<QPushButton*>("proofPresetLanguage");
+      require(language && language->text() == "English", "watermark offers English presets");
+      language->click();
+      require(language->text() == "简体中文", "watermark offers returning to Chinese presets");
+      if (!out.isEmpty()) d->grab().save(out+"/watermark-en.png");
       d->reject();
     });
     edit_proof_watermark(&w,sampleMark);
@@ -3965,6 +4584,7 @@ public:
     auto* grip = bar->findChild<QToolButton*>("selectionBarHandle");
     auto* pin = bar->findChild<QToolButton*>("selectionBarPin");
     require(grip && pin && pin->isCheckable(), "drag and pin controls");
+    if (pin->isChecked()) pin->click();
     const QPoint start = grip->mapToGlobal(grip->rect().center());
     const auto barStart = bar->pos();
     for (auto type : {QEvent::MouseButtonPress, QEvent::MouseMove, QEvent::MouseButtonRelease}) {
@@ -4485,10 +5105,13 @@ int main(int argc, char **argv) {
   patchy::ui::LocalizationManager::instance().set_language(qEnvironmentVariable("PATCHY_TEST_LANGUAGE", QStringLiteral("en")), false);
   try {
     if(argc==2 && QByteArray(argv[1])=="--check-welcome-profiles"){patchy::ui::StudioActionTest::check_welcome_profiles();return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-image-tools-language"){patchy::ui::StudioActionTest::check_image_tools_language();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-ocr-bursts"){patchy::ui::StudioActionTest::check_ocr_bursts();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-release-panels"){patchy::ui::StudioActionTest::check_release_panels();return 0;}
     if(argc==3 && QByteArray(argv[1])=="--check-calibrated-amount"){patchy::ui::StudioActionTest::check_calibrated_amount(QString::fromLocal8Bit(argv[2]));return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-character-font-weights"){patchy::ui::StudioActionTest::check_character_font_weights();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-picker-and-pin"){patchy::ui::StudioActionTest::check_picker_and_pin();return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-image-studio"){patchy::ui::StudioActionTest::check_image_studio();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-image-intent"){patchy::ui::StudioActionTest::check_image_intent();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-focus-tools"){patchy::ui::StudioActionTest::check_focus_tools(tmp.path());return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-release-workspace-features"){patchy::ui::StudioActionTest::check_release_workspace_features();return 0;}
@@ -4561,6 +5184,9 @@ int main(int argc, char **argv) {
     }
     if (argc == 2 && QByteArray(argv[1]) == "--check-design-controls") {
       patchy::ui::StudioActionTest::check_design_controls(); return 0;
+    }
+    if (argc == 2 && QByteArray(argv[1]) == "--check-pdf-copy") {
+      patchy::ui::StudioActionTest::check_pdf_copy(tmp.path()); return 0;
     }
     if (argc == 2 && QByteArray(argv[1]) == "--check-design-workflow") {
       patchy::ui::StudioActionTest::check_design_workflow(tmp.path());

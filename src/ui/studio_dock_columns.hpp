@@ -12,6 +12,7 @@
 #include <QLabel>
 #include <QMainWindow>
 #include <QTimer>
+#include <QVariantAnimation>
 #include <QTabBar>
 #include <QSet>
 #include <QScrollArea>
@@ -162,7 +163,7 @@ public:
       name->setObjectName("studioPanelName");
       name->setAttribute(Qt::WA_TransparentForMouseEvents);
       connect(d, &QWidget::windowTitleChanged, name, &QLabel::setText);
-      row->addWidget(name,1);
+      row->addWidget(name,1,Qt::AlignLeft | Qt::AlignVCenter);
       auto button = [&](QString text) {
         auto *b = new StudioHeaderButton(title);
         b->setText(text);
@@ -289,7 +290,8 @@ private:
             other->y() >= dock->y() + dock->height() - 3;
       });
     }
-    int limit = QWIDGETSIZE_MAX, floor = 0;
+    auto* motion = dock->findChild<QVariantAnimation*>(QStringLiteral("studioInspectorHeightMotion"),
+                                                       Qt::FindDirectChildrenOnly);
     if (stacked) {
       auto* content = scroll->widget();
       const int width = scroll->viewport()->width();
@@ -299,15 +301,36 @@ private:
       const int available = window_->height() - dock->y() - 130;
       const int fullHeight = title + std::max({desired,content->minimumSizeHint().height(),120}) +
           2 * scroll->frameWidth() + 6;
-      limit = std::min(fullHeight,std::max(available,180));
-      floor = limit;
+      const int limit = std::min(fullHeight,std::max(available,180));
       const auto scrollPolicy = fullHeight <= limit ? Qt::ScrollBarAlwaysOff : Qt::ScrollBarAsNeeded;
+      if (!motion) {
+        motion = new QVariantAnimation(dock);
+        motion->setObjectName(QStringLiteral("studioInspectorHeightMotion"));
+        motion->setEndValue(limit);
+        motion->setDuration(180);
+        motion->setEasingCurve(QEasingCurve::OutCubic);
+        connect(motion,&QVariantAnimation::valueChanged,dock,[dock](const QVariant& value) {
+          if (value.isValid()) dock->setFixedHeight(value.toInt());
+        });
+        dock->setFixedHeight(limit);
+      } else if (motion->endValue().toInt() != limit) {
+        motion->stop();
+        {
+          const QSignalBlocker blocker(motion);
+          motion->setStartValue(dock->height());
+          motion->setEndValue(limit);
+        }
+        motion->start();
+      }
       if (scroll->verticalScrollBarPolicy() != scrollPolicy) scroll->setVerticalScrollBarPolicy(scrollPolicy);
+      return;
     }
-    if (!stacked && scroll->verticalScrollBarPolicy() != Qt::ScrollBarAsNeeded)
+
+    delete motion;
+    if (scroll->verticalScrollBarPolicy() != Qt::ScrollBarAsNeeded)
       scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-    if (dock->minimumHeight() != floor) dock->setMinimumHeight(floor);
-    if (dock->maximumHeight() != limit) dock->setMaximumHeight(limit);
+    if (dock->minimumHeight() != 0) dock->setMinimumHeight(0);
+    if (dock->maximumHeight() != QWIDGETSIZE_MAX) dock->setMaximumHeight(QWIDGETSIZE_MAX);
   }
   bool onScreen(QDockWidget *d) const {
     return d->isVisible() && !d->isFloating() &&

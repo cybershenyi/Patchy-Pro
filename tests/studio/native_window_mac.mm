@@ -10,6 +10,7 @@
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QListWidget>
+#include <QMenu>
 #include "ui/theme_manager.hpp"
 #include "ui/theme_palette.hpp"
 #include <QLabel>
@@ -142,6 +143,25 @@ void check_native_dealer(const QString& temp) {
         throw std::runtime_error("incomplete themed reference border");
     }
   }
+  auto* modelMenu = board->findChild<QPushButton*>("dealerAddModel")->findChild<QMenu*>();
+  for (auto* action : modelMenu->actions()) {
+    if (!action->text().startsWith("gpt-image")) continue;
+    action->trigger();
+    break;
+  }
+  QApplication::processEvents();
+  QList<QFrame*> openAiCards;
+  for (auto* card : board->findChildren<QFrame*>("dealerModel")) {
+    auto* choice = card->findChild<QCheckBox*>();
+    if (card->isVisible() && choice && choice->text().startsWith("gpt-image")) openAiCards.append(card);
+  }
+  if (openAiCards.size() != 2 ||
+      openAiCards.front()->property("dealerBrandAccent") != openAiCards.back()->property("dealerBrandAccent"))
+    throw std::runtime_error("both OpenAI variants must share a dealer accent");
+  const auto portrait = [](QFrame* card) { return card->findChild<QLabel*>("dealerModelPortrait")->pixmap().toImage(); };
+  if (portrait(openAiCards.front()).isNull() || portrait(openAiCards.front()) != portrait(openAiCards.back()))
+    throw std::runtime_error("both OpenAI variants must share an avatar");
+
   NSWindow* floating = reinterpret_cast<NSView*>(board->winId()).window;
   NSButton* close = [floating standardWindowButton:NSWindowCloseButton];
   if (!floating || !floating.movable || floating.sheetParent || !close || close.hidden || !close.enabled ||

@@ -1060,6 +1060,18 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     button->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     button->setMinimumHeight(std::max(27, button->fontMetrics().height() + 6));
   };
+  auto* imageStudio = new QToolButton(toolbar);
+  imageStudio->setObjectName("studioImageGeneration");
+  imageStudio->setIcon(QIcon(QStringLiteral(":/patchy/studio/ai-image-generation.svg")));
+  align_feature_button(imageStudio);
+  register_retranslation([imageStudio] {
+    const auto title = LocalizationManager::instance().current_language().startsWith("zh")
+        ? QStringLiteral("AI 生图") : QStringLiteral("AI image generation");
+    imageStudio->setText(title);
+    imageStudio->setToolTip(title);
+  });
+  connect(imageStudio, &QToolButton::clicked, this, &MainWindow::open_image_generation_studio);
+  toolbar->addWidget(imageStudio);
   auto* pin_image = new PinReferenceButton(toolbar);
   align_feature_button(pin_image);
   register_retranslation([pin_image] {
@@ -1316,10 +1328,12 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     }
     if (!has_active_document()) { ocr->setChecked(false); return; }
     finish_active_text_editor();
-    QString error;
-    const auto source = ocr_source_image(document(),std::nullopt,std::nullopt,&error);
-    if (!source) { ocr->setChecked(false); show_status_error(error); return; }
-    show_ocr_clipboard(this,source->image,session().title,canvas_);
+    show_big_bang_document(this, canvas_, session().title, document(), session().revision, [this](QWidget* owner) {
+      if (owner == canvas_) finish_active_text_editor();
+      if (const auto* target = session_for_canvas(dynamic_cast<CanvasWidget*>(owner))) {
+        retry_big_bang_document(this, owner, target->document, target->revision);
+      }
+    });
   });
   auto& proofs = ProofWatermarks::instance();
   auto* eye = new QToolButton(toolbar);

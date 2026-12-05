@@ -6,6 +6,7 @@
 #include "ui/canvas_types.hpp"
 
 #include <QDialog>
+#include <QSet>
 #include <QElapsedTimer>
 #include <QMargins>
 #include <QHash>
@@ -85,6 +86,20 @@ class OpenAiImagesDialog final : public QDialog {
   // then have nowhere to go.
   explicit OpenAiImagesDialog(MainWindow* window, QWidget* parent = nullptr, bool docked = false);
   void show_operation(Tab tab, bool focus_prompt = true);
+  [[nodiscard]] int operation() const;
+  void set_account_page_only(bool enabled);
+
+ Q_SIGNALS:
+  void account_verification_changed();
+
+ public:
+  struct GenerationAccount {
+    QString id, name, model, key;
+    QUrl endpoint;
+    openai::Provider provider;
+  };
+  [[nodiscard]] QList<GenerationAccount> generation_accounts() const;
+
   bool stage_assistant_request(Tab tab, const QString& prompt, const QList<QImage>& references, bool dealer);
   bool wants_selection_preview() const;
   void set_selection_preview(const QImage& image, QSize bounds = {});
@@ -99,6 +114,7 @@ class OpenAiImagesDialog final : public QDialog {
   // and the focus is not in a text field, so Ctrl+V adds a reference instead of pasting into
   // the document.
   bool eventFilter(QObject* watched, QEvent* event) override;
+  void changeEvent(QEvent* event) override;
 
  public:
 
@@ -122,7 +138,11 @@ class OpenAiImagesDialog final : public QDialog {
 
  private:
   bool docked_;
+  std::function<void()> retranslate_panel_;
+  bool key_storage_failed_{};
+  QSize selection_preview_bounds_;
   void build_ui();
+  void report_key_storage_failure();
   void load_settings();
   void save_settings() const;
   // The key in the field, remembered in (or cleared from) the system store as the
@@ -322,6 +342,9 @@ class OpenAiImagesDialog final : public QDialog {
   std::unique_ptr<openai::KeyStore> ark_store_{openai::make_seedream_key_store()};
   bool remember_openai_{};
   void save_remembered_key();
+  std::function<void(bool)> account_workbench_;
+  QSet<int> verified_accounts_;
+  bool account_workbench_visible_{};
   QUrl openai_url_;
   QLineEdit* key_edit_{nullptr};
   QLabel* key_state_{nullptr};

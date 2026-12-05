@@ -1,10 +1,47 @@
-# Patchy Pro 2026 中文定制版
+# Patchy Pro
 
-Patchy Pro 是基于开源图像编辑器 Patchy 的中文 PSD 编辑器。你可以在同一张画布上圈选多处交给 AI 修图，并排比较不同模型的返图，再把导出的成品直接拖进聊天窗口。
+Patchy Pro is an open-source PSD editor built on [Patchy](https://github.com/SethRobinson/Patchy) for macOS and Windows. It supports Chinese and English and is designed to make everyday Photoshop workflows less repetitive, with practical ideas from other creative tools and features built for PSD work.
 
-**1.46.48 Beta** · [下载 macOS 版（Apple 芯片）](https://github.com/ikun2027/Patchy-Pro/releases/download/studio-v1.46.48/Patchy-Pro-1.46.48-Beta-arm64.dmg) · [Windows 1.46.48（x64 便携包）](https://github.com/ikun2027/Patchy-Pro/releases/download/studio-v1.46.48/Patchy-Pro-1.46.48-Beta-windows-x64.zip) · [本版更新](docs/releases/studio-v1.46.48-zh-CN.md) · [版本记录](https://github.com/ikun2027/Patchy-Pro/releases)
+Patchy Pro 是基于开源 Patchy 的中英双语 PSD 编辑器，适用于 macOS 和 Windows。它把常见的 PS 繁琐操作做得更顺手，吸收其他创作工具的好用设计，也为 PSD 工作流做了自己的改进。
 
-Mac 打开 DMG 后将 App 拖入「应用程序」。此测试版使用本地签名，尚未经过 Apple 公证。Windows 请完整解压 ZIP，再运行 `patchy.exe`。
+[Download for macOS and Windows / 下载](https://github.com/ikun2027/Patchy-Pro/releases) · [中文功能清单](docs/studio-feature-inventory.md) · [本版更新日志](docs/releases/studio-v1.46.50-zh-CN.md)
+
+## At a glance / 功能总览
+
+| What slows you down / 常见痛点 | What feels better / 顺手之处 | Feature / 功能 |
+| --- | --- | --- |
+| Compare AI edits one model at a time / 多模型改图要来回切换 | Send one prompt and compare outputs side by side / 一次发给多个模型，并排挑结果 | **Model Dealer / 发牌手** |
+| Retype text from screenshots / 截图文字要手动重输 | Click recognized words, drag across phrases, or edit recognized text on canvas / 点词、框选复制，也能在画布上改字 | **Big Bang OCR / 大爆炸与究极大爆炸** |
+| Switch PSDs just to move a layer / 跨工程复制图层反复切标签 | See open projects as cards and transfer layers directly / 看缩略图找工程，直接把图层拖过去 | **OneStep 项目栏** |
+| Export and then hunt for the output / 导出后还要翻目录找成品 | Drag out the exported image, rename related files, or reopen the recent PSD / 成品可直接拖出，关联文件可改名，也能快速回到 PSD | **Quick export and archive / 快速导出与归档** |
+| Rebuild the same workspace on another computer / 换电脑后重新配置布局 | Move shortcuts, actions, and workspace layouts together / 快捷键、动作与布局可集中迁移 | **Workspace backup / 工作区备份** |
+
+![Model Dealer model cards / 发牌手多模型卡片](docs/releases/images/147-dealer-deck.png)
+
+| Compact picker in light and dark themes / 浅色与暗色取色器 | OneStep portrait preview / OneStep 竖图预览 |
+| --- | --- |
+| ![Light and dark picker / 取色器主题切换](docs/releases/images/150-picker-themes.gif) | ![Taller portrait preview / 竖图原比例预览](docs/releases/images/150-onestep-portrait.png) |
+
+**Install / 安装** — On Apple silicon, open the DMG and drag Patchy Pro to Applications. The beta uses local signing and has no Apple notarization. On Windows x64, extract the complete ZIP before running `patchy.exe`.
+
+Apple 芯片的 Mac 打开 DMG 后将 App 拖入「应用程序」。本测试版使用本地签名，尚未经过 Apple 公证。Windows x64 请完整解压 ZIP 后运行 `patchy.exe`。
+
+<details>
+<summary>More screenshots / 更多界面演示</summary>
+
+![Switch built-in watermark templates to English / 切换英文水印预设](docs/releases/images/150-watermark-language.gif)
+
+![Selection tools on canvas / 画布选区工具](docs/releases/images/selection-mist-light.png)
+
+</details>
+
+## 本版更新
+
+- AI 生图创作台、统一 API 账户与发牌手布局。
+- 紧凑取色器、圆角锚点和一键切换英文水印预设。
+- OneStep 长图缩略图和双击项目名称重命名。
+
+[查看中文详细更新日志](docs/releases/studio-v1.46.50-zh-CN.md) · [往期版本](https://github.com/ikun2027/Patchy-Pro/releases)
 
 ## 欢迎页与声音
 

@@ -40,6 +40,8 @@
 #include <QDesktopServices>
 #include <QDir>
 #include "ui/project_ledger.hpp"
+#include "ui/start_panel.hpp"
+#include "ui/recent_thumbnails.hpp"
 #include "ui/tool_palette_layout.hpp"
 #include "ui/wayland_popup_anchor.hpp"
 
@@ -2211,7 +2213,25 @@ void MainWindow::build_tool_palette(ActionBuildContext& ctx) {
     statusBar()->showMessage(project_ledger::label("刚保存的 PSD 已被移动或删除", "The last saved PSD was moved or deleted"), 5000);
     const auto folder = QFileInfo(path).absolutePath();
     if (QDir(folder).exists()) QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
+  }, [this] {
+    for (const auto& path : recent_files_) {
+      if (QFileInfo(path).suffix().compare(QStringLiteral("psd"), Qt::CaseInsensitive) == 0) return path;
+    }
+    return QString{};
+  }, [this](const QString& path) {
+    if (const auto* target = session_for_file_path(path); target && target->canvas && !session_is_modified(*target)) {
+      const auto image = target->canvas->current_composite();
+      if (!image.isNull()) return image.scaled(120, 120, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    }
+    if (start_panel_) {
+      auto& cache = start_panel_->recent_thumbnails();
+      if (const auto* cached = cache.image(path)) return *cached;
+      if (has_active_document() && !unattended_automation()) cache.request(path);
+    }
+    return QImage{};
   });
+  connect(&start_panel_->recent_thumbnails(), &RecentThumbnailCache::thumbnail_changed,
+          tool_palette_footer_, &ToolPaletteFooter::refresh_archive);
   register_retranslation([this] {
     tool_palette_footer_->retranslate_ledger();
     tool_palette_footer_->refresh_archive();
@@ -2417,6 +2437,7 @@ void MainWindow::apply_tool_palette_footer_rows() {
   if (tool_palette_footer_ == nullptr) {
     return;
   }
+  tool_palette_footer_->set_single_column(!tool_palette_customization_.two_columns);
   const auto& hidden = tool_palette_customization_.hidden_footer_items;
   tool_palette_footer_->set_shown_rows(!hidden.contains(QLatin1String(kToolPaletteColorsId)),
                                        !hidden.contains(QLatin1String(kToolPaletteQuickMaskId)),

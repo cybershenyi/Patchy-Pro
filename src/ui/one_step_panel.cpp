@@ -21,11 +21,18 @@
 
 namespace patchy::ui {
 namespace {
+constexpr int kPreviewHeightRole = Qt::UserRole + 6;
+constexpr int kLandscapePreviewHeight = 88;
+constexpr int kMaximumPreviewHeight = 244;
+
+int caption_height(const QFontMetrics& font) { return 2 * font.lineSpacing(); }
+
 class ProjectCard final : public QStyledItemDelegate {
  public:
   using QStyledItemDelegate::QStyledItemDelegate;
-  QSize sizeHint(const QStyleOptionViewItem& opt,const QModelIndex&) const override {
-    return {144,88+2*opt.fontMetrics.lineSpacing()+12};
+  QSize sizeHint(const QStyleOptionViewItem& opt,const QModelIndex& index) const override {
+    return {144, std::max(kLandscapePreviewHeight, index.data(kPreviewHeightRole).toInt()) +
+                     caption_height(opt.fontMetrics) + 12};
   }
   void paint(QPainter* p,const QStyleOptionViewItem& opt,const QModelIndex& index) const override {
     p->save();
@@ -78,17 +85,15 @@ OneStepPanel::OneStepPanel(QTabWidget* tabs) : QListWidget(tabs), tabs_(tabs), s
   credit_->setObjectName("oneStepCredit");
   credit_->setAlignment(Qt::AlignCenter);
   credit_->setWordWrap(true);
-  auto credit_font = credit_->font();
-  if (credit_font.pointSizeF() > 2) credit_font.setPointSizeF(credit_font.pointSizeF() - 1);
-  credit_->setFont(credit_font);
-  set_themed_style(*credit_,"color:@text_secondary;background:transparent;");
+  credit_->setTextFormat(Qt::RichText);
+  set_themed_style(*credit_,"font-size:10px;font-weight:normal;color:@text_disabled;background:transparent;");
   layoutCredit();
   setViewMode(QListView::ListMode);
   setItemDelegate(new ProjectCard(this));
   setFlow(QListView::TopToBottom);
   setMovement(QListView::Static);
   setWrapping(false);
-  setUniformItemSizes(true);
+  setUniformItemSizes(false);
   setSpacing(0);
   setContextMenuPolicy(Qt::CustomContextMenu);
   connect(this,&QWidget::customContextMenuRequested,this,[this](QPoint pos) {
@@ -144,11 +149,14 @@ OneStepPanel::OneStepPanel(QTabWidget* tabs) : QListWidget(tabs), tabs_(tabs), s
 void OneStepPanel::layoutCredit() {
   if (!credit_) return;
   const bool zh=LocalizationManager::instance().current_language().startsWith("zh");
-  credit_->setText(zh ? QStringLiteral("灵感来源于\n锤子科技OneStep") : QStringLiteral("Inspired by\nSmartisan OneStep"));
-  const int w=std::max(1,width()-12);
-  const int h=std::max(credit_->fontMetrics().height(),credit_->heightForWidth(w))+8;
-  if(viewportMargins().bottom()!=h) setViewportMargins(0,0,0,h);
-  credit_->setGeometry(6,height()-h,w,h);
+  credit_->setText(zh ? QStringLiteral("<p style='line-height:125%'>灵感来源于<br>锤子科技 OneStep</p>")
+                      : QStringLiteral("<p style='line-height:125%'>Inspired by<br>Smartisan OneStep</p>"));
+  constexpr int side = 8, top = 6, bottom = 9;
+  const int width = std::max(1,this->width()-2*side);
+  const int text_height = std::max(credit_->fontMetrics().height(),credit_->heightForWidth(width));
+  const int footer = top + text_height + bottom;
+  if (viewportMargins().bottom()!=footer) setViewportMargins(0,0,0,footer);
+  credit_->setGeometry(side,height()-text_height-bottom,width,text_height);
 }
 void OneStepPanel::resizeEvent(QResizeEvent* e) {
   QListWidget::resizeEvent(e);
@@ -203,7 +211,21 @@ void OneStepPanel::sync() {
     row->setToolTip(doc.title);
     if (!row->data(Qt::UserRole+1).isValid() || row->data(Qt::UserRole+1).toLongLong() != doc.revision) {
       const auto image = thumbnail(doc.id);
-      if (!image.isNull()) row->setIcon(QPixmap::fromImage(image.scaled(iconSize()*devicePixelRatioF(),Qt::KeepAspectRatio,Qt::SmoothTransformation)));
+      if (image.isNull()) {
+        row->setIcon({});
+        row->setData(kPreviewHeightRole, {});
+      } else {
+        const auto preview_height = image.height() > image.width()
+            ? std::clamp(qRound(double(iconSize().width()) * image.height() / image.width()),
+                         kLandscapePreviewHeight, kMaximumPreviewHeight)
+            : kLandscapePreviewHeight;
+        row->setData(kPreviewHeightRole, preview_height);
+        const auto scale = devicePixelRatioF();
+        auto preview = QPixmap::fromImage(image.scaled(QSize(iconSize().width(), preview_height) * scale,
+                                                       Qt::KeepAspectRatio, Qt::SmoothTransformation));
+        preview.setDevicePixelRatio(scale);
+        row->setIcon(QIcon(preview));
+      }
       row->setData(Qt::UserRole+1, doc.revision);
     }
     if (doc.active && !reordering_) setCurrentItem(row);
@@ -267,6 +289,23 @@ void OneStepPanel::mousePressEvent(QMouseEvent* e) {
     if (auto* card=itemAt(press_)) pressed_=card->data(Qt::UserRole).toLongLong();
   }
   QListWidget::mousePressEvent(e);
+}
+void OneStepPanel::mouseDoubleClickEvent(QMouseEvent* event) {
+  auto* card = itemAt(event->position().toPoint());
+  if (event->button() == Qt::LeftButton && card && rename) {
+    const QRect bounds = visualItemRect(card);
+    const QRect caption = bounds.adjusted(0, bounds.height() - caption_height(fontMetrics()) - 11, 0, 0);
+    if (caption.contains(event->position().toPoint())) {
+      auto anchor = caption;
+      anchor.moveTopLeft(viewport()->mapToGlobal(anchor.topLeft()));
+      const auto id = card->data(Qt::UserRole).toLongLong();
+      pressed_.reset();
+      QTimer::singleShot(0, this, [this, id, anchor] { rename(id, anchor); });
+      event->accept();
+      return;
+    }
+  }
+  QListWidget::mouseDoubleClickEvent(event);
 }
 void OneStepPanel::mouseMoveEvent(QMouseEvent* e) {
   const auto pos=e->position().toPoint();

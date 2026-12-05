@@ -10346,6 +10346,7 @@ public:
     return index.data(Qt::DisplayRole).toString();
   }
   QStringList splitPath(const QString& path) const override {
+    if (model()->property("characterFontSearchResults").toBool()) return {path};
     const auto brand = font_brand_search_family(path);
     if (brand.isEmpty()) return QCompleter::splitPath(path);
     // A real family with this exact name still wins over the brand alias.
@@ -10368,8 +10369,10 @@ public:
     search->setCaseSensitivity(Qt::CaseInsensitive);
     search->setCompletionRole(Qt::UserRole + 1);
     search->setFilterMode(Qt::MatchContains);
-    search->setMaxVisibleItems(20);
-    setMaxVisibleItems(20);
+    constexpr int maxVisibleFontRows = 40;
+    search->setMaxVisibleItems(maxVisibleFontRows);
+    search->popup()->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    use_scrolling_list_popup(*this,maxVisibleFontRows);
     setCompleter(search);
     connect(lineEdit(), &QLineEdit::textEdited, this, [this](const QString& query) {
       update_app_suggestions(query);
@@ -10413,37 +10416,74 @@ protected:
 
 private:
   void update_app_suggestions(const QString& query) {
-    const auto candidates = font_app_search_families(query);
-    if (candidates.isEmpty()) {
-      if (completer()->model() != model()) completer()->setModel(model());
-      return;
+    auto* search = completer();
+    if (search->model() != model()) search->setModel(model());
+    if (query.trimmed().isEmpty()) return;
+    if (!app_suggestions_) {
+      app_suggestions_ = new QStandardItemModel(this);
+      app_suggestions_->setProperty("characterFontSearchResults", true);
     }
-    if (!app_suggestions_) app_suggestions_ = new QStandardItemModel(this);
     app_suggestions_->clear();
-    const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
-    for (const auto& candidate : candidates) {
-      QString label;
-      for (int row = 0; row < count(); ++row) {
-        const auto family = itemData(row).toString();
-        if (family.isEmpty()) continue;
-        if (font_brand_family_matches(family, candidate) || font_brand_family_matches(itemText(row), candidate)) {
-          label = itemText(row);
-          break;
+    const auto append = [&](const QString& label, const QString& family, const QString& style = QString()) {
+      auto* item = new QStandardItem(label);
+      item->setData(family, Qt::UserRole);
+      item->setData(query, Qt::UserRole + 1);
+      item->setData(style, Qt::UserRole + 2);
+      if (family.isEmpty()) {
+        item->setEnabled(false);
+        item->setForeground(theme().text_secondary);
+      }
+      app_suggestions_->appendRow(item);
+    };
+    const auto append_family = [&](const QString& label, const QString& family) {
+      append(label, family);
+      const auto styles = available_text_family_styles(family);
+      if (styles.size() > 1)
+        for (const auto& style : styles) append(QStringLiteral("　") + style, family, style);
+    };
+    const auto candidates = font_app_search_families(query);
+    const auto append_matches = [&](QSet<QString>& seen) {
+      search->setCompletionPrefix(query);
+      auto* matches = search->completionModel();
+      for (int row = 0; row < matches->rowCount(); ++row) {
+        const auto hit = matches->index(row, 0);
+        const auto family = hit.data(Qt::UserRole).toString();
+        if (family.isEmpty() || seen.contains(family)) continue;
+        seen.insert(family);
+        append_family(hit.data().toString(), family);
+      }
+    };
+    QSet<QString> seen;
+    if (candidates.isEmpty()) {
+      append_matches(seen);
+    } else {
+      const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+      for (const auto& candidate : candidates) {
+        int matching_row = -1;
+        for (int row = 0; row < count(); ++row) {
+          const auto family = itemData(row).toString();
+          if (!family.isEmpty() && (font_brand_family_matches(family, candidate) ||
+                                   font_brand_family_matches(itemText(row), candidate))) {
+            matching_row = row;
+            break;
+          }
+        }
+        if (matching_row >= 0) {
+          const auto family = itemData(matching_row).toString();
+          if (!seen.contains(family)) {
+            seen.insert(family);
+            append_family(itemText(matching_row),family);
+          }
+        } else {
+          const auto label = zh && candidate == QStringLiteral("PingFang SC") ? QStringLiteral("苹方 SC") : candidate;
+          append(label + (zh ? QStringLiteral("（未安装）") : QStringLiteral(" (Not installed)")), {});
         }
       }
-      const bool installed = !label.isEmpty();
-      if (!installed) label = candidate + (zh ? QStringLiteral("（未安装）") : QStringLiteral(" (Not installed)"));
-      auto* suggestion = new QStandardItem(label);
-      suggestion->setData(query, Qt::UserRole + 1);
-      if (!installed) {
-        suggestion->setEnabled(false);
-        suggestion->setForeground(theme().text_secondary);
-      }
-      app_suggestions_->appendRow(suggestion);
+      append_matches(seen);
     }
-    if (completer()->model() != app_suggestions_) completer()->setModel(app_suggestions_);
-    completer()->setCompletionPrefix(query);
-    if (lineEdit()->hasFocus()) completer()->complete();
+    search->setModel(app_suggestions_);
+    search->setCompletionPrefix(query);
+    if (lineEdit()->hasFocus()) search->complete();
   }
 
   QStandardItemModel* app_suggestions_ = nullptr;
@@ -10500,6 +10540,42 @@ QComboBox* make_character_font_combo(QWidget* parent) {
   auto* combo = new CharacterFamilyCombo(parent);
   combo->setProperty("systemFontFamilyList",true);
   return combo;
+}
+
+void connect_character_font_choice(QComboBox* combo, QObject* receiver,
+                                   std::function<void(const QString&, const QString&)> choice) {
+  QObject::connect(combo, &QComboBox::activated, receiver, [combo, choice](int index) {
+    const auto family = combo->itemData(index).toString();
+    if (!family.isEmpty()) choice(family, {});
+  });
+  QObject::connect(combo->completer(), qOverload<const QModelIndex&>(&QCompleter::activated),
+                   receiver, [combo, choice](const QModelIndex& index) {
+    const auto style = index.data(Qt::UserRole + 2).toString();
+    const auto family = index.data(Qt::UserRole).toString();
+    if (style.isEmpty() || family.isEmpty()) return;
+    combo->setCurrentIndex(combo->findData(family));
+    combo->setEditText(font_display_names().display_name(family));
+    choice(family, style);
+  });
+}
+
+void MainWindow::select_character_font_face(const QString& family, const QString& style) {
+  if (style.isEmpty()) {
+    text_font_combo_->setCurrentFont(QFont(family));
+    return;
+  }
+  {
+    const QSignalBlocker blocker(text_font_combo_);
+    text_font_combo_->setCurrentFont(QFont(family));
+  }
+  const auto flags = text_style_flags_for_style(family, style);
+  refresh_text_style_combo(family, style, flags.bold, flags.italic);
+  apply_text_character_edit([this, &family, &style](QTextEdit& editor) {
+    apply_text_family_to_editor(editor, family);
+    apply_text_style_to_editor(editor, style);
+    relayout_text_editor(&editor, true);
+    return true;
+  });
 }
 
 void sync_character_font_combo(QComboBox* combo, const QString& family) {
@@ -10576,11 +10652,9 @@ void MainWindow::open_text_character_dialog() {
           ? SpinUnit::Points
           : SpinUnit::Pixels);
   field(1,0,QStringLiteral("T↕"),tr("Size:"),size);
-  connect(family, &QComboBox::activated, this, [this, family](int index) {
-    const auto chosen = family->itemData(index).toString();
-    if (chosen.isEmpty()) return;
+  connect_character_font_choice(family, this, [this](const QString& chosen, const QString& style) {
     record_recent_font_family(chosen);
-    text_font_combo_->setCurrentFont(QFont(chosen));
+    select_character_font_face(chosen, style);
     QTimer::singleShot(0, this, [this] {
       if (!canvas_) return;
       canvas_->window()->activateWindow();

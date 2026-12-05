@@ -28,7 +28,7 @@ struct InspectorPaint {
   QImage imported{};
 };
 
-std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget* canvas,
+std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, QWidget* dock_edge, CanvasWidget* canvas,
                                                    InspectorPaint initial, const PatternStore& patterns,
                                                    QRect area,
                                                    std::function<void(std::optional<InspectorPaint>)> preview);

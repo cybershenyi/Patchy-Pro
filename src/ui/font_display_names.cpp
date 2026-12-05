@@ -1,5 +1,6 @@
 #include <QFile>
 #include "ui/font_display_names.hpp"
+#include <QMap>
 
 #include "ui/app_settings.hpp"
 #include "ui/font_face_name_index.hpp"
@@ -340,6 +341,7 @@ bool font_brand_family_matches(const QString& family, const QString& brandFamily
   if (brandFamily.isEmpty()) return false;
   const QString key = family.simplified();
   const auto target = font_brand_key(brandFamily);
+  if (target==QStringLiteral("pingfangsc") && font_brand_key(key)==QStringLiteral("苹方sc")) return true;
   // Some installed releases join the brand and Sans (for example OPPOSans 2.0).
   for (qsizetype i=1; i<key.size(); ++i) {
     const auto boundary = key[i];
@@ -349,9 +351,24 @@ bool font_brand_family_matches(const QString& family, const QString& brandFamily
   return font_brand_key(key)==target;
 }
 
-QStringList font_app_search_families(const QString& query) {
+QStringList apple_font_search_families(const QString& query) {
   static const auto aliases = [] {
-    QHash<QString, QStringList> rows;
+    QSet<QString> keys;
+    for (const auto* name : {"apple","果","果子","苹","平方","旧金山","库克","tim","iPhone","iOS",
+                             "iPad","mac","苹方","sf","pf","苹果","苹方SC","PingFang SC",
+                             "SF Pro Text","SF Pro Display","mod的苹方+text","mod的苹方+display"})
+      keys.insert(font_brand_key(QString::fromUtf8(name)));
+    return keys;
+  }();
+  if (!aliases.contains(font_brand_key(query))) return {};
+  return {QStringLiteral("mod的苹方+text"),QStringLiteral("mod的苹方+display"),QStringLiteral("PingFang SC"),
+          QStringLiteral("SF Pro Text"),QStringLiteral("SF Pro Display")};
+}
+
+QStringList font_app_search_families(const QString& query) {
+  if (auto apple = apple_font_search_families(query); !apple.isEmpty()) return apple;
+  static const auto aliases = [] {
+    QMap<QString, QStringList> rows;
     const auto add = [&rows](std::initializer_list<const char*> names, std::initializer_list<const char*> fonts) {
       QStringList families;
       for (const auto* font : fonts) families.append(QString::fromUtf8(font));
@@ -360,7 +377,7 @@ QStringList font_app_search_families(const QString& query) {
     add({"支付宝", "Alipay"}, {"AlibabaSans102 V2 Num_Alipay", "AlipayNumber"});
     add({"微信", "微信支付", "WeChat", "Weixin"}, {"WeChat Sans Std", "WeChat Sans SS", "WeChatNumber-151125"});
     add({"美团", "Meituan"}, {"MT New Digital Display", "Meituan Digital Type", "MTfin2.0", "MTfin3.0", "Meituan Type"});
-    add({"京东", "JD", "Jingdong"}, {"京东正黑 V2.3", "JDZhengHei V2.0", "JDZhengHT", "新京东金融数字体", "京东金融数字体"});
+    add({"京东", "JD", "Jingdong", "狗东", "刘强东", "某东"}, {"京东正黑 V2.3", "JDZhengHei V2.0", "JDZhengHT", "新京东金融数字体", "京东金融数字体"});
     add({"抖音", "Douyin"}, {"Douyin Sans", "Douyin Number", "Douyin Number ABC", "Byte Number"});
     add({"拼多多", "PDD", "Pinduoduo"}, {"PDD Sans Std06"});
     add({"Keep"}, {"KeepSans", "KeepDisplay", "Keep 2.0"});
@@ -370,7 +387,7 @@ QStringList font_app_search_families(const QString& query) {
     add({"同花顺", "THS"}, {"THS JinRongTi", "THS Money font"});
     add({"Uber", "优步"}, {"Uber Move", "Uber Move Text", "Uber Move Mono"});
     add({"飞猪", "Fliggy"}, {"Fliggy Sans 102", "Alibaba Sans 102", "Alibaba Sans 102 v1 TaoBao"});
-    add({"淘宝", "Taobao"}, {"Alibaba Sans 102 v1 TaoBao", "ALIBABA Font", "AlipayNumber"});
+    add({"淘宝", "Taobao", "某宝"}, {"Alibaba Sans 102 v1 TaoBao", "ALIBABA Font", "AlipayNumber"});
     add({"高德", "高德地图", "Amap"}, {"AmapNumber", "Alibaba Sans 102", "AlipayNumber"});
     add({"同程", "同程旅行", "同城旅行", "Tongcheng"}, {"TongChengCurrency"});
     add({"今日水印相机", "今日水印", "Xhey"}, {"Alimama ShuHeiTi", "BebasDaka", "DIN Alternate-Elvis", "HYQiHeiX2"});
@@ -379,7 +396,25 @@ QStringList font_app_search_families(const QString& query) {
     add({"闲鱼", "Xianyu", "Idlefish"}, {"XIANYU beta", "TEMAI", "Alibaba PuHuiTi 2.0 95 ExtraBold"});
     return rows;
   }();
-  return aliases.value(font_brand_key(query));
+  const auto key = font_brand_key(query);
+  if (key.isEmpty()) return {};
+  if (const auto exact = aliases.constFind(key); exact != aliases.cend()) return exact.value();
+  QStringList matches;
+  QSet<QString> seen;
+  const auto append = [&](const QStringList& families) {
+    for (const auto& family : families) {
+      if (seen.contains(family)) continue;
+      seen.insert(family);
+      matches.append(family);
+    }
+  };
+  for (auto it = aliases.lowerBound(key); it != aliases.cend() && it.key().startsWith(key); ++it)
+    append(it.value());
+  if (key.size()>1) {
+    for (auto it = aliases.cbegin(); it != aliases.cend(); ++it)
+      if (!it.key().startsWith(key) && it.key().contains(key)) append(it.value());
+  }
+  return matches;
 }
 
 bool FontDisplayNames::matches_search(const QString& family, const QString& text) const {

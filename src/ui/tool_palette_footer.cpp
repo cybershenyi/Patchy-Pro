@@ -14,6 +14,9 @@
 #include <QCoreApplication>
 #include <QEvent>
 #include <QFileInfo>
+#include <QScreen>
+#include <QStyleOptionToolButton>
+#include <QStylePainter>
 #include <QResizeEvent>
 #include <QPaintEvent>
 #include <QPainter>
@@ -33,7 +36,74 @@ constexpr int kGlyphSize = 14;
 // QToolBar#toolPalette's border-right (main_window_theme.cpp).
 constexpr int kPaletteBorder = 1;
 constexpr int kLedgerHeight = 52;
-constexpr int kArchiveHeight = 32;
+constexpr int kCompactLedgerHeight = 32;
+constexpr int kArchiveHeight = 89;
+constexpr int kCompactArchiveHeight = 77;
+constexpr int kArchiveGap = 8;
+
+class ArchivePreviewButton final : public QToolButton {
+public:
+  using QToolButton::QToolButton;
+
+  void set_preview(QPixmap image) {
+    image_ = std::move(image);
+    update();
+  }
+
+  void set_compact(bool compact) {
+    compact_ = compact;
+    update();
+  }
+
+protected:
+  void paintEvent(QPaintEvent*) override {
+    QStylePainter painter(this);
+    QStyleOptionToolButton option;
+    initStyleOption(&option);
+    option.text.clear();
+    option.icon = {};
+    painter.drawComplexControl(QStyle::CC_ToolButton, option);
+    const int inset = compact_ ? 4 : 6;
+    const int available = std::max(1, width() - 2 * inset);
+    auto font = painter.font();
+    font.setPixelSize(std::max(9, std::min(fontMetrics().height() - 3, 12)));
+    const QFontMetrics metrics(font);
+    QString label = accessibleName();
+    if (compact_) {
+      label = project_ledger::label("最近\n保存的\nPSD", "Last\nsaved\nPSD");
+    } else if (metrics.horizontalAdvance(label) > available) {
+      label = project_ledger::label("最近保存的\nPSD", "Last saved\nPSD");
+    }
+    const QStringList lines = label.split(u'\n');
+    int label_width = 1;
+    for (const auto& line : lines) label_width = std::max(label_width, metrics.horizontalAdvance(line));
+    if (label_width > available) {
+      font.setPixelSize(std::max(8, font.pixelSize() * available / label_width));
+    }
+    const int label_height = QFontMetrics(font).lineSpacing() * lines.size() + 5;
+    const QRect photo_box = rect().adjusted(inset, 3, -inset, -label_height - 2);
+    if (!photo_box.isEmpty()) {
+      if (image_.isNull()) {
+        painter.fillRect(photo_box, theme().field_bg);
+        icon().paint(&painter, photo_box.adjusted(2, 2, -2, -2), Qt::AlignCenter,
+                     isEnabled() ? QIcon::Normal : QIcon::Disabled);
+      } else {
+        QRect photo(QPoint(), image_.size().scaled(photo_box.size(), Qt::KeepAspectRatio).expandedTo({1, 1}));
+        photo.moveCenter(photo_box.center());
+        painter.fillRect(photo, theme().field_bg);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform);
+        painter.drawPixmap(photo, image_, image_.rect());
+      }
+    }
+    painter.setFont(font);
+    painter.drawItemText(QRect(inset, height() - label_height, available, label_height),
+                         Qt::AlignCenter, palette(), isEnabled(), label, QPalette::ButtonText);
+  }
+
+private:
+  QPixmap image_;
+  bool compact_{};
+};
 
 QColor ink_for(const QWidget& widget) {
   const auto& palette = theme();
@@ -192,32 +262,46 @@ ToolPaletteFooter::ToolPaletteFooter(QAction* default_colors, QAction* swap_colo
   set_scale(1.0);
 }
 
-void ToolPaletteFooter::configure_archive(std::function<void(const QString&)> open) {
-  archive_button_ = new QToolButton(parentWidget());
+void ToolPaletteFooter::configure_archive(std::function<void(const QString&)> open,
+                                          std::function<QString()> latest,
+                                          std::function<QImage(const QString&)> thumbnail) {
+  latest_psd_ = std::move(latest);
+  archive_thumbnail_ = std::move(thumbnail);
+  archive_button_ = new ArchivePreviewButton(parentWidget());
   archive_button_->setObjectName(QStringLiteral("projectLedgerReopenArchive"));
+  set_themed_style(*archive_button_, QStringLiteral(
+      "QToolButton#projectLedgerReopenArchive{min-width:0;min-height:0;max-width:512px;max-height:256px;"
+      "padding:0;background:transparent;border:1px solid transparent;border-radius:5px;}"
+      "QToolButton#projectLedgerReopenArchive:hover{background:@button_hover_bg;border-color:@accent;}"
+      "QToolButton#projectLedgerReopenArchive:focus{border-color:@accent;}"));
   archive_button_->setAutoRaise(true);
   archive_button_->setCursor(Qt::PointingHandCursor);
   archive_button_->setFocusPolicy(Qt::StrongFocus);
-  connect(archive_button_, &QToolButton::clicked, this, [open = std::move(open)] {
-    open(app_settings().value("studio/recentF10Path").toString());
+  connect(archive_button_, &QToolButton::clicked, this, [this, open = std::move(open)] {
+    if (!archive_path_.isEmpty()) open(archive_path_);
   });
   refresh_archive();
 }
 
-void ToolPaletteFooter::refresh_archive() {
-  if (!archive_button_) return;
+void ToolPaletteFooter::refresh_archive(const QString& updated_path) {
+  if (!archive_button_ || (!updated_path.isEmpty() && updated_path != archive_path_)) return;
   auto settings = app_settings();
-  const auto path = settings.value("studio/recentF10Path").toString();
-  archive_button_->setVisible(!path.isEmpty());
-  if (!path.isEmpty()) {
-    QPixmap thumbnail;
-    thumbnail.loadFromData(settings.value("studio/recentF10Thumbnail").toByteArray());
-    const auto title = project_ledger::label("刚保存的 PSD", "Last saved PSD");
-    archive_button_->setIcon(thumbnail.isNull() ? style()->standardIcon(QStyle::SP_FileIcon) : QIcon(thumbnail));
-    archive_button_->setAccessibleName(title);
-    archive_button_->setToolTip(project_ledger::label("重新打开刚保存的 PSD", "Reopen the last saved PSD") +
-                                QLatin1Char('\n') + QFileInfo(path).fileName());
+  const auto saved = settings.value("studio/recentF10Path").toString();
+  const auto latest = latest_psd_();
+  const bool from_f10 = !saved.isEmpty() && (latest.isEmpty() || QFileInfo(saved).isFile());
+  archive_path_ = from_f10 ? saved : latest;
+  QPixmap thumbnail;
+  if (from_f10) thumbnail.loadFromData(settings.value("studio/recentF10Thumbnail").toByteArray());
+  if (thumbnail.isNull() && !archive_path_.isEmpty()) {
+    thumbnail = QPixmap::fromImage(archive_thumbnail_(archive_path_));
   }
+  static_cast<ArchivePreviewButton*>(archive_button_)->set_preview(thumbnail);
+  const auto title = project_ledger::label("最近保存的PSD", "Last saved PSD");
+  const auto destination = from_f10 ? title : project_ledger::label("最近打开的PSD", "Recently opened PSD");
+  archive_button_->setIcon(thumbnail.isNull() ? style()->standardIcon(QStyle::SP_FileIcon) : QIcon(thumbnail));
+  archive_button_->setAccessibleName(title);
+  archive_button_->setToolTip(archive_path_.isEmpty() ? title : destination + QLatin1Char('\n') + QFileInfo(archive_path_).fileName());
+  archive_button_->setEnabled(!archive_path_.isEmpty());
   apply_rows();
 }
 
@@ -225,6 +309,32 @@ void ToolPaletteFooter::configure_ledger(std::function<QJsonObject()> current, s
   ledger_current_=std::move(current);
   ledger_save_=std::move(save);
   ledger_rows_=new QWidget(parentWidget());
+  ledger_button_ = new QToolButton(parentWidget());
+  ledger_button_->setObjectName("projectLedgerCompactButton");
+  ledger_button_->setText(QStringLiteral("¥"));
+  ledger_button_->setAutoRaise(true);
+  ledger_button_->setCursor(Qt::PointingHandCursor);
+  ledger_popup_ = new QWidget(parentWidget(), Qt::Popup);
+  ledger_popup_->setObjectName("projectLedgerPopup");
+  auto* popup_layout = new QVBoxLayout(ledger_popup_);
+  popup_layout->setContentsMargins(6, 5, 6, 5);
+  set_themed_style(*ledger_popup_, QStringLiteral("QWidget#projectLedgerPopup{background:@panel_bg;}"));
+  connect(ledger_button_, &QToolButton::clicked, this, [this] {
+    if (ledger_popup_->isVisible()) {
+      ledger_popup_->hide();
+      return;
+    }
+    const auto area = ledger_button_->screen()->availableGeometry();
+    ledger_popup_->resize(std::min(220, area.width()),
+                          std::min(ledger_popup_->sizeHint().height(), area.height()));
+    const auto anchor = ledger_button_->mapToGlobal(QPoint(ledger_button_->width() + 5,
+                                                           ledger_button_->height()));
+    ledger_popup_->move(std::clamp(anchor.x(), area.left(), area.right() - ledger_popup_->width() + 1),
+                       std::clamp(anchor.y() - ledger_popup_->height(), area.top(),
+                                  area.bottom() - ledger_popup_->height() + 1));
+    ledger_popup_->show();
+    ledger_fee_->setFocus(Qt::PopupFocusReason);
+  });
   ledger_rows_->setObjectName("projectLedgerFields");
   auto* rows=new QVBoxLayout(ledger_rows_);
   rows->setContentsMargins(3,3,3,2);
@@ -331,13 +441,17 @@ void ToolPaletteFooter::refresh_ledger(bool active, bool replaceDraft) {
   if (!active || replaceDraft || !ledger_customer_->isModified()) ledger_customer_->setText(order["customer"].toString());
   if (!active || replaceDraft || !ledger_fee_->isModified()) ledger_fee_->setText(order["fee"].isDouble() ? project_ledger::units(order["fee"].toInteger()) : QString());
   retranslate_ledger();
-  const bool wasShown=!ledger_rows_->isHidden();
-  ledger_rows_->setVisible(active);
-  if (wasShown!=active) apply_rows();
+  if (ledger_active_ == active) return;
+  ledger_active_ = active;
+  if (!active) ledger_popup_->hide();
+  apply_rows();
 }
 
 void ToolPaletteFooter::retranslate_ledger() {
   if (!ledger_rows_) return;
+  const auto title = project_ledger::label("项目记账", "Project ledger");
+  ledger_button_->setToolTip(title);
+  ledger_button_->setAccessibleName(title);
   ledger_customer_->setPlaceholderText(project_ledger::label("客户名","Client"));
   ledger_fee_->setPlaceholderText(QStringLiteral("0.00"));
   if (auto* save=ledger_rows_->findChild<QToolButton*>("projectLedgerSave")) {
@@ -378,6 +492,24 @@ void ToolPaletteFooter::set_shown_rows(bool colors, bool quick_mask, bool screen
   apply_rows();
 }
 
+void ToolPaletteFooter::set_single_column(bool single_column) {
+  if (ledger_compact_ == single_column) return;
+  ledger_compact_ = single_column;
+  apply_rows();
+}
+
+void ToolPaletteFooter::update_ledger_layout() {
+  if (!ledger_rows_) return;
+  if (ledger_compact_ && ledger_rows_->parentWidget() != ledger_popup_) {
+    ledger_popup_->layout()->addWidget(ledger_rows_);
+  } else if (!ledger_compact_ && ledger_rows_->parentWidget() == ledger_popup_) {
+    ledger_popup_->hide();
+    ledger_rows_->setParent(parentWidget());
+  }
+  ledger_rows_->setVisible(ledger_active_);
+  ledger_button_->setVisible(ledger_active_ && ledger_compact_);
+}
+
 void ToolPaletteFooter::apply_rows() {
   const auto length = [this](int normal_px) { return tool_palette_length(normal_px, scale_); };
   for (QWidget* part : {static_cast<QWidget*>(foreground_), static_cast<QWidget*>(background_),
@@ -389,10 +521,13 @@ void ToolPaletteFooter::apply_rows() {
   if (screen_mode_ != nullptr) {
     screen_mode_->setVisible(screen_mode_shown);
   }
+  update_ledger_layout();
   height_ = (shows_colors_ ? well_height_ : 0) + (shows_quick_mask_ ? length(kQuickMaskRowHeight) : 0) +
             (screen_mode_shown ? length(kScreenModeRowHeight) : 0) +
-            (ledger_rows_ && !ledger_rows_->isHidden() ? length(kLedgerHeight) : 0) +
-            (archive_button_ && !archive_button_->isHidden() ? length(kArchiveHeight) : 0);
+            (ledger_active_ ? length(ledger_compact_ ? kCompactLedgerHeight : kLedgerHeight) : 0) +
+            (archive_button_ && !archive_button_->isHidden()
+                 ? length((ledger_compact_ ? kCompactArchiveHeight : kArchiveHeight) + (ledger_active_ ? kArchiveGap : 0))
+                 : 0);
   setFixedHeight(height_);
   place_controls();
   updateGeometry();
@@ -446,16 +581,22 @@ void ToolPaletteFooter::place_controls() {
                        row_top + std::max(0, (length(kScreenModeRowHeight) - mode_size.height()) / 2));
   }
   int bottom = parentWidget()->height() - parentWidget()->contentsMargins().bottom() - 2;
-  if (ledger_rows_ && !ledger_rows_->isHidden()) {
-    const int budgetHeight = length(kLedgerHeight);
-    bottom -= budgetHeight;
-    ledger_rows_->setGeometry(1, std::max(0, bottom), std::max(1, width() - 3), budgetHeight);
-    ledger_rows_->raise();
+  const int footer_width = std::max(1, (ledger_compact_ ? std::min(width(), cell_width_) : width()) - 3);
+  if (ledger_active_) {
+    const int row_height = length(ledger_compact_ ? kCompactLedgerHeight : kLedgerHeight);
+    bottom -= row_height;
+    auto* row = ledger_compact_ ? static_cast<QWidget*>(ledger_button_) : ledger_rows_;
+    row->setGeometry(1, std::max(0, bottom), footer_width, row_height);
+    row->raise();
   }
   if (archive_button_ && !archive_button_->isHidden()) {
-    const auto rowHeight = length(kArchiveHeight);
-    archive_button_->setIconSize(QSize(length(24), length(24)));
-    archive_button_->setGeometry(1, std::max(0, bottom - rowHeight), std::max(1, width() - 3), rowHeight);
+    const auto rowHeight = length(ledger_compact_ ? kCompactArchiveHeight : kArchiveHeight);
+    const auto gap = ledger_active_ ? length(kArchiveGap) : 0;
+    static_cast<ArchivePreviewButton*>(archive_button_)->set_compact(ledger_compact_);
+    const auto iconSide = length(ledger_compact_ ? 30 : 44);
+    archive_button_->setIconSize(QSize(iconSide, iconSide));
+    archive_button_->setGeometry(1, std::max(0, bottom - rowHeight - gap),
+                                 footer_width, rowHeight);
     archive_button_->raise();
   }
 }

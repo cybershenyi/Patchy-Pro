@@ -5429,6 +5429,10 @@ QList<QColor> used_picker_colors(const Document& document, CanvasWidget& canvas,
 
 void MainWindow::studio_edit_shape_paint(QWidget *anchor, LayerId id,
                                          bool isStroke, int index) {
+  if (auto* picker = findChild<QDialog*>(QStringLiteral("inspectorPaintPicker")); picker && picker->isVisible()) {
+    picker->accept();
+    return;
+  }
   if (!has_active_document() || !canvas_ || preview_dialog_edit_locked() ||
       layer_id_locks_image_pixels(id))
     return;
@@ -5490,8 +5494,7 @@ void MainWindow::studio_edit_shape_paint(QWidget *anchor, LayerId id,
     const QRect area = QRectF(QPointF(bounds->left, bounds->top),
                               QPointF(bounds->right, bounds->bottom))
                            .toAlignedRect();
-    picked = pick_inspector_paint(anchor, canvas_, current[i], patterns, area,
-                                  preview);
+    picked = pick_inspector_paint(anchor, layer_list_, canvas_, current[i], patterns, area, preview);
   }
   if (!picked || !has_active_document() || session().session_id != sid)
     return;

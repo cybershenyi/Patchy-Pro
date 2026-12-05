@@ -4,6 +4,7 @@
 #include "ui/edit_session_clock.hpp"
 #include "ui/app_settings.hpp"
 #include "ui/dialog_utils.hpp"
+#include "ui/localization.hpp"
 #include "ui/studio_controls.hpp"
 #include <QStandardItemModel>
 #include "ui/openai_images.hpp"
@@ -69,6 +70,17 @@ QJsonObject imagePart(const QString& data){return {{"type","image_url"},{"image_
 class PromptEdit final : public QPlainTextEdit {
 public:
   std::function<void(QImage)> attach;
+  std::function<void()> send;
+  void keyPressEvent(QKeyEvent* event) override {
+    const bool enter = event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter;
+    const auto modifiers = event->modifiers() & ~Qt::KeypadModifier;
+    if (send && enter && modifiers == Qt::ControlModifier) {
+      if (!event->isAutoRepeat()) send();
+      event->accept();
+      return;
+    }
+    QPlainTextEdit::keyPressEvent(event);
+  }
   void set_idle_placeholder(QString text) {
     idlePlaceholder_ = std::move(text);
     setPlaceholderText(idlePlaceholder_);
@@ -178,13 +190,15 @@ public:
       "QDialog#canvasAssistantPanel QPushButton:hover {border-color:@icon_accent;}"));
     setWindowTitle("Patchy Pro   |   AI 助手");
     studio_dialog_title(this);
-    setAcceptDrops(true);resize(640,200);
+    setAcceptDrops(true);
     auto* root=new QVBoxLayout(this);root->setContentsMargins(0,0,0,0);pages=new QStackedWidget;root->addWidget(pages);auto* main=new QWidget;pages->addWidget(main);
     root->setSizeConstraint(QLayout::SetNoConstraint);
     auto* body=new QVBoxLayout(main);body->setContentsMargins(14,12,14,12);body->setSpacing(6);body->setAlignment(Qt::AlignTop);
     auto* top=new QHBoxLayout;top->setSpacing(8);body->addLayout(top);
     mode=new QComboBox;mode->setObjectName("assistantTaskMode");mode->setSizeAdjustPolicy(QComboBox::AdjustToContents);mode->addItems({"指令编辑","夸夸这张照片","锐评当前照片"});
     if (access_.stageImage) mode->addItem("准备图像任务");
+    ask_mode_ = mode->count();
+    mode->addItem(QString());
     top->addWidget(mode);
     provider = new QComboBox;
     provider->setObjectName("assistantProvider");
@@ -214,21 +228,31 @@ public:
     auto* renameLayers = new QPushButton("一键重命名图层",main);
     renameLayers->setObjectName("assistantRenameLayers");
     renameLayers->setToolTip("提交当前文档的图层预览并批量改名");
-    top->addWidget(renameLayers);
+    auto* layerActions = new QWidget(main);
+    auto* layerRow = new QHBoxLayout(layerActions);
+    layerRow->setContentsMargins(0,0,0,0);
+    layerRow->setSpacing(8);
+    layerRow->addWidget(renameLayers);
     auto* onlySelected = new QCheckBox("仅选中",main);
-    top->addWidget(onlySelected);
+    layerRow->addWidget(onlySelected);
+    layerRow->addStretch();
+    body->addWidget(layerActions);
     connect(renameLayers,&QPushButton::clicked,this,[this,onlySelected]{ renameDocumentLayers(onlySelected->isChecked()); });
     auto* config=new QPushButton;config->setFixedWidth(32);config->setAccessibleName("接口设置");config->setToolTip(config->accessibleName());top->addWidget(config);
-    words=new PromptEdit;words->setFixedHeight(36);words->attach=[this](QImage im){addImage(im);};words->set_idle_placeholder("输入问题或编辑指令，也可粘贴截图…");words->installEventFilter(this);
+    words=new PromptEdit;words->setFixedHeight(96);words->attach=[this](QImage im){addImage(im);};words->set_idle_placeholder("输入问题或编辑指令，也可粘贴截图…");words->installEventFilter(this);
 
     auto* inputBar=new QFrame;
     inputBar->setObjectName("critiqueInputBar");
     inputBar->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Fixed);
     body->addWidget(inputBar);
-    auto* row=new QHBoxLayout(inputBar);
-    row->setContentsMargins(8,4,6,4);
+    auto* inputLayout = new QVBoxLayout(inputBar);
+    inputLayout->setContentsMargins(8,6,6,6);
+    inputLayout->setSpacing(4);
+    inputLayout->addWidget(words);
+    auto* row = new QHBoxLayout;
+    inputLayout->addLayout(row);
     row->setSpacing(5);
-    row->addWidget(words,1);auto* attach=new QPushButton("＋");attach->setFixedWidth(30);attach->setToolTip("添加参考图");row->addWidget(attach);
+    auto* attach=new QPushButton("＋");attach->setFixedWidth(30);attach->setToolTip("添加参考图");row->addWidget(attach);
     mic=new QPushButton("语音输入");mic->setFixedWidth(30);row->addWidget(mic);
     photoScope = new QComboBox(inputBar);
     photoScope->setObjectName("assistantPhotoScope");
@@ -241,6 +265,7 @@ public:
     dockPhotoButton->setToolTip(QStringLiteral("停靠或浮动评分面板"));
     row->addWidget(dockPhotoButton);
     connect(dockPhotoButton,&QToolButton::clicked,this,[this] { if (toggleDock) toggleDock(); });
+    row->addStretch();
     send=new QPushButton("提交识别");send->setDefault(true);row->addWidget(send);
     photoPreview = new QLabel(main);
     photoPreview->setObjectName("assistantPhotoPreview");
@@ -316,7 +341,9 @@ public:
       auto* label = new QLabel;
       label->setWordWrap(true);
       label->setMinimumWidth(0);
-      label->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+      QSizePolicy note_size(QSizePolicy::Ignored, QSizePolicy::Preferred);
+      note_size.setHeightForWidth(true);
+      label->setSizePolicy(note_size);
       label->setTextInteractionFlags(Qt::TextSelectableByMouse);
       section->addWidget(label,1);
       notesLayout->addLayout(section);
@@ -327,14 +354,39 @@ public:
     photoNotes->setWidgetResizable(true);
     photoNotes->setFrameShape(QFrame::NoFrame);
     photoNotes->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    photoNotes->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     photoNotes->setWidget(notes);
     photoNotes->setMinimumHeight(145);
     body->addWidget(photoNotes,1);
     photoNotes->hide();
     review=new QLabel;review->setObjectName("assistantEditReview");
     set_themed_style(*review,QStringLiteral("QLabel#assistantEditReview{background:@panel_inset_bg;border-radius:8px;padding:12px;}"));
-    review->setWordWrap(true);review->setTextFormat(Qt::PlainText);review->setTextInteractionFlags(Qt::TextSelectableByMouse);review->hide();body->addWidget(review);
+    review->setWordWrap(true);review->setTextFormat(Qt::PlainText);review->setTextInteractionFlags(Qt::TextSelectableByMouse);auto* reviewBody = new QWidget;
+    auto* reviewLayout = new QVBoxLayout(reviewBody);
+    reviewLayout->setContentsMargins(0,0,0,0);
+    reviewLayout->addWidget(review);
+    reviewLayout->addStretch();
+    reviewScroll = new QScrollArea(main);
+    reviewScroll->setWidgetResizable(true);
+    reviewScroll->setFrameShape(QFrame::NoFrame);
+    reviewScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    reviewScroll->setWidget(reviewBody);
+    reviewScroll->hide();
+    body->addWidget(reviewScroll,1);
+    review->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
     apply=new QPushButton("执行修改");body->addWidget(apply);apply->hide();
+    new_chat_ = new QPushButton(main);
+    new_chat_->setObjectName(QStringLiteral("assistantNewChat"));
+    body->addWidget(new_chat_, 0, Qt::AlignRight);
+    connect(new_chat_, &QPushButton::clicked, this, [this] {
+      if (busy) return;
+      chat_history_ = QJsonArray{};
+      show_chat_history();
+      usageLabel->clear();
+      status->clear();
+      words->clear();
+      words->setFocus();
+    });
     imageActions = new QWidget(main);
     auto* imageRow = new QHBoxLayout(imageActions);
     imageRow->setContentsMargins(0,0,0,0);
@@ -361,16 +413,18 @@ public:
     connect(&ThemeManager::instance(),&ThemeManager::color_scheme_changed,this,refreshIcons);
     const auto updateMode = [=,this](int n) {
       const bool photo = n==1 || n==2;
-      send->setText(n==3 ? "分析并准备" : photo ? "开始评分" : "提交识别");
+      const bool chat = n == ask_mode_;
+      send->setText(chat ? chat_label("发送", "Send") :
+                    n == 3 ? QStringLiteral("分析并准备") : photo ? QStringLiteral("开始评分") : QStringLiteral("提交识别"));
+      new_chat_->setVisible(chat);
       for (auto* widget : QList<QWidget*>{words,attach,mic,thumbnails}) widget->setVisible(!photo);
       photoScope->setVisible(photo);
       photoPreview->setVisible(photo);
       dockPhotoButton->setVisible(photo);
-      renameLayers->setVisible(!photo);
-      onlySelected->setVisible(!photo);
+      layerActions->setVisible(!photo && !chat);
       if (photo) refreshPhotoPreview(true);
       if (order) order->setVisible(n==0);
-      autoAnalyze->setVisible(n==3);
+      autoAnalyze->setVisible(!chat && n==3);
     };
     connect(mode,&QComboBox::currentIndexChanged,this,[=,this](int n){
       provider->setCurrentIndex(app_settings().value(route(),0).toInt());
@@ -378,13 +432,15 @@ public:
       if (n==1 || n==2) app_settings().setValue("assistant/lastPhotoTask",n);
       updateMode(n);
       invalidate();
+      if (n == ask_mode_) show_chat_history();
       usageLabel->clear();
       status->clear();
       if (isVisible()) fitResult();
       scheduleIntent();
     });
-    mode->setCurrentIndex(std::clamp(app_settings().value("assistant/lastTask",0).toInt(),0,mode->count()-1));
+    mode->setCurrentIndex(ask_mode_);
     updateMode(mode->currentIndex());
+    retranslate_chat();
     photoTimer.setInterval(280);
     connect(&photoTimer,&QTimer::timeout,this,[this] {
       if (isVisible() && (mode->currentIndex() == 1 || mode->currentIndex() == 2)) refreshPhotoPreview();
@@ -395,7 +451,7 @@ public:
     connect(settingsChanged(),&QAction::triggered,this,[this]{provider->clear();for(const auto& p:accounts())provider->addItem(p.name);provider->setCurrentIndex(app_settings().value(route(),0).toInt());invalidate();});
     connect(config,&QPushButton::clicked,this,[this]{settings();});
     connect(attach,&QPushButton::clicked,this,[this]{for(const auto& path:QFileDialog::getOpenFileNames(this,"添加聊天截图",{},"Images (*.png *.jpg *.jpeg *.webp *.bmp)"))addImage(QImage(path));});
-    connect(words,&QPlainTextEdit::textChanged,this,[this]{invalidate();scheduleIntent();});
+    connect(words,&QPlainTextEdit::textChanged,this,[this]{if (mode->currentIndex()!=ask_mode_) invalidate();scheduleIntent();});
     connect(send,&QPushButton::clicked,this,[this]{submit();});
     connect(mic,&QPushButton::clicked,this,[this]{record();});
     connect(apply,&QPushButton::clicked,this,[this]{
@@ -449,7 +505,7 @@ public:
   bool supportsImageIntent() const { return bool(access_.stageImage); }
   void sendCanvasPrompt() {
     const int current = mode->currentIndex();
-    manualSend(current == 1 || current == 2 ? 0 : current);
+    manualSend(current == 1 || current == 2 ? ask_mode_ : current);
   }
   void checkMilestone(const std::function<void(QString,QString,QString)>& show) {
     if (!access_.milestoneImage || !access_.milestoneContext || access_.revision()<0 ||
@@ -523,6 +579,10 @@ public:
     cancelMic->hide();meter->hide();mic->setText({});lock(false);status->setText("已取消录音");
   }
 protected:
+  void showEvent(QShowEvent* event) override {
+    QDialog::showEvent(event);
+    if (pages->currentIndex() == 0) fitResult();
+  }
   void closeEvent(QCloseEvent* event) override {intentTimer.stop();if(voice)discardRecording();QDialog::closeEvent(event);}
   bool eventFilter(QObject* obj,QEvent* e) override {
     if(obj==words && e->type()==QEvent::KeyPress && static_cast<QKeyEvent*>(e)->matches(QKeySequence::Paste)){
@@ -561,7 +621,27 @@ private:
   qint64 milestoneRevision_{};
   int lastMilestone_{}, toneOffset_{-1};
   bool milestoneBaselineTaken_{},milestoneInFlight_{};
-  QString route() const {return "assistant/route/"+QString::number(mode->currentIndex());}
+  void changeEvent(QEvent* event) override {
+    QDialog::changeEvent(event);
+    if (event->type() == QEvent::LanguageChange && new_chat_)
+      retranslate_chat();
+  }
+
+  static QString chat_label(const char* zh, const char* en) {
+    return QString::fromUtf8(LocalizationManager::instance().current_language().startsWith("zh") ? zh : en);
+  }
+
+  void retranslate_chat() {
+    mode->setItemText(ask_mode_, chat_label("普通问答", "Chat"));
+    fit_combo_to_entries(*mode);
+    new_chat_->setText(chat_label("新对话", "New chat"));
+    if (mode->currentIndex() == ask_mode_) send->setText(chat_label("发送", "Send"));
+  }
+
+  QString route() const {
+    return mode->currentIndex() == ask_mode_ ? QStringLiteral("assistant/route/chat")
+                                             : QStringLiteral("assistant/route/") + QString::number(mode->currentIndex());
+  }
   QString prefix(int i) const {return "assistant/account/"+QString::number(i)+"/";}
   QString base(int i) const{return app_settings().value(prefix(i)+"url",accounts()[i].url).toString();}
   auto store(int i,const QString& url) const {
@@ -570,7 +650,7 @@ private:
   void invalidate(){
     photoNotes->hide();scoreCard->hide();
     photoPreview->setVisible(mode->currentIndex()==1 || mode->currentIndex()==2);
-    plan={};undoMode=false;apply->hide();review->hide();
+    plan={};undoMode=false;apply->hide();reviewScroll->hide();
     imagePlan.reset();imageActions->hide();
   }
   void settings(){
@@ -583,7 +663,11 @@ private:
       pages->addWidget(settingsPage);
     }
     pages->setCurrentWidget(settingsPage);
-    if (isWindow()) resize(std::min(650,screen()->availableGeometry().width()), std::min(590,screen()->availableGeometry().height()));
+    if (isWindow()) {
+      setMinimumWidth(0);
+      setMaximumWidth(QWIDGETSIZE_MAX);
+      resize(std::min(650,screen()->availableGeometry().width()), std::min(590,screen()->availableGeometry().height()));
+    }
   }
   void scheduleIntent() {
     intentTimer.stop();
@@ -881,14 +965,61 @@ private:
       const bool create = imagePlan->operation==AssistantImagePlan::Operation::Create;
       review->setText((create ? QStringLiteral("生成新图") : QStringLiteral("已定位画布局部（打开图像工具后可调整选区）"))
                       +"\n"+imagePlan->prompt);
-      review->show();
+      reviewScroll->show();
       imageActions->show();
       fitResult();
     });
   }
 
+  void show_chat_history() {
+    QStringList turns;
+    const bool chinese = LocalizationManager::instance().current_language().startsWith("zh");
+    for (const auto& item : chat_history_) {
+      const auto message = item.toObject();
+      const bool user = message["role"].toString() == "user";
+      const auto name = user ? (chinese ? QStringLiteral("你") : QStringLiteral("You"))
+                             : (chinese ? QStringLiteral("助手") : QStringLiteral("Assistant"));
+      turns.append(name + '\n' + message["content"].toString());
+    }
+    review->setText(turns.join(QStringLiteral("\n\n")));
+    reviewScroll->setVisible(!turns.isEmpty());
+    fitResult();
+    QTimer::singleShot(0, reviewScroll, [scroll=reviewScroll] {
+      scroll->verticalScrollBar()->setValue(scroll->verticalScrollBar()->maximum());
+    });
+  }
+
+  void submit_chat() {
+    const QString question = words->toPlainText().trimmed();
+    if (question.isEmpty() && images.isEmpty()) { words->setFocus(); return; }
+    if (question.size() > 2000) { status->setText(QStringLiteral("每次最多 2000 字")); return; }
+    const int index = provider->currentIndex();
+    if (index < 0 || index >= accounts().size()) return;
+    QJsonArray messages{QJsonObject{{"role","system"},{"content",
+        "Answer conversationally in the user's language. This is a chat, not a request to edit the document. "
+        "Use only the text and any images the user explicitly includes."}}};
+    for (const auto& message : chat_history_) messages.append(message);
+    QJsonArray parts;
+    if (!question.isEmpty()) parts.append(QJsonObject{{"type","text"},{"text",question}});
+    for (const auto& image : images) parts.append(imagePart(image));
+    messages.append(QJsonObject{{"role","user"},{"content", images.isEmpty() ? QJsonValue(question) : QJsonValue(parts)}});
+    QJsonObject body{{"model",modelName()},{"messages",messages}};
+    if (index==0) body["enable_thinking"]=false;
+    const auto summary = question.isEmpty() ? QStringLiteral("[附图 / Image attached]") : question;
+    request(index, body, [this, summary](QString reply) {
+      chat_history_.append(QJsonObject{{"role","user"},{"content",summary}});
+      chat_history_.append(QJsonObject{{"role","assistant"},{"content",reply.left(6000)}});
+      while (chat_history_.size() > 12) { chat_history_.removeAt(0); chat_history_.removeAt(0); }
+      words->clear();
+      while (!images.isEmpty() && thumbs->count() > 0) removeReference(0);
+      show_chat_history();
+      words->setFocus();
+    });
+  }
+
   void submit(){
     intentTimer.stop();
+    if (mode->currentIndex() == ask_mode_) { submit_chat(); return; }
     invalidate();revision=access_.revision();
     if (revision < 0 && mode->currentIndex() != 0) { status->setText("请先激活此文档"); return; }
     if (mode->currentIndex()==3 && access_.stageImage) { analyzeImageIntent();return; }
@@ -946,7 +1077,7 @@ private:
       const auto reply = obj["reply"].toString().trimmed();
       if (!reply.isEmpty() && obj["edits"].toArray().isEmpty() && obj["question"].toString().trimmed().isEmpty()) {
         review->setText(reply.left(2000));
-        review->show();
+        reviewScroll->show();
         fitResult();
         return;
       }
@@ -989,7 +1120,7 @@ private:
           rows<<"文字颜色需要手动调整，请选中文字图层后打开颜色面板取色。";
         apply->setVisible(!plan.isEmpty());apply->setText("执行修改");
       }
-      review->setText(rows.join("\n"));review->show();fitResult();
+      review->setText(rows.join("\n"));reviewScroll->show();fitResult();
     });
   }
   QImage currentPhoto(bool selected) const {
@@ -1028,26 +1159,43 @@ private:
   void fitResult(){
     if (!isWindow()) return;
     const QRect area=screen()->availableGeometry().adjusted(12,30,-12,-12);
-    if ((mode->currentIndex() == 1 || mode->currentIndex() == 2) && pages->currentIndex() == 0) {
-      resize(std::min(412,area.width()),std::min(570,area.height()));
-      move(std::clamp(x(),area.left(),std::max(area.left(),area.right()-width())),
-           std::clamp(y(),area.top(),std::max(area.top(),area.bottom()-height())));
-      return;
-    }
-    for(int w=std::min(640,area.width());;w=std::min(w+100,area.width())){
-      auto* content = pages->widget(0)->layout();
-      const int h = std::max(content->totalHeightForWidth(w), content->minimumSize().height())+8;
-      if(h<=area.height() || w==area.width()){
-        resize(w,std::min(area.height(),std::max(h,layout()->minimumSize().height())));
-        move(std::clamp(x(),area.left(),std::max(area.left(),area.right()-width())),
-             std::clamp(y(),area.top(),std::max(area.top(),area.bottom()-height())));break;
+    if (pages->currentIndex() != 0) return;
+    constexpr int portraitWidth = 412;
+    constexpr int portraitHeight = 570;
+    const int panelWidth = std::min({portraitWidth, area.width(), area.height() * portraitWidth / portraitHeight});
+    int panelHeight = std::min(portraitHeight, area.height());
+    if (!photoNotes->isHidden()) {
+      auto* body = pages->widget(0)->layout();
+      constexpr int regularScoreHeight = 168;
+      constexpr int minimumScoreHeight = 120;
+      scoreCard->setFixedHeight(regularScoreHeight);
+      body->invalidate();
+      int availableForNotes = std::max(145, area.height() - body->minimumSize().height() + photoNotes->minimumHeight());
+      const int notesWidth = std::max(1, panelWidth - 28);
+      const int measuredHeight = notes->layout()->totalHeightForWidth(notesWidth);
+      const int desiredNotes = std::max(measuredHeight, notes->minimumSizeHint().height()) + 4;
+      const int shrinkScore = std::clamp(desiredNotes - availableForNotes, 0, regularScoreHeight - minimumScoreHeight);
+      if (shrinkScore > 0) {
+        scoreCard->setFixedHeight(regularScoreHeight - shrinkScore);
+        availableForNotes += shrinkScore;
       }
+      const int notesHeight = std::clamp(desiredNotes, 145, availableForNotes);
+      photoNotes->setMinimumHeight(notesHeight);
+      body->invalidate();
+      panelHeight = std::min(area.height(),std::max(panelHeight,body->minimumSize().height()));
+    } else {
+      photoNotes->setMinimumHeight(145);
     }
+    setFixedWidth(panelWidth);
+    resize(panelWidth,panelHeight);
+    move(std::clamp(x(),area.left(),std::max(area.left(),area.right()-width()+1)),
+         std::clamp(y(),area.top(),std::max(area.top(),area.bottom()-height()+1)));
   }
   QStackedWidget* pages;QWidget* settingsPage{};QLabel* usageLabel;
   QPushButton* cancelMic;VoiceTrace* meter;QElapsedTimer recordClock;int voiceGeneration{};
   QWidget* notes;
   QScrollArea* photoNotes;
+  QScrollArea* reviewScroll;
   QComboBox* photoScope;
   QLabel* photoPreview;
   QRegion photoRegion;
@@ -1063,6 +1211,9 @@ private:
   PhotoScore* scoreCard;
   AssistantCanvas access_;QComboBox *mode,*provider;PromptEdit *words;QLabel *review;QPushButton *send,*mic,*apply;QLabel* status;QHBoxLayout* thumbs;
   QNetworkAccessManager network;QTemporaryDir tmp;QTimer timer;std::unique_ptr<AssistantVoice> voice;
+  int ask_mode_{};
+  QPushButton* new_chat_{};
+  QJsonArray chat_history_;
   QStringList images;QJsonArray plan;bool busy{},undoMode{};int seconds{};qint64 revision{};
 };
 }  // namespace
@@ -1246,6 +1397,9 @@ public:
     micButton->setIconSize({18,18});
     micButton->setToolTip("语音输入");micButton->setAccessibleName(micButton->toolTip());
     sendButton=new QPushButton("发送",composer);
+    const auto sendShortcut = QKeySequence(Qt::CTRL | Qt::Key_Return).toString(QKeySequence::NativeText);
+    sendButton->setToolTip(QStringLiteral("发送 · %1").arg(sendShortcut));
+    entry->send = [this]{ sendButton->click(); };
     critique=new GlassButton("☆  锐评照片",canvas);
     critique->setObjectName("canvasCritique");
     critique->setToolTip(QStringLiteral("按上次选择的模式夸夸或锐评当前照片"));
@@ -1369,6 +1523,8 @@ public:
     dock->setFeatures(QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetMovable |
                       QDockWidget::DockWidgetFloatable);
     panel->hide();
+    panel->setMinimumWidth(0);
+    panel->setMaximumWidth(QWIDGETSIZE_MAX);
     panel->setWindowFlags(Qt::Widget);
     dock->setWidget(panel);
     host->addDockWidget(Qt::RightDockWidgetArea,dock);

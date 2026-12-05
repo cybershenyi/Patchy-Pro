@@ -20,6 +20,7 @@
 #include <QScrollArea>
 #include <QSlider>
 #include <QSpinBox>
+#include <QTabBar>
 #include <QTabWidget>
 #include <QTimer>
 #include <QToolButton>
@@ -233,6 +234,22 @@ bool encode_inspector_paints(const std::vector<InspectorPaint>& rows, QRect boun
 }
 
 namespace {
+class PaintModeTabs final : public QTabWidget {
+ public:
+  QSize sizeHint() const override { return selected_size(false); }
+  QSize minimumSizeHint() const override { return selected_size(true); }
+
+ private:
+  QSize selected_size(bool minimum) const {
+    const auto* page = currentWidget();
+    const QSize content = page ? (minimum ? page->minimumSizeHint() : page->sizeHint()) : QSize(0, 0);
+    const auto header = minimum ? tabBar()->minimumSizeHint() : tabBar()->sizeHint();
+    const int frame = style()->pixelMetric(QStyle::PM_DefaultFrameWidth, nullptr, this);
+    return {std::max(content.width(), header.width()) + 2 * frame,
+            content.height() + header.height() + 2 * frame};
+  }
+};
+
 class ShapeColorEditor final : public QWidget {
  public:
   std::function<void(QColor)> changed;
@@ -376,7 +393,7 @@ protected:
 };
 }  // namespace
 
-std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget* canvas, InspectorPaint row,
+std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, QWidget* dock_edge, CanvasWidget* canvas, InspectorPaint row,
                                                    const PatternStore& patterns, QRect area,
                                                    std::function<void(std::optional<InspectorPaint>)> livePreview) {
   const auto bounds = area.size();
@@ -384,11 +401,12 @@ std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget
   PickerCanvasNavigation navigation(dialog);
   dialog.setObjectName("inspectorPaintPicker");
   dialog.setProperty("pickerCanvas",QVariant::fromValue(static_cast<QObject*>(canvas)));
-  dialog.setSizeGripEnabled(true);
   dialog.setWindowTitle(caption("Shape paint", "形状颜色"));
   auto* layout = new QVBoxLayout(&dialog);
-  layout->setSpacing(8);
-  auto* tabs = new QTabWidget;
+  layout->setContentsMargins(10, 8, 10, 8);
+  layout->setSpacing(6);
+  layout->setSizeConstraint(QLayout::SetFixedSize);
+  auto* tabs = new PaintModeTabs;
   tabs->setObjectName("paintModes");
   layout->addWidget(tabs);
   auto* solid = new QWidget;
@@ -399,6 +417,7 @@ std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget
                             {picture, VectorFillKind::Pattern}})
     tabs->addTab(page, inspector_paint_label(kind));
   auto* solids = new QVBoxLayout(solid);
+  solids->setContentsMargins(6, 6, 6, 4);
   auto* solidEditor = new ShapeColorEditor(solid);
   solids->addWidget(solidEditor);
   auto initial = row.color;
@@ -732,7 +751,11 @@ std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget
       tabs->widget(i)->setSizePolicy(policy, policy);
     }
     tabs->updateGeometry();
-    if (!dialog.isVisible()) dialog.adjustSize();
+    layout->invalidate();
+    layout->activate();
+    const QSize preferred = layout->sizeHint();
+    dialog.resize(std::max(dialog.isVisible() ? dialog.width() : dialog.minimumWidth(), preferred.width()),
+                  preferred.height());
   };
   QObject::connect(tabs, &QTabWidget::currentChanged, &dialog, [&] {
     redrawImage();
@@ -851,7 +874,12 @@ std::optional<InspectorPaint> pick_inspector_paint(QWidget* anchor, CanvasWidget
   });
   dialog.setMinimumWidth(304);
   fitPage();
-  place_picker_near_pointer(dialog, anchor);
+  if (dock_edge && dock_edge->isVisible()) {
+    const QPoint top = anchor->mapToGlobal(QPoint{});
+    const int left = dock_edge->mapToGlobal(QPoint{}).x() - 6;
+    dialog.setProperty("studioLeftDialogAnchor", QRect(QPoint(left, top.y()), QSize(1, 1)));
+  }
+  place_picker_near_pointer(dialog, anchor, dock_edge);
   if (run_non_modal_dialog(dialog) != QDialog::Accepted) return {};
   row.value.kind = tabs->currentIndex() == 0   ? VectorFillKind::Solid
                    : tabs->currentIndex() == 1 ? VectorFillKind::Gradient

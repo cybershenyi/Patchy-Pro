@@ -8,6 +8,8 @@
 #include <QString>
 #include <QRect>
 #include <QImage>
+#include <QList>
+#include <QPair>
 
 #include <functional>
 
@@ -54,6 +56,11 @@ bool request_file_rename(QWidget* parent, const QString& current_path,
                          const std::function<QString(const QString& new_path)>& attempt,
                          QRect tab_anchor = {}, std::function<QImage()> source_image = {},
                          bool start_image_naming = false, const QString& proposed_stem = {});
+using FileRenameChanges = QList<QPair<QString, QString>>;
+// Renames either or both export outputs using one stem and their original extensions.
+bool request_export_file_rename(QWidget* parent, const QString& image_path, const QString& psd_path,
+                                const std::function<QString(const FileRenameChanges&)>& attempt,
+                                QRect anchor, QImage image);
 #ifdef Q_OS_MACOS
 void suggest_dropped_image_name(QTabWidget* tabs, QWidget* canvas, const QString& path,
                                 std::function<void(const QString&)> accept);

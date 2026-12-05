@@ -1025,6 +1025,12 @@ void restyle_layer_rows(QListWidget* list) {
       row_widget->style()->unpolish(row_widget);
       row_widget->style()->polish(row_widget);
       row_widget->update();
+      if (auto* main_row = row_widget->findChild<QWidget*>(QStringLiteral("layerMainRow"), Qt::FindDirectChildrenOnly)) {
+        main_row->setProperty("layerMainRowSelected", item->isSelected());
+        main_row->style()->unpolish(main_row);
+        main_row->style()->polish(main_row);
+        main_row->update();
+      }
     }
     if (auto* name = row_widget->findChild<QLabel*>(QStringLiteral("layerRowName")); name != nullptr) {
       auto font = name->font();

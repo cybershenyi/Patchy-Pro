@@ -19,9 +19,10 @@ class QWidget;
 namespace patchy::ui {
 
 class PatchyColorPickerPrivate;
-void place_picker_near_pointer(QDialog& dialog, QWidget* anchor = nullptr);
+void place_picker_near_pointer(QDialog& dialog, QWidget* anchor = nullptr, QWidget* dock_edge = nullptr);
 class CanvasWidget;
 bool canvas_color_picker_active(const CanvasWidget& canvas);
+void cancel_canvas_color_picker(const CanvasWidget& canvas);
 
 class PatchyColorPicker final : public QWidget {
   Q_OBJECT
@@ -78,9 +79,11 @@ protected:
 
 private:
   void activate_canvas_sampling();
+  void stop_canvas_sampling();
   void refresh_canvas_cursors();
   friend class PatchyColorPickerPrivate;
   friend bool canvas_color_picker_active(const CanvasWidget& canvas);
+  friend void cancel_canvas_color_picker(const CanvasWidget& canvas);
   std::unique_ptr<PatchyColorPickerPrivate> impl_;
 };
 

@@ -118,6 +118,7 @@ and `MainWindow::rename_document_file` / `adopt_renamed_document_path`
   the format. Problems show in `renameFileProblemLabel` (the warning banner roles) while
   typing, with OK (labelled Rename) disabled. An unchanged name closes with nothing done.
   A rename the disk refuses keeps the dialog open with the reason, for another name.
+- **Quick export card** uses the same name editor and image-based suggestion. When F10 writes a PSD and an image, both appear as selectable targets. Each selected file keeps its extension. If a rename fails, earlier moves are rolled back when possible. Successful moves also refresh recent paths, the PSD shortcut, and the ledger.
 - **Name rules** (`file_name_problem`): not blank, not only dots and spaces, no `/`, `\` or
   control characters, not a Windows device name (CON, PRN, AUX, NUL, COM0-9, LPT0-9, with
   any extension; refused on every platform so the file stays usable on Windows), at most

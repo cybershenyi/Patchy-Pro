@@ -2480,9 +2480,7 @@ void MainWindow::choose_text_color() {
   sync_text_options_from_active_editor();
   if (color_dialog_ != nullptr) {
     if (color_dialog_->property("patchy.colorTarget").toString() == QStringLiteral("text")) {
-      color_dialog_->show();
-      color_dialog_->raise();
-      color_dialog_->activateWindow();
+      color_dialog_->close();
       return;
     }
     color_dialog_->close();

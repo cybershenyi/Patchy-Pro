@@ -6,6 +6,8 @@ For text, vectors and other editing features, see the [full feature list](featur
 
 - The Metallic Gold gradient folder includes six editable finishes. The shape paint picker also offers them as thumbnail swatches on the Gradient tab.
 
+- Text, shape fill and stroke, and layer effects share a compact color picker with aligned numeric fields. Shape paint opens at the left edge of the Layers panel.
+
 - Brush strokes preview layer effects live around the painted area.
 
 - Raster editing tools: Brush with Flow and timed Airbrush buildup (while Airbrush is on, number keys set Flow and the options bar briefly highlights Flow and Airbrush), Healing Brush, Spot Healing, Patch, Content-Aware Move (Object Selection, new layer), Red Eye, Clone Stamp, Remove Object, Dodge, Burn, Sponge, Blur, Sharpen (Alt swaps Dodge and Burn, Blur and Sharpen for a stroke; Dodge and Burn Ranges calibrated against Photoshop), Smudge with its own Strength (default 50%; how far the color travels is calibrated against Photoshop, 100% drags the starting color the whole stroke), Eraser, gradients (5 styles, pixel or fill; a drag shows the picture as the release will leave it, on a layer or a layer mask; on-canvas handles edit a Gradient Fill's ends, stops and midpoints; click the line to add a stop, Delete or right-click to remove one, set a stop's opacity in a popup beside it; the tool's own gradient keeps a preset's color and opacity stops and is edited in the same two-track editor), shapes, and Edit > Fill (a color, a pattern from the pattern library or Content-Aware, with mode and opacity)

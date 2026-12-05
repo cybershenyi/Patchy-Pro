@@ -1,6 +1,11 @@
 #include "ui/app_settings.hpp"
 #include <QDockWidget>
 #include <QGraphicsOpacityEffect>
+#include <QFutureWatcher>
+#include <QPlainTextEdit>
+#include <QPromise>
+#include <QThreadPool>
+#include "core/document.hpp"
 #include <QPainter>
 #include <QShortcut>
 #include <QVariantAnimation>
@@ -62,6 +67,37 @@ QStringList split_tokens(const QString &text, bool characters) {
   return result;
 }
 // Paint over the live controls so copying and dragging still work during the burst.
+// A temporary input-transparent window lets the trails cross the dock frame.
+class BurstOverflow final : public QWidget {
+public:
+  explicit BurstOverflow(QWidget* tiles)
+      : QWidget(tiles, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus |
+                           Qt::WindowTransparentForInput | Qt::NoDropShadowWindowHint) {
+    setObjectName("bigBangBurstOverflow");
+    setAttribute(Qt::WA_TranslucentBackground);
+    setAttribute(Qt::WA_ShowWithoutActivating);
+    setAttribute(Qt::WA_TransparentForMouseEvents);
+    const auto visible = tiles->visibleRegion().boundingRect();
+    const QRect global(tiles->mapToGlobal(visible.topLeft()), visible.size());
+    setGeometry(global.adjusted(-global.width() / 2, -global.height() / 2,
+                                 global.width() / 2, global.height() / 2)
+                    .intersected(tiles->screen()->geometry()));
+    field_ = QRectF(global.translated(-geometry().topLeft()));
+  }
+  void set_progress(qreal progress) {
+    progress_ = progress;
+    update();
+  }
+protected:
+  void paintEvent(QPaintEvent*) override {
+    QPainter painter(this);
+    paint_big_bang_burst(painter, field_, progress_, true);
+  }
+private:
+  QRectF field_;
+  qreal progress_{};
+};
+
 class WordBurst final : public QGraphicsEffect {
  public:
   explicit WordBurst(QWidget* tiles) : tiles_(tiles) {}
@@ -77,8 +113,10 @@ class WordBurst final : public QGraphicsEffect {
     const auto* cells = tiles_->layout();
     const QPointF center = field.center();
     const qreal front = big_bang_wavefront(progress);
+    const auto visible = tiles_->visibleRegion().boundingRect();
     for (int i=0; i<cells->count(); ++i) {
       const QRectF cell = cells->itemAt(i)->geometry();
+      if (!cell.intersects(visible)) continue;
       const QPointF delta = cell.center() - center;
       const qreal radius = std::hypot(delta.x()/field.width(), delta.y()/field.height());
       const qreal t = std::clamp((progress - radius*.66 - (i%5)*.011)/.43, 0., 1.);
@@ -100,7 +138,7 @@ class WordBurst final : public QGraphicsEffect {
       }
       painter->restore();
     }
-    paint_big_bang_burst(*painter,field,progress);
+
   }
 
  private:
@@ -119,14 +157,24 @@ class CopyStatus final : public QLabel {
       effect->setOpacity(v.toReal());
     });
   }
+  void set_preview(QPlainTextEdit* preview) { preview_ = preview; }
+  void set_message(const QString& text) {
+    setText(text);
+    preview_->hide();
+  }
   void copy(const QString& text) {
     if (text.isEmpty()) return;
     QApplication::clipboard()->setText(text);
     setText(QObject::tr("Copied to clipboard"));
+    preview_->setPlainText(text);
+    const int inset = qCeil(2 * preview_->document()->documentMargin()) + 2 * preview_->frameWidth();
+    preview_->setFixedHeight(2 * preview_->fontMetrics().lineSpacing() + inset);
+    preview_->show();
     pulse.stop();
     pulse.start();
   }
  private:
+  QPlainTextEdit* preview_{};
   QVariantAnimation pulse;
 };
 class WordTiles final : public QWidget {
@@ -144,13 +192,21 @@ public:
    if (!isVisible() || cells_.isEmpty()) return;
    flow_->activate();
    auto* effect = new WordBurst(this);
+   overflow_ = new BurstOverflow(this);
+   overflow_->show();
+   connect(effect, &QObject::destroyed, overflow_, [overflow = overflow_] {
+     overflow->hide();
+     overflow->deleteLater();
+   });
    setGraphicsEffect(effect);
    auto* anim = new QVariantAnimation(this);
    anim->setDuration(830);
    anim->setStartValue(0.);
    anim->setEndValue(1.);
-   connect(anim,&QVariantAnimation::valueChanged,effect,[effect](const QVariant& value) {
+   connect(anim, &QVariantAnimation::valueChanged, effect,
+           [effect, overflow = QPointer<BurstOverflow>(overflow_)](const QVariant& value) {
      effect->progress=value.toReal();
+     if (overflow) overflow->set_progress(effect->progress);
      effect->update();
    });
    connect(anim,&QVariantAnimation::finished,this,[this] { setGraphicsEffect(nullptr); });
@@ -212,6 +268,10 @@ private:
  }
 
 protected:
+ void hideEvent(QHideEvent* event) override {
+   if (overflow_) overflow_->hide();
+   QWidget::hideEvent(event);
+ }
  bool eventFilter(QObject* target, QEvent* event) override {
    auto* button = qobject_cast<QPushButton*>(target);
    if (!button) return false;
@@ -268,6 +328,7 @@ private:
    QString text, separator;
  };
  QPointer<QWidget> owner_;
+ QPointer<BurstOverflow> overflow_;
  QVector<Cell> cells_;
  CopyStatus* status_;
  FlowLayout* flow_;
@@ -301,17 +362,27 @@ class PhraseChip final : public QPushButton {
 public:
   PhraseChip(const QString& phrase, QWidget* parent) : QPushButton(phrase, parent) {
     setAccessibleName(phrase);
+    auto policy = sizePolicy();
+    policy.setHeightForWidth(true);
+    setSizePolicy(policy);
   }
 
   QSize sizeHint() const override {
-    const int available = std::max(36, parentWidget()->width() - 8);
-    const auto natural = QPushButton::sizeHint();
-    if (natural.width() <= available && !text().contains(u'\n')) return natural;
-    const auto bounds = fontMetrics().boundingRect(QRect(0, 0, available - 20, 0), wrap_flags, text());
-    return {available, std::max(natural.height(), bounds.height() + 10)};
+    int text_width = 0;
+    const auto metrics = fontMetrics();
+    for (const auto& line : text().split(u'\n')) {
+      text_width = std::max(text_width, metrics.horizontalAdvance(line));
+    }
+    const int width = std::max(QPushButton::sizeHint().width(), text_width + 24);
+    return QSize(width, heightForWidth(width));
   }
 
-  QSize minimumSizeHint() const override { return {36, fontMetrics().height() + 10}; }
+  QSize minimumSizeHint() const override { return {36, fontMetrics().height() + 12}; }
+
+  int heightForWidth(int width) const override {
+    const auto bounds = fontMetrics().boundingRect(QRect(0, 0, std::max(1, width - 20), 0), wrap_flags, text());
+    return std::max(QPushButton::sizeHint().height(), bounds.height() + 12);
+  }
 
 protected:
   void paintEvent(QPaintEvent*) override {
@@ -342,6 +413,7 @@ public:
     layout->addLayout(row);
     layout->addWidget(&tiles_);
     flow_ = new FlowLayout(&tiles_, 4, 5);
+    flow_->set_fit_wrapping_items(true);
     connect(add_, &QPushButton::clicked, this, [this] { if (append(entry_->text())) entry_->clear(); });
     connect(entry_, &QLineEdit::returnPressed, add_, &QPushButton::click);
     entry_->setAcceptDrops(false);
@@ -358,12 +430,7 @@ public:
 protected:
   void resizeEvent(QResizeEvent* event) override {
     QWidget::resizeEvent(event);
-    if (event->size().width() == event->oldSize().width()) return;
-    QTimer::singleShot(0, this, [this] {
-      for (int i = 0; i < flow_->count(); ++i) flow_->itemAt(i)->widget()->updateGeometry();
-      flow_->invalidate();
-      tiles_.updateGeometry();
-    });
+    if (event->size().width() != event->oldSize().width()) fit_phrases();
   }
   void changeEvent(QEvent* event) override {
     QWidget::changeEvent(event);
@@ -385,6 +452,10 @@ protected:
     }
   }
 private:
+  void fit_phrases() {
+    const int height = flow_->heightForWidth(std::max(1, width()));
+    if (tiles_.minimumHeight() != height) tiles_.setMinimumHeight(height);
+  }
   QStringList phrases() const {
     if (global_) return app_settings().value("studio/bigBangPhrases").toStringList();
     return owner_ ? owner_->property("bigBangPhrases").toStringList() : QStringList{};
@@ -425,6 +496,7 @@ private:
       });
     }
     tiles_.updateGeometry();
+    if (isVisible()) fit_phrases();
   }
   bool global_;
   CopyStatus* status_;
@@ -433,6 +505,16 @@ private:
   QLineEdit* entry_{};
   QPushButton* add_{};
   FlowLayout* flow_;
+};
+
+class BigBangContentScroll final : public QScrollArea {
+protected:
+  bool viewportEvent(QEvent* event) override {
+    if (event->type() == QEvent::Resize && widget()) {
+      widget()->setMaximumWidth(static_cast<QResizeEvent*>(event)->size().width());
+    }
+    return QScrollArea::viewportEvent(event);
+  }
 };
 
 class BigBangDock final : public QDockWidget {
@@ -444,20 +526,32 @@ public:
 
   explicit BigBangDock(QMainWindow* parent) : QDockWidget(QObject::tr("Big Bang"), parent) {
     setObjectName("studio.bigBangDock");
-    scroll = new QScrollArea;
+    scroll = new BigBangContentScroll;
     scroll->setObjectName("bigBangContentScroll");
-    scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     panel = new QWidget;
+    panel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     auto* layout = new QVBoxLayout(panel);
+    layout->setSizeConstraint(QLayout::SetNoConstraint);
     layout->setSpacing(6);
     status = new CopyStatus;
     status->setObjectName("bigBangStatus");
     status->setTextFormat(Qt::PlainText);
     status->setWordWrap(true);
-    layout->addWidget(status);
+    auto* status_row = new QHBoxLayout;
+    status_row->addWidget(status, 0, Qt::AlignTop);
+    auto* preview = new QPlainTextEdit;
+    preview->setObjectName("bigBangCopiedText");
+    preview->setReadOnly(true);
+    preview->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    preview->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    preview->setAccessibleName(QObject::tr("Copied to clipboard"));
+    status->set_preview(preview);
+    status_row->addWidget(preview, 1);
+    layout->addLayout(status_row);
     setFocusPolicy(Qt::StrongFocus);
     auto* escape = new QShortcut(QKeySequence(Qt::Key_Escape),this);
     escape->setContext(Qt::WidgetWithChildrenShortcut);
@@ -490,8 +584,9 @@ public:
         row->addWidget(retry);
         layout->addLayout(row);
         connect(retry, &QPushButton::clicked, this, [this, parent] {
-          if (current && !current->property("bigBangRecognizing").toBool())
-            show_ocr_clipboard(parent, current->property("bigBangRetryImage").value<QImage>(), document_title, current);
+          if (!current || current->property("bigBangRecognizing").toBool()) return;
+          if (retry_scan) retry_scan(current);
+          else show_ocr_clipboard(parent, current->property("bigBangRetryImage").value<QImage>(), document_title, current);
         });
       } else {
         layout->addWidget(header);
@@ -524,37 +619,45 @@ public:
     layout->addWidget(credit);
     scroll->setWidget(panel);
     setWidget(scroll);
-    panel->installEventFilter(this);
-    connect(this,&QDockWidget::topLevelChanged,this,[this] { schedule_fit(); });
-    connect(this,&QDockWidget::visibilityChanged,this,[this] { schedule_fit(); });
     bind(nullptr, {});
   }
-  void bind(QWidget* owner, const QString& title) {
+  void bind(QWidget* owner, const QString& title, bool preparing = false) {
+    if (current != owner || !owner) local->bind(owner);
     current = owner;
     document_title = title;
-    local->bind(owner);
-    show_result();
+    show_result(false, preparing);
   }
-  void show_result(bool animate=false) {
-    if (words) delete words;
-    words = new WordTiles(status,current);
-    result_layout->insertWidget(0, words);
-    const QStringList lines = current ? current->property("bigBangLines").toStringList() : QStringList{};
-    if (!lines.isEmpty() && !words->restore()) for (const auto& line : lines) words->appendLine(line);
-    const auto message = current ? current->property("bigBangStatus").toString() : QString();
+  void show_result(bool animate=false, bool preparing=false) {
+    QWidget* displayed = isVisible() || preparing ? current.data() : nullptr;
+    const QStringList lines = displayed ? displayed->property("bigBangLines").toStringList() : QStringList{};
+    const bool recognizing = displayed && displayed->property("bigBangRecognizing").toBool();
+    if (!words || rendered_owner != displayed || rendered_lines != lines || animate) {
+      delete words;
+      words = new WordTiles(status, displayed);
+      result_layout->insertWidget(0, words);
+      rendered_owner = displayed;
+      rendered_lines = lines;
+      if (!lines.isEmpty() && !words->restore()) {
+        for (const auto& line : lines) words->appendLine(line);
+      }
+    }
+    const auto message = displayed ? displayed->property("bigBangStatus").toString() : QString();
     const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
     QString label = message;
-    if (!lines.isEmpty()) label = (zh ? QStringLiteral("识别完成 · %1 个词块") : QStringLiteral("Ready · %1 words")).arg(words->count());
+    if (recognizing) label = QObject::tr("Recognizing text…");
+    else if (displayed && lines.isEmpty() && label.isEmpty() && displayed->property("bigBangRequest").isValid())
+      label = QObject::tr("No text found.");
+    if (!recognizing && !lines.isEmpty()) label = (zh ? QStringLiteral("识别完成 · %1 个词块") : QStringLiteral("Ready · %1 words")).arg(words->count());
     else if (label.isEmpty()) label = zh ? QStringLiteral("等待识别") : QStringLiteral("Ready to scan");
-    status->setText(label);
-    const bool recognizing = current && current->property("bigBangRecognizing").toBool();
-    retry->setEnabled(current && !recognizing && !current->property("bigBangRetryImage").value<QImage>().isNull());
+    status->set_message(label);
+    retry->setEnabled(current && !recognizing &&
+                      (retry_scan || current->property("bigBangRetryImage").isValid()));
     retry->setText(recognizing ? (zh ? QStringLiteral("识别中…") : QStringLiteral("Recognizing…"))
                               : (zh ? QStringLiteral("重新识别") : QStringLiteral("Recognize again")));
-    schedule_fit();
     if (animate && !lines.isEmpty())
       QTimer::singleShot(0,words,[tiles=words] { tiles->reveal(); });
     all->setEnabled(!lines.isEmpty());
+    words->setToolTip(QObject::tr("Click to copy. Drag across words to copy them together."));
   }
   void keyPressEvent(QKeyEvent* event) override {
     if(event->key()==Qt::Key_Escape){hide();event->accept();return;}
@@ -573,39 +676,51 @@ public:
       if (!source.isEmpty()) header->setText(QObject::tr(source.constData()));
     }
   }
-  bool eventFilter(QObject* obj,QEvent* e) override {
-    if (obj == panel && e->type()==QEvent::LayoutRequest) schedule_fit();
-    return QDockWidget::eventFilter(obj,e);
+  void fit_for_open() {
+    if (!isFloating()) return;
+    ensurePolished();
+    panel->layout()->activate();
+    const auto area = screen()->availableGeometry().adjusted(4, 4, -4, -4);
+    const int chrome = titleBarWidget() ? titleBarWidget()->sizeHint().height() : 26;
+    const int available = std::max(1, area.height() - std::max(0, frameGeometry().height() - height()));
+    const auto measure = [&](int width) {
+      return std::max(panel->layout()->totalHeightForWidth(width), panel->layout()->totalMinimumSize().height())
+          + chrome + 12;
+    };
+    int width = std::min(area.width(), std::max(this->width(), 400));
+    int height = measure(width);
+    const bool loading = current && current->property("bigBangRecognizing").toBool();
+    if (loading) height = std::max(height, 580);
+    while (height > available && width < std::min(area.width(), 720)) {
+      width = std::min(width + 64, std::min(area.width(), 720));
+      height = measure(width);
+    }
+    if (loading) height = std::max(height, 580);
+    resize(width, std::min(available, height));
+    const auto frame = frameGeometry();
+    move(std::clamp(frame.left(), area.left(), std::max(area.left(), area.right() - frame.width() + 1)),
+         std::clamp(frame.top(), area.top(), std::max(area.top(), area.bottom() - frame.height() + 1)));
   }
-  void schedule_fit() {
-    if (fit_pending || !isVisible() || !isFloating()) return;
-    fit_pending=true;
-    QTimer::singleShot(0,this,[this] {
-      fit_pending=false;
-      if (!isVisible() || !isFloating() || !widget()->isVisible() ||
-          (current && current->property("bigBangRecognizing").toBool())) return;
-      const auto area=screen()->availableGeometry().adjusted(4,4,-4,-4);
-      const int chrome=std::max(0,height()-scroll->height())+2*scroll->frameWidth();
-      const int available=std::max(1,area.height()-std::max(0,frameGeometry().height()-height()));
-      const auto measure=[&](int w) {
-        return std::max(panel->layout()->totalHeightForWidth(w),panel->layout()->totalMinimumSize().height())+chrome+8;
-      };
-      int w=std::min(area.width(),std::max(width(),360));
-      int h=measure(w);
-      while (h>available && w<area.width()) {
-        w=std::min(w+64,area.width());
-        h=measure(w);
-      }
-      resize(w,std::min(available,h));
-      scroll->setVerticalScrollBarPolicy(h>available ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
-      const auto frame=frameGeometry();
-      move(std::clamp(frame.left(),area.left(),std::max(area.left(),area.right()-frame.width()+1)),
-           std::clamp(frame.top(),area.top(),std::max(area.top(),area.bottom()-frame.height()+1)));
-    });
+  void present(QWidget* owner, const QString& title, bool animate) {
+    const bool opening = !isVisible();
+    result_header->setChecked(true);
+    bind(owner, title, true);
+    if (property("floatOnFirstOpen").toBool()) {
+      setProperty("floatOnFirstOpen", false);
+      setFloating(true);
+    }
+    if (opening) fit_for_open();
+    show();
+    raise();
+    if (isFloating()) activateWindow();
+    setFocus(Qt::OtherFocusReason);
+    if (animate) QTimer::singleShot(0, words, [tiles = words] { tiles->reveal(); });
   }
   QWidget* panel{};
   QScrollArea* scroll{};
-  bool fit_pending{};
+  QPointer<QWidget> rendered_owner;
+  QStringList rendered_lines;
+  std::function<void(QWidget*)> retry_scan;
   QLabel* credit{};
   QPointer<QWidget> current;
   QString document_title;
@@ -634,68 +749,124 @@ void bind_big_bang_document(QMainWindow* window, QWidget* owner, const QString& 
     if (dock->current != owner || dock->document_title != title) dock->bind(owner, title);
   }
 }
-void show_ocr_clipboard(QMainWindow* parent, QImage image, const QString& title, QWidget* document_owner) {
-  auto* native = parent->findChild<QDockWidget*>("studio.bigBangDock");
-  QPointer<BigBangDock> dock = static_cast<BigBangDock*>(native ? native : create_big_bang_dock(parent));
-  QWidget* owner = document_owner ? document_owner : parent;
-  if (!image.isNull()) {
-    owner->setProperty("bigBangRetryImage", image);
-    owner->setProperty("bigBangRecognizing",true);
-    owner->setProperty("bigBangStatus", QObject::tr("Recognizing text…"));
-    owner->setProperty("bigBangLines", QStringList{});
+namespace {
+BigBangDock* big_bang_dock(QMainWindow* window) {
+  return static_cast<BigBangDock*>(window->findChild<QDockWidget*>("studio.bigBangDock"));
+}
+
+bool has_big_bang_scan(QWidget* owner, qint64 revision) {
+  const auto scanned = owner->property("bigBangRevision");
+  return scanned.isValid() && scanned.toLongLong() == revision;
+}
+
+struct ScanOutput {
+  QString error;
+  QStringList lines;
+};
+
+void start_big_bang_scan(QMainWindow* window, QWidget* owner, QImage image,
+                        std::shared_ptr<const Document> snapshot, bool background) {
+  if (auto* pending = owner->findChild<QFutureWatcherBase*>("bigBangScan", Qt::FindDirectChildrenOnly)) {
+    pending->setObjectName({});
+    pending->cancel();
   }
-  dock->result_header->setChecked(true);
-  dock->bind(owner, title);
-  if(dock->property("floatOnFirstOpen").toBool()){dock->setProperty("floatOnFirstOpen",false);dock->setFloating(true);}
-  dock->show();
-  dock->raise();
-  if (dock->isFloating()) dock->activateWindow();
-  dock->setFocus(Qt::OtherFocusReason);
-  if (image.isNull()) return;
   const auto request = owner->property("bigBangRequest").toULongLong() + 1;
   owner->setProperty("bigBangRequest", request);
-  struct Output {
-    QString error;
-    QStringList lines;
+  owner->setProperty("bigBangRecognizing", true);
+  owner->setProperty("bigBangStatus", QVariant{});
+  const QPointer<BigBangDock> dock(big_bang_dock(window));
+  if (dock && dock->current == owner && dock->isVisible()) dock->show_result();
+
+  auto finish = [owner, dock, request](const ScanOutput& output) {
+    if (owner->property("bigBangRequest").toULongLong() != request) return;
+    owner->setProperty("bigBangRecognizing", false);
+    const bool failed = !output.error.isEmpty();
+    const auto message = failed ? output.error : QString{};
+    if (failed) owner->setProperty("bigBangRevision", QVariant{});
+    owner->setProperty("bigBangStatus", message);
+    owner->setProperty("bigBangLines", output.lines);
+    if (dock && dock->current == owner && dock->isVisible()) dock->show_result(true);
   };
-  auto out = std::make_shared<Output>();
+
 #ifndef Q_OS_MACOS
-  const auto choice = resolve_ocr_choice({}, {}, &out->error);
+  ScanOutput unavailable;
+  const auto choice = resolve_ocr_choice({}, {}, &unavailable.error);
   if (!choice.engine) {
-    owner->setProperty("bigBangRecognizing",false);
-    owner->setProperty("bigBangStatus", out->error);
-    dock->show_result();
+    finish(unavailable);
     return;
   }
 #endif
-  auto *worker = QThread::create([=] {
+  auto promise = std::make_shared<QPromise<ScanOutput>>();
+  auto* watcher = new QFutureWatcher<ScanOutput>(owner);
+  watcher->setObjectName("bigBangScan");
+  QObject::connect(owner, &QObject::destroyed, watcher, [watcher] { watcher->cancel(); });
+  QObject::connect(watcher, &QFutureWatcher<ScanOutput>::finished, owner, [watcher, finish] {
+    if (!watcher->isCanceled()) finish(watcher->result());
+    watcher->deleteLater();
+  });
+  watcher->setFuture(promise->future());
+  QThreadPool::globalInstance()->start([=, image = std::move(image), snapshot = std::move(snapshot)]() mutable {
+    promise->start();
+    if (promise->isCanceled()) {
+      promise->finish();
+      return;
+    }
+    ScanOutput output;
     try {
+      if (snapshot) {
+        const auto source = ocr_source_image(*snapshot, std::nullopt, std::nullopt, &output.error);
+        if (source) image = source->image;
+        snapshot.reset();
+      }
+      if (!image.isNull()) {
 #ifdef Q_OS_MACOS
-      out->lines = mac_ocr_lines(image, &out->error);
+        output.lines = mac_ocr_lines(image, &output.error);
 #else
-      ocr::Cancel cancel;
-      auto result = recognize_on_worker(choice.engine, choice.language, image,
-                                        cancel, [] {});
-      for (const auto &line : result.lines)
-        out->lines << QString::fromStdString(line.text);
+        ocr::Cancel cancel;
+        const auto result = recognize_on_worker(choice.engine, choice.language, image, cancel, [] {});
+        for (const auto& line : result.lines) output.lines << QString::fromStdString(line.text);
 #endif
-    } catch (const std::exception &ex) {
-      out->error = QString::fromUtf8(ex.what());
+      }
+    } catch (const std::exception& error) {
+      output.error = QString::fromUtf8(error.what());
+    } catch (...) {
+      output.error = QObject::tr("No text found.");
     }
-  });
-  QObject::connect(worker, &QThread::finished, owner, [=] {
-    if (owner->property("bigBangRequest").toULongLong() != request) return;
-    owner->setProperty("bigBangRecognizing",false);
-    if (!out->error.isEmpty() || out->lines.isEmpty()) {
-      owner->setProperty("bigBangStatus", out->error.isEmpty() ? QObject::tr("No text found.") : out->error);
-    } else {
-      owner->setProperty("bigBangStatus", QObject::tr("Click to copy. Drag across words to copy them together."));
-    }
-    owner->setProperty("bigBangLines", out->lines);
-    if (dock && dock->current == owner) dock->show_result(true);
-
-  });
-  QObject::connect(worker, &QThread::finished, worker, &QObject::deleteLater);
-  worker->start();
+    promise->addResult(std::move(output));
+    promise->finish();
+  }, background ? -1 : 0);
 }
-} // namespace patchy::ui
+}  // namespace
+
+void warm_big_bang_document(QMainWindow* window, QWidget* owner, const Document& document, qint64 revision) {
+  if (has_big_bang_scan(owner, revision) || owner->property("bigBangRecognizing").toBool()) return;
+  owner->setProperty("bigBangRevision", revision);
+  start_big_bang_scan(window, owner, {}, std::make_shared<const Document>(document), true);
+}
+
+void retry_big_bang_document(QMainWindow* window, QWidget* owner, const Document& document, qint64 revision) {
+  owner->setProperty("bigBangRevision", revision);
+  start_big_bang_scan(window, owner, {}, std::make_shared<const Document>(document), false);
+}
+
+void show_big_bang_document(QMainWindow* window, QWidget* owner, const QString& title,
+                            const Document& document, qint64 revision, std::function<void(QWidget*)> retry) {
+  auto* dock = big_bang_dock(window);
+  if (!dock) dock = static_cast<BigBangDock*>(create_big_bang_dock(window));
+  dock->retry_scan = std::move(retry);
+  if (!has_big_bang_scan(owner, revision)) retry_big_bang_document(window, owner, document, revision);
+  dock->present(owner, title, !owner->property("bigBangRecognizing").toBool());
+}
+
+void show_ocr_clipboard(QMainWindow* window, QImage image, const QString& title, QWidget* document_owner) {
+  auto* dock = big_bang_dock(window);
+  if (!dock) dock = static_cast<BigBangDock*>(create_big_bang_dock(window));
+  QWidget* owner = document_owner ? document_owner : window;
+  dock->retry_scan = {};
+  if (!image.isNull()) {
+    owner->setProperty("bigBangRetryImage", image);
+    start_big_bang_scan(window, owner, std::move(image), {}, false);
+  }
+  dock->present(owner, title, false);
+}
+}  // namespace patchy::ui

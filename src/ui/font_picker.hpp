@@ -130,6 +130,8 @@ private:
 // section on top) with a hover/keyboard preview pane instead of the stock dropdown. Selection commits through setCurrentIndex, so
 // currentFontChanged fires exactly like the stock combo and existing wiring keeps working.
 QComboBox* make_character_font_combo(QWidget* parent);
+void connect_character_font_choice(QComboBox* combo, QObject* receiver,
+                                   std::function<void(const QString&, const QString&)> choice);
 void sync_character_font_combo(QComboBox* combo, const QString& family);
 void select_font_name_on_click(QFontComboBox* combo);
 

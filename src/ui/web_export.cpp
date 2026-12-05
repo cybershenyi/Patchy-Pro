@@ -2562,7 +2562,17 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
   auto* cancel_button = new QPushButton(QObject::tr("Cancel"), &dialog);
   cancel_button->setObjectName(QStringLiteral("webExportCancelButton"));
   cancel_button->setAutoDefault(false);
+  bool pdf_copy = false;
+  auto* pdf_button = new QPushButton(metadataZh ? QStringLiteral("导出 PDF 副本…")
+                                                 : QStringLiteral("Export PDF Copy…"), &dialog);
+  pdf_button->setObjectName(QStringLiteral("webExportPdfCopyButton"));
+  pdf_button->setAutoDefault(false);
+  QObject::connect(pdf_button, &QPushButton::clicked, &dialog, [&] {
+    pdf_copy = true;
+    dialog.accept();
+  });
   footer->addWidget(reset_button);
+  footer->addWidget(pdf_button);
   footer->addWidget(save_button);
   footer->addWidget(cancel_button);
   // Frameless chrome has no native resize border; the corner grip is the resize handle.
@@ -3609,6 +3619,7 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
     return std::nullopt;
   }
   WebExportDialogResult result;
+  result.pdf_copy = pdf_copy;
   result.settings = read_settings();
   result.job = web_export_job(result.settings, result.settings.format, document_size);
   if (const auto cached = engine.cached(result.job.signature); cached.has_value()) {

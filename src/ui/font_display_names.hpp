@@ -17,6 +17,7 @@ namespace patchy::ui {
 QString font_search_spellings(const QString& name);
 QString font_brand_search_family(const QString& query);
 QStringList font_app_search_families(const QString& query);
+QStringList apple_font_search_families(const QString& query);
 bool font_brand_family_matches(const QString& family, const QString& brandFamily);
 
 // Persisted identifier (bool, default false): never rename.

@@ -12,10 +12,10 @@ inline qreal big_bang_wavefront(qreal progress) {
 }
 
 // The same cyan pulse and trails are used on the OCR result panel and canvas.
-inline void paint_big_bang_burst(QPainter& painter, QRectF field, qreal progress) {
+inline void paint_big_bang_burst(QPainter& painter, QRectF field, qreal progress, bool overflow = false) {
   if (field.isEmpty() || progress <= 0. || progress >= 1.) return;
   painter.save();
-  painter.setClipRect(field, Qt::IntersectClip);
+  if (!overflow) painter.setClipRect(field, Qt::IntersectClip);
   painter.setRenderHint(QPainter::Antialiasing);
   const auto center = field.center();
   const qreal halfWidth = field.width() / 2.;
@@ -32,7 +32,7 @@ inline void paint_big_bang_burst(QPainter& painter, QRectF field, qreal progress
   wave.setColorAt(std::max(0., front - .25) / radius, QColor(29, 132, 211, qRound(32 * envelope)));  // color-literal-ok: cyan burst artwork
   wave.setColorAt(front / radius, QColor(95, 224, 255, qRound(160 * envelope)));  // color-literal-ok: cyan burst artwork
   wave.setColorAt(1., Qt::transparent);
-  painter.fillRect(QRectF(-1., -1., 2., 2.), wave);
+  painter.fillRect(QRectF(-radius, -radius, 2. * radius, 2. * radius), wave);
   painter.restore();
 
   const QColor bright(178, 242, 255);  // color-literal-ok: cyan burst artwork

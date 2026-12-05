@@ -1,3 +1,4 @@
+#include "ui/color_panel.hpp"
 // CanvasWidget's pixel drawing tools, split out of canvas_widget.cpp: the
 // Line/Gradient/Rectangle/Ellipse pixel commit paths and flood fill, their
 // grayscale-target twins with the shared mask-shape renderer, the shape
@@ -2094,6 +2095,7 @@ void CanvasWidget::clear_sample_loupe() {
 }
 
 void CanvasWidget::draw_sample_loupe(QPainter& painter) const {
+  if (transient_read_callback_ || canvas_color_picker_active(*this)) return;
   const auto colors = sample_loupe_colors();
   if (!colors.has_value()) {
     return;

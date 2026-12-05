@@ -393,10 +393,6 @@ void CanvasWidget::update_tool_cursor() {
     apply_guide_drag_cursor();  // a guide drag owns the cursor until it ends (GitHub issue 472)
     return;
   }
-  if (sample_loupe_hides_cursor_) {
-    setCursor(Qt::BlankCursor);  // the sample loupe stands in for the pointer (GitHub issue 320)
-    return;
-  }
   if (ruler_hover_ && rulers_visible_ && !spacebar_panning_ && !transient_read_callback_) {
     setCursor(Qt::ArrowCursor);  // the rulers and their corner, whatever the tool (GitHub issue 472)
     return;
@@ -407,6 +403,10 @@ void CanvasWidget::update_tool_cursor() {
   }
   if (!spacebar_panning_ && canvas_color_picker_active(*this)) {
     setCursor(eyedropper_cursor());
+    return;
+  }
+  if (sample_loupe_hides_cursor_) {
+    setCursor(Qt::BlankCursor);  // the sample loupe stands in for the pointer (GitHub issue 320)
     return;
   }
   if (spacebar_panning_ || tool_ == CanvasTool::Pan) {

@@ -19,6 +19,7 @@ struct ProofWatermark {
   int opacity{30};
   int inks{1}; // Black, green, blue, red, white.
   int corner{3};
+  bool english_preset{false};
   friend bool operator==(const ProofWatermark &,
                          const ProofWatermark &) = default;
   QJsonObject json() const;

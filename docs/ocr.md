@@ -115,6 +115,6 @@ Lines come back in the original image's pixels, in band order then engine order.
 
 ## Studio clipboard window
 
-The toolbar OCR button reads the full visible composite once on demand. On macOS it uses local Vision recognition for Chinese and English. Other desktop builds use the configured OCR engine. The movable result window offers one button per recognized line and Copy all. A line's context menu opens word selection with a character-level toggle. Copying selected tokens follows source order and retains intervening whitespace between adjacent selected words. This workflow creates no layers.
+Big Bang prepares the visible document composite in the background shortly after opening it. On macOS it uses local Vision recognition for Chinese and English. Other desktop builds use the configured OCR engine. Cached recognition is tied to the open document and its revision. The floating panel is sized before opening. Recognize again keeps its size and replaces the results when the new scan is ready.
 
-Recognized words appear as wrapping tiles. Click a tile to copy it or drag across several tiles and release to copy in reading order.
+Recognized words appear as wrapping tiles. Click a tile to copy it, drag across tiles to copy them in reading order, or choose Copy all. The copy message shows the copied text. A tile's context menu can split the word further. Phrases wrap to fit the panel. The opening burst can extend beyond the floating panel. This workflow creates no layers.

@@ -2106,6 +2106,12 @@ public:
     QBuffer buffer(&png);
     buffer.open(QIODevice::WriteOnly);
     require(image.save(&buffer, "PNG"), "encode image studio fixture");
+    QImage alternative(23, 11, QImage::Format_ARGB32);
+    alternative.fill(Qt::blue);
+    QByteArray otherPng;
+    QBuffer second(&otherPng);
+    second.open(QIODevice::WriteOnly);
+    require(alternative.save(&second, "PNG"), "encode second studio result");
     QObject::connect(&server, &QTcpServer::newConnection, &server, [&] {
       auto* socket = server.nextPendingConnection();
       auto data = std::make_shared<QByteArray>();
@@ -2125,7 +2131,9 @@ public:
         } else if (data->startsWith("POST /v1/images/generations")) {
           ++generateCalls;
           actual = QJsonDocument::fromJson(data->mid(header + 4, length)).object();
-          out = "{\"data\":[{\"b64_json\":\"" + png.toBase64() + "\"}]}";
+          QJsonArray results{QJsonObject{{"b64_json",QString::fromLatin1(png.toBase64())}},
+                             QJsonObject{{"b64_json",QString::fromLatin1(otherPng.toBase64())}}};
+          out = QJsonDocument(QJsonObject{{"data",results}}).toJson(QJsonDocument::Compact);
         } else {
           out = "{}";
         }
@@ -2249,12 +2257,21 @@ public:
         require(panel->grab().save(captures + file), "render the image studio result in both themes");
       }
     }
+    require(tasks->count()==2, "both returned images can be selected");
+    tasks->setCurrentRow(1);
+    const auto sourceId = window.openai_target_session_id();
     const auto before = window.document().layers().size();
     for (auto* button : panel->findChildren<QPushButton*>())
       if (button->text() == "Insert into current document") button->click();
     require(window.document().layers().size() == before + 1, "result can be inserted as its own layer");
+    require(window.openai_target_session_id()==sourceId && window.openai_canvas_size()==QSize(64,64),
+            "insertion preserves the source canvas");
+    for (auto* button : panel->findChildren<QPushButton*>())
+      if (button->text()=="Open as new document") button->click();
+    require(window.openai_target_session_id()!=sourceId && window.openai_canvas_size()==QSize(23,11),
+            "second result opens as a separate document at its native size");
     panel->close();
-    std::cout << "PASS independent image studio connection, request, result and insertion" << std::endl;
+    std::cout << "PASS independent image studio connection, request, selected result insertion and independent original-size document" << std::endl;
   }
 
   static void check_image_tools_language() {

@@ -2,6 +2,7 @@
 
 ## Hotfix
 
+- Select a result in AI Image Studio’s generation history. Insert into current document adds a layer. Open as new document keeps the original image dimensions.
 - Card backs now share the face alignment and include room for the illustrated rim when cards are mixed face up and face down.
 - Weekend headings and dates now use the weekday text color. Open a release illustration in a large viewer, zoom with the wheel or +/−, drag to pan, and choose Fit to window to reset. Release lists use a smaller left indent. Card backs fit in full and dealer frames regain their previous size. The pin button has a finer dashed outline.
 - Music fades out on exit. Reopening keeps the saved track and position paused until you press play.

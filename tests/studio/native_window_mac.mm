@@ -1,4 +1,6 @@
 #include <QWidgetAction>
+#include <QVariantAnimation>
+#include <QElapsedTimer>
 #include <QComboBox>
 #include <QListWidget>
 #include <QPushButton>
@@ -255,7 +257,7 @@ static void verify_dealer_back(QWidget& cover, const QString& style) {
   reference.fill(theme().panel_bg);
   QPainter p(&reference);
   p.setRenderHint(QPainter::SmoothPixmapTransform);
-  const auto size=QSizeF(source.size()).scaled(QSizeF(cover.size())*.85,Qt::KeepAspectRatio);
+  const auto size=QSizeF(source.size()).scaled(QSizeF(cover.width()-2*qRound(cover.width()*.075)+cover.width()*.05, cover.height()-2*qRound(cover.height()*.075)+cover.width()*.05),Qt::KeepAspectRatio);
   QRectF target(QPointF(),size);
   target.moveCenter(QRectF(cover.rect()).center());
   p.drawImage(target,source);
@@ -266,7 +268,11 @@ static void verify_dealer_back(QWidget& cover, const QString& style) {
     ++samples;
     if (std::max({std::abs(a.red()-b.red()),std::abs(a.green()-b.green()),std::abs(a.blue()-b.blue())})>12) ++off;
   }
-  if (off*100>samples*2) throw std::runtime_error(("cropped or distorted card back: "+style).toStdString());
+  if (off*100>samples*2) {
+    const auto path=qEnvironmentVariable("PATCHY_TEST_CAPTURE_DIR");
+    actual.save(path+"/failed-actual.png"); reference.save(path+"/failed-reference.png");
+    throw std::runtime_error(QString("card %1 differs at %2 of %3 samples for %4 size %5x%6").arg(style).arg(off).arg(samples).arg(ThemeManager::instance().active_custom_theme_id().value_or("default")).arg(cover.width()).arg(cover.height()).toStdString());
+  }
 }
 
 void check_native_dealer(const QString& temp) {
@@ -405,6 +411,7 @@ void check_native_dealer(const QString& temp) {
       QStringList themes{"light","dark","system"};
       themes.append(bundled_theme_file_names());
       for (const auto& name : themes) {
+
         if (name=="light" || name=="dark" || name=="system") {
           manager.set_preference(name=="system" ? ColorSchemePreference::FollowSystem :
                                  name=="light" ? ColorSchemePreference::Light : ColorSchemePreference::Dark, false);
@@ -416,7 +423,15 @@ void check_native_dealer(const QString& temp) {
         }
         for (bool face : {false,true}) {
           for (auto* card : visible_cards) card->findChild<QCheckBox*>()->setChecked(face);
-          QTimer::singleShot(460,&loop,&QEventLoop::quit); loop.exec();
+          QElapsedTimer timeout;
+          timeout.start();
+          while (std::any_of(visible_cards.begin(), visible_cards.end(), [](QWidget* card) {
+            auto* flip=card->findChild<QVariantAnimation*>(QString(),Qt::FindDirectChildrenOnly);
+            return flip && flip->state()==QAbstractAnimation::Running;
+          })) {
+            if (timeout.elapsed()>10000) throw std::runtime_error("card flip did not finish");
+            QTimer::singleShot(25,&loop,&QEventLoop::quit); loop.exec();
+          }
           for (auto* card : visible_cards) {
             auto* cover=card->findChild<QWidget*>("dealerCardBack");
             if (cover->isVisible()==face) throw std::runtime_error("card artwork visibility mismatch");

@@ -320,6 +320,12 @@ class DealerModelRow final : public QWidget {
   }
 };
 
+static QRect dealerCardBody(const QWidget& card) {
+  const int x = qRound(card.width() * .075);
+  const int y = qRound(card.height() * .075);
+  return card.rect().adjusted(x, y, -x, -y);
+}
+
 class DealerOutline final : public QWidget {
  public:
   DealerOutline(QWidget* parent, QPixmap artwork, const QString& id) : QWidget(parent), artwork_(std::move(artwork)), id_(id) {
@@ -338,7 +344,7 @@ class DealerOutline final : public QWidget {
       {"grok",{86,65,888,1355}}, {"qwen",{110,148,841,1185}}, {"minimax",{67,80,926,1319}},
       {"hunyuan",{59,59,942,1365}}, {"flux",{77,79,904,1333}}};
     const auto rail=rails.value(id_,QRectF(60,70,940,1340));
-    const QRectF base=QRectF(rect()).adjusted(width()*.075,height()*.075,-width()*.075,-height()*.075);
+    const QRectF base=dealerCardBody(*this);
     const qreal unit = std::min({width()/1300., (base.left()-1)/rail.left(),
         (width()-base.right()-1)/(1060-rail.right()), (base.top()-1)/rail.top(),
         (height()-base.bottom()-1)/(1484-rail.bottom())});
@@ -381,16 +387,19 @@ class DealerCover final : public QWidget {
     const bool secondHalf = progress >= .5;
     const auto& image = turning && (secondHalf == showingFace) ? front : back;
     const qreal factor = turning ? std::abs(std::cos(progress * std::numbers::pi)) : 1;
-    const qreal scaledWidth = width() * factor;
     const bool backImage = &image == &back;
-    const qreal inset = backImage ? .075 : 0.;
-    QRectF target((width() - scaledWidth) / 2 + scaledWidth*inset, height()*inset,
-                        scaledWidth*(1-2*inset), height()*(1-2*inset));
+    QRectF target(rect());
+    painter.translate(target.center().x(), 0);
+    painter.scale(factor, 1);
+    painter.translate(-target.center().x(), 0);
     if (backImage && !image.isNull()) {
-      const QSizeF fitted = image.deviceIndependentSize().scaled(
-          QSizeF(width()*(1-2*inset), height()*(1-2*inset)), Qt::KeepAspectRatio);
-      target.setSize(QSizeF(fitted.width()*factor, fitted.height()));
-      target.moveCenter(QRectF(rect()).center());
+      // Backs have an integrated rim. Give it the same optical allowance
+      // as the frame around the face, independent of padding in the source PNG.
+      const QRectF body = dealerCardBody(*this);
+      const qreal rim = width() * .025;
+      const QRectF bounds = body.adjusted(-rim, -rim, rim, rim);
+      target.setSize(image.deviceIndependentSize().scaled(bounds.size(), Qt::KeepAspectRatio));
+      target.moveCenter(bounds.center());
     }
     painter.drawPixmap(target, image, image.rect());
     if (iridescent && &image == &back) {
@@ -537,9 +546,7 @@ class DealerModelCard final : public QFrame {
  private:
   void positionFace() {
     if (!surface_) return;
-    const int horizontal = qRound(width() * .075);
-    const int vertical = qRound(height() * .075);
-    surface_->setGeometry(rect().adjusted(horizontal, vertical, -horizontal, -vertical));
+    surface_->setGeometry(dealerCardBody(*this));
     surface_->lower();
   }
 

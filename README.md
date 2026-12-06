@@ -16,7 +16,7 @@
 
 [English](README.en.md) · [下载已发布版本](https://github.com/ikun2027/Patchy-Pro/releases) · [中文更新日志](docs/releases/studio-v1.47.57-zh-CN.md) · [英文更新日志](docs/releases/studio-v1.47.57-en.md) · [完整功能清单](docs/studio-feature-inventory.md)
 
-![1.47.57 发牌手的八席浅色卡面](docs/releases/images/studio54-dealer-light.png)
+![Patchy Pro 中文工作区，展示发牌手的 UFO 返图和 AI 照片评分](docs/images/studio-overview/workspace-zh.png)
 
 ## 功能总览
 

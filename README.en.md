@@ -16,7 +16,7 @@ That's just a handful of them. After working on tens of thousands of PSDs, I rem
 
 Thanks to the open-source community. And to Luo Yonghao's underpants.
 
-![Eight model cards in Poker Dealer](docs/releases/images/studio54-dealer-dark.png)
+![Patchy Pro workspace showing UFO results in Poker Dealer and a photo critique in AI Assistant](docs/images/studio-overview/workspace-en.png)
 
 ## 🏠 Welcome screen
 

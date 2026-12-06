@@ -8,6 +8,12 @@
 #include <QButtonGroup>
 #include <QDesktopServices>
 #include <QDialog>
+#include <QGraphicsView>
+#include <QGraphicsScene>
+#include <QGraphicsPixmapItem>
+#include <QWheelEvent>
+#include <QTextDocument>
+#include <cmath>
 #include <QDir>
 #include <QFile>
 #include <QLabel>
@@ -80,6 +86,7 @@ void add_reader(QVBoxLayout* layout, QToolButton* toggle, const QString& markdow
   auto* view = new QTextBrowser(toggle->parentWidget());
   view->setOpenLinks(false);
   view->setFrameShape(QFrame::NoFrame);
+  view->document()->setIndentWidth(ui_text_length(16));
   view->document()->setDocumentMargin(ui_text_length(10));
   QObject::connect(view, &QTextBrowser::anchorClicked, view, [](const QUrl& url) {
     if (url.scheme() == "https") QDesktopServices::openUrl(url);
@@ -93,33 +100,73 @@ void add_reader(QVBoxLayout* layout, QToolButton* toggle, const QString& markdow
   });
 }
 
+class ReleaseZoomView final : public QGraphicsView {
+public:
+  explicit ReleaseZoomView(const QPixmap& picture, QWidget* parent) : QGraphicsView(parent) {
+    setScene(new QGraphicsScene(this));
+    scene()->addPixmap(picture)->setTransformationMode(Qt::SmoothTransformation);
+    setDragMode(ScrollHandDrag);
+    setTransformationAnchor(AnchorUnderMouse);
+    setResizeAnchor(AnchorViewCenter);
+    setFrameShape(QFrame::NoFrame);
+  }
+
+  void fit() {
+    fitted_ = true;
+    fitInView(sceneRect(), Qt::KeepAspectRatio);
+  }
+  void zoom(qreal factor) {
+    fitted_ = false;
+    const auto current = transform().m11();
+    const auto next = std::clamp(current * factor, .02, 32.);
+    scale(next / current, next / current);
+  }
+
+protected:
+  void wheelEvent(QWheelEvent* event) override {
+    const auto delta = event->angleDelta().y() ? event->angleDelta().y() : event->pixelDelta().y();
+    zoom(std::pow(1.2, delta / 120.));
+    event->accept();
+  }
+  void resizeEvent(QResizeEvent* event) override {
+    QGraphicsView::resizeEvent(event);
+    if (fitted_) fit();
+  }
+private:
+  bool fitted_ = true;
+};
+
 class ReleasePicture final : public QAbstractButton {
 public:
   using QAbstractButton::QAbstractButton;
   QPixmap image;
-  QSize sizeHint() const override { return {ui_text_length(340), ui_text_length(146)}; }
+  QSize sizeHint() const override { return {ui_text_length(340), ui_text_length(205)}; }
 
   void open_preview() {
     if (image.isNull()) return;
-    QDialog preview(window(), Qt::Dialog | Qt::FramelessWindowHint);
-    preview.setAccessibleName(accessibleName());
-    preview.resize(window()->size().boundedTo(screen()->availableGeometry().size() - QSize(32, 32)));
-    preview.move(window()->mapToGlobal(window()->rect().center()) - preview.rect().center());
+    QDialog preview(window());
+    preview.setWindowTitle(accessibleName());
+    const QRect available = screen()->availableGeometry();
+    preview.resize(available.width()*9/10, available.height()*9/10);
+    preview.move(available.center()-preview.rect().center());
     auto* layout = new QVBoxLayout(&preview);
-    layout->setContentsMargins(0, 0, 0, 0);
-    auto* full = new ReleasePicture(&preview);
-    full->image = image;
-    full->outside_only_ = true;
-    layout->addWidget(full);
-    QObject::connect(full, &QAbstractButton::clicked, &preview, &QDialog::reject);
-    auto* close = new QToolButton(full);
-    close->setText(QStringLiteral("×"));
-    close->setAccessibleName(QObject::tr("Close"));
-    close->setFixedSize(ui_text_length(32), ui_text_length(32));
-    close->setCursor(Qt::PointingHandCursor);
-    full->close_ = close;
-    QObject::connect(close, &QToolButton::clicked, &preview, &QDialog::reject);
-    close->setFocus();
+    auto* full = new ReleaseZoomView(image, &preview);
+    full->setObjectName("releaseZoomView");
+    layout->addWidget(full, 1);
+    auto* controls = new QHBoxLayout;
+    controls->addStretch();
+    const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+    auto button = [&](QString text, auto action) {
+      auto* control = new QPushButton(text, &preview);
+      control->setAutoDefault(false);
+      controls->addWidget(control);
+      QObject::connect(control, &QPushButton::clicked, &preview, action);
+    };
+    button(QStringLiteral("−"), [full]{full->zoom(1/1.25);});
+    button(QStringLiteral("+"), [full]{full->zoom(1.25);});
+    button(zh ? QStringLiteral("适应窗口") : QStringLiteral("Fit to window"), [full]{full->fit();});
+    button(QObject::tr("Close"), [&preview]{preview.reject();});
+    layout->addLayout(controls);
     preview.exec();
     window()->activateWindow();
     setFocus(Qt::OtherFocusReason);
@@ -132,7 +179,7 @@ protected:
       painter.setRenderHint(QPainter::SmoothPixmapTransform);
       painter.drawPixmap(image_rect(), image, image.rect());
     }
-    if (hasFocus() && !outside_only_) {
+    if (hasFocus()) {
       QStyleOptionFocusRect focus;
       focus.initFrom(this);
       focus.rect = rect().adjusted(1, 1, -1, -1);
@@ -140,26 +187,14 @@ protected:
     }
   }
 
-  bool hitButton(const QPoint& position) const override {
-    return QAbstractButton::hitButton(position) && (!outside_only_ || !image_rect().contains(position));
-  }
-
-  void resizeEvent(QResizeEvent* event) override {
-    QAbstractButton::resizeEvent(event);
-    if (close_) close_->move(width() - close_->width() - 12, 12);
-  }
-
 private:
   QRect image_rect() const {
-    const int margin = outside_only_ ? ui_text_length(48) : 0;
     const auto fitted = image.deviceIndependentSize().toSize().scaled(
-        size().shrunkBy(QMargins(margin, margin, margin, margin)), Qt::KeepAspectRatio);
+        size(), Qt::KeepAspectRatio);
     return {(width() - fitted.width()) / 2, (height() - fitted.height()) / 2,
             fitted.width(), fitted.height()};
   }
 
-  bool outside_only_ = false;
-  QToolButton* close_ = nullptr;
 };
 
 std::function<void()> add_gallery(QBoxLayout* row, const QList<Figure>& figures, QWidget* parent) {

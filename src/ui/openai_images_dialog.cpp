@@ -338,8 +338,8 @@ class DealerOutline final : public QWidget {
       {"grok",{86,65,888,1355}}, {"qwen",{110,148,841,1185}}, {"minimax",{67,80,926,1319}},
       {"hunyuan",{59,59,942,1365}}, {"flux",{77,79,904,1333}}};
     const auto rail=rails.value(id_,QRectF(60,70,940,1340));
-    const QRectF base=QRectF(rect()).adjusted(width()*.075,height()*.047,-width()*.075,-height()*.047);
-    const qreal unit = std::min({width()/(id_=="qwen" ? 1730. : 1300.), (base.left()-1)/rail.left(),
+    const QRectF base=QRectF(rect()).adjusted(width()*.075,height()*.075,-width()*.075,-height()*.075);
+    const qreal unit = std::min({width()/1300., (base.left()-1)/rail.left(),
         (width()-base.right()-1)/(1060-rail.right()), (base.top()-1)/rail.top(),
         (height()-base.bottom()-1)/(1484-rail.bottom())});
     const std::array<qreal,6> xs{0,300,410,650,760,1060}, ys{0,470,570,840,940,1484};
@@ -384,15 +384,15 @@ class DealerCover final : public QWidget {
     const qreal scaledWidth = width() * factor;
     const bool backImage = &image == &back;
     const qreal inset = backImage ? .075 : 0.;
-    const QRectF target((width() - scaledWidth) / 2 + scaledWidth*inset, height()*inset,
+    QRectF target((width() - scaledWidth) / 2 + scaledWidth*inset, height()*inset,
                         scaledWidth*(1-2*inset), height()*(1-2*inset));
-    QRectF sample(image.rect());
-    if (backImage && !sample.isEmpty()) {
-      const auto ratio = qreal(width())/std::max(1,height());
-      const QSizeF size(std::min(sample.width(),sample.height()*ratio),std::min(sample.height(),sample.width()/ratio));
-      sample = QRectF(sample.center()-QPointF(size.width()/2,size.height()/2),size);
+    if (backImage && !image.isNull()) {
+      const QSizeF fitted = image.deviceIndependentSize().scaled(
+          QSizeF(width()*(1-2*inset), height()*(1-2*inset)), Qt::KeepAspectRatio);
+      target.setSize(QSizeF(fitted.width()*factor, fitted.height()));
+      target.moveCenter(QRectF(rect()).center());
     }
-    painter.drawPixmap(target, image, sample);
+    painter.drawPixmap(target, image, image.rect());
     if (iridescent && &image == &back) {
       painter.setBrush(Qt::NoBrush);
       painter.setPen(QPen(theme().accent, 1.5));
@@ -466,7 +466,7 @@ class DealerModelCard final : public QFrame {
     QString series = settings.value("imageServices/deckSeries").toString();
     if (series.isEmpty()) {
       const auto custom = ThemeManager::instance().active_custom_theme_id();
-      const auto id = custom ? QFileInfo(*custom).baseName().toLower() : QString();
+      const auto id = custom ? QFileInfo(custom->section(u':', -1)).baseName().toLower() : QString();
       series = id == "darkest" || id == "medium-gray" ? "D" :
           !id.isEmpty() || active_color_scheme()!=ColorScheme::Light ? "C" : "A";
     }
@@ -538,7 +538,7 @@ class DealerModelCard final : public QFrame {
   void positionFace() {
     if (!surface_) return;
     const int horizontal = qRound(width() * .075);
-    const int vertical = qRound(height() * .047);
+    const int vertical = qRound(height() * .075);
     surface_->setGeometry(rect().adjusted(horizontal, vertical, -horizontal, -vertical));
     surface_->lower();
   }
@@ -555,7 +555,7 @@ class DealerModelCard final : public QFrame {
       int left=image.width(), top=image.height(), right=-1, bottom=-1;
       for (int y=0;y<image.height();++y) {
         const auto* pixels=reinterpret_cast<const QRgb*>(image.constScanLine(y));
-        for (int x=0;x<image.width();++x) if (qAlpha(pixels[x])>=128) {
+        for (int x=0;x<image.width();++x) if (qAlpha(pixels[x])>0) {
           left=std::min(left,x);right=std::max(right,x);top=std::min(top,y);bottom=std::max(bottom,y);
         }
       }

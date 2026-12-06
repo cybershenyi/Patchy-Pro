@@ -263,7 +263,7 @@ PinReferenceButton::PinReferenceButton(QWidget* parent):QToolButton(parent) {
   setIcon(red_pin());
   setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
   setAcceptDrops(true);
-  setStyleSheet("QToolButton#studioPinReference {border: 2px dashed palette(text); border-radius: 4px; padding: 2px 6px; min-width: 64px;}"
+  setStyleSheet("QToolButton#studioPinReference {border: 1px dashed palette(text); border-radius: 4px; padding: 2px 6px; min-width: 64px;}"
                 "QToolButton#studioPinReference:hover {border-color: palette(highlight); background: palette(midlight);}");
   target_=new QLabel(this, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus);
   target_->setObjectName("studioPinDropZone");

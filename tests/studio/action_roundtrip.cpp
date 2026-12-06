@@ -86,6 +86,8 @@
 #include "ui/font_picker.hpp"
 #include "ui/app_style.hpp"
 #include <QGraphicsOpacityEffect>
+#include <QGraphicsView>
+#include <QScrollBar>
 #include "ui/tool_cursors.hpp"
 #include <QInputDialog>
 #include <QProgressBar>
@@ -1002,6 +1004,10 @@ public:
     for (const auto theme : {ColorSchemePreference::Light, ColorSchemePreference::Dark}) {
       ThemeManager::instance().set_preference(theme, false);
       QApplication::processEvents();
+      auto* calendar = window.findChild<QCalendarWidget*>("welcomeIncomeCalendar");
+      require(calendar && calendar->weekdayTextFormat(Qt::Saturday) == calendar->weekdayTextFormat(Qt::Monday)
+              && calendar->weekdayTextFormat(Qt::Sunday) == calendar->weekdayTextFormat(Qt::Monday),
+              "weekend headers and dates use the normal weekday format");
       auto* telegram = window.findChild<QToolButton*>("profile-telegram");
       require(telegram && telegram->isEnabled() && !telegram->icon().isNull() &&
               telegram->property("profileUrl").toUrl() == QUrl("https://t.me/+Cu4dl7qod5sxYzhl"), "Telegram group link");
@@ -1046,9 +1052,24 @@ public:
               "a missing app font is visibly disabled");
     auto* gallery = window.findChild<QAbstractButton*>("releaseFigureImage");
     require(gallery && gallery->isVisible(), "current release has an interactive preview");
-    bool escaped = false;
+    bool escaped = false, zoomed = false;
     QTimer::singleShot(0, &window, [&] {
       if (auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget())) {
+        if (auto* view = dialog->findChild<QGraphicsView*>("releaseZoomView")) {
+          const auto initial = view->transform().m11();
+          const QPointF center = view->viewport()->rect().center();
+          QWheelEvent wheel(center,view->mapToGlobal(center.toPoint()),{},QPoint(0,480),
+                            Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);
+          QApplication::sendEvent(view->viewport(), &wheel);
+          zoomed = view->transform().m11()>initial*1.5 && view->dragMode()==QGraphicsView::ScrollHandDrag &&
+                   (view->horizontalScrollBar()->maximum()>0 || view->verticalScrollBar()->maximum()>0);
+          for (auto* button : dialog->findChildren<QPushButton*>()) {
+            if (button->text()=="Fit to window" || button->text()==QStringLiteral("适应窗口")) {
+              button->click();
+              zoomed &= view->transform().m11() < initial*1.1;
+            }
+          }
+        }
         QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
         QApplication::sendEvent(dialog, &escape);
         escaped = !dialog->isVisible();
@@ -1057,6 +1078,7 @@ public:
     });
     gallery->click();
     QApplication::processEvents();
+    require(zoomed, "wheel zoom, pan range and fit reset in the release viewer");
     require(escaped, "Escape closes the preview");
     require(window.focusWidget() == gallery, "closing preview restores the gallery as focus target");
     std::cout << "PASS all welcome profile buttons dispatch their configured URLs in both themes" << std::endl;

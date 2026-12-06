@@ -89,6 +89,7 @@ class FocusTools final : public QWidget {
       if (!radioReady_) radioButton_->showMenu();
       else setRadioPlaying(!radioPlaying_);
     });
+    connect(qApp, &QCoreApplication::aboutToQuit, this, &FocusTools::quietForExit);
     loadMix();
 #if defined(Q_OS_MACOS) || defined(PATCHY_WINDOWS_RADIO)
     QTimer::singleShot(0,this,[this] {
@@ -114,6 +115,27 @@ class FocusTools final : public QWidget {
   }
 
   ~FocusTools() override { stopTracks(); }
+
+  void quietForExit() {
+    if (silencingForExit_) return;
+    silencingForExit_ = true;
+    if (radioCheckpoint_) radioCheckpoint_->stop();
+    const bool audible = radioReady_ || playing_ || fade_.state() == QAbstractAnimation::Running;
+    if (!audible) return;
+#if defined(Q_OS_MACOS) || defined(PATCHY_WINDOWS_RADIO)
+    if (radioReady_) {
+      if (auto* host = qobject_cast<QMainWindow*>(status_->window()))
+        set_focus_radio_playing(*host, false);
+      radioPlaying_ = false;
+    }
+#endif
+    if (playing_) sound(false);
+    // Keep the native mixer and embedded player alive until their fade has drained.
+    QEventLoop drain;
+    QTimer::singleShot(500, &drain, &QEventLoop::quit);
+    drain.exec(QEventLoop::ExcludeUserInputEvents);
+    stopTracks();
+  }
 
   void retranslate() {
     updateRadioButton();
@@ -478,7 +500,7 @@ class FocusTools final : public QWidget {
           guard->radioPlaying_ = state.playing;
           guard->updateRadioButton();
           QVariantMap saved{{"page",page.toString()},{"title",guard->radioTitle_},{"track",state.track},
-                            {"seconds",state.seconds},{"playing",state.playing}};
+                            {"seconds",state.seconds}};
           auto settings = app_settings();
           if (settings.value("focus/radioSession").toMap()!=saved) settings.setValue("focus/radioSession",saved);
         });
@@ -1064,7 +1086,7 @@ class FocusTools final : public QWidget {
   qint64 remaining_{}, phaseDuration_{};
   double gain_{};
   bool paused_{}, playing_{}, linkedPlayback_{};
-  bool radioReady_{}, radioPlaying_{};
+  bool radioReady_{}, radioPlaying_{}, silencingForExit_{};
   QString radioTitle_;
 };
 }

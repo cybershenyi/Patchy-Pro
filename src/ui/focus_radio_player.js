@@ -149,12 +149,6 @@
     retry = setTimeout(seekSaved, 150);
     return true;
   };
-  if (window.patchyResume?.playing) {
-    let ticks = 0;
-    const timer = setInterval(() => {
-      if (!window.patchyResume?.playing || resume() || ++ticks >= 60) clearInterval(timer);
-    }, 250);
-  }
   window.patchyRadioTrack = index => {
     delete window.patchyResume;
     window.patchyCancelResume?.();

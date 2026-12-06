@@ -26,6 +26,11 @@
     <file alias="images/studio53-dealer-dark.png">../../docs/releases/images/studio53-dealer-dark.png</file>
     <file alias="images/studio53-color.png">../../docs/releases/images/studio53-color.png</file>
     <file alias="images/studio53-ledger.png">../../docs/releases/images/studio53-ledger.png</file>
+    <file alias="images/studio54-dealer-light.png">../../docs/releases/images/studio54-dealer-light.png</file>
+    <file alias="images/studio54-dealer-dark.png">../../docs/releases/images/studio54-dealer-dark.png</file>
+    <file alias="images/studio54-ledger.png">../../docs/releases/images/studio54-ledger.png</file>
+    <file alias="1.47.54.md">../../docs/releases/studio-v1.47.54-zh-CN.md</file>
+    <file alias="1.47.54-en.md">../../docs/releases/studio-v1.47.54-en.md</file>
     <file alias="1.47.53.md">../../docs/releases/studio-v1.47.53-zh-CN.md</file>
     <file alias="1.47.53-en.md">../../docs/releases/studio-v1.47.53-en.md</file>
     <file alias="1.47.52.md">../../docs/releases/studio-v1.47.52-zh-CN.md</file>

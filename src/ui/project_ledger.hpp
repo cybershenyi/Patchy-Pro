@@ -376,6 +376,8 @@ inline LedgerDashboard* dashboard(QWidget* parent) {
   auto* date = new QCalendarWidget(calendarPanel);
   date->setObjectName("welcomeIncomeCalendar");
   date->setVerticalHeaderFormat(QCalendarWidget::NoVerticalHeader);
+  for (auto day : {Qt::Saturday, Qt::Sunday})
+    date->setWeekdayTextFormat(day, date->weekdayTextFormat(Qt::Monday));
   date->setSelectedDate(QDate::currentDate());
   for (auto* nav:date->findChildren<QToolButton*>()) {
     const auto name=nav->objectName();

@@ -102,7 +102,7 @@ bool show_focus_radio(QMainWindow& window,const QUrl& page,const QString&) {
 }
 void set_focus_radio_playing(QMainWindow& window,bool on) {
   if (auto* p=player(window)) p->run(on ? "if(!window.patchyStartUnplayed?.()) document.querySelector('#player [data-action=play]')?.click()"
-                                       : "window.patchyCancelTrackWait?.();document.querySelector('#player [data-action=pause]')?.click()");
+                                       : "window.patchyCancelTrackWait?.(); window.patchyFade?.(0,true)");
 }
 void control_focus_radio(QMainWindow& window,const QString& action) {
   auto* p=player(window);

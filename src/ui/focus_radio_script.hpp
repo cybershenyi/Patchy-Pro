@@ -14,9 +14,8 @@ inline QString radio_page_script(const QUrl& page) {
         : mode=="shuffle" ? QStringLiteral("'shuffle'") : QStringLiteral("'sequence'")).arg(volume);
     const auto saved = app_settings().value("focus/radioSession").toMap();
     if (saved.value("page").toString() == page.toString()) {
-      settings += QStringLiteral("window.patchyResume={track:%1,seconds:%2,playing:%3};")
-          .arg(std::max(0,saved.value("track").toInt())).arg(std::max(0,saved.value("seconds").toInt()))
-          .arg(saved.value("playing").toBool() ? "true" : "false");
+      settings += QStringLiteral("window.patchyResume={track:%1,seconds:%2};")
+          .arg(std::max(0,saved.value("track").toInt())).arg(std::max(0,saved.value("seconds").toInt()));
     }
     QFile script(QStringLiteral(":/patchy/studio/focus-radio.js"));
     if (script.open(QIODevice::ReadOnly)) settings += QString::fromUtf8(script.readAll());

@@ -7531,6 +7531,8 @@ void MainWindow::closeEvent(QCloseEvent* event) {
       return;
     }
   }
+  if (auto* widget = statusBar()->findChild<QWidget*>("studioFocusTools", Qt::FindDirectChildrenOnly))
+    static_cast<FocusTools*>(widget)->quietForExit();
   // A full-screen mode's hidden bars and panels are not the layout to keep, and the
   // next start is always Standard (screen modes, GitHub issue 212); nor is Hide Panels. The
   // Home Screen's hiding stays on (showing the bars now could grow the window before its

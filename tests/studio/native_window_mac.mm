@@ -17,6 +17,8 @@
 #include <QListWidget>
 #include <QMenu>
 #include "ui/theme_manager.hpp"
+#include "ui/theme_file.hpp"
+#include "ui/model_portraits.hpp"
 #include "ui/theme_palette.hpp"
 #include <QLabel>
 #include <QFrame>
@@ -188,6 +190,22 @@ void check_native_online_music() {
   const auto checkpoint=app_settings().value("focus/radioSession").toMap();
   if (checkpoint.value("seconds").toInt()<11 || checkpoint.value("track").toInt()!=0 || checkpoint.value("playing").toBool())
     throw std::runtime_error(QString("paused checkpoint track=%1 time=%2 playing=%3").arg(checkpoint.value("track").toInt()).arg(checkpoint.value("seconds").toInt()).arg(checkpoint.value("playing").toBool()).toStdString());
+  // Cover a real close during playback and settings written by older builds.
+  set_focus_radio_playing(window, true);
+  wait(650);
+  if (!read().playing) throw std::runtime_error("fixture must be playing at quit");
+  auto midFade = std::make_shared<double>(-1);
+  QTimer::singleShot(210, &window, [web, midFade] {
+    [web evaluateJavaScript:@"document.querySelector('audio').volume" completionHandler:^(id value, NSError*) {
+      if ([value isKindOfClass:NSNumber.class]) *midFade = [value doubleValue];
+    }];
+  });
+  window.close();
+  if (read().playing || *midFade < 0 || *midFade >= .38)
+    throw std::runtime_error("exiting should attenuate then pause the media");
+  auto legacy = checkpoint;
+  legacy.insert("playing",true);
+  app_settings().setValue("focus/radioSession",legacy);
   MainWindow reopened;
   reopened.show();
   wait(650);
@@ -214,6 +232,41 @@ void check_native_online_music() {
   set_focus_radio_playing(reopened,false);
   std::printf("PASS native music popup, independent volume and fixture seek, duration=%lld, seekable=%d\n",
       static_cast<long long>(current.duration), current.seekable);
+}
+
+// Compare the live back against the full nontransparent extent of its master.
+static void verify_dealer_back(QWidget& cover, const QString& style) {
+  static QHash<QString,QImage> masters;
+  if (!masters.contains(style)) {
+    auto original=load_model_artwork(style+".png").toImage().convertToFormat(QImage::Format_ARGB32);
+    if (original.isNull()) throw std::runtime_error(("missing artwork: "+style).toStdString());
+    QRect bounds;
+    for (int y=0;y<original.height();++y) {
+      const auto* row=reinterpret_cast<const QRgb*>(original.constScanLine(y));
+      for (int x=0;x<original.width();++x)
+        if (qAlpha(row[x])) bounds |= QRect(x,y,1,1);
+    }
+    masters.insert(style,original.copy(bounds));
+  }
+  const auto& source=masters[style];
+  const auto actual=cover.grab().toImage();
+  QImage reference(actual.size(),QImage::Format_ARGB32_Premultiplied);
+  reference.setDevicePixelRatio(actual.devicePixelRatio());
+  reference.fill(theme().panel_bg);
+  QPainter p(&reference);
+  p.setRenderHint(QPainter::SmoothPixmapTransform);
+  const auto size=QSizeF(source.size()).scaled(QSizeF(cover.size())*.85,Qt::KeepAspectRatio);
+  QRectF target(QPointF(),size);
+  target.moveCenter(QRectF(cover.rect()).center());
+  p.drawImage(target,source);
+  p.end();
+  int samples=0, off=0;
+  for (int y=2;y<actual.height();y+=7) for (int x=2;x<actual.width();x+=7) {
+    const auto a=actual.pixelColor(x,y), b=reference.pixelColor(x,y);
+    ++samples;
+    if (std::max({std::abs(a.red()-b.red()),std::abs(a.green()-b.green()),std::abs(a.blue()-b.blue())})>12) ++off;
+  }
+  if (off*100>samples*2) throw std::runtime_error(("cropped or distorted card back: "+style).toStdString());
 }
 
 void check_native_dealer(const QString& temp) {
@@ -346,6 +399,57 @@ void check_native_dealer(const QString& temp) {
           throw std::runtime_error("checkbox label or status intrudes into ornamental rails");
       }
       board->grab().save(capture + (scheme==ColorSchemePreference::Light?"/eight-fronts-light.png":"/eight-fronts-dark.png"));
+    }
+    if (qEnvironmentVariableIsSet("PATCHY_TEST_ALL_DECK_THEMES")) {
+      auto& manager = ThemeManager::instance();
+      QStringList themes{"light","dark","system"};
+      themes.append(bundled_theme_file_names());
+      for (const auto& name : themes) {
+        if (name=="light" || name=="dark" || name=="system") {
+          manager.set_preference(name=="system" ? ColorSchemePreference::FollowSystem :
+                                 name=="light" ? ColorSchemePreference::Light : ColorSchemePreference::Dark, false);
+        } else {
+          const auto id = kBundledThemeIdPrefix + name;
+          const auto loaded = load_theme_by_id(id);
+          if (!loaded.theme) throw std::runtime_error("bundled theme missing");
+          manager.set_custom_theme(id,*loaded.theme,false);
+        }
+        for (bool face : {false,true}) {
+          for (auto* card : visible_cards) card->findChild<QCheckBox*>()->setChecked(face);
+          QTimer::singleShot(460,&loop,&QEventLoop::quit); loop.exec();
+          for (auto* card : visible_cards) {
+            auto* cover=card->findChild<QWidget*>("dealerCardBack");
+            if (cover->isVisible()==face) throw std::runtime_error("card artwork visibility mismatch");
+            const auto shot=card->grab().toImage();
+            if (shot.isNull() || shot.width()*7/5-shot.height()>3) throw std::runtime_error("card render failed");
+          }
+          if (!face) {
+            for (const auto& variant : QStringList{"A","C","D","original-seed-A","original-seed-C","original-seed-D"}) {
+              for (auto* card : visible_cards) {
+                auto* cover=card->findChild<QWidget*>("dealerCardBack");
+                const QString brand=QString::fromLatin1(model_brand(cover->accessibleName()).id);
+                if (variant.startsWith("original") && brand!="seed") continue;
+                const auto style=variant.startsWith("original") ? variant : brand+'-'+variant;
+                app_settings().setValue("imageServices/dealerStyle/"+card->property("dealerSeatId").toString(),style);
+              }
+              manager.color_scheme_changed(manager.resolved_scheme());
+              for (auto* card : visible_cards) {
+                auto* cover=card->findChild<QWidget*>("dealerCardBack");
+                const QString brand=QString::fromLatin1(model_brand(cover->accessibleName()).id);
+                if (variant.startsWith("original") && brand!="seed") continue;
+                verify_dealer_back(*cover,variant.startsWith("original") ? variant : brand+'-'+variant);
+              }
+            }
+            for (auto* card : visible_cards)
+              app_settings().remove("imageServices/dealerStyle/"+card->property("dealerSeatId").toString());
+            manager.color_scheme_changed(manager.resolved_scheme());
+          }
+          if (!board->grab().save(capture+"/audit-"+name+(face?"-front.jpg":"-back.jpg")))
+            throw std::runtime_error("could not capture theme for inspection");
+        }
+      }
+      manager.set_preference(ColorSchemePreference::Dark,false);
+      std::printf("PASS %lld theme modes, eight cards, front and back\n",static_cast<long long>(themes.size()));
     }
     for (auto* check : flipped) check->setChecked(false);
     QTimer::singleShot(470, &loop, &QEventLoop::quit); loop.exec();

@@ -17077,6 +17077,36 @@ Disk space available: %5</source>
         <source>Orange</source>
         <translation>オレンジ</translation>
     </message>
+    <message>
+        <source>Liquify edits pixels directly. Rasterize a Smart Object before using it.</source>
+        <translation>ゆがみはピクセルを直接編集します。使用する前にスマートオブジェクトをラスタライズしてください。</translation>
+    </message>
+    <message>
+        <source>Export for Web</source>
+        <translation>Web 用に書き出し</translation>
+    </message>
+    <message>
+        <source>Convert to sRGB (from %1)</source>
+        <translation>sRGB に変換 (元: %1)</translation>
+    </message>
+    <message>
+        <source>Browsers show untagged images as sRGB. Unchecked, the file keeps its color profile.</source>
+        <translation>ブラウザーはプロファイルのない画像を sRGB として表示します。オフにすると、ファイルはカラープロファイルを保持します。</translation>
+    </message>
+    <message>
+        <source>sRGB, no profile needed</source>
+        <translation>sRGB、プロファイル不要</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n layers each preserve %1 unknown PSD layer block(s): %2.</source>
+        <translation>
+            <numerusform>%n 個のレイヤーがそれぞれ不明な PSD レイヤーブロック %1 個を保持しています: %2。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Photoshop Template</source>
+        <translation>Photoshop テンプレート</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -38718,6 +38748,182 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>Add Custom Color…</source>
         <translation>カスタムカラーを追加…</translation>
     </message>
+    <message>
+        <source>Warp...</source>
+        <translation>ワープ...</translation>
+    </message>
+    <message>
+        <source>Warp Text (Photoshop-style styles: arc, flag, fish, ...)</source>
+        <translation>ワープテキスト（円弧・旗・魚形などのスタイル）</translation>
+    </message>
+    <message>
+        <source>Cancelled Brightness/Contrast</source>
+        <translation>明るさ・コントラストをキャンセルしました</translation>
+    </message>
+    <message>
+        <source>Cancelled Hue/Saturation</source>
+        <translation>色相・彩度をキャンセルしました</translation>
+    </message>
+    <message>
+        <source>Rasterize the Smart Object before using Liquify</source>
+        <translation>ゆがみを使用する前にスマートオブジェクトをラスタライズしてください</translation>
+    </message>
+    <message>
+        <source>Pen: click to add points, drag for curves. On a path, click a segment to add a point, click a point to delete it, %ALT%+click converts it, %CTRL%+drag selects or moves points.</source>
+        <translation>ペン: クリックでポイント追加、ドラッグで曲線。パス上ではセグメントをクリックでポイント追加、ポイントをクリックで削除、%ALT%+クリックで切り替え、%CTRL%+ドラッグでポイントを選択/移動。</translation>
+    </message>
+    <message>
+        <source>Direct Select: click or marquee points, drag points or handles. Shift adds, arrows nudge, Delete removes, %CTRL%+T transforms the selected points.</source>
+        <translation>ダイレクト選択: ポイントをクリックまたは囲んで選択し、ポイントやハンドルをドラッグ。Shiftで追加、矢印キーで微調整、Deleteで削除、%CTRL%+Tで選択したポイントを変形。</translation>
+    </message>
+    <message>
+        <source>Add Anchor Point: click a path segment to insert a point.</source>
+        <translation>アンカーポイントを追加: パスのセグメントをクリックしてポイントを挿入します。</translation>
+    </message>
+    <message>
+        <source>Delete Anchor Point: click a point to remove it.</source>
+        <translation>アンカーポイントを削除: ポイントをクリックして削除します。</translation>
+    </message>
+    <message>
+        <source>Convert Point: click a point to switch it between corner and smooth.</source>
+        <translation>ポイントを切り替え: ポイントをクリックしてコーナーとスムーズを切り替えます。</translation>
+    </message>
+    <message>
+        <source>Patch: draw around the area to fix, then drag the selection to a clean source area, or press Enter to remove the object automatically</source>
+        <translation>パッチ: 修復したい部分を囲んでから、選択範囲をきれいなサンプル元へドラッグするか、Enter キーを押してオブジェクトを自動的に除去してください</translation>
+    </message>
+    <message>
+        <source>Snap moved layers to other layers, guides, the grid, and the canvas (View &gt; Snap). Choose the targets under View &gt; Snap To.</source>
+        <translation>移動したレイヤーを他のレイヤー、ガイド、グリッド、カンバスにスナップします (表示 &gt; スナップ)。スナップ先は 表示 &gt; スナップ先 で選択します。</translation>
+    </message>
+    <message>
+        <source>Crop: drag the handles to crop or extend the canvas (%ALT% resizes about the center), drag inside to lay out a new box, drag outside it to rotate. Enter crops, Esc resets the box.</source>
+        <translation>切り抜き: ハンドルをドラッグして切り抜くかカンバスを広げます (%ALT% で中心基準)。内側をドラッグすると新しい枠、外側をドラッグすると回転します。Enter で切り抜き、Esc で枠をリセットします。</translation>
+    </message>
+    <message>
+        <source>A layer moved onto an artboard joins it, and one moved off every artboard leaves it</source>
+        <translation>アートボード上に移動したレイヤーはそのアートボードに入り、どのアートボードからも外れたレイヤーは出ます</translation>
+    </message>
+    <message>
+        <source>Artboard: drag on empty space to add an artboard, drag one or its name to move it with its content (%ALT% copies it), drag a handle to resize it, click + to add one beside it, double-click a name to rename it. Arrows nudge.</source>
+        <translation>アートボード: 空いた場所をドラッグして追加、アートボードまたはその名前をドラッグして内容ごと移動 (%ALT% でコピー)、ハンドルをドラッグしてサイズ変更、+ をクリックして隣に追加、名前をダブルクリックして名前を変更します。矢印キーで少しずつ移動します。</translation>
+    </message>
+    <message>
+        <source>Rectangular Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a square and %SUBTRACT_KEY% draws from the center.</source>
+        <translation>長方形選択: ドラッグして選択します。Shift+ドラッグで追加、%SUBTRACT_KEY%+ドラッグで削除、Shift+%SUBTRACT_KEY%+ドラッグで共通範囲を選択します。選択範囲がないときは、Shiftで正方形、%SUBTRACT_KEY%で中心から描きます。</translation>
+    </message>
+    <message>
+        <source>Elliptical Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a circle and %SUBTRACT_KEY% draws from the center.</source>
+        <translation>楕円形選択: ドラッグして選択します。Shift+ドラッグで追加、%SUBTRACT_KEY%+ドラッグで削除、Shift+%SUBTRACT_KEY%+ドラッグで共通範囲を選択します。選択範囲がないときは、Shiftで正円、%SUBTRACT_KEY%で中心から描きます。</translation>
+    </message>
+    <message>
+        <source>Magnetic Lasso: click an edge and follow it; click to pin a point. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Backspace removes the last point, Enter closes, Esc cancels.</source>
+        <translation>マグネット選択: エッジをクリックしてなぞり、クリックでポイントを固定します。開始時にShift+クリックで追加、%SUBTRACT_KEY%+クリックで削除、Shift+%SUBTRACT_KEY%+クリックで共通範囲になります。Backspaceで最後のポイントを削除、Enterで閉じ、Escでキャンセルします。</translation>
+    </message>
+    <message>
+        <source>Magic Wand: click a color to select it. Shift+click adds, %SUBTRACT_KEY%+click subtracts, Shift+%SUBTRACT_KEY%+click intersects.</source>
+        <translation>自動選択: 色をクリックして選択します。Shift+クリックで追加、%SUBTRACT_KEY%+クリックで削除、Shift+%SUBTRACT_KEY%+クリックで共通範囲を選択します。</translation>
+    </message>
+    <message>
+        <source>Quick Select: paint over the area to select; later strokes add to it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
+        <translation>クイック選択: 選択する範囲をなぞって塗ります。2回目以降のストロークは追加されます。Shift+ドラッグで追加、%SUBTRACT_KEY%+ドラッグで削除します。</translation>
+    </message>
+    <message>
+        <source>Object Selection: drag a box around an object or click it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
+        <translation>オブジェクト選択: オブジェクトを囲むようにドラッグするか、クリックします。Shift+ドラッグで追加、%SUBTRACT_KEY%+ドラッグで削除します。</translation>
+    </message>
+    <message>
+        <source>Path Select: click a shape to select it, drag to move it, %ALT%+drag to duplicate it. %CTRL%+T transforms the path, Delete removes the selected shape.</source>
+        <translation>パス選択: シェイプをクリックで選択、ドラッグで移動、%ALT%+ドラッグで複製。%CTRL%+Tでパスを変形、Deleteで選択したシェイプを削除。</translation>
+    </message>
+    <message>
+        <source>Cancelled Vibrance</source>
+        <translation>自然な彩度をキャンセルしました</translation>
+    </message>
+    <message>
+        <source>Switch to the Artboard tool to add, resize or duplicate artboards</source>
+        <translation>アートボードの追加、サイズ変更、複製にはアートボードツールに切り替えてください</translation>
+    </message>
+    <message>
+        <source>Switch to the Artboard tool (%1) to add, resize or duplicate artboards</source>
+        <translation>アートボードの追加、サイズ変更、複製にはアートボードツール (%1) に切り替えてください</translation>
+    </message>
+    <message>
+        <source>Lasso: drag around the area to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. Press %ALT% mid-drag and let go of the button to click straight segments until %ALT% is released.</source>
+        <translation>なげなわ: 範囲を囲むようにドラッグして選択します。Shift+ドラッグで追加、%SUBTRACT_KEY%+ドラッグで削除、Shift+%SUBTRACT_KEY%+ドラッグで共通範囲を選択します。ドラッグ中に%ALT%を押してボタンを離すと、%ALT%を離すまでクリックで直線を描けます。</translation>
+    </message>
+    <message>
+        <source>Polygonal Lasso: click to place points. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Shift keeps 45 degrees, %ALT%+drag draws freehand. Click the start point, double-click or press Enter to close; Backspace removes the last point, Esc cancels.</source>
+        <translation>多角形選択: クリックでポイントを置きます。開始時にShift+クリックで追加、%SUBTRACT_KEY%+クリックで削除、Shift+%SUBTRACT_KEY%+クリックで共通範囲になります。Shiftで45度に固定、%ALT%+ドラッグでフリーハンドで描きます。開始点をクリック、ダブルクリック、またはEnterで閉じ、Backspaceで最後のポイントを削除、Escでキャンセルします。</translation>
+    </message>
+    <message>
+        <source>Perspective Crop: drag a box or click four corners, then drag the corners or sides onto the edges of the area. Drag inside to move it, just outside a corner to rotate it (Shift snaps to 15 degrees). The arrow marks the top of the result. Enter crops and straightens, Esc clears the corners.</source>
+        <translation>遠近法の切り抜き: ボックスをドラッグするか 4 つの角をクリックし、角または辺を範囲の縁に合わせてドラッグします。内側をドラッグすると移動、角のすぐ外側をドラッグすると回転します (Shift で 15 度単位)。矢印は結果の上側を示します。Enter で切り抜いて補正、Esc で角を消去します。</translation>
+    </message>
+    <message>
+        <source>Red Eye: click a red pupil, or drag a box around the eye. Pupil Size takes in more of the reddish rim, Darken Amount sets how dark the pupil gets.</source>
+        <translation>赤目修正: 赤い瞳孔をクリックするか、目の周りをドラッグして囲みます。瞳孔の大きさを上げると赤みのある縁も含まれ、暗くする量で瞳孔の暗さを決めます。</translation>
+    </message>
+    <message>
+        <source>Move: drag to move, Shift+drag keeps it horizontal or vertical, %ALT%+drag duplicates. %CTRL%+click selects a layer, Shift+click toggles it. %CTRL%+drag selects a rectangle, as does a drag on empty space with Auto-Select on.</source>
+        <translation>移動: ドラッグで移動、Shift+ドラッグで水平または垂直に移動、%ALT%+ドラッグで複製します。%CTRL%+クリックでレイヤーを選択、Shift+クリックで切り替えます。%CTRL%+ドラッグで矩形選択します。自動選択がオンなら空いた場所のドラッグでも選択します。</translation>
+    </message>
+    <message>
+        <source>%1: Shift+click draws a line, %PICK_KEY%+click picks a color, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1: Shift+クリックで直線、%PICK_KEY%+クリックで色を取得、%ALT%+右ドラッグでサイズとぼかしを変更します。</translation>
+    </message>
+    <message>
+        <source>%1: %SOURCE_KEY%+click sets the source, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1: %SOURCE_KEY%+クリックでソースを設定、Shift+クリックで直線、%ALT%+右ドラッグでサイズとぼかしを変更します。</translation>
+    </message>
+    <message>
+        <source>%1: Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1: Shift+クリックで直線、%ALT%+右ドラッグでサイズとぼかしを変更します。</translation>
+    </message>
+    <message>
+        <source>Ruler: drag to measure, Shift keeps 45 degrees. Drag an end or the line to adjust it, %ALT%+drag an end to add a second leg and measure the angle between them. Straighten levels the line.</source>
+        <translation>ものさし: ドラッグで計測、Shift で 45 度刻み。端または線をドラッグして調整、端を %ALT%+ドラッグで 2 本目の辺を追加して間の角度を計測します。水平に補正で線を水平にします。</translation>
+    </message>
+    <message>
+        <source>Content-Aware Move: draw around an object, then drag the selection to its new place. Move fills the spot it leaves, Extend keeps the original.</source>
+        <translation>コンテンツに応じた移動：オブジェクトを囲み、選択範囲を新しい位置へドラッグします。移動は元の場所を塗りつぶし、拡張は元を残します。</translation>
+    </message>
+    <message>
+        <source>Rotate View: drag to turn the view like a sheet of paper, Shift snaps to 15 degrees. Esc turns it upright. Only the view turns; the image is unchanged.</source>
+        <translation>回転ビュー: ドラッグで紙を回すようにビューを回転、Shift で 15 度刻み。Esc で元に戻します。回転するのはビューだけで、画像は変わりません。</translation>
+    </message>
+    <message>
+        <source>OpenAI Image Tools via API Key (built-in)...</source>
+        <translation>API キーで OpenAI 画像ツール (内蔵)...</translation>
+    </message>
+    <message>
+        <source>%1: %SWAP_KEY%+drag paints with %2, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1: %SWAP_KEY%+ドラッグで%2として描画、Shift+クリックで直線、%ALT%+右ドラッグでサイズとぼかしを変更します。</translation>
+    </message>
+    <message>
+        <source>Type Mask: click or drag a box and type. %CTRL%+Enter makes a selection from the letters; Shift adds, %ALT% subtracts, Shift+%ALT% intersects. Esc cancels.</source>
+        <translation>文字マスク: クリックするかボックスをドラッグして入力します。%CTRL%+Enter で文字から選択範囲を作成します。Shift で追加、%ALT% で削除、Shift+%ALT% で共通範囲。Esc でキャンセル。</translation>
+    </message>
+    <message>
+        <source>Bold (faux bold: thickens the current face)</source>
+        <translation>太字（疑似ボールド：現在の書体を太くします）</translation>
+    </message>
+    <message>
+        <source>Italic (faux italic: slants the current face)</source>
+        <translation>斜体（疑似斜体：現在の書体を傾けます）</translation>
+    </message>
+    <message>
+        <source>RTL</source>
+        <translation>RTL</translation>
+    </message>
+    <message>
+        <source>Right to left paragraph direction (press again for left to right)</source>
+        <translation>段落の方向を右から左に（もう一度押すと左から右）</translation>
+    </message>
+    <message>
+        <source>%MOVE_KEY%+drag moves the selected pixels.</source>
+        <translation>%MOVE_KEY%+ドラッグで選択したピクセルを移動します。</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39863,6 +40069,14 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
         <translation>結果の外側から内側へ約8〜50%をやわらかくなじませます。0%でオフになります。</translation>
     </message>
+    <message>
+        <source>Each image becomes its own layer, and each one is billed</source>
+        <translation>画像はそれぞれ別のレイヤーになり、1 枚ごとに課金されます</translation>
+    </message>
+    <message>
+        <source>0% keeps the result inside the selection with a hard edge; 100% lets it reach past the selection with a soft edge</source>
+        <translation>0% では結果を選択範囲の内側にくっきりした境界で収めます。100% では柔らかい境界で選択範囲の外まで広げます</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>
@@ -40145,6 +40359,10 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Set as Background Color</source>
         <translation>背景色に設定</translation>
+    </message>
+    <message>
+        <source>HTML:</source>
+        <translation>HTML:</translation>
     </message>
 </context>
 <context>

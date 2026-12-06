@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.26)
 
 project(
   Patchy
-  VERSION 1.46.51
+  VERSION 1.47.52
   DESCRIPTION "A native, PSD-oriented image editor foundation"
   LANGUAGES CXX
 )
@@ -2753,6 +2753,7 @@ if(PATCHY_BUILD_TESTS)
     tests/core/deep_filter_tests.cpp
     tests/core/document_model_tests.cpp
     tests/core/document_ops_filters_tests.cpp
+    tests/core/auto_color_tests.cpp
     tests/core/builtin_filter_looks_tests.cpp
     tests/core/flat_formats_bmp_tests.cpp
     tests/core/flat_formats_misc_tests.cpp

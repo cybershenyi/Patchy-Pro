@@ -17134,6 +17134,37 @@ Espace disponible : %5</translation>
         <source>Orange</source>
         <translation>Orange</translation>
     </message>
+    <message>
+        <source>Liquify edits pixels directly. Rasterize a Smart Object before using it.</source>
+        <translation>Fluidité modifie directement les pixels. Pixellisez l&apos;objet dynamique avant de l&apos;utiliser.</translation>
+    </message>
+    <message>
+        <source>Export for Web</source>
+        <translation>Exporter pour le Web</translation>
+    </message>
+    <message>
+        <source>Convert to sRGB (from %1)</source>
+        <translation>Convertir en sRVB (depuis %1)</translation>
+    </message>
+    <message>
+        <source>Browsers show untagged images as sRGB. Unchecked, the file keeps its color profile.</source>
+        <translation>Les navigateurs affichent les images sans profil en sRVB. Décoché, le fichier garde son profil de couleur.</translation>
+    </message>
+    <message>
+        <source>sRGB, no profile needed</source>
+        <translation>sRVB, aucun profil nécessaire</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n layers each preserve %1 unknown PSD layer block(s): %2.</source>
+        <translation>
+            <numerusform>%n calque conserve %1 bloc(s) de calque PSD inconnu(s) : %2.</numerusform>
+            <numerusform>%n calques conservent chacun %1 bloc(s) de calque PSD inconnu(s) : %2.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Photoshop Template</source>
+        <translation>Modèle Photoshop</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -38855,6 +38886,182 @@ Cette action est irréversible. Les fichiers eux-mêmes ne sont pas supprimés.<
         <source>Add Custom Color…</source>
         <translation>Ajouter une couleur personnalisée…</translation>
     </message>
+    <message>
+        <source>Warp...</source>
+        <translation>Déformation...</translation>
+    </message>
+    <message>
+        <source>Warp Text (Photoshop-style styles: arc, flag, fish, ...)</source>
+        <translation>Déformer le texte (styles à la Photoshop : arc, drapeau, poisson, ...)</translation>
+    </message>
+    <message>
+        <source>Pen: click to add points, drag for curves. On a path, click a segment to add a point, click a point to delete it, %ALT%+click converts it, %CTRL%+drag selects or moves points.</source>
+        <translation>Plume : cliquez pour ajouter des points, faites glisser pour des courbes. Sur un tracé, cliquez sur un segment pour ajouter un point, cliquez sur un point pour le supprimer, %ALT%+clic le convertit, %CTRL%+glisser sélectionne ou déplace les points.</translation>
+    </message>
+    <message>
+        <source>Direct Select: click or marquee points, drag points or handles. Shift adds, arrows nudge, Delete removes, %CTRL%+T transforms the selected points.</source>
+        <translation>Sélection directe : cliquez sur des points ou encadrez-les, faites glisser les points ou les poignées. Shift ajoute, les flèches décalent, Delete supprime, %CTRL%+T transforme les points sélectionnés.</translation>
+    </message>
+    <message>
+        <source>Add Anchor Point: click a path segment to insert a point.</source>
+        <translation>Ajout de point d&apos;ancrage : cliquez sur un segment du tracé pour insérer un point.</translation>
+    </message>
+    <message>
+        <source>Delete Anchor Point: click a point to remove it.</source>
+        <translation>Suppression de point d&apos;ancrage : cliquez sur un point pour le supprimer.</translation>
+    </message>
+    <message>
+        <source>Convert Point: click a point to switch it between corner and smooth.</source>
+        <translation>Conversion de point : cliquez sur un point pour le convertir entre point d&apos;angle et point d&apos;inflexion.</translation>
+    </message>
+    <message>
+        <source>Cancelled Hue/Saturation</source>
+        <translation>Teinte/Saturation annulée</translation>
+    </message>
+    <message>
+        <source>Cancelled Brightness/Contrast</source>
+        <translation>Luminosité/Contraste annulé</translation>
+    </message>
+    <message>
+        <source>Rasterize the Smart Object before using Liquify</source>
+        <translation>Pixellisez l&apos;objet dynamique avant d&apos;utiliser Fluidité</translation>
+    </message>
+    <message>
+        <source>Patch: draw around the area to fix, then drag the selection to a clean source area, or press Enter to remove the object automatically</source>
+        <translation>Pièce : entourez la zone à corriger, puis faites glisser la sélection vers une zone source propre, ou appuyez sur Entrée pour supprimer l&apos;objet automatiquement</translation>
+    </message>
+    <message>
+        <source>Snap moved layers to other layers, guides, the grid, and the canvas (View &gt; Snap). Choose the targets under View &gt; Snap To.</source>
+        <translation>Magnétiser les calques déplacés sur les autres calques, les repères, la grille et la zone de travail (Affichage &gt; Magnétisme). Choisissez les cibles dans Affichage &gt; Magnétisme sur.</translation>
+    </message>
+    <message>
+        <source>Crop: drag the handles to crop or extend the canvas (%ALT% resizes about the center), drag inside to lay out a new box, drag outside it to rotate. Enter crops, Esc resets the box.</source>
+        <translation>Recadrage : faites glisser les poignées pour recadrer ou agrandir la zone de travail (%ALT% redimensionne autour du centre), glissez à l&apos;intérieur pour tracer un nouveau cadre, glissez à l&apos;extérieur pour pivoter. Entrée recadre, Échap réinitialise le cadre.</translation>
+    </message>
+    <message>
+        <source>A layer moved onto an artboard joins it, and one moved off every artboard leaves it</source>
+        <translation>Un calque déplacé sur un plan de travail le rejoint, et un calque déplacé hors de tous le quitte</translation>
+    </message>
+    <message>
+        <source>Artboard: drag on empty space to add an artboard, drag one or its name to move it with its content (%ALT% copies it), drag a handle to resize it, click + to add one beside it, double-click a name to rename it. Arrows nudge.</source>
+        <translation>Plan de travail : faites glisser dans un espace vide pour en ajouter un, faites glisser un plan ou son nom pour le déplacer avec son contenu (%ALT% le copie), faites glisser une poignée pour le redimensionner, cliquez sur + pour en ajouter un à côté, double-cliquez sur un nom pour le renommer. Les flèches le décalent.</translation>
+    </message>
+    <message>
+        <source>Rectangular Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a square and %SUBTRACT_KEY% draws from the center.</source>
+        <translation>Rectangle de sélection : faites glisser pour sélectionner. Maj+glisser ajoute, %SUBTRACT_KEY%+glisser soustrait, Maj+%SUBTRACT_KEY%+glisser crée une intersection. Sans sélection, Maj trace un carré et %SUBTRACT_KEY% trace depuis le centre.</translation>
+    </message>
+    <message>
+        <source>Elliptical Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a circle and %SUBTRACT_KEY% draws from the center.</source>
+        <translation>Ellipse de sélection : faites glisser pour sélectionner. Maj+glisser ajoute, %SUBTRACT_KEY%+glisser soustrait, Maj+%SUBTRACT_KEY%+glisser crée une intersection. Sans sélection, Maj trace un cercle et %SUBTRACT_KEY% trace depuis le centre.</translation>
+    </message>
+    <message>
+        <source>Magnetic Lasso: click an edge and follow it; click to pin a point. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Backspace removes the last point, Enter closes, Esc cancels.</source>
+        <translation>Lasso magnétique : cliquez sur un bord et suivez-le ; cliquez pour fixer un point. Commencez par Maj+clic pour ajouter, %SUBTRACT_KEY%+clic pour soustraire, Maj+%SUBTRACT_KEY%+clic pour une intersection. Retour arrière retire le dernier point, Entrée ferme, Échap annule.</translation>
+    </message>
+    <message>
+        <source>Magic Wand: click a color to select it. Shift+click adds, %SUBTRACT_KEY%+click subtracts, Shift+%SUBTRACT_KEY%+click intersects.</source>
+        <translation>Baguette magique : cliquez sur une couleur pour la sélectionner. Maj+clic ajoute, %SUBTRACT_KEY%+clic soustrait, Maj+%SUBTRACT_KEY%+clic crée une intersection.</translation>
+    </message>
+    <message>
+        <source>Quick Select: paint over the area to select; later strokes add to it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
+        <translation>Sélection rapide : peignez sur la zone à sélectionner ; les tracés suivants l&apos;agrandissent. Maj+glisser ajoute, %SUBTRACT_KEY%+glisser soustrait.</translation>
+    </message>
+    <message>
+        <source>Object Selection: drag a box around an object or click it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
+        <translation>Sélection d&apos;objet : tracez un cadre autour d&apos;un objet ou cliquez dessus. Maj+glisser ajoute, %SUBTRACT_KEY%+glisser soustrait.</translation>
+    </message>
+    <message>
+        <source>Path Select: click a shape to select it, drag to move it, %ALT%+drag to duplicate it. %CTRL%+T transforms the path, Delete removes the selected shape.</source>
+        <translation>Sélection de tracé : cliquez sur une forme pour la sélectionner, faites-la glisser pour la déplacer, %ALT%+glisser pour la dupliquer. %CTRL%+T transforme le tracé, Delete supprime la forme sélectionnée.</translation>
+    </message>
+    <message>
+        <source>Cancelled Vibrance</source>
+        <translation>Vibrance annulée</translation>
+    </message>
+    <message>
+        <source>Switch to the Artboard tool to add, resize or duplicate artboards</source>
+        <translation>Passez à l&apos;outil Plan de travail pour ajouter, redimensionner ou dupliquer des plans de travail</translation>
+    </message>
+    <message>
+        <source>Switch to the Artboard tool (%1) to add, resize or duplicate artboards</source>
+        <translation>Passez à l&apos;outil Plan de travail (%1) pour ajouter, redimensionner ou dupliquer des plans de travail</translation>
+    </message>
+    <message>
+        <source>Lasso: drag around the area to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. Press %ALT% mid-drag and let go of the button to click straight segments until %ALT% is released.</source>
+        <translation>Lasso : faites glisser autour de la zone pour la sélectionner. Maj+glisser ajoute, %SUBTRACT_KEY%+glisser soustrait, Maj+%SUBTRACT_KEY%+glisser crée une intersection. Appuyez sur %ALT% pendant le glissement et relâchez le bouton pour cliquer des segments droits jusqu’au relâchement de %ALT%.</translation>
+    </message>
+    <message>
+        <source>Polygonal Lasso: click to place points. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Shift keeps 45 degrees, %ALT%+drag draws freehand. Click the start point, double-click or press Enter to close; Backspace removes the last point, Esc cancels.</source>
+        <translation>Lasso polygonal : cliquez pour placer des points. Commencez par Maj+clic pour ajouter, %SUBTRACT_KEY%+clic pour soustraire, Maj+%SUBTRACT_KEY%+clic pour une intersection. Maj garde 45 degrés, %ALT%+glisser trace à main levée. Cliquez sur le point de départ, double-cliquez ou appuyez sur Entrée pour fermer ; Retour arrière retire le dernier point, Échap annule.</translation>
+    </message>
+    <message>
+        <source>Perspective Crop: drag a box or click four corners, then drag the corners or sides onto the edges of the area. Drag inside to move it, just outside a corner to rotate it (Shift snaps to 15 degrees). The arrow marks the top of the result. Enter crops and straightens, Esc clears the corners.</source>
+        <translation>Recadrage perspective : faites glisser un cadre ou cliquez quatre coins, puis faites glisser les coins ou les côtés sur les bords de la zone. Faites glisser à l&apos;intérieur pour le déplacer, juste à l&apos;extérieur d&apos;un coin pour le faire pivoter (Maj aligne sur 15 degrés). La flèche marque le haut du résultat. Entrée recadre et redresse, Échap efface les coins.</translation>
+    </message>
+    <message>
+        <source>Red Eye: click a red pupil, or drag a box around the eye. Pupil Size takes in more of the reddish rim, Darken Amount sets how dark the pupil gets.</source>
+        <translation>Yeux rouges : cliquez sur une pupille rouge ou tracez un cadre autour de l&apos;œil. Taille de la pupille englobe davantage du bord rougeâtre, Valeur d&apos;assombrissement règle l&apos;obscurité de la pupille.</translation>
+    </message>
+    <message>
+        <source>Move: drag to move, Shift+drag keeps it horizontal or vertical, %ALT%+drag duplicates. %CTRL%+click selects a layer, Shift+click toggles it. %CTRL%+drag selects a rectangle, as does a drag on empty space with Auto-Select on.</source>
+        <translation>Déplacement : glisser déplace, Maj+glisser le garde horizontal ou vertical, %ALT%+glisser duplique. %CTRL%+clic sélectionne un calque, Maj+clic le bascule. %CTRL%+glisser sélectionne un rectangle, comme glisser sur une zone vide avec Sélection auto activée.</translation>
+    </message>
+    <message>
+        <source>%1: Shift+click draws a line, %PICK_KEY%+click picks a color, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1 : Maj+clic trace une ligne, %PICK_KEY%+clic prélève une couleur, %ALT%+glisser avec le bouton droit modifie la taille et la douceur.</translation>
+    </message>
+    <message>
+        <source>%1: %SOURCE_KEY%+click sets the source, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1 : %SOURCE_KEY%+clic définit la source, Maj+clic trace une ligne, %ALT%+glisser avec le bouton droit modifie la taille et la douceur.</translation>
+    </message>
+    <message>
+        <source>%1: Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1 : Maj+clic trace une ligne, %ALT%+glisser avec le bouton droit modifie la taille et la douceur.</translation>
+    </message>
+    <message>
+        <source>Ruler: drag to measure, Shift keeps 45 degrees. Drag an end or the line to adjust it, %ALT%+drag an end to add a second leg and measure the angle between them. Straighten levels the line.</source>
+        <translation>Règle : faites glisser pour mesurer, Maj conserve 45 degrés. Faites glisser une extrémité ou la ligne pour l&apos;ajuster, %ALT%+glisser une extrémité ajoute une seconde branche et mesure l&apos;angle entre elles. Redresser met la ligne à l&apos;horizontale.</translation>
+    </message>
+    <message>
+        <source>Content-Aware Move: draw around an object, then drag the selection to its new place. Move fills the spot it leaves, Extend keeps the original.</source>
+        <translation>Déplacement de contenu : entourez un objet, puis faites glisser la sélection à sa nouvelle place. Déplacer remplit l&apos;emplacement qu&apos;il laisse, Étendre garde l&apos;original.</translation>
+    </message>
+    <message>
+        <source>Rotate View: drag to turn the view like a sheet of paper, Shift snaps to 15 degrees. Esc turns it upright. Only the view turns; the image is unchanged.</source>
+        <translation>Rotation de l&apos;affichage : faites glisser pour faire pivoter l&apos;affichage comme une feuille de papier, Maj aligne par pas de 15 degrés. Échap le remet droit. Seul l&apos;affichage pivote, l&apos;image ne change pas.</translation>
+    </message>
+    <message>
+        <source>OpenAI Image Tools via API Key (built-in)...</source>
+        <translation>Outils d&apos;image OpenAI par clé d&apos;API (intégré)...</translation>
+    </message>
+    <message>
+        <source>%1: %SWAP_KEY%+drag paints with %2, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1 : %SWAP_KEY%+glisser peint avec %2, Maj+clic trace une ligne, %ALT%+glisser avec le bouton droit modifie la taille et la douceur.</translation>
+    </message>
+    <message>
+        <source>Type Mask: click or drag a box and type. %CTRL%+Enter makes a selection from the letters; Shift adds, %ALT% subtracts, Shift+%ALT% intersects. Esc cancels.</source>
+        <translation>Masque de texte : cliquez ou tracez un cadre et saisissez. %CTRL%+Entrée crée une sélection à partir des lettres ; Maj ajoute, %ALT% soustrait, Maj+%ALT% fait l&apos;intersection. Échap annule.</translation>
+    </message>
+    <message>
+        <source>Bold (faux bold: thickens the current face)</source>
+        <translation>Gras (faux gras : épaissit le style actuel)</translation>
+    </message>
+    <message>
+        <source>Italic (faux italic: slants the current face)</source>
+        <translation>Italique (faux italique : incline le style actuel)</translation>
+    </message>
+    <message>
+        <source>RTL</source>
+        <translation>RTL</translation>
+    </message>
+    <message>
+        <source>Right to left paragraph direction (press again for left to right)</source>
+        <translation>Sens du paragraphe de droite à gauche (appuyez à nouveau pour gauche à droite)</translation>
+    </message>
+    <message>
+        <source>%MOVE_KEY%+drag moves the selected pixels.</source>
+        <translation>%MOVE_KEY%+glisser déplace les pixels sélectionnés.</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -40003,6 +40210,14 @@ Cette action est irréversible. Les fichiers eux-mêmes ne sont pas supprimés.<
         <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
         <translation>Estompe en douceur environ 8 à 50 % du résultat, des bords vers l’intérieur. À 0 %, l’effet est désactivé.</translation>
     </message>
+    <message>
+        <source>Each image becomes its own layer, and each one is billed</source>
+        <translation>Chaque image devient un calque et chacune est facturée</translation>
+    </message>
+    <message>
+        <source>0% keeps the result inside the selection with a hard edge; 100% lets it reach past the selection with a soft edge</source>
+        <translation>0 % garde le résultat dans la sélection avec un bord net ; 100 % le laisse dépasser la sélection avec un bord doux</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>
@@ -40286,6 +40501,10 @@ Cette action est irréversible. Les fichiers eux-mêmes ne sont pas supprimés.<
     <message>
         <source>Set as Background Color</source>
         <translation>Définir comme couleur d&apos;arrière-plan</translation>
+    </message>
+    <message>
+        <source>HTML:</source>
+        <translation>HTML :</translation>
     </message>
 </context>
 <context>

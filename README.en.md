@@ -18,6 +18,10 @@ Right-aligned point text keeps its right edge when you type. Framed paragraphs a
 
 On Apple silicon, open the DMG and drag Patchy Pro into Applications. On 64-bit Windows, extract the entire ZIP before running patchy.exe. The Mac build is locally signed.
 
+## Quick export
+
+![Quick export animation showing the image moving from the canvas into a floating preview](docs/images/studio-overview/quick-export.gif)
+
 ## Use Poker Dealer
 
 Make a canvas selection, open Poker Dealer and configure your image accounts. Add references and a prompt, flip the cards you want to use, then deal. Each selected model returns its results to separate layers. API charges are handled by your chosen provider.

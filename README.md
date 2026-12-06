@@ -16,7 +16,7 @@ Patchy Pro 是一款支持分层 PSD 的开源图像编辑器。可以把图层�
 | 工时与订单要在两个地方记录 | 在欢迎页核对记录，双击单元格直接修改 | 工程记账 |
 | 换电脑后要重新配置快捷键和面板 | 一起导出工作区、动作和快捷键，再到新设备恢复 | 工作区备份 |
 
-![1.47.52 的 AI 生图创作台](docs/releases/images/studio52-image-studio-light.png)
+![1.47.52 发牌手的八席浅色卡面](docs/releases/images/studio52-dealer-light.png)
 
 **安装**　Apple 芯片 Mac 可从 DMG 将应用拖入「应用程序」。本地验收包采用本地签名。Windows 用户请完整解压已发布的 ZIP，再运行其中的程序。
 

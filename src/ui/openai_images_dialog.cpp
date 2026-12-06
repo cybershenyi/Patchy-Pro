@@ -4429,7 +4429,8 @@ void OpenAiImagesDialog::dispatch_models() {
         new QLabel(provider_combo_->itemText(index) + " · " +
                    url.toDisplayString(QUrl::RemoveUserInfo | QUrl::RemoveQuery | QUrl::RemoveFragment));
     detail->setToolTip(detail->text());
-    detail->setText(provider_combo_->itemText(index));
+    detail->setText(account_provider(index) == openai::Provider::Seedream && model == QString::fromLatin1(openai::kSeedreamModel)
+                        ? panel_text("Volcengine · Seedream 5.5", "火山引擎 · 豆包 Seedream 5.5") : providerName);
     detail->setTextFormat(Qt::PlainText);
     detail->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     detail->setStyleSheet(QStringLiteral("QLabel {border-left:3px solid %1; padding-left:6px; font-weight:bold;}").arg(color.name()));
@@ -4836,7 +4837,7 @@ void OpenAiImagesDialog::dispatch_models() {
       auto* styles=menu.addMenu(panel_text("Card style","卡牌样式"));
       for(const auto& name:previous->artworkChoices()) {
         const auto family=name.startsWith("original-seed-")?panel_text("Seed plush","Seed 抱枕"):
-                          name.startsWith("seed-")?panel_text("Doujie","豆姐"):
+                          name.startsWith("seed-")?panel_text("Miss Doubao","豆姐"):
                           name.startsWith("deepseek-rice-")?panel_text("Rice time","开饭啦"):QString();
         auto* item=styles->addAction((family.isEmpty()?QString():family+" · ")+name.section('-',-1));
         item->setCheckable(true);item->setChecked(previous->activeArtwork()==name);

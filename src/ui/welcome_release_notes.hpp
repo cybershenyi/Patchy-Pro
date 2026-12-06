@@ -11,6 +11,9 @@ class WelcomeReleaseNotes final : public QFrame {
  protected:
   void resizeEvent(QResizeEvent* event) override;
  private:
+  void build_content();
+  QWidget* content_ = nullptr;
+  bool chinese_content_ = false;
   QBoxLayout* lead_ = nullptr;
   std::function<void()> update_text_;
 };

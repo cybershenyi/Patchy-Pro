@@ -224,7 +224,15 @@ WelcomeReleaseNotes::WelcomeReleaseNotes(QWidget* parent) : QFrame(parent) {
     "QPushButton#releaseFigureTab:checked {background:@button_hover_bg;color:@text_primary;border-color:@panel_card_border;}"
     "QPushButton#releaseFigureTab:focus {border-color:@accent_ring;}"
     "QLabel#releaseFigureCaption {color:@text_secondary;}"));
-  auto* layout = new QVBoxLayout(this);
+  auto* outer = new QVBoxLayout(this);
+  outer->setContentsMargins(0,0,0,0);
+  retranslate();
+}
+
+void WelcomeReleaseNotes::build_content() {
+  content_ = new QWidget(this);
+  layout()->addWidget(content_);
+  auto* layout = new QVBoxLayout(content_);
   layout->setContentsMargins(12,10,12,9);
   layout->setSpacing(8);
   QStringList versions = QDir(notes_root).entryList({"*.md"}, QDir::Files);
@@ -241,29 +249,29 @@ WelcomeReleaseNotes::WelcomeReleaseNotes(QWidget* parent) : QFrame(parent) {
   layout->addLayout(lead_);
   auto* intro = new QVBoxLayout;
   lead_->addLayout(intro,5);
-  auto* title = new QLabel(this);
+  auto* title = new QLabel(content_);
   title->setObjectName("welcomeReleaseTitle");
   auto font = title->font();
   font.setBold(true);
   if (font.pointSizeF()>0) font.setPointSizeF(font.pointSizeF()*1.2);
   title->setFont(font);
   intro->addWidget(title);
-  auto* summary = new QLabel(this);
+  auto* summary = new QLabel(content_);
   summary->setObjectName("welcomeReleaseSummary");
   summary->setWordWrap(true);
   intro->addWidget(summary);
-  const auto refresh_gallery = add_gallery(lead_,note.figures,this);
+  const auto refresh_gallery = add_gallery(lead_,note.figures,content_);
   auto* controls = new QHBoxLayout;
   controls->setSpacing(5);
   intro->addLayout(controls);
-  auto* details = disclosure(this,"welcomeReleaseDetails");
-  auto* history = disclosure(this,"welcomeReleaseHistory");
+  auto* details = disclosure(content_,"welcomeReleaseDetails");
+  auto* history = disclosure(content_,"welcomeReleaseHistory");
   controls->addWidget(details);
   controls->addWidget(history);
   controls->addStretch();
   const auto start = note.body.indexOf("\n## ");
   add_reader(layout,details,start<0 ? note.body : note.body.mid(start+1));
-  auto* previous = new QWidget(this);
+  auto* previous = new QWidget(content_);
   previous->setObjectName("welcomeReleaseHistoryList");
   auto* list = new QVBoxLayout(previous);
   list->setContentsMargins(0,0,0,0);
@@ -290,7 +298,7 @@ WelcomeReleaseNotes::WelcomeReleaseNotes(QWidget* parent) : QFrame(parent) {
   connect(history,&QToolButton::toggled,previous,&QWidget::setVisible);
   connect(history,&QToolButton::toggled,details,[details](bool open){if (open) details->setChecked(false);});
   connect(details,&QToolButton::toggled,history,[history](bool open){if (open) history->setChecked(false);});
-  auto* github = new QLabel(this);
+  auto* github = new QLabel(content_);
   github->setObjectName("welcomeReleaseGitHub");
   github->setOpenExternalLinks(true);
   github->setTextInteractionFlags(Qt::TextBrowserInteraction);
@@ -306,14 +314,30 @@ WelcomeReleaseNotes::WelcomeReleaseNotes(QWidget* parent) : QFrame(parent) {
       .arg(zh ? QStringLiteral("在 GitHub 查看更多更新") : QStringLiteral("More releases on GitHub")));
     refresh_gallery();
   };
-  retranslate();
 }
+
 
 void WelcomeReleaseNotes::resizeEvent(QResizeEvent* event) {
   QFrame::resizeEvent(event);
   if (lead_) lead_->setDirection(event->size().width()<ui_text_length(435) ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
 }
 void WelcomeReleaseNotes::retranslate() {
+  const bool chinese = LocalizationManager::instance().current_language().startsWith("zh");
+  if (!content_ || chinese != chinese_content_) {
+    const auto* detailsButton = content_ ? content_->findChild<QToolButton*>("welcomeReleaseDetails") : nullptr;
+    const bool details = detailsButton && detailsButton->isChecked();
+    const auto* historyButton = content_ ? content_->findChild<QToolButton*>("welcomeReleaseHistory") : nullptr;
+    const bool history = historyButton && historyButton->isChecked();
+    update_text_ = {};
+    lead_ = nullptr;
+    delete content_;
+    chinese_content_ = chinese;
+    build_content();
+    if (details || history) {
+      if (auto* button = content_->findChild<QToolButton*>(details ? "welcomeReleaseDetails" : "welcomeReleaseHistory"))
+        button->setChecked(true);
+    }
+  }
   if (update_text_) update_text_();
 }
 } // namespace patchy::ui

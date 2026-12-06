@@ -4,9 +4,9 @@
 
 基于 Patchy 的 97 项改进包括画布文字识别与编辑、跨文档拖放图层、多模型并行生图、快速导出和项目记账。
 
-[English](README.en.md) · [下载已发布版本](https://github.com/ikun2027/Patchy-Pro/releases) · [中文更新日志](docs/releases/studio-v1.47.55-zh-CN.md) · [英文更新日志](docs/releases/studio-v1.47.55-en.md) · [完整功能清单](docs/studio-feature-inventory.md)
+[English](README.en.md) · [下载已发布版本](https://github.com/ikun2027/Patchy-Pro/releases) · [中文更新日志](docs/releases/studio-v1.47.56-zh-CN.md) · [英文更新日志](docs/releases/studio-v1.47.56-en.md) · [完整功能清单](docs/studio-feature-inventory.md)
 
-![1.47.55 发牌手的八席浅色卡面](docs/releases/images/studio54-dealer-light.png)
+![1.47.56 发牌手的八席浅色卡面](docs/releases/images/studio54-dealer-light.png)
 
 ## 功能总览
 
@@ -24,13 +24,13 @@
 
 ## 本版更新
 
-1.47.55 Beta 支持更新配图缩放，统一日历文字颜色，修复卡牌裁边。本版也保留了上一轮修复。段落对齐支持两种文字布局。自动宽度文字切为右对齐后，追加数字会向左延伸；固定宽度文本框会将文字排到框的右侧。「设为 300 PPI」保留已选单位和原图像素。
+内容识别填充的左右两侧都支持滚轮缩放，重新取样后可继续查看同一处细节。1.47.56 Beta 支持更新配图缩放，统一日历文字颜色，修复卡牌裁边。本版也保留了上一轮修复。段落对齐支持两种文字布局。自动宽度文字切为右对齐后，追加数字会向左延伸；固定宽度文本框会将文字排到框的右侧。「设为 300 PPI」保留已选单位和原图像素。
 
 - 发牌手的模型名与勾选框留出间距。单张返图给状态文字留出空间，两张返图并排展示。
 - 订单金额直接计入当天和当月收入，支持双击原位修改。OneStep 打开时返回欢迎页会收起文档标题栏。
 - 白噪音混音采用直角控件。欢迎页的更新图集支持按功能浏览，点击配图可放大。
 
-[中文更新日志](docs/releases/studio-v1.47.55-zh-CN.md) · [英文更新日志](docs/releases/studio-v1.47.55-en.md) · [往期版本](https://github.com/ikun2027/Patchy-Pro/releases)
+[中文更新日志](docs/releases/studio-v1.47.56-zh-CN.md) · [英文更新日志](docs/releases/studio-v1.47.56-en.md) · [往期版本](https://github.com/ikun2027/Patchy-Pro/releases)
 
 ## 欢迎页与声音
 

@@ -17,12 +17,73 @@
 
 namespace patchy::ui {
 namespace {
-class SamplingView final : public QWidget {
+class FillImageView : public QWidget {
+public:
+  explicit FillImageView(QSize imageSize) : imageSize_(imageSize) {
+    setMinimumSize(200, 180);
+  }
+
+protected:
+  QRectF target() const {
+    const QSizeF box = QSizeF(imageSize_).scaled(size(), Qt::KeepAspectRatio) * zoom_;
+    const QPointF center(width() / 2., height() / 2.);
+    return QRectF(center + pan_ - QPointF(box.width(), box.height()) / 2., box);
+  }
+
+  void wheelEvent(QWheelEvent *event) override {
+    const double steps = event->angleDelta().y() != 0
+                             ? event->angleDelta().y() / 120.
+                             : event->pixelDelta().y() / 120.;
+    if (!steps) {
+      event->ignore();
+      return;
+    }
+    const double next = std::clamp(zoom_ * std::pow(1.2, steps), .25, 16.);
+    pan_ += (event->position() - target().center()) * (1. - next / zoom_);
+    zoom_ = next;
+    update();
+    event->accept();
+  }
+
+private:
+  QSize imageSize_;
+  QPointF pan_;
+  double zoom_ = 1.;
+};
+
+class FillResultView final : public FillImageView {
+public:
+  using FillImageView::FillImageView;
+  void setImage(const QImage &image) {
+    image_ = image;
+    message_.clear();
+    update();
+  }
+  void setMessage(const QString &message) {
+    image_ = {};
+    message_ = message;
+    update();
+  }
+private:
+  void paintEvent(QPaintEvent *) override {
+    QPainter painter(this);
+    if (image_.isNull()) {
+      painter.setPen(palette().color(QPalette::WindowText));
+      painter.drawText(rect(), Qt::AlignCenter | Qt::TextWordWrap, message_);
+    } else {
+      painter.setRenderHint(QPainter::SmoothPixmapTransform);
+      painter.drawImage(target(), image_);
+    }
+  }
+  QImage image_;
+  QString message_;
+};
+
+class SamplingView final : public FillImageView {
 public:
   explicit SamplingView(const CanvasWidget::RemoveObjectJob &source)
-      : job(source),
+      : FillImageView(source.snapshot.size()), job(source),
         mask(source.snapshot.size(), QImage::Format_ARGB32_Premultiplied) {
-    setMinimumSize(200, 180);
     setMouseTracking(true);
     setCursor(Qt::CrossCursor);
     reset();
@@ -45,23 +106,9 @@ public:
   }
 
 private:
-  QPointF previous, pan, hover;
+  QPointF previous, hover;
   bool showRing=false;
-  double zoom=1;
-  void wheelEvent(QWheelEvent* event) override {
-    const auto pos=event->position();
-    const auto center=target().center();
-    const double next=std::clamp(zoom*std::pow(1.2,event->angleDelta().y()/120.),.25,16.);
-    pan+=(pos-center)*(1.-next/zoom);
-    zoom=next;
-    update();event->accept();
-  }
   void leaveEvent(QEvent*) override {showRing=false;update();}
-  QRectF target() const {
-    const QSizeF box = QSizeF(mask.size()).scaled(size(), Qt::KeepAspectRatio)*zoom;
-    return QRectF((width() - box.width()) / 2., (height() - box.height()) / 2.,
-                  box.width(), box.height()).translated(pan);
-  }
   void paintEvent(QPaintEvent *) override {
     QPainter p(this);
     const auto r = target();
@@ -149,10 +196,8 @@ edit_fill_sampling(QWidget *parent, const CanvasWidget::RemoveObjectJob &job) {
   layout->addLayout(row, 1);
   auto *view = new SamplingView(job);
   row->addWidget(view, 1);
-  auto *result = new QLabel;
-  result->setAlignment(Qt::AlignCenter);
-  result->setMinimumSize(200, 180);
-  result->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
+  auto *result = new FillResultView(job.snapshot.size());
+  result->setObjectName(QStringLiteral("fillResultView"));
   row->addWidget(result, 1);
   auto *buttons =
       new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
@@ -172,7 +217,7 @@ edit_fill_sampling(QWidget *parent, const CanvasWidget::RemoveObjectJob &job) {
     cancel->store(true);
     latest.reset();
     ok->setEnabled(false);
-    result->clear();
+    result->setMessage({});
     preview->setEnabled(true);
   };
   QObject::connect(diameter, &QSpinBox::valueChanged, &dlg,
@@ -188,7 +233,7 @@ edit_fill_sampling(QWidget *parent, const CanvasWidget::RemoveObjectJob &job) {
     ++generation;
     cancel = std::make_shared<std::atomic<bool>>(false);
     preview->setEnabled(false);
-    result->setText(QObject::tr("Processing…"));
+    result->setMessage(QObject::tr("Processing…"));
     const int revision = generation;
     const auto token = cancel;
     const auto mask = view->mask;
@@ -237,14 +282,13 @@ edit_fill_sampling(QWidget *parent, const CanvasWidget::RemoveObjectJob &job) {
         return;
       preview->setEnabled(true);
       if (!output->inpaint.filled || output->filled.isNull()) {
-        result->setText(
+        result->setMessage(
             QObject::tr("Add more source pixels and preview again."));
         return;
       }
       latest = *output;
       ok->setEnabled(true);
-      result->setPixmap(QPixmap::fromImage(output->filled.scaled(
-          result->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation)));
+      result->setImage(output->filled);
     });
     QObject::connect(worker, &QThread::finished, worker, &QObject::deleteLater);
     worker->start();

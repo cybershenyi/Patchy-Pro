@@ -3710,7 +3710,7 @@ public:
     results->itemClicked(item);
     results->itemDoubleClicked(item);
     waitClick();
-    auto* preview = board->findChild<ZoomableImagePreview*>("dealerResultImage");
+    auto* preview = dynamic_cast<ZoomableImagePreview*>(board->findChild<QWidget*>("dealerResultImage"));
     require(preview && preview->isVisible() && !preview->image().isNull(), "double click displays full result");
     require(std::as_const(window).document().layers().size() == before + 2, "double click previews without inserting");
     preview->window()->close();

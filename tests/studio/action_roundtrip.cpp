@@ -1,3 +1,4 @@
+#include "ui/zoomable_image_preview.hpp"
 #include "core/layer_metadata.hpp"
 #include "ui/tool_palette_footer.hpp"
 #include "ui/studio_dock_columns.hpp"
@@ -3694,6 +3695,30 @@ public:
     timer.start();
     while (panel.busy() && timer.elapsed()<10000) QApplication::processEvents(QEventLoop::AllEvents,50);
     require(!panel.busy() && std::as_const(window).document().layers().size()==before+2,"one result for each named account");
+    QListWidget* results = nullptr;
+    for (auto* list : board->findChildren<QListWidget*>("dealerModelPreviews"))
+      if (list->count()) { results = list; break; }
+    require(results, "dealer exposes returned images");
+    auto* item = results->item(0);
+    const auto waitClick = [&] {
+      QEventLoop wait;
+      QTimer::singleShot(QApplication::doubleClickInterval() + 80, &wait, &QEventLoop::quit);
+      wait.exec();
+    };
+    results->itemClicked(item);
+    results->itemDoubleClicked(item);
+    waitClick();
+    auto* preview = board->findChild<ZoomableImagePreview*>("dealerResultImage");
+    require(preview && preview->isVisible() && !preview->image().isNull(), "double click displays full result");
+    require(std::as_const(window).document().layers().size() == before + 2, "double click previews without inserting");
+    preview->window()->close();
+    results->itemClicked(item);
+    waitClick();
+    require(item->checkState() == Qt::Checked && std::as_const(window).document().layers().size() == before + 3,
+            "single click checks and inserts one layer");
+    results->itemClicked(item);
+    waitClick();
+    require(std::as_const(window).document().layers().size() == before + 3, "repeat click does not duplicate");
     board->close();
     panel.show_operation(OpenAiImagesDialog::EditTab);
     add->menu()->actions().at(3)->trigger();
@@ -4267,6 +4292,35 @@ public:
       if(ink()!=anchor) throw std::runtime_error(QString("ink moved %1,%2 -> %3,%4 at %5").arg(anchor.x()).arg(anchor.y()).arg(ink().x()).arg(ink().y()).arg(i).toStdString());
     }
     std::cout<<"PASS 30 character panel alignment changes at invariant ink origin "<<anchor.x()<<","<<anchor.y()<<std::endl;
+  }
+  static void check_template_archive(const QString& dir) {
+    MainWindow window;
+    const QString source = dir + "/signed-template.psdt";
+    Document fixture(60, 40, PixelFormat::rgba8());
+    fixture.add_pixel_layer("Template artwork", PixelBuffer(60, 40, PixelFormat::rgba8()));
+    const auto bytes = psd::DocumentIo::write_layered_rgb8(fixture);
+    QFile file(source);
+    require(file.open(QIODevice::WriteOnly), "template test file");
+    require(file.write(reinterpret_cast<const char*>(bytes.data()), bytes.size()) == qint64(bytes.size()), "write template");
+    file.close();
+    app_settings().setValue("studio/archiveDaily", false);
+    app_settings().setValue("studio/archiveRoot", dir + "/archive");
+    app_settings().setValue("studio/imageExportRoot", dir + "/exports");
+    window.show();
+    window.open_document_path(source);
+    require(window.has_active_document() && window.session().path.isEmpty(), "template opens detached");
+    window.studio_quick_export(true);
+    QElapsedTimer time;
+    time.start();
+    while (window.has_active_document() && time.elapsed() < 5000) {
+      QApplication::processEvents(QEventLoop::AllEvents, 50);
+      QThread::msleep(8);
+    }
+    require(!window.has_active_document(), "F10 closes after flights");
+    require(!QDir(dir + "/archive").entryList({"*.psd"}, QDir::Files).isEmpty(), "archived PSD exists");
+    require(!QDir(dir + "/exports").entryList(QDir::Files).isEmpty(), "export exists");
+    require(file.open(QIODevice::ReadOnly) && file.readAll() == QByteArray(reinterpret_cast<const char*>(bytes.data()), bytes.size()), "template bytes stay intact");
+    std::cout << "PASS F10 archives template copy and exports before close; original untouched" << std::endl;
   }
   static void check_font_hover() {
     MainWindow w;
@@ -5634,6 +5688,7 @@ int main(int argc, char **argv) {
     if(argc==2 && QByteArray(argv[1])=="--check-batch-names"){patchy::ui::StudioActionTest::check_batch_names(tmp.path());return 0;}
 #endif
     if(argc==2 && QByteArray(argv[1])=="--check-paragraph-insets"){patchy::ui::StudioActionTest::check_paragraph_insets();return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-template-archive"){patchy::ui::StudioActionTest::check_template_archive(tmp.path());return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-font-hover"){patchy::ui::StudioActionTest::check_font_hover();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-review-alignment"){patchy::ui::StudioActionTest::check_review_alignment();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-organizer-reply"){patchy::ui::StudioActionTest::check_image_intent(true);return 0;}

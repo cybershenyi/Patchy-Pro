@@ -4607,6 +4607,7 @@ void OpenAiImagesDialog::dispatch_models() {
       popup->setWindowTitle(item->text());
       auto* layout = new QVBoxLayout(popup);
       auto* view = new ZoomableImagePreview(popup);
+      view->setObjectName("dealerResultImage");
       view->set_image(image);
       layout->addWidget(view);
       popup->resize(board->screen()->availableGeometry().size() * .75);

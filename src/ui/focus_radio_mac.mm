@@ -1,4 +1,8 @@
 #include <QMainWindow>
+#include <QDialog>
+#include <QVBoxLayout>
+#include <QDesktopServices>
+#include <QPushButton>
 #include <QStringList>
 #include <QTimer>
 #include <functional>
@@ -371,6 +375,37 @@ RadioPlayer* player(QMainWindow& window) {
   return static_cast<RadioPlayer*>(window.findChild<QObject*>(QStringLiteral("focusNativeRadio"),
       Qt::FindDirectChildrenOnly));
 }
+}
+
+bool show_playlist_embed(QMainWindow& window, const QUrl& page, const QString& title) {
+  QUrl embed = page.adjusted(QUrl::RemoveQuery | QUrl::RemoveFragment);
+  if (embed.host() == "open.spotify.com") {
+    auto segments = embed.path().split('/', Qt::SkipEmptyParts);
+    if (!segments.isEmpty() && segments.first().startsWith("intl-")) segments.removeFirst();
+    if (segments.size() != 2) return false;
+    embed.setPath("/embed/" + segments.join('/'));
+  } else if (embed.host() == "music.apple.com") {
+    embed.setHost("embed.music.apple.com");
+  } else return false;
+  if (auto* previous = window.findChild<QDialog*>("officialPlaylistPlayer")) previous->close();
+  auto* dialog = new QDialog(&window);
+  dialog->setObjectName("officialPlaylistPlayer");
+  dialog->setAttribute(Qt::WA_DeleteOnClose);
+  dialog->setWindowTitle(title);
+  auto* layout = new QVBoxLayout(dialog);
+  auto* container = new QWidget(dialog);
+  layout->addWidget(container, 1);
+  auto* open = new QPushButton(page.host() + QStringLiteral(" ↗"), dialog);
+  layout->addWidget(open);
+  QObject::connect(open, &QPushButton::clicked, dialog, [page] { QDesktopServices::openUrl(page); });
+  dialog->resize(440, 490);
+  dialog->show();
+  NSView* host = (__bridge NSView*)reinterpret_cast<void*>(container->winId());
+  auto* web = [[WKWebView alloc] initWithFrame:host.bounds];
+  web.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+  [host addSubview:web];
+  [web loadRequest:[NSURLRequest requestWithURL:embed.toNSURL()]];
+  return true;
 }
 
 bool show_focus_radio(QMainWindow& window, const QUrl& page, const QString&) {

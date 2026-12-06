@@ -17,6 +17,7 @@ struct FocusRadioPlayback {
 };
 
 #ifdef Q_OS_MACOS
+bool show_playlist_embed(QMainWindow& window, const QUrl& page, const QString& title);
 bool show_focus_radio(QMainWindow& window, const QUrl& page, const QString& title);
 void set_focus_radio_playing(QMainWindow& window, bool playing);
 void control_focus_radio(QMainWindow& window, const QString& action);

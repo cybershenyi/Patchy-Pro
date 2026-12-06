@@ -789,7 +789,13 @@ class FocusTools final : public QWidget {
       if (url.isEmpty() || url == radio || url == crossroads) continue;
       const auto name = it.value().toString();
       if (url.host() == "music.163.com") addSource(url,name);
-      else menu->addAction(name + QStringLiteral(" ↗"), this, [url] { QDesktopServices::openUrl(url); });
+      else menu->addAction(name, this, [this,url,name] {
+#ifdef Q_OS_MACOS
+        auto* window = qobject_cast<QMainWindow*>(status_->window());
+        if (window && show_playlist_embed(*window, url, name)) return;
+#endif
+        QDesktopServices::openUrl(url);
+      });
     }
     menu->addSeparator();
 #ifdef Q_OS_MACOS

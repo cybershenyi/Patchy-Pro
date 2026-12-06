@@ -59,6 +59,11 @@ The Doubao card offers Miss Doubao (short black hair and a red scarf) and the Se
 
 - **🏷️ Automatic file naming (macOS).** Drag an image with a random-looking filename into the editor as a new document. Patchy Pro reads the title and keywords on your Mac and suggests a name beside the document tab. Choose **Rename** to update both the tab and the file on disk, keeping its folder and extension. Choose **Ignore** or let the suggestion fade to keep the original name.
 
+- **Batch document naming (macOS).** With several images open, right-click a document tab to generate names from the contents of each canvas. Edit the suggestions row by row and apply just the ones you select.
+- **🗂️ Organize layers with AI.** Open the tool beside the layer locks to preview suggested names and groups of adjacent layers. Apply the changes together, or undo the whole operation in one step.
+- **Find Chinese fonts by pinyin.** Type a font’s Chinese name in pinyin in the Character panel to find it among your installed fonts. The recent fonts list keeps your last picks handy.
+- **Keep AI alternatives in one layer.** Switch between generated images in place. Save the project and you can keep comparing those versions the next time you open it.
+- **Track PSD editing time across sessions.** Reopen a PSD to pick up its timer. Check your current session, the previous session, or the total time spent editing.
 - **Canvas AI Assistant.** Open the assistant in the upper-right corner of the canvas and choose Photo Critique. With an image-capable model and your own API key, you can get a score from 1 to 10 and shooting suggestions for the whole photo or a selection.
 
 - **Selection toolbar.** Make a selection to access AI fill, AI removal, and content-aware fill. Drag the toolbar where you need it or pin it in place.

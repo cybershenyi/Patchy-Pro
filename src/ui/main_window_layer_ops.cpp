@@ -2463,6 +2463,31 @@ void MainWindow::add_layer_mask(bool hide) {
                                                   : tr("Added layer mask. Paint with black to hide and white to reveal.")));
 }
 
+void MainWindow::copy_layer_mask(LayerId source_id, LayerId target_id) {
+  if (!has_active_document() || !canvas_ || source_id == target_id || preview_dialog_edit_locked()) return;
+  const auto owner = session().session_id;
+  const auto& doc = std::as_const(document());
+  const auto* source = doc.find_layer(source_id);
+  const auto* target = doc.find_layer(target_id);
+  if (!source || !source->mask() || !target || !layer_kind_takes_layer_mask(*target) || layer_id_locks_image_pixels(target_id)) return;
+  if (target->mask()) {
+    const auto answer = show_warning_message(this, tr("Replace layer mask?"),
+        tr("Replace the destination layer's existing mask?"), QMessageBox::Yes | QMessageBox::Cancel,
+        QMessageBox::Cancel, QStringLiteral("replaceDroppedMask"));
+    if (answer != QMessageBox::Yes || !has_active_document() || session().session_id != owner) return;
+  }
+  source = std::as_const(document()).find_layer(source_id);
+  auto* destination = document().find_layer(target_id);
+  if (!source || !source->mask() || !destination || layer_id_locks_image_pixels(target_id)) return;
+  const auto mask = *source->mask();
+  push_undo_snapshot(tr("Copy layer mask"));
+  destination->set_mask(mask);
+  canvas_->invalidate_mask_display();
+  canvas_->document_changed();
+  refresh_layer_list_keeping_selection();
+  refresh_layer_controls();
+}
+
 bool MainWindow::can_add_layer_mask() const {
   if (canvas_ == nullptr || !has_active_document() || preview_dialog_edit_locked()) {
     return false;

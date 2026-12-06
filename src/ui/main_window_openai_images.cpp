@@ -1154,6 +1154,21 @@ QImage MainWindow::dealer_canvas_frame() const {
   return canvas_ ? canvas_->current_composite() : QImage();
 }
 
+LayerId MainWindow::selected_ai_layer() const {
+  return has_active_document() ? document().active_layer_id().value_or(0) : 0;
+}
+
+void MainWindow::remember_ai_blend(std::int64_t owner, LayerId layer, AiResultBlend blend) {
+  if (auto* target = session_with_id(owner)) target->ai_result_blends.insert_or_assign(layer, std::move(blend));
+}
+
+std::optional<AiResultBlend> MainWindow::selected_ai_blend() const {
+  if (!has_active_document()) return std::nullopt;
+  const auto& masks = session().ai_result_blends;
+  auto it = masks.find(selected_ai_layer());
+  return it == masks.end() ? std::nullopt : std::optional(it->second);
+}
+
 bool MainWindow::display_dealer_result(std::int64_t owner, LayerId layer, int index, int count,
                                        const std::vector<LayerId>& peers, bool insert) {
   if (!has_active_document() || owner != openai_target_session_id() || preview_dialog_edit_locked() ||
@@ -1185,6 +1200,14 @@ bool MainWindow::display_dealer_result(std::int64_t owner, LayerId layer, int in
     }
   }
   if (!document().find_layer(target)->visible()) set_layer_visibility(target, true);
+  if (insert) {
+    auto& masks = session().ai_result_blends;
+    if (const auto it = masks.find(layer); it != masks.end()) {
+      auto copy = it->second;
+      copy.revision = document().find_layer(target)->content_revision();
+      masks.insert_or_assign(target, std::move(copy));
+    }
+  }
   return true;
 }
 

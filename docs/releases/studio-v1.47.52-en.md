@@ -10,6 +10,8 @@
 
 - The track list gives loading messages more room. The old Brokeback Mountain playlist shortcut is removed on upgrade.
 
+- Paired results fit in one row. Cancel a running card from the centered button or ×. Blend the selected returned layer, drag to copy a raster layer mask, and add Color Master clipped to the current layer. Sliders use transparent backgrounds.
+
 ![Poker Dealer · Eight seats with individual colors](images/studio52-dealer-dark.png)
 
 ![Image studio · Configure an image request](images/studio52-image-studio-dark.png)

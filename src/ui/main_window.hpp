@@ -23,6 +23,7 @@
 #include "plugins/legacy_photoshop_adapter.hpp"
 #include "plugins/plugin_host.hpp"
 #include "ui/canvas_types.hpp"
+#include "ui/ai_result_blend.hpp"
 #include "ui/channel_panel.hpp"
 #include "ui/hotkey_registry.hpp"
 #include "ui/image_save_options.hpp"
@@ -564,6 +565,9 @@ public:
                                int shown = 0);
   bool select_openai_variation(int index, std::optional<LayerId> expected = std::nullopt);
   QImage dealer_canvas_frame() const;
+  LayerId selected_ai_layer() const;
+  void remember_ai_blend(std::int64_t owner, LayerId layer, AiResultBlend blend);
+  std::optional<AiResultBlend> selected_ai_blend() const;
   bool display_dealer_result(std::int64_t owner, LayerId layer, int index, int count,
                              const std::vector<LayerId>& peers, bool insert);
   // The dialog's view of the window: the active document's canvas size (empty without one),
@@ -2102,7 +2106,8 @@ private:
                                        std::optional<LayerId> restore_active_layer);
   void remove_adjustment_layer_preview(std::optional<LayerId>& preview_id,
                                        std::optional<LayerId> restore_active_layer);
-  void create_adjustment_layer(QString label, const AdjustmentSettings& settings);
+  void copy_layer_mask(LayerId source, LayerId target);
+  void create_adjustment_layer(QString label, const AdjustmentSettings& settings, bool clip_to_active = false);
   void edit_active_adjustment_layer();
   // Runs the settings dialog of `original`'s kind (Levels, Curves, ...). `preview` shows
   // candidate settings live, or nullopt to show the original again. With an adjustment

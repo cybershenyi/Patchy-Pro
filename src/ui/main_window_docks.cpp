@@ -2076,6 +2076,7 @@ void MainWindow::create_docks() {
     }
     zoom_canvas_to_layer_content(layer_id);
   });
+  layer_list->set_mask_copy_callback([this](LayerId source, LayerId target) { copy_layer_mask(source, target); });
   layer_list->set_mask_thumbnail_double_click_callback([this](QListWidgetItem* item, LayerCtrlClickTarget target) {
     const auto layer_id = static_cast<LayerId>(item->data(kLayerIdRole).toULongLong());
     if (layer_id == 0 || canvas_ == nullptr) {

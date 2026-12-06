@@ -3691,6 +3691,11 @@ public:
     for (auto* card : board->findChildren<QFrame*>("dealerModel"))
       selected+=card->findChild<QCheckBox*>()->isChecked();
     require(selected==2,"dealer inherits both named accounts");
+    for (auto* card : board->findChildren<QFrame*>("dealerModel")) {
+      if (!card->findChild<QCheckBox*>()->isChecked()) continue;
+      for (auto* group : card->findChildren<QButtonGroup*>())
+        if (group->button(4) && group->button(2)) group->button(2)->click();
+    }
     const auto before=std::as_const(window).document().layers().size();
     board->findChild<QPushButton*>("dealerSubmit")->click();
     QElapsedTimer timer;
@@ -3701,6 +3706,12 @@ public:
     for (auto* list : board->findChildren<QListWidget*>("dealerModelPreviews"))
       if (list->count()) { results = list; break; }
     require(results, "dealer exposes returned images");
+    results->doItemsLayout();
+    require(results->count()==2, "configured account returns both variations");
+    const auto left = results->visualItemRect(results->item(0));
+    const auto right = results->visualItemRect(results->item(1));
+    require(left.top()==right.top() && left.right()<right.left() && results->viewport()->rect().contains(right),
+            "two results fit side by side within the card viewport");
     auto* item = results->item(0);
     const auto waitClick = [&] {
       QEventLoop wait;
@@ -3886,6 +3897,41 @@ public:
     require(!tool.busy() && std::as_const(window.document()).layers().size()==before+5,
             "only the uncancelled model adds a layer after both requests were sent");
     std::cout << "PASS concurrent model results on separate layers" << std::endl;
+  }
+  static void check_result_masks(const QString& dir) {
+    MainWindow w;
+    QImage image(80,80,QImage::Format_RGB32);
+    image.fill(Qt::white);
+    const QString path=dir+"/mask-source.png";
+    require(image.save(path),"save source");
+    w.open_document_path(path);
+    const auto source=*w.document().active_layer_id();
+    const auto target=w.duplicate_layers({source}).front();
+    QImage coverage(80,80,QImage::Format_Grayscale8);
+    coverage.fill(255);
+    const auto owner=w.openai_target_session_id();
+    QPoint origin(0,0);
+    for(auto id:{source,target})
+      w.remember_ai_blend(owner,id,{coverage,QRect(origin,coverage.size()),4,true,false,*w.openai_layer_revision(owner,id)});
+    OpenAiImagesDialog panel(&w,&w,true);
+    auto* slider=panel.findChild<QSlider*>("openAiImagesDeepBlendSlider");
+    w.document().set_active_layer(target);
+    slider->setValue(75);
+    QEventLoop wait; QTimer::singleShot(400,&wait,&QEventLoop::quit); wait.exec();
+    const auto& doc=std::as_const(w).document();
+    require(doc.find_layer(target)->mask().has_value() && !doc.find_layer(source)->mask(),"deep blend affects second layer alone");
+    w.copy_layer_mask(target,source);
+    require(doc.find_layer(source)->mask().has_value(),"copy creates destination mask");
+    const auto revision=doc.find_layer(source)->content_revision();
+    QTimer::singleShot(0,[]{ if(auto* box=qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) box->reject(); });
+    w.copy_layer_mask(target,source);
+    require(revision==doc.find_layer(source)->content_revision(),"cancel preserves destination mask");
+    w.undo();
+    require(!doc.find_layer(source)->mask() && doc.find_layer(target)->mask(),"undo copy retains original mask");
+    w.document().set_active_layer(target);
+    w.new_color_adjustment_group(true);
+    require(doc.find_layer(*doc.active_layer_id())->clipped(),"Color Master clips to selected layer");
+    std::cout<<"PASS selected result blending, copied mask, replacement cancellation, undo and clipped Color Master"<<std::endl;
   }
   static void check_review(const QString& dir) {
     MainWindow w;
@@ -5792,6 +5838,7 @@ int main(int argc, char **argv) {
     if (argc == 2 && QByteArray(argv[1]) == "--check-selection-tasks") {patchy::ui::StudioActionTest::check_selection_tasks(tmp.path());return 0;}
     if (argc == 2 && QByteArray(argv[1]) == "--check-export-card") {patchy::ui::StudioActionTest::check_export_card(tmp.path());return 0;}
     if (argc == 2 && (QByteArray(argv[1]) == "--check-local-workspace" || QByteArray(argv[1]) == "--check-native-workspace")) { patchy::ui::StudioActionTest::check_local_workspace(tmp.path()); return 0; }
+    if (argc == 2 && QByteArray(argv[1]) == "--check-result-masks") { patchy::ui::StudioActionTest::check_result_masks(tmp.path());return 0; }
     if (argc == 2 && QByteArray(argv[1]) == "--check-review") { patchy::ui::StudioActionTest::check_review(tmp.path()); return 0; }
     if (argc == 3 && QByteArray(argv[1]) == "--image-name") {
       const auto stem = patchy::ui::suggested_image_stem(QImage(QString::fromLocal8Bit(argv[2])));

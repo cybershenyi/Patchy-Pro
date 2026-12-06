@@ -289,7 +289,7 @@ void MainWindow::new_color_adjustment_group(bool master) {
                               : studio_color_label("Color and Vibrance", "颜色和自然饱和度");
   AdjustmentSettings initial;
   if (!master) initial.color_lookup.name = vibrance_prefix;
-  create_adjustment_layer(name, master_lookup(initial));
+  create_adjustment_layer(name, master_lookup(initial), master);
   reveal_color_properties();
 }
 
@@ -354,7 +354,7 @@ QWidget* MainWindow::build_color_properties() {
       auto* line = new QHBoxLayout;
       auto* slider = new DragOnlyControl<QSlider>(Qt::Horizontal);
       slider->setTracking(false);
-      slider->setStyleSheet("QSlider::groove:horizontal{height:4px;background:palette(mid);border-radius:2px}QSlider::sub-page:horizontal{background:palette(highlight);border-radius:2px}QSlider::handle:horizontal{width:12px;margin:-5px 0;border-radius:6px;background:palette(button);border:1px solid palette(dark)}");
+      slider->setStyleSheet("QSlider{background:transparent;border:0;}QSlider::groove:horizontal{height:4px;background:palette(mid);border-radius:2px}QSlider::sub-page:horizontal{background:palette(highlight);border-radius:2px}QSlider::handle:horizontal{width:12px;margin:-5px 0;border-radius:6px;background:palette(button);border:1px solid palette(dark)}");
       auto* field = new DragOnlyControl<QSpinBox>;
       field->setFixedWidth(field->fontMetrics().horizontalAdvance("−180") + 28);
       slider->setRange(lo, hi);
@@ -964,7 +964,7 @@ void MainWindow::remove_adjustment_layer_preview(std::optional<LayerId>& preview
   }
 }
 
-void MainWindow::create_adjustment_layer(QString label, const AdjustmentSettings& settings) {
+void MainWindow::create_adjustment_layer(QString label, const AdjustmentSettings& settings, bool clip_to_active) {
   if (canvas_ == nullptr) {
     return;
   }
@@ -975,7 +975,9 @@ void MainWindow::create_adjustment_layer(QString label, const AdjustmentSettings
 
   const auto layer_id = layer.id();
   const auto selected_ids = selected_or_active_layer_ids();
-  const auto anchor_id = selected_ids.empty() ? std::nullopt : std::optional<LayerId>{selected_ids.front()};
+  const auto anchor_id = clip_to_active ? doc.active_layer_id() :
+      (selected_ids.empty() ? std::nullopt : std::optional<LayerId>{selected_ids.front()});
+  layer.set_clipped(clip_to_active && anchor_id.has_value());
   insert_layer_after_anchor(doc, std::move(layer), anchor_id);
   doc.set_active_layer(layer_id);
   refresh_layer_list();

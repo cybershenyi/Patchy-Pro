@@ -68,6 +68,7 @@ class LayerListWidget final : public QListWidget, public QAbstractNativeEventFil
 public:
   explicit LayerListWidget(QWidget* parent = nullptr);
 
+  void set_mask_copy_callback(std::function<void(LayerId,LayerId)> callback) { mask_copy_ = std::move(callback); }
   void set_drop_finished_callback(std::function<void()> callback);
   // Stamped on every drag's mime data (kLayerDragSourceSessionMimeType) so a
   // drop on another document can resolve the ids; 0 means no document.
@@ -295,6 +296,8 @@ private:
   // (GitHub issue 594).
   std::optional<LayerId> range_anchor_layer_id_;
   std::vector<LayerId> dragged_layer_ids_;
+  std::function<void(LayerId,LayerId)> mask_copy_;
+  std::optional<LayerId> dragged_mask_;
   std::int64_t drag_source_session_id_{0};
   std::optional<DropTarget> drop_preview_;
   QWidget* insertion_indicator_{nullptr};

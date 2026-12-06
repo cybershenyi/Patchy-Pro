@@ -508,6 +508,15 @@ QString photoshop_style_template() {
       background: @field_bg_disabled;
       border-color: @field_border_disabled;
     }
+    QSlider { background: transparent; border: none; }
+    QSlider:horizontal { min-height: 20px; padding: 0; }
+    QSlider::groove:horizontal { height: 4px; border-radius: 2px; background: @slider_groove_bg; }
+    QSlider::sub-page:horizontal { background: @accent; border-radius: 2px; }
+    QSlider::handle:horizontal {
+      width: 12px; margin: -5px 0; border-radius: 7px;
+      background: @slider_handle_bg; border: 1px solid @slider_handle_border;
+    }
+    QSlider::handle:horizontal:disabled { background: @field_bg_disabled; }
     QToolBar#Options QSlider::groove:horizontal {
       height: 4px;
       background: @slider_groove_bg;
@@ -653,7 +662,7 @@ QString photoshop_style_template() {
     }
     /* QDoubleSpinBox is not a QSpinBox subclass: left out, unit fields (UnitSpinBox)
        drew the platform frame beside the plain ones (issues 327, 329). */
-    QListWidget, QTreeWidget, QComboBox, QSpinBox, QDoubleSpinBox, QSlider, QLineEdit, QTextEdit {
+    QListWidget, QTreeWidget, QComboBox, QSpinBox, QDoubleSpinBox, QLineEdit, QTextEdit {
       background: @field_bg_large;
       color: @text_primary;
       border: 1px solid @field_border;

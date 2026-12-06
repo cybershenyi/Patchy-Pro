@@ -1573,6 +1573,21 @@ void LayerListWidget::startDrag(Qt::DropActions supported_actions) {
     }
     return;
   }
+  auto* origin = itemAt(drag_start_position_);
+  if (origin && ctrl_click_target(origin, drag_start_position_) == LayerCtrlClickTarget::MaskThumbnail) {
+    dragged_mask_ = origin->data(kLayerIdRole).toULongLong();
+    const auto previousSession = drag_source_session_id_;
+    auto* mime = new QMimeData;
+    mime->setData("application/x-patchy-layer-mask", QByteArray::number(qulonglong(*dragged_mask_)));
+    QDrag drag(this);
+    drag.setMimeData(mime);
+    drag.exec(Qt::CopyAction);
+    dragged_mask_.reset();
+    drag_anchor_layer_id_.reset();
+    pending_single_select_on_release_ = false;
+    if (previousSession == drag_source_session_id_) stop_auto_scroll();
+    return;
+  }
   if (drag_anchor_layer_id_.has_value()) {
     keep_drag_anchor_selected();
   }
@@ -1612,6 +1627,12 @@ void LayerListWidget::dragEnterEvent(QDragEnterEvent* event) {
     event->ignore();
     return;
   }
+  if (event->mimeData()->hasFormat("application/x-patchy-layer-mask")) {
+    if (event->source() != this || !dragged_mask_) { event->ignore(); return; }
+    event->setDropAction(Qt::CopyAction);
+    event->accept();
+    return;
+  }
   if (!is_layer_drag(event->mimeData())) {
     // Not a layer drag: only OS files the owner can turn into layers are
     // welcome (computed once here; the check may open files). Anything else,
@@ -1639,6 +1660,15 @@ void LayerListWidget::dragEnterEvent(QDragEnterEvent* event) {
 void LayerListWidget::dragMoveEvent(QDragMoveEvent* event) {
   if (drag_blocked_) {
     event->ignore();
+    return;
+  }
+  if (event->mimeData()->hasFormat("application/x-patchy-layer-mask")) {
+    if (event->source() != this || !dragged_mask_) { event->ignore(); return; }
+    auto* row = itemAt(drop_viewport_position(*event));
+    const auto target = row ? row->data(kLayerIdRole).toULongLong() : 0;
+    if (!target || target == *dragged_mask_) { event->ignore(); return; }
+    event->setDropAction(Qt::CopyAction);
+    event->accept();
     return;
   }
   if (!is_layer_drag(event->mimeData())) {
@@ -1678,6 +1708,20 @@ void LayerListWidget::dropEvent(QDropEvent* event) {
   }
   stop_auto_scroll();
   clear_drop_preview();
+  if (event->mimeData()->hasFormat("application/x-patchy-layer-mask")) {
+    if (event->source() != this || !dragged_mask_) { event->ignore(); return; }
+    auto* row = itemAt(drop_viewport_position(*event));
+    const auto target = row ? row->data(kLayerIdRole).toULongLong() : 0;
+    if (!target || target == *dragged_mask_) { event->ignore(); return; }
+    const auto source = *dragged_mask_;
+    const auto owner = drag_source_session_id_;
+    QTimer::singleShot(0,this,[this,owner,source,target] {
+      if (mask_copy_ && owner == drag_source_session_id_) mask_copy_(source,target);
+    });
+    event->setDropAction(Qt::CopyAction);
+    event->accept();
+    return;
+  }
   if (!is_layer_drag(event->mimeData())) {
     // An OS file drop becomes a Files as Layers request at the previewed
     // target; the selected-rows fallback below is for layer drags only.

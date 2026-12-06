@@ -11,6 +11,8 @@
 #include "core/layer_tree.hpp"
 #include "core/perspective_planes.hpp"
 #include "ui/session_history.hpp"
+#include "ui/ai_result_blend.hpp"
+#include <map>
 #include "ui/canvas_types.hpp"
 #include "ui/file_stamp.hpp"
 #include "ui/image_save_options.hpp"
@@ -63,6 +65,7 @@ struct LayerListFilter {
 };
 
 struct DocumentSession {
+  std::map<LayerId, AiResultBlend> ai_result_blends;
   using HistoryState = SessionHistory::State;
 
 

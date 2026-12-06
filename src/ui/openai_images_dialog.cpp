@@ -5525,6 +5525,21 @@ int OpenAiImagesDialog::reference_count() const { return references_list_->count
 double OpenAiImagesDialog::edge_amount() const { return edge_slider_->value() / 100.0; }
 
 void OpenAiImagesDialog::apply_edge_blend() {
+  if (!window_) return;
+  const auto owner = window_->openai_target_session_id();
+  const auto layer = window_->selected_ai_layer();
+  if (auto blend = window_->selected_ai_blend()) {
+    const auto mask = result_mask(blend->selection, blend->band, edge_amount(),
+                                  deep_blend_slider_->value(), blend->selection_only, blend->whole_image);
+    if (window_->openai_set_layer_mask(owner, layer, blend->revision, blend->region,
+                                      mask.coverage, mask.feather, &blend->revision)) {
+      window_->remember_ai_blend(owner, layer, *blend);
+      if (results_ && results_->session_id == owner && results_->layer_id == layer) results_->revision = blend->revision;
+      app_settings().setValue(QString::fromLatin1(kEdgeBlendKey), edge_slider_->value());
+    }
+    return;
+  }
+  if (!results_ || owner != results_->session_id || layer != results_->layer_id) return;
   if (!results_.has_value() || !results_->edge_adjustable || window_ == nullptr) {
     return;
   }
@@ -5627,6 +5642,9 @@ void OpenAiImagesDialog::present_results(ResultSet results) {
       show_status(panel_text("Could not apply the result filters.", "未能应用返图滤镜。"), true);
     results.revision = window_->openai_layer_revision(results.session_id, results.layer_id).value_or(0);
   }
+  if (window_ && results.edge_adjustable && !results.into_active_layer)
+    window_->remember_ai_blend(results.session_id, results.layer_id,
+      {results.selection, results.region, results.band, results.selection_only, results.whole_image, results.revision});
   if (placing_attempt_) placing_attempt_->placed = results;
   results_ = std::move(results);
   const int count = static_cast<int>(results_->images.size());

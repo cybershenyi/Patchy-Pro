@@ -61,7 +61,7 @@ The Doubao card offers Miss Doubao (short black hair and a red scarf) and the Se
 
 - **Batch document naming (macOS).** With several images open, right-click a document tab to generate names from the contents of each canvas. Edit the suggestions row by row and apply just the ones you select.
 - **🗂️ Organize layers with AI.** Open the tool beside the layer locks to preview suggested names and groups of adjacent layers. Apply the changes together, or undo the whole operation in one step.
-- **Find Chinese fonts by pinyin.** Type a font’s Chinese name in pinyin in the Character panel to find it among your installed fonts. The recent fonts list keeps your last picks handy.
+- 🔎 **Find fonts by pinyin, brand, or app.** In the Character panel, type a Chinese font name in pinyin, or search your installed fonts by association. Try “苹果” (Apple) to find PingFang and SF Pro, or “小米” (Xiaomi) to find MiSans. Only remember which app you saw a font in? Try its name and see what turns up. You can also pick a font again from the recent fonts list. I’ll leave the other keywords for you to discover 😁
 - **Keep AI alternatives in one layer.** Switch between generated images in place. Save the project and you can keep comparing those versions the next time you open it.
 - **Track PSD editing time across sessions.** Reopen a PSD to pick up its timer. Check your current session, the previous session, or the total time spent editing.
 - **Canvas AI Assistant.** Open the assistant in the upper-right corner of the canvas and choose Photo Critique. With an image-capable model and your own API key, you can get a score from 1 to 10 and shooting suggestions for the whole photo or a selection.

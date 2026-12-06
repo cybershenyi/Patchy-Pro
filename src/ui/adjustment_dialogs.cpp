@@ -658,7 +658,6 @@ protected:
     painter.setRenderHint(QPainter::Antialiasing, true);
 
     const auto graph = graph_rect();
-    painter.fillRect(rect(), theme().levels_graph_bg);
     painter.fillRect(graph, theme().levels_graph_well_bg);
     painter.setPen(QPen(theme().levels_graph_border, 1));
     painter.drawRect(graph.adjusted(0, 0, -1, -1));
@@ -878,7 +877,6 @@ protected:
     Q_UNUSED(event);
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.fillRect(rect(), theme().levels_graph_bg);
 
     const auto bar = bar_rect();
     QLinearGradient gradient(bar.topLeft(), bar.topRight());

@@ -18,6 +18,8 @@ Right-aligned point text keeps its right edge when you type. Framed paragraphs a
 
 On Apple silicon, open the DMG and drag Patchy Pro into Applications. On 64-bit Windows, extract the entire ZIP before running patchy.exe. The Mac build is locally signed.
 
+The Properties panel brings together fills, strokes, corner radii and typography, drawing on Figma’s Inspect and Properties panels.
+
 ## Quick export
 
 ![Quick export animation showing the image moving from the canvas into a floating preview](docs/images/studio-overview/quick-export.gif)

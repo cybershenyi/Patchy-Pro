@@ -406,6 +406,8 @@ constexpr auto kTextEditorSourceRasterPreviewProperty = "patchy.sourceRasterPrev
 constexpr auto kTextEditorForceBakedPreviewProperty = "patchy.forceBakedPreview";
 constexpr auto kTextEditorTransformOverrideProperty = "patchy.textTransformOverride";
 constexpr auto kTextEditorSourceVisibleAnchorProperty = "patchy.sourceVisibleAnchor";
+constexpr auto kTypingAlignmentProperty = "patchy.typingAlignment";
+constexpr auto kPointAlignmentInkX = "patchy.pointAlignmentInkX";
 constexpr auto kTextEditorSourceVisibleSizeProperty = "patchy.sourceVisibleSize";
 // Fraction (line start minus its whole-pixel rounding, in [-0.5, 0.5)) of the imported layer's
 // Photoshop line start, from the TySh anchor and advance box. The source raster's ink column
@@ -4209,7 +4211,7 @@ QPoint resize_mode_ink_offset(QTextEdit& editor, const Rect& bounds, const Pixel
     if (const auto ink = visible_alpha_local_bounds(pixels))
       offset.setX(qRound(center.toDouble() - (bounds.x + ink->x + .5*ink->width)));
   }
-  const auto alignedX = editor.property("patchy.pointAlignmentInkX");
+  const auto alignedX = editor.property(kPointAlignmentInkX);
   if (alignedX.isValid() && text_editor_alignment_flow(editor) == TextAlignmentFlow::Point) {
     if (const auto ink = visible_alpha_local_bounds(pixels)) {
       const double edge = bounds.x + ink->x + text_editor_anchor_alignment_factor(editor) * ink->width;
@@ -9100,6 +9102,21 @@ void MainWindow::add_text_at(QPoint document_point, QRect requested_text_box, bo
       apply_paragraph_runs_to_document(*editor->document(), initial_paragraph_runs, canvas_->zoom());
     }
     apply_text_smoothing_to_document(*editor->document(), text_anti_alias);
+  }
+  const auto typingAlignment = property(kTypingAlignmentProperty).toString();
+  if (!editing_layer && !typingAlignment.isEmpty() && !vertical_text && !area_text && !path_text) {
+    apply_text_alignment_to_editor(*editor, typingAlignment);
+    if (!boxed_text)
+      editor->setProperty(kPointAlignmentInkX, document_point.x());
+  }
+  if (editing_layer && !boxed_text && !vertical_text && !area_text && !path_text &&
+      !editing_layer_is_warped_text && !editing_layer_has_transformed_preview &&
+      !editing_layer_source_visible_anchor && editor->document()->blockCount() == 1) {
+    const auto* layer = std::as_const(document()).find_layer(*editing_layer);
+    if (const auto ink = visible_alpha_local_bounds(layer->pixels())) {
+      editor->setProperty(kPointAlignmentInkX, layer->bounds().x + ink->x +
+                          text_editor_anchor_alignment_factor(*editor) * ink->width);
+    }
   }
   // Whatever built the document above (runs, HTML or plain text), every run now names a family
   // that can actually draw it, so what the session renders is what the commit records.
@@ -15758,9 +15775,13 @@ void MainWindow::apply_text_alignment_to_active_editor(const QString& alignment)
   if (canvas_ == nullptr || applying_text_options_to_layers_) {
     return;
   }
+  if (alignment == QStringLiteral("left") || alignment == QStringLiteral("center") || alignment == QStringLiteral("right"))
+    setProperty(kTypingAlignmentProperty, alignment);
   auto* editor = canvas_->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor"));
   // `alignment` is what a control shows: a side, which each paragraph stores by its direction.
   if (editor != nullptr && !editor->property(kTextEditorFinishedProperty).toBool()) {
+    if (editor->property("patchy.textPreviewPending").toBool())
+      update_text_editor_preview(editor);
     apply_shown_text_alignment_to_editor(*editor, alignment);
     sync_text_alignment_buttons_from_editor();
     schedule_text_editor_preview(editor);
@@ -15779,9 +15800,11 @@ void MainWindow::apply_text_alignment_to_active_editor(const QString& alignment)
 }
 
 void MainWindow::apply_shown_text_alignment_to_editor(QTextEdit& editor, const QString& alignment) {
-  editor.setProperty("patchy.pointAlignmentInkX", QVariant());
-  if (editor.document()->blockCount() == 1 && text_editor_alignment_flow(editor) == TextAlignmentFlow::Point &&
+  editor.setProperty(kPointAlignmentInkX, QVariant());
+  if (!text_editor_is_vertical(editor) && editor.document()->blockCount() == 1 && text_editor_alignment_flow(editor) == TextAlignmentFlow::Point &&
       !alignment.startsWith("justify")) {
+    if (!editor.property("patchy.editingLayerId").isValid())
+      editor.setProperty(kPointAlignmentInkX, editor.property("patchy.documentTextX"));
     const auto preview = editor.property("patchy.textPreviewLayerId");
     const auto id = preview.isValid() ? preview : editor.property("patchy.editingLayerId");
     if (const auto* source = std::as_const(document()).find_layer(id.toULongLong())) {
@@ -15793,7 +15816,7 @@ void MainWindow::apply_shown_text_alignment_to_editor(QTextEdit& editor, const Q
         if (!layer_has_active_text_warp(*source) &&
             (!transform || !affine_transform_has_non_translation_linear_part(*transform))) {
           const double fraction = alignment == "right" ? 1.0 : alignment == "center" ? 0.5 : 0.0;
-          editor.setProperty("patchy.pointAlignmentInkX", origin.x() + fraction * ink->width);
+          editor.setProperty(kPointAlignmentInkX, origin.x() + fraction * ink->width);
         }
       }
     }
@@ -16419,6 +16442,8 @@ QString MainWindow::current_text_alignment_name() const {
     // No session: the active text layer's first paragraph (column 2 of patchy.text.paragraph_runs).
     return layer_shown_alignment_name(*layer);
   }
+  const auto typingAlignment = property(kTypingAlignmentProperty);
+  if (typingAlignment.isValid()) return typingAlignment.toString();
   return QStringLiteral("left");
 }
 

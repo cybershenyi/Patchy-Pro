@@ -4541,6 +4541,52 @@ public:
     editor->insertPlainText("11");
     w.commit_active_text_editor();
     require(std::abs(rightEdge() - rightBefore) <= 1, "same-session alignment anchors appended digits");
+    for (int side : {0, 1, 2}) {
+      w.findChild<QToolButton*>(QString("characterLayerAlign%1").arg(side))->click();
+      const auto horizontalAnchor = [&](LayerId target) {
+        const auto* layer = std::as_const(w).document().find_layer(target);
+        require(layer != nullptr, "rendered text layer");
+        const auto box = visible_alpha_local_bounds(*layer).value();
+        return layer->bounds().x + box.x + 0.5 * side * box.width;
+      };
+      const double initial = horizontalAnchor(id);
+      w.edit_text_layer(id);
+      editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+      editor->selectAll();
+      for (const QString& text : {QStringLiteral("6天"), QStringLiteral("网龄88"), QStringLiteral("ABC")}) {
+        editor->insertPlainText(text);
+        w.update_text_editor_preview(editor);
+        auto preview = editor->property("patchy.textPreviewLayerId");
+        require(preview.isValid(), "live text preview renders");
+        std::cout << "alignment " << side << " text " << text.toStdString() << " live offset "
+                  << horizontalAnchor(preview.toULongLong()) - initial << std::endl;
+        require(std::abs(horizontalAnchor(preview.toULongLong()) - initial) <= 1, "live typing retains alignment anchor");
+      }
+      w.commit_active_text_editor();
+      require(std::abs(horizontalAnchor(id) - initial) <= 1, "committed text retains alignment anchor");
+    }
+    for (int side : {1, 2, 0}) {
+      w.findChild<QToolButton*>(QString("characterLayerAlign%1").arg(side))->click();
+      const int clickX = 120 + 180 * side;
+      w.add_text_at({clickX,180});
+      editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+      require(w.current_text_alignment_name() == QStringList{"left","center","right"}[side],
+              "new point text uses the chosen typing alignment");
+      editor->selectAll();
+      for (const auto& text : {QStringLiteral("6天"), QStringLiteral("1234")}) {
+        QInputMethodEvent ime;
+        ime.setCommitString(text);
+        QApplication::sendEvent(editor,&ime);
+        w.update_text_editor_preview(editor);
+        auto* layer = std::as_const(w).document().find_layer(editor->property("patchy.textPreviewLayerId").toULongLong());
+        require(layer != nullptr, "IME preview appears");
+        const auto inkBox = visible_alpha_local_bounds(*layer).value();
+        const double x = layer->bounds().x + inkBox.x + 0.5 * side * inkBox.width;
+        std::cout << "IME side=" << side << " click=" << clickX << " anchor=" << x << std::endl;
+        require(std::abs(x - clickX) <= 1, "text grows around insertion point according to chosen alignment");
+      }
+      w.commit_active_text_editor();
+    }
     w.add_text_at({30,130}, QRect(30,130,400,90));
     editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
     editor->insertPlainText(QStringLiteral("¥176.70"));

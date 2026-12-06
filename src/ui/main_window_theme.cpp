@@ -508,7 +508,7 @@ QString photoshop_style_template() {
       background: @field_bg_disabled;
       border-color: @field_border_disabled;
     }
-    QSlider { background: transparent; border: none; }
+    QSlider, QWidget#levelsInputGraph, QWidget#levelsOutputRange, QWidget[adjustmentSlider="true"] { background: transparent; border: none; }
     QSlider:horizontal { min-height: 20px; padding: 0; }
     QSlider::groove:horizontal { height: 4px; border-radius: 2px; background: @slider_groove_bg; }
     QSlider::sub-page:horizontal { background: @accent; border-radius: 2px; }

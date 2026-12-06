@@ -3153,6 +3153,7 @@ public:
 
   BlackWhiteRampSlider(Ramp ramp, int maximum, QWidget* parent)
       : QWidget(parent), ramp_(ramp), maximum_(maximum) {
+    setProperty("adjustmentSlider", true);
     setFocusPolicy(Qt::StrongFocus);
     setMinimumWidth(120);
     setFixedHeight(20);

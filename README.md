@@ -131,7 +131,7 @@
 - **工作区**　左右侧栏可独立调宽或折叠。支持界面缩放、单双列工具栏、滚轮微调、文档标签改名；Mac 标题栏可直接切换主题和缩放。
 - **存储与性能**　暂存文件和恢复副本可指定磁盘；状态栏显示文件大小、暂存占用、可用空间及进程 CPU、内存用量。
 
-[分支功能清单](docs/studio-feature-inventory.md) · [1.46.42 详细更新日志](docs/releases/studio-v1.46.42-zh-CN.md)
+[分支功能清单](docs/studio-feature-inventory.md) · [各版本更新日志](https://github.com/ikun2027/Patchy-Pro/releases)
 
 ## 项目来源
 

@@ -729,7 +729,7 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   auto* feature_counts = new QLabel(column);
   feature_counts->setObjectName(QStringLiteral("startPanelFeatureCounts"));
   feature_counts->setWordWrap(true);
-  set_themed_style(*feature_counts, QStringLiteral("color:@text_secondary;background:transparent;"));
+  set_themed_style(*feature_counts, QStringLiteral("color:@start_panel_muted_text;background:transparent;"));
   retranslation_callbacks_.push_back([feature_counts] {
     feature_counts->setText(tr("%1 pain points addressed · %2 workflow improvements")
         .arg(PATCHY_STUDIO_PAIN_COUNT).arg(PATCHY_STUDIO_DELIGHT_COUNT) + (LocalizationManager::instance().current_language().startsWith("zh") ? QStringLiteral("  ·  欢迎私信或留言，一起加速迭代。") : QStringLiteral("  ·  Send a message or leave a comment.")));
@@ -741,7 +741,7 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
     const char* url;
   };
   const ProfileLink profile_links[] = {
-      {"Telegram", "profile-telegram", ""},
+      {"Telegram", "profile-telegram", "https://t.me/+Cu4dl7qod5sxYzhl"},
       {"GitHub", "profile-github", "https://github.com/ikun2027/Patchy-Pro"},
       {"小红书", "profile-rednote", "https://www.xiaohongshu.com/user/profile/62ef3ebd000000001f0050bc"},
       {"哔哩哔哩", "profile-bilibili", "https://space.bilibili.com/10446131"},
@@ -765,17 +765,7 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
                          : themed_svg_icon(icon_name));
     const QUrl url(QString::fromLatin1(address));
     profile->setProperty("profileUrl", url);
-    if (url.isEmpty()) {
-      profile->setEnabled(false);
-      const auto updateTelegram = [profile] {
-        profile->setToolTip(LocalizationManager::instance().current_language().startsWith("zh")
-            ? QStringLiteral("Telegram 群组链接待添加") : QStringLiteral("Telegram group link coming soon"));
-      };
-      updateTelegram();
-      retranslation_callbacks_.push_back(updateTelegram);
-    } else {
-      connect(profile, &QToolButton::clicked, this, [url] { QDesktopServices::openUrl(url); });
-    }
+    connect(profile, &QToolButton::clicked, this, [url] { QDesktopServices::openUrl(url); });
     profiles->addWidget(profile);
   }
   profiles->addStretch();

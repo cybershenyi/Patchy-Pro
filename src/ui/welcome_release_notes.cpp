@@ -1,5 +1,6 @@
 #include "ui/welcome_release_notes.hpp"
 #include "ui/localization.hpp"
+#include "ui/options_flow_layout.hpp"
 #include "ui/section_disclosure.hpp"
 #include "ui/theme_qss.hpp"
 #include "ui/ui_text_size.hpp"
@@ -96,7 +97,7 @@ class ReleasePicture final : public QAbstractButton {
 public:
   using QAbstractButton::QAbstractButton;
   QPixmap image;
-  QSize sizeHint() const override { return {ui_text_length(340), ui_text_length(88)}; }
+  QSize sizeHint() const override { return {ui_text_length(340), ui_text_length(146)}; }
 
   void open_preview() {
     if (image.isNull()) return;
@@ -168,8 +169,9 @@ std::function<void()> add_gallery(QBoxLayout* row, const QList<Figure>& figures,
   auto* layout = new QVBoxLayout(frame);
   layout->setContentsMargins(9,7,9,8);
   layout->setSpacing(4);
-  auto* tabs = new QHBoxLayout;
-  tabs->setSpacing(3);
+  auto* selector = new QWidget(frame);
+  auto* tabs = new FlowLayout(selector, 3, 3);
+  tabs->setContentsMargins(0, 0, 0, 0);
   auto* group = new QButtonGroup(frame);
   for (int i=0;i<figures.size();++i) {
     auto* tab = new QPushButton(frame);
@@ -179,8 +181,7 @@ std::function<void()> add_gallery(QBoxLayout* row, const QList<Figure>& figures,
     group->addButton(tab,i);
     tabs->addWidget(tab);
   }
-  tabs->addStretch();
-  layout->addLayout(tabs);
+  layout->addWidget(selector);
   auto* picture = new ReleasePicture(frame);
   picture->setObjectName("releaseFigureImage");
   picture->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);

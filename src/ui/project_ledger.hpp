@@ -383,7 +383,7 @@ inline LedgerDashboard* dashboard(QWidget* parent) {
       nav->setIcon(QIcon());
       nav->setArrowType(name=="qt_calendar_prevmonth" ? Qt::LeftArrow : Qt::RightArrow);
     }
-    set_themed_style(*nav,QStringLiteral("QToolButton{background:transparent;border:0;padding:3px 6px;} QToolButton:hover{background:@button_hover_bg;}"));
+    set_themed_style(*nav,QStringLiteral("QToolButton{background:transparent;border:0;padding:3px 6px;} QToolButton:hover{background:@button_hover_bg;} QToolButton#qt_calendar_monthbutton::menu-indicator{image:none;width:0;height:0;}"));
   }
   auto* todayButton = new QPushButton(calendarPanel);
   auto* projectCount = new QLabel(calendarPanel);
@@ -470,20 +470,13 @@ inline LedgerDashboard* dashboard(QWidget* parent) {
     for (const auto& entry : list) {
       const auto order = entry.toObject();
       if (currency(order) != QStringLiteral("CNY")) continue;
-      bool receivedOnDate = false;
-      for (const auto& item : order["payments"].toArray()) {
-        const auto payment = item.toObject();
-        if (!paymentKind(payment["kind"].toString()) || payment["currency"].toString("CNY") != "CNY") continue;
-        const QDate day = QDate::fromString(payment["date"].toString(), Qt::ISODate);
-        const qint64 amount = signedPayment(payment);
-        if (day == today) dailyIncome += amount;
-        if (day.year() == today.year() && day.month() == today.month()) monthlyIncome += amount;
-        receivedOnDate |= payment["date"].toString() == shown;
-      }
       const auto created = order["date"].toString();
-      if (!receivedOnDate && created != shown) continue;
+      const auto orderDate = QDate::fromString(created, Qt::ISODate);
       const bool hasFee = order["fee"].isDouble();
       const qint64 cents = order["fee"].toInteger();
+      if (orderDate == today) dailyIncome += cents;
+      if (orderDate.year() == today.year() && orderDate.month() == today.month()) monthlyIncome += cents;
+      if (created != shown) continue;
       if (hasFee && created == shown) selectedFees += cents;
       const auto rawPath = order["path"].toString();
       const auto path = QDir::isAbsolutePath(rawPath) &&
@@ -559,7 +552,7 @@ inline LedgerDashboard* dashboard(QWidget* parent) {
       nav->setIcon(QIcon());
       nav->setArrowType(name=="qt_calendar_prevmonth" ? Qt::LeftArrow : Qt::RightArrow);
     }
-    set_themed_style(*nav,QStringLiteral("QToolButton{background:transparent;border:0;padding:3px 6px;} QToolButton:hover{background:@button_hover_bg;}"));
+    set_themed_style(*nav,QStringLiteral("QToolButton{background:transparent;border:0;padding:3px 6px;} QToolButton:hover{background:@button_hover_bg;} QToolButton#qt_calendar_monthbutton::menu-indicator{image:none;width:0;height:0;}"));
   }
     date->showSelectedDate();
   });

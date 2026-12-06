@@ -842,7 +842,7 @@ class FocusTools final : public QWidget {
     popup_ = panel;
     panel->setAttribute(Qt::WA_DeleteOnClose);
     panel->setObjectName(QStringLiteral("studioFocusPopup"));
-    set_themed_style(*panel, QStringLiteral(
+    const QString popupStyle = QStringLiteral(
         "QFrame#studioFocusPopup{background:@panel_inset_bg;border:1px solid @field_border;border-radius:10px;}"
         "QLabel{color:@text_primary;} QPushButton{padding:4px 8px;border-radius:5px;}"
         "QPushButton:hover{background:@button_hover_bg;}"
@@ -861,7 +861,11 @@ class FocusTools final : public QWidget {
         "QLabel#focusTimerReadout{font-size:31px;font-weight:600;}"
         "QLabel[focusSecondary=\"true\"]{color:@text_secondary;}"
         "QProgressBar#focusProgress{background:@field_bg;border:1px solid @field_border;border-radius:3px;}"
-        "QProgressBar#focusProgress::chunk{background:@accent;border-radius:2px;}"));
+        "QProgressBar#focusProgress::chunk{background:@accent;border-radius:2px;}");
+    const QString mixerCorners = QStringLiteral(
+        "QFrame#studioFocusPopup,QPushButton,QPushButton#focusAudioPlay{border-radius:0px;}"
+        "QSlider::groove:horizontal,QSlider::sub-page:horizontal,QSlider::handle:horizontal{border-radius:0px;}");
+    set_themed_style(*panel, audio ? popupStyle + mixerCorners : popupStyle);
     auto* page = new QVBoxLayout(panel);
     page->setContentsMargins(10,9,10,9);
     page->setSpacing(7);
@@ -911,7 +915,7 @@ class FocusTools final : public QWidget {
       local->setVisible(!local->text().isEmpty());
       local->setCheckable(true);
       sceneButtons_[localIndex] = local;
-      connect(local, &QPushButton::clicked, panel, [this, localIndex](bool checked) { selectTrack(localIndex, checked); });
+      connect(local, &QPushButton::clicked, panel, [this](bool checked) { selectTrack(localIndex, checked); });
       auto* browse = new QPushButton(label("添加本地音乐…", "Choose local music…"), panel);
       connect(browse, &QPushButton::clicked, panel, [=,this] {
         const auto path = QFileDialog::getOpenFileName(this, browse->text(), {}, QStringLiteral("Audio (*.mp3 *.wav *.m4a *.aiff)"));

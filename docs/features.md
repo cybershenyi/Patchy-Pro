@@ -7,7 +7,7 @@ Character and both Properties panels share the three horizontal text resizing mo
 
 The photo critique dialog pairs the submitted canvas preview with its animated score, four critique sections and request usage.
 
-Studio’s Home button opens recent files while keeping the editing session open. Choose Return to editor to resume.
+Studio’s Home button opens recent files while keeping the editing session open. The document tab is hidden on Home, including above the OneStep sidebar. Choose Return to editor to resume. Release notes include an offline illustration gallery with wrapping feature tabs.
 
 [Back to Patchy](../README.md) | [Screenshot gallery](screenshots.md)
 

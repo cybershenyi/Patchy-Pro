@@ -236,8 +236,8 @@ void ui_image_size_dialog_unit_and_resolution_links_work() {
       CHECK(preset300 != nullptr);
       preset300->click();
       CHECK(!resample->isChecked());
-      CHECK(resolution_unit->currentData().toDouble() == 1.0);
-      CHECK(resolution->value() == 300.0);
+      CHECK(resolution_unit->currentData().toDouble() == 2.54);
+      CHECK(std::abs(resolution->value() - 300.0 / 2.54) < 0.01);
       CHECK(dimensions->text().contains(QStringLiteral("1024 px x 768 px")));
       widget->grab().save(QStringLiteral("test-artifacts/ui_image_size_dialog_units.png"));
       dialog->accept();

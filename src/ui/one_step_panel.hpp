@@ -11,6 +11,7 @@
 class QPropertyAnimation;
 class QTabWidget;
 class QLabel;
+class QToolButton;
 namespace patchy::ui {
 class CanvasWidget;
 QRect home_rect_with_project_sidebar(const QTabWidget& tabs);
@@ -30,6 +31,7 @@ public:
   std::function<void(qint64, QRect)> rename;
   std::function<std::optional<qint64>(CanvasWidget*)> source_id;
   std::function<std::vector<LayerId>()> selection;
+  std::function<void()> request_close;
   void set_open(bool open);
 protected:
   void resizeEvent(QResizeEvent*) override;
@@ -47,6 +49,7 @@ private:
   void sync();
   void set_position(bool animate);
   bool accept_drag(QDropEvent*, bool drop);
+  QToolButton* close_button_{};
   QLabel* credit_{};
   void layoutCredit();
   QTabWidget* tabs_;

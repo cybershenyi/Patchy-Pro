@@ -1,0 +1,33 @@
+# Patchy Pro 1.47.53 Beta
+
+## Editing and Poker Dealer
+
+- Set to 300 PPI keeps your dimension and resolution units and the original pixel count. The ambience mixer uses square corners throughout.
+- Daily and monthly income totals use the recorded order amount and refresh after editing.
+- Home hides the document tab while OneStep is open. Model checkboxes leave room for their labels, including on the Qwen card.
+- Paragraph alignment uses the typing anchor for point text and the available line width for framed text.
+
+- Paired results share a row. Single images fit above the timing and cost details. Model checkboxes use their card colors. The seat menu makes room for seat counts and both style menus spell out all three designs.
+- Gemini artwork uses four-point diamond stars across the avatar, frame and card backs. Nine illustrated topics in the release gallery wrap to fit narrow windows and open at full size.
+- The Telegram icon on Home opens the community group. The extra arrow beside the calendar month is gone, and a close button at the foot of OneStep collapses the sidebar.
+- The pin drop zone is wider and sits first in the toolbar. Show icons only comes first in the panel menu. The Big Bang credit is smaller and About uses the theme’s secondary text color.
+
+![Poker Dealer · Eight seats with individual colors](images/studio53-dealer-dark.png)
+
+![Image studio · Configure an image request](images/studio52-image-studio-dark.png)
+
+![Results · Paired and single results fit above their status](images/studio53-returns.png)
+
+![Ledger · Recorded order amounts by project](images/studio53-ledger.png)
+
+![OneStep · Project thumbnails and sidebar close control](images/studio53-onestep.png)
+
+![Ambience · Mixer and local audio controls](images/studio53-sound.png)
+
+![Color Master · Transparent adjustment sliders](images/studio53-color.png)
+
+![Sharpen · Amount, radius and threshold sliders](images/studio53-sharpen.png)
+
+![Gemini · Four-point stars on the iridescent card back](images/studio53-gemini.png)
+
+We’re updating frequently. Check back for new builds and improvements.

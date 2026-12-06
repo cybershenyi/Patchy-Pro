@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <QApplication>
 #include <QMenu>
+#include <QToolButton>
 #include <QLabel>
 #include "ui/theme_qss.hpp"
 #include <QPainter>
@@ -96,6 +97,12 @@ QRect home_rect_with_project_sidebar(const QTabWidget& tabs) {
 OneStepPanel::OneStepPanel(QTabWidget* tabs) : QListWidget(tabs), tabs_(tabs), slide_(new QPropertyAnimation(this,"pos",this)) {
   setObjectName("studioOneStepProjects");
   setAccessibleName("OneStep");
+  close_button_ = new QToolButton(this);
+  close_button_->setObjectName("oneStepClose");
+  close_button_->setText(QStringLiteral("×"));
+  close_button_->setAutoRaise(true);
+  close_button_->setFixedSize(28, 26);
+  connect(close_button_, &QToolButton::clicked, this, [this]{ if (request_close) request_close(); });
   credit_=new QLabel(this);
   credit_->setObjectName("oneStepCredit");
   credit_->setAlignment(Qt::AlignCenter);
@@ -172,7 +179,10 @@ void OneStepPanel::layoutCredit() {
   constexpr int side = 8, top = 6, bottom = 9;
   const int width = std::max(1,this->width()-2*side);
   const int text_height = std::max(credit_->fontMetrics().height(),credit_->heightForWidth(width));
-  const int footer = top + text_height + bottom;
+  close_button_->setToolTip(zh ? QStringLiteral("收起侧栏") : QStringLiteral("Close sidebar"));
+  close_button_->setAccessibleName(close_button_->toolTip());
+  const int footer = top + close_button_->height() + 4 + text_height + bottom;
+  close_button_->move((this->width()-close_button_->width())/2,height()-footer+top);
   if (viewportMargins().bottom()!=footer) setViewportMargins(0,0,0,footer);
   credit_->setGeometry(side,height()-text_height-bottom,width,text_height);
 }
@@ -351,7 +361,9 @@ void OneStepPanel::dragEnterEvent(QDragEnterEvent* e) {
 void OneStepPanel::dragMoveEvent(QDragMoveEvent* e) { if (!accept_drag(e,false)) e->ignore(); }
 void OneStepPanel::dropEvent(QDropEvent* e) { if (!accept_drag(e,true)) e->ignore(); }
 bool OneStepPanel::handle_pointer_event(QObject* watched,QEvent* event) {
-  if (open_ && watched==tabs_ && event->type()==QEvent::Resize) set_position(false);
+  if (open_ && ((watched == tabs_ && event->type() == QEvent::Resize) ||
+                (watched == tabs_->tabBar() && (event->type() == QEvent::Show || event->type() == QEvent::Hide))))
+    set_position(false);
   if (open_ && isVisible() && (event->type()==QEvent::MouseMove || event->type()==QEvent::MouseButtonRelease)) {
     auto* canvas = qobject_cast<CanvasWidget*>(watched);
     auto* mouse = static_cast<QMouseEvent*>(event);

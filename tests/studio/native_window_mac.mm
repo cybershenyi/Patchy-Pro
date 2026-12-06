@@ -338,6 +338,9 @@ void check_native_dealer(const QString& temp) {
       for (auto* card : visible_cards) {
         auto* check=card->findChild<QCheckBox*>();
         auto* status=card->findChild<QLabel*>("dealerResultStatus");
+        auto* version=card->findChild<QPushButton*>("dealerVersion");
+        const int gap=version->mapTo(card,QPoint()).x()-check->mapTo(card,QPoint(check->width(),0)).x();
+        if (gap!=6 || version->width()<=0) throw std::runtime_error("model label must clear checkbox by six pixels on every card");
         const auto statusBottom=status->mapTo(card,status->rect().bottomLeft()).y();
         if (!check->text().isEmpty() || statusBottom > card->height()*.88)
           throw std::runtime_error("checkbox label or status intrudes into ornamental rails");

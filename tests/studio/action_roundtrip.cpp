@@ -2,6 +2,7 @@
 #include "core/layer_metadata.hpp"
 #include "ui/tool_palette_footer.hpp"
 #include "ui/studio_dock_columns.hpp"
+#include <QProcess>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include "ui/color_panel.hpp"
@@ -993,6 +994,7 @@ public:
     const auto restore = qScopeGuard([] { QDesktopServices::unsetUrlHandler(QStringLiteral("https")); });
     const auto capture = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
     const std::pair<const char*, const char*> profiles[] = {
+        {"profile-telegram", "https://t.me/+Cu4dl7qod5sxYzhl"},
         {"profile-github", "https://github.com/ikun2027/Patchy-Pro"},
         {"profile-rednote", "https://www.xiaohongshu.com/user/profile/62ef3ebd000000001f0050bc"},
         {"profile-bilibili", "https://space.bilibili.com/10446131"},
@@ -1001,8 +1003,8 @@ public:
       ThemeManager::instance().set_preference(theme, false);
       QApplication::processEvents();
       auto* telegram = window.findChild<QToolButton*>("profile-telegram");
-      require(telegram && !telegram->isEnabled() && !telegram->icon().isNull() &&
-              telegram->property("profileUrl").toUrl().isEmpty(), "Telegram placeholder has no dummy URL");
+      require(telegram && telegram->isEnabled() && !telegram->icon().isNull() &&
+              telegram->property("profileUrl").toUrl() == QUrl("https://t.me/+Cu4dl7qod5sxYzhl"), "Telegram group link");
       QRect region;
       for (const auto& [id, address] : profiles) {
         auto* profile = window.findChild<QToolButton*>(id);
@@ -1086,7 +1088,7 @@ public:
     const auto thumbs = w.findChildren<QPushButton*>("releaseFigureTab");
     auto* figure = w.findChild<QWidget*>("releaseFigureImage");
     auto* figureCaption = w.findChild<QLabel*>("releaseFigureCaption");
-    require(thumbs.size()>=2 && figure && figure->isVisible(),"multiple current release illustrations");
+    require(thumbs.size()>=9 && figure && figure->isVisible(),"multiple current release illustrations");
     require(!thumbs.front()->text().contains(QStringLiteral("浅色")),"the release gallery opens on a feature, not a theme sample");
     const auto firstCaption = figureCaption->text();
     thumbs.back()->click();
@@ -2600,6 +2602,31 @@ public:
     const auto withLedger=psd::DocumentIo::read_file(path.toStdString());
     const auto xmpLedger=metadata::parse_xmp(*withLedger.file_info().xmp);
     require(xmpLedger && ledger::fromPacket(*xmpLedger)["fee"].toInteger()==30000,"PSD includes order records");
+    {
+      const auto original = app_settings().value(ledger::kLocalOrders);
+      const auto day = QDate::currentDate();
+      const auto record = [](QDate when, int cents) {
+        return QJsonObject{{"date",when.toString(Qt::ISODate)},{"fee",cents},{"currency","CNY"}};
+      };
+      QJsonObject fixture{{"one",record(day,4000)},{"two",record(day,1000)},
+                          {"lastMonth",record(day.addMonths(-1),7000)}};
+      const auto verifyTotals = [&](int daily,int monthly) {
+        app_settings().setValue(ledger::kLocalOrders,QJsonDocument(fixture).toJson());
+        app_settings().sync();
+        std::unique_ptr<QWidget> restarted(ledger::dashboard(nullptr));
+        const auto text=restarted->findChild<QToolButton*>("welcomeIncomeToday")->text();
+        require(text.contains(ledger::label("今日收入 ","Today's income ")+ledger::money(daily,"CNY")) &&
+                text.contains(ledger::label("本月收入 ","This month ")+ledger::money(monthly,"CNY")),
+                "order fees supply daily and monthly totals across calendar boundaries");
+      };
+      verifyTotals(5000,5000);
+      fixture.insert("anotherDay",record(day.day()==1?day.addDays(1):day.addDays(-1),2300));
+      verifyTotals(5000,7300);
+      require(QProcess::execute(QCoreApplication::applicationFilePath(),
+                  {QStringLiteral("--read-saved-income"), root}) == 0,
+              "new process reads the same daily and monthly income");
+      app_settings().setValue(ledger::kLocalOrders,original);
+    }
     std::unique_ptr<QWidget> dashboard(ledger::dashboard(nullptr));
     dashboard->show();
     auto* todayButton=dashboard->findChild<QToolButton*>("welcomeIncomeToday");
@@ -2641,6 +2668,7 @@ public:
     if (table->item(0, 2)->text() != QStringLiteral("¥345.60"))
       std::cerr << "Ledger fee display after Enter: " << table->item(0, 2)->text().toStdString() << std::endl;
     require(table->item(0, 2)->text() == QStringLiteral("¥345.60"), "Enter saves fee and updates its display");
+    require(todayButton->text().count(QStringLiteral("345.60"))==2,"editing the fee immediately updates day and month");
     require(table->item(0, 6)->text() != oldRate, "hourly rate updates after fee edit");
     require(table->item(0, 6)->text().contains(QStringLiteral("¥")) &&
                 !(table->item(0, 6)->flags() & Qt::ItemIsEditable), "computed hourly rate is read only");
@@ -3078,10 +3106,26 @@ public:
                 "OneStep credit stays below scrolling projects");
         require(list->count()==2 && list->visualItemRect(list->item(1)).height() >
             list->visualItemRect(list->item(0)).height(), "OneStep uses a taller portrait preview");
+        std::unique_ptr<QMenu> panelMenu(w.createPopupMenu());
+        require(panelMenu->actions().front()->text() == QStringLiteral("Show icons only") &&
+                panelMenu->actions().front()->isCheckable(), "icons-only toggle comes first");
+        auto* reference = w.findChild<QWidget*>("studioPinDropZone");
+        auto* studio = w.findChild<QWidget*>("studioImageGeneration");
+        require(reference && studio && reference->width() >= 64 &&
+                reference->mapTo(&w, QPoint()).x() < studio->mapTo(&w, QPoint()).x(),
+                "wide pin drop area precedes image tools");
+        w.browsing_home_ = true;
+        w.update_start_panel_visibility();
+        QApplication::processEvents();
+        require(w.document_tabs_->tabBar()->isHidden() && list->y() == 0, "home hides document title above OneStep");
+        w.browsing_home_ = false;
+        w.update_start_panel_visibility();
+        QApplication::processEvents();
+        require(w.document_tabs_->tabBar()->isVisible() && list->y() > 0, "editor restores document tab above OneStep");
         const auto capture=qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
         if (!capture.isEmpty()) list->grab().save(capture + "/one-step-portrait.png");
       }
-      toggle->click();
+      if (expected) w.findChild<QToolButton*>("oneStepClose")->click(); else toggle->click();
       require(app_settings().value("studio/oneStepOpen").toBool()==!expected,"OneStep saves both states");
       show_ocr_clipboard(&w,{},"Workspace",w.canvas_);
       auto* dock=w.findChild<QDockWidget*>("studio.bigBangDock");
@@ -3694,7 +3738,7 @@ public:
     for (auto* card : board->findChildren<QFrame*>("dealerModel")) {
       if (!card->findChild<QCheckBox*>()->isChecked()) continue;
       for (auto* group : card->findChildren<QButtonGroup*>())
-        if (group->button(4) && group->button(2)) group->button(2)->click();
+        if (group->button(4) && group->button(2)) group->button(card->property("dealerSeatId").toString().startsWith("imageAccounts/0/") ? 2 : 1)->click();
     }
     const auto before=std::as_const(window).document().layers().size();
     board->findChild<QPushButton*>("dealerSubmit")->click();
@@ -3703,8 +3747,30 @@ public:
     while (panel.busy() && timer.elapsed()<10000) QApplication::processEvents(QEventLoop::AllEvents,50);
     require(!panel.busy() && std::as_const(window).document().layers().size()==before+2,"one result for each named account");
     QListWidget* results = nullptr;
-    for (auto* list : board->findChildren<QListWidget*>("dealerModelPreviews"))
-      if (list->count()) { results = list; break; }
+    QApplication::processEvents();
+    int singles=0;
+    for (auto* list : board->findChildren<QListWidget*>("dealerModelPreviews")) {
+      if (!list->count()) continue;
+      if (list->count()==2) results=list;
+      else if (list->count()==1) ++singles;
+      auto* content=list->parentWidget();
+      auto* settings=content->findChild<QPushButton*>("dealerCompactSettings");
+      auto* receipt=content->findChild<QLabel*>("dealerResultStatus");
+      require(list->height()>=54 && settings && receipt && list->geometry().bottom()<settings->y() &&
+              settings->geometry().bottom()<receipt->y() && receipt->geometry().bottom()<content->height(),
+              "one and two previews leave settings and receipt unobstructed");
+    }
+    require(singles==1,"second account returns one result");
+    if (const auto path=qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR"); !path.isEmpty()) {
+      for (auto style : {ColorSchemePreference::Light,ColorSchemePreference::Dark}) {
+        ThemeManager::instance().set_preference(style,false);
+        QApplication::processEvents();
+        QEventLoop settle;
+        QTimer::singleShot(650,&settle,&QEventLoop::quit);
+        settle.exec();
+        board->grab().save(path+(style==ColorSchemePreference::Light?"/results-light.png":"/results-dark.png"));
+      }
+    }
     require(results, "dealer exposes returned images");
     results->doItemsLayout();
     require(results->count()==2, "configured account returns both variations");
@@ -4050,12 +4116,18 @@ public:
       auto *units = dlg->findChild<QComboBox *>("imageSizeResolutionUnitCombo");
       dlg->findChild<QDoubleSpinBox *>("imageSizeWidthSpin")->setValue(800);
       units->setCurrentIndex(units->findData(2.54));
-      preset->click();
-      drove =
-          !dlg->findChild<QCheckBox *>("imageSizeResampleCheck")->isChecked() &&
-          dlg->findChild<QDoubleSpinBox *>("imageSizeResolutionSpin")
-                  ->value() == 300 &&
-          units->currentData().toDouble() == 1;
+      auto* wu = dlg->findChild<QComboBox*>("imageSizeWidthUnitCombo");
+      auto* hu = dlg->findChild<QComboBox*>("imageSizeHeightUnitCombo");
+      auto* resample = dlg->findChild<QCheckBox*>("imageSizeResampleCheck");
+      auto* resolution = dlg->findChild<QDoubleSpinBox*>("imageSizeResolutionSpin");
+      drove = wu && hu;
+      for (int i = 0; drove && i < wu->count(); ++i) {
+        resample->setChecked(true);
+        wu->setCurrentIndex(i);
+        preset->click();
+        drove = !resample->isChecked() && wu->currentIndex() == i && hu->currentIndex() == i &&
+                units->currentData().toDouble() == 2.54 && std::abs(resolution->value() - 300.0 / 2.54) < 0.01;
+      }
       dlg->accept();
     });
     w.findChild<QAction *>("imageSizeAction")->trigger();
@@ -4407,6 +4479,45 @@ public:
       require(w.current_text_alignment_name()==QStringList{"left","center","right"}[i],"applied alignment");
       if(ink()!=anchor) throw std::runtime_error(QString("ink moved %1,%2 -> %3,%4 at %5").arg(anchor.x()).arg(anchor.y()).arg(ink().x()).arg(ink().y()).arg(i).toStdString());
     }
+    w.findChild<QToolButton*>("characterLayerAlign2")->click();
+    const auto rightEdge = [&] {
+      const auto* layer = std::as_const(w).document().find_layer(id);
+      const auto box = visible_alpha_local_bounds(*layer).value();
+      return layer->bounds().x + box.x + box.width;
+    };
+    const int rightBefore = rightEdge();
+    w.edit_text_layer(id);
+    editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    require(editor, "reopen right-aligned point text");
+    editor->moveCursor(QTextCursor::End);
+    editor->insertPlainText("11");
+    w.commit_active_text_editor();
+    std::cout << "right edge before and after typing: " << rightBefore << " " << rightEdge() << std::endl;
+    require(std::abs(rightEdge() - rightBefore) <= 1, "appending digits keeps the right-aligned edge");
+    w.edit_text_layer(id);
+    editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    w.findChild<QToolButton*>("characterLayerAlign0")->click();
+    w.findChild<QToolButton*>("characterLayerAlign2")->click();
+    editor->moveCursor(QTextCursor::End);
+    editor->insertPlainText("11");
+    w.commit_active_text_editor();
+    require(std::abs(rightEdge() - rightBefore) <= 1, "same-session alignment anchors appended digits");
+    w.add_text_at({30,130}, QRect(30,130,400,90));
+    editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    editor->insertPlainText(QStringLiteral("¥176.70"));
+    w.commit_active_text_editor();
+    const auto boxId = *w.document().active_layer_id();
+    const auto boxInkX = [&] {
+      const auto* layer = std::as_const(w).document().find_layer(boxId);
+      return layer->bounds().x + visible_alpha_local_bounds(*layer).value().x;
+    };
+    w.select_layers_in_layer_list({boxId},boxId);
+    w.findChild<QToolButton*>("characterLayerAlign0")->click();
+    const int left = boxInkX();
+    w.findChild<QToolButton*>("characterLayerAlign2")->click();
+    require(boxInkX() > left + 100, "right-align moves the glyphs across a wide text frame");
+    w.findChild<QToolButton*>("characterLayerAlign0")->click();
+    require(std::abs(boxInkX() - left) <= 1, "left-align restores glyphs inside the same frame");
     std::cout<<"PASS 30 character panel alignment changes at invariant ink origin "<<anchor.x()<<","<<anchor.y()<<std::endl;
   }
   static void check_template_archive(const QString& dir) {
@@ -5767,6 +5878,15 @@ int main(int argc, char **argv) {
   patchy::ui::openai::isolate_key_stores_for_testing(tmp.filePath("test-credentials"));
   patchy::ui::LocalizationManager::instance().set_language(qEnvironmentVariable("PATCHY_TEST_LANGUAGE", QStringLiteral("en")), false);
   try {
+    if (argc == 3 && QByteArray(argv[1]) == "--read-saved-income") {
+      using namespace patchy::ui;
+      namespace ledger = patchy::ui::project_ledger;
+      set_app_settings_root(QString::fromLocal8Bit(argv[2]));
+      std::unique_ptr<QWidget> dashboard(ledger::dashboard(nullptr));
+      const auto text = dashboard->findChild<QToolButton*>("welcomeIncomeToday")->text();
+      return text.contains(ledger::label("今日收入 ","Today's income ")+ledger::money(5000,"CNY")) &&
+             text.contains(ledger::label("本月收入 ","This month ")+ledger::money(7300,"CNY")) ? 0 : 1;
+    }
     if(argc==2 && QByteArray(argv[1])=="--check-welcome-profiles"){patchy::ui::StudioActionTest::check_welcome_profiles();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-image-tools-language"){patchy::ui::StudioActionTest::check_image_tools_language();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-ocr-bursts"){patchy::ui::StudioActionTest::check_ocr_bursts();return 0;}

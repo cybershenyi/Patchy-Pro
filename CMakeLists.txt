@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.26)
 
 project(
   Patchy
-  VERSION 1.47.52
+  VERSION 1.47.53
   DESCRIPTION "A native, PSD-oriented image editor foundation"
   LANGUAGES CXX
 )

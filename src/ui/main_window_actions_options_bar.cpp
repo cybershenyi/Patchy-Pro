@@ -1074,7 +1074,6 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     imageStudio->setToolTip(title);
   });
   connect(imageStudio, &QToolButton::clicked, this, &MainWindow::open_image_generation_studio);
-  toolbar->addWidget(imageStudio);
   auto* pin_image = new PinReferenceButton(toolbar);
   align_feature_button(pin_image);
   register_retranslation([pin_image] {
@@ -1105,6 +1104,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     return event.isAccepted();
   };
   toolbar->addWidget(pin_image);
+  toolbar->addWidget(imageStudio);
   auto* dealer = new QToolButton(toolbar);
   dealer->setObjectName("studioPokerDealer");
   auto* launchDealer = new QAction(QIcon(":/patchy/studio/poker-dealer.png"), QString(), dealer);
@@ -1168,10 +1168,11 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   align_feature_button(one_step);
   one_step->setCheckable(true);
   toolbar->addWidget(one_step);
-  connect(one_step, &QToolButton::toggled, this, [this, panel = QPointer<OneStepPanel>()](bool open) mutable {
+  connect(one_step, &QToolButton::toggled, this, [this, one_step, panel = QPointer<OneStepPanel>()](bool open) mutable {
     if (!document_tabs_) return;
     if (!panel) {
       panel = new OneStepPanel(document_tabs_);
+      panel->request_close = [one_step]{ one_step->setChecked(false); };
       panel->projects = [this] {
         QList<OneStepPanel::Project> entries;
         for (const auto& doc : sessions_) {

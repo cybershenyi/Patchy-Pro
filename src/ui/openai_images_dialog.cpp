@@ -252,6 +252,32 @@ class DealerDeckScroll final : public QScrollArea {
   }
 };
 
+QString dealer_style_name(const QString& series) {
+  if (series == "A") return panel_text("A · Heterochromia Tarot", "A · 异色瞳塔罗");
+  if (series == "C") return panel_text("C · Velvet Silhouette", "C · 绒布剪影");
+  return panel_text("D · Iridescent Foil", "D · 虹膜幻闪");
+}
+
+class DealerCheckBox final : public QCheckBox {
+ public:
+  QColor accent;
+  QSize sizeHint() const override { return {18,22}; }
+ protected:
+  void paintEvent(QPaintEvent*) override {
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    const QRectF box(2,height()/2.-7,14,14);
+    p.setPen(QPen(accent,1.5));
+    p.setBrush(isChecked()?QBrush(accent):Qt::NoBrush);
+    p.drawRoundedRect(box,2,2);
+    if (isChecked()) {
+      p.setPen(QPen(accent.lightnessF()>.55 ? Qt::black : Qt::white,1.6)); // color-literal-ok: contrast against the individual card artwork accent
+      p.drawPolyline(QPolygonF{box.center()+QPointF(-4,0),box.center()+QPointF(-1,3),box.center()+QPointF(5,-4)});
+    }
+  }
+  bool hitButton(const QPoint& position) const override { return rect().contains(position); }
+};
+
 class DealerVersionButton final : public QPushButton {
  public:
   using QPushButton::QPushButton;
@@ -269,6 +295,28 @@ class DealerVersionButton final : public QPushButton {
     const qreal x = fontMetrics().horizontalAdvance(shown) + 6, y = height()/2.0;
     p.setPen(QPen(accent,1.6,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
     p.drawPolyline(QPolygonF{QPointF(x,y-2),QPointF(x+4,y+2),QPointF(x+8,y-2)});
+  }
+};
+
+// Use child geometry directly: native button layout margins vary with the style.
+class DealerModelRow final : public QWidget {
+ public:
+  DealerModelRow(QWidget* parent) : QWidget(parent), check(new DealerCheckBox), version(new DealerVersionButton) {
+    check->setParent(this);
+    version->setParent(this);
+    setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+  }
+  QSize sizeHint() const override {
+    return {check->sizeHint().width()+6+version->sizeHint().width(),
+            std::max(check->sizeHint().height(),version->sizeHint().height())};
+  }
+  DealerCheckBox* check;
+  DealerVersionButton* version;
+ protected:
+  void resizeEvent(QResizeEvent*) override {
+    const int side = check->sizeHint().width();
+    check->setGeometry(0,0,side,height());
+    version->setGeometry(side+6,0,std::max(0,width()-side-6),height());
   }
 };
 
@@ -290,8 +338,8 @@ class DealerOutline final : public QWidget {
       {"grok",{86,65,888,1355}}, {"qwen",{110,148,841,1185}}, {"minimax",{67,80,926,1319}},
       {"hunyuan",{59,59,942,1365}}, {"flux",{77,79,904,1333}}};
     const auto rail=rails.value(id_,QRectF(60,70,940,1340));
-    const QRectF base=QRectF(rect()).adjusted(width()*.075,height()*.075,-width()*.075,-height()*.075);
-    const qreal unit = std::min({width()/1300., (base.left()-1)/rail.left(),
+    const QRectF base=QRectF(rect()).adjusted(width()*.075,height()*.047,-width()*.075,-height()*.047);
+    const qreal unit = std::min({width()/(id_=="qwen" ? 1730. : 1300.), (base.left()-1)/rail.left(),
         (width()-base.right()-1)/(1060-rail.right()), (base.top()-1)/rail.top(),
         (height()-base.bottom()-1)/(1484-rail.bottom())});
     const std::array<qreal,6> xs{0,300,410,650,760,1060}, ys{0,470,570,840,940,1484};
@@ -406,8 +454,8 @@ class DealerModelCard final : public QFrame {
     }
     refreshArtwork();
     const int top = qRound(height() * .115);
-    layout()->setContentsMargins(qRound(width() * .12), top + 4,
-                                qRound(width() * .12), qRound(height() * .15));
+    layout()->setContentsMargins(qRound(width() * (artworkId_=="qwen" ? .15 : .12)), top + 4,
+                                qRound(width() * (artworkId_=="qwen" ? .15 : .12)), qRound(height() * .105));
   }
 
   QString styleKey() const { return "imageServices/dealerStyle/" + property("dealerSeatId").toString(); }
@@ -490,7 +538,7 @@ class DealerModelCard final : public QFrame {
   void positionFace() {
     if (!surface_) return;
     const int horizontal = qRound(width() * .075);
-    const int vertical = qRound(height() * .075);
+    const int vertical = qRound(height() * .047);
     surface_->setGeometry(rect().adjusted(horizontal, vertical, -horizontal, -vertical));
     surface_->lower();
   }
@@ -603,7 +651,11 @@ class DealerResultList final : public QListWidget {
   using QListWidget::QListWidget;
 
   void fitResultColumns() {
-    if (count() < 2) return;
+    if (count() == 1) {
+      item(0)->setSizeHint(viewport()->size());
+      return;
+    }
+    if (!count()) return;
     const int width = std::max(1, (viewport()->width() - 2) / 2);
     const int rows = (count() + 1) / 2;
     const int height = std::max(1, viewport()->height() / rows);
@@ -631,7 +683,7 @@ class DealerPreviewDelegate final : public QStyledItemDelegate {
     if (preview.isNull()) return;
     const QRect tile = option.rect.adjusted(2, 2, -2, -2);
     if (tile.isEmpty()) return;
-    const auto size = preview.size().scaled(tile.size(), Qt::KeepAspectRatioByExpanding);
+    const auto size = preview.size().scaled(tile.size(), Qt::KeepAspectRatio);
     const QRect image(tile.center() - QPoint(size.width()/2, size.height()/2), size);
     painter->save();
     painter->setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
@@ -3997,7 +4049,17 @@ void OpenAiImagesDialog::update_dispatch() {
   QStringList lines;
   bool waiting=false;
   for(const auto& lane:lanes_) {
-    if (lane->progress) lane->progress->setText(submission_status(lane->client,lane->status));
+    if (lane->progress) {
+      const auto full = submission_status(lane->client,lane->status);
+      lane->progress->setToolTip(full);
+      if (lane->finished && lane->previews && lane->previews->count()) {
+        const auto cost = lane->low_cny < 0 ? panel_text("Cost unknown","费用未知")
+            : panel_text("Cost","费用") + QStringLiteral(" ≈ ¥") + QString::number(lane->low_cny,'f',4)
+              + (lane->high_cny > lane->low_cny ? QStringLiteral("–¥") + QString::number(lane->high_cny,'f',4) : QString());
+        lane->progress->setText(lane->status.section('\n',0,0) + QStringLiteral(" · %1 s\n").arg(lane->finished_ms/1000.,0,'f',1)
+            + cost + QLatin1Char('\n') + tr("Submitted %1").arg(lane->client.submitted_at().toLocalTime().toString("HH:mm:ss")));
+      } else lane->progress->setText(full);
+    }
     if (lane->cancel_button) lane->cancel_button->setVisible(!lane->finished);
     if (lane->preview_cancel) lane->preview_cancel->setVisible(!lane->finished);
     lines << lane->model;
@@ -4079,10 +4141,10 @@ void OpenAiImagesDialog::send_image_request(DispatchLane* lane,const openai::Gen
       lane->previews->setUniformItemSizes(true);
       lane->previews->setResizeMode(QListView::Adjust);
       if (single) {
-        lane->previews->setFixedHeight(152);
+
         lane->previews->item(0)->setSizeHint(QSize(1, lane->previews->viewport()->height()));
       } else {
-        lane->previews->setFixedHeight(lane->previews->count() > 2 ? 205 : 108);
+
         for (int index = 0; index < lane->previews->count(); ++index)
           lane->previews->item(index)->setSizeHint(QSize());
         static_cast<DealerResultList*>(lane->previews)->fitResultColumns();
@@ -4187,6 +4249,8 @@ void OpenAiImagesDialog::dispatch_models() {
   seatCount->setProperty("dealerLock", true);
   for (int count = 1; count <= 8; ++count)
     seatCount->addItem(panel_text("Seats · %1", "席位 · %1").arg(count), count);
+  seatCount->setMinimumWidth(seatCount->fontMetrics().horizontalAdvance(seatCount->itemText(7))+56);
+  seatCount->view()->setMinimumWidth(seatCount->minimumWidth());
   seatCount->setCurrentIndex(std::clamp(app_settings().value("imageServices/dealerSeatCount", 8).toInt(), 1, 8) - 1);
   titleRow->addWidget(seatCount);
   titleRow->addWidget(cardStyles);
@@ -4214,7 +4278,7 @@ void OpenAiImagesDialog::dispatch_models() {
   constexpr int sourceWidth = 166;
   const int horizontalBudget = availableWidth - sourceWidth - 4 * cardGap - 52;
   const int verticalBudget = availableHeight - 258 - cardGap;
-  const int defaultCardWidth = std::clamp(std::min(horizontalBudget / 4, verticalBudget * 5 / 14), 182, 280);
+  const int defaultCardWidth = std::clamp(std::min(horizontalBudget / 4, verticalBudget * 5 / 14), 220, 280);
   const int cardHeight = defaultCardWidth * 7 / 5;
   const auto columns = [seatCount] {
     const int count = seatCount->currentData().toInt();
@@ -4223,7 +4287,7 @@ void OpenAiImagesDialog::dispatch_models() {
   const bool narrowScreen = defaultCardWidth < 240;
   deck->setContentsMargins(0, 2, 0, 2);
   deck->setSpacing(cardGap);
-  deck->setVerticalSpacing(3);
+  deck->setVerticalSpacing(0);
   deck->setAlignment(Qt::AlignLeft | Qt::AlignTop);
   auto* scroll = new DealerDeckScroll(board);
   auto* surface = new QWidget(scroll);
@@ -4436,11 +4500,10 @@ void OpenAiImagesDialog::dispatch_models() {
     cardLayout->addWidget(content);
     auto* column = new QVBoxLayout(content);
     column->setContentsMargins(0, 0, 0, 0);
-    column->setSpacing(narrowScreen ? 3 : 5);
-    auto* row = new QHBoxLayout;
-    auto* check = new QCheckBox;
-    check->setFixedWidth(check->style()->pixelMetric(QStyle::PM_IndicatorWidth)+2);
-    check->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    column->setSpacing(narrowScreen ? 2 : 3);
+    auto* modelRow = new DealerModelRow(content);
+    auto* check = modelRow->check;
+    check->accent=color;
     check->setAccessibleName(model);
     card->choice = check;
     auto* countRow=new QWidget(card);
@@ -4495,9 +4558,7 @@ void OpenAiImagesDialog::dispatch_models() {
     avatar->setPixmap(model_portrait(model + ' ' + providerName).pixmap(QSize(defaultCardWidth,defaultCardWidth)*.15,card->devicePixelRatioF()));
     identity->addWidget(avatar,0,Qt::AlignTop | Qt::AlignRight);
     column->addLayout(identity);
-    row->setSpacing(7);
-    row->addWidget(check);
-    auto* versions = new DealerVersionButton(card);
+    auto* versions = modelRow->version;
     versions->setAutoDefault(false);
     versions->setCursor(Qt::PointingHandCursor);
     versions->accent=color;
@@ -4511,7 +4572,7 @@ void OpenAiImagesDialog::dispatch_models() {
     versions->setText(choices.contains(saved)?saved:model);
     check->setAccessibleName(versions->text());
     versions->setToolTip(versions->text());
-    versions->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Fixed);
+    versions->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
     connect(versions,&QPushButton::clicked,card,[=]{
       QMenu menu(versions);
       for(const auto& candidate:choices) {
@@ -4524,8 +4585,7 @@ void OpenAiImagesDialog::dispatch_models() {
         app_settings().setValue(versionKey,picked->text());
       }
     });
-    row->addWidget(versions); row->addStretch();
-    column->addLayout(row);
+    column->addWidget(modelRow);
     auto* placeholder=new QLabel(tr("Waiting for results…"),card);
     placeholder->setObjectName("dealerPreviewSpace");
     placeholder->setAlignment(Qt::AlignCenter);
@@ -4596,8 +4656,12 @@ void OpenAiImagesDialog::dispatch_models() {
     tiles->setResizeMode(QListView::Adjust);
     tiles->setIconSize(narrowScreen ? QSize(69,64) : QSize(88,74));
     tiles->setGridSize(narrowScreen ? QSize(80,92) : QSize(98,96));
-    tiles->setFixedHeight(narrowScreen ? 91 : 105);
-    tiles->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    tiles->setFrameShape(QFrame::NoFrame);
+    tiles->setStyleSheet("QListWidget#dealerModelPreviews, QListWidget#dealerModelPreviews QWidget#qt_scrollarea_viewport {background:transparent;border:0;padding:0;margin:0;}");
+    tiles->viewport()->setAutoFillBackground(false);
+    tiles->setMinimumHeight(54);
+    tiles->setMaximumHeight(cardHeight/3);
+    tiles->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
     tiles->hide();
     {
       auto* change = new QPushButton(panel_text("Model settings","模型设置"),card);
@@ -4616,7 +4680,7 @@ void OpenAiImagesDialog::dispatch_models() {
         change->setText(settings ? panel_text("Show results","查看结果") : panel_text("Model settings","模型设置"));
       });
     }
-    column->insertWidget(column->indexOf(placeholder),tiles);
+    column->insertWidget(column->indexOf(placeholder),tiles,4);
     tiles->setSelectionMode(QAbstractItemView::ExtendedSelection);
     tiles->setSelectionRectVisible(true);
     auto* clickTimer = new QTimer(tiles);
@@ -4877,7 +4941,7 @@ void OpenAiImagesDialog::dispatch_models() {
         const auto family=name.startsWith("original-seed-")?panel_text("Seed plush","Seed 抱枕"):
                           name.startsWith("seed-")?panel_text("Miss Doubao","豆姐"):
                           name.startsWith("deepseek-rice-")?panel_text("Rice time","开饭啦"):QString();
-        auto* item=styles->addAction((family.isEmpty()?QString():family+" · ")+name.section('-',-1));
+        auto* item=styles->addAction((family.isEmpty()?QString():family+" · ")+dealer_style_name(name.section('-',-1)));
         item->setCheckable(true);item->setChecked(previous->activeArtwork()==name);
         connect(item,&QAction::triggered,board,[=]{previous->selectArtwork(name);});
       }
@@ -4927,7 +4991,7 @@ void OpenAiImagesDialog::dispatch_models() {
     QMenu menu(board);
     const auto selected=app_settings().value("imageServices/deckSeries").toString();
     for(const auto& series:QStringList{QString(),"A","C","D"}) {
-      auto* item=menu.addAction(series.isEmpty()?panel_text("Follow theme","跟随主题"):series);
+      auto* item=menu.addAction(series.isEmpty()?panel_text("Follow theme","跟随主题"):dealer_style_name(series));
       item->setCheckable(true);item->setChecked(series==selected);
       connect(item,&QAction::triggered,board,[=]{
         app_settings().setValue("imageServices/deckSeries",series);
@@ -5049,7 +5113,7 @@ void OpenAiImagesDialog::dispatch_models() {
       lane->status=tr("Preparing the request...");
       r.countRow->setProperty("dealerLock",true);
       r.card->findChild<QLabel*>("dealerPreviewSpace")->show(); r.scopeRow->setProperty("dealerLock",true);
-      r.tiles->setFixedHeight(lane->count>2?205:108);
+
       app_settings().setValue(r.setting,lane->count);
       recipients.append(r.card);
       lanes_.push_back(std::move(lane));

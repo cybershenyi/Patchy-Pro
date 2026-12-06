@@ -1444,11 +1444,6 @@ QMenu* MainWindow::createPopupMenu() {
   // panel header menu does. QMainWindow deletes the menu once it closes; the actions stay.
   auto* menu = new QMenu(this);
   menu->setObjectName(QStringLiteral("toolbarPanelMenu"));
-  sort_window_panel_entries();
-  for (auto* action : sorted_window_panel_actions()) {
-    menu->addAction(action);
-  }
-  add_window_toolbar_entries(*menu);
   if (auto* options = findChild<QToolBar*>(QStringLiteral("Options"))) {
     auto* iconsOnly = menu->addAction(LocalizationManager::instance().current_language().startsWith("zh")
         ? QStringLiteral("仅显示图标") : QStringLiteral("Show icons only"));
@@ -1459,6 +1454,11 @@ QMenu* MainWindow::createPopupMenu() {
       options->setProperty("studioFeatureIconsOnly", enabled);
     });
   }
+  sort_window_panel_entries();
+  for (auto* action : sorted_window_panel_actions()) {
+    menu->addAction(action);
+  }
+  add_window_toolbar_entries(*menu);
   if (window_reset_panels_action_ != nullptr) {
     menu->addSeparator();
     menu->addAction(window_show_panel_titles_action_);

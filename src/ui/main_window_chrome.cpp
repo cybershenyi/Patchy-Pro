@@ -1650,6 +1650,11 @@ void MainWindow::set_home_screen_chrome_hidden(bool hidden) {
     }
     setProperty("studioHomeActiveTabs", activeTabs);
     home_screen_hidden_chrome_.clear();
+    if (auto* bar = document_tabs_ ? document_tabs_->tabBar() : nullptr; bar && !bar->isHidden()) {
+      home_screen_hidden_chrome_.emplace_back(bar);
+      bar->hide();
+    }
+
     for (auto *dock :
          findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
       if (!dock->isHidden()) {

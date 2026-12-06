@@ -625,6 +625,12 @@ public:
     }
     layout->addStretch();
     credit = new QLabel(QObject::tr("Inspired by Smartisan BigBang"));
+    auto* creditFade = new QGraphicsOpacityEffect(credit);
+    creditFade->setOpacity(.66);
+    credit->setGraphicsEffect(creditFade);
+    auto creditFont = credit->font();
+    creditFont.setPointSizeF(std::max(8., creditFont.pointSizeF() - 1.));
+    credit->setFont(creditFont);
     layout->addWidget(credit);
     scroll->setWidget(panel);
     setWidget(scroll);

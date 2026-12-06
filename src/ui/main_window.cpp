@@ -4209,6 +4209,13 @@ QPoint resize_mode_ink_offset(QTextEdit& editor, const Rect& bounds, const Pixel
     if (const auto ink = visible_alpha_local_bounds(pixels))
       offset.setX(qRound(center.toDouble() - (bounds.x + ink->x + .5*ink->width)));
   }
+  const auto alignedX = editor.property("patchy.pointAlignmentInkX");
+  if (alignedX.isValid() && text_editor_alignment_flow(editor) == TextAlignmentFlow::Point) {
+    if (const auto ink = visible_alpha_local_bounds(pixels)) {
+      const double edge = bounds.x + ink->x + text_editor_anchor_alignment_factor(editor) * ink->width;
+      offset.setX(qRound(alignedX.toDouble() - edge));
+    }
+  }
   return offset;
 }
 
@@ -15751,7 +15758,7 @@ void MainWindow::apply_text_alignment_to_active_editor(const QString& alignment)
   }
   auto* editor = canvas_->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor"));
   // `alignment` is what a control shows: a side, which each paragraph stores by its direction.
-  if (editor != nullptr) {
+  if (editor != nullptr && !editor->property(kTextEditorFinishedProperty).toBool()) {
     apply_shown_text_alignment_to_editor(*editor, alignment);
     sync_text_alignment_buttons_from_editor();
     schedule_text_editor_preview(editor);
@@ -15770,14 +15777,24 @@ void MainWindow::apply_text_alignment_to_active_editor(const QString& alignment)
 }
 
 void MainWindow::apply_shown_text_alignment_to_editor(QTextEdit& editor, const QString& alignment) {
-  if (editor.document()->blockCount()==1 && !text_editor_is_vertical(editor) && !text_editor_has_contour(editor)) {
+  editor.setProperty("patchy.pointAlignmentInkX", QVariant());
+  if (editor.document()->blockCount() == 1 && text_editor_alignment_flow(editor) == TextAlignmentFlow::Point &&
+      !alignment.startsWith("justify")) {
     const auto preview = editor.property("patchy.textPreviewLayerId");
     const auto id = preview.isValid() ? preview : editor.property("patchy.editingLayerId");
-    if (const auto* source = std::as_const(document()).find_layer(id.toULongLong()))
-      if (const auto ink = layer_source_visible_anchor(*source)) {
-        editor.setProperty("patchy.resizeModeInkAnchor",ink->toPoint());
-        editor.setProperty(kTextEditorForceBakedPreviewProperty,true);
+    if (const auto* source = std::as_const(document()).find_layer(id.toULongLong())) {
+      if (const auto ink = visible_alpha_local_bounds(source->pixels())) {
+        const QPoint origin(source->bounds().x + ink->x, source->bounds().y + ink->y);
+        editor.setProperty("patchy.resizeModeInkAnchor", origin);
+        editor.setProperty(kTextEditorForceBakedPreviewProperty, true);
+        const auto transform = canonical_text_affine_transform_for_layer(*source);
+        if (!layer_has_active_text_warp(*source) &&
+            (!transform || !affine_transform_has_non_translation_linear_part(*transform))) {
+          const double fraction = alignment == "right" ? 1.0 : alignment == "center" ? 0.5 : 0.0;
+          editor.setProperty("patchy.pointAlignmentInkX", origin.x() + fraction * ink->width);
+        }
       }
+    }
   }
   if (alignment.startsWith("justify") && text_editor_alignment_flow(editor) == TextAlignmentFlow::Point &&
       !text_editor_is_vertical(editor)) set_text_resize_mode(editor, 2);

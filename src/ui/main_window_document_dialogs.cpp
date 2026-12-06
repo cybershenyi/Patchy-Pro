@@ -811,6 +811,9 @@ std::optional<ImageSizeSettings> request_image_size_settings(QWidget* parent, co
     resolution->setValue(state.ppi / resolution_unit->currentData().toDouble());
   };
   const auto refresh_all = [&](QDoubleSpinBox* except) {
+    const bool dimensions_editable = resample->isChecked() || measurement_unit_is_physical(current_unit(width_unit));
+    width->setReadOnly(!dimensions_editable);
+    height->setReadOnly(!dimensions_editable);
     if (except != width) {
       refresh_dimension_spin(width, width_unit, state.pixel_width, original_width_px);
     }
@@ -836,6 +839,11 @@ std::optional<ImageSizeSettings> request_image_size_settings(QWidget* parent, co
     if (!resample->isChecked()) {
       // Resample off: the pixel dimensions are locked, so a physical-size edit
       // re-derives the resolution instead (Photoshop's W/H/Resolution tri-link).
+      if (!measurement_unit_is_physical(unit)) {
+        refresh_all(nullptr);
+        updating_dimensions = false;
+        return;
+      }
       const auto pixels = editing_width ? state.pixel_width : state.pixel_height;
       const auto inches = std::max(spin->value(), 0.000001) / measurement_units_per_inch(unit);
       state.ppi = std::clamp(pixels / inches, 0.01, 9999.0);
@@ -910,7 +918,7 @@ std::optional<ImageSizeSettings> request_image_size_settings(QWidget* parent, co
     state.pixel_height = std::clamp(size.height(), 1, 30000);
     refresh_all(nullptr);
   });
-  QObject::connect(resample, &QCheckBox::toggled, &dialog, [&](bool checked) {
+  const auto set_resampling = [&](bool checked, bool keep_units) {
     fit->setEnabled(checked);
     link->setEnabled(checked);
     resample_method->setEnabled(checked);
@@ -923,7 +931,7 @@ std::optional<ImageSizeSettings> request_image_size_settings(QWidget* parent, co
     }
     // Pixel and Percent entry require resampling; Photoshop flips the unit to Inches
     // when Resample goes off and disables the non-physical choices.
-    const auto set_units_enabled = [checked](QComboBox* combo) {
+    const auto set_units_enabled = [checked, keep_units](QComboBox* combo) {
       auto* model = qobject_cast<QStandardItemModel*>(combo->model());
       if (model == nullptr) {
         return;
@@ -931,25 +939,26 @@ std::optional<ImageSizeSettings> request_image_size_settings(QWidget* parent, co
       for (int index = 0; index < combo->count(); ++index) {
         const auto unit = static_cast<MeasurementUnit>(combo->itemData(index).toInt());
         if (auto* item = model->item(index); item != nullptr && !measurement_unit_is_physical(unit)) {
-          item->setEnabled(checked);
+          item->setEnabled(checked || keep_units);
         }
       }
     };
     set_units_enabled(width_unit);
     set_units_enabled(height_unit);
-    if (!checked && !measurement_unit_is_physical(current_unit(width_unit))) {
+    if (!checked && !keep_units && !measurement_unit_is_physical(current_unit(width_unit))) {
       // The sync handler mirrors the change into the height combo and refreshes.
       width_unit->setCurrentIndex(width_unit->findData(static_cast<int>(MeasurementUnit::Inches)));
     } else {
       refresh_all(nullptr);
     }
-  });
+  };
+  QObject::connect(resample, &QCheckBox::toggled, &dialog, [&](bool checked) { set_resampling(checked, false); });
 
   QObject::connect(print_300, &QPushButton::clicked, &dialog, [&] {
+    const QSignalBlocker blocker(resample);
     resample->setChecked(false);
-    resolution_unit->setCurrentIndex(resolution_unit->findData(1.0));
     state.ppi = 300.0;
-    refresh_all(nullptr);
+    set_resampling(false, true);
   });
 
   auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);

@@ -85,8 +85,8 @@ private:
                 hole);
     if (showRing) {
       const auto radius=diameter*k/2;
-      p.setPen(QPen(Qt::black,3));p.drawEllipse(hover,radius,radius);
-      p.setPen(QPen(Qt::white,1));p.drawEllipse(hover,radius,radius);
+      p.setPen(QPen(Qt::black,3));p.drawEllipse(hover,radius,radius); // color-literal-ok: contrasting outer cursor over image pixels
+      p.setPen(QPen(Qt::white,1));p.drawEllipse(hover,radius,radius); // color-literal-ok: contrasting inner cursor over image pixels
     }
   }
   QImage hole;

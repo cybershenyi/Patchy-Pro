@@ -510,6 +510,7 @@ class DealerModelCard final : public QFrame {
       series = id == "darkest" || id == "medium-gray" ? "D" :
           !id.isEmpty() || active_color_scheme()!=ColorScheme::Light ? "C" : "A";
     }
+    if (artworkId_ == "mimo") return QStringLiteral("mimo-C");
     return artworkId_ + '-' + series;
   }
   void selectArtwork(const QString& name) {

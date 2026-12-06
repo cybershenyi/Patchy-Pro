@@ -29,6 +29,7 @@ inline ModelBrand model_brand(const QString& identity) {
     {"grok", {"grok", 0xFFBA806D}}, {"kimi", {"kimi", 0xFF9485C6}},
     {"minimax", {"minimax", 0xFFBF78A1}}, {"flux", {"flux", 0xFF62A6BB}},
     {"black-forest-labs", {"flux", 0xFF62A6BB}}, {"hy-image", {"hunyuan", 0xFF778ED2}},
+    {"mimo", {"mimo", 0xFFF58427}}, {"xiaomi", {"mimo", 0xFFF58427}}, {"小米", {"mimo", 0xFFF58427}},
     {"ernie", {"baidu", 0xFF557FCF}}, {"baidu", {"baidu", 0xFF557FCF}}, {"百度", {"baidu", 0xFF557FCF}}
   };
   for (const auto& [marker, brand] : aliases)

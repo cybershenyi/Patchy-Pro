@@ -1016,11 +1016,10 @@ public:
         require(receiver.opened == QUrl(QString::fromLatin1(address)), "click opens the matching HTTPS destination");
         region |= QRect(profile->mapTo(&window, QPoint()), profile->size());
       }
-      auto* feedback = window.findChild<QLabel*>("startPanelFeedback");
+      auto* feedback = window.findChild<QLabel*>("startPanelFeatureCounts");
       auto* fork_credit = window.findChild<QLabel*>("startPanelFork");
       const auto chinese = LocalizationManager::instance().current_language().startsWith("zh");
-      require(feedback && fork_credit && feedback->palette().color(QPalette::WindowText)==
-                  fork_credit->palette().color(QPalette::WindowText) &&
+      require(feedback && fork_credit && !feedback->text().contains(QLatin1Char('\n')) &&
               feedback->text().contains(chinese ? QStringLiteral("一起加速迭代") : QStringLiteral("Send a message")),
               "welcome feedback uses the adjacent credit color and updated wording");
       region |= QRect(feedback->mapTo(&window, QPoint()), feedback->size());

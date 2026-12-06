@@ -5017,6 +5017,17 @@ void OpenAiImagesDialog::dispatch_models() {
     const int height = layout->minimumSize().height();
     scroll->setMinimumHeight(oldMinimum);
     board->resize(board->width(), std::min(availableHeight, height));
+    if (board->isVisible()) {
+      layout->activate();
+      const int required = board->height() - scroll->viewport()->height() + deck->sizeHint().height() + 4;
+      board->resize(board->width(), std::min(availableHeight, required));
+      QTimer::singleShot(0, board, [=] {
+        const int overflow = scroll->verticalScrollBar()->maximum();
+        if (overflow > 0) board->resize(board->width(), std::min(availableHeight, board->height() + overflow + 2));
+        board->move(std::clamp(board->x(), room.left(), std::max(room.left(), room.right()-board->width()+1)),
+                    std::clamp(board->y(), room.top()+24, std::max(room.top()+24,room.bottom()-board->height()-10)));
+      });
+    }
   };
   fitSeats();
   connect(seatCount, &QComboBox::currentIndexChanged, board, [=] {

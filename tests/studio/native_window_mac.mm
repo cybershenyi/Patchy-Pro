@@ -261,7 +261,7 @@ void check_native_dealer(const QString& temp) {
   }
   const auto cardFor = [&visible_cards](const char* tag) -> QFrame* {
     for (auto* card : visible_cards)
-      if (card->findChild<QCheckBox*>()->text().contains(tag)) return card;
+      if (card->findChild<QCheckBox*>()->accessibleName().contains(tag)) return card;
     throw std::runtime_error("missing expected model");
   };
   auto* first = cardFor("sunburst");
@@ -305,6 +305,28 @@ void check_native_dealer(const QString& temp) {
       QApplication::processEvents();
       board->grab().save(capture + (scheme == ColorSchemePreference::Light ? "/dealer-light.png" : "/dealer-dark.png"));
     }
+  }
+  if (!capture.isEmpty()) {
+    QList<QCheckBox*> flipped;
+    for (auto* card : visible_cards) {
+      auto* check = card->findChild<QCheckBox*>();
+      if (!check->isChecked()) { check->setChecked(true); flipped.append(check); }
+    }
+    QTimer::singleShot(470, &loop, &QEventLoop::quit); loop.exec();
+    for (auto scheme : {ColorSchemePreference::Light,ColorSchemePreference::Dark}) {
+      ThemeManager::instance().set_preference(scheme,false);
+      QApplication::processEvents();
+      for (auto* card : visible_cards) {
+        auto* check=card->findChild<QCheckBox*>();
+        auto* status=card->findChild<QLabel*>("dealerResultStatus");
+        const auto statusBottom=status->mapTo(card,status->rect().bottomLeft()).y();
+        if (!check->text().isEmpty() || statusBottom > card->height()*.88)
+          throw std::runtime_error("checkbox label or status intrudes into ornamental rails");
+      }
+      board->grab().save(capture + (scheme==ColorSchemePreference::Light?"/eight-fronts-light.png":"/eight-fronts-dark.png"));
+    }
+    for (auto* check : flipped) check->setChecked(false);
+    QTimer::singleShot(470, &loop, &QEventLoop::quit); loop.exec();
   }
   const auto clickBlank = [first] {
     const auto pos = QPoint(4, first->height()/2);

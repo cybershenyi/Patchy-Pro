@@ -278,8 +278,10 @@ class DealerOutline final : public QWidget {
       {"grok",{86,65,888,1355}}, {"qwen",{110,148,841,1185}}, {"minimax",{67,80,926,1319}},
       {"hunyuan",{59,59,942,1365}}, {"flux",{77,79,904,1333}}};
     const auto rail=rails.value(id_,QRectF(60,70,940,1340));
-    const qreal unit=width()/1300.;
     const QRectF base=QRectF(rect()).adjusted(width()*.075,height()*.075,-width()*.075,-height()*.075);
+    const qreal unit = std::min({width()/1300., (base.left()-1)/rail.left(),
+        (width()-base.right()-1)/(1060-rail.right()), (base.top()-1)/rail.top(),
+        (height()-base.bottom()-1)/(1484-rail.bottom())});
     const std::array<qreal,6> xs{0,300,410,650,760,1060}, ys{0,470,570,840,940,1484};
     const auto axis=[unit](const auto& src,qreal first,qreal length,qreal at,qreal span){
       auto result=src;
@@ -393,7 +395,7 @@ class DealerModelCard final : public QFrame {
     refreshArtwork();
     const int top = qRound(height() * .115);
     layout()->setContentsMargins(qRound(width() * .12), top + 4,
-                                qRound(width() * .12), qRound(height() * .095));
+                                qRound(width() * .12), qRound(height() * .15));
   }
 
   QString styleKey() const { return "imageServices/dealerStyle/" + property("dealerSeatId").toString(); }
@@ -4186,6 +4188,7 @@ void OpenAiImagesDialog::dispatch_models() {
   const bool narrowScreen = defaultCardWidth < 240;
   deck->setContentsMargins(0, 2, 0, 2);
   deck->setSpacing(cardGap);
+  deck->setVerticalSpacing(3);
   deck->setAlignment(Qt::AlignLeft | Qt::AlignTop);
   auto* scroll = new QScrollArea(board);
   auto* surface = new QWidget(scroll);
@@ -4372,7 +4375,9 @@ void OpenAiImagesDialog::dispatch_models() {
     card->setProperty("dealerBrandAccent",color);
     card->setProperty("brandIdentity",model+" "+providerName);
     auto* face = card->createFace();
-    const auto highlight = [card, face, color](bool selected) {
+    auto* content = new QWidget(card);
+    content->setObjectName("dealerFaceContent");
+    const auto highlight = [card, face, content, color](bool selected) {
       const auto stroke = !selected ? QStringLiteral("@field_inset_border") :
           card->hasOrnament() ? QStringLiteral("transparent") : color.name();
       const bool light = active_color_scheme()==ColorScheme::Light;
@@ -4382,17 +4387,23 @@ void OpenAiImagesDialog::dispatch_models() {
         {"grok",{"#F8E7DE","#352329"}},{"qwen",{"#E5EBFA","#252F48"}},{"minimax",{"#FBE7DA","#412B29"}},
         {"hunyuan",{"#F4E7DD","#382B2A"}},{"flux",{"#DFEFE6","#19352F"}}};
       const auto pair=backgrounds.value(QString::fromLatin1(brand.id ? brand.id : ""),{color.lighter().name(),color.darker().name()});
+      const QColor ink(light ? pair.second : pair.first);
+      const QColor fill(light ? pair.first : pair.second);
+      set_themed_style(*content,QStringLiteral(
+          "QWidget#dealerFaceContent,.QWidget,QLabel,QCheckBox {background:transparent;color:%1;}"
+          "QToolButton,QPushButton {background:transparent;border:0;color:%1;}"
+          "QToolButton:checked,QPushButton:checked {background:%1;color:%2;border-radius:3px;}"
+          "QLabel#dealerPreviewSpace {background:%3;border-radius:4px;color:%1;}")
+          .arg(ink.name(), fill.name(), light ? QStringLiteral("white") : fill.darker(120).name()));
       set_themed_style(*face, QStringLiteral("QFrame#dealerFace {border:1px solid %1;border-radius:7px;background:%2;}").arg(stroke,light?pair.first:pair.second));
     };
-    auto* content = new QWidget(card);
-    content->setObjectName("dealerFaceContent");
     auto* cardLayout = new QVBoxLayout(card);
     cardLayout->addWidget(content);
     auto* column = new QVBoxLayout(content);
     column->setContentsMargins(0, 0, 0, 0);
     column->setSpacing(narrowScreen ? 3 : 5);
     auto* row = new QHBoxLayout;
-    auto* check = new QCheckBox(model);
+    auto* check = new QCheckBox;
     check->setFixedWidth(check->style()->pixelMetric(QStyle::PM_IndicatorWidth)+2);
     check->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     check->setAccessibleName(model);
@@ -4448,7 +4459,7 @@ void OpenAiImagesDialog::dispatch_models() {
     avatar->setPixmap(model_portrait(model + ' ' + providerName).pixmap(QSize(defaultCardWidth,defaultCardWidth)*.15,card->devicePixelRatioF()));
     identity->addWidget(avatar,0,Qt::AlignTop | Qt::AlignRight);
     column->addLayout(identity);
-    row->setSpacing(4);
+    row->setSpacing(7);
     row->addWidget(check);
     auto* versions = new DealerVersionButton(card);
     versions->setAutoDefault(false);
@@ -4462,7 +4473,7 @@ void OpenAiImagesDialog::dispatch_models() {
     if (!choices.contains(model)) choices.prepend(model);
     const auto saved=settings.value(versionKey,model).toString();
     versions->setText(choices.contains(saved)?saved:model);
-    check->setText(versions->text());
+    check->setAccessibleName(versions->text());
     versions->setToolTip(versions->text());
     versions->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Fixed);
     connect(versions,&QPushButton::clicked,card,[=]{
@@ -4472,7 +4483,7 @@ void OpenAiImagesDialog::dispatch_models() {
         item->setCheckable(true); item->setChecked(candidate==versions->text());
       }
       if (const auto* picked=menu.exec(versions->mapToGlobal(versions->rect().bottomLeft()))) {
-        versions->setText(picked->text()); check->setText(picked->text());check->setAccessibleName(picked->text());
+        versions->setText(picked->text()); check->setAccessibleName(picked->text());
         versions->setToolTip(picked->text());versions->updateGeometry();
         app_settings().setValue(versionKey,picked->text());
       }
@@ -4482,10 +4493,10 @@ void OpenAiImagesDialog::dispatch_models() {
     auto* placeholder=new QLabel(tr("Waiting for results…"),card);
     placeholder->setObjectName("dealerPreviewSpace");
     placeholder->setAlignment(Qt::AlignCenter);
-    placeholder->setMinimumHeight(narrowScreen ? 28 : 58);
+    placeholder->setMinimumHeight(narrowScreen ? 18 : 26);
+    placeholder->setMaximumHeight(qRound(cardHeight * .15));
     placeholder->setWordWrap(true);
     placeholder->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
-    set_themed_style(*placeholder,QStringLiteral("QLabel { background:@field_bg_large; color:@text_secondary; border-radius:5px; }"));
     column->addWidget(placeholder);
     auto* settingsPane = new QWidget(card);
     settingsPane->setObjectName("dealerModelSettings");
@@ -4621,7 +4632,7 @@ void OpenAiImagesDialog::dispatch_models() {
       previewResult(tiles->currentItem());
     });
     auto* status=new QLabel(card);
-    set_themed_style(*status,QStringLiteral("QLabel {border-top:1px solid @field_border;padding-top:5px;color:@text_secondary;}"));
+    status->setObjectName("dealerResultStatus");
     status->setWordWrap(true); status->setTextFormat(Qt::PlainText);
     status->setText(valid ? tr("Ready") : tr("Configure the service and API key first."));
     column->addWidget(status);
@@ -4630,6 +4641,7 @@ void OpenAiImagesDialog::dispatch_models() {
     cancel->setAutoDefault(false);
     cancel->setCursor(Qt::PointingHandCursor);
     column->addWidget(cancel,0,Qt::AlignRight);
+    column->addStretch(1);
     cancel->hide();
     connect(cancel,&QPushButton::clicked,board,[this,cancel] {
       for (auto& lane : lanes_) if (lane->cancel_button==cancel) {
@@ -4822,7 +4834,7 @@ void OpenAiImagesDialog::dispatch_models() {
     }
     for (const auto& row : rows) {
       if (seats->contains(row.card)) continue;
-      auto* action = replacements->addAction(row.check->text());
+      auto* action = replacements->addAction(row.check->accessibleName());
       connect(action, &QAction::triggered, board, [=] {
         if (previous) {
           const auto index = seats->indexOf(previous);
@@ -4973,7 +4985,7 @@ void OpenAiImagesDialog::dispatch_models() {
       lane->client.set_provider(account_provider(r.provider));
       lane->client.set_base_url(endpoint(r.provider)); lane->client.set_api_key(providerKey(r.provider));
       lane->expansion = expand->checkedId();
-      lane->model=r.check->text(); lane->count=r.count->checkedId(); lane->scope=r.scope->checkedId()-1;
+      lane->model=r.check->accessibleName(); lane->count=r.count->checkedId(); lane->scope=r.scope->checkedId()-1;
       lane->previews=r.tiles; lane->progress=r.status; lane->cancel_button=r.cancel;
       lane->status=tr("Preparing the request...");
       r.countRow->setProperty("dealerLock",true);

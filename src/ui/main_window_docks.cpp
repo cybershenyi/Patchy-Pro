@@ -3575,6 +3575,7 @@ void MainWindow::create_docks() {
   const auto appearance = section(properties_layout, "Appearance","外观",{properties_edit_appearance_button_,active_layer_mask_label_,active_layer_adjustment_label_,active_layer_shape_label_});
   auto addTypography = [&](const InspectorSection& typography, const InspectorSection& fillSection) {
   auto *family = make_character_font_combo(typography.body);
+  bind_canvas_font_preview(family);
   family->setObjectName("studioInspectorFont");
   family->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
   family->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);

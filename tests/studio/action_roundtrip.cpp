@@ -999,6 +999,9 @@ public:
     for (const auto theme : {ColorSchemePreference::Light, ColorSchemePreference::Dark}) {
       ThemeManager::instance().set_preference(theme, false);
       QApplication::processEvents();
+      auto* telegram = window.findChild<QToolButton*>("profile-telegram");
+      require(telegram && !telegram->isEnabled() && !telegram->icon().isNull() &&
+              telegram->property("profileUrl").toUrl().isEmpty(), "Telegram placeholder has no dummy URL");
       QRect region;
       for (const auto& [id, address] : profiles) {
         auto* profile = window.findChild<QToolButton*>(id);
@@ -1017,7 +1020,7 @@ public:
       const auto chinese = LocalizationManager::instance().current_language().startsWith("zh");
       require(feedback && fork_credit && feedback->palette().color(QPalette::WindowText)==
                   fork_credit->palette().color(QPalette::WindowText) &&
-              feedback->text().contains(chinese ? QStringLiteral("一起加速迭代") : QStringLiteral("speed up development")),
+              feedback->text().contains(chinese ? QStringLiteral("一起加速迭代") : QStringLiteral("Send a message")),
               "welcome feedback uses the adjacent credit color and updated wording");
       region |= QRect(feedback->mapTo(&window, QPoint()), feedback->size());
       if (!capture.isEmpty()) {
@@ -4265,6 +4268,56 @@ public:
     }
     std::cout<<"PASS 30 character panel alignment changes at invariant ink origin "<<anchor.x()<<","<<anchor.y()<<std::endl;
   }
+  static void check_font_hover() {
+    MainWindow w;
+    Document doc(640, 240, PixelFormat::rgba8());
+    doc.add_pixel_layer("Base", PixelBuffer(640, 240, PixelFormat::rgba8()));
+    w.add_document_session(std::move(doc), "Hover");
+    w.show();
+    w.add_text_at({100,70});
+    auto* editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    require(editor, "create target text");
+    editor->insertPlainText("2026 Big Wide MIX");
+    w.commit_active_text_editor();
+    const auto id = *w.document().active_layer_id();
+    w.select_layers_in_layer_list({id}, id);
+    w.open_text_character_dialog();
+    const auto initial = w.document().find_layer(id)->metadata();
+    const auto check = [&](QComboBox* combo, QAbstractItemView* list, const QModelIndex& index) {
+      require(combo && list && index.isValid(), "font list entry");
+      list->entered(index);
+      QApplication::processEvents();
+      require(!w.canvas_->property("fontPreviewImage").value<QImage>().isNull(), "canvas renders hover candidate");
+      require(w.document().find_layer(id)->metadata() == initial, "hover preserves text metadata");
+      combo->hidePopup();
+      QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+      QApplication::processEvents();
+      require(w.canvas_->property("fontPreviewImage").value<QImage>().isNull(), "cancel clears preview");
+    };
+    for (const auto* name : {"dockCharacterFamily", "studioInspectorFont", "floatingTextFamily"}) {
+      auto* combo = w.findChild<QComboBox*>(name);
+      require(combo, name);
+      combo->showPopup();
+      QApplication::processEvents();
+      const int row = combo->findData("Courier New");
+      check(combo, combo->view(), combo->model()->index(row >= 0 ? row : 2, 0));
+    }
+    auto* combo = qobject_cast<FontPickerCombo*>(w.text_font_combo_);
+    require(combo, "toolbar font picker");
+    combo->showPopup();
+    QApplication::processEvents();
+    auto* list = combo->findChild<QListView*>("textFontPickerList");
+    require(list, "toolbar popup list");
+    for (int row=0; row<list->model()->rowCount(); ++row) {
+      auto index = list->model()->index(row, 0);
+      if (index.data().toString() == "Courier New") {
+        check(combo, list, index);
+        std::cout << "PASS four font controls preview on canvas and cancel without mutation" << std::endl;
+        return;
+      }
+    }
+    throw std::runtime_error("missing font fixture");
+  }
   static void check_mixed_digits() {
     TextToolSettings type;
     type.family = "PingFang SC";
@@ -5581,6 +5634,7 @@ int main(int argc, char **argv) {
     if(argc==2 && QByteArray(argv[1])=="--check-batch-names"){patchy::ui::StudioActionTest::check_batch_names(tmp.path());return 0;}
 #endif
     if(argc==2 && QByteArray(argv[1])=="--check-paragraph-insets"){patchy::ui::StudioActionTest::check_paragraph_insets();return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-font-hover"){patchy::ui::StudioActionTest::check_font_hover();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-review-alignment"){patchy::ui::StudioActionTest::check_review_alignment();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-organizer-reply"){patchy::ui::StudioActionTest::check_image_intent(true);return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-mixed-digits"){patchy::ui::StudioActionTest::check_mixed_digits();return 0;}

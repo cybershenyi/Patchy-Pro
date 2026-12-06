@@ -1660,6 +1660,9 @@ void CanvasWidget::paintEvent(QPaintEvent* event) {
         transform_vector_preview_drawn_ = draw_vector_preview(painter, exposed_rect) && transforming_layer_;
       }
     }
+    const auto candidate = property("fontPreviewImage").value<QImage>();
+    if (!candidate.isNull())
+      draw_document_patch({property("fontPreviewBounds").toRect(), candidate}, true);
     if (!curves_clipping_mode_.has_value()) {
       if (channel_view_.group == ChannelViewGroup::Color && channel_view_visible_count(channel_view_) == 2) {
         // Channel visibility (docs/channels.md): two of Red, Green and Blue shown zero the

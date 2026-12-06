@@ -1116,18 +1116,22 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   });
   align_feature_button(dealer);
   toolbar->addWidget(dealer);
+  auto* hint = new QLabel(this);
+  hint->setObjectName("studioAiSetupHint");
+  hint->hide();
+  register_retranslation([hint] {
+      const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+      hint->setText(zh ? QStringLiteral("AI 生图和发牌手需要模型服务。可在「API 配置」中接入自己的密钥。")
+                       : QStringLiteral("AI Image and Poker Dealer use AI models. Connect your own API key in API settings."));
+  });
   if (!cli_automation_mode_ && !app_settings().value("studio/editorAiHintSeen", false).toBool()) {
     auto* watch = new QTimer(dealer);
     watch->setInterval(400);
-    connect(watch, &QTimer::timeout, dealer, [this, dealer, watch] {
+    connect(watch, &QTimer::timeout, dealer, [this, dealer, watch, hint] {
       if (!has_active_document() || !dealer->isVisible() || !isActiveWindow()) return;
       watch->stop();
       watch->deleteLater();
       app_settings().setValue("studio/editorAiHintSeen", true);
-      auto* hint = new QLabel(this);
-      const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
-      hint->setText(zh ? QStringLiteral("AI 生图和发牌手需要模型服务。可在「API 配置」中接入自己的密钥。")
-                       : QStringLiteral("AI Image and Poker Dealer use AI models. Connect your own API key in API settings."));
       hint->setAttribute(Qt::WA_TransparentForMouseEvents);
       hint->setFocusPolicy(Qt::NoFocus);
       set_themed_style(*hint, QStringLiteral("QLabel {background:@field_bg;color:@text_primary;border:1px solid @field_border;padding:8px;}"));
@@ -1144,7 +1148,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
       fade->setKeyValueAt(.07, 1.);
       fade->setKeyValueAt(.90, 1.);
       fade->setEndValue(0.);
-      connect(fade, &QPropertyAnimation::finished, hint, &QObject::deleteLater);
+      connect(fade, &QPropertyAnimation::finished, hint, &QWidget::hide);
       hint->show();
       hint->raise();
       fade->start();
@@ -6555,6 +6559,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
 
   add_option_label(QT_TR_NOOP("Font:"), {CanvasTool::Text, CanvasTool::TypeMask});
   text_font_combo_ = new FontPickerCombo(toolbar);
+  bind_canvas_font_preview(text_font_combo_);
   text_font_combo_->setObjectName(QStringLiteral("textFontCombo"));
   // The installed family, never a generic name like Linux's "Sans Serif" (GitHub issue 442).
   text_font_combo_->setCurrentFont(QFont(QFontDatabase::hasFamily(QStringLiteral("PingFang SC"))

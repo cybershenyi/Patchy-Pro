@@ -197,7 +197,10 @@ void CanvasWidget::paint_rotated_document(QPainter& painter, QRect exposed_rect,
                     : render_cache_);
     }
   }
-  if (!curves_clipping_mode_.has_value()) {
+  const auto candidate = property("fontPreviewImage").value<QImage>();
+    if (!candidate.isNull())
+      draw_patch({property("fontPreviewBounds").toRect(), candidate}, true);
+    if (!curves_clipping_mode_.has_value()) {
     if (channel_view_.group == ChannelViewGroup::Color && channel_view_visible_count(channel_view_) == 2) {
       painter.save();
       painter.setCompositionMode(QPainter::CompositionMode_Multiply);

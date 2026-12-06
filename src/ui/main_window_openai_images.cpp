@@ -780,6 +780,7 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
   row->setContentsMargins(2,2,0,2);
   row->setSpacing(2);
   auto* family = make_character_font_combo(tools);
+  bind_canvas_font_preview(family);
   family->setObjectName("floatingTextFamily");
   family->setFixedWidth(ui_text_length(185));
   row->addWidget(family);
@@ -2326,7 +2327,12 @@ void MainWindow::open_image_generation_studio() {
   });
   connect(back, &QPushButton::clicked, panel, [pages] { pages->setCurrentIndex(0); });
   connect(pages, &QStackedWidget::currentChanged, panel, [=](int index) {
-    if (index != 0) return;
+    if (index == 1) {
+      const auto area = panel->screen()->availableGeometry().adjusted(8, 24, -8, -8);
+      panel->resize(std::min(panel->width(), area.width()), area.height());
+      panel->move(std::clamp(panel->x(), area.left(), std::max(area.left(), area.right() - panel->width() + 1)), area.top());
+      return;
+    }
     const auto draftModel = model->currentText();
     const auto account = service->currentData();
     loadAccounts();

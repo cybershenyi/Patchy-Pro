@@ -10638,6 +10638,82 @@ void connect_character_font_choice(QComboBox* combo, QObject* receiver,
   });
 }
 
+void MainWindow::bind_canvas_font_preview(QComboBox* combo) {
+  class PopupWatcher final : public QObject {
+   public:
+    using QObject::QObject;
+    std::function<void()> clear;
+    bool eventFilter(QObject*, QEvent* event) override {
+      if (event->type() == QEvent::Hide || event->type() == QEvent::Close) clear();
+      return false;
+    }
+  };
+  auto previous = std::make_shared<QPointer<CanvasWidget>>();
+  const auto clear = [previous] {
+    if (!*previous) return;
+    (*previous)->setProperty("fontPreviewImage", {});
+    (*previous)->update();
+    previous->clear();
+  };
+  const auto preview = [=,this](QString family, QString style) {
+    clear();
+    if (family.isEmpty() || !canvas_ || !has_active_document()) return;
+    const auto* layer = text_character_target_layer();
+    if (!layer) return;
+    auto inputs = text_render_inputs_from_layer(*layer);
+    if (!inputs) return;
+    auto built = build_text_render_document(inputs->settings, inputs->color, inputs->max_width,
+                                            inputs->paragraph_runs, inputs->rich_text_runs, 1.);
+    QTextCursor cursor(built.document.get());
+    cursor.select(QTextCursor::Document);
+    QTextCharFormat format;
+    apply_text_family_to_format(format, family);
+    if (!style.isEmpty()) format.setFontStyleName(style);
+    cursor.mergeCharFormat(format);
+    inputs->settings.family = family;
+    auto draft = *layer;
+    draft.metadata()[kLayerMetadataTextFont] = family.toStdString();
+    const auto runs = rich_text_runs_from_document(*built.document, inputs->settings, inputs->color);
+    draft.metadata()[kLayerMetadataTextRuns] = runs.toStdString();
+    draft.metadata()[kLayerMetadataTextHtml] = document_html_from_text_runs(inputs->settings.text, runs, inputs->settings, inputs->color).toStdString();
+    if (!rerender_text_layer_through_stored_transform(draft)) {
+      auto raster = render_text_layer_from_metadata(draft);
+      if (!raster || raster->pixels.empty()) return;
+      auto bounds = layer->bounds();
+      bounds.width = raster->pixels.width();
+      bounds.height = raster->pixels.height();
+      draft.set_pixels(std::move(raster->pixels));
+      draft.set_bounds(bounds);
+    }
+    const auto area = to_qrect(layer->bounds()).united(to_qrect(draft.bounds()))
+            .intersected(QRect(0, 0, document().width(), document().height()));
+    if (area.isEmpty()) return;
+    auto image = qimage_from_document_rect_with_layer_pixels(document(), area, true, layer->id(), std::as_const(draft).pixels(), draft.bounds());
+    if (image.isNull()) return;
+    *previous = canvas_;
+    canvas_->setProperty("fontPreviewBounds", area);
+    canvas_->setProperty("fontPreviewImage", image);
+    canvas_->update();
+  };
+  if (auto* picker = qobject_cast<FontPickerCombo*>(combo)) {
+    picker->preview_candidate = [preview](const QString& family) { preview(family, {}); };
+  } else {
+    auto* watcher = new PopupWatcher(combo);
+    watcher->clear = clear;
+    const auto hover = [preview](const QModelIndex& item) {
+      preview(item.data(Qt::UserRole).toString(), item.data(Qt::UserRole + 2).toString());
+    };
+    for (auto* list : {combo->view(), combo->completer()->popup()}) {
+      list->installEventFilter(watcher);
+      list->setMouseTracking(true);
+      connect(list, &QAbstractItemView::entered, combo, hover);
+    }
+    connect(combo, &QComboBox::activated, combo, clear);
+    connect(combo->completer(), qOverload<const QModelIndex&>(&QCompleter::activated), combo, clear);
+  }
+  connect(combo, &QObject::destroyed, this, clear);
+}
+
 void MainWindow::select_character_font_face(const QString& family, const QString& style) {
   if (style.isEmpty()) {
     text_font_combo_->setCurrentFont(QFont(family));
@@ -10703,6 +10779,7 @@ void MainWindow::open_text_character_dialog() {
   };
 
   auto* family = make_character_font_combo(dialog);
+  bind_canvas_font_preview(family);
   family->setObjectName("dockCharacterFamily");
   family->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
   family->setCurrentIndex(family->findData(text_options_bar_family()));

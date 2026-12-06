@@ -3597,6 +3597,7 @@ private:
   // Character changes apply to the inline selection, or the selected text layer
   // through a hidden session committed immediately without an unwarped preview.
   void open_text_character_dialog();
+  void bind_canvas_font_preview(QComboBox* combo);
   void select_character_font_face(const QString& family, const QString& style);
   void sync_text_character_dialog_from_editor();
   // Every selected unlocked text layer (the active one when nothing is selected); the

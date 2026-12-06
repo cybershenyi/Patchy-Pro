@@ -140,6 +140,7 @@ class FontPickerCombo : public QFontComboBox {
 
 public:
   explicit FontPickerCombo(QWidget* parent = nullptr);
+  std::function<void(const QString&)> preview_candidate;
 
   void showPopup() override;
   void hidePopup() override;

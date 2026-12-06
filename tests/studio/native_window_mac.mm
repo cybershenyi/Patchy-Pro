@@ -1,4 +1,5 @@
 #include <QWidgetAction>
+#include <QComboBox>
 #include <QListWidget>
 #include <QPushButton>
 #include "ui/studio_controls.hpp"
@@ -243,6 +244,21 @@ void check_native_dealer(const QString& temp) {
   QList<QFrame*> visible_cards;
   for (auto* card:board->findChildren<QFrame*>("dealerModel")) if (card->isVisible()) visible_cards.append(card);
   if (visible_cards.size()!=8) throw std::runtime_error("eight default dealer seats");
+  auto* capacity = board->findChild<QComboBox*>("dealerSeatCount");
+  if (!capacity) throw std::runtime_error("missing seat count");
+  for (int count : {1, 2, 3, 4, 5, 6, 7, 8}) {
+    capacity->setCurrentIndex(count - 1);
+    QApplication::processEvents();
+    QSet<int> rows;
+    int visible = 0;
+    for (auto* card : visible_cards) {
+      if (!card->isVisible()) continue;
+      ++visible;
+      rows.insert(card->y());
+    }
+    if (visible != count || rows.size() != (count <= 4 ? 1 : 2))
+      throw std::runtime_error("seat count or rows disagree with toolbar choice");
+  }
   const auto cardFor = [&visible_cards](const char* tag) -> QFrame* {
     for (auto* card : visible_cards)
       if (card->findChild<QCheckBox*>()->text().contains(tag)) return card;

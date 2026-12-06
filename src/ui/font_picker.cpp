@@ -1638,6 +1638,7 @@ void FontPickerCombo::showPopup() {
   popup->setFrameShape(QFrame::StyledPanel);
   popup_ = popup;
   connect(popup, &QObject::destroyed, this, [this] {
+    if (preview_candidate) preview_candidate({});
     // Arm the swallow window only when the popup died under a click on the combo itself;
     // closing it by choosing a font must not eat a quick legitimate reopen.
     if (rect().contains(mapFromGlobal(QCursor::pos()))) {
@@ -1798,9 +1799,10 @@ void FontPickerCombo::showPopup() {
 
   search->installEventFilter(new SearchKeyForwarder(list, search));
 
-  connect(list, &QListView::entered, popup, [preview](const QModelIndex& index) {
+  connect(list, &QListView::entered, popup, [this, preview](const QModelIndex& index) {
     if (is_family_row(index)) {
       preview->set_family(index.data(Qt::DisplayRole).toString());
+      if (preview_candidate) preview_candidate(index.data(Qt::DisplayRole).toString());
     }
   });
   connect(list->selectionModel(), &QItemSelectionModel::currentChanged, popup,
@@ -1849,6 +1851,7 @@ void FontPickerCombo::showPopup() {
     // prompt's event loop runs the popup's deferred delete: the search field or list emitting this
     // signal, and this slot, were freed under it (a crash on Return in the search field).
     const QPointer<QWidget> alive(popup);
+    if (preview_candidate) preview_candidate({});
     popup->hide();
     lineEdit()->setModified(false);
     setCurrentIndex(source_row);  // fires currentFontChanged through the stock combo path

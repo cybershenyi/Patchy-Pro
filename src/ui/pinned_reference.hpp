@@ -41,6 +41,7 @@ public:
   std::function<bool(std::optional<QColor>,bool)> sample;
 protected:
   bool eventFilter(QObject*, QEvent*) override;
+  void paintEvent(QPaintEvent*) override;
   void enterEvent(QEnterEvent*) override;
   void leaveEvent(QEvent*) override;
   void hideEvent(QHideEvent*) override;

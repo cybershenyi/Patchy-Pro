@@ -2096,3 +2096,7 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+### Qwen C card portrait
+
+The Qwen C card is a new illustration inspired by ZipZipPipe’s Qwen character design. The [character reference](https://aigengtu.com/通义千问娘) links to the original artist and design credits.

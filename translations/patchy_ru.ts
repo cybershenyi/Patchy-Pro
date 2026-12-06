@@ -40064,10 +40064,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation>Раздать</translation>
     </message>
     <message>
-        <source>Medium area</source>
-        <translation>Средняя область</translation>
-    </message>
-    <message>
         <source>Large area</source>
         <translation>Большая область</translation>
     </message>
@@ -40154,10 +40150,6 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Submitted %1</source>
         <translation>Отправлено %1</translation>
-    </message>
-    <message>
-        <source>%1 px per side</source>
-        <translation>По %1 пикс. с каждой стороны</translation>
     </message>
     <message>
         <source>Deep blend:</source>

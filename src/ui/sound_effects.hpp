@@ -9,7 +9,8 @@ namespace patchy::ui {
 
 enum class FocusSound { Rain, Wind, Surf, WindowRain = 6, Stream, Fireplace, Thunder, Night, Chimes, Waterfall, Clock, DeepSea, LocalFile, Count };
 [[nodiscard]] QByteArray build_focus_wav(FocusSound sound);
-bool start_focus_file(const QString& path, double volume);
+QString focus_recording_path(FocusSound sound, const QString& extension);
+bool start_focus_file(const QString& path, double volume, FocusSound sound = FocusSound::LocalFile);
 bool start_focus_audio(FocusSound sound, const QByteArray& wav, double volume);
 void stop_focus_audio(FocusSound sound);
 void pause_focus_audio(FocusSound sound);

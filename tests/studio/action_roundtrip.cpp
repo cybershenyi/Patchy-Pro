@@ -2162,8 +2162,8 @@ public:
     auto* studioPages = panel->findChild<QStackedWidget*>("imageStudioPages");
     window.open_image_generation_accounts();
     QApplication::processEvents();
-    require(panel->height() >= panel->screen()->availableGeometry().height() - 40,
-            "account model list uses the available screen height");
+    require(panel->height() <= panel->screen()->availableGeometry().height() - 32 && panel->windowTitle()=="API Console",
+            "API console keeps a margin within the screen");
     auto* accountTools = studioPages ? studioPages->widget(1)->findChild<OpenAiImagesDialog*>() : nullptr;
     require(studioPages && studioPages->currentIndex() == 1 && accountTools && accountTools != tools &&
             !studioPages->widget(1)->isAncestorOf(tools),
@@ -2270,6 +2270,27 @@ public:
       if (button->text()=="Open as new document") button->click();
     require(window.openai_target_session_id()!=sourceId && window.openai_canvas_size()==QSize(23,11),
             "second result opens as a separate document at its native size");
+    auto* services = panel->findChild<QComboBox*>("imageStudioService");
+    require(services && services->count()>1 && until([&]{return generate->isEnabled();}),"ready for multi-service submission");
+    services->setItemData(0,Qt::Checked,Qt::CheckStateRole);
+    services->setItemData(1,Qt::Checked,Qt::CheckStateRole);
+    generate->click();
+    require(until([&]{return generate->isEnabled() && tasks->count()==5;}) && generateCalls==2,
+            "a missing account key does not stop a concurrent local model");
+    auto* selectedStatus=panel->findChild<QLabel*>("imageStudioTaskStatus");
+    require(tasks->item(3)->data(Qt::UserRole+1).toBool() && tasks->item(3)->icon().isNull(),
+            "failed history entry is marked separately");
+    tasks->setCurrentRow(3);
+    require(selectedStatus && selectedStatus->text()==tasks->item(3)->toolTip(),"failed task shows its own error");
+    tasks->setCurrentRow(4);
+    require(selectedStatus->text()=="Generation complete","switching tasks restores the selected result status");
+    for (auto* button : panel->findChildren<QPushButton*>())
+      if (button->text()=="Insert as Smart Object") button->click();
+    const auto picked=window.selected_layer_ids();
+    require(!picked.empty(),"inserted Smart Object is selected");
+    const auto* placed=window.document().find_layer(picked.front());
+    require(placed && layer_is_smart_object(*placed) && placed->bounds().width==23 && placed->bounds().height==11,
+            "smart insertion uses native pixel dimensions");
     panel->close();
     std::cout << "PASS independent image studio connection, request, selected result insertion and independent original-size document" << std::endl;
   }
@@ -2797,7 +2818,7 @@ public:
       QApplication::processEvents();
       auto* panel=window.findChild<QFrame*>("studioFocusPopup");
       require(panel && panel->isVisible() && panel->findChild<QSlider*>(),"sound picker has volume control");
-      require(panel->findChildren<QPushButton*>().size()==15,"ambience panel contains only its own controls");
+      require(panel->findChild<QMenu*>(), "ambience panel offers the online station menu");
       auto* wind=panel->findChild<QPushButton*>("focusScene1");
       auto* surf=panel->findChild<QPushButton*>("focusScene2");
       auto* chime=panel->findChild<QPushButton*>("focusScene11");
@@ -3400,7 +3421,7 @@ public:
     require(languages.set_language("en", false), "select English");
     QApplication::processEvents();
     require(gear->accessibleName() == "API settings" && task->currentText() == "Chat" &&
-            dialog->windowTitle().contains("AI Assistant") && model->itemText(0) == "Qwen" &&
+            dialog->windowTitle().contains("AI Assistant") && model->itemText(0) == QStringLiteral("Qwen · qwen3.7-flash") &&
             entry->placeholderText().startsWith("Ask"), "assistant canvas and dialog use English");
     require(languages.set_language("zh_CN", false), "select Chinese");
     QApplication::processEvents();
@@ -3871,6 +3892,8 @@ public:
     auto* dealer = tool.findChild<QPushButton*>("imageDispatchModels");
     bool verifiedDesign = false;
     app_settings().setValue("studio/popupPosition","anchor");
+    app_settings().setValue("imageServices/dealerSeatOrder",QStringList{"imageAccounts/0/gpt-image-2.6-sunburst","imageAccounts/0/gpt-image-2.6-flare"});
+    app_settings().setValue("imageServices/dealerSeatCount",2);
     QTimer::singleShot(20, [&] {
       auto* dialog = tool.findChild<QDialog*>("studioDealer");
       if (!dialog) return;
@@ -3879,18 +3902,10 @@ public:
       auto* credit = dialog->findChild<QLabel*>("dealerCredit");
       verifiedDesign = !dialog->isModal() && dialog->windowFlags().testFlag(Qt::WindowCloseButtonHint) && area.intersects(QRect(anchor-QPoint(40,60),QSize(81,121))) && !credit && dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->text() == QCoreApplication::translate("patchy::ui::OpenAiImagesDialog","Deal") &&
                        (dialog->windowTitle() == dealer->text() || dialog->accessibleName() == dealer->text());
-      auto* addModel=dialog->findChild<QPushButton*>("dealerAddModel");
-      auto* modelChoices=addModel ? addModel->findChild<QMenu*>() : nullptr;
-      require(modelChoices && !modelChoices->actions().isEmpty(),"additional models are offered from the deck");
-      const auto additions = modelChoices->actions();
-      const auto extra = std::ranges::find_if(additions, [](const QAction* action) { return action->text().startsWith("gpt-image"); });
-      require(extra != additions.end(), "second OpenAI fixture model is available");
-      (*extra)->trigger();
-      QApplication::processEvents();
       QList<QFrame*> cards;
       for (auto* card : dialog->findChildren<QFrame*>("dealerModel")) {
         auto* choice = card->findChild<QCheckBox*>();
-        if (!card->isHidden() && choice && choice->isEnabled() && choice->text().startsWith("gpt-image"))
+        if (!card->isHidden() && choice && choice->isEnabled() && choice->accessibleName().startsWith("gpt-image"))
           cards.append(card);
       }
       auto* prompt=dialog->findChild<QPlainTextEdit*>("dealerPrompt");

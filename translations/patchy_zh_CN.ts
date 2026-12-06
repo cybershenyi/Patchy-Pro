@@ -39782,10 +39782,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation>发牌</translation>
     </message>
     <message>
-        <source>Medium area</source>
-        <translation>中范围</translation>
-    </message>
-    <message>
         <source>Large area</source>
         <translation>大范围</translation>
     </message>
@@ -39872,10 +39868,6 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Submitted %1</source>
         <translation>提交时间 %1</translation>
-    </message>
-    <message>
-        <source>%1 px per side</source>
-        <translation>每侧 %1 像素</translation>
     </message>
     <message>
         <source>Deep blend:</source>

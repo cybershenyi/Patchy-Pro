@@ -1755,26 +1755,26 @@ void ui_ai_expansion_and_remembered_key() {
     CHECK(dealer->width() >= 132);
     CHECK(std::abs(center(config).x() - center(create).x()) <= 2);
   }
-  CHECK(openai::selection_expansion_pixels({500,40},1) == 2);
-  CHECK(openai::selection_expansion_pixels({500,40},2) == 10);
-  CHECK(openai::selection_expansion_pixels({400,600},2) == 64);
+  CHECK(openai::selection_expansion_pixels({500,40},1) == QSize(35,3));
+  CHECK(openai::selection_expansion_pixels({500,40},2) == QSize(60,5));
+  CHECK(openai::selection_expansion_pixels({400,600},2) == QSize(48,72));
   patchy::Document doc(80,60,patchy::PixelFormat::rgba8());
   doc.add_pixel_layer("Base", solid_pixels(80,60,patchy::PixelFormat::rgba8(),Qt::white));
   window.add_document_session(std::move(doc),QStringLiteral("Expansion"));
   auto* canvas = patchy::ui::MainWindowTestAccess::canvas(window);
-  patchy::PixelBuffer mask(10,8,patchy::PixelFormat::gray8());
+  patchy::PixelBuffer mask(30,20,patchy::PixelFormat::gray8());
   std::fill(mask.data().begin(), mask.data().end(), std::uint8_t{255});
-  canvas->set_selection_from_coverage({1,4,10,8},mask);
+  canvas->set_selection_from_coverage({1,4,30,20},mask);
   for (int mode = 0; mode < 3; ++mode) {
-    const int radius = openai::selection_expansion_pixels(QSize(10,8),mode);
+    const auto radius = openai::selection_expansion_pixels(QSize(30,20),mode);
     QRect region;
     QImage image, cover;
     QString error;
     std::int64_t session{};
     CHECK(window.openai_masked_source(&session,&region,&image,&cover,&error,false,false,-1,mode));
-    CHECK(region == QRect(1,4,10,8).adjusted(-radius,-radius,radius,radius).intersected(QRect(0,0,80,60)));
+    CHECK(region == QRect(1,4,30,20).adjusted(-radius.width(),-radius.height(),radius.width(),radius.height()).intersected(QRect(0,0,80,60)));
     CHECK(cover.size() == region.size() && openai::coverage_is_full(cover));
-    CHECK(canvas->selected_document_rect() == QRect(1,4,10,8));
+    CHECK(canvas->selected_document_rect() == QRect(1,4,30,20));
   }
   dock.show_operation(patchy::ui::OpenAiImagesDialog::EditTab);
   dealer->click();

@@ -28,6 +28,10 @@
 #include <windows.h>
 
 #include <mmsystem.h>
+#include <mfapi.h>
+#include <mfidl.h>
+#include <mfreadwrite.h>
+#include <wrl/client.h>
 #elif !defined(Q_OS_MACOS) && !defined(Q_OS_WASM)
 // Q_OS_WASM is excluded: wasm Qt ships no QProcess at all (its no-op playback
 // branch below needs none of these).
@@ -178,7 +182,7 @@ int wav_duration_ms(const QByteArray& wav) {
   return static_cast<int>(frames * 1000 / pcm.sample_rate);
 }
 
-QByteArray build_focus_wav(FocusSound sound) {
+QString focus_recording_path(FocusSound sound, const QString& extension) {
   const char* name = nullptr;
   switch (sound) {
     case FocusSound::Rain: name = "rain"; break;
@@ -201,12 +205,15 @@ QByteArray build_focus_wav(FocusSound sound) {
 #else
     constexpr auto ambience_directory = "/studio-ambience/";
 #endif
-    QFile studio(QCoreApplication::applicationDirPath() + QLatin1String(ambience_directory) +
-                 QString::fromLatin1(name) + QStringLiteral(".wav"));
-    if (studio.open(QIODevice::ReadOnly)) {
-      const auto recording = studio.readAll();
-      if (wav_duration_ms(recording) > 0) return recording;
-    }
+    return QCoreApplication::applicationDirPath() + QLatin1String(ambience_directory) + QString::fromLatin1(name) + extension;
+  }
+  return {};
+}
+QByteArray build_focus_wav(FocusSound sound) {
+  QFile studio(focus_recording_path(sound,QStringLiteral(".wav")));
+  if (!studio.fileName().isEmpty() && studio.open(QIODevice::ReadOnly)) {
+    const auto recording = studio.readAll();
+    if (wav_duration_ms(recording) > 0) return recording;
   }
   constexpr int rate = 22050;
   const int length = rate * (sound == FocusSound::Chimes ? 54 : sound <= FocusSound::Surf ? 8 : 24);
@@ -466,14 +473,58 @@ void play_wav_loop(QByteArray intro, QByteArray loop) {
   start_wave_state(wave_loop(), intro, loop);
 }
 void stop_wav_loop() { stop_wave_state(wave_loop()); }
-bool start_focus_file(const QString& path, double volume) {
-  stop_focus_audio(FocusSound::LocalFile);
+// The bundled tracks are short. Decode one recording to PCM before queueing it
+// on the same gapless looping device used by the synthesized ambience.
+static QByteArray decode_focus_recording(const QString& path) {
+  using Microsoft::WRL::ComPtr;
+  if (FAILED(MFStartup(MF_VERSION,MFSTARTUP_LITE))) return {};
+  struct Shutdown { ~Shutdown() { MFShutdown(); } } shutdown;
+  ComPtr<IMFSourceReader> reader;
+  const auto native=QDir::toNativeSeparators(path).toStdWString();
+  if (FAILED(MFCreateSourceReaderFromURL(native.c_str(),nullptr,&reader))) return {};
+  constexpr DWORD stream=MF_SOURCE_READER_FIRST_AUDIO_STREAM;
+  ComPtr<IMFMediaType> pcm,actual;
+  if (FAILED(MFCreateMediaType(&pcm)) ||
+      FAILED(pcm->SetGUID(MF_MT_MAJOR_TYPE,MFMediaType_Audio)) ||
+      FAILED(pcm->SetGUID(MF_MT_SUBTYPE,MFAudioFormat_PCM)) ||
+      FAILED(reader->SetCurrentMediaType(stream,nullptr,pcm.Get())) ||
+      FAILED(reader->GetCurrentMediaType(stream,&actual))) return {};
+  WAVEFORMATEX* format=nullptr;
+  UINT32 size=0;
+  if (FAILED(MFCreateWaveFormatExFromMFMediaType(actual.Get(),&format,&size))) return {};
+  QByteArray fmt(reinterpret_cast<const char*>(format),size);
+  CoTaskMemFree(format);
+  QByteArray samples;
+  while (samples.size()<128*1024*1024) {
+    DWORD flags=0;
+    ComPtr<IMFSample> sample;
+    if (FAILED(reader->ReadSample(stream,0,nullptr,&flags,nullptr,&sample)) ||
+        (flags & MF_SOURCE_READERF_ERROR)) return {};
+    if (sample) {
+      ComPtr<IMFMediaBuffer> buffer;
+      BYTE* data=nullptr;
+      DWORD bytes=0;
+      if (FAILED(sample->ConvertToContiguousBuffer(&buffer)) ||
+          FAILED(buffer->Lock(&data,nullptr,&bytes))) return {};
+      samples.append(reinterpret_cast<const char*>(data),bytes);
+      buffer->Unlock();
+    }
+    if (flags & MF_SOURCE_READERF_ENDOFSTREAM) return make_wav(fmt,samples);
+  }
+  return {};
+}
+bool start_focus_file(const QString& path, double volume, FocusSound sound) {
+  stop_focus_audio(sound);
   if (path.contains('"') || qEnvironmentVariableIsSet("PATCHY_NO_SOUND")) return false;
+  if (sound!=FocusSound::LocalFile) {
+    const auto wav=decode_focus_recording(path);
+    return !wav.isEmpty() && start_focus_audio(sound,wav,volume);
+  }
   const auto command = QStringLiteral("open \"%1\" alias patchyFocusFile").arg(QDir::toNativeSeparators(path));
   if (mciSendStringW(reinterpret_cast<LPCWSTR>(command.utf16()), nullptr, 0, nullptr)) return false;
-  set_focus_audio_volume(FocusSound::LocalFile, volume);
+  set_focus_audio_volume(sound, volume);
   if (!mciSendStringW(L"play patchyFocusFile repeat", nullptr, 0, nullptr)) return true;
-  stop_focus_audio(FocusSound::LocalFile);
+  stop_focus_audio(sound);
   return false;
 }
 bool start_focus_audio(FocusSound sound, const QByteArray& wav, double volume) {
@@ -682,7 +733,7 @@ void wake_audio_output() {}
 #endif  // platform playback (macOS lives in sound_effects_mac.mm)
 
 #if !defined(Q_OS_WIN) && !defined(Q_OS_MACOS)
-bool start_focus_file(const QString&, double) { return false; }
+bool start_focus_file(const QString&, double, FocusSound) { return false; }
 bool start_focus_audio(FocusSound, const QByteArray&, double) { return false; }
 void stop_focus_audio(FocusSound) {}
 void pause_focus_audio(FocusSound) {}

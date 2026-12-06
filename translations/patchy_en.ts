@@ -39833,10 +39833,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Medium area</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Large area</source>
         <translation type="unfinished"></translation>
     </message>
@@ -39923,10 +39919,6 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Submitted %1</source>
         <translation>Submitted %1</translation>
-    </message>
-    <message>
-        <source>%1 px per side</source>
-        <translation>%1 px per side</translation>
     </message>
     <message>
         <source>Deep blend:</source>

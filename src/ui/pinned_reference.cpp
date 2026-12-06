@@ -263,7 +263,7 @@ PinReferenceButton::PinReferenceButton(QWidget* parent):QToolButton(parent) {
   setIcon(red_pin());
   setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
   setAcceptDrops(true);
-  setStyleSheet("QToolButton#studioPinReference {border: 1px dashed palette(text); border-radius: 4px; padding: 2px 6px; min-width: 64px;}"
+  setStyleSheet("QToolButton#studioPinReference {border: 1px solid transparent; border-radius: 4px; padding: 2px 6px; min-width: 64px;}"
                 "QToolButton#studioPinReference:hover {border-color: palette(highlight); background: palette(midlight);}");
   target_=new QLabel(this, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus);
   target_->setObjectName("studioPinDropZone");
@@ -303,6 +303,16 @@ void PinReferenceButton::show_target() {
   if (pos.y()+target_->height()>available.bottom()+1) pos.setY(mapToGlobal(QPoint()).y()-target_->height());
   target_->move(pos);
   target_->show();
+}
+void PinReferenceButton::paintEvent(QPaintEvent* event) {
+  QToolButton::paintEvent(event);
+  QPainter painter(this);
+  const qreal ratio = devicePixelRatioF();
+  painter.scale(1.0/ratio,1.0/ratio);
+  QPen pen(palette().color(QPalette::ButtonText),1,Qt::DashLine,Qt::FlatCap);
+  painter.setPen(pen);
+  painter.setRenderHint(QPainter::Antialiasing);
+  painter.drawRoundedRect(QRectF(1.5,1.5,qRound(width()*ratio)-3,qRound(height()*ratio)-3),4*ratio,4*ratio);
 }
 void PinReferenceButton::enterEvent(QEnterEvent* event) { QToolButton::enterEvent(event); show_target(); }
 void PinReferenceButton::leaveEvent(QEvent* event) { QToolButton::leaveEvent(event); dismiss_->start(); }

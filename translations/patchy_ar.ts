@@ -40423,10 +40423,6 @@ Y: %2
         <translation>Start at 0% for text. Increase to 10–30% if the join is visible.</translation>
     </message>
     <message>
-        <source>Medium area</source>
-        <translation>Medium area</translation>
-    </message>
-    <message>
         <source>Large area</source>
         <translation>Large area</translation>
     </message>
@@ -40533,10 +40529,6 @@ Y: %2
     <message>
         <source>Cancel task</source>
         <translation>Cancel task</translation>
-    </message>
-    <message>
-        <source>%1 px per side</source>
-        <translation>%1 px per side</translation>
     </message>
     <message>
         <source>Add model</source>

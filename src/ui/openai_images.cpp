@@ -312,20 +312,24 @@ void box_blur_pass(const std::uint8_t* in, std::uint8_t* out, int count, int str
 }  // namespace
 
 QImage dilate_coverage(const QImage& coverage, int radius) {
+  return dilate_coverage(coverage, QSize(radius, radius));
+}
+
+QImage dilate_coverage(const QImage& coverage, QSize radii) {
   auto source = coverage.convertToFormat(QImage::Format_Grayscale8);
-  if (radius <= 0 || source.isNull()) {
+  if (!radii.isValid() || radii.isNull() || source.isNull()) {
     return source;
   }
   QImage rows(source.size(), QImage::Format_Grayscale8);
   std::vector<std::uint8_t> forward;
   std::vector<std::uint8_t> backward;
   for (int y = 0; y < source.height(); ++y) {
-    sliding_max(source.constScanLine(y), rows.scanLine(y), source.width(), 1, radius, forward, backward);
+    sliding_max(source.constScanLine(y), rows.scanLine(y), source.width(), 1, radii.width(), forward, backward);
   }
   QImage result(source.size(), QImage::Format_Grayscale8);
   const auto stride = static_cast<int>(rows.bytesPerLine());
   for (int x = 0; x < source.width(); ++x) {
-    sliding_max(rows.constBits() + x, result.bits() + x, source.height(), stride, radius, forward, backward);
+    sliding_max(rows.constBits() + x, result.bits() + x, source.height(), stride, radii.height(), forward, backward);
   }
   return result;
 }
@@ -734,16 +738,15 @@ QRect surrounding_region(QRect bounds, QSize canvas, int scope) {
   if (scope<0) return bounds.intersected(image);
   // Solve (width + 2m)(height + 2m) for a uniform border of the requested area.
   const double sum=double(bounds.width())+bounds.height();
-  const double extra=double(bounds.width())*bounds.height()*(scope==0 ? .2 : .5);
+  const double extra=double(bounds.width())*bounds.height()*(scope==0 ? .5 : 1.0);
   const int margin=std::max(1,qRound(extra/(sum+std::sqrt(sum*sum+4*extra))));
   return bounds.adjusted(-margin,-margin,margin,margin).intersected(image);
 }
 
-int selection_expansion_pixels(QSize bounds, int mode) {
-  if (bounds.isEmpty() || mode == 0) return 0;
-  const int edge = std::min(bounds.width(), bounds.height());
-  return mode == 2 ? std::clamp(qRound(edge * 0.22), 10, 64)
-                   : std::clamp(qRound(edge * 0.05), 2, 12);
+QSize selection_expansion_pixels(QSize bounds, int mode) {
+  if (bounds.isEmpty() || mode == 0) return {0, 0};
+  const double fraction = mode == 2 ? 0.12 : 0.07;
+  return {qRound(bounds.width() * fraction), qRound(bounds.height() * fraction)};
 }
 
 QRect context_region(QRect selection_bounds, QSize canvas, bool tight) {

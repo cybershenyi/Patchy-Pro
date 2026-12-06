@@ -40064,10 +40064,6 @@ Tej operacji nie można cofnąć. Same pliki nie zostaną usunięte.</translatio
         <translation>Rozdaj</translation>
     </message>
     <message>
-        <source>Medium area</source>
-        <translation>Średni obszar</translation>
-    </message>
-    <message>
         <source>Large area</source>
         <translation>Duży obszar</translation>
     </message>
@@ -40154,10 +40150,6 @@ Tej operacji nie można cofnąć. Same pliki nie zostaną usunięte.</translatio
     <message>
         <source>Submitted %1</source>
         <translation>Wysłano %1</translation>
-    </message>
-    <message>
-        <source>%1 px per side</source>
-        <translation>%1 px z każdej strony</translation>
     </message>
     <message>
         <source>Deep blend:</source>

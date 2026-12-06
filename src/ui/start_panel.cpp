@@ -96,6 +96,24 @@
 namespace patchy::ui {
 
 namespace {
+void bind_return_arrow(QAbstractButton& button) {
+  const auto refresh = [&button] {
+    QPixmap pixels(48, 48);
+    pixels.fill(Qt::transparent);
+    QPainter painter(&pixels);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(QPen(theme().text_primary, 4.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter.drawPolyline(QPolygonF({{26, 11}, {13, 24}, {26, 37}}));
+    painter.drawLine(QPointF(14, 24), QPointF(37, 24));
+    painter.end();
+    pixels.setDevicePixelRatio(2);
+    button.setIcon(QIcon(pixels));
+  };
+  button.setIconSize(QSize(24, 24));
+  refresh();
+  QObject::connect(&ThemeManager::instance(), &ThemeManager::color_scheme_changed, &button, refresh);
+}
+
 
 // The real bound is kMaxRecentFiles in main_window_files.cpp, which is what trims
 // the persisted list; this only keeps a hand-edited settings file from building
@@ -815,16 +833,7 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   return_button_->setObjectName(QStringLiteral("startPanelReturnButton"));
   return_button_->setCursor(Qt::PointingHandCursor);
   return_button_->setStyleSheet("QPushButton { border: 1px solid transparent; background: transparent; border-radius: 4px; } QPushButton:hover { border-color: palette(midlight); }");
-  auto refresh_arrow=[this] {
-    QPixmap pix(48,48);pix.fill(Qt::transparent);QPainter p(&pix);p.setRenderHint(QPainter::Antialiasing);
-    p.setPen(QPen(theme().text_primary,4.5,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
-    p.drawPolyline(QPolygonF({QPointF(26,11),QPointF(13,24),QPointF(26,37)}));
-    p.drawLine(QPointF(14,24),QPointF(37,24));p.end();pix.setDevicePixelRatio(2);
-    return_button_->setIcon(QIcon(pix));
-  };
-  return_button_->setIconSize(QSize(24,24));
-  refresh_arrow();
-  connect(&ThemeManager::instance(),&ThemeManager::color_scheme_changed,this,refresh_arrow);
+  bind_return_arrow(*return_button_);
   return_button_->setAccessibleName(return_button_->toolTip());
   return_button_->setFocusPolicy(Qt::StrongFocus);
   return_button_->hide();
@@ -1214,7 +1223,8 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
       const auto current = std::make_shared<QString>(folder_locations->value(path, path));
       auto* up = new QToolButton(card);
       up->setObjectName("homeFolderUp");
-      up->setIcon(style()->standardIcon(QStyle::SP_ArrowBack));
+      bind_return_arrow(*up);
+      up->setCursor(Qt::PointingHandCursor);
       up->setText(tr("Back to parent folder"));
       up->setToolTip(up->text());
       up->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);

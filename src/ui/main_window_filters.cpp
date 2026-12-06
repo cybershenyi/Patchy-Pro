@@ -1,3 +1,4 @@
+#include "ui/app_settings.hpp"
 // MainWindow Filter-menu implementation, split out of main_window_adjustments.cpp:
 // Smart Filter dialogs and stack editing, the Filter-menu apply flow, Liquify,
 // and the visual filter gallery with its cancellable async pixel-preview
@@ -1428,8 +1429,13 @@ bool MainWindow::apply_openai_result_filters(std::int64_t session_id, LayerId la
   }
   for (auto& entry : stack.entries) entry.enabled = false;
   std::vector<std::optional<std::size_t>> sources(stack.entries.size());
-  return commit_smart_filter_stack_edit(*target, target->canvas, layer_id, std::move(stack),
+  const bool applied = commit_smart_filter_stack_edit(*target, target->canvas, layer_id, std::move(stack),
                                        std::move(sources), {}, {}, SmartFilterCacheEdit::Rebuild, []{ return true; });
+  if (applied && !app_settings().value("aiResults/expanded",false).toBool()) {
+    target->collapsed_smart_filters.insert(layer_id);
+    if (active_session()==target) refresh_layer_list();
+  }
+  return applied;
 }
 
 bool MainWindow::commit_smart_filter_stack_edit(

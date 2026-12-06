@@ -6226,7 +6226,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
             QFileInfo file(path);
             const auto size = path.isEmpty() ? (has_active_document() ? QObject::tr("Unsaved") : QStringLiteral("—"))
                 : file.isFile() ? format(file.size()) : QStringLiteral("—");
-            const auto scratch = disk->latest.path.isEmpty() ? QStringLiteral("…") : format(disk->latest.used);
+            const auto scratch = disk->latest.path.isEmpty() ? QStringLiteral("…") : QLocale().toString(disk->latest.used / 1e6, 'f', 1) + QStringLiteral(" MB");
             resources->setText(QObject::tr("File %1   Scratch %2   CPU %3%   RAM %4 MB")
               .arg(size,scratch,QString::number(cpu,'f',1).rightJustified(6,QChar(0x2007)),
                    (bytes ? QString::number(bytes / 1048576) : QStringLiteral("—")).rightJustified(5,QChar(0x2007))));
@@ -6236,7 +6236,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     const QString path=has_active_document()?session().path:QString();
     const QString size=has_active_document()?QObject::tr("Unsaved"):QStringLiteral("—");
     const auto format=[](qint64 n){return QLocale().formattedDataSize(n,1);};
-    const auto scratch=disk->latest.path.isEmpty()?QStringLiteral("…"):format(disk->latest.used);
+    const auto scratch=disk->latest.path.isEmpty()?QStringLiteral("…"):QLocale().toString(disk->latest.used / 1e6, 'f', 1) + QStringLiteral(" MB");
             return QObject::tr("File: %1\nScratch folder: %2\nRecovery folder: %3\nPatchy temporary and recovery files: %4\nDisk space available: %5")
               .arg(path.isEmpty()?size:path,disk->latest.path,disk->latest.recovery,scratch,
                    disk->latest.free>=0 ? format(disk->latest.free) : QStringLiteral("—"));

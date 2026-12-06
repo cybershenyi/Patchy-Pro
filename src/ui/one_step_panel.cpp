@@ -361,8 +361,8 @@ void OneStepPanel::dragEnterEvent(QDragEnterEvent* e) {
 void OneStepPanel::dragMoveEvent(QDragMoveEvent* e) { if (!accept_drag(e,false)) e->ignore(); }
 void OneStepPanel::dropEvent(QDropEvent* e) { if (!accept_drag(e,true)) e->ignore(); }
 bool OneStepPanel::handle_pointer_event(QObject* watched,QEvent* event) {
-  if (open_ && ((watched == tabs_ && event->type() == QEvent::Resize) ||
-                (watched == tabs_->tabBar() && (event->type() == QEvent::Show || event->type() == QEvent::Hide))))
+  if (open_ && ((watched == tabs_ && (event->type() == QEvent::Resize || event->type() == QEvent::LayoutRequest)) ||
+                (watched == tabs_->tabBar() && (event->type() == QEvent::Show || event->type() == QEvent::Hide || event->type() == QEvent::Move || event->type() == QEvent::Resize))))
     set_position(false);
   if (open_ && isVisible() && (event->type()==QEvent::MouseMove || event->type()==QEvent::MouseButtonRelease)) {
     auto* canvas = qobject_cast<CanvasWidget*>(watched);

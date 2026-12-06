@@ -236,6 +236,12 @@ class FocusTools final : public QWidget {
       active_.insert(index);
       return true;
     }
+    const auto sound = static_cast<FocusSound>(index);
+    const auto path = focus_recording_path(sound,QStringLiteral(".m4a"));
+    if (QFileInfo::exists(path) && start_focus_file(path,trackVolume(index),sound)) {
+      active_.insert(index);
+      return true;
+    }
     if (!sounds_.contains(index)) sounds_[index] = build_focus_wav(static_cast<FocusSound>(index));
     if (!start_focus_audio(static_cast<FocusSound>(index), sounds_[index], trackVolume(index))) return false;
     active_.insert(index);
@@ -801,7 +807,7 @@ class FocusTools final : public QWidget {
     settings.setValue(migrated, true);
   }
 
-  void updateRadioMenu(QMenu* menu) {
+  void updateRadioMenu(QMenu* menu, bool ambience = false) {
     menu->clear();
     const auto addSource = [this,menu](const QUrl& url, const QString& title) {
 #if defined(Q_OS_MACOS) || defined(PATCHY_WINDOWS_RADIO)
@@ -827,6 +833,13 @@ class FocusTools final : public QWidget {
       menu->addAction(title,this,[this,url,title]{openRadio(url,title);});
 #endif
     };
+    if (ambience) {
+      addSource(neteasePage(QStringLiteral("https://music.163.com/djradio?id=1231368766")),label("影视飓风白噪音","MediaStorm ambience"));
+#if defined(Q_OS_MACOS) || defined(PATCHY_WINDOWS_RADIO)
+      if (auto* window = qobject_cast<QMainWindow*>(status_->window())) addRadioControls(menu,window);
+#endif
+      return;
+    }
     const auto playlist = label("冒险岛 AI 翻奏音乐 BGM","MapleStory AI Covers BGM");
     const QUrl radio(QStringLiteral("https://music.163.com/#/djradio?id=1502968985"));
     addSource(radio, playlist);
@@ -958,6 +971,11 @@ class FocusTools final : public QWidget {
       localRow->addWidget(local, 1);
       localRow->addWidget(browse);
       page->addLayout(localRow);
+      auto* online = new QPushButton(label("在线白噪音 · 影视飓风","Online ambience · MediaStorm"),panel);
+      auto* stationMenu = new QMenu(online);
+      online->setMenu(stationMenu);
+      connect(stationMenu,&QMenu::aboutToShow,stationMenu,[this,stationMenu] { updateRadioMenu(stationMenu,true); });
+      page->addWidget(online);
 
       // Keep the popup anchored above the status bar as mix rows are selected.
       auto* mixer = new QWidget(panel);

@@ -39782,10 +39782,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation>보내기</translation>
     </message>
     <message>
-        <source>Medium area</source>
-        <translation>중간 범위</translation>
-    </message>
-    <message>
         <source>Large area</source>
         <translation>넓은 범위</translation>
     </message>
@@ -39872,10 +39868,6 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Submitted %1</source>
         <translation>제출 시각 %1</translation>
-    </message>
-    <message>
-        <source>%1 px per side</source>
-        <translation>각 변 %1 px</translation>
     </message>
     <message>
         <source>Deep blend:</source>

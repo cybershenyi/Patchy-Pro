@@ -1,4 +1,7 @@
 #include <QSplitter>
+#include <QShortcut>
+#include <QStyledItemDelegate>
+#include <QStandardItemModel>
 #include <QButtonGroup>
 #include <QStackedWidget>
 #include "ui/studio_controls.hpp"
@@ -88,6 +91,27 @@
 namespace patchy::ui {
 namespace {
 
+class StudioAccountPicker final : public QComboBox {
+public:
+  using QComboBox::QComboBox;
+protected:
+  void showPopup() override {
+    view()->viewport()->installEventFilter(this);
+    QComboBox::showPopup();
+  }
+  bool eventFilter(QObject* watched,QEvent* event) override {
+    if (watched==view()->viewport() && event->type()==QEvent::MouseButtonRelease) {
+      auto* mouse=static_cast<QMouseEvent*>(event);
+      const auto index=view()->indexAt(mouse->position().toPoint());
+      if (mouse->button()==Qt::LeftButton && index.isValid()) {
+        setItemData(index.row(),index.data(Qt::CheckStateRole).toInt()==Qt::Checked ? Qt::Unchecked : Qt::Checked,Qt::CheckStateRole);
+        setCurrentIndex(index.row());
+        return true;
+      }
+    }
+    return QComboBox::eventFilter(watched,event);
+  }
+};
 constexpr int kLayerNamePromptChars = 48;
 
 QString layer_name_for_prompt(const QString& prompt, int index, int count, const QString& service) {
@@ -841,8 +865,8 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
 namespace {
 
 QImage selection_thumbnail(const CanvasWidget& canvas, const QImage& composite, QRect bounds, int expansion) {
-  const int grow = openai::selection_expansion_pixels(bounds.size(), expansion);
-  bounds = bounds.adjusted(-grow, -grow, grow, grow).intersected(composite.rect());
+  const auto grow = openai::selection_expansion_pixels(bounds.size(), expansion);
+  bounds = bounds.adjusted(-grow.width(), -grow.height(), grow.width(), grow.height()).intersected(composite.rect());
   const int padding = std::max(3, std::max(bounds.width(), bounds.height()) / 8);
   const QRect crop = bounds.adjusted(-padding, -padding, padding, padding).intersected(composite.rect());
   if (crop.isEmpty()) return {};
@@ -864,7 +888,7 @@ QImage selection_thumbnail(const CanvasWidget& canvas, const QImage& composite, 
     }
   }
   const QImage selected = mask;
-  if (grow > 0) mask = openai::dilate_coverage(mask, qRound(double(grow) * size.width() / crop.width()));
+  if (!grow.isNull()) mask = openai::dilate_coverage(mask, QSize(qRound(double(grow.width()) * size.width() / crop.width()), qRound(double(grow.height()) * size.height() / crop.height())));
   const auto edge = [](const QImage& plane,int x,int y) {
     const auto on = [&](int i,int j){return plane.rect().contains(i,j) && plane.constScanLine(j)[i] != 0;};
     return on(x,y) && (!on(x-1,y) || !on(x+1,y) || !on(x,y-1) || !on(x,y+1));
@@ -875,7 +899,7 @@ QImage selection_thumbnail(const CanvasWidget& canvas, const QImage& composite, 
       const auto alpha = mask.constScanLine(y)[x];
       if (edge(selected,x,y)) {
         row[x] = qRgb(39, 164, 255);
-      } else if (grow && edge(mask,x,y) && (x+y)%8 < 5) {
+      } else if (!grow.isNull() && edge(mask,x,y) && (x+y)%8 < 5) {
         row[x] = qRgb(255,255,255);
       } else {
         const int light = 128 + alpha / 2;
@@ -1465,8 +1489,8 @@ bool MainWindow::openai_masked_source(std::int64_t* session_id, QRect* region, Q
   // No selection (Edit): the whole canvas, fully covered (Seth, 2026-11-06).
   const QRect canvas_rect(0, 0, doc.width(), doc.height());
   // Edit (whole_when_none) sends a crop around the selection, Remove the wider context.
-  const int grow = selected ? openai::selection_expansion_pixels(bounds->size(), expansion) : 0;
-  const QRect editable = selected ? bounds->adjusted(-grow,-grow,grow,grow).intersected(canvas_rect) : canvas_rect;
+  const auto grow = selected ? openai::selection_expansion_pixels(bounds->size(), expansion) : QSize(0,0);
+  const QRect editable = selected ? bounds->adjusted(-grow.width(),-grow.height(),grow.width(),grow.height()).intersected(canvas_rect) : canvas_rect;
   QRect area = editable;
   if (selected && include_surroundings) {
     const int scope = scope_override >= 0 ? scope_override : std::clamp(app_settings().value("imageServices/removeScope",0).toInt(),0,2);
@@ -1484,7 +1508,7 @@ bool MainWindow::openai_masked_source(std::int64_t* session_id, QRect* region, Q
   } else {
     cover_image.fill(255);
   }
-  if (grow > 0) cover_image = openai::dilate_coverage(cover_image, grow);
+  if (!grow.isNull()) cover_image = openai::dilate_coverage(cover_image, grow);
   *session_id = session().session_id;
   *region = area;
   *context = display_qimage_from_pixel_buffer(
@@ -1934,6 +1958,21 @@ bool MainWindow::openai_write_into_layer(std::int64_t session_id, LayerId layer_
 
 namespace {
 
+class GenerationRecordDelegate final : public QStyledItemDelegate {
+ public:
+  using QStyledItemDelegate::QStyledItemDelegate;
+  void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
+    QStyledItemDelegate::paint(painter,option,index);
+    if (index.data(Qt::UserRole + 1).toBool()) {
+      painter->save();
+      painter->setPen(QPen(theme().status_error_mark, 2));
+      painter->setBrush(Qt::NoBrush);
+      painter->drawRect(option.rect.adjusted(1,1,-2,-2));
+      painter->restore();
+    }
+  }
+};
+
 class ImageStudioPreview final : public QWidget {
 public:
   using QWidget::QWidget;
@@ -1962,6 +2001,7 @@ void MainWindow::open_image_generation_accounts(QWidget* owner) {
   open_image_generation_studio();
   auto* panel = findChild<QDialog*>("studioImageGenerationWindow", Qt::FindDirectChildrenOnly);
   if (!panel) return;
+  panel->setProperty("returnToCaller",owner != nullptr);
   auto* targetOwner = owner ? owner->windowHandle() : windowHandle();
   if (auto* handle = panel->windowHandle(); handle && handle->transientParent() != targetOwner) {
     panel->hide();
@@ -2024,14 +2064,19 @@ void MainWindow::open_image_generation_studio() {
   accountLayout->setContentsMargins(20,15,20,18);
   auto* accountHeader = new QHBoxLayout;
   auto* back = new QPushButton(l("返回创作台", "Back to image studio"),accountPage);
-  auto* accountHeading = new QLabel(l("API 账户", "API accounts"),accountPage);
+  auto* accountHeading = new QLabel(l("API 控制台", "API Console"),accountPage);
   auto accountFont = accountHeading->font();
   accountFont.setPixelSize(24);
   accountHeading->setFont(accountFont);
   accountHeader->addWidget(accountHeading);
   accountHeader->addStretch();
   accountHeader->addWidget(back);
-  accountLayout->addLayout(accountHeader);
+  auto* accountTitleArea = new QWidget(accountPage);
+  accountHeader->setContentsMargins(0,0,0,0);
+  accountTitleArea->setLayout(accountHeader);
+  accountLayout->addWidget(accountTitleArea);
+  bind_window_drag_area(*panel,*accountTitleArea);
+  bind_window_drag_area(*panel,*accountHeading);
   auto* imageAccounts = new QToolButton(accountPage);
   imageAccounts->setObjectName("apiAccountsImageTab");
   auto* assistantAccounts = new QToolButton(accountPage);
@@ -2087,7 +2132,7 @@ void MainWindow::open_image_generation_studio() {
   auto* modelRow = new QHBoxLayout;
   left->addWidget(new QLabel(l("模型", "Model"),composer));
   left->addLayout(modelRow);
-  auto* service = new QComboBox(panel);
+  auto* service = new StudioAccountPicker(panel);
   service->setObjectName("imageStudioService");
   auto* model = new QComboBox(panel);
   model->setObjectName("imageStudioModel");
@@ -2119,6 +2164,7 @@ void MainWindow::open_image_generation_studio() {
   left->addWidget(status);
   auto* list = new QListWidget(results);
   list->setObjectName("imageStudioTasks");
+  list->setItemDelegate(new GenerationRecordDelegate(list));
   list->setIconSize({68, 49});
   list->setViewMode(QListView::IconMode);
   list->setFlow(QListView::LeftToRight);
@@ -2134,7 +2180,12 @@ void MainWindow::open_image_generation_studio() {
   previewHeader->addStretch();
   auto* previewSize = new QLabel(results);
   previewHeader->addWidget(previewSize);
+  auto* taskStatus = new QLabel(results);
+  taskStatus->setObjectName("imageStudioTaskStatus");
+  taskStatus->setWordWrap(true);
+  taskStatus->setTextFormat(Qt::PlainText);
   right->addLayout(previewHeader);
+  right->addWidget(taskStatus);
   right->addWidget(preview,1);
   preview->setMinimumSize(220, 180);
   preview->setProperty("emptyPreviewText", l("描述你想生成的图像，或添加参考图", "Describe an image or attach a reference"));
@@ -2189,8 +2240,9 @@ void MainWindow::open_image_generation_studio() {
   auto* exportImage = new QPushButton(l("导出 PNG", "Export PNG"), panel);
   auto* newDocument = new QPushButton(l("打开为新文档", "Open as new document"), panel);
   auto* addLayer = new QPushButton(l("放入当前文档", "Insert into current document"), panel);
+  auto* smartLayer = new QPushButton(l("作为智能对象置入", "Insert as Smart Object"), panel);
   actions->addStretch();
-  for (auto* button : {exportImage, newDocument, addLayer}) actions->addWidget(button);
+  for (auto* button : {exportImage, newDocument, addLayer, smartLayer}) actions->addWidget(button);
   right->addLayout(actions);
   auto* historyHeader = new QHBoxLayout;
   historyHeader->addWidget(new QLabel(l("生成记录", "Generation history"),results));
@@ -2247,12 +2299,14 @@ void MainWindow::open_image_generation_studio() {
     openai::GenerateRequest request;
     QImage result;
     bool failed{};
+    QString status;
   };
   struct State {
     explicit State(QWidget* owner) : client(owner) {}
     openai::Client client;
     QList<OpenAiImagesDialog::GenerationAccount> accounts;
     QList<Task> tasks;
+    std::vector<std::unique_ptr<openai::Client>> active;
     std::vector<QImage> references;
     QImage automaticReference;
     QImage lastSelection;
@@ -2277,9 +2331,17 @@ void MainWindow::open_image_generation_studio() {
     state->accounts.removeIf([&](const auto& account) {
       return !settings.value(account.id+"studioEnabled",true).toBool();
     });
+    QSet<QString> checked;
+    for (int i=0; i<service->count(); ++i)
+      if (service->itemData(i,Qt::CheckStateRole).toInt()==Qt::Checked) checked.insert(service->itemData(i).toString());
     QSignalBlocker guard(service);
     service->clear();
-    for (const auto& account : state->accounts) service->addItem(account.name, account.id);
+    for (const auto& account : state->accounts) {
+      service->addItem(account.name, account.id);
+      auto* item = static_cast<QStandardItemModel*>(service->model())->item(service->count()-1);
+      item->setCheckable(true);
+      item->setCheckState(checked.contains(account.id) ? Qt::Checked : Qt::Unchecked);
+    }
     const auto wanted = selected.isEmpty() ? app_settings().value("imageStudio/account").toString() : selected;
     service->setCurrentIndex(std::max(0, service->findData(wanted)));
   };
@@ -2342,6 +2404,9 @@ void MainWindow::open_image_generation_studio() {
   width->setValue(app_settings().value("imageStudio/width", 1024).toInt());
   height->setValue(app_settings().value("imageStudio/height", 1024).toInt());
   count->setValue(app_settings().value("imageStudio/count", 1).toInt());
+  const auto rememberModel = [=](const QString& text) { app_settings().setValue("imageStudio/model/" + service->currentData().toString(),text); };
+  connect(model->lineEdit(), &QLineEdit::textEdited, panel, rememberModel);
+  connect(model, &QComboBox::textActivated, panel, rememberModel);
   connect(service, &QComboBox::currentIndexChanged, panel, [=] { loadModels(); });
   connect(model, &QComboBox::currentTextChanged, panel, [=] { refreshPortrait(); updateOptions(); });
   connect(size, &QComboBox::currentIndexChanged, panel, [=] { updateOptions(); });
@@ -2349,14 +2414,25 @@ void MainWindow::open_image_generation_studio() {
     pages->setCurrentIndex(1);
     imageAccounts->click();
   });
-  connect(back, &QPushButton::clicked, panel, [pages] { pages->setCurrentIndex(0); });
+  const auto returnFromAccounts = [=] {
+    if (panel->property("returnToCaller").toBool()) panel->close();
+    else pages->setCurrentIndex(0);
+  };
+  connect(back,&QPushButton::clicked,panel,returnFromAccounts);
+  auto* escape = new QShortcut(QKeySequence(Qt::Key_Escape),panel);
+  connect(escape,&QShortcut::activated,panel,[=] {
+    if (pages->currentIndex()==1) returnFromAccounts(); else panel->close();
+  });
   connect(pages, &QStackedWidget::currentChanged, panel, [=](int index) {
     if (index == 1) {
       const auto area = panel->screen()->availableGeometry().adjusted(8, 24, -8, -8);
-      panel->resize(std::min(panel->width(), area.width()), area.height());
-      panel->move(std::clamp(panel->x(), area.left(), std::max(area.left(), area.right() - panel->width() + 1)), area.top());
+      panel->setWindowTitle(l("API 控制台","API Console"));
+      const int height = std::min(area.height()-16, accountHost->widget()->sizeHint().height()+100);
+      panel->resize(std::min(panel->width(), area.width()),height);
+      panel->move(std::clamp(panel->x(), area.left(), std::max(area.left(), area.right() - panel->width() + 1)), area.center().y()-panel->height()/2);
       return;
     }
+    panel->setWindowTitle(l("AI 生图","AI image generation"));
     const auto draftModel = model->currentText();
     const auto account = service->currentData();
     loadAccounts();
@@ -2494,53 +2570,65 @@ void MainWindow::open_image_generation_studio() {
   const auto updatePreview = [=](int row) {
     preview->image = row >= 0 && row < state->tasks.size() ? state->tasks[row].result : QImage();
     preview->update();
+    taskStatus->setText(row >= 0 && row < state->tasks.size() ? state->tasks[row].status : QString{});
     previewSize->setText(preview->image.isNull() ? QString{} :
                          QStringLiteral("%1 × %2").arg(preview->image.width()).arg(preview->image.height()));
     retry->setEnabled(row >= 0 && row < state->tasks.size() && state->tasks[row].failed && !state->busy);
-    for (auto* button : {exportImage, newDocument, addLayer}) button->setEnabled(!preview->image.isNull());
+    for (auto* button : {exportImage, newDocument, addLayer, smartLayer}) button->setEnabled(!preview->image.isNull());
   };
   updatePreview(-1);
   connect(list, &QListWidget::currentRowChanged, panel, updatePreview);
   const auto submit = [=](openai::GenerateRequest request, const QString& accountId) {
-    if (state->busy) return;
-    loadAccounts();
+
     auto it = std::find_if(state->accounts.cbegin(), state->accounts.cend(), [&](const auto& account) { return account.id == accountId; });
-    if (it == state->accounts.cend() || !configureClient(*it)) return;
+    if (it == state->accounts.cend()) return;
+    const auto account = *it;
     request.compatible_fields = it->provider == openai::Provider::Compatible;
     const int row = static_cast<int>(state->tasks.size());
-    state->tasks.append(Task{accountId, request, {}, false});
+    state->tasks.append(Task{accountId, request, {}, false, l("生成中…","Generating…")});
     list->addItem(request.model + " · " + l("生成中…", "Generating…"));
     list->setCurrentRow(row);
+    const auto fail = [=](const QString& error) {
+      auto& task = state->tasks[row];
+      task.failed = true;
+      task.status = error;
+      list->item(row)->setText(request.model + " · " + l("生成失败","Failed"));
+      list->item(row)->setData(Qt::UserRole + 1,true);
+      list->item(row)->setToolTip(error);
+      updatePreview(list->currentRow());
+    };
+    if (account.key.isEmpty()) { fail(l("请先填写 API 密钥","Add an API key first")); return; }
+    auto* client = state->active.emplace_back(std::make_unique<openai::Client>(panel)).get();
+    client->set_provider(account.provider);
+    client->set_base_url(account.endpoint);
+    client->set_api_key(account.key);
     setBusy(true);
-    status->setText(l("正在生成…", "Generating…"));
-    state->client.generate(request, [=](openai::GenerateResult result) {
+    const auto finished = [=] {
+      QTimer::singleShot(0,panel,[=] {
+        std::erase_if(state->active,[client](const auto& entry) {return entry.get()==client;});
+        setBusy(!state->active.empty());
+      });
+    };
+    client->generate(request, [=](openai::GenerateResult result) {
       if (result.images.empty()) {
-        state->tasks[row].failed = true;
-        list->item(row)->setText(request.model + " · " + l("没有返回图片", "No image returned"));
-        status->setText(l("没有返回图片", "No image returned"));
+        fail(l("没有返回图片","No image returned"));
       } else {
         for (size_t i = 0; i < result.images.size(); ++i) {
           const int index = i == 0 ? row : static_cast<int>(state->tasks.size());
           if (i != 0) {
-            state->tasks.append(Task{accountId, request, {}, false});
+            state->tasks.append(Task{accountId, request, {}, false, l("生成中…","Generating…")});
             list->addItem(QString());
           }
           auto& task = state->tasks[index];
+          task.status = l("生成完成","Generation complete");
           task.result = result.images[i];
           list->item(index)->setText(request.model + QStringLiteral(" · %1×%2").arg(task.result.width()).arg(task.result.height()));
           list->item(index)->setIcon(QPixmap::fromImage(task.result.scaled(48, 48, Qt::KeepAspectRatio, Qt::SmoothTransformation)));
         }
-        list->setCurrentRow(row);
-        updatePreview(row);
-        status->setText(l("生成完成", "Generation complete"));
+        updatePreview(list->currentRow());
       }
-      setBusy(false);
-    }, [=](const QString& error) {
-      state->tasks[row].failed = true;
-      list->item(row)->setText(request.model + " · " + l("生成失败", "Failed"));
-      list->item(row)->setToolTip(error);
-      status->setText(error);
-      setBusy(false);
+      finished();
+    }, [=](const QString& error) { fail(error); finished();
     });
   };
   connect(generate, &QPushButton::clicked, panel, [=] {
@@ -2577,7 +2665,15 @@ void MainWindow::open_image_generation_studio() {
     settings.setValue("imageStudio/width", width->value());
     settings.setValue("imageStudio/height", height->value());
     settings.setValue("imageStudio/count", request.count);
-    submit(std::move(request), id);
+    bool checked = false;
+    for (int i=0; i<service->count(); ++i) {
+      if (service->itemData(i,Qt::CheckStateRole).toInt()!=Qt::Checked) continue;
+      checked = true;
+      const auto& account = state->accounts.at(i);
+      request.model = settings.value("imageStudio/model/" + account.id,account.model).toString();
+      submit(request,account.id);
+    }
+    if (!checked) submit(std::move(request),id);
   });
   connect(retry, &QPushButton::clicked, panel, [=] {
     const int row = list->currentRow();
@@ -2596,8 +2692,15 @@ void MainWindow::open_image_generation_studio() {
     if (!has_active_document()) { status->setText(l("请先打开一个文档", "Open a document first")); return; }
     add_openai_generated_layers(openai_target_session_id(), {preview->image}, {}, false);
   });
+  connect(smartLayer,&QPushButton::clicked,panel,[=,this]{
+    if (preview->image.isNull()) return;
+    if (!has_active_document()) { status->setText(l("请先打开一个文档","Open a document first")); return; }
+    LayerId id{};
+    if (add_openai_generated_layers(openai_target_session_id(), {preview->image}, {}, false, &id))
+      convert_layers_to_smart_object({id});
+  });
   // Drop network callbacks before Qt tears down the controls they reference.
-  connect(panel, &QDialog::finished, panel, [state] { state->client.cancel(); });
+  connect(panel, &QDialog::finished, panel, [state] { state->client.cancel(); for (auto& client : state->active) client->cancel(); });
   panel->show();
 }
 

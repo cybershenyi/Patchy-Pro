@@ -29,6 +29,7 @@
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QScrollArea>
+#include <QScreen>
 #include <QScrollBar>
 #include <QSet>
 #include <QSignalBlocker>
@@ -570,9 +571,21 @@ void show_recommended_hotkeys(QWidget* parent, const HotkeyRegistry& registry) {
   layout->addWidget(table);
   auto* credit = new QLabel(zh ? QStringLiteral("居中快捷键灵感来自水球泡老师，画笔大小快捷键灵感来自苗苗老师。")
                                : QStringLiteral("Alignment shortcuts inspired by Shuiqiupao. Brush size shortcuts inspired by Miaomiao."), page);
-  set_themed_style(*credit, QStringLiteral("QLabel { color:@text_secondary; font-size:10px; }"));
+  set_themed_style(*credit, QStringLiteral("QLabel { color:@text_secondary; font-size:9px; }"));
   layout->addWidget(credit);
-  page->resize(610, 410);
+  credit->setWordWrap(true);
+  auto* anchor = parent->window()->findChild<QWidget*>("welcomeHotkeys");
+  if (anchor && anchor->isVisible()) {
+    const QRect screen = anchor->screen()->availableGeometry().adjusted(6, 6, -6, -6);
+    const QPoint below = anchor->mapToGlobal(anchor->rect().bottomRight() + QPoint(0, 3));
+    const int width = std::min(screen.width(), 360);
+    const int height = std::clamp(screen.bottom() - below.y(), std::min(180,screen.height()), std::min(620,screen.height()));
+    page->resize(width,height);
+    page->move(std::clamp(below.x() - width,screen.left(),screen.right()-width+1),
+               std::clamp(below.y(),screen.top(),screen.bottom()-height+1));
+  } else {
+    page->resize(460,410);
+  }
   page->show();
 }
 

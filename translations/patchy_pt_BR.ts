@@ -39923,10 +39923,6 @@ Esta ação não pode ser desfeita. Os arquivos em si não são excluídos.</tra
         <translation>Distribuir</translation>
     </message>
     <message>
-        <source>Medium area</source>
-        <translation>Área média</translation>
-    </message>
-    <message>
         <source>Large area</source>
         <translation>Área grande</translation>
     </message>
@@ -40013,10 +40009,6 @@ Esta ação não pode ser desfeita. Os arquivos em si não são excluídos.</tra
     <message>
         <source>Submitted %1</source>
         <translation>Enviado em %1</translation>
-    </message>
-    <message>
-        <source>%1 px per side</source>
-        <translation>%1 px por lado</translation>
     </message>
     <message>
         <source>Deep blend:</source>

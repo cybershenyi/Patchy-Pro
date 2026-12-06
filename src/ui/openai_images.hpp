@@ -181,7 +181,7 @@ struct ExpandFrame {
 // least 160 px, each way. Measured live (docs/openai-images.md#edit-lab), that crop came back
 // sharper inside the selection and changed less around it than the whole picture did.
 [[nodiscard]] QRect surrounding_region(QRect bounds,QSize canvas,int scope);
-[[nodiscard]] int selection_expansion_pixels(QSize bounds, int mode);
+[[nodiscard]] QSize selection_expansion_pixels(QSize bounds, int mode);
 [[nodiscard]] QRect context_region(QRect selection_bounds, QSize canvas, bool tight = false);
 
 // The request images for a masked edit. `context` is the visible image over the region and
@@ -227,6 +227,7 @@ struct MaskedEditImages {
 [[nodiscard]] int seam_band(QSize selection_size);
 // A square max filter of `radius` px over a Format_Grayscale8 coverage plane.
 [[nodiscard]] QImage dilate_coverage(const QImage& coverage, int radius);
+[[nodiscard]] QImage dilate_coverage(const QImage& coverage, QSize radii);
 // A gaussian-like blur (three box passes) of a Format_Grayscale8 plane, sigma about `sigma`.
 [[nodiscard]] QImage feather_coverage(const QImage& coverage, double sigma);
 // `result` (RGBA8) with each color channel shifted by the mean difference from `original`

@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.26)
 
 project(
   Patchy
-  VERSION 1.47.57
+  VERSION 1.47.58
   DESCRIPTION "A native, PSD-oriented image editor foundation"
   LANGUAGES CXX
 )
@@ -2224,7 +2224,7 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       # wintrust, crypt32: the one-click update checks the installer's Authenticode signer
     # (update_installer.cpp).
     # shlwapi: SHCreateStreamOnFileEx for the WIA book-scan transfers (scanner_session_win.cpp).
-    target_link_libraries(patchy_ui PUBLIC wiaguid shlwapi winmm ws2_32 wintrust crypt32 dxgi)
+    target_link_libraries(patchy_ui PUBLIC wiaguid shlwapi winmm mfplat mfreadwrite mfuuid ws2_32 wintrust crypt32 dxgi)
     endif()
     patchy_configure_target(patchy_ui)
 

@@ -39782,10 +39782,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation>配る</translation>
     </message>
     <message>
-        <source>Medium area</source>
-        <translation>中範囲</translation>
-    </message>
-    <message>
         <source>Large area</source>
         <translation>広範囲</translation>
     </message>
@@ -39872,10 +39868,6 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Submitted %1</source>
         <translation>送信日時 %1</translation>
-    </message>
-    <message>
-        <source>%1 px per side</source>
-        <translation>各辺 %1 px</translation>
     </message>
     <message>
         <source>Deep blend:</source>

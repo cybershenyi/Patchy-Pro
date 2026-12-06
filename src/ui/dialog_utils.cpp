@@ -3931,6 +3931,10 @@ std::optional<QColor> screen_color_at_global_position(QPoint global_position) {
   return image.pixelColor(0, 0);
 }
 
+void bind_window_drag_area(QDialog& dialog, QWidget& area) {
+  area.installEventFilter(new DialogChromeDragFilter(dialog, &area));
+}
+
 void suppress_native_tab_bar_base(QTabWidget& tabs) {
   if (auto* tab_bar = tabs.tabBar(); tab_bar != nullptr) {
     tab_bar->setDrawBase(false);

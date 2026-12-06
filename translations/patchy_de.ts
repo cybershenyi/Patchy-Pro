@@ -39923,10 +39923,6 @@ Dies kann nicht rückgängig gemacht werden. Die Dateien selbst werden nicht gel
         <translation>Verteilen</translation>
     </message>
     <message>
-        <source>Medium area</source>
-        <translation>Mittlerer Bereich</translation>
-    </message>
-    <message>
         <source>Large area</source>
         <translation>Großer Bereich</translation>
     </message>
@@ -40013,10 +40009,6 @@ Dies kann nicht rückgängig gemacht werden. Die Dateien selbst werden nicht gel
     <message>
         <source>Submitted %1</source>
         <translation>Gesendet am %1</translation>
-    </message>
-    <message>
-        <source>%1 px per side</source>
-        <translation>%1 px je Seite</translation>
     </message>
     <message>
         <source>Deep blend:</source>

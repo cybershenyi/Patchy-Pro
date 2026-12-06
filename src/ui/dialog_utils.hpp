@@ -517,6 +517,7 @@ void move_pointer_to_global_position(QPoint global_position);
 // whole empty area next to the tabs bright white on the dark theme; on Windows it
 // stays covered until the tabs overflow, when a 1px white base line shows through
 // the transparent scroll buttons at the bar's right edge.
+void bind_window_drag_area(QDialog& dialog, QWidget& area);
 void suppress_native_tab_bar_base(QTabWidget& tabs);
 // Plain letter keys answer the box (native-message-box style; Qt itself only
 // wires Alt+mnemonic): Y/N for Yes/No, S/D for Save/Discard, and Y/N also

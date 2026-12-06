@@ -39923,10 +39923,6 @@ Esta acción no se puede deshacer. Los archivos en sí no se eliminan.</translat
         <translation>Repartir</translation>
     </message>
     <message>
-        <source>Medium area</source>
-        <translation>Área mediana</translation>
-    </message>
-    <message>
         <source>Large area</source>
         <translation>Área grande</translation>
     </message>
@@ -40013,10 +40009,6 @@ Esta acción no se puede deshacer. Los archivos en sí no se eliminan.</translat
     <message>
         <source>Submitted %1</source>
         <translation>Enviado el %1</translation>
-    </message>
-    <message>
-        <source>%1 px per side</source>
-        <translation>%1 px por lado</translation>
     </message>
     <message>
         <source>Deep blend:</source>

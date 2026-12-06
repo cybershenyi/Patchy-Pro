@@ -39923,10 +39923,6 @@ L&apos;operazione non può essere annullata. I file stessi non vengono eliminati
         <translation>Distribuisci</translation>
     </message>
     <message>
-        <source>Medium area</source>
-        <translation>Area media</translation>
-    </message>
-    <message>
         <source>Large area</source>
         <translation>Area grande</translation>
     </message>
@@ -40013,10 +40009,6 @@ L&apos;operazione non può essere annullata. I file stessi non vengono eliminati
     <message>
         <source>Submitted %1</source>
         <translation>Inviato il %1</translation>
-    </message>
-    <message>
-        <source>%1 px per side</source>
-        <translation>%1 px per lato</translation>
     </message>
     <message>
         <source>Deep blend:</source>

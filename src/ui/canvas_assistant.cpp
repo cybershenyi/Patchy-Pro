@@ -62,6 +62,10 @@ QList<Provider> accounts(){
   }
   return list;
 }
+QString model_label(const Provider& account) {
+  if (account.model.isEmpty() || account.name == account.model) return account.name;
+  return account.name + QStringLiteral(" · ") + account.model;
+}
 auto chatVault(int i,const QString& address){
   return openai::make_account_key_store(QUuid::createUuidV5(QUuid("{715e4f98-451c-435f-98a7-ea51a353bcec}"),QString::number(i)+address).toString());
 }
@@ -227,7 +231,7 @@ public:
     provider->setObjectName("assistantProvider");
     provider->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     provider->setMinimumContentsLength(12);
-    for (const auto& account : accounts()) provider->addItem(account.name);
+    for (const auto& account : accounts()) provider->addItem(model_label(account));
     fit_combo_popup_to_entries(*provider);
     top->addWidget(provider, 1);
     auto* portrait = new QToolButton(main);
@@ -440,7 +444,8 @@ public:
                     n == 3 ? assistant_text("分析并准备", "Prepare task") : photo ? assistant_text("开始评分", "Score photo") : assistant_text("提交识别", "Analyze"));
       new_chat_->setVisible(chat);
       for (auto* widget : QList<QWidget*>{words,attach,mic,thumbnails}) widget->setVisible(!photo);
-      photoScope->setVisible(photo);
+      photoScope->setVisible(photo || chat);
+
       photoPreview->setVisible(photo);
       dockPhotoButton->setVisible(photo);
       layerActions->setVisible(!photo && !chat);
@@ -452,6 +457,7 @@ public:
       provider->setCurrentIndex(app_settings().value(route(),0).toInt());
       app_settings().setValue("assistant/lastTask",n);
       if (n==1 || n==2) app_settings().setValue("assistant/lastPhotoTask",n);
+      if (n==ask_mode_) photoScope->setCurrentIndex(0);
       updateMode(n);
       invalidate();
       if (n == ask_mode_) show_chat_history();
@@ -473,7 +479,7 @@ public:
       fit_combo_popup_to_entries(*mode);
       const auto available = accounts();
       for (int index=0; index<std::min(provider->count(), int(available.size())); ++index)
-        provider->setItemText(index,available[index].name);
+        provider->setItemText(index,model_label(available[index]));
       updatePortrait();
       renameLayers->setText(assistant_text("一键重命名图层", "Rename layers"));
       renameLayers->setToolTip(assistant_text("提交当前文档的图层预览并批量改名", "Analyze previews and rename layers in the current document"));
@@ -505,12 +511,17 @@ public:
     };
     photoTimer.setInterval(280);
     connect(&photoTimer,&QTimer::timeout,this,[this] {
+      if (isVisible() && mode->currentIndex() == ask_mode_) {
+        const bool selected = access_.photoRegion && !access_.photoRegion().isEmpty();
+        if (auto* choices = qobject_cast<QStandardItemModel*>(photoScope->model())) choices->item(1)->setEnabled(selected);
+        if (!selected) photoScope->setCurrentIndex(0);
+      }
       if (isVisible() && (mode->currentIndex() == 1 || mode->currentIndex() == 2)) refreshPhotoPreview();
     });
     photoTimer.start();
     provider->setCurrentIndex(app_settings().value(route(),0).toInt());
     connect(provider,&QComboBox::activated,this,[this](int i){app_settings().setValue(route(),i);invalidate();});
-    connect(settingsChanged(),&QAction::triggered,this,[this]{provider->clear();for(const auto& p:accounts())provider->addItem(p.name);provider->setCurrentIndex(app_settings().value(route(),0).toInt());invalidate();});
+    connect(settingsChanged(),&QAction::triggered,this,[this]{provider->clear();for(const auto& p:accounts())provider->addItem(model_label(p));provider->setCurrentIndex(app_settings().value(route(),0).toInt());invalidate();});
     config->setObjectName("assistantApiSettings");
     config->setEnabled(bool(access_.openAccounts));
     connect(config,&QPushButton::clicked,this,[this]{
@@ -1043,8 +1054,9 @@ private:
   void show_chat_history() {
     QStringList turns;
     const bool chinese = LocalizationManager::instance().current_language().startsWith("zh");
-    for (const auto& item : chat_history_) {
-      const auto message = item.toObject();
+    for (qsizetype i = 0; i < chat_history_.size(); ++i) {
+      const auto pairStart = chat_history_.size() - 2 - (i / 2) * 2;
+      const auto message = chat_history_.at(pairStart + i % 2).toObject();
       const bool user = message["role"].toString() == "user";
       const auto name = user ? (chinese ? QStringLiteral("你") : QStringLiteral("You"))
                              : (chinese ? QStringLiteral("助手") : QStringLiteral("Assistant"));
@@ -1054,7 +1066,7 @@ private:
     reviewScroll->setVisible(!turns.isEmpty());
     fitResult();
     QTimer::singleShot(0, reviewScroll, [scroll=reviewScroll] {
-      scroll->verticalScrollBar()->setValue(scroll->verticalScrollBar()->maximum());
+      scroll->verticalScrollBar()->setValue(scroll->verticalScrollBar()->minimum());
     });
   }
 
@@ -1072,8 +1084,18 @@ private:
     for (const auto& message : chat_history_) messages.append(message);
     QJsonArray parts;
     if (!question.isEmpty()) parts.append(QJsonObject{{"type","text"},{"text",question}});
-    for (const auto& image : images) parts.append(imagePart(image));
-    messages.append(QJsonObject{{"role","user"},{"content", images.isEmpty() ? QJsonValue(question) : QJsonValue(parts)}});
+    QStringList attachments = images;
+    if (attachments.isEmpty()) {
+      const bool selected = photoScope->currentIndex() == 1;
+      const auto source = currentPhoto(selected);
+      if (selected && source.isNull()) {
+        status->setText(assistant_text("请先选择画布区域", "Select a canvas area first."));
+        return;
+      }
+      if (!source.isNull()) attachments.append(jpeg(source, 1700));
+    }
+    for (const auto& image : attachments) parts.append(imagePart(image));
+    messages.append(QJsonObject{{"role","user"},{"content", attachments.isEmpty() ? QJsonValue(question) : QJsonValue(parts)}});
     QJsonObject body{{"model",modelName()},{"messages",messages}};
     if (index==0) body["enable_thinking"]=false;
     const auto summary = question.isEmpty() ? assistant_text("[附图 / Image attached]", "[Image attached]") : question;
@@ -1081,7 +1103,6 @@ private:
       chat_history_.append(QJsonObject{{"role","user"},{"content",summary}});
       chat_history_.append(QJsonObject{{"role","assistant"},{"content",reply.left(6000)}});
       while (chat_history_.size() > 12) { chat_history_.removeAt(0); chat_history_.removeAt(0); }
-      words->clear();
       while (!images.isEmpty() && thumbs->count() > 0) removeReference(0);
       show_chat_history();
       words->setFocus();

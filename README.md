@@ -2,7 +2,7 @@
 
 Patchy Pro 是一款支持分层 PSD 的开源图像编辑器。可以把图层拖到另一个工程，从截图中提取可编辑的文字，或把同一组选区和提示词交给多个模型试做。
 
-[English](README.en.md) · [下载已发布版本](https://github.com/ikun2027/Patchy-Pro/releases) · [中文更新日志](docs/releases/studio-v1.46.51-zh-CN.md) · [英文更新日志](docs/releases/studio-v1.46.51-en.md) · [完整功能清单](docs/studio-feature-inventory.md)
+[English](README.en.md) · [下载已发布版本](https://github.com/ikun2027/Patchy-Pro/releases) · [中文更新日志](docs/releases/studio-v1.47.52-zh-CN.md) · [英文更新日志](docs/releases/studio-v1.47.52-en.md) · [完整功能清单](docs/studio-feature-inventory.md)
 
 ## 功能总览
 
@@ -16,13 +16,13 @@ Patchy Pro 是一款支持分层 PSD 的开源图像编辑器。可以把图层�
 | 工时与订单要在两个地方记录 | 在欢迎页核对记录，双击单元格直接修改 | 工程记账 |
 | 换电脑后要重新配置快捷键和面板 | 一起导出工作区、动作和快捷键，再到新设备恢复 | 工作区备份 |
 
-![当前 Mac 验收版的发牌手，已配置与未配置的模型并列显示](docs/releases/images/studio51-dealer-light.png)
+![1.47.52 的 AI 生图创作台](docs/releases/images/studio52-image-studio-light.png)
 
 **安装**　Apple 芯片 Mac 可从 DMG 将应用拖入「应用程序」。本地验收包采用本地签名。Windows 用户请完整解压已发布的 ZIP，再运行其中的程序。
 
 ## 本版更新
 
-1.46.51 Beta 支持切换整副牌或单张卡牌的设计、在卡面选择生图模型版本，并为每个参与模型播放发牌动画。
+1.47.52 Beta 已合并上游 Patchy 1.47。发牌手可记住 1 至 8 个席位，支持切换整副牌或单张卡牌的设计、在卡面选择生图模型版本，并为每个参与模型播放发牌动画。
 
 本地 Mac 验收版支持原位编辑记账。AI 助手的中英文界面共用 API 账户工作台。F10 叠起两张图，分别飞向 PSD 归档和导出回执，落位后播放收尾动效。
 

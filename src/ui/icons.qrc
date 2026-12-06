@@ -16,6 +16,10 @@
     <file alias="images/rename-image.png">../../docs/releases/images/rename-image.png</file>
     <file alias="1.46.44.md">../../docs/releases/studio-v1.46.44-zh-CN.md</file>
     <file alias="1.46.47.md">../../docs/releases/studio-v1.46.47-zh-CN.md</file>
+    <file alias="1.47.52.md">../../docs/releases/studio-v1.47.52-zh-CN.md</file>
+    <file alias="1.47.52-en.md">../../docs/releases/studio-v1.47.52-en.md</file>
+    <file alias="images/studio52-image-studio-light.png">../../docs/releases/images/studio52-image-studio-light.png</file>
+    <file alias="images/studio52-image-studio-dark.png">../../docs/releases/images/studio52-image-studio-dark.png</file>
     <file alias="1.46.51.md">../../docs/releases/studio-v1.46.51-zh-CN.md</file>
     <file alias="1.46.51-en.md">../../docs/releases/studio-v1.46.51-en.md</file>
     <file alias="1.46.50.md">../../docs/releases/studio-v1.46.50-zh-CN.md</file>

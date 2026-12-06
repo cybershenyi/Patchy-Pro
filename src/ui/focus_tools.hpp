@@ -892,8 +892,10 @@ class FocusTools final : public QWidget {
         stop_focus_audio(FocusSound::LocalFile);
         active_.remove(localIndex);
         app_settings().setValue("focus/localAudio", path);
-        local->setText(QFileInfo(path).fileName());
-        local->show();
+        if (auto button = sceneButtons_.value(localIndex)) {
+          button->setText(QFileInfo(path).fileName());
+          button->show();
+        }
         if (selected && playing_) startTrack(localIndex);
         else if (!selected && mix_.size() < maxTracks) selectTrack(localIndex, true);
         updateMixRows();

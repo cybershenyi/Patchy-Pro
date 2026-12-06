@@ -1,10 +1,10 @@
 # Patchy Pro
 
-[中文](README.md) · [Downloads](https://github.com/ikun2027/Patchy-Pro/releases) · [Release notes](docs/releases/studio-v1.46.51-en.md)
+[中文](README.md) · [Downloads](https://github.com/ikun2027/Patchy-Pro/releases) · [Release notes](docs/releases/studio-v1.47.52-en.md)
 
 Patchy Pro is a layered PSD editor for macOS and Windows. Use OneStep to move layers between open projects, Big Bang to extract editable text from a screenshot, and Poker Dealer to compare image-generation results from different accounts.
 
-![Poker Dealer in dark mode](docs/releases/images/studio51-dealer-dark.png)
+![Image studio in dark mode](docs/releases/images/studio52-image-studio-dark.png)
 
 ## Install
 
@@ -14,6 +14,6 @@ On Apple silicon, open the DMG and drag Patchy Pro into Applications. On 64-bit 
 
 Make a canvas selection, open Poker Dealer and configure your image accounts. Add references and a prompt, flip the cards you want to use, then deal. Each selected model returns its results to separate layers. API charges are handled by your chosen provider.
 
-Hold and drag a card to move its seat. Its context menu lets you switch artwork or use a different model. The model name opens the available versions for the current account.
+Choose one to eight seats at the top of Poker Dealer. Hold and drag a card to move its seat. Its context menu lets you switch artwork or use a different model. The model name opens the available versions for the current account.
 
 See the [source license](LICENSE) and [third-party notices](NOTICE-THIRD-PARTY.md).

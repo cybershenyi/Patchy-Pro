@@ -80,6 +80,7 @@ class FocusTools final : public QWidget {
     auto* radioMenu = new QMenu(radioButton_);
     radioButton_->setMenu(radioMenu);
     connect(radioMenu, &QMenu::aboutToShow, this, [this,radioMenu] { updateRadioMenu(radioMenu); });
+    removeLegacyPlaylist();
     updateRadioMenu(radioMenu);
     updateRadioButton();
     row->addWidget(radioButton_);
@@ -551,8 +552,10 @@ class FocusTools final : public QWidget {
     tracks->setObjectName(QStringLiteral("studioOnlineMusicTracks"));
     tracks->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     tracks->setTextElideMode(Qt::ElideRight);
-    tracks->setFixedWidth(std::clamp(window->width()/3, 200, 460));
-    tracks->setFixedHeight(tracks->fontMetrics().height()+12);
+    const QString loading = label("正在读取曲目…", "Loading tracks…");
+    const QString unavailable = label("此来源未提供曲目列表", "No tracks available from this source");
+    const int messageWidth = tracks->fontMetrics().horizontalAdvance(unavailable) + 40;
+    tracks->setFixedWidth(std::min(window->width(), std::max(messageWidth, std::clamp(window->width()/3, 280, 460))));
     action->setDefaultWidget(tracks);
     detail->addAction(action);
     const auto command = [this, window](QString command) {
@@ -562,7 +565,11 @@ class FocusTools final : public QWidget {
       control_focus_radio(*window, command);
     };
     tracks->setToolTip(label("双击曲目开始播放", "Double-click a track to play"));
-    auto* empty = new QListWidgetItem(label("正在读取曲目…", "Loading tracks…"), tracks);
+    auto* empty = new QListWidgetItem(loading, tracks);
+    const int rowHeight = std::max(tracks->sizeHintForRow(0), tracks->fontMetrics().lineSpacing() + 12);
+    tracks->setFixedHeight(std::min(std::max(rowHeight, window->height()/2-12), 2*rowHeight + 2*tracks->frameWidth()));
+    empty->setTextAlignment(Qt::AlignCenter);
+    empty->setSizeHint(QSize(0, tracks->height()-2*tracks->frameWidth()));
     empty->setFlags(Qt::NoItemFlags);
     auto* trackProbe = new QTimer(tracks);
     auto* trackTimeout = new QTimer(tracks);
@@ -599,10 +606,10 @@ class FocusTools final : public QWidget {
     };
     connect(trackProbe, &QTimer::timeout, tracks, loadTracks);
     trackTimeout->setSingleShot(true);
-    connect(trackTimeout, &QTimer::timeout, tracks, [tracks, trackProbe] {
+    connect(trackTimeout, &QTimer::timeout, tracks, [tracks, trackProbe, unavailable] {
       trackProbe->stop();
       if (tracks->count() == 1 && tracks->item(0)->flags() == Qt::NoItemFlags)
-        tracks->item(0)->setText(label("此来源未提供曲目列表", "No tracks available from this source"));
+        tracks->item(0)->setText(unavailable);
     });
     connect(detail, &QMenu::aboutToHide, trackProbe, &QTimer::stop);
     connect(detail, &QMenu::aboutToHide, trackTimeout, &QTimer::stop);
@@ -750,6 +757,27 @@ class FocusTools final : public QWidget {
     menu->addAction(action);
   }
 #endif
+
+  static void removeLegacyPlaylist() {
+    auto settings = app_settings();
+    const QString migrated = QStringLiteral("focus/removedLegacyPlaylist171832981");
+    if (settings.value(migrated).toBool()) return;
+    const auto retired = neteasePage(QStringLiteral("https://music.163.com/playlist?id=171832981"));
+    const auto matches = [&retired](const QString& page, const QString& name) {
+      return neteasePage(page) == retired && name.trimmed() == QStringLiteral("断背山");
+    };
+    auto bookmarks = settings.value("focus/radioBookmarks").toMap();
+    const auto originalCount = bookmarks.size();
+    for (auto it = bookmarks.begin(); it != bookmarks.end();) {
+      if (matches(it.key(), it.value().toString())) it = bookmarks.erase(it);
+      else ++it;
+    }
+    if (bookmarks.size() != originalCount) settings.setValue("focus/radioBookmarks", bookmarks);
+    const auto session = settings.value("focus/radioSession").toMap();
+    if (matches(session.value("page").toString(), session.value("title").toString()))
+      settings.remove("focus/radioSession");
+    settings.setValue(migrated, true);
+  }
 
   void updateRadioMenu(QMenu* menu) {
     menu->clear();

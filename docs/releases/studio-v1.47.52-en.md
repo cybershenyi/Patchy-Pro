@@ -8,6 +8,8 @@
 - Hover over font candidates in the toolbar, Character panel, Properties panel or floating text controls to preview them on the canvas.
 - Skip the welcome guide, hide individual status bar tools and select a local audio file in the ambience mixer.
 
+- The track list gives loading messages more room. The old Brokeback Mountain playlist shortcut is removed on upgrade.
+
 ![Poker Dealer · Eight seats with individual colors](images/studio52-dealer-dark.png)
 
 ![Image studio · Configure an image request](images/studio52-image-studio-dark.png)

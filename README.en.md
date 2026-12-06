@@ -37,10 +37,25 @@ The Properties panel brings together fills, strokes, corner radii and typography
 
 ![Quick export animation showing the image moving from the canvas into a floating preview](docs/images/studio-overview/quick-export.gif)
 
-## Use Poker Dealer
+## AI image tools and Poker Dealer
+
+<table>
+  <tr>
+    <td width="50%" align="center"><a href="docs/releases/images/studio52-image-studio-light.png"><img src="docs/releases/images/studio52-image-studio-light.png" alt="AI image tools" width="100%"></a><br><strong>AI image tools</strong></td>
+    <td width="50%" align="center"><a href="docs/releases/images/studio54-dealer-light.png"><img src="docs/releases/images/studio54-dealer-light.png" alt="Poker Dealer" width="100%"></a><br><strong>Poker Dealer</strong></td>
+  </tr>
+</table>
 
 Make a canvas selection, open Poker Dealer and configure your image accounts. Add references and a prompt, flip the cards you want to use, then deal. Each selected model returns its results to separate layers. API charges are handled by your chosen provider.
 
 The Doubao card offers Miss Doubao (short black hair and a red scarf) and the Seed character holding a plush. Choose one to eight seats at the top of Poker Dealer. Hold and drag a card to move its seat. Its context menu lets you switch artwork or use a different model. The model name opens the available versions for the current account.
+
+- **Canvas AI Assistant.** Open the assistant in the upper-right corner of the canvas and choose Photo Critique. With an image-capable model and your own API key, you can get a score from 1 to 10 and shooting suggestions for the whole photo or a selection.
+
+## Other editor features
+
+- **Selection toolbar.** Make a selection to access AI fill, AI removal, and content-aware fill. Drag the toolbar where you need it or pin it in place.
+- **Text toolbar.** Select a text layer with the Type tool to adjust its font, size, color, and alignment on the canvas. You can drag or pin this toolbar too.
+- **Ambient sound and online music.** Open either from the bottom bar. Mix up to three ambient sounds and adjust each volume independently.
 
 See the [source license](LICENSE) and [third-party notices](NOTICE-THIRD-PARTY.md).

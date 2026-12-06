@@ -18,13 +18,14 @@ Thanks to the open-source community. And to Luo Yonghao's underpants.
 
 ![Eight model cards in Poker Dealer](docs/releases/images/studio54-dealer-dark.png)
 
-## Changes in 1.47.57 Beta
+## 🏠 Welcome screen
 
-New point text uses your chosen paragraph alignment around the click position. Zoom either pane in Content-Aware Fill with the wheel. The result preview keeps its zoom and position across sampling edits.
+- **🗂️ Find projects and templates.** Pin folders you use often, browse their subfolders by thumbnail, or open a PSD or PSB from today's archive. Each section remembers where you were and how large you like your thumbnails.
+- **🧾 Check time and income.** Pick a day on the calendar to see each project's amount, editing time, and effective hourly rate. The amount you enter counts toward your daily and monthly income. Double-click a cell to correct a record.
+- **⚙️ Set up your workspace.** The optional first-run guide helps you choose where to archive PSDs and export finished images, adjust the UI scale, and find your keyboard shortcuts. You can skip it and start editing right away.
+- **🔎 Explore features up close.** Browse update screenshots by feature, open one, then scroll to zoom and drag to pan. The Welcome screen also links to the Telegram user group.
 
-Release screenshots support zoom and pan. Weekend dates follow the calendar palette, and model cards preserve their full artwork.
-
-Right-aligned point text keeps its right edge when you type. Framed paragraphs align within their text box. Set to 300 PPI preserves your chosen units and original pixels. Daily and monthly income use the amounts entered for each order. Poker Dealer gives model labels and returned images their own space. OneStep hides document tabs on Home, and the ambience mixer has square corners.
+You can also check how much space the scratch disk is using and how much is free.
 
 ## Install
 

@@ -41,8 +41,8 @@ The Properties panel brings together fills, strokes, corner radii and typography
 
 <table>
   <tr>
-    <td width="50%" align="center"><a href="docs/releases/images/studio52-image-studio-light.png"><img src="docs/releases/images/studio52-image-studio-light.png" alt="AI image tools" width="100%"></a><br><strong>AI image tools</strong></td>
-    <td width="50%" align="center"><a href="docs/releases/images/studio54-dealer-light.png"><img src="docs/releases/images/studio54-dealer-light.png" alt="Poker Dealer" width="100%"></a><br><strong>Poker Dealer</strong></td>
+    <td width="50%" align="center"><a href="docs/releases/images/studio59-image-studio-dark.png"><img src="docs/releases/images/studio59-image-studio-dark.png" alt="AI image tools" width="100%"></a><br><strong>AI image tools</strong></td>
+    <td width="50%" align="center"><a href="docs/releases/images/studio59-dealer-dark.png"><img src="docs/releases/images/studio59-dealer-dark.png" alt="Poker Dealer" width="100%"></a><br><strong>Poker Dealer</strong></td>
   </tr>
 </table>
 

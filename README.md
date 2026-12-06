@@ -45,8 +45,8 @@
 
 <table>
   <tr>
-    <td width="50%" align="center"><a href="docs/releases/images/studio52-image-studio-light.png"><img src="docs/releases/images/studio52-image-studio-light.png" alt="AI 图像工具" width="100%"></a><br><strong>AI 图像工具</strong></td>
-    <td width="50%" align="center"><a href="docs/releases/images/studio54-dealer-light.png"><img src="docs/releases/images/studio54-dealer-light.png" alt="发牌手" width="100%"></a><br><strong>发牌手</strong></td>
+    <td width="50%" align="center"><a href="docs/releases/images/studio59-image-studio-dark.png"><img src="docs/releases/images/studio59-image-studio-dark.png" alt="AI 图像工具" width="100%"></a><br><strong>AI 图像工具</strong></td>
+    <td width="50%" align="center"><a href="docs/releases/images/studio59-dealer-dark.png"><img src="docs/releases/images/studio59-dealer-dark.png" alt="发牌手" width="100%"></a><br><strong>发牌手</strong></td>
   </tr>
 </table>
 

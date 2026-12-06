@@ -598,6 +598,26 @@ class DealerModelCard final : public QFrame {
   QVariantAnimation* animation_ = nullptr;
 };
 
+class DealerResultList final : public QListWidget {
+ public:
+  using QListWidget::QListWidget;
+
+  void fitResultColumns() {
+    if (count() < 2) return;
+    const int width = std::max(1, viewport()->width() / 2);
+    const int rows = (count() + 1) / 2;
+    const int height = std::max(1, viewport()->height() / rows);
+    setGridSize({width, height});
+    setIconSize({std::max(1, width - 8), std::max(1, height - fontMetrics().height() - 10)});
+  }
+
+ protected:
+  void resizeEvent(QResizeEvent* event) override {
+    QListWidget::resizeEvent(event);
+    fitResultColumns();
+  }
+};
+
 class DealerPreviewDelegate final : public QStyledItemDelegate {
  public:
   explicit DealerPreviewDelegate(QListWidget* list) : QStyledItemDelegate(list), list_(list) {}
@@ -3979,6 +3999,7 @@ void OpenAiImagesDialog::update_dispatch() {
   for(const auto& lane:lanes_) {
     if (lane->progress) lane->progress->setText(submission_status(lane->client,lane->status));
     if (lane->cancel_button) lane->cancel_button->setVisible(!lane->finished);
+    if (lane->preview_cancel) lane->preview_cancel->setVisible(!lane->finished);
     lines << lane->model;
     waiting |= !lane->finished;
   }
@@ -4050,10 +4071,11 @@ void OpenAiImagesDialog::send_image_request(DispatchLane* lane,const openai::Gen
     }
     if (lane->previews && lane->previews->count() > previewsBefore) {
       const bool single = lane->previews->count() == 1;
+      lane->previews->setViewMode(single ? QListView::ListMode : QListView::IconMode);
       lane->previews->setFlow(single ? QListView::TopToBottom : QListView::LeftToRight);
       lane->previews->setWrapping(!single);
-      lane->previews->setViewMode(single ? QListView::ListMode : QListView::IconMode);
-      lane->previews->setGridSize(single ? QSize() : QSize(98,96));
+      lane->previews->setSpacing(0);
+      if (single) lane->previews->setGridSize({});
       lane->previews->setUniformItemSizes(true);
       lane->previews->setResizeMode(QListView::Adjust);
       if (single) {
@@ -4063,6 +4085,7 @@ void OpenAiImagesDialog::send_image_request(DispatchLane* lane,const openai::Gen
         lane->previews->setFixedHeight(lane->previews->count() > 2 ? 205 : 108);
         for (int index = 0; index < lane->previews->count(); ++index)
           lane->previews->item(index)->setSizeHint(QSize());
+        static_cast<DealerResultList*>(lane->previews)->fitResultColumns();
       }
       animate_dealer_return(lane->previews);
     }
@@ -4563,11 +4586,13 @@ void OpenAiImagesDialog::dispatch_models() {
       if (current && !matched && scope->checkedId()==0) scope->button(1)->setChecked(true);
       matched=current;
     });
-    auto* tiles=new QListWidget(card);
+    auto* tiles=new DealerResultList(card);
     tiles->setObjectName("dealerModelPreviews");
     tiles->setItemDelegate(new DealerPreviewDelegate(tiles));
     tiles->setViewMode(QListView::IconMode);
     tiles->setMovement(QListView::Static);
+    tiles->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    tiles->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     tiles->setResizeMode(QListView::Adjust);
     tiles->setIconSize(narrowScreen ? QSize(69,64) : QSize(88,74));
     tiles->setGridSize(narrowScreen ? QSize(80,92) : QSize(98,96));
@@ -4653,7 +4678,20 @@ void OpenAiImagesDialog::dispatch_models() {
     cancel->setObjectName("dealerCancelTask");
     cancel->setAutoDefault(false);
     cancel->setCursor(Qt::PointingHandCursor);
-    column->addWidget(cancel,0,Qt::AlignRight);
+    column->addWidget(cancel,0,Qt::AlignHCenter);
+    auto* stopPreview = new QPushButton(QStringLiteral("×"), placeholder);
+    stopPreview->setObjectName("dealerPreviewCancel");
+    stopPreview->setAccessibleName(cancel->text());
+    stopPreview->setToolTip(cancel->text());
+    stopPreview->setFlat(true);
+    stopPreview->setAutoDefault(false);
+    stopPreview->setFixedSize(24,24);
+    stopPreview->setCursor(Qt::PointingHandCursor);
+    auto* previewActions = new QHBoxLayout(placeholder);
+    previewActions->setContentsMargins(0,0,3,0);
+    previewActions->addWidget(stopPreview,0,Qt::AlignRight | Qt::AlignVCenter);
+    stopPreview->hide();
+    connect(stopPreview,&QPushButton::clicked,cancel,&QPushButton::click);
     column->addStretch(1);
     cancel->hide();
     connect(cancel,&QPushButton::clicked,board,[this,cancel] {
@@ -5007,6 +5045,7 @@ void OpenAiImagesDialog::dispatch_models() {
       lane->expansion = expand->checkedId();
       lane->model=r.check->accessibleName(); lane->count=r.count->checkedId(); lane->scope=r.scope->checkedId()-1;
       lane->previews=r.tiles; lane->progress=r.status; lane->cancel_button=r.cancel;
+      lane->preview_cancel=r.card->findChild<QPushButton*>("dealerPreviewCancel");
       lane->status=tr("Preparing the request...");
       r.countRow->setProperty("dealerLock",true);
       r.card->findChild<QLabel*>("dealerPreviewSpace")->show(); r.scopeRow->setProperty("dealerLock",true);

@@ -3854,6 +3854,11 @@ public:
     auto* multiple = results->findChildren<QListWidget*>().back();
     for (auto* tiles : results->findChildren<QListWidget*>()) if (tiles->count()==2) multiple=tiles;
     require(multiple->count()==2,"model has two candidates");
+    multiple->doItemsLayout();
+    const QRect firstTile = multiple->visualItemRect(multiple->item(0));
+    const QRect secondTile = multiple->visualItemRect(multiple->item(1));
+    require(firstTile.top()==secondTile.top() && firstTile.right()<secondTile.left() &&
+            multiple->viewport()->rect().contains(secondTile), "two results fit side by side");
     emit multiple->itemClicked(multiple->item(1));
     require(!QApplication::activeModalWidget(),"candidate previews in canvas");
     multiple->item(0)->setSelected(true);
@@ -3869,7 +3874,7 @@ public:
     while (!QFile::exists(handoff+"/received") && timer.elapsed()<6000)
       QApplication::processEvents(QEventLoop::AllEvents,40);
     require(QFile::exists(handoff+"/received"),"both model requests reached the fixture");
-    const auto cancelButtons = results->findChildren<QPushButton*>("dealerCancelTask");
+    const auto cancelButtons = results->findChildren<QPushButton*>("dealerPreviewCancel");
     const auto pending = std::ranges::find_if(cancelButtons, [](auto* button) { return !button->isHidden(); });
     require(pending != cancelButtons.end(),"a running model is cancellable");
     (*pending)->click();

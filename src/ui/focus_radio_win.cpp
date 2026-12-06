@@ -1,5 +1,6 @@
 #include "ui/focus_radio.hpp"
 #include "ui/focus_radio_script.hpp"
+#include "ui/localization.hpp"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -22,7 +23,9 @@ public:
   explicit Player(QMainWindow& owner) : QObject(&owner), window(owner) { setObjectName("focusNativeRadio"); }
   ~Player() override { if (controller) controller->Close(); }
   void failed() {
-    window.statusBar()->showMessage(QObject::tr("Could not start the WebView2 music player."), 6000);
+    window.statusBar()->showMessage(LocalizationManager::instance().current_language().startsWith("zh")
+        ? QStringLiteral("无法启动 WebView2 音乐播放器，请检查 WebView2 Runtime。")
+        : QStringLiteral("Could not start the music player. Check the WebView2 Runtime."), 6000);
   }
   bool open(const QUrl& page) {
     const QUrl source(page.fragment());

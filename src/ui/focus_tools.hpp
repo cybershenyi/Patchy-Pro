@@ -493,6 +493,19 @@ class FocusTools final : public QWidget {
 #endif
   }
 
+  static QUrl sharedPlaylist(QString text) {
+    if (const auto url = neteasePage(text); !url.isEmpty()) return url;
+    const QUrl url(text.trimmed());
+    if (url.scheme() != "https" || !url.userInfo().isEmpty() || url.port(-1) != -1) return {};
+    const auto host = url.host();
+    const auto path = url.path();
+    if (host == "open.spotify.com" && QRegularExpression("^/(?:intl-[a-z]+/)?(?:playlist|show|album)/[A-Za-z0-9]+/?$").match(path).hasMatch()) return url;
+    if (host == "music.apple.com" && path.contains("/playlist/")) return url;
+    if ((host == "www.youtube.com" || host == "music.youtube.com") && path == "/playlist" && !QUrlQuery(url).queryItemValue("list").isEmpty()) return url;
+    if ((host == "y.qq.com" || host == "i.y.qq.com") && (path.contains("/playlist/") || path.contains("/taoge/") || path.startsWith("/n/ryqq/playlist/"))) return url;
+    return {};
+  }
+
   void addNeteaseLink() {
     const auto ask = [this](const QString& title, const QString& prompt) -> std::optional<QString> {
       QInputDialog dialog(status_->window());
@@ -504,21 +517,21 @@ class FocusTools final : public QWidget {
       if (dialog.exec() != QDialog::Accepted) return std::nullopt;
       return dialog.textValue().trimmed();
     };
-    const auto link = ask(label("添加网易云链接","Add NetEase link"),
-        label("粘贴可免费播放的网易云歌单或播客链接（仅限非 VIP 内容）",
-              "Paste a NetEase playlist or podcast link with free-to-play tracks (no VIP content)."));
+    const auto link = ask(label("添加歌单链接","Add playlist link"),
+        label("粘贴网易云、QQ 音乐、Spotify、Apple Music 或 YouTube 的歌单链接。",
+              "Paste a playlist link from NetEase, QQ Music, Spotify, Apple Music or YouTube."));
     if (!link) return;
-    const auto page = neteasePage(*link);
+    const auto page = sharedPlaylist(*link);
     if (page.isEmpty()) {
-      status_->showMessage(label("请输入 music.163.com 的歌单或电台链接",
-                                "Enter a playlist or radio URL from music.163.com"),5000);
+      status_->showMessage(label("请输入支持的歌单分享地址",
+                                "Enter a supported playlist URL"),5000);
       return;
     }
     const auto name = ask(label("收藏名称","Bookmark name"), label("给这个入口起个名字","Name this shortcut"));
     if (!name) return;
     auto settings = app_settings();
     auto bookmarks = settings.value("focus/radioBookmarks").toMap();
-    bookmarks.insert(page.toString(),name->isEmpty() ? label("我的网易云收藏","My NetEase collection") : name->left(70));
+    bookmarks.insert(page.toString(),name->isEmpty() ? page.host() : name->left(70));
     settings.setValue("focus/radioBookmarks",bookmarks);
     status_->showMessage(label("链接已保存到「在线音乐」","Link saved in Online music"),4500);
   }
@@ -772,17 +785,18 @@ class FocusTools final : public QWidget {
     addSource(crossroads, podcast);
     const auto bookmarks = app_settings().value("focus/radioBookmarks").toMap();
     for (auto it = bookmarks.cbegin(); it != bookmarks.cend(); ++it) {
-      const auto url = neteasePage(it.key());
+      const auto url = sharedPlaylist(it.key());
       if (url.isEmpty() || url == radio || url == crossroads) continue;
       const auto name = it.value().toString();
-      addSource(url,name);
+      if (url.host() == "music.163.com") addSource(url,name);
+      else menu->addAction(name + QStringLiteral(" ↗"), this, [url] { QDesktopServices::openUrl(url); });
     }
     menu->addSeparator();
 #ifdef Q_OS_MACOS
     if (auto* window = qobject_cast<QMainWindow*>(status_->window()); window)
       addRadioControls(menu, window);
 #endif
-    menu->addAction(label("添加网易云链接…","Add NetEase link…"),this,[this] {
+    menu->addAction(label("添加歌单链接…","Add playlist link…"),this,[this] {
       if (popup_) popup_->close();
       QTimer::singleShot(0,this,[this] { addNeteaseLink(); });
     });

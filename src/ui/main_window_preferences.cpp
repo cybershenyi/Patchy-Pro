@@ -2515,7 +2515,7 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
     }
     HotkeyOverrideMap keys;
     if(author){
-      if (const auto* preset = find_builtin_hotkey_set("recommended"))
+      if (const auto* preset = find_builtin_hotkey_set(QStringLiteral("recommended")))
         keys = hotkey_set_overrides(*preset, hotkey_registry_.commands());
       for(const auto& [id,key]:{std::pair{"recorded.新建白图层",Qt::Key_F1},{"recorded.Mod苹方",Qt::Key_F2},
           {"recorded.Mod SF pro display",Qt::Key_F4},{"file.archive_export_close",Qt::Key_F10},{"file.quick_export_source",Qt::Key_F12}})

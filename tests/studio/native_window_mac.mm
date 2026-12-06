@@ -286,7 +286,14 @@ void check_native_dealer(const QString& temp) {
         .arg(board->findChild<QScrollArea*>()->verticalScrollBar()->maximum()).toStdString());
   const auto widthLimit = board->width();
   board->resize(widthLimit + 100, board->height());
-  if (board->width() != widthLimit) throw std::runtime_error("dealer width stays locked");
+  QApplication::processEvents();
+  if (board->width() <= widthLimit) throw std::runtime_error("dealer can widen");
+  for (auto* card : visible_cards)
+    if (card->height() != card->width()*7/5) throw std::runtime_error("resizing distorted a card");
+  board->resize(widthLimit - 80, board->height());
+  QApplication::processEvents();
+  if (board->width() >= widthLimit) throw std::runtime_error("dealer can narrow");
+  board->resize(widthLimit, board->height());
   QTimer::singleShot(510, &loop, &QEventLoop::quit);
   loop.exec();
   for(auto* card:visible_cards)

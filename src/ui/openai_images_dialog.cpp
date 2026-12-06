@@ -240,6 +240,18 @@ void fit_dealer_board(QDialog* board) {
 
 QString panel_text(const char* en, const char* zh);
 
+class DealerDeckScroll final : public QScrollArea {
+ public:
+  using QScrollArea::QScrollArea;
+  std::function<void(int)> widthChanged;
+ protected:
+  void resizeEvent(QResizeEvent* event) override {
+    QScrollArea::resizeEvent(event);
+    if (widthChanged && event->size().width() != event->oldSize().width())
+      widthChanged(viewport()->width());
+  }
+};
+
 class DealerVersionButton final : public QPushButton {
  public:
   using QPushButton::QPushButton;
@@ -4190,7 +4202,7 @@ void OpenAiImagesDialog::dispatch_models() {
   deck->setSpacing(cardGap);
   deck->setVerticalSpacing(3);
   deck->setAlignment(Qt::AlignLeft | Qt::AlignTop);
-  auto* scroll = new QScrollArea(board);
+  auto* scroll = new DealerDeckScroll(board);
   auto* surface = new QWidget(scroll);
   surface->setLayout(deck);
   scroll->setWidgetResizable(true);
@@ -4941,8 +4953,15 @@ void OpenAiImagesDialog::dispatch_models() {
 
   const int frameWidth = layout->contentsMargins().left() + layout->contentsMargins().right() +
       scroll->style()->pixelMetric(QStyle::PM_ScrollBarExtent);
+  scroll->widthChanged = [=](int viewportWidth) {
+    const int width = std::clamp(viewportWidth - columns() * (defaultCardWidth + cardGap), 110, 360);
+    if (sampleFrame->width() == width) return;
+    sampleFrame->setFixedWidth(width);
+    source->setFixedSize(width - 18, std::clamp((width - 18) * 4 / 5, 88, 200));
+    QTimer::singleShot(0, board, refreshPreview);
+  };
   const auto fitWidth = [=] {
-    board->setFixedWidth(std::min(availableWidth, sourceWidth + columns() * (defaultCardWidth + deck->spacing()) + frameWidth));
+    board->resize(std::min(availableWidth, sourceWidth + columns() * (defaultCardWidth + cardGap) + frameWidth), board->height());
   };
   fitWidth();
   buttons->button(QDialogButtonBox::Ok)->setText(tr("Deal"));

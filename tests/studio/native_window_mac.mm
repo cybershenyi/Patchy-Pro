@@ -65,7 +65,15 @@ void send_native_cmd_q(QWidget* focus) {
 }
 void check_native_online_music() {
   QApplication::setStyle(new AppStyle);
+  const QString oldPlaylist = "https://music.163.com/#/playlist?id=171832981";
+  const QString otherPlaylist = "https://music.163.com/#/playlist?id=404";
+  app_settings().setValue("focus/radioBookmarks", QVariantMap{{oldPlaylist,QStringLiteral("断背山")},{otherPlaylist,"Custom"}});
+  app_settings().setValue("focus/radioSession", QVariantMap{{"page",oldPlaylist},{"title",QStringLiteral("断背山")}});
+  app_settings().remove("focus/removedLegacyPlaylist171832981");
   MainWindow window;
+  const auto migrated = app_settings().value("focus/radioBookmarks").toMap();
+  if (migrated.contains(oldPlaylist) || !migrated.contains(otherPlaylist) || app_settings().contains("focus/radioSession"))
+    throw std::runtime_error("retired playlist migration must preserve other bookmarks");
   window.resize(1160, 780);
   window.show();
   QApplication::processEvents();
@@ -120,6 +128,10 @@ void check_native_online_music() {
   auto* sourceButton = source ? qobject_cast<QPushButton*>(source->defaultWidget()) : nullptr;
   if (!sourceButton) throw std::runtime_error("playlist stays open via source row");
   sourceButton->click();
+  auto* loading = menu->findChild<QListWidget*>("studioOnlineMusicTracks");
+  if (!loading || loading->count()!=1 || loading->width()<280 ||
+      loading->viewport()->height()<loading->fontMetrics().lineSpacing()+12)
+    throw std::runtime_error("loading track list is too small for its message");
   wait(450);
   auto* tracks = menu->findChild<QListWidget*>("studioOnlineMusicTracks");
   if (!menu->isVisible() || !tracks || !tracks->isVisible() || tracks->window()==menu ||

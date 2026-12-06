@@ -10,7 +10,7 @@ I've made **97 improvements** to the original. Some fix things that used to driv
 - 💥 **Big Bang** — Pick text right off the canvas. Click a word to copy it, turn it into an editable text layer, or save a phrase you know you'll need again.
 - 👣 **OneStep** — With several PSDs open, you can see each document in the sidebar. Drag a layer onto the thumbnail of the one you want, and it's there.
 - 🎨 **Color, type, and properties** — I borrowed a few interactions I love from Figma. Sample several colors in a row, hover over a font to see it on the canvas, or stack fills and strokes on a single shape.
-- ⚡ **Quick Export** — Hit F10 to file the layered PSD under today's date, then F12 to export. A thumbnail pops up in the corner. Click it for a closer look or drag it straight into a chat. That's a pretty satisfying little combo.
+- ⚡ **Quick Export** — Hit F10 to file the layered PSD under today's date, then F12 to export. A thumbnail pops up in the corner. Click it for a closer look or drag it straight into a chat.
 
 That's just a handful of them. After working on tens of thousands of PSDs, I remember every button I had to click again, every window I had to switch back to, and every time I thought, “Why am I still doing this part by hand?” 😭 I hope a few of these changes fix something that's been bugging you too, and a few more make you go, “Damn, that felt good.” 😁
 
@@ -51,6 +51,11 @@ Make a canvas selection, open Poker Dealer and configure your image accounts. Ad
 The Doubao card offers Miss Doubao (short black hair and a red scarf) and the Seed character holding a plush. Choose one to eight seats at the top of Poker Dealer. Hold and drag a card to move its seat. Its context menu lets you switch artwork or use a different model. The model name opens the available versions for the current account.
 
 - **Canvas AI Assistant.** Open the assistant in the upper-right corner of the canvas and choose Photo Critique. With an image-capable model and your own API key, you can get a score from 1 to 10 and shooting suggestions for the whole photo or a selection.
+
+## 💥 Big Bang and Ultimate Big Bang
+
+- **Big Bang** recognizes text on the canvas. Click a word to copy it, drag across several words, or split a word into individual characters.
+- **Ultimate Big Bang** lets you edit text where it appears in the image. Scan the canvas, double-click an underlined passage, then adjust its size or color in the Character panel.
 
 ## Other editor features
 

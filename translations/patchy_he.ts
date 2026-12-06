@@ -17134,26 +17134,6 @@ Disk space available: %5</translation>
         <source>Orange</source>
         <translation>כתום</translation>
     </message>
-    <message>
-        <source>Liquify edits pixels directly. Rasterize a Smart Object before using it.</source>
-        <translation>הנזלה עורכת פיקסלים ישירות. יש להמיר אובייקט חכם לרסטר לפני השימוש בה.</translation>
-    </message>
-    <message>
-        <source>Export for Web</source>
-        <translation>ייצוא לאינטרנט</translation>
-    </message>
-    <message>
-        <source>Convert to sRGB (from %1)</source>
-        <translation>המרה ל-sRGB (מ-%1)</translation>
-    </message>
-    <message>
-        <source>Browsers show untagged images as sRGB. Unchecked, the file keeps its color profile.</source>
-        <translation>דפדפנים מציגים תמונות ללא תיוג כ-sRGB. כשהתיבה אינה מסומנת, הקובץ שומר על פרופיל הצבע שלו.</translation>
-    </message>
-    <message>
-        <source>sRGB, no profile needed</source>
-        <translation>sRGB, אין צורך בפרופיל</translation>
-    </message>
     <message numerus="yes">
         <source>%n layers each preserve %1 unknown PSD layer block(s): %2.</source>
         <translation>
@@ -38886,182 +38866,6 @@ Y: %2
         <source>Add Custom Color…</source>
         <translation>הוסף צבע מותאם אישית…</translation>
     </message>
-    <message>
-        <source>OpenAI Image Tools via API Key (built-in)...</source>
-        <translation>כלי התמונה של OpenAI דרך מפתח API (מובנה)...</translation>
-    </message>
-    <message>
-        <source>Snap moved layers to other layers, guides, the grid, and the canvas (View &gt; Snap). Choose the targets under View &gt; Snap To.</source>
-        <translation>הצמדת שכבות מוזזות לשכבות אחרות, לקווי עזר, לרשת ולקנבס (תצוגה &gt; הצמדה). את היעדים בוחרים תחת תצוגה &gt; הצמדה אל.</translation>
-    </message>
-    <message>
-        <source>A layer moved onto an artboard joins it, and one moved off every artboard leaves it</source>
-        <translation>שכבה שמוזזת אל משטח יצירה מצטרפת אליו, ושכבה שמוזזת אל מחוץ לכל משטחי היצירה עוזבת אותו</translation>
-    </message>
-    <message>
-        <source>Bold (faux bold: thickens the current face)</source>
-        <translation>מודגש (הדגשה מלאכותית: מעבה את הגופן הנוכחי)</translation>
-    </message>
-    <message>
-        <source>Italic (faux italic: slants the current face)</source>
-        <translation>נטוי (הטיה מלאכותית: מטה את הגופן הנוכחי)</translation>
-    </message>
-    <message>
-        <source>Right to left paragraph direction (press again for left to right)</source>
-        <translation>כיוון פסקה מימין לשמאל (לחיצה נוספת מחזירה לכיוון משמאל לימין)</translation>
-    </message>
-    <message>
-        <source>RTL</source>
-        <translation>RTL</translation>
-    </message>
-    <message>
-        <source>Warp...</source>
-        <translation>עיקום...</translation>
-    </message>
-    <message>
-        <source>Warp Text (Photoshop-style styles: arc, flag, fish, ...)</source>
-        <translation>עיקום טקסט (סגנונות כמו ב-Photoshop: קשת, דגל, דג, ...)</translation>
-    </message>
-    <message>
-        <source>Move: drag to move, Shift+drag keeps it horizontal or vertical, %ALT%+drag duplicates. %CTRL%+click selects a layer, Shift+click toggles it. %CTRL%+drag selects a rectangle, as does a drag on empty space with Auto-Select on.</source>
-        <translation>הזזה: גרירה מזיזה, Shift+גרירה שומרת על כיוון אופקי או אנכי, %ALT%+גרירה משכפלת. %CTRL%+לחיצה בוחרת שכבה, Shift+לחיצה מוסיפה אותה לבחירה או מסירה אותה. %CTRL%+גרירה בוחרת מלבן, וכך גם גרירה על שטח ריק כשבחירה אוטומטית מופעלת.</translation>
-    </message>
-    <message>
-        <source>Pen: click to add points, drag for curves. On a path, click a segment to add a point, click a point to delete it, %ALT%+click converts it, %CTRL%+drag selects or moves points.</source>
-        <translation>עט: לחיצה מוסיפה נקודות, גרירה יוצרת עקומות. על נתיב, לחיצה על מקטע מוסיפה נקודה, לחיצה על נקודה מוחקת אותה, %ALT%+לחיצה ממירה אותה, %CTRL%+גרירה בוחרת או מזיזה נקודות.</translation>
-    </message>
-    <message>
-        <source>Path Select: click a shape to select it, drag to move it, %ALT%+drag to duplicate it. %CTRL%+T transforms the path, Delete removes the selected shape.</source>
-        <translation>בחירת נתיב: לחיצה על צורה בוחרת אותה, גרירה מזיזה אותה, %ALT%+גרירה משכפלת אותה. %CTRL%+T מפעיל שינוי צורה על הנתיב, Delete מסיר את הצורה שנבחרה.</translation>
-    </message>
-    <message>
-        <source>Direct Select: click or marquee points, drag points or handles. Shift adds, arrows nudge, Delete removes, %CTRL%+T transforms the selected points.</source>
-        <translation>בחירה ישירה: לחיצה או מסגרת בחירה לבחירת נקודות, גרירה של נקודות או ידיות. Shift מוסיף, מקשי החצים מזיזים מעט, Delete מסיר, %CTRL%+T מפעיל שינוי צורה על הנקודות שנבחרו.</translation>
-    </message>
-    <message>
-        <source>Crop: drag the handles to crop or extend the canvas (%ALT% resizes about the center), drag inside to lay out a new box, drag outside it to rotate. Enter crops, Esc resets the box.</source>
-        <translation>חיתוך: גרירת הידיות חותכת או מרחיבה את הקנבס (%ALT% משנה גודל סביב המרכז), גרירה בפנים משרטטת תיבה חדשה, גרירה מחוץ לתיבה מסובבת. Enter חותך, Esc מאפס את התיבה.</translation>
-    </message>
-    <message>
-        <source>Perspective Crop: drag a box or click four corners, then drag the corners or sides onto the edges of the area. Drag inside to move it, just outside a corner to rotate it (Shift snaps to 15 degrees). The arrow marks the top of the result. Enter crops and straightens, Esc clears the corners.</source>
-        <translation>חיתוך פרספקטיבה: גררו תיבה או לחצו על ארבע פינות, ואז גררו את הפינות או הצלעות אל קצות האזור. גרירה בפנים מזיזה את התיבה, גרירה ממש מחוץ לפינה מסובבת אותה (Shift מצמיד ל-15 מעלות). החץ מסמן את החלק העליון של התוצאה. Enter חותך ומיישר, Esc מנקה את הפינות.</translation>
-    </message>
-    <message>
-        <source>Ruler: drag to measure, Shift keeps 45 degrees. Drag an end or the line to adjust it, %ALT%+drag an end to add a second leg and measure the angle between them. Straighten levels the line.</source>
-        <translation>סרגל: גרירה מודדת, Shift שומר על 45 מעלות. גרירה של קצה או של הקו משנה אותו, %ALT%+גרירה של קצה מוסיפה שוק שנייה ומודדת את הזווית שביניהן. יישור מאזן את הקו.</translation>
-    </message>
-    <message>
-        <source>Add Anchor Point: click a path segment to insert a point.</source>
-        <translation>הוספת נקודת עיגון: לחיצה על מקטע בנתיב מוסיפה נקודה.</translation>
-    </message>
-    <message>
-        <source>Delete Anchor Point: click a point to remove it.</source>
-        <translation>מחיקת נקודת עיגון: לחיצה על נקודה מסירה אותה.</translation>
-    </message>
-    <message>
-        <source>Convert Point: click a point to switch it between corner and smooth.</source>
-        <translation>המרת נקודה: לחיצה על נקודה מחליפה את סוגה בין פינה לחלקה.</translation>
-    </message>
-    <message>
-        <source>Artboard: drag on empty space to add an artboard, drag one or its name to move it with its content (%ALT% copies it), drag a handle to resize it, click + to add one beside it, double-click a name to rename it. Arrows nudge.</source>
-        <translation>משטח יצירה: גרירה על שטח ריק מוסיפה משטח יצירה, גרירת משטח או שמו מזיזה אותו עם התוכן שלו (%ALT% מעתיק אותו), גרירת ידית משנה את גודלו, לחיצה על + מוסיפה משטח לצידו, ולחיצה כפולה על שם מאפשרת לשנות אותו. מקשי החצים מזיזים בצעדים קטנים.</translation>
-    </message>
-    <message>
-        <source>Red Eye: click a red pupil, or drag a box around the eye. Pupil Size takes in more of the reddish rim, Darken Amount sets how dark the pupil gets.</source>
-        <translation>עיניים אדומות: לחצו על אישון אדום, או גררו תיבה סביב העין. גודל האישון כולל יותר מהשוליים האדמדמים, ומידת ההכהיה קובעת כמה כהה יהיה האישון.</translation>
-    </message>
-    <message>
-        <source>Patch: draw around the area to fix, then drag the selection to a clean source area, or press Enter to remove the object automatically</source>
-        <translation>טלאי: יש לסמן מסביב לאזור לתיקון ואז לגרור את הבחירה לאזור מקור נקי, או להקיש Enter כדי להסיר את האובייקט אוטומטית</translation>
-    </message>
-    <message>
-        <source>Content-Aware Move: draw around an object, then drag the selection to its new place. Move fills the spot it leaves, Extend keeps the original.</source>
-        <translation>הזזה מודעת לתוכן: ציירו סביב אובייקט, ואז גררו את הבחירה למקומה החדש. הזזה ממלאת את המקום שהתפנה, הארכה שומרת על המקור.</translation>
-    </message>
-    <message>
-        <source>Rotate View: drag to turn the view like a sheet of paper, Shift snaps to 15 degrees. Esc turns it upright. Only the view turns; the image is unchanged.</source>
-        <translation>סיבוב תצוגה: גרירה מסובבת את התצוגה כמו דף נייר, Shift מצמיד ל-15 מעלות. Esc מחזיר אותה למצב ישר. רק התצוגה מסתובבת; התמונה אינה משתנה.</translation>
-    </message>
-    <message>
-        <source>Type Mask: click or drag a box and type. %CTRL%+Enter makes a selection from the letters; Shift adds, %ALT% subtracts, Shift+%ALT% intersects. Esc cancels.</source>
-        <translation>מסכת טקסט: לוחצים או גוררים תיבה ומקלידים. %CTRL%+Enter יוצר בחירה מהאותיות; Shift מוסיף, %ALT% מחסיר, Shift+%ALT% יוצר הצטלבות. Esc מבטל.</translation>
-    </message>
-    <message>
-        <source>Rectangular Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a square and %SUBTRACT_KEY% draws from the center.</source>
-        <translation>מסגרת מלבנית: גרירה בוחרת. Shift+גרירה מוסיפה, %SUBTRACT_KEY%+גרירה מחסירה, Shift+%SUBTRACT_KEY%+גרירה יוצרת הצטלבות. כשאין בחירה, Shift משרטט ריבוע ו-%SUBTRACT_KEY% משרטט מהמרכז.</translation>
-    </message>
-    <message>
-        <source>Elliptical Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a circle and %SUBTRACT_KEY% draws from the center.</source>
-        <translation>מסגרת אליפטית: גרירה בוחרת. Shift+גרירה מוסיפה, %SUBTRACT_KEY%+גרירה מחסירה, Shift+%SUBTRACT_KEY%+גרירה יוצרת הצטלבות. כשאין בחירה, Shift משרטט עיגול ו-%SUBTRACT_KEY% משרטט מהמרכז.</translation>
-    </message>
-    <message>
-        <source>Lasso: drag around the area to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. Press %ALT% mid-drag and let go of the button to click straight segments until %ALT% is released.</source>
-        <translation>לאסו: גרירה סביב האזור בוחרת אותו. Shift+גרירה מוסיפה, %SUBTRACT_KEY%+גרירה מחסירה, Shift+%SUBTRACT_KEY%+גרירה יוצרת הצטלבות. הקשה על %ALT% באמצע הגרירה ושחרור לחצן העכבר מאפשרים ליצור מקטעים ישרים בלחיצות עד לשחרור %ALT%.</translation>
-    </message>
-    <message>
-        <source>Polygonal Lasso: click to place points. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Shift keeps 45 degrees, %ALT%+drag draws freehand. Click the start point, double-click or press Enter to close; Backspace removes the last point, Esc cancels.</source>
-        <translation>לאסו מצולע: לחיצה מציבה נקודות. כדי להוסיף מתחילים ב-Shift+לחיצה, כדי להחסיר ב-%SUBTRACT_KEY%+לחיצה, וכדי ליצור הצטלבות ב-Shift+%SUBTRACT_KEY%+לחיצה. Shift שומר על 45 מעלות, %ALT%+גרירה מציירת ביד חופשית. לסגירה יש ללחוץ על נקודת ההתחלה, ללחוץ לחיצה כפולה או להקיש Enter; Backspace מסיר את הנקודה האחרונה, Esc מבטל.</translation>
-    </message>
-    <message>
-        <source>Magnetic Lasso: click an edge and follow it; click to pin a point. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Backspace removes the last point, Enter closes, Esc cancels.</source>
-        <translation>לאסו מגנטי: יש ללחוץ על קצה ולעקוב אחריו; לחיצה מקבעת נקודה. התחלה ב-Shift+לחיצה מוסיפה, ב-%SUBTRACT_KEY%+לחיצה מחסירה, וב-Shift+%SUBTRACT_KEY%+לחיצה יוצרת הצטלבות. Backspace מסיר את הנקודה האחרונה, Enter סוגר, Esc מבטל.</translation>
-    </message>
-    <message>
-        <source>Magic Wand: click a color to select it. Shift+click adds, %SUBTRACT_KEY%+click subtracts, Shift+%SUBTRACT_KEY%+click intersects.</source>
-        <translation>מטה קסם: לחיצה על צבע בוחרת אותו. Shift+לחיצה מוסיפה, %SUBTRACT_KEY%+לחיצה מחסירה, Shift+%SUBTRACT_KEY%+לחיצה יוצרת הצטלבות.</translation>
-    </message>
-    <message>
-        <source>Quick Select: paint over the area to select; later strokes add to it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
-        <translation>בחירה מהירה: צביעה על האזור בוחרת אותו; משיכות נוספות מוסיפות לבחירה. Shift+גרירה מוסיפה, %SUBTRACT_KEY%+גרירה מחסירה.</translation>
-    </message>
-    <message>
-        <source>Object Selection: drag a box around an object or click it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
-        <translation>בחירת אובייקט: יש לגרור תיבה סביב אובייקט או ללחוץ עליו. Shift+גרירה מוסיפה, %SUBTRACT_KEY%+גרירה מחסירה.</translation>
-    </message>
-    <message>
-        <source>%MOVE_KEY%+drag moves the selected pixels.</source>
-        <translation>%MOVE_KEY%+גרירה מזיזה את הפיקסלים שנבחרו.</translation>
-    </message>
-    <message>
-        <source>%1: Shift+click draws a line, %PICK_KEY%+click picks a color, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1: Shift+לחיצה מציירת קו, %PICK_KEY%+לחיצה דוגמת צבע, %ALT%+גרירה בלחצן הימני משנה גודל ורכות.</translation>
-    </message>
-    <message>
-        <source>%1: %SOURCE_KEY%+click sets the source, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1: %SOURCE_KEY%+לחיצה קובעת את המקור, Shift+לחיצה מציירת קו, %ALT%+גרירה בלחצן הימני משנה גודל ורכות.</translation>
-    </message>
-    <message>
-        <source>%1: %SWAP_KEY%+drag paints with %2, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1: %SWAP_KEY%+גרירה צובעת עם %2, Shift+לחיצה מציירת קו, %ALT%+גרירה בלחצן הימני משנה גודל ורכות.</translation>
-    </message>
-    <message>
-        <source>%1: Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1: Shift+לחיצה מציירת קו, %ALT%+גרירה בלחצן הימני משנה גודל ורכות.</translation>
-    </message>
-    <message>
-        <source>Cancelled Hue/Saturation</source>
-        <translation>בוטל: גוון/רוויה</translation>
-    </message>
-    <message>
-        <source>Cancelled Vibrance</source>
-        <translation>בוטל: חיוניות</translation>
-    </message>
-    <message>
-        <source>Cancelled Brightness/Contrast</source>
-        <translation>בוטל: בהירות/ניגודיות</translation>
-    </message>
-    <message>
-        <source>Switch to the Artboard tool to add, resize or duplicate artboards</source>
-        <translation>מעבר לכלי משטח היצירה כדי להוסיף משטחי יצירה, לשנות את גודלם או לשכפל אותם</translation>
-    </message>
-    <message>
-        <source>Switch to the Artboard tool (%1) to add, resize or duplicate artboards</source>
-        <translation>מעבר לכלי משטח היצירה (%1) כדי להוסיף משטחי יצירה, לשנות את גודלם או לשכפל אותם</translation>
-    </message>
-    <message>
-        <source>Rasterize the Smart Object before using Liquify</source>
-        <translation>יש להמיר את האובייקט החכם לרסטר לפני השימוש בהנזלה</translation>
-    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -40210,14 +40014,6 @@ Y: %2
         <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
         <translation>מעמעם בעדינות כ־8–50% מהתוצאה מהשוליים פנימה. ערך של 0% מכבה את האפקט.</translation>
     </message>
-    <message>
-        <source>Each image becomes its own layer, and each one is billed</source>
-        <translation>כל תמונה הופכת לשכבה משלה, וכל אחת מחויבת בנפרד</translation>
-    </message>
-    <message>
-        <source>0% keeps the result inside the selection with a hard edge; 100% lets it reach past the selection with a soft edge</source>
-        <translation>0% שומר את התוצאה בתוך הבחירה עם קצה חד; 100% מאפשר לה לחרוג מהבחירה עם קצה רך</translation>
-    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>
@@ -40501,10 +40297,6 @@ Y: %2
     <message>
         <source>File: %1</source>
         <translation>קובץ: %1</translation>
-    </message>
-    <message>
-        <source>HTML:</source>
-        <translation>HTML:</translation>
     </message>
 </context>
 <context>

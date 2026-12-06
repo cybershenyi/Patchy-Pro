@@ -17077,26 +17077,6 @@ Patchy 临时文件和恢复文件 %4
         <source>Orange</source>
         <translation>橙色</translation>
     </message>
-    <message>
-        <source>Liquify edits pixels directly. Rasterize a Smart Object before using it.</source>
-        <translation>液化会直接编辑像素。使用前请先栅格化智能对象。</translation>
-    </message>
-    <message>
-        <source>Export for Web</source>
-        <translation>导出为网页格式</translation>
-    </message>
-    <message>
-        <source>Convert to sRGB (from %1)</source>
-        <translation>转换为 sRGB（从 %1）</translation>
-    </message>
-    <message>
-        <source>Browsers show untagged images as sRGB. Unchecked, the file keeps its color profile.</source>
-        <translation>浏览器将未标记的图像显示为 sRGB。取消勾选时，文件保留其颜色配置文件。</translation>
-    </message>
-    <message>
-        <source>sRGB, no profile needed</source>
-        <translation>sRGB，无需配置文件</translation>
-    </message>
     <message numerus="yes">
         <source>%n layers each preserve %1 unknown PSD layer block(s): %2.</source>
         <translation>
@@ -38748,182 +38728,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>Add Custom Color…</source>
         <translation>添加自定义颜色…</translation>
     </message>
-    <message>
-        <source>Warp...</source>
-        <translation>变形...</translation>
-    </message>
-    <message>
-        <source>Warp Text (Photoshop-style styles: arc, flag, fish, ...)</source>
-        <translation>文字变形 (Photoshop 风格的样式：扇形、旗帜、鱼形等)</translation>
-    </message>
-    <message>
-        <source>Pen: click to add points, drag for curves. On a path, click a segment to add a point, click a point to delete it, %ALT%+click converts it, %CTRL%+drag selects or moves points.</source>
-        <translation>钢笔：单击添加锚点，拖动绘制曲线。在路径上，单击线段可添加锚点，单击锚点可将其删除，%ALT%+单击可转换锚点，%CTRL%+拖动可选择或移动锚点。</translation>
-    </message>
-    <message>
-        <source>Direct Select: click or marquee points, drag points or handles. Shift adds, arrows nudge, Delete removes, %CTRL%+T transforms the selected points.</source>
-        <translation>直接选择：单击或框选锚点，拖动锚点或手柄。Shift 可添加，方向键可微移，Delete 可删除，%CTRL%+T 可变换所选锚点。</translation>
-    </message>
-    <message>
-        <source>Add Anchor Point: click a path segment to insert a point.</source>
-        <translation>添加锚点：单击路径线段可插入锚点。</translation>
-    </message>
-    <message>
-        <source>Delete Anchor Point: click a point to remove it.</source>
-        <translation>删除锚点：单击锚点可将其删除。</translation>
-    </message>
-    <message>
-        <source>Convert Point: click a point to switch it between corner and smooth.</source>
-        <translation>转换点：单击锚点可在角点和平滑点之间切换。</translation>
-    </message>
-    <message>
-        <source>Cancelled Hue/Saturation</source>
-        <translation>已取消色相/饱和度</translation>
-    </message>
-    <message>
-        <source>Cancelled Brightness/Contrast</source>
-        <translation>已取消亮度/对比度</translation>
-    </message>
-    <message>
-        <source>Rasterize the Smart Object before using Liquify</source>
-        <translation>使用液化前，请先栅格化智能对象</translation>
-    </message>
-    <message>
-        <source>Patch: draw around the area to fix, then drag the selection to a clean source area, or press Enter to remove the object automatically</source>
-        <translation>修补：围绕要修复的区域绘制，然后将选区拖到干净的源区域，或按 Enter 自动移除对象</translation>
-    </message>
-    <message>
-        <source>Snap moved layers to other layers, guides, the grid, and the canvas (View &gt; Snap). Choose the targets under View &gt; Snap To.</source>
-        <translation>将移动的图层吸附到其他图层、参考线、网格和画布 (视图 &gt; 对齐)。在 视图 &gt; 对齐到 中选择目标。</translation>
-    </message>
-    <message>
-        <source>Crop: drag the handles to crop or extend the canvas (%ALT% resizes about the center), drag inside to lay out a new box, drag outside it to rotate. Enter crops, Esc resets the box.</source>
-        <translation>裁剪：拖动控制点以裁剪或扩展画布（%ALT% 以中心缩放），在内部拖动可绘制新裁剪框，在外部拖动可旋转。Enter 裁剪，Esc 重置裁剪框。</translation>
-    </message>
-    <message>
-        <source>A layer moved onto an artboard joins it, and one moved off every artboard leaves it</source>
-        <translation>移到画板上的图层会加入该画板，移出所有画板的图层会离开画板</translation>
-    </message>
-    <message>
-        <source>Artboard: drag on empty space to add an artboard, drag one or its name to move it with its content (%ALT% copies it), drag a handle to resize it, click + to add one beside it, double-click a name to rename it. Arrows nudge.</source>
-        <translation>画板：在空白处拖动以添加画板，拖动画板或其名称可连同内容移动（%ALT% 复制），拖动手柄可调整大小，单击 + 可在旁边添加，双击名称可重命名。方向键可微移。</translation>
-    </message>
-    <message>
-        <source>Rectangular Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a square and %SUBTRACT_KEY% draws from the center.</source>
-        <translation>矩形选框：拖动以选择。Shift+拖动添加，%SUBTRACT_KEY%+拖动减去，Shift+%SUBTRACT_KEY%+拖动取交集。没有选区时，Shift 绘制正方形，%SUBTRACT_KEY% 从中心绘制。</translation>
-    </message>
-    <message>
-        <source>Elliptical Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a circle and %SUBTRACT_KEY% draws from the center.</source>
-        <translation>椭圆选框：拖动以选择。Shift+拖动添加，%SUBTRACT_KEY%+拖动减去，Shift+%SUBTRACT_KEY%+拖动取交集。没有选区时，Shift 绘制正圆，%SUBTRACT_KEY% 从中心绘制。</translation>
-    </message>
-    <message>
-        <source>Magnetic Lasso: click an edge and follow it; click to pin a point. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Backspace removes the last point, Enter closes, Esc cancels.</source>
-        <translation>磁性套索：单击边缘并沿其移动，单击可固定一个点。以 Shift+单击开始为添加，以 %SUBTRACT_KEY%+单击开始为减去，以 Shift+%SUBTRACT_KEY%+单击开始为取交集。Backspace 删除最后一个点，Enter 闭合，Esc 取消。</translation>
-    </message>
-    <message>
-        <source>Magic Wand: click a color to select it. Shift+click adds, %SUBTRACT_KEY%+click subtracts, Shift+%SUBTRACT_KEY%+click intersects.</source>
-        <translation>魔棒：单击一种颜色以选择它。Shift+单击添加，%SUBTRACT_KEY%+单击减去，Shift+%SUBTRACT_KEY%+单击取交集。</translation>
-    </message>
-    <message>
-        <source>Quick Select: paint over the area to select; later strokes add to it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
-        <translation>快速选择：在要选择的区域上涂抹，之后的笔画会添加到选区。Shift+拖动添加，%SUBTRACT_KEY%+拖动减去。</translation>
-    </message>
-    <message>
-        <source>Object Selection: drag a box around an object or click it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
-        <translation>对象选择：围绕对象拖出一个框，或单击对象。Shift+拖动添加，%SUBTRACT_KEY%+拖动减去。</translation>
-    </message>
-    <message>
-        <source>Path Select: click a shape to select it, drag to move it, %ALT%+drag to duplicate it. %CTRL%+T transforms the path, Delete removes the selected shape.</source>
-        <translation>路径选择：单击形状可将其选中，拖动可移动它，%ALT%+拖动可复制它。%CTRL%+T 可变换路径，按 Delete 可删除所选形状。</translation>
-    </message>
-    <message>
-        <source>Cancelled Vibrance</source>
-        <translation>已取消自然饱和度</translation>
-    </message>
-    <message>
-        <source>Switch to the Artboard tool to add, resize or duplicate artboards</source>
-        <translation>切换到画板工具以添加、调整大小或复制画板</translation>
-    </message>
-    <message>
-        <source>Switch to the Artboard tool (%1) to add, resize or duplicate artboards</source>
-        <translation>切换到画板工具 (%1) 以添加、调整大小或复制画板</translation>
-    </message>
-    <message>
-        <source>Lasso: drag around the area to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. Press %ALT% mid-drag and let go of the button to click straight segments until %ALT% is released.</source>
-        <translation>套索：围绕区域拖动以选择。Shift+拖动添加，%SUBTRACT_KEY%+拖动减去，Shift+%SUBTRACT_KEY%+拖动取交集。拖动时按下 %ALT% 并松开鼠标键，即可单击绘制直线段，直到松开 %ALT%。</translation>
-    </message>
-    <message>
-        <source>Polygonal Lasso: click to place points. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Shift keeps 45 degrees, %ALT%+drag draws freehand. Click the start point, double-click or press Enter to close; Backspace removes the last point, Esc cancels.</source>
-        <translation>多边形套索：单击放置点。以 Shift+单击开始为添加，以 %SUBTRACT_KEY%+单击开始为减去，以 Shift+%SUBTRACT_KEY%+单击开始为取交集。按住 Shift 保持 45 度，%ALT%+拖动可徒手绘制。单击起点、双击或按 Enter 闭合；Backspace 删除最后一个点，Esc 取消。</translation>
-    </message>
-    <message>
-        <source>Perspective Crop: drag a box or click four corners, then drag the corners or sides onto the edges of the area. Drag inside to move it, just outside a corner to rotate it (Shift snaps to 15 degrees). The arrow marks the top of the result. Enter crops and straightens, Esc clears the corners.</source>
-        <translation>透视裁剪: 拖出一个框或单击四个角, 然后把各个角或边拖到区域的边缘上。在内部拖动可移动它, 在角的外侧拖动可旋转它 (按住 Shift 以 15 度为步长)。箭头标示结果的顶部。按 Enter 裁剪并拉正, 按 Esc 清除四个角。</translation>
-    </message>
-    <message>
-        <source>Red Eye: click a red pupil, or drag a box around the eye. Pupil Size takes in more of the reddish rim, Darken Amount sets how dark the pupil gets.</source>
-        <translation>红眼: 单击红色瞳孔，或在眼睛周围拖出一个框。瞳孔大小越大，包含的偏红边缘越多；变暗量决定瞳孔变得多暗。</translation>
-    </message>
-    <message>
-        <source>Move: drag to move, Shift+drag keeps it horizontal or vertical, %ALT%+drag duplicates. %CTRL%+click selects a layer, Shift+click toggles it. %CTRL%+drag selects a rectangle, as does a drag on empty space with Auto-Select on.</source>
-        <translation>移动：拖动以移动，Shift+拖动保持水平或垂直，%ALT%+拖动以复制。%CTRL%+单击选择图层，Shift+单击切换选择。%CTRL%+拖动框选；开启自动选择时，在空白处拖动也可框选。</translation>
-    </message>
-    <message>
-        <source>%1: Shift+click draws a line, %PICK_KEY%+click picks a color, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1：Shift+单击画直线，%PICK_KEY%+单击拾取颜色，%ALT%+右键拖动更改大小和柔和度。</translation>
-    </message>
-    <message>
-        <source>%1: %SOURCE_KEY%+click sets the source, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1：%SOURCE_KEY%+单击设置源，Shift+单击画直线，%ALT%+右键拖动更改大小和柔和度。</translation>
-    </message>
-    <message>
-        <source>%1: Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1：Shift+单击画直线，%ALT%+右键拖动更改大小和柔和度。</translation>
-    </message>
-    <message>
-        <source>Ruler: drag to measure, Shift keeps 45 degrees. Drag an end or the line to adjust it, %ALT%+drag an end to add a second leg and measure the angle between them. Straighten levels the line.</source>
-        <translation>标尺工具：拖动以测量，Shift 保持 45 度。拖动端点或线条可调整，%ALT%+拖动端点可添加第二条边并测量两边之间的角度。拉直会使线条水平。</translation>
-    </message>
-    <message>
-        <source>Content-Aware Move: draw around an object, then drag the selection to its new place. Move fills the spot it leaves, Extend keeps the original.</source>
-        <translation>内容感知移动：圈出对象，然后将选区拖到新位置。移动会填充留下的位置，扩展保留原对象。</translation>
-    </message>
-    <message>
-        <source>Rotate View: drag to turn the view like a sheet of paper, Shift snaps to 15 degrees. Esc turns it upright. Only the view turns; the image is unchanged.</source>
-        <translation>旋转视图：拖动以像转动纸张一样旋转视图，Shift 以 15 度为步长。Esc 将其转回正向。只旋转视图，图像不变。</translation>
-    </message>
-    <message>
-        <source>OpenAI Image Tools via API Key (built-in)...</source>
-        <translation>通过 API 密钥使用 OpenAI 图像工具 (内置)...</translation>
-    </message>
-    <message>
-        <source>%1: %SWAP_KEY%+drag paints with %2, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1：%SWAP_KEY%+拖动以%2绘制，Shift+单击画直线，%ALT%+右键拖动更改大小和柔和度。</translation>
-    </message>
-    <message>
-        <source>Type Mask: click or drag a box and type. %CTRL%+Enter makes a selection from the letters; Shift adds, %ALT% subtracts, Shift+%ALT% intersects. Esc cancels.</source>
-        <translation>文字蒙版：单击或拖出文本框后输入。%CTRL%+Enter 用文字创建选区；Shift 添加，%ALT% 减去，Shift+%ALT% 交叉。Esc 取消。</translation>
-    </message>
-    <message>
-        <source>Bold (faux bold: thickens the current face)</source>
-        <translation>粗体（仿粗体：加粗当前字体样式）</translation>
-    </message>
-    <message>
-        <source>Italic (faux italic: slants the current face)</source>
-        <translation>斜体（仿斜体：倾斜当前字体样式）</translation>
-    </message>
-    <message>
-        <source>RTL</source>
-        <translation>RTL</translation>
-    </message>
-    <message>
-        <source>Right to left paragraph direction (press again for left to right)</source>
-        <translation>段落方向从右到左（再按一次为从左到右）</translation>
-    </message>
-    <message>
-        <source>%MOVE_KEY%+drag moves the selected pixels.</source>
-        <translation>%MOVE_KEY%+拖动可移动所选像素。</translation>
-    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -40069,14 +39873,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
         <translation>从返图边缘向内柔和淡出约 8%～50% 的范围。0% 时关闭。</translation>
     </message>
-    <message>
-        <source>Each image becomes its own layer, and each one is billed</source>
-        <translation>每张图像成为单独的图层，每张都会计费</translation>
-    </message>
-    <message>
-        <source>0% keeps the result inside the selection with a hard edge; 100% lets it reach past the selection with a soft edge</source>
-        <translation>0% 让结果以硬边缘留在选区内；100% 让它以柔和边缘延伸到选区之外</translation>
-    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>
@@ -40359,10 +40155,6 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Set as Background Color</source>
         <translation>设为背景色</translation>
-    </message>
-    <message>
-        <source>HTML:</source>
-        <translation>HTML:</translation>
     </message>
 </context>
 <context>

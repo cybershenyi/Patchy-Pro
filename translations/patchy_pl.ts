@@ -17191,26 +17191,6 @@ Wolne miejsce: %5</translation>
         <source>Orange</source>
         <translation>Pomarańczowy</translation>
     </message>
-    <message>
-        <source>Liquify edits pixels directly. Rasterize a Smart Object before using it.</source>
-        <translation>Skraplanie bezpośrednio edytuje piksele. Rasteryzuj obiekt inteligentny przed jego użyciem.</translation>
-    </message>
-    <message>
-        <source>Export for Web</source>
-        <translation>Eksportuj dla sieci Web</translation>
-    </message>
-    <message>
-        <source>Convert to sRGB (from %1)</source>
-        <translation>Konwertuj na sRGB (z %1)</translation>
-    </message>
-    <message>
-        <source>Browsers show untagged images as sRGB. Unchecked, the file keeps its color profile.</source>
-        <translation>Przeglądarki wyświetlają obrazy bez profilu jako sRGB. Po odznaczeniu plik zachowuje swój profil kolorów.</translation>
-    </message>
-    <message>
-        <source>sRGB, no profile needed</source>
-        <translation>sRGB, profil niepotrzebny</translation>
-    </message>
     <message numerus="yes">
         <source>%n layers each preserve %1 unknown PSD layer block(s): %2.</source>
         <translation>
@@ -39024,182 +39004,6 @@ Tej operacji nie można cofnąć. Same pliki nie zostaną usunięte.</translatio
         <source>Add Custom Color…</source>
         <translation>Dodaj kolor niestandardowy…</translation>
     </message>
-    <message>
-        <source>Snap moved layers to other layers, guides, the grid, and the canvas (View &gt; Snap). Choose the targets under View &gt; Snap To.</source>
-        <translation>Przyciągaj przeniesione warstwy do innych warstw, linii pomocniczych, siatki i obszaru roboczego (Widok &gt; Przyciągaj). Wybierz cele w obszarze Widok &gt; Przyciągaj do.</translation>
-    </message>
-    <message>
-        <source>Warp...</source>
-        <translation>Wypaczenie...</translation>
-    </message>
-    <message>
-        <source>Warp Text (Photoshop-style styles: arc, flag, fish, ...)</source>
-        <translation>Wypaczanie tekstu (style w stylu Photoshopa: łuk, flaga, ryba, ...)</translation>
-    </message>
-    <message>
-        <source>Pen: click to add points, drag for curves. On a path, click a segment to add a point, click a point to delete it, %ALT%+click converts it, %CTRL%+drag selects or moves points.</source>
-        <translation>Pióro: kliknij, aby dodać punkty, lub przeciągnij, aby tworzyć krzywe. Na ścieżce kliknij segment, aby dodać punkt, lub punkt, aby go usunąć; %ALT%+kliknięcie zmienia typ punktu, a %CTRL%+przeciągnięcie zaznacza lub przesuwa punkty.</translation>
-    </message>
-    <message>
-        <source>Direct Select: click or marquee points, drag points or handles. Shift adds, arrows nudge, Delete removes, %CTRL%+T transforms the selected points.</source>
-        <translation>Zaznaczanie bezpośrednie: kliknij punkty lub zaznacz je prostokątem, przeciągaj punkty lub uchwyty. Shift dodaje do zaznaczenia, strzałki przesuwają, Delete usuwa, a %CTRL%+T przekształca zaznaczone punkty.</translation>
-    </message>
-    <message>
-        <source>Add Anchor Point: click a path segment to insert a point.</source>
-        <translation>Dodaj punkt kontrolny: kliknij segment ścieżki, aby wstawić punkt.</translation>
-    </message>
-    <message>
-        <source>Delete Anchor Point: click a point to remove it.</source>
-        <translation>Usuń punkt kontrolny: kliknij punkt, aby go usunąć.</translation>
-    </message>
-    <message>
-        <source>Convert Point: click a point to switch it between corner and smooth.</source>
-        <translation>Zamień punkt: kliknij punkt, aby przełączyć go między narożnym a gładkim.</translation>
-    </message>
-    <message>
-        <source>Patch: draw around the area to fix, then drag the selection to a clean source area, or press Enter to remove the object automatically</source>
-        <translation>Łatka: narysuj obszar, który chcesz naprawić, a następnie przeciągnij zaznaczenie do czystego obszaru źródłowego lub naciśnij klawisz Enter, aby automatycznie usunąć obiekt</translation>
-    </message>
-    <message>
-        <source>Cancelled Hue/Saturation</source>
-        <translation>Anulowano Barwę/Nasycenie</translation>
-    </message>
-    <message>
-        <source>Cancelled Brightness/Contrast</source>
-        <translation>Anulowano Jasność/Kontrast</translation>
-    </message>
-    <message>
-        <source>Rasterize the Smart Object before using Liquify</source>
-        <translation>Przed użyciem funkcji Skraplanie zrasteryzuj obiekt inteligentny</translation>
-    </message>
-    <message>
-        <source>Crop: drag the handles to crop or extend the canvas (%ALT% resizes about the center), drag inside to lay out a new box, drag outside it to rotate. Enter crops, Esc resets the box.</source>
-        <translation>Kadrowanie: przeciągaj uchwyty, aby przyciąć lub powiększyć obszar roboczy (%ALT% skaluje względem środka), przeciągnij wewnątrz, aby narysować nową ramkę, przeciągnij na zewnątrz, aby obrócić. Enter kadruje, Esc przywraca ramkę.</translation>
-    </message>
-    <message>
-        <source>A layer moved onto an artboard joins it, and one moved off every artboard leaves it</source>
-        <translation>Warstwa przesunięta na obszar roboczy dołącza do niego, a przesunięta poza wszystkie go opuszcza</translation>
-    </message>
-    <message>
-        <source>Artboard: drag on empty space to add an artboard, drag one or its name to move it with its content (%ALT% copies it), drag a handle to resize it, click + to add one beside it, double-click a name to rename it. Arrows nudge.</source>
-        <translation>Obszar roboczy: przeciągnij w pustym miejscu, aby dodać obszar, przeciągnij obszar lub jego nazwę, aby przenieść go z zawartością (%ALT% kopiuje), przeciągnij uchwyt, aby zmienić rozmiar, kliknij +, aby dodać obszar obok, kliknij dwukrotnie nazwę, aby ją zmienić. Strzałki przesuwają.</translation>
-    </message>
-    <message>
-        <source>Rectangular Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a square and %SUBTRACT_KEY% draws from the center.</source>
-        <translation>Zaznaczenie prostokątne: przeciągnij, aby wybrać. Shift+przeciąganie dodaje, %SUBTRACT_KEY%+przeciąganie odejmuje, Shift+%SUBTRACT_KEY%+przeciąganie tworzy część wspólną. Bez zaznaczenia Shift rysuje kwadrat, a %SUBTRACT_KEY% rysuje od środka.</translation>
-    </message>
-    <message>
-        <source>Elliptical Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a circle and %SUBTRACT_KEY% draws from the center.</source>
-        <translation>Zaznaczenie eliptyczne: przeciągnij, aby wybrać. Shift+przeciąganie dodaje, %SUBTRACT_KEY%+przeciąganie odejmuje, Shift+%SUBTRACT_KEY%+przeciąganie tworzy część wspólną. Bez zaznaczenia Shift rysuje okrąg, a %SUBTRACT_KEY% rysuje od środka.</translation>
-    </message>
-    <message>
-        <source>Magnetic Lasso: click an edge and follow it; click to pin a point. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Backspace removes the last point, Enter closes, Esc cancels.</source>
-        <translation>Lasso magnetyczne: kliknij krawędź i prowadź wzdłuż niej; kliknięcie przypina punkt. Zacznij od Shift+kliknięcia, aby dodać, %SUBTRACT_KEY%+kliknięcia, aby odjąć, lub Shift+%SUBTRACT_KEY%+kliknięcia, aby utworzyć część wspólną. Backspace usuwa ostatni punkt, Enter zamyka, Esc anuluje.</translation>
-    </message>
-    <message>
-        <source>Magic Wand: click a color to select it. Shift+click adds, %SUBTRACT_KEY%+click subtracts, Shift+%SUBTRACT_KEY%+click intersects.</source>
-        <translation>Różdżka: kliknij kolor, aby go zaznaczyć. Shift+kliknięcie dodaje, %SUBTRACT_KEY%+kliknięcie odejmuje, Shift+%SUBTRACT_KEY%+kliknięcie tworzy część wspólną.</translation>
-    </message>
-    <message>
-        <source>Quick Select: paint over the area to select; later strokes add to it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
-        <translation>Szybkie zaznaczanie: zamaluj obszar do zaznaczenia; kolejne pociągnięcia dodają do niego. Shift+przeciąganie dodaje, %SUBTRACT_KEY%+przeciąganie odejmuje.</translation>
-    </message>
-    <message>
-        <source>Object Selection: drag a box around an object or click it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
-        <translation>Zaznaczanie obiektu: przeciągnij ramkę wokół obiektu lub kliknij go. Shift+przeciąganie dodaje, %SUBTRACT_KEY%+przeciąganie odejmuje.</translation>
-    </message>
-    <message>
-        <source>Path Select: click a shape to select it, drag to move it, %ALT%+drag to duplicate it. %CTRL%+T transforms the path, Delete removes the selected shape.</source>
-        <translation>Zaznaczanie ścieżek: kliknij kształt, aby go zaznaczyć, przeciągnij, aby go przesunąć, lub %ALT%+przeciągnij, aby go powielić. %CTRL%+T przekształca ścieżkę, Delete usuwa zaznaczony kształt.</translation>
-    </message>
-    <message>
-        <source>Cancelled Vibrance</source>
-        <translation>Anulowano jaskrawość</translation>
-    </message>
-    <message>
-        <source>Switch to the Artboard tool to add, resize or duplicate artboards</source>
-        <translation>Przełącz na narzędzie Obszar roboczy, aby dodawać, zmieniać rozmiar lub powielać obszary robocze</translation>
-    </message>
-    <message>
-        <source>Switch to the Artboard tool (%1) to add, resize or duplicate artboards</source>
-        <translation>Przełącz na narzędzie Obszar roboczy (%1), aby dodawać, zmieniać rozmiar lub powielać obszary robocze</translation>
-    </message>
-    <message>
-        <source>Lasso: drag around the area to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. Press %ALT% mid-drag and let go of the button to click straight segments until %ALT% is released.</source>
-        <translation>Lasso: przeciągnij wokół obszaru, aby go zaznaczyć. Shift+przeciąganie dodaje, %SUBTRACT_KEY%+przeciąganie odejmuje, Shift+%SUBTRACT_KEY%+przeciąganie tworzy część wspólną. Naciśnij %ALT% w trakcie przeciągania i puść przycisk, aby klikać proste odcinki aż do puszczenia %ALT%.</translation>
-    </message>
-    <message>
-        <source>Polygonal Lasso: click to place points. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Shift keeps 45 degrees, %ALT%+drag draws freehand. Click the start point, double-click or press Enter to close; Backspace removes the last point, Esc cancels.</source>
-        <translation>Lasso wielokątne: kliknij, aby dodać punkty. Zacznij od Shift+kliknięcia, aby dodać, %SUBTRACT_KEY%+kliknięcia, aby odjąć, lub Shift+%SUBTRACT_KEY%+kliknięcia, aby utworzyć część wspólną. Shift trzyma kąt 45 stopni, %ALT%+przeciąganie rysuje odręcznie. Aby zamknąć, kliknij punkt początkowy, kliknij dwukrotnie lub naciśnij Enter; Backspace usuwa ostatni punkt, Esc anuluje.</translation>
-    </message>
-    <message>
-        <source>Perspective Crop: drag a box or click four corners, then drag the corners or sides onto the edges of the area. Drag inside to move it, just outside a corner to rotate it (Shift snaps to 15 degrees). The arrow marks the top of the result. Enter crops and straightens, Esc clears the corners.</source>
-        <translation>Kadrowanie perspektywiczne: przeciągnij ramkę lub kliknij cztery narożniki, a potem przeciągnij narożniki lub boki na krawędzie obszaru. Przeciągnij wewnątrz, aby go przesunąć, tuż za narożnikiem, aby go obrócić (Shift przyciąga co 15 stopni). Strzałka wskazuje górę wyniku. Enter kadruje i prostuje, Esc usuwa narożniki.</translation>
-    </message>
-    <message>
-        <source>Red Eye: click a red pupil, or drag a box around the eye. Pupil Size takes in more of the reddish rim, Darken Amount sets how dark the pupil gets.</source>
-        <translation>Czerwone oczy: kliknij czerwoną źrenicę lub przeciągnij ramkę wokół oka. Rozmiar źrenicy obejmuje więcej czerwonawej obwódki, Stopień przyciemnienia określa, jak ciemna będzie źrenica.</translation>
-    </message>
-    <message>
-        <source>Move: drag to move, Shift+drag keeps it horizontal or vertical, %ALT%+drag duplicates. %CTRL%+click selects a layer, Shift+click toggles it. %CTRL%+drag selects a rectangle, as does a drag on empty space with Auto-Select on.</source>
-        <translation>Przesuwanie: przeciągnij, aby przesunąć, Shift+przeciąganie utrzymuje ruch w poziomie lub pionie, %ALT%+przeciąganie powiela. %CTRL%+kliknięcie zaznacza warstwę, Shift+kliknięcie ją przełącza. %CTRL%+przeciąganie zaznacza prostokąt, podobnie jak przeciąganie po pustym miejscu przy włączonym automatycznym zaznaczaniu.</translation>
-    </message>
-    <message>
-        <source>%1: Shift+click draws a line, %PICK_KEY%+click picks a color, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1: Shift+kliknięcie rysuje linię, %PICK_KEY%+kliknięcie pobiera kolor, %ALT%+przeciągnięcie prawym przyciskiem zmienia rozmiar i miękkość.</translation>
-    </message>
-    <message>
-        <source>%1: %SOURCE_KEY%+click sets the source, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1: %SOURCE_KEY%+kliknięcie ustawia źródło, Shift+kliknięcie rysuje linię, %ALT%+przeciągnięcie prawym przyciskiem zmienia rozmiar i miękkość.</translation>
-    </message>
-    <message>
-        <source>%1: Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1: Shift+kliknięcie rysuje linię, %ALT%+przeciągnięcie prawym przyciskiem zmienia rozmiar i miękkość.</translation>
-    </message>
-    <message>
-        <source>Ruler: drag to measure, Shift keeps 45 degrees. Drag an end or the line to adjust it, %ALT%+drag an end to add a second leg and measure the angle between them. Straighten levels the line.</source>
-        <translation>Linijka: przeciągnij, aby zmierzyć, Shift zachowuje 45 stopni. Przeciągnij koniec lub linię, aby ją dopasować, %ALT%+przeciągnij koniec, aby dodać drugie ramię i zmierzyć kąt między nimi. Wyprostuj poziomuje linię.</translation>
-    </message>
-    <message>
-        <source>Content-Aware Move: draw around an object, then drag the selection to its new place. Move fills the spot it leaves, Extend keeps the original.</source>
-        <translation>Przesunięcie z uwzględnieniem zawartości: obrysuj obiekt, a potem przeciągnij zaznaczenie w nowe miejsce. Przesunięcie wypełnia miejsce, które zostawia, Rozszerz zachowuje oryginał.</translation>
-    </message>
-    <message>
-        <source>Rotate View: drag to turn the view like a sheet of paper, Shift snaps to 15 degrees. Esc turns it upright. Only the view turns; the image is unchanged.</source>
-        <translation>Obrót widoku: przeciągnij, aby obracać widok jak kartkę papieru, Shift przyciąga co 15 stopni. Esc go prostuje. Obraca się tylko widok, obraz się nie zmienia.</translation>
-    </message>
-    <message>
-        <source>OpenAI Image Tools via API Key (built-in)...</source>
-        <translation>Narzędzia obrazów OpenAI przez klucz API (wbudowane)...</translation>
-    </message>
-    <message>
-        <source>%1: %SWAP_KEY%+drag paints with %2, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1: %SWAP_KEY%+przeciągnięcie maluje jako %2, Shift+kliknięcie rysuje linię, %ALT%+przeciągnięcie prawym przyciskiem zmienia rozmiar i miękkość.</translation>
-    </message>
-    <message>
-        <source>Type Mask: click or drag a box and type. %CTRL%+Enter makes a selection from the letters; Shift adds, %ALT% subtracts, Shift+%ALT% intersects. Esc cancels.</source>
-        <translation>Maska tekstu: kliknij lub przeciągnij ramkę i pisz. %CTRL%+Enter tworzy zaznaczenie z liter; Shift dodaje, %ALT% odejmuje, Shift+%ALT% tworzy część wspólną. Esc anuluje.</translation>
-    </message>
-    <message>
-        <source>Bold (faux bold: thickens the current face)</source>
-        <translation>Pogrubienie (sztuczne pogrubienie: pogrubia bieżący krój)</translation>
-    </message>
-    <message>
-        <source>Italic (faux italic: slants the current face)</source>
-        <translation>Kursywa (sztuczna kursywa: pochyla bieżący krój)</translation>
-    </message>
-    <message>
-        <source>RTL</source>
-        <translation>RTL</translation>
-    </message>
-    <message>
-        <source>Right to left paragraph direction (press again for left to right)</source>
-        <translation>Kierunek akapitu od prawej do lewej (naciśnij ponownie, aby od lewej do prawej)</translation>
-    </message>
-    <message>
-        <source>%MOVE_KEY%+drag moves the selected pixels.</source>
-        <translation>%MOVE_KEY%+przeciąganie przesuwa zaznaczone piksele.</translation>
-    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -40351,14 +40155,6 @@ Tej operacji nie można cofnąć. Same pliki nie zostaną usunięte.</translatio
         <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
         <translation>Łagodnie wygasza około 8–50% wyniku od krawędzi do środka. Wartość 0% wyłącza efekt.</translation>
     </message>
-    <message>
-        <source>Each image becomes its own layer, and each one is billed</source>
-        <translation>Każdy obraz staje się osobną warstwą i każdy jest rozliczany</translation>
-    </message>
-    <message>
-        <source>0% keeps the result inside the selection with a hard edge; 100% lets it reach past the selection with a soft edge</source>
-        <translation>0% utrzymuje wynik wewnątrz zaznaczenia z ostrą krawędzią; 100% pozwala mu wyjść poza zaznaczenie z miękką krawędzią</translation>
-    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>
@@ -40643,10 +40439,6 @@ Tej operacji nie można cofnąć. Same pliki nie zostaną usunięte.</translatio
     <message>
         <source>Set as Background Color</source>
         <translation>Ustaw jako kolor tła</translation>
-    </message>
-    <message>
-        <source>HTML:</source>
-        <translation>HTML:</translation>
     </message>
 </context>
 <context>

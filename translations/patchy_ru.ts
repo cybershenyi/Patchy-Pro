@@ -17191,26 +17191,6 @@ Disk space available: %5</source>
         <source>Orange</source>
         <translation>Оранжевый</translation>
     </message>
-    <message>
-        <source>Liquify edits pixels directly. Rasterize a Smart Object before using it.</source>
-        <translation>Фильтр «Пластика» изменяет пиксели напрямую. Перед его использованием растрируйте смарт-объект.</translation>
-    </message>
-    <message>
-        <source>Export for Web</source>
-        <translation>Экспорт для веба</translation>
-    </message>
-    <message>
-        <source>Convert to sRGB (from %1)</source>
-        <translation>Преобразовать в sRGB (из %1)</translation>
-    </message>
-    <message>
-        <source>Browsers show untagged images as sRGB. Unchecked, the file keeps its color profile.</source>
-        <translation>Браузеры показывают изображения без профиля как sRGB. Если флажок снят, файл сохраняет свой цветовой профиль.</translation>
-    </message>
-    <message>
-        <source>sRGB, no profile needed</source>
-        <translation>sRGB, профиль не нужен</translation>
-    </message>
     <message numerus="yes">
         <source>%n layers each preserve %1 unknown PSD layer block(s): %2.</source>
         <translation>
@@ -39024,182 +39004,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>Add Custom Color…</source>
         <translation>Добавить свой цвет…</translation>
     </message>
-    <message>
-        <source>Snap moved layers to other layers, guides, the grid, and the canvas (View &gt; Snap). Choose the targets under View &gt; Snap To.</source>
-        <translation>Привязывать перемещаемые слои к другим слоям, направляющим, сетке и холсту (Вид &gt; Привязка). Цели выбираются в меню «Вид &gt; Привязать к».</translation>
-    </message>
-    <message>
-        <source>Warp...</source>
-        <translation>Деформация...</translation>
-    </message>
-    <message>
-        <source>Warp Text (Photoshop-style styles: arc, flag, fish, ...)</source>
-        <translation>Деформированный текст (стили в стиле Photoshop: дуга, флаг, рыба, ...)</translation>
-    </message>
-    <message>
-        <source>Pen: click to add points, drag for curves. On a path, click a segment to add a point, click a point to delete it, %ALT%+click converts it, %CTRL%+drag selects or moves points.</source>
-        <translation>Перо: щёлкайте для добавления точек, перетаскивайте для создания кривых. На контуре: щелчок по сегменту добавляет точку, по точке удаляет её; %ALT%+щелчок преобразует точку, %CTRL%+перетаскивание выделяет или перемещает точки.</translation>
-    </message>
-    <message>
-        <source>Direct Select: click or marquee points, drag points or handles. Shift adds, arrows nudge, Delete removes, %CTRL%+T transforms the selected points.</source>
-        <translation>Выделение узла: выделяйте точки щелчком или рамкой, перетаскивайте точки и направляющие. Shift добавляет, стрелки сдвигают, Delete удаляет, %CTRL%+T трансформирует выделенные точки.</translation>
-    </message>
-    <message>
-        <source>Add Anchor Point: click a path segment to insert a point.</source>
-        <translation>Добавить опорную точку: щёлкните сегмент контура для вставки точки.</translation>
-    </message>
-    <message>
-        <source>Delete Anchor Point: click a point to remove it.</source>
-        <translation>Удалить опорную точку: щелкните точку, чтобы удалить ее.</translation>
-    </message>
-    <message>
-        <source>Convert Point: click a point to switch it between corner and smooth.</source>
-        <translation>Преобразовать точку: щелкните точку, чтобы переключить ее между угловым и гладким режимом.</translation>
-    </message>
-    <message>
-        <source>Patch: draw around the area to fix, then drag the selection to a clean source area, or press Enter to remove the object automatically</source>
-        <translation>Заплатка: обведите область, которую нужно исправить, затем перетащите выделение в чистую исходную область или нажмите Enter, чтобы удалить объект автоматически.</translation>
-    </message>
-    <message>
-        <source>Cancelled Hue/Saturation</source>
-        <translation>Отменён оттенок/насыщенность</translation>
-    </message>
-    <message>
-        <source>Cancelled Brightness/Contrast</source>
-        <translation>Отменено Яркость/Контрастность</translation>
-    </message>
-    <message>
-        <source>Rasterize the Smart Object before using Liquify</source>
-        <translation>Перед использованием фильтра «Пластика» растрируйте смарт-объект</translation>
-    </message>
-    <message>
-        <source>Crop: drag the handles to crop or extend the canvas (%ALT% resizes about the center), drag inside to lay out a new box, drag outside it to rotate. Enter crops, Esc resets the box.</source>
-        <translation>Кадрирование: тяните маркеры, чтобы обрезать или расширить холст (%ALT% масштабирует от центра), тяните внутри, чтобы задать новую рамку, тяните снаружи, чтобы повернуть. Enter кадрирует, Esc сбрасывает рамку.</translation>
-    </message>
-    <message>
-        <source>A layer moved onto an artboard joins it, and one moved off every artboard leaves it</source>
-        <translation>Слой, перемещённый на монтажную область, входит в неё, а перемещённый за пределы всех областей выходит из неё</translation>
-    </message>
-    <message>
-        <source>Artboard: drag on empty space to add an artboard, drag one or its name to move it with its content (%ALT% copies it), drag a handle to resize it, click + to add one beside it, double-click a name to rename it. Arrows nudge.</source>
-        <translation>Монтажная область: перетащите по пустому месту, чтобы добавить область; перетащите область или её имя, чтобы переместить её с содержимым (%ALT% копирует); перетащите маркер, чтобы изменить размер; нажмите +, чтобы добавить область рядом; дважды щёлкните имя, чтобы переименовать. Стрелки сдвигают.</translation>
-    </message>
-    <message>
-        <source>Rectangular Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a square and %SUBTRACT_KEY% draws from the center.</source>
-        <translation>Прямоугольная область: протяните указатель для выделения. Shift+перетаскивание добавляет, %SUBTRACT_KEY%+перетаскивание вычитает, Shift+%SUBTRACT_KEY%+перетаскивание оставляет пересечение. Без выделения Shift рисует квадрат, а %SUBTRACT_KEY% рисует от центра.</translation>
-    </message>
-    <message>
-        <source>Elliptical Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a circle and %SUBTRACT_KEY% draws from the center.</source>
-        <translation>Овальная область: протяните указатель для выделения. Shift+перетаскивание добавляет, %SUBTRACT_KEY%+перетаскивание вычитает, Shift+%SUBTRACT_KEY%+перетаскивание оставляет пересечение. Без выделения Shift рисует круг, а %SUBTRACT_KEY% рисует от центра.</translation>
-    </message>
-    <message>
-        <source>Magnetic Lasso: click an edge and follow it; click to pin a point. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Backspace removes the last point, Enter closes, Esc cancels.</source>
-        <translation>Магнитное лассо: щёлкните по краю и ведите вдоль него; щелчок закрепляет точку. Начните с Shift+щелчка, чтобы добавить, %SUBTRACT_KEY%+щелчка, чтобы вычесть, или Shift+%SUBTRACT_KEY%+щелчка для пересечения. Backspace удаляет последнюю точку, Enter замыкает контур, Esc отменяет.</translation>
-    </message>
-    <message>
-        <source>Magic Wand: click a color to select it. Shift+click adds, %SUBTRACT_KEY%+click subtracts, Shift+%SUBTRACT_KEY%+click intersects.</source>
-        <translation>Волшебная палочка: щёлкните по цвету, чтобы выделить его. Shift+щелчок добавляет, %SUBTRACT_KEY%+щелчок вычитает, Shift+%SUBTRACT_KEY%+щелчок оставляет пересечение.</translation>
-    </message>
-    <message>
-        <source>Quick Select: paint over the area to select; later strokes add to it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
-        <translation>Быстрое выделение: закрасьте область, которую нужно выделить; следующие мазки добавляют к ней. Shift+перетаскивание добавляет, %SUBTRACT_KEY%+перетаскивание вычитает.</translation>
-    </message>
-    <message>
-        <source>Object Selection: drag a box around an object or click it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
-        <translation>Выделение объектов: обведите объект рамкой или щёлкните по нему. Shift+перетаскивание добавляет, %SUBTRACT_KEY%+перетаскивание вычитает.</translation>
-    </message>
-    <message>
-        <source>Path Select: click a shape to select it, drag to move it, %ALT%+drag to duplicate it. %CTRL%+T transforms the path, Delete removes the selected shape.</source>
-        <translation>Выделение контура: щёлкните фигуру для выделения, перетаскивайте для перемещения, %ALT%+перетаскивание для дублирования. %CTRL%+T трансформирует контур, Delete удаляет выделенную фигуру.</translation>
-    </message>
-    <message>
-        <source>Cancelled Vibrance</source>
-        <translation>Сочность отменена</translation>
-    </message>
-    <message>
-        <source>Switch to the Artboard tool to add, resize or duplicate artboards</source>
-        <translation>Переключитесь на инструмент «Монтажная область», чтобы добавлять, изменять размер или дублировать монтажные области</translation>
-    </message>
-    <message>
-        <source>Switch to the Artboard tool (%1) to add, resize or duplicate artboards</source>
-        <translation>Переключитесь на инструмент «Монтажная область» (%1), чтобы добавлять, изменять размер или дублировать монтажные области</translation>
-    </message>
-    <message>
-        <source>Lasso: drag around the area to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. Press %ALT% mid-drag and let go of the button to click straight segments until %ALT% is released.</source>
-        <translation>Лассо: обведите область, чтобы выделить её. Shift+перетаскивание добавляет, %SUBTRACT_KEY%+перетаскивание вычитает, Shift+%SUBTRACT_KEY%+перетаскивание оставляет пересечение. Нажмите %ALT% во время перетаскивания и отпустите кнопку, чтобы щелчками ставить прямые отрезки, пока %ALT% не будет отпущена.</translation>
-    </message>
-    <message>
-        <source>Polygonal Lasso: click to place points. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Shift keeps 45 degrees, %ALT%+drag draws freehand. Click the start point, double-click or press Enter to close; Backspace removes the last point, Esc cancels.</source>
-        <translation>Многоугольное лассо: щёлкайте, чтобы ставить точки. Начните с Shift+щелчка, чтобы добавить, %SUBTRACT_KEY%+щелчка, чтобы вычесть, или Shift+%SUBTRACT_KEY%+щелчка для пересечения. Shift держит 45 градусов, %ALT%+перетаскивание рисует от руки. Чтобы замкнуть контур, щёлкните по начальной точке, дважды щёлкните или нажмите Enter; Backspace удаляет последнюю точку, Esc отменяет.</translation>
-    </message>
-    <message>
-        <source>Perspective Crop: drag a box or click four corners, then drag the corners or sides onto the edges of the area. Drag inside to move it, just outside a corner to rotate it (Shift snaps to 15 degrees). The arrow marks the top of the result. Enter crops and straightens, Esc clears the corners.</source>
-        <translation>Кадрирование перспективы: растяните рамку или щёлкните четыре угла, затем перетащите углы или стороны на края области. Перетаскивание внутри перемещает её, сразу за углом поворачивает (Shift шагами по 15 градусов). Стрелка показывает верх результата. Enter кадрирует и выпрямляет, Esc убирает углы.</translation>
-    </message>
-    <message>
-        <source>Red Eye: click a red pupil, or drag a box around the eye. Pupil Size takes in more of the reddish rim, Darken Amount sets how dark the pupil gets.</source>
-        <translation>Красные глаза: щёлкните красный зрачок или обведите глаз рамкой. Размер зрачка захватывает больше красноватого ободка, Степень затемнения задаёт, насколько тёмным станет зрачок.</translation>
-    </message>
-    <message>
-        <source>Move: drag to move, Shift+drag keeps it horizontal or vertical, %ALT%+drag duplicates. %CTRL%+click selects a layer, Shift+click toggles it. %CTRL%+drag selects a rectangle, as does a drag on empty space with Auto-Select on.</source>
-        <translation>Перемещение: перетаскивание перемещает, Shift+перетаскивание держит движение по горизонтали или вертикали, %ALT%+перетаскивание дублирует. %CTRL%+щелчок выбирает слой, Shift+щелчок переключает его. %CTRL%+перетаскивание выбирает прямоугольник, как и перетаскивание по пустому месту при включённом автоматическом выборе.</translation>
-    </message>
-    <message>
-        <source>%1: Shift+click draws a line, %PICK_KEY%+click picks a color, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1: Shift+щелчок рисует линию, %PICK_KEY%+щелчок берёт цвет, %ALT%+перетаскивание правой кнопкой меняет размер и мягкость.</translation>
-    </message>
-    <message>
-        <source>%1: %SOURCE_KEY%+click sets the source, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1: %SOURCE_KEY%+щелчок задаёт источник, Shift+щелчок рисует линию, %ALT%+перетаскивание правой кнопкой меняет размер и мягкость.</translation>
-    </message>
-    <message>
-        <source>%1: Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1: Shift+щелчок рисует линию, %ALT%+перетаскивание правой кнопкой меняет размер и мягкость.</translation>
-    </message>
-    <message>
-        <source>Ruler: drag to measure, Shift keeps 45 degrees. Drag an end or the line to adjust it, %ALT%+drag an end to add a second leg and measure the angle between them. Straighten levels the line.</source>
-        <translation>Линейка: перетащите, чтобы измерить, Shift удерживает шаг 45 градусов. Перетащите конец или линию, чтобы изменить её, %ALT%+перетаскивание конца добавляет вторую сторону и измеряет угол между ними. Выровнять делает линию горизонтальной.</translation>
-    </message>
-    <message>
-        <source>Content-Aware Move: draw around an object, then drag the selection to its new place. Move fills the spot it leaves, Extend keeps the original.</source>
-        <translation>Перемещение с учетом содержимого: обведите объект, затем перетащите выделение на новое место. «Перемещение» заполняет оставшееся место, «Расширение» сохраняет оригинал.</translation>
-    </message>
-    <message>
-        <source>Rotate View: drag to turn the view like a sheet of paper, Shift snaps to 15 degrees. Esc turns it upright. Only the view turns; the image is unchanged.</source>
-        <translation>Поворот вида: перетащите, чтобы поворачивать вид, как лист бумаги, Shift задаёт шаг 15 градусов. Esc выпрямляет его. Поворачивается только вид, изображение не меняется.</translation>
-    </message>
-    <message>
-        <source>OpenAI Image Tools via API Key (built-in)...</source>
-        <translation>Инструменты изображений OpenAI по ключу API (встроено)...</translation>
-    </message>
-    <message>
-        <source>%1: %SWAP_KEY%+drag paints with %2, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1: %SWAP_KEY%+перетаскивание рисует как %2, Shift+щелчок рисует линию, %ALT%+перетаскивание правой кнопкой меняет размер и мягкость.</translation>
-    </message>
-    <message>
-        <source>Type Mask: click or drag a box and type. %CTRL%+Enter makes a selection from the letters; Shift adds, %ALT% subtracts, Shift+%ALT% intersects. Esc cancels.</source>
-        <translation>Текстовая маска: щёлкните или растяните рамку и введите текст. %CTRL%+Enter создаёт выделение из букв; Shift добавляет, %ALT% вычитает, Shift+%ALT% оставляет пересечение. Esc отменяет.</translation>
-    </message>
-    <message>
-        <source>Bold (faux bold: thickens the current face)</source>
-        <translation>Жирный (псевдожирный: утолщает текущее начертание)</translation>
-    </message>
-    <message>
-        <source>Italic (faux italic: slants the current face)</source>
-        <translation>Курсив (псевдокурсив: наклоняет текущее начертание)</translation>
-    </message>
-    <message>
-        <source>RTL</source>
-        <translation>RTL</translation>
-    </message>
-    <message>
-        <source>Right to left paragraph direction (press again for left to right)</source>
-        <translation>Направление абзаца справа налево (нажмите ещё раз для слева направо)</translation>
-    </message>
-    <message>
-        <source>%MOVE_KEY%+drag moves the selected pixels.</source>
-        <translation>%MOVE_KEY%+перетаскивание перемещает выделенные пиксели.</translation>
-    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -40351,14 +40155,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
         <translation>Плавно ослабляет примерно 8–50% результата от краёв к центру. При 0% эффект отключён.</translation>
     </message>
-    <message>
-        <source>Each image becomes its own layer, and each one is billed</source>
-        <translation>Каждое изображение становится отдельным слоем и оплачивается отдельно</translation>
-    </message>
-    <message>
-        <source>0% keeps the result inside the selection with a hard edge; 100% lets it reach past the selection with a soft edge</source>
-        <translation>0% оставляет результат внутри выделения с жёстким краем; 100% позволяет ему выйти за выделение с мягким краем</translation>
-    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>
@@ -40643,10 +40439,6 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Set as Background Color</source>
         <translation>Установить как цвет фона</translation>
-    </message>
-    <message>
-        <source>HTML:</source>
-        <translation>HTML:</translation>
     </message>
 </context>
 <context>

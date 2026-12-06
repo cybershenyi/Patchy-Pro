@@ -17362,26 +17362,6 @@ Disk space available: %5</translation>
         <source>Orange</source>
         <translation>برتقالي</translation>
     </message>
-    <message>
-        <source>Liquify edits pixels directly. Rasterize a Smart Object before using it.</source>
-        <translation>يحرر التسييل البكسلات مباشرة. نقّط الكائن الذكي قبل استخدامه.</translation>
-    </message>
-    <message>
-        <source>Export for Web</source>
-        <translation>تصدير للويب</translation>
-    </message>
-    <message>
-        <source>Convert to sRGB (from %1)</source>
-        <translation>التحويل إلى sRGB (من %1)</translation>
-    </message>
-    <message>
-        <source>Browsers show untagged images as sRGB. Unchecked, the file keeps its color profile.</source>
-        <translation>تعرض المتصفحات الصور غير الموسومة على أنها sRGB. عند إلغاء التأشير يحتفظ الملف بملف تعريف ألوانه.</translation>
-    </message>
-    <message>
-        <source>sRGB, no profile needed</source>
-        <translation>sRGB، لا حاجة إلى ملف تعريف</translation>
-    </message>
     <message numerus="yes">
         <source>%n layers each preserve %1 unknown PSD layer block(s): %2.</source>
         <translation>
@@ -39438,182 +39418,6 @@ Y: %2
         <source>Add Custom Color…</source>
         <translation>إضافة لون مخصص…</translation>
     </message>
-    <message>
-        <source>OpenAI Image Tools via API Key (built-in)...</source>
-        <translation>أدوات صور OpenAI عبر مفتاح API (مدمجة)...</translation>
-    </message>
-    <message>
-        <source>Snap moved layers to other layers, guides, the grid, and the canvas (View &gt; Snap). Choose the targets under View &gt; Snap To.</source>
-        <translation>جذب الطبقات المحرّكة إلى الطبقات الأخرى والخطوط الإرشادية والشبكة ولوحة الرسم (عرض &gt; انجذاب). اختر الأهداف من عرض &gt; الانجذاب إلى.</translation>
-    </message>
-    <message>
-        <source>A layer moved onto an artboard joins it, and one moved off every artboard leaves it</source>
-        <translation>الطبقة المنقولة إلى لوح رسم تنضم إليه، والمنقولة خارج كل ألواح الرسم تغادره</translation>
-    </message>
-    <message>
-        <source>Bold (faux bold: thickens the current face)</source>
-        <translation>غامق (غامق مصطنع: يزيد سمك نمط الخط الحالي)</translation>
-    </message>
-    <message>
-        <source>Italic (faux italic: slants the current face)</source>
-        <translation>مائل (مائل مصطنع: يميل نمط الخط الحالي)</translation>
-    </message>
-    <message>
-        <source>Right to left paragraph direction (press again for left to right)</source>
-        <translation>اتجاه الفقرة من اليمين إلى اليسار (اضغط مرة أخرى للاتجاه من اليسار إلى اليمين)</translation>
-    </message>
-    <message>
-        <source>RTL</source>
-        <translation>RTL</translation>
-    </message>
-    <message>
-        <source>Warp...</source>
-        <translation>التواء...</translation>
-    </message>
-    <message>
-        <source>Warp Text (Photoshop-style styles: arc, flag, fish, ...)</source>
-        <translation>التواء النص (أنماط على طريقة Photoshop: قوس، علم، سمكة، ...)</translation>
-    </message>
-    <message>
-        <source>Move: drag to move, Shift+drag keeps it horizontal or vertical, %ALT%+drag duplicates. %CTRL%+click selects a layer, Shift+click toggles it. %CTRL%+drag selects a rectangle, as does a drag on empty space with Auto-Select on.</source>
-        <translation>تحريك: اسحب للتحريك، والسحب مع Shift يبقيه أفقيا أو رأسيا، والسحب مع %ALT% يكرره. النقر مع %CTRL% يحدد طبقة، والنقر مع Shift يبدّل تحديدها. السحب مع %CTRL% يحدد مستطيلا، وكذلك السحب في مساحة فارغة عند تفعيل التحديد التلقائي.</translation>
-    </message>
-    <message>
-        <source>Pen: click to add points, drag for curves. On a path, click a segment to add a point, click a point to delete it, %ALT%+click converts it, %CTRL%+drag selects or moves points.</source>
-        <translation>القلم: انقر لإضافة نقاط، واسحب لرسم المنحنيات. على مسار، انقر على مقطع لإضافة نقطة، وانقر على نقطة لحذفها، و %ALT%+نقرة تحولها، و %CTRL%+سحب يحدد النقاط أو يحركها.</translation>
-    </message>
-    <message>
-        <source>Path Select: click a shape to select it, drag to move it, %ALT%+drag to duplicate it. %CTRL%+T transforms the path, Delete removes the selected shape.</source>
-        <translation>تحديد المسار: انقر على شكل لتحديده، اسحب لتحريكه، %ALT%+سحب لتكراره. %CTRL%+T يحوّل المسار، Delete يزيل الشكل المحدد.</translation>
-    </message>
-    <message>
-        <source>Direct Select: click or marquee points, drag points or handles. Shift adds, arrows nudge, Delete removes, %CTRL%+T transforms the selected points.</source>
-        <translation>تحديد مباشر: انقر على النقاط أو حددها بمستطيل، واسحب النقاط أو المقابض. المفتاح Shift يضيف، والأسهم تزيح، و Delete يزيل، و %CTRL%+T يحول النقاط المحددة.</translation>
-    </message>
-    <message>
-        <source>Crop: drag the handles to crop or extend the canvas (%ALT% resizes about the center), drag inside to lay out a new box, drag outside it to rotate. Enter crops, Esc resets the box.</source>
-        <translation>اقتصاص: اسحب المقابض للاقتصاص أو لتوسيع لوحة الرسم (%ALT% يغيّر الحجم حول المركز)، اسحب في الداخل لرسم مربع جديد، اسحب خارجه للتدوير. Enter يقتص، و Esc يعيد تعيين المربع.</translation>
-    </message>
-    <message>
-        <source>Perspective Crop: drag a box or click four corners, then drag the corners or sides onto the edges of the area. Drag inside to move it, just outside a corner to rotate it (Shift snaps to 15 degrees). The arrow marks the top of the result. Enter crops and straightens, Esc clears the corners.</source>
-        <translation>اقتصاص المنظور: اسحب مربعا أو انقر على أربع زوايا، ثم اسحب الزوايا أو الجوانب إلى حواف المنطقة. اسحب في الداخل لتحريكه، أو خارج إحدى الزوايا مباشرة لتدويره (يجذب Shift إلى مضاعفات 15 درجة). يحدد السهم أعلى الناتج. يقتص Enter ويقوّم، ويمسح Esc الزوايا.</translation>
-    </message>
-    <message>
-        <source>Ruler: drag to measure, Shift keeps 45 degrees. Drag an end or the line to adjust it, %ALT%+drag an end to add a second leg and measure the angle between them. Straighten levels the line.</source>
-        <translation>المسطرة: اسحب للقياس، ويقيّد Shift الزاوية بمضاعفات 45 درجة. اسحب أحد الطرفين أو الخط لتعديله، واسحب أحد الطرفين مع %ALT% لإضافة ضلع ثانٍ وقياس الزاوية بينهما. التقويم يجعل الخط أفقيا.</translation>
-    </message>
-    <message>
-        <source>Add Anchor Point: click a path segment to insert a point.</source>
-        <translation>إضافة نقطة ربط: انقر على مقطع من المسار لإدراج نقطة.</translation>
-    </message>
-    <message>
-        <source>Delete Anchor Point: click a point to remove it.</source>
-        <translation>حذف نقطة ربط: انقر على نقطة لإزالتها.</translation>
-    </message>
-    <message>
-        <source>Convert Point: click a point to switch it between corner and smooth.</source>
-        <translation>تحويل النقطة: انقر على نقطة للتبديل بين نقطة زاوية ونقطة ناعمة.</translation>
-    </message>
-    <message>
-        <source>Artboard: drag on empty space to add an artboard, drag one or its name to move it with its content (%ALT% copies it), drag a handle to resize it, click + to add one beside it, double-click a name to rename it. Arrows nudge.</source>
-        <translation>لوح الرسم: اسحب في مساحة فارغة لإضافة لوح رسم، اسحب لوحا أو اسمه لتحريكه مع محتواه (%ALT% ينسخه)، اسحب مقبضا لتغيير حجمه، انقر على + لإضافة لوح بجانبه، انقر نقرا مزدوجا على اسم لإعادة تسميته. الأسهم تزيحه قليلا.</translation>
-    </message>
-    <message>
-        <source>Red Eye: click a red pupil, or drag a box around the eye. Pupil Size takes in more of the reddish rim, Darken Amount sets how dark the pupil gets.</source>
-        <translation>العين الحمراء: انقر على بؤبؤ أحمر، أو اسحب مربعا حول العين. حجم البؤبؤ يشمل قدرا أكبر من الحافة المحمرّة، ومقدار التغميق يحدد مدى قتامة البؤبؤ.</translation>
-    </message>
-    <message>
-        <source>Patch: draw around the area to fix, then drag the selection to a clean source area, or press Enter to remove the object automatically</source>
-        <translation>رقعة: ارسم حول المنطقة المراد إصلاحها، ثم اسحب التحديد إلى منطقة مصدر نظيفة، أو اضغط Enter لإزالة الكائن تلقائيا</translation>
-    </message>
-    <message>
-        <source>Content-Aware Move: draw around an object, then drag the selection to its new place. Move fills the spot it leaves, Extend keeps the original.</source>
-        <translation>تحريك مدرك للمحتوى: ارسم حول كائن، ثم اسحب التحديد إلى موضعه الجديد. &quot;تحريك&quot; يملأ الموضع الذي يتركه، و&quot;تمديد&quot; يُبقي الأصل.</translation>
-    </message>
-    <message>
-        <source>Rotate View: drag to turn the view like a sheet of paper, Shift snaps to 15 degrees. Esc turns it upright. Only the view turns; the image is unchanged.</source>
-        <translation>تدوير العرض: اسحب لتدوير العرض كورقة، ويجذب Shift إلى مضاعفات 15 درجة. يعيده Esc قائما. العرض وحده يدور؛ والصورة لا تتغير.</translation>
-    </message>
-    <message>
-        <source>Type Mask: click or drag a box and type. %CTRL%+Enter makes a selection from the letters; Shift adds, %ALT% subtracts, Shift+%ALT% intersects. Esc cancels.</source>
-        <translation>قناع النص: انقر أو اسحب مربعا ثم اكتب. %CTRL%+Enter ينشئ تحديدا من الحروف؛ Shift للإضافة، %ALT% للطرح، Shift+%ALT% للتقاطع. Esc للإلغاء.</translation>
-    </message>
-    <message>
-        <source>Rectangular Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a square and %SUBTRACT_KEY% draws from the center.</source>
-        <translation>تحديد مستطيل: اسحب للتحديد. Shift+سحب للإضافة، %SUBTRACT_KEY%+سحب للطرح، Shift+%SUBTRACT_KEY%+سحب للتقاطع. عند عدم وجود تحديد، Shift يرسم مربعا و %SUBTRACT_KEY% يرسم من المركز.</translation>
-    </message>
-    <message>
-        <source>Elliptical Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a circle and %SUBTRACT_KEY% draws from the center.</source>
-        <translation>تحديد بيضاوي: اسحب للتحديد. Shift+سحب للإضافة، %SUBTRACT_KEY%+سحب للطرح، Shift+%SUBTRACT_KEY%+سحب للتقاطع. عند عدم وجود تحديد، Shift يرسم دائرة و %SUBTRACT_KEY% يرسم من المركز.</translation>
-    </message>
-    <message>
-        <source>Lasso: drag around the area to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. Press %ALT% mid-drag and let go of the button to click straight segments until %ALT% is released.</source>
-        <translation>الأنشوطة: اسحب حول المنطقة لتحديدها. اسحب مع Shift للإضافة، ومع %SUBTRACT_KEY% للطرح، ومع Shift+%SUBTRACT_KEY% للتقاطع. اضغط %ALT% أثناء السحب وحرّر الزر لنقر مقاطع مستقيمة إلى أن تحرّر %ALT%.</translation>
-    </message>
-    <message>
-        <source>Polygonal Lasso: click to place points. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Shift keeps 45 degrees, %ALT%+drag draws freehand. Click the start point, double-click or press Enter to close; Backspace removes the last point, Esc cancels.</source>
-        <translation>الأنشوطة المضلعة: انقر لوضع النقاط. ابدأ بالنقر مع Shift للإضافة، أو مع %SUBTRACT_KEY% للطرح، أو مع Shift+%SUBTRACT_KEY% للتقاطع. يقيّد Shift الزاوية بمضاعفات 45 درجة، والسحب مع %ALT% يرسم رسما حرا. انقر على نقطة البداية أو انقر نقرا مزدوجا أو اضغط Enter للإغلاق؛ يزيل Backspace آخر نقطة، ويلغي Esc العملية.</translation>
-    </message>
-    <message>
-        <source>Magnetic Lasso: click an edge and follow it; click to pin a point. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Backspace removes the last point, Enter closes, Esc cancels.</source>
-        <translation>الأنشوطة المغناطيسية: انقر على حافة واتبعها؛ انقر لتثبيت نقطة. ابدأ بـ Shift+نقر للإضافة، أو %SUBTRACT_KEY%+نقر للطرح، أو Shift+%SUBTRACT_KEY%+نقر للتقاطع. Backspace يزيل آخر نقطة، Enter يغلق، Esc يلغي.</translation>
-    </message>
-    <message>
-        <source>Magic Wand: click a color to select it. Shift+click adds, %SUBTRACT_KEY%+click subtracts, Shift+%SUBTRACT_KEY%+click intersects.</source>
-        <translation>العصا السحرية: انقر على لون لتحديده. Shift+نقر للإضافة، %SUBTRACT_KEY%+نقر للطرح، Shift+%SUBTRACT_KEY%+نقر للتقاطع.</translation>
-    </message>
-    <message>
-        <source>Quick Select: paint over the area to select; later strokes add to it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
-        <translation>تحديد سريع: ارسم فوق المنطقة لتحديدها؛ الضربات اللاحقة تضيف إليها. Shift+سحب يضيف، %SUBTRACT_KEY%+سحب يطرح.</translation>
-    </message>
-    <message>
-        <source>Object Selection: drag a box around an object or click it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
-        <translation>تحديد الكائن: اسحب مربعا حول كائن أو انقر عليه. Shift+سحب يضيف، %SUBTRACT_KEY%+سحب يطرح.</translation>
-    </message>
-    <message>
-        <source>%MOVE_KEY%+drag moves the selected pixels.</source>
-        <translation>%MOVE_KEY%+سحب يحرك البكسلات المحددة.</translation>
-    </message>
-    <message>
-        <source>%1: Shift+click draws a line, %PICK_KEY%+click picks a color, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1: النقر مع Shift يرسم خطا، والنقر مع %PICK_KEY% يلتقط لونا، والسحب بالزر الأيمن مع %ALT% يغيّر الحجم والنعومة.</translation>
-    </message>
-    <message>
-        <source>%1: %SOURCE_KEY%+click sets the source, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1: النقر مع %SOURCE_KEY% يعيّن المصدر، والنقر مع Shift يرسم خطا، والسحب بالزر الأيمن مع %ALT% يغيّر الحجم والنعومة.</translation>
-    </message>
-    <message>
-        <source>%1: %SWAP_KEY%+drag paints with %2, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1: السحب مع %SWAP_KEY% يرسم بـ %2، والنقر مع Shift يرسم خطا، والسحب بالزر الأيمن مع %ALT% يغيّر الحجم والنعومة.</translation>
-    </message>
-    <message>
-        <source>%1: Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1: النقر مع Shift يرسم خطا، والسحب بالزر الأيمن مع %ALT% يغيّر الحجم والنعومة.</translation>
-    </message>
-    <message>
-        <source>Cancelled Hue/Saturation</source>
-        <translation>تم إلغاء الصبغة/التشبع</translation>
-    </message>
-    <message>
-        <source>Cancelled Vibrance</source>
-        <translation>تم إلغاء الحيوية</translation>
-    </message>
-    <message>
-        <source>Cancelled Brightness/Contrast</source>
-        <translation>تم إلغاء السطوع/التباين</translation>
-    </message>
-    <message>
-        <source>Switch to the Artboard tool to add, resize or duplicate artboards</source>
-        <translation>انتقل إلى أداة لوح الرسم لإضافة ألواح رسم أو تغيير حجمها أو تكرارها</translation>
-    </message>
-    <message>
-        <source>Switch to the Artboard tool (%1) to add, resize or duplicate artboards</source>
-        <translation>انتقل إلى أداة لوح الرسم (%1) لإضافة ألواح رسم أو تغيير حجمها أو تكرارها</translation>
-    </message>
-    <message>
-        <source>Rasterize the Smart Object before using Liquify</source>
-        <translation>نقّط الكائن الذكي قبل استخدام التسييل</translation>
-    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -40774,14 +40578,6 @@ Y: %2
         <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
         <translation>يتلاشى نحو 8–50% من النتيجة تدريجيًا من الحواف إلى الداخل. 0% يعطّل التأثير.</translation>
     </message>
-    <message>
-        <source>Each image becomes its own layer, and each one is billed</source>
-        <translation>كل صورة تصبح طبقة مستقلة، وتُحتسب تكلفة كل واحدة منها</translation>
-    </message>
-    <message>
-        <source>0% keeps the result inside the selection with a hard edge; 100% lets it reach past the selection with a soft edge</source>
-        <translation>القيمة 0% تبقي النتيجة داخل التحديد بحافة حادة؛ والقيمة 100% تدعها تتجاوز التحديد بحافة ناعمة</translation>
-    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>
@@ -41069,10 +40865,6 @@ Y: %2
     <message>
         <source>File: %1</source>
         <translation>الملف: %1</translation>
-    </message>
-    <message>
-        <source>HTML:</source>
-        <translation>HTML:</translation>
     </message>
 </context>
 <context>

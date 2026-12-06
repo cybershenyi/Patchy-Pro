@@ -17077,26 +17077,6 @@ Disk space available: %5</source>
         <source>Orange</source>
         <translation>주황색</translation>
     </message>
-    <message>
-        <source>Liquify edits pixels directly. Rasterize a Smart Object before using it.</source>
-        <translation>유동화는 픽셀을 직접 편집합니다. 사용하기 전에 스마트 개체를 래스터화하세요.</translation>
-    </message>
-    <message>
-        <source>Export for Web</source>
-        <translation>웹용으로 내보내기</translation>
-    </message>
-    <message>
-        <source>Convert to sRGB (from %1)</source>
-        <translation>sRGB로 변환(원본: %1)</translation>
-    </message>
-    <message>
-        <source>Browsers show untagged images as sRGB. Unchecked, the file keeps its color profile.</source>
-        <translation>브라우저는 프로필이 없는 이미지를 sRGB로 표시합니다. 선택을 해제하면 파일에 색상 프로필이 유지됩니다.</translation>
-    </message>
-    <message>
-        <source>sRGB, no profile needed</source>
-        <translation>sRGB, 프로필 필요 없음</translation>
-    </message>
     <message numerus="yes">
         <source>%n layers each preserve %1 unknown PSD layer block(s): %2.</source>
         <translation>
@@ -38748,182 +38728,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>Add Custom Color…</source>
         <translation>사용자 지정 색상 추가…</translation>
     </message>
-    <message>
-        <source>Snap moved layers to other layers, guides, the grid, and the canvas (View &gt; Snap). Choose the targets under View &gt; Snap To.</source>
-        <translation>이동하는 레이어를 다른 레이어, 안내선, 격자 및 캔버스에 맞춥니다(보기 &gt; 스냅). 보기 &gt; 스냅 대상에서 대상을 선택하세요.</translation>
-    </message>
-    <message>
-        <source>Warp...</source>
-        <translation>뒤틀기...</translation>
-    </message>
-    <message>
-        <source>Warp Text (Photoshop-style styles: arc, flag, fish, ...)</source>
-        <translation>텍스트 뒤틀기(Photoshop 방식의 호, 깃발, 물고기 등의 스타일)</translation>
-    </message>
-    <message>
-        <source>Pen: click to add points, drag for curves. On a path, click a segment to add a point, click a point to delete it, %ALT%+click converts it, %CTRL%+drag selects or moves points.</source>
-        <translation>펜: 클릭하여 점을 추가하고 드래그하여 곡선을 만듭니다. 패스의 선분을 클릭하면 점이 추가되고, 점을 클릭하면 삭제됩니다. %ALT%+클릭으로 점을 변환하고, %CTRL%+드래그로 점을 선택하거나 이동합니다.</translation>
-    </message>
-    <message>
-        <source>Direct Select: click or marquee points, drag points or handles. Shift adds, arrows nudge, Delete removes, %CTRL%+T transforms the selected points.</source>
-        <translation>직접 선택: 점을 클릭하거나 사각형으로 둘러 선택한 다음 점이나 핸들을 드래그합니다. Shift로 선택을 추가하고, 방향키로 미세 이동하며, Delete로 삭제합니다. %CTRL%+T로 선택한 점을 변형합니다.</translation>
-    </message>
-    <message>
-        <source>Add Anchor Point: click a path segment to insert a point.</source>
-        <translation>기준점 추가: 패스 세그먼트를 클릭하여 점을 삽입합니다.</translation>
-    </message>
-    <message>
-        <source>Delete Anchor Point: click a point to remove it.</source>
-        <translation>기준점 삭제: 점을 클릭하여 삭제합니다.</translation>
-    </message>
-    <message>
-        <source>Convert Point: click a point to switch it between corner and smooth.</source>
-        <translation>점 변환: 점을 클릭하여 모퉁이점과 곡선점 사이를 전환합니다.</translation>
-    </message>
-    <message>
-        <source>Patch: draw around the area to fix, then drag the selection to a clean source area, or press Enter to remove the object automatically</source>
-        <translation>패치: 수정할 영역 주위를 그린 다음 선택 항목을 깨끗한 소스 영역으로 드래그하거나 Enter 키를 눌러 개체를 자동으로 제거합니다.</translation>
-    </message>
-    <message>
-        <source>Cancelled Hue/Saturation</source>
-        <translation>취소된 색조/채도</translation>
-    </message>
-    <message>
-        <source>Cancelled Brightness/Contrast</source>
-        <translation>취소된 밝기/대비</translation>
-    </message>
-    <message>
-        <source>Rasterize the Smart Object before using Liquify</source>
-        <translation>유동화를 사용하기 전에 스마트 개체를 래스터화하세요</translation>
-    </message>
-    <message>
-        <source>Crop: drag the handles to crop or extend the canvas (%ALT% resizes about the center), drag inside to lay out a new box, drag outside it to rotate. Enter crops, Esc resets the box.</source>
-        <translation>자르기: 핸들을 드래그하여 자르거나 캔버스를 확장합니다 (%ALT%는 중심 기준으로 크기 조절). 안쪽을 드래그하면 새 상자를 그리고, 바깥쪽을 드래그하면 회전합니다. Enter는 자르기, Esc는 상자를 재설정합니다.</translation>
-    </message>
-    <message>
-        <source>A layer moved onto an artboard joins it, and one moved off every artboard leaves it</source>
-        <translation>대지 위로 옮긴 레이어는 그 대지에 들어가고, 모든 대지 밖으로 옮긴 레이어는 대지에서 나옵니다</translation>
-    </message>
-    <message>
-        <source>Artboard: drag on empty space to add an artboard, drag one or its name to move it with its content (%ALT% copies it), drag a handle to resize it, click + to add one beside it, double-click a name to rename it. Arrows nudge.</source>
-        <translation>대지: 빈 곳을 드래그하여 추가하고, 대지나 그 이름을 드래그하여 내용과 함께 이동하며(%ALT%는 복사), 핸들을 드래그하여 크기를 바꾸고, +를 클릭하여 옆에 추가하고, 이름을 두 번 클릭하여 이름을 바꿉니다. 화살표 키로 조금씩 이동합니다.</translation>
-    </message>
-    <message>
-        <source>Rectangular Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a square and %SUBTRACT_KEY% draws from the center.</source>
-        <translation>사각형 선택 윤곽: 드래그하여 선택합니다. Shift+드래그로 추가, %SUBTRACT_KEY%+드래그로 빼기, Shift+%SUBTRACT_KEY%+드래그로 교차 영역을 선택합니다. 선택 영역이 없으면 Shift는 정사각형을, %SUBTRACT_KEY%는 중심에서 그립니다.</translation>
-    </message>
-    <message>
-        <source>Elliptical Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a circle and %SUBTRACT_KEY% draws from the center.</source>
-        <translation>타원형 선택 윤곽: 드래그하여 선택합니다. Shift+드래그로 추가, %SUBTRACT_KEY%+드래그로 빼기, Shift+%SUBTRACT_KEY%+드래그로 교차 영역을 선택합니다. 선택 영역이 없으면 Shift는 정원을, %SUBTRACT_KEY%는 중심에서 그립니다.</translation>
-    </message>
-    <message>
-        <source>Magnetic Lasso: click an edge and follow it; click to pin a point. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Backspace removes the last point, Enter closes, Esc cancels.</source>
-        <translation>자석 올가미: 가장자리를 클릭하고 따라가며, 클릭하면 점이 고정됩니다. 시작할 때 Shift+클릭은 추가, %SUBTRACT_KEY%+클릭은 빼기, Shift+%SUBTRACT_KEY%+클릭은 교차입니다. Backspace는 마지막 점을 지우고, Enter는 닫고, Esc는 취소합니다.</translation>
-    </message>
-    <message>
-        <source>Magic Wand: click a color to select it. Shift+click adds, %SUBTRACT_KEY%+click subtracts, Shift+%SUBTRACT_KEY%+click intersects.</source>
-        <translation>자동 선택: 색을 클릭하여 선택합니다. Shift+클릭으로 추가, %SUBTRACT_KEY%+클릭으로 빼기, Shift+%SUBTRACT_KEY%+클릭으로 교차 영역을 선택합니다.</translation>
-    </message>
-    <message>
-        <source>Quick Select: paint over the area to select; later strokes add to it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
-        <translation>빠른 선택: 선택할 영역 위를 칠합니다. 이후의 획은 선택에 추가됩니다. Shift+드래그로 추가, %SUBTRACT_KEY%+드래그로 뺍니다.</translation>
-    </message>
-    <message>
-        <source>Object Selection: drag a box around an object or click it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
-        <translation>개체 선택: 개체 주위로 상자를 드래그하거나 개체를 클릭합니다. Shift+드래그로 추가, %SUBTRACT_KEY%+드래그로 뺍니다.</translation>
-    </message>
-    <message>
-        <source>Path Select: click a shape to select it, drag to move it, %ALT%+drag to duplicate it. %CTRL%+T transforms the path, Delete removes the selected shape.</source>
-        <translation>패스 선택: 모양을 클릭하여 선택하고 드래그하여 이동하며, %ALT%+드래그로 복제합니다. %CTRL%+T로 패스를 변형하고, Delete로 선택한 모양을 삭제합니다.</translation>
-    </message>
-    <message>
-        <source>Cancelled Vibrance</source>
-        <translation>활기를 취소했습니다</translation>
-    </message>
-    <message>
-        <source>Switch to the Artboard tool to add, resize or duplicate artboards</source>
-        <translation>대지를 추가, 크기 조정 또는 복제하려면 대지 도구로 전환하세요</translation>
-    </message>
-    <message>
-        <source>Switch to the Artboard tool (%1) to add, resize or duplicate artboards</source>
-        <translation>대지를 추가, 크기 조정 또는 복제하려면 대지 도구(%1)로 전환하세요</translation>
-    </message>
-    <message>
-        <source>Lasso: drag around the area to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. Press %ALT% mid-drag and let go of the button to click straight segments until %ALT% is released.</source>
-        <translation>올가미: 영역 주위를 드래그하여 선택합니다. Shift+드래그로 추가, %SUBTRACT_KEY%+드래그로 빼기, Shift+%SUBTRACT_KEY%+드래그로 교차 영역을 선택합니다. 드래그 중에 %ALT%를 누르고 버튼을 놓으면 %ALT%를 뗄 때까지 클릭으로 직선 구간을 그립니다.</translation>
-    </message>
-    <message>
-        <source>Polygonal Lasso: click to place points. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Shift keeps 45 degrees, %ALT%+drag draws freehand. Click the start point, double-click or press Enter to close; Backspace removes the last point, Esc cancels.</source>
-        <translation>다각형 올가미: 클릭하여 점을 놓습니다. 시작할 때 Shift+클릭은 추가, %SUBTRACT_KEY%+클릭은 빼기, Shift+%SUBTRACT_KEY%+클릭은 교차입니다. Shift는 45도를 유지하고 %ALT%+드래그는 자유롭게 그립니다. 시작점을 클릭하거나 더블클릭하거나 Enter를 누르면 닫히고, Backspace는 마지막 점을 지우며, Esc는 취소합니다.</translation>
-    </message>
-    <message>
-        <source>Perspective Crop: drag a box or click four corners, then drag the corners or sides onto the edges of the area. Drag inside to move it, just outside a corner to rotate it (Shift snaps to 15 degrees). The arrow marks the top of the result. Enter crops and straightens, Esc clears the corners.</source>
-        <translation>원근 자르기: 상자를 드래그하거나 모서리 네 개를 클릭한 다음 모서리나 변을 영역 가장자리에 맞춰 드래그하세요. 안쪽을 드래그하면 이동하고, 모서리 바로 바깥을 드래그하면 회전합니다(Shift 키는 15도 단위로 맞춤). 화살표는 결과의 위쪽을 표시합니다. Enter 키는 자르고 바로잡으며, Esc 키는 모서리를 지웁니다.</translation>
-    </message>
-    <message>
-        <source>Red Eye: click a red pupil, or drag a box around the eye. Pupil Size takes in more of the reddish rim, Darken Amount sets how dark the pupil gets.</source>
-        <translation>적목 현상 제거: 빨간 눈동자를 클릭하거나 눈 주위로 상자를 드래그하세요. 눈동자 크기를 높이면 붉은 테두리까지 포함되고, 어둡게 할 양은 눈동자가 얼마나 어두워질지 정합니다.</translation>
-    </message>
-    <message>
-        <source>Move: drag to move, Shift+drag keeps it horizontal or vertical, %ALT%+drag duplicates. %CTRL%+click selects a layer, Shift+click toggles it. %CTRL%+drag selects a rectangle, as does a drag on empty space with Auto-Select on.</source>
-        <translation>이동: 드래그하여 이동하고, Shift+드래그로 수평 또는 수직으로 이동하며, %ALT%+드래그로 복제합니다. %CTRL%+클릭으로 레이어를 선택하고 Shift+클릭으로 전환합니다. %CTRL%+드래그로 사각형을 선택하며, 자동 선택이 켜져 있으면 빈 곳을 드래그해도 됩니다.</translation>
-    </message>
-    <message>
-        <source>%1: Shift+click draws a line, %PICK_KEY%+click picks a color, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1: Shift+클릭으로 직선, %PICK_KEY%+클릭으로 색 가져오기, %ALT%+오른쪽 드래그로 크기와 부드러움을 바꿉니다.</translation>
-    </message>
-    <message>
-        <source>%1: %SOURCE_KEY%+click sets the source, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1: %SOURCE_KEY%+클릭으로 소스 지정, Shift+클릭으로 직선, %ALT%+오른쪽 드래그로 크기와 부드러움을 바꿉니다.</translation>
-    </message>
-    <message>
-        <source>%1: Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1: Shift+클릭으로 직선, %ALT%+오른쪽 드래그로 크기와 부드러움을 바꿉니다.</translation>
-    </message>
-    <message>
-        <source>Ruler: drag to measure, Shift keeps 45 degrees. Drag an end or the line to adjust it, %ALT%+drag an end to add a second leg and measure the angle between them. Straighten levels the line.</source>
-        <translation>자: 드래그하여 측정하고 Shift는 45도 단위로 고정합니다. 끝이나 선을 드래그해 조정하고, 끝을 %ALT%+드래그하면 두 번째 변을 추가해 사이 각도를 잽니다. 수평 맞추기는 선을 수평으로 만듭니다.</translation>
-    </message>
-    <message>
-        <source>Content-Aware Move: draw around an object, then drag the selection to its new place. Move fills the spot it leaves, Extend keeps the original.</source>
-        <translation>내용 인식 이동: 개체 주위를 그린 다음 선택 항목을 새 위치로 드래그합니다. 이동은 남은 자리를 채우고, 확장은 원본을 유지합니다.</translation>
-    </message>
-    <message>
-        <source>Rotate View: drag to turn the view like a sheet of paper, Shift snaps to 15 degrees. Esc turns it upright. Only the view turns; the image is unchanged.</source>
-        <translation>보기 회전: 종이를 돌리듯 드래그하여 보기를 회전하고 Shift는 15도 단위로 맞춥니다. Esc로 똑바로 세웁니다. 보기만 회전하며 이미지는 바뀌지 않습니다.</translation>
-    </message>
-    <message>
-        <source>OpenAI Image Tools via API Key (built-in)...</source>
-        <translation>API 키로 OpenAI 이미지 도구 (내장)...</translation>
-    </message>
-    <message>
-        <source>%1: %SWAP_KEY%+drag paints with %2, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
-        <translation>%1: %SWAP_KEY%+드래그로 %2 적용, Shift+클릭으로 직선, %ALT%+오른쪽 드래그로 크기와 부드러움을 바꿉니다.</translation>
-    </message>
-    <message>
-        <source>Type Mask: click or drag a box and type. %CTRL%+Enter makes a selection from the letters; Shift adds, %ALT% subtracts, Shift+%ALT% intersects. Esc cancels.</source>
-        <translation>문자 마스크: 클릭하거나 상자를 드래그한 후 입력합니다. %CTRL%+Enter를 누르면 글자로 선택 영역을 만듭니다. Shift는 추가, %ALT%는 빼기, Shift+%ALT%는 교차입니다. Esc는 취소합니다.</translation>
-    </message>
-    <message>
-        <source>Bold (faux bold: thickens the current face)</source>
-        <translation>굵게(가상 볼드체: 현재 글꼴 스타일을 두껍게 합니다)</translation>
-    </message>
-    <message>
-        <source>Italic (faux italic: slants the current face)</source>
-        <translation>기울임꼴(가상 기울임꼴: 현재 글꼴 스타일을 기울입니다)</translation>
-    </message>
-    <message>
-        <source>RTL</source>
-        <translation>RTL</translation>
-    </message>
-    <message>
-        <source>Right to left paragraph direction (press again for left to right)</source>
-        <translation>오른쪽에서 왼쪽 단락 방향(다시 누르면 왼쪽에서 오른쪽)</translation>
-    </message>
-    <message>
-        <source>%MOVE_KEY%+drag moves the selected pixels.</source>
-        <translation>%MOVE_KEY%+드래그로 선택한 픽셀을 이동합니다.</translation>
-    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -40069,14 +39873,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
         <translation>결과의 가장자리에서 안쪽으로 약 8~50%를 부드럽게 흐리게 합니다. 0%에서는 효과를 끕니다.</translation>
     </message>
-    <message>
-        <source>Each image becomes its own layer, and each one is billed</source>
-        <translation>각 이미지는 별도 레이어가 되며 이미지마다 비용이 청구됩니다</translation>
-    </message>
-    <message>
-        <source>0% keeps the result inside the selection with a hard edge; 100% lets it reach past the selection with a soft edge</source>
-        <translation>0%는 결과를 선택 영역 안에 딱딱한 가장자리로 둡니다. 100%는 부드러운 가장자리로 선택 영역 밖까지 닿게 합니다</translation>
-    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>
@@ -40359,10 +40155,6 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Set as Background Color</source>
         <translation>배경색으로 설정</translation>
-    </message>
-    <message>
-        <source>HTML:</source>
-        <translation>HTML:</translation>
     </message>
 </context>
 <context>

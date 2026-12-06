@@ -50,14 +50,14 @@ Make a canvas selection, open Poker Dealer and configure your image accounts. Ad
 
 The Doubao card offers Miss Doubao (short black hair and a red scarf) and the Seed character holding a plush. Choose one to eight seats at the top of Poker Dealer. Hold and drag a card to move its seat. Its context menu lets you switch artwork or use a different model. The model name opens the available versions for the current account.
 
-- **Canvas AI Assistant.** Open the assistant in the upper-right corner of the canvas and choose Photo Critique. With an image-capable model and your own API key, you can get a score from 1 to 10 and shooting suggestions for the whole photo or a selection.
-
 ## 💥 Big Bang and Ultimate Big Bang
 
 - **Big Bang** recognizes text on the canvas. Click a word to copy it, drag across several words, or split a word into individual characters.
 - **Ultimate Big Bang** lets you edit text where it appears in the image. Scan the canvas, double-click an underlined passage, then adjust its size or color in the Character panel.
 
 ## Other editor features
+
+- **Canvas AI Assistant.** Open the assistant in the upper-right corner of the canvas and choose Photo Critique. With an image-capable model and your own API key, you can get a score from 1 to 10 and shooting suggestions for the whole photo or a selection.
 
 - **Selection toolbar.** Make a selection to access AI fill, AI removal, and content-aware fill. Drag the toolbar where you need it or pin it in place.
 - **Text toolbar.** Select a text layer with the Type tool to adjust its font, size, color, and alignment on the canvas. You can drag or pin this toolbar too.

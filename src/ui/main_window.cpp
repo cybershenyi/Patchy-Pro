@@ -6063,6 +6063,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         store_user_hotkey_sets(users,id);
         set_active_tool_modifier_style(style);
         hotkey_registry_.apply_overrides(keys);
+        if (id == "recommended") show_recommended_hotkeys(this, hotkey_registry_);
         refreshProfile();
       });
     };
@@ -6105,6 +6106,51 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     refreshProfile();
   });
   statusBar()->addPermanentWidget(resources);
+  struct StatusFeature {
+    QString key, zh, en;
+    QList<QWidget*> widgets;
+  };
+  QList<StatusFeature> features{
+    {"time", "文档计时", "Document time", {timingDetails}},
+    {"laps", "打点", "Checkpoints", {lap, undoLap}},
+    {"shortcuts", "快捷键", "Hotkeys", {shortcuts}},
+    {"resources", "资源用量", "Resource usage", {resources}},
+  };
+#ifndef Q_OS_WASM
+  features.append(StatusFeature{"timer", "番茄钟", "Focus timer", {focusTools->findChild<QWidget*>("studioFocusTimer")}});
+  features.append(StatusFeature{"sound", "白噪音", "Ambient sound", {focusTools->findChild<QWidget*>("studioFocusSound"), focusTools->findChild<QWidget*>("studioFocusPlayback")}});
+  features.append(StatusFeature{"radio", "在线音乐", "Online music", {focusTools->findChild<QWidget*>("studioRadioPlayback"), focusTools->findChild<QWidget*>("studioRadioToggle")}});
+#endif
+  const auto installStatusMenu = [this,features,timingZh](QWidget* target) {
+    target->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(target, &QWidget::customContextMenuRequested, this, [=](QPoint position) {
+      QMenu menu(target);
+      for (const auto& feature : features) {
+        auto* item = menu.addAction(timingZh() ? feature.zh : feature.en);
+        item->setCheckable(true);
+        const auto key = "statusBar/show/" + feature.key;
+        item->setChecked(app_settings().value(key, true).toBool());
+        connect(item, &QAction::triggered, &menu, [feature,key](bool visible) {
+          app_settings().setValue(key, visible);
+          for (auto* widget : feature.widgets) widget->setVisible(visible);
+        });
+      }
+      menu.exec(target->mapToGlobal(position));
+    });
+  };
+  installStatusMenu(statusBar());
+  installStatusMenu(timing);
+#ifndef Q_OS_WASM
+  installStatusMenu(focusTools);
+#endif
+  for (const auto& feature : features) {
+    const bool visible = app_settings().value("statusBar/show/" + feature.key, true).toBool();
+    for (auto* widget : feature.widgets) {
+      installStatusMenu(widget);
+      widget->setVisible(visible);
+    }
+  }
+
   auto* sampler = new QTimer(resources);
   QElapsedTimer elapsed;
   elapsed.start();

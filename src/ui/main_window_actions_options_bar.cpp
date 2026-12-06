@@ -2,6 +2,8 @@
 #include "ui/studio_layout.hpp"
 #include "core/rect_utils.hpp"
 #include <QFileDialog>
+#include <QGraphicsOpacityEffect>
+#include <QPropertyAnimation>
 #include <QImageReader>
 #include <QPainterPath>
 #include <QJsonArray>
@@ -1114,6 +1116,41 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   });
   align_feature_button(dealer);
   toolbar->addWidget(dealer);
+  if (!cli_automation_mode_ && !app_settings().value("studio/editorAiHintSeen", false).toBool()) {
+    auto* watch = new QTimer(dealer);
+    watch->setInterval(400);
+    connect(watch, &QTimer::timeout, dealer, [this, dealer, watch] {
+      if (!has_active_document() || !dealer->isVisible() || !isActiveWindow()) return;
+      watch->stop();
+      watch->deleteLater();
+      app_settings().setValue("studio/editorAiHintSeen", true);
+      auto* hint = new QLabel(this);
+      const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+      hint->setText(zh ? QStringLiteral("AI 生图和发牌手需要模型服务。可在「API 配置」中接入自己的密钥。")
+                       : QStringLiteral("AI Image and Poker Dealer use AI models. Connect your own API key in API settings."));
+      hint->setAttribute(Qt::WA_TransparentForMouseEvents);
+      hint->setFocusPolicy(Qt::NoFocus);
+      set_themed_style(*hint, QStringLiteral("QLabel {background:@field_bg;color:@text_primary;border:1px solid @field_border;padding:8px;}"));
+      hint->setWordWrap(true);
+      hint->setFixedWidth(std::min(width(), 285));
+      hint->adjustSize();
+      auto pos = dealer->mapTo(this, QPoint(0, dealer->height() + 4));
+      hint->move(std::clamp(pos.x(), 0, std::max(0, width() - hint->width())), pos.y());
+      auto* opacity = new QGraphicsOpacityEffect(hint);
+      hint->setGraphicsEffect(opacity);
+      auto* fade = new QPropertyAnimation(opacity, "opacity", hint);
+      fade->setDuration(6000);
+      fade->setStartValue(0.);
+      fade->setKeyValueAt(.07, 1.);
+      fade->setKeyValueAt(.90, 1.);
+      fade->setEndValue(0.);
+      connect(fade, &QPropertyAnimation::finished, hint, &QObject::deleteLater);
+      hint->show();
+      hint->raise();
+      fade->start();
+    });
+    watch->start();
+  }
   connect(launchDealer, &QAction::triggered, this, [this] {
     if (!has_active_document()) return;
     if (!openai_images_dialog_) open_openai_images_dialog(true);

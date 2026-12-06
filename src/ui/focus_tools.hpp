@@ -141,6 +141,7 @@ class FocusTools final : public QWidget {
   static constexpr qsizetype maxTracks = 3;
 
   static QString soundName(int index) {
+    if (index == int(FocusSound::LocalFile)) return QFileInfo(app_settings().value("focus/localAudio").toString()).fileName();
     for (auto item : scenes)
       if (int(item.sound) == index) return label(item.zh, item.en);
     return {};
@@ -159,6 +160,7 @@ class FocusTools final : public QWidget {
     } else {
       mix_.append(soundName(legacy).isEmpty() ? int(FocusSound::Rain) : legacy);
     }
+    volumes_[int(FocusSound::LocalFile)] = std::clamp(settings.value(QStringLiteral("focus/trackVolumes/%1").arg(int(FocusSound::LocalFile)), 90).toInt(), 0, 100);
     const int initialVolume = std::clamp(settings.value("focus/volume",90).toInt(),0,100);
     for (auto item : scenes) {
       const int index = int(item.sound);
@@ -206,6 +208,11 @@ class FocusTools final : public QWidget {
   }
 
   bool startTrack(int index) {
+    if (index == int(FocusSound::LocalFile)) {
+      if (!start_focus_file(app_settings().value("focus/localAudio").toString(), trackVolume(index))) return false;
+      active_.insert(index);
+      return true;
+    }
     if (!sounds_.contains(index)) sounds_[index] = build_focus_wav(static_cast<FocusSound>(index));
     if (!start_focus_audio(static_cast<FocusSound>(index), sounds_[index], trackVolume(index))) return false;
     active_.insert(index);
@@ -850,6 +857,31 @@ class FocusTools final : public QWidget {
         });
       }
       page->addLayout(grid);
+      auto* localRow = new QHBoxLayout;
+      const int localIndex = int(FocusSound::LocalFile);
+      auto* local = new QPushButton(soundName(localIndex), panel);
+      local->setVisible(!local->text().isEmpty());
+      local->setCheckable(true);
+      sceneButtons_[localIndex] = local;
+      connect(local, &QPushButton::clicked, panel, [this, localIndex](bool checked) { selectTrack(localIndex, checked); });
+      auto* browse = new QPushButton(label("添加本地音乐…", "Choose local music…"), panel);
+      connect(browse, &QPushButton::clicked, panel, [=,this] {
+        const auto path = QFileDialog::getOpenFileName(this, browse->text(), {}, QStringLiteral("Audio (*.mp3 *.wav *.m4a *.aiff)"));
+        if (path.isEmpty()) return;
+        const bool selected = mix_.contains(localIndex);
+        stop_focus_audio(FocusSound::LocalFile);
+        active_.remove(localIndex);
+        app_settings().setValue("focus/localAudio", path);
+        local->setText(QFileInfo(path).fileName());
+        local->show();
+        if (selected && playing_) startTrack(localIndex);
+        else if (!selected && mix_.size() < maxTracks) selectTrack(localIndex, true);
+        updateMixRows();
+        updateLabels();
+      });
+      localRow->addWidget(local, 1);
+      localRow->addWidget(browse);
+      page->addLayout(localRow);
 
       // Keep the popup anchored above the status bar as mix rows are selected.
       auto* mixer = new QWidget(panel);

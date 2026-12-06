@@ -2515,12 +2515,15 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
     }
     HotkeyOverrideMap keys;
     if(author){
+      if (const auto* preset = find_builtin_hotkey_set("recommended"))
+        keys = hotkey_set_overrides(*preset, hotkey_registry_.commands());
       for(const auto& [id,key]:{std::pair{"recorded.新建白图层",Qt::Key_F1},{"recorded.Mod苹方",Qt::Key_F2},
           {"recorded.Mod SF pro display",Qt::Key_F4},{"file.archive_export_close",Qt::Key_F10},{"file.quick_export_source",Qt::Key_F12}})
         if(hotkey_registry_.find_command(id))keys.insert(id,{QKeySequence(key)});
     }
     hotkey_registry_.apply_overrides(std::move(keys));
-    switch_studio_workspace(author ? "author" : "essentials",true);
+    switch_studio_workspace("author",true);
+    if (author) show_recommended_hotkeys(this, hotkey_registry_);
     presetState->setText((author ? presetLabel("已应用作者预设","Author preset applied") :
         presetLabel("已恢复默认设置","Workspace defaults restored"))+" · "+QDir::toNativeSeparators(backupName));
     presetState->setWordWrap(true);

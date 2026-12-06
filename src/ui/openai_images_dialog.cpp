@@ -32,6 +32,8 @@
 #include <QCheckBox>
 #include <QClipboard>
 #include <QComboBox>
+#include <QShortcut>
+#include <QPersistentModelIndex>
 #include <QRegularExpression>
 #include <QDir>
 #include <QDragEnterEvent>
@@ -4030,6 +4032,7 @@ void OpenAiImagesDialog::send_image_request(DispatchLane* lane,const openai::Gen
       lane->previews->show();
       auto* item = new QListWidgetItem(QIcon(preview), tr("Result %1").arg(lane->previews->count()+1), lane->previews);
       item->setData(Qt::UserRole, preview);
+      item->setData(Qt::UserRole + 1, image);
     }
     if (lane->previews && lane->previews->count() > previewsBefore) {
       const bool single = lane->previews->count() == 1;
@@ -4141,6 +4144,14 @@ void OpenAiImagesDialog::dispatch_models() {
   auto* cardStyles = new QPushButton(panel_text("Card style","卡牌样式"),board);
   cardStyles->setObjectName("dealerCardStyles");
   cardStyles->setAutoDefault(false);
+  auto* seatCount = new QComboBox(board);
+  seatCount->setObjectName("dealerSeatCount");
+  seatCount->setAccessibleName(panel_text("Seats", "席位数"));
+  seatCount->setProperty("dealerLock", true);
+  for (int count = 1; count <= 8; ++count)
+    seatCount->addItem(panel_text("Seats · %1", "席位 · %1").arg(count), count);
+  seatCount->setCurrentIndex(std::clamp(app_settings().value("imageServices/dealerSeatCount", 8).toInt(), 1, 8) - 1);
+  titleRow->addWidget(seatCount);
   titleRow->addWidget(cardStyles);
   titleRow->addWidget(addModel);
   titleRow->addWidget(config);
@@ -4168,7 +4179,10 @@ void OpenAiImagesDialog::dispatch_models() {
   const int verticalBudget = availableHeight - 258 - cardGap;
   const int defaultCardWidth = std::clamp(std::min(horizontalBudget / 4, verticalBudget * 5 / 14), 182, 280);
   const int cardHeight = defaultCardWidth * 7 / 5;
-  const int modelsPerRow = std::clamp((availableWidth - sourceWidth - 52) / (defaultCardWidth + cardGap), 1, 4);
+  const auto columns = [seatCount] {
+    const int count = seatCount->currentData().toInt();
+    return count <= 4 ? count : (count + 1) / 2;
+  };
   const bool narrowScreen = defaultCardWidth < 240;
   deck->setContentsMargins(0, 2, 0, 2);
   deck->setSpacing(cardGap);
@@ -4556,17 +4570,54 @@ void OpenAiImagesDialog::dispatch_models() {
     column->insertWidget(column->indexOf(placeholder),tiles);
     tiles->setSelectionMode(QAbstractItemView::ExtendedSelection);
     tiles->setSelectionRectVisible(true);
-    connect(tiles,&QListWidget::itemClicked,board,[this,tiles](QListWidgetItem* item) {
-      if (QApplication::keyboardModifiers() & (Qt::ControlModifier | Qt::ShiftModifier)) return;
-      std::vector<LayerId> peers;
-      DispatchLane* selected = nullptr;
-      for (auto& lane : lanes_) {
-        if (lane->result_layer && lane->result_session == window_->openai_target_session_id()) peers.push_back(lane->result_layer);
-        if (lane->previews == tiles) selected = lane.get();
-        else if (lane->previews) lane->previews->clearSelection();
+    auto* clickTimer = new QTimer(tiles);
+    clickTimer->setSingleShot(true);
+    auto pendingResult = std::make_shared<QPersistentModelIndex>();
+    const auto insertPending = [this, tiles, pendingResult] {
+      if (!pendingResult->isValid()) return;
+      const auto index = pendingResult->row();
+      *pendingResult = QPersistentModelIndex();
+      auto* tile = tiles->item(index);
+      if (!tile || tile->data(Qt::UserRole + 2).toBool()) return;
+      for (const auto& lane : lanes_) {
+        if (lane->previews == tiles && lane->result_layer &&
+            window_->display_dealer_result(lane->result_session, lane->result_layer, index, tiles->count(), {}, true)) {
+          tile->setData(Qt::UserRole + 2, true);
+          tile->setCheckState(Qt::Checked);
+          break;
+        }
       }
-      if (selected && selected->result_layer)
-        window_->display_dealer_result(selected->result_session, selected->result_layer, tiles->row(item), tiles->count(), peers, false);
+    };
+    connect(clickTimer, &QTimer::timeout, tiles, insertPending);
+    connect(tiles, &QListWidget::itemClicked, tiles, [=](QListWidgetItem* item) {
+      if (QApplication::keyboardModifiers() & (Qt::ControlModifier | Qt::ShiftModifier)) return;
+      const auto index = tiles->model()->index(tiles->row(item), 0);
+      if (pendingResult->isValid() && *pendingResult != index) insertPending();
+      *pendingResult = index;
+      clickTimer->start(QApplication::doubleClickInterval());
+    });
+    const auto previewResult = [=](QListWidgetItem* item) {
+      if (!item) return;
+      clickTimer->stop();
+      *pendingResult = QPersistentModelIndex();
+      const auto image = item->data(Qt::UserRole + 1).value<QImage>();
+      if (image.isNull()) return;
+      auto* popup = new QDialog(board);
+      popup->setAttribute(Qt::WA_DeleteOnClose);
+      popup->setWindowTitle(item->text());
+      auto* layout = new QVBoxLayout(popup);
+      auto* view = new ZoomableImagePreview(popup);
+      view->set_image(image);
+      layout->addWidget(view);
+      popup->resize(board->screen()->availableGeometry().size() * .75);
+      popup->open();
+    };
+    connect(tiles, &QListWidget::itemDoubleClicked, tiles, previewResult);
+    auto* spacePreview = new QShortcut(QKeySequence(Qt::Key_Space), tiles);
+    spacePreview->setContext(Qt::WidgetWithChildrenShortcut);
+    connect(spacePreview, &QShortcut::activated, tiles, [=] {
+      if (clickTimer->isActive()) insertPending();
+      previewResult(tiles->currentItem());
     });
     auto* status=new QLabel(card);
     set_themed_style(*status,QStringLiteral("QLabel {border-top:1px solid @field_border;padding-top:5px;color:@text_secondary;}"));
@@ -4701,17 +4752,23 @@ void OpenAiImagesDialog::dispatch_models() {
     app_settings().setValue("imageServices/dealerSeatOrder", ids);
   };
   const auto arrangeDeck = [=] {
+    const int limit = seatCount->currentData().toInt();
+    const int modelsPerRow = columns();
+    deck->removeWidget(sampleFrame);
+    deck->addWidget(sampleFrame, 0, 0, limit > 4 ? 2 : 1, 1);
     for (const auto& row : rows) {
       deck->removeWidget(row.card);
-      row.card->setVisible(seats->contains(row.card));
+      const auto position = seats->indexOf(row.card);
+      row.card->setVisible(position >= 0 && position < limit);
     }
     int index = 0;
     for (auto* card : *seats) {
+      if (index >= limit) break;
       deck->addWidget(card, index / modelsPerRow, 1 + index % modelsPerRow);
       ++index;
     }
     deck->removeWidget(more);
-    const bool canAdd = index < maxModels && rows.size() > size_t(index);
+    const bool canAdd = index < limit && rows.size() > size_t(index);
     more->setVisible(canAdd);
     addModel->setEnabled(canAdd);
     if (canAdd) deck->addWidget(more, index / modelsPerRow, 1 + index % modelsPerRow);
@@ -4868,10 +4925,13 @@ void OpenAiImagesDialog::dispatch_models() {
   scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
   scroll->setSizeAdjustPolicy(QAbstractScrollArea::AdjustIgnored);
   scroll->setMinimumHeight(std::min(170, cardHeight));
-  const int controlsWidth = sourceWidth + modelsPerRow * (defaultCardWidth + deck->spacing());
+
   const int frameWidth = layout->contentsMargins().left() + layout->contentsMargins().right() +
       scroll->style()->pixelMetric(QStyle::PM_ScrollBarExtent);
-  board->setFixedWidth(std::min(availableWidth, controlsWidth + frameWidth));
+  const auto fitWidth = [=] {
+    board->setFixedWidth(std::min(availableWidth, sourceWidth + columns() * (defaultCardWidth + deck->spacing()) + frameWidth));
+  };
+  fitWidth();
   buttons->button(QDialogButtonBox::Ok)->setText(tr("Deal"));
   buttons->button(QDialogButtonBox::Ok)->setDefault(true);
   const auto ready = [rows,buttons] {
@@ -4948,12 +5008,23 @@ void OpenAiImagesDialog::dispatch_models() {
   });
   timer->start(500);
   fit_dealer_board(board);
-  const int deckHeight = deck->sizeHint().height();
-  const int oldScrollMinimum = scroll->minimumHeight();
-  scroll->setMinimumHeight(deckHeight + 2);
-  const int openingHeight = layout->minimumSize().height();
-  scroll->setMinimumHeight(oldScrollMinimum);
-  board->resize(board->width(), std::min(availableHeight, openingHeight));
+  const auto fitSeats = [=] {
+    fitWidth();
+    deck->activate();
+    const int oldMinimum = scroll->minimumHeight();
+    scroll->setMinimumHeight(deck->sizeHint().height() + 2);
+    const int height = layout->minimumSize().height();
+    scroll->setMinimumHeight(oldMinimum);
+    board->resize(board->width(), std::min(availableHeight, height));
+  };
+  fitSeats();
+  connect(seatCount, &QComboBox::currentIndexChanged, board, [=] {
+    app_settings().setValue("imageServices/dealerSeatCount", seatCount->currentData());
+    arrangeDeck();
+    fitSeats();
+    ready();
+    refreshPreview();
+  });
   board->setProperty("dealerOpened", true);
   const auto placement = settings.value("studio/popupPosition","remember").toString();
   QPoint pos = window_->frameGeometry().center() - QPoint(board->width()/2, board->height()/2);

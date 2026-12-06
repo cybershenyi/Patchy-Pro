@@ -6,6 +6,7 @@
 // provisioning and packaging on every platform).
 
 #include "ui/sound_effects.hpp"
+#include <QDir>
 
 #include <QCoreApplication>
 #include <QFile>
@@ -192,7 +193,7 @@ QByteArray build_focus_wav(FocusSound sound) {
     case FocusSound::Fireplace: name = "fire"; break;
     case FocusSound::Chimes: name = "chimes"; break;
     case FocusSound::Clock: name = "clock"; break;
-    case FocusSound::Count: break;
+    case FocusSound::LocalFile: case FocusSound::Count: break;
   }
   if (name) {
 #ifdef Q_OS_MACOS
@@ -282,7 +283,7 @@ QByteArray build_focus_wav(FocusSound sound) {
       case FocusSound::DeepSea:
         level = (drift * 2.6 + slow * 4 + bed * .25) * (.56 + .25 * std::sin(phase * 2));
         break;
-      case FocusSound::Count: break;
+      case FocusSound::LocalFile: case FocusSound::Count: break;
     }
     samples[i] = float(level);
   }
@@ -465,6 +466,16 @@ void play_wav_loop(QByteArray intro, QByteArray loop) {
   start_wave_state(wave_loop(), intro, loop);
 }
 void stop_wav_loop() { stop_wave_state(wave_loop()); }
+bool start_focus_file(const QString& path, double volume) {
+  stop_focus_audio(FocusSound::LocalFile);
+  if (path.contains('"') || qEnvironmentVariableIsSet("PATCHY_NO_SOUND")) return false;
+  const auto command = QStringLiteral("open \"%1\" alias patchyFocusFile").arg(QDir::toNativeSeparators(path));
+  if (mciSendStringW(reinterpret_cast<LPCWSTR>(command.utf16()), nullptr, 0, nullptr)) return false;
+  set_focus_audio_volume(FocusSound::LocalFile, volume);
+  if (!mciSendStringW(L"play patchyFocusFile repeat", nullptr, 0, nullptr)) return true;
+  stop_focus_audio(FocusSound::LocalFile);
+  return false;
+}
 bool start_focus_audio(FocusSound sound, const QByteArray& wav, double volume) {
   auto& track = focus_wave(sound);
   stop_wave_state(track);
@@ -472,15 +483,25 @@ bool start_focus_audio(FocusSound sound, const QByteArray& wav, double volume) {
   set_focus_audio_volume(sound, volume);
   return track.device != nullptr;
 }
-void stop_focus_audio(FocusSound sound) { stop_wave_state(focus_wave(sound)); }
+void stop_focus_audio(FocusSound sound) {
+  if (sound == FocusSound::LocalFile) mciSendStringW(L"close patchyFocusFile", nullptr, 0, nullptr);
+  else stop_wave_state(focus_wave(sound));
+}
 void pause_focus_audio(FocusSound sound) {
+  if (sound == FocusSound::LocalFile) { mciSendStringW(L"pause patchyFocusFile", nullptr, 0, nullptr); return; }
   if (auto device = focus_wave(sound).device) waveOutPause(device);
 }
 bool resume_focus_audio(FocusSound sound) {
+  if (sound == FocusSound::LocalFile) return !mciSendStringW(L"resume patchyFocusFile", nullptr, 0, nullptr);
   auto device = focus_wave(sound).device;
   return device && waveOutRestart(device) == MMSYSERR_NOERROR;
 }
 void set_focus_audio_volume(FocusSound sound, double volume) {
+  if (sound == FocusSound::LocalFile) {
+    const auto cmd = QStringLiteral("setaudio patchyFocusFile volume to %1").arg(qRound(std::clamp(volume, 0., 1.) * 1000));
+    mciSendStringW(reinterpret_cast<LPCWSTR>(cmd.utf16()), nullptr, 0, nullptr);
+    return;
+  }
   if (auto device = focus_wave(sound).device) {
     const auto gain = DWORD(std::clamp(volume,0.,1.) * 65535);
     waveOutSetVolume(device,gain | (gain << 16));
@@ -661,6 +682,7 @@ void wake_audio_output() {}
 #endif  // platform playback (macOS lives in sound_effects_mac.mm)
 
 #if !defined(Q_OS_WIN) && !defined(Q_OS_MACOS)
+bool start_focus_file(const QString&, double) { return false; }
 bool start_focus_audio(FocusSound, const QByteArray&, double) { return false; }
 void stop_focus_audio(FocusSound) {}
 void pause_focus_audio(FocusSound) {}

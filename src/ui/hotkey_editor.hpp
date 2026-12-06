@@ -34,6 +34,8 @@ class HotkeyCaptureEdit;
 
 // The Hotkeys tab of the preferences dialog. Edits are staged locally and
 // only reach the registry (settings + live actions) through commit().
+void show_recommended_hotkeys(QWidget* parent, const HotkeyRegistry& registry);
+
 class HotkeyEditorPanel final : public QWidget {
   Q_OBJECT
 

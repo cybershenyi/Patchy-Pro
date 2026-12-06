@@ -194,6 +194,16 @@ void stop_wav_loop() {
 
 bool wav_loop_active() { return g_loop_playing; }
 
+bool start_focus_file(const QString& path, double volume) {
+  stop_focus_audio(FocusSound::LocalFile);
+  if (sound_disabled()) return false;
+  auto* player = [[NSSound alloc] initWithContentsOfFile:path.toNSString() byReference:YES];
+  player.loops = YES;
+  player.volume = static_cast<float>(volume);
+  if (![player play]) return false;
+  g_focus_sounds[static_cast<int>(FocusSound::LocalFile)] = player;
+  return true;
+}
 bool start_focus_audio(FocusSound sound, const QByteArray& wav, double volume) {
   stop_focus_audio(sound);
   if (sound_disabled() || !is_well_formed_wav(wav)) return false;

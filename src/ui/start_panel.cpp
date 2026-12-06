@@ -741,6 +741,7 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
     const char* url;
   };
   const ProfileLink profile_links[] = {
+      {"Telegram", "profile-telegram", ""},
       {"GitHub", "profile-github", "https://github.com/ikun2027/Patchy-Pro"},
       {"小红书", "profile-rednote", "https://www.xiaohongshu.com/user/profile/62ef3ebd000000001f0050bc"},
       {"哔哩哔哩", "profile-bilibili", "https://space.bilibili.com/10446131"},
@@ -764,7 +765,17 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
                          : themed_svg_icon(icon_name));
     const QUrl url(QString::fromLatin1(address));
     profile->setProperty("profileUrl", url);
-    connect(profile, &QToolButton::clicked, this, [url] { QDesktopServices::openUrl(url); });
+    if (url.isEmpty()) {
+      profile->setEnabled(false);
+      const auto updateTelegram = [profile] {
+        profile->setToolTip(LocalizationManager::instance().current_language().startsWith("zh")
+            ? QStringLiteral("Telegram 群组链接待添加") : QStringLiteral("Telegram group link coming soon"));
+      };
+      updateTelegram();
+      retranslation_callbacks_.push_back(updateTelegram);
+    } else {
+      connect(profile, &QToolButton::clicked, this, [url] { QDesktopServices::openUrl(url); });
+    }
     profiles->addWidget(profile);
   }
   profiles->addStretch();
@@ -845,6 +856,49 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
 #else
   right->insertSpacing(right->count()-1, ui_text_length(6));
   right->insertWidget(right->count()-1, shortcuts, 0, Qt::AlignLeft);
+#endif
+#ifndef Q_OS_WASM
+  auto* guide = new QWidget(column);
+  guide->setObjectName("welcomeSetupGuide");
+  auto* guideRow = new QHBoxLayout(guide);
+  guideRow->setContentsMargins(0, 0, 0, 0);
+  auto* guideText = new QLabel(guide);
+  guideText->setWordWrap(true);
+  auto* folders = new QPushButton(guide);
+  auto* skip = new QPushButton(guide);
+  auto* replay = new QToolButton(column);
+  const auto translateGuide = [=] {
+    const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+    guideText->setText(zh ? QStringLiteral("欢迎使用。可先选择每日 PSD 和导出目录，也可以直接打开文件。右上方可调整界面缩放、切换快捷键。")
+                          : QStringLiteral("Choose your daily PSD and export folders, or open a file to get started. Interface scale and keyboard shortcuts are at the top right."));
+    folders->setText(zh ? QStringLiteral("设置文件夹") : QStringLiteral("Choose folders"));
+    skip->setText(zh ? QStringLiteral("跳过") : QStringLiteral("Skip"));
+    replay->setText(zh ? QStringLiteral("使用指引") : QStringLiteral("Quick guide"));
+  };
+  translateGuide();
+  retranslation_callbacks_.push_back(translateGuide);
+  guideRow->addWidget(guideText, 1);
+  guideRow->addWidget(folders);
+  guideRow->addWidget(skip);
+  column_layout->addWidget(guide);
+  right->insertWidget(right->count()-1, replay, 0, Qt::AlignLeft);
+  replay->setAutoRaise(true);
+  const auto dismissGuide = [guide] {
+    guide->hide();
+    app_settings().setValue("studio/welcomeGuideSeen", true);
+  };
+  connect(skip, &QPushButton::clicked, guide, dismissGuide);
+  connect(replay, &QToolButton::clicked, guide, [guide] { guide->setVisible(!guide->isVisible()); });
+  for (auto* button : {new_button, clipboard_button_, open_button})
+    connect(button, &QPushButton::clicked, guide, dismissGuide);
+  connect(folders, &QPushButton::clicked, guide, [=,this] {
+    if (configure_studio_folders(this)) {
+      if (rebuild_folder_cards_) rebuild_folder_cards_();
+      dismissGuide();
+    }
+  });
+  guide->setVisible(!app_settings().value("studio/welcomeGuideSeen", false).toBool()
+                    && !app_settings().contains("studio/archiveDaily"));
 #endif
 #ifdef Q_OS_WASM
   column_layout->addSpacing(6);

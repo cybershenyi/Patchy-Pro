@@ -506,16 +506,6 @@ void MainWindow::create_action_panel() {
   for (int i = 0; i < action_tree_->topLevelItemCount(); ++i)
     bindShortcut(action_tree_->topLevelItem(i));
   tree->restoreGroups();
-  auto shortcutSettings = app_settings();
-  if (!shortcutSettings.value("studio/actionKeysInitialized").toBool()) {
-    if (!shortcutSettings.value("studio/qiuKeysInitialized").toBool()) {
-      auto keys = hotkey_registry_.overrides();
-      if (!keys.contains("recorded.新建白图层"))
-        keys.insert("recorded.新建白图层", {QKeySequence(Qt::Key_F1)});
-      hotkey_registry_.apply_overrides(keys);
-    }
-    shortcutSettings.setValue("studio/actionKeysInitialized", true);
-  }
   // Reassign the two Studio export keys once, including shortcuts imported with actions.
   if (!app_settings().value("studio/exportKeysAssigned").toBool()) {
     auto keys = hotkey_registry_.overrides();

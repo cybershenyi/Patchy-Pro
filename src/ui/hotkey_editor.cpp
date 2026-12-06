@@ -7,6 +7,8 @@
 #include "ui/theme_qss.hpp"
 
 #include <QAction>
+#include <QDialog>
+#include <QHeaderView>
 #include <QComboBox>
 #include <QDir>
 #include <QFileInfo>
@@ -544,10 +546,42 @@ bool HotkeyEditorPanel::eventFilter(QObject* watched, QEvent* event) {
   return QWidget::eventFilter(watched, event);
 }
 
+void show_recommended_hotkeys(QWidget* parent, const HotkeyRegistry& registry) {
+  const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+  auto* page = new QDialog(parent->window());
+  page->setAttribute(Qt::WA_DeleteOnClose);
+  page->setWindowTitle(zh ? QStringLiteral("作者快捷键对照") : QStringLiteral("Author shortcuts"));
+  auto* layout = new QVBoxLayout(page);
+  auto* table = new QTreeWidget(page);
+  table->setRootIsDecorated(false);
+  table->setHeaderLabels(zh ? QStringList{"功能", "Patchy 默认", "作者快捷键"} :
+                              QStringList{"Command", "Patchy default", "Author shortcut"});
+  for (const auto& cmd : registry.commands()) {
+    if (!cmd.action || cmd.action->shortcuts() == cmd.default_shortcuts) continue;
+    const auto labels = [](const QList<QKeySequence>& shortcuts) {
+      QStringList result;
+      for (const auto& key : shortcuts) result << key.toString(QKeySequence::NativeText);
+      return result.isEmpty() ? QStringLiteral("—") : result.join(QStringLiteral(" / "));
+    };
+    new QTreeWidgetItem(table, {cmd.action->text().remove('&'), labels(cmd.default_shortcuts),
+                                labels(cmd.action->shortcuts())});
+  }
+  table->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
+  layout->addWidget(table);
+  auto* credit = new QLabel(zh ? QStringLiteral("居中快捷键灵感来自水球泡老师，画笔大小快捷键灵感来自苗苗老师。")
+                               : QStringLiteral("Alignment shortcuts inspired by Shuiqiupao. Brush size shortcuts inspired by Miaomiao."), page);
+  set_themed_style(*credit, QStringLiteral("QLabel { color:@text_secondary; font-size:10px; }"));
+  layout->addWidget(credit);
+  page->resize(610, 410);
+  page->show();
+}
+
 void HotkeyEditorPanel::commit() {
+  const bool explain = active_set_id_ == "recommended" && load_active_hotkey_set_id() != active_set_id_;
   store_user_hotkey_sets(user_sets_, active_set_id_);
   set_active_tool_modifier_style(staged_tool_modifier_style());
   registry_.apply_overrides(staged_);
+  if (explain && parentWidget()) show_recommended_hotkeys(parentWidget()->window()->parentWidget() ? parentWidget()->window()->parentWidget() : parentWidget(), registry_);
 }
 
 ToolModifierStyle HotkeyEditorPanel::set_tool_modifier_style(const QString& set_id) const {

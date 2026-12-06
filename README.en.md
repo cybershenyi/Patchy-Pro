@@ -1,6 +1,6 @@
 # Patchy Pro
 
-[中文](README.md) · [Downloads](https://github.com/ikun2027/Patchy-Pro/releases) · [Release notes](docs/releases/studio-v1.47.54-en.md)
+[中文](README.md) · [Downloads](https://github.com/ikun2027/Patchy-Pro/releases) · [Release notes](docs/releases/studio-v1.47.55-en.md)
 
 **Patchy Pro is a free, open-source editor for layered PSD files on macOS and Windows.**
 
@@ -8,7 +8,7 @@ This fork documents 97 improvements to Patchy, including text recognition with e
 
 ![Eight model cards in Poker Dealer](docs/releases/images/studio54-dealer-dark.png)
 
-## Changes in 1.47.54 Beta
+## Changes in 1.47.55 Beta
 
 Release screenshots support zoom and pan. Weekend dates follow the calendar palette, and model cards preserve their full artwork.
 

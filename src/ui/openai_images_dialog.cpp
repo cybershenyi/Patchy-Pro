@@ -368,6 +368,40 @@ class DealerOutline final : public QWidget {
   QString id_;
 };
 
+// Match the physical card stock across illustrations. Transparent PNG padding
+// (including isolated almost-invisible pixels) is not part of the printed edge.
+static QPixmap normalizeDealerBack(const QPixmap& artwork) {
+  if (artwork.isNull()) return {};
+  const QImage image = artwork.toImage().convertToFormat(QImage::Format_ARGB32);
+  int left=image.width(), top=image.height(), right=-1, bottom=-1;
+  for (int y=0; y<image.height(); ++y) {
+    const auto* row=reinterpret_cast<const QRgb*>(image.constScanLine(y));
+    for (int x=0; x<image.width(); ++x) if (qAlpha(row[x])>=128) {
+      left=std::min(left,x); right=std::max(right,x);
+      top=std::min(top,y); bottom=std::max(bottom,y);
+    }
+  }
+  if (right<left || bottom<top) return artwork;
+  const QRect bounds(QPoint(left,top),QPoint(right,bottom));
+  QPixmap stock(1000,1400);
+  stock.fill(Qt::transparent);
+  QPainter painter(&stock);
+  painter.setRenderHint(QPainter::SmoothPixmapTransform);
+  const qreal scale=std::min(qreal(stock.width())/bounds.width(),qreal(stock.height())/bounds.height());
+  // The central portrait scales uniformly. Only the outer border absorbs
+  // differences between the aspect ratios of the individual printed cards.
+  const auto cuts=[](qreal extent, qreal centerExtent) {
+    return std::array<qreal,4>{0.,(extent-centerExtent)/2,(extent+centerExtent)/2,extent};
+  };
+  const auto sx=cuts(bounds.width(),bounds.width()*.8), sy=cuts(bounds.height(),bounds.height()*.8);
+  const auto dx=cuts(stock.width(),bounds.width()*.8*scale), dy=cuts(stock.height(),bounds.height()*.8*scale);
+  for (int y=0;y<3;++y) for (int x=0;x<3;++x)
+    painter.drawImage(QRectF(dx[x],dy[y],dx[x+1]-dx[x],dy[y+1]-dy[y]),
+                      image,QRectF(left+sx[x],top+sy[y],sx[x+1]-sx[x],sy[y+1]-sy[y]));
+  painter.end();
+  return stock;
+}
+
 class DealerCover final : public QWidget {
  public:
   using QWidget::QWidget;
@@ -392,15 +426,7 @@ class DealerCover final : public QWidget {
     painter.translate(target.center().x(), 0);
     painter.scale(factor, 1);
     painter.translate(-target.center().x(), 0);
-    if (backImage && !image.isNull()) {
-      // Backs have an integrated rim. Give it the same optical allowance
-      // as the frame around the face, independent of padding in the source PNG.
-      const QRectF body = dealerCardBody(*this);
-      const qreal rim = width() * .025;
-      const QRectF bounds = body.adjusted(-rim, -rim, rim, rim);
-      target.setSize(image.deviceIndependentSize().scaled(bounds.size(), Qt::KeepAspectRatio));
-      target.moveCenter(bounds.center());
-    }
+    if (backImage) target = dealerCardBody(*this);
     painter.drawPixmap(target, image, image.rect());
     if (iridescent && &image == &back) {
       painter.setBrush(Qt::NoBrush);
@@ -556,19 +582,7 @@ class DealerModelCard final : public QFrame {
     cover_->iridescent = false;
     if (style == currentArtwork_) return;
     currentArtwork_ = style;
-    cover_->back = load_model_artwork(style + QStringLiteral(".png"));
-    if (!cover_->back.isNull()) {
-      const auto image=cover_->back.toImage().convertToFormat(QImage::Format_ARGB32);
-      int left=image.width(), top=image.height(), right=-1, bottom=-1;
-      for (int y=0;y<image.height();++y) {
-        const auto* pixels=reinterpret_cast<const QRgb*>(image.constScanLine(y));
-        for (int x=0;x<image.width();++x) if (qAlpha(pixels[x])>0) {
-          left=std::min(left,x);right=std::max(right,x);top=std::min(top,y);bottom=std::max(bottom,y);
-        }
-      }
-      if (right>=left && bottom>=top)
-        cover_->back=cover_->back.copy(QRect(QPoint(left,top),QPoint(right,bottom)));
-    }
+    cover_->back = normalizeDealerBack(load_model_artwork(style + QStringLiteral(".png")));
     cover_->setVisible((!face_ || cover_->turning) && !cover_->back.isNull());
     cover_->raise();
     cover_->update();

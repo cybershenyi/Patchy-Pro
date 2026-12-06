@@ -236,43 +236,21 @@ void check_native_online_music() {
       static_cast<long long>(current.duration), current.seekable);
 }
 
-// Compare the live back against the full nontransparent extent of its master.
-static void verify_dealer_back(QWidget& cover, const QString& style) {
-  static QHash<QString,QImage> masters;
-  if (!masters.contains(style)) {
-    auto original=load_model_artwork(style+".png").toImage().convertToFormat(QImage::Format_ARGB32);
-    if (original.isNull()) throw std::runtime_error(("missing artwork: "+style).toStdString());
-    QRect bounds;
-    for (int y=0;y<original.height();++y) {
-      const auto* row=reinterpret_cast<const QRgb*>(original.constScanLine(y));
-      for (int x=0;x<original.width();++x)
-        if (qAlpha(row[x])) bounds |= QRect(x,y,1,1);
+// Measure the actual painted silhouette, independently of PNG source bounds.
+static QRect visibleDealerBack(QWidget& cover) {
+  const QImage shot=cover.grab().toImage().convertToFormat(QImage::Format_RGB32);
+  const QColor bg=shot.pixelColor(0,0);
+  int left=shot.width(), top=shot.height(), right=-1, bottom=-1;
+  for (int y=0;y<shot.height();++y) {
+    const auto* row=reinterpret_cast<const QRgb*>(shot.constScanLine(y));
+    for (int x=0;x<shot.width();++x) {
+      const auto pixel=row[x];
+      if (std::max({std::abs(qRed(pixel)-bg.red()),std::abs(qGreen(pixel)-bg.green()),
+                    std::abs(qBlue(pixel)-bg.blue())})<7) continue;
+      left=std::min(left,x);right=std::max(right,x);top=std::min(top,y);bottom=std::max(bottom,y);
     }
-    masters.insert(style,original.copy(bounds));
   }
-  const auto& source=masters[style];
-  const auto actual=cover.grab().toImage();
-  QImage reference(actual.size(),QImage::Format_ARGB32_Premultiplied);
-  reference.setDevicePixelRatio(actual.devicePixelRatio());
-  reference.fill(theme().panel_bg);
-  QPainter p(&reference);
-  p.setRenderHint(QPainter::SmoothPixmapTransform);
-  const auto size=QSizeF(source.size()).scaled(QSizeF(cover.width()-2*qRound(cover.width()*.075)+cover.width()*.05, cover.height()-2*qRound(cover.height()*.075)+cover.width()*.05),Qt::KeepAspectRatio);
-  QRectF target(QPointF(),size);
-  target.moveCenter(QRectF(cover.rect()).center());
-  p.drawImage(target,source);
-  p.end();
-  int samples=0, off=0;
-  for (int y=2;y<actual.height();y+=7) for (int x=2;x<actual.width();x+=7) {
-    const auto a=actual.pixelColor(x,y), b=reference.pixelColor(x,y);
-    ++samples;
-    if (std::max({std::abs(a.red()-b.red()),std::abs(a.green()-b.green()),std::abs(a.blue()-b.blue())})>12) ++off;
-  }
-  if (off*100>samples*2) {
-    const auto path=qEnvironmentVariable("PATCHY_TEST_CAPTURE_DIR");
-    actual.save(path+"/failed-actual.png"); reference.save(path+"/failed-reference.png");
-    throw std::runtime_error(QString("card %1 differs at %2 of %3 samples for %4 size %5x%6").arg(style).arg(off).arg(samples).arg(ThemeManager::instance().active_custom_theme_id().value_or("default")).arg(cover.width()).arg(cover.height()).toStdString());
-  }
+  return QRect(QPoint(left,top),QPoint(right,bottom));
 }
 
 void check_native_dealer(const QString& temp) {
@@ -421,8 +399,9 @@ void check_native_dealer(const QString& temp) {
           if (!loaded.theme) throw std::runtime_error("bundled theme missing");
           manager.set_custom_theme(id,*loaded.theme,false);
         }
-        for (bool face : {false,true}) {
-          for (auto* card : visible_cards) card->findChild<QCheckBox*>()->setChecked(face);
+        for (int state : {0,1,2}) {
+          const bool face=state!=0;
+          for (int i=0;i<visible_cards.size();++i) visible_cards[i]->findChild<QCheckBox*>()->setChecked(face && (state!=2 || i%2==0));
           QElapsedTimer timeout;
           timeout.start();
           while (std::any_of(visible_cards.begin(), visible_cards.end(), [](QWidget* card) {
@@ -434,7 +413,13 @@ void check_native_dealer(const QString& temp) {
           }
           for (auto* card : visible_cards) {
             auto* cover=card->findChild<QWidget*>("dealerCardBack");
-            if (cover->isVisible()==face) throw std::runtime_error("card artwork visibility mismatch");
+            if (cover->isVisible()==card->findChild<QCheckBox*>()->isChecked()) throw std::runtime_error("card artwork visibility mismatch");
+            const int index=visible_cards.indexOf(card);
+            const auto position=card->mapTo(board,QPoint());
+            if (position.y()!=visible_cards[index/4*4]->mapTo(board,QPoint()).y() ||
+                position.x()!=visible_cards[index%4]->mapTo(board,QPoint()).x() ||
+                card->findChild<QFrame*>("dealerFace")->geometry()!=first->findChild<QFrame*>("dealerFace")->geometry())
+              throw std::runtime_error("card bodies disagree on their grid edges");
             const auto shot=card->grab().toImage();
             if (shot.isNull() || shot.width()*7/5-shot.height()>3) throw std::runtime_error("card render failed");
           }
@@ -452,14 +437,26 @@ void check_native_dealer(const QString& temp) {
                 auto* cover=card->findChild<QWidget*>("dealerCardBack");
                 const QString brand=QString::fromLatin1(model_brand(cover->accessibleName()).id);
                 if (variant.startsWith("original") && brand!="seed") continue;
-                verify_dealer_back(*cover,variant.startsWith("original") ? variant : brand+'-'+variant);
+                const auto edges=visibleDealerBack(*cover);
+                const int index=visible_cards.indexOf(card);
+                const auto origin=card->mapTo(board,QPoint());
+                std::printf("EDGES %s %s %d %s %d %d %d %d %d %d\n",
+                    qPrintable(name),qPrintable(variant),index,qPrintable(brand),origin.x(),origin.y(),
+                    edges.x(),edges.y(),edges.width(),edges.height());
+                const QRect body=card->findChild<QFrame*>("dealerFace")->geometry();
+                const auto dpr=cover->devicePixelRatioF();
+                const QRect expected(qRound(body.x()*dpr),qRound(body.y()*dpr),
+                                     qRound(body.width()*dpr),qRound(body.height()*dpr));
+                if (std::max({std::abs(edges.left()-expected.left()),std::abs(edges.right()-expected.right()),
+                              std::abs(edges.top()-expected.top()),std::abs(edges.bottom()-expected.bottom())})>1)
+                  throw std::runtime_error(("visible card edge differs from the face: "+brand+" "+variant).toStdString());
               }
             }
             for (auto* card : visible_cards)
               app_settings().remove("imageServices/dealerStyle/"+card->property("dealerSeatId").toString());
             manager.color_scheme_changed(manager.resolved_scheme());
           }
-          if (!board->grab().save(capture+"/audit-"+name+(face?"-front.jpg":"-back.jpg")))
+          if (!board->grab().save(capture+"/audit-"+name+(state==2?"-mixed.jpg":face?"-front.jpg":"-back.jpg")))
             throw std::runtime_error("could not capture theme for inspection");
         }
       }

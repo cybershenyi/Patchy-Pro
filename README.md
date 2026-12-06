@@ -1,6 +1,6 @@
 # Patchy Pro
 
-**基于 Patchy 深度改进的开源 PSD 图像编辑器，适用于 macOS 和 Windows。**
+**Patchy Pro 是基于 Seth A. Robinson 的 Patchy 深度改进的开源 PSD 图像编辑器，由我独立维护，适用于 macOS 和 Windows。**
 
 我在 Patchy 原版基础上做了 **97 项改进**，解决了不少修图时反复碰到的痛点，也加了不少我自己用着特别爽的功能。很多优化藏在操作细节里，有些功能则有了它的名字，比如「发牌手」「大爆炸」和 OneStep（没错，大量灵感来源于SmartisanOS）。
 

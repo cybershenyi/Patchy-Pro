@@ -2,7 +2,7 @@
 
 [中文](README.md) · [Downloads](https://github.com/ikun2027/Patchy-Pro/releases) · [Release notes](docs/releases/studio-v1.47.57-en.md)
 
-**An open-source PSD editor for macOS and Windows, built on Patchy.**
+**Patchy Pro is an open-source PSD editor for macOS and Windows. I maintain it independently as a fork of Seth A. Robinson’s Patchy.**
 
 I've made **97 improvements** to the original. Some fix things that used to drive me up the wall. Others are there for the sheer pleasure of using them. A lot of the work is in the details, but a few features earned names of their own, like Poker Dealer, Big Bang, and OneStep. (Yep, a lot of the inspiration came from SmartisanOS.)
 

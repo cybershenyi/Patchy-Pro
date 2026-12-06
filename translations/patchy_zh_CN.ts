@@ -24595,6 +24595,18 @@ Patchy 临时文件和恢复文件 %4
 <context>
     <name>patchy::ui::MainWindow</name>
     <message>
+        <source>Replace layer mask?</source>
+        <translation>替换图层蒙版？</translation>
+    </message>
+    <message>
+        <source>Replace the destination layer's existing mask?</source>
+        <translation>替换目标图层已有的蒙版吗？</translation>
+    </message>
+    <message>
+        <source>Copy layer mask</source>
+        <translation>复制图层蒙版</translation>
+    </message>
+    <message>
         <source>Editing layer mask (click to exit)</source>
         <translation>正在编辑图层蒙版(单击退出)</translation>
     </message>

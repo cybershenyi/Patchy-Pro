@@ -24761,6 +24761,18 @@ Disk space available: %5</source>
 <context>
     <name>patchy::ui::MainWindow</name>
     <message>
+        <source>Replace layer mask?</source>
+        <translation>Заменить маску слоя?</translation>
+    </message>
+    <message>
+        <source>Replace the destination layer's existing mask?</source>
+        <translation>Заменить существующую маску целевого слоя?</translation>
+    </message>
+    <message>
+        <source>Copy layer mask</source>
+        <translation>Скопировать маску слоя</translation>
+    </message>
+    <message>
         <source>Editing layer mask (click to exit)</source>
         <translation>Редактирование маски слоя (нажмите, чтобы выйти)</translation>
     </message>

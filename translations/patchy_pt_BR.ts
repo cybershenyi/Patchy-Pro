@@ -24678,6 +24678,18 @@ Espaço disponível: %5</translation>
 <context>
     <name>patchy::ui::MainWindow</name>
     <message>
+        <source>Replace layer mask?</source>
+        <translation>Substituir máscara de camada?</translation>
+    </message>
+    <message>
+        <source>Replace the destination layer's existing mask?</source>
+        <translation>Substituir a máscara existente da camada de destino?</translation>
+    </message>
+    <message>
+        <source>Copy layer mask</source>
+        <translation>Copiar máscara de camada</translation>
+    </message>
+    <message>
         <source>Editing layer mask (click to exit)</source>
         <translation>Editando máscara de camada (clique para sair)</translation>
     </message>

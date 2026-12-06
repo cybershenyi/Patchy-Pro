@@ -24678,6 +24678,18 @@ Spazio disponibile: %5</translation>
 <context>
     <name>patchy::ui::MainWindow</name>
     <message>
+        <source>Replace layer mask?</source>
+        <translation>Sostituire la maschera di livello?</translation>
+    </message>
+    <message>
+        <source>Replace the destination layer's existing mask?</source>
+        <translation>Sostituire la maschera esistente del livello di destinazione?</translation>
+    </message>
+    <message>
+        <source>Copy layer mask</source>
+        <translation>Copia maschera di livello</translation>
+    </message>
+    <message>
         <source>Editing layer mask (click to exit)</source>
         <translation>Modifica della maschera di livello (fai clic per uscire)</translation>
     </message>

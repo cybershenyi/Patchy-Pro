@@ -24595,6 +24595,18 @@ Patchy 暫存與復原檔案 %4
 <context>
     <name>patchy::ui::MainWindow</name>
     <message>
+        <source>Replace layer mask?</source>
+        <translation>取代圖層遮色片？</translation>
+    </message>
+    <message>
+        <source>Replace the destination layer's existing mask?</source>
+        <translation>要取代目標圖層現有的遮色片嗎？</translation>
+    </message>
+    <message>
+        <source>Copy layer mask</source>
+        <translation>複製圖層遮色片</translation>
+    </message>
+    <message>
         <source>Editing layer mask (click to exit)</source>
         <translation>正在編輯圖層遮色片(按一下可結束)</translation>
     </message>

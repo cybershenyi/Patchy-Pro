@@ -24595,6 +24595,18 @@ Disk space available: %5</source>
 <context>
     <name>patchy::ui::MainWindow</name>
     <message>
+        <source>Replace layer mask?</source>
+        <translation>레이어 마스크를 교체할까요?</translation>
+    </message>
+    <message>
+        <source>Replace the destination layer's existing mask?</source>
+        <translation>대상 레이어의 기존 마스크를 교체할까요?</translation>
+    </message>
+    <message>
+        <source>Copy layer mask</source>
+        <translation>레이어 마스크 복사</translation>
+    </message>
+    <message>
         <source>Editing layer mask (click to exit)</source>
         <translation>레이어 마스크 편집 중(종료하려면 클릭)</translation>
     </message>

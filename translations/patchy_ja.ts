@@ -24595,6 +24595,18 @@ Disk space available: %5</source>
 <context>
     <name>patchy::ui::MainWindow</name>
     <message>
+        <source>Replace layer mask?</source>
+        <translation>レイヤーマスクを置き換えますか？</translation>
+    </message>
+    <message>
+        <source>Replace the destination layer's existing mask?</source>
+        <translation>コピー先の既存のマスクを置き換えますか？</translation>
+    </message>
+    <message>
+        <source>Copy layer mask</source>
+        <translation>レイヤーマスクをコピー</translation>
+    </message>
+    <message>
         <source>Rotate &amp;Arbitrary...</source>
         <translation>任意の角度で回転(&amp;A)...</translation>
     </message>

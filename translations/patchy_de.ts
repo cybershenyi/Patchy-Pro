@@ -24678,6 +24678,18 @@ Freier Speicher: %5</translation>
 <context>
     <name>patchy::ui::MainWindow</name>
     <message>
+        <source>Replace layer mask?</source>
+        <translation>Ebenenmaske ersetzen?</translation>
+    </message>
+    <message>
+        <source>Replace the destination layer's existing mask?</source>
+        <translation>Vorhandene Maske der Zielebene ersetzen?</translation>
+    </message>
+    <message>
+        <source>Copy layer mask</source>
+        <translation>Ebenenmaske kopieren</translation>
+    </message>
+    <message>
         <source>Editing layer mask (click to exit)</source>
         <translation>Ebenenmaske wird bearbeitet (zum Beenden klicken)</translation>
     </message>

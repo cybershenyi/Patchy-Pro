@@ -24761,6 +24761,18 @@ Wolne miejsce: %5</translation>
 <context>
     <name>patchy::ui::MainWindow</name>
     <message>
+        <source>Replace layer mask?</source>
+        <translation>Zastąpić maskę warstwy?</translation>
+    </message>
+    <message>
+        <source>Replace the destination layer's existing mask?</source>
+        <translation>Zastąpić istniejącą maskę warstwy docelowej?</translation>
+    </message>
+    <message>
+        <source>Copy layer mask</source>
+        <translation>Kopiuj maskę warstwy</translation>
+    </message>
+    <message>
         <source>Editing layer mask (click to exit)</source>
         <translation>Edycja maski warstwy (kliknij, aby wyjść)</translation>
     </message>

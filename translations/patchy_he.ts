@@ -24678,6 +24678,18 @@ Disk space available: %5</translation>
 <context>
     <name>patchy::ui::MainWindow</name>
     <message>
+        <source>Replace layer mask?</source>
+        <translation>להחליף את מסכת השכבה?</translation>
+    </message>
+    <message>
+        <source>Replace the destination layer's existing mask?</source>
+        <translation>להחליף את המסכה הקיימת של שכבת היעד?</translation>
+    </message>
+    <message>
+        <source>Copy layer mask</source>
+        <translation>העתקת מסכת שכבה</translation>
+    </message>
+    <message>
         <source>Size: %1 px</source>
         <translation>גודל: %1 px</translation>
     </message>

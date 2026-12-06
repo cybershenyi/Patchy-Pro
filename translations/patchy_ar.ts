@@ -25010,6 +25010,18 @@ Disk space available: %5</translation>
 <context>
     <name>patchy::ui::MainWindow</name>
     <message>
+        <source>Replace layer mask?</source>
+        <translation>استبدال قناع الطبقة؟</translation>
+    </message>
+    <message>
+        <source>Replace the destination layer's existing mask?</source>
+        <translation>هل تريد استبدال قناع الطبقة المستهدفة الحالي؟</translation>
+    </message>
+    <message>
+        <source>Copy layer mask</source>
+        <translation>نسخ قناع الطبقة</translation>
+    </message>
+    <message>
         <source>Size: %1 px</source>
         <translation>الحجم: %1 px</translation>
     </message>

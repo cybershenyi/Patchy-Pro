@@ -1,10 +1,8 @@
 # Patchy Pro
 
-**给天天改图、管 PSD、赶交付的人，一款开源免费的桌面图像编辑器。**
+**Patchy Pro 是一款支持分层 PSD 的免费开源图像编辑器，适用于 macOS 和 Windows。**
 
-客户发来一张海报，要改两行字、沿用上一稿的装饰，再看几个 AI 方案。用 Patchy Pro，点「大爆炸」就能把画布上的字提成可编辑文本图层；打开 OneStep，把旧工程里的装饰层直接拖进新稿。轮到比稿，在「发牌手」里圈一次选区、写一次提示词，选中的模型各自返图，点中哪张就把哪张插进 PSD。
-
-交稿时，导出的成品可以直接拖进聊天窗口。回到欢迎页，当天的工程、每单花了多久、今天和本月实收多少，都能在同一个地方核对。**分支功能清单已收录 97 项改进**，从一次少切一个标签，到一轮同时试几个模型。
+基于 Patchy 的 97 项改进包括画布文字识别与编辑、跨文档拖放图层、多模型并行生图、快速导出和项目记账。
 
 [English](README.en.md) · [下载已发布版本](https://github.com/ikun2027/Patchy-Pro/releases) · [中文更新日志](docs/releases/studio-v1.47.54-zh-CN.md) · [英文更新日志](docs/releases/studio-v1.47.54-en.md) · [完整功能清单](docs/studio-feature-inventory.md)
 

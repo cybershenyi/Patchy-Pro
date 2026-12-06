@@ -2,11 +2,9 @@
 
 [中文](README.md) · [Downloads](https://github.com/ikun2027/Patchy-Pro/releases) · [Release notes](docs/releases/studio-v1.47.54-en.md)
 
-**A free, open-source PSD editor for the work between a client’s “one more change” and the final delivery.**
+**Patchy Pro is a free, open-source editor for layered PSD files on macOS and Windows.**
 
-A revision comes in: change two lines on a poster, reuse an element from last week’s file, and show a few image options. Big Bang turns text in the artwork into editable type layers. OneStep lets you drag a layer straight from one open project to another. In Poker Dealer, make one selection, write one prompt and send it to several models. Click the result you want to bring it into your PSD.
-
-Drag the export straight into a chat. Back on Home, check which jobs you worked on, how long each took and how much you collected today and this month. The fork documents 97 additions across editing, project management and delivery.
+This fork documents 97 improvements to Patchy, including text recognition with editable type layers, cross-document layer dragging, parallel image generation, quick export and project accounting.
 
 ![Eight model cards in Poker Dealer](docs/releases/images/studio54-dealer-dark.png)
 

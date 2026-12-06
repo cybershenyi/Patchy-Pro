@@ -604,7 +604,7 @@ class DealerResultList final : public QListWidget {
 
   void fitResultColumns() {
     if (count() < 2) return;
-    const int width = std::max(1, viewport()->width() / 2);
+    const int width = std::max(1, (viewport()->width() - 2) / 2);
     const int rows = (count() + 1) / 2;
     const int height = std::max(1, viewport()->height() / rows);
     setGridSize({width, height});
@@ -4073,7 +4073,7 @@ void OpenAiImagesDialog::send_image_request(DispatchLane* lane,const openai::Gen
       const bool single = lane->previews->count() == 1;
       lane->previews->setViewMode(single ? QListView::ListMode : QListView::IconMode);
       lane->previews->setFlow(single ? QListView::TopToBottom : QListView::LeftToRight);
-      lane->previews->setWrapping(!single);
+      lane->previews->setWrapping(lane->previews->count() > 2);
       lane->previews->setSpacing(0);
       if (single) lane->previews->setGridSize({});
       lane->previews->setUniformItemSizes(true);

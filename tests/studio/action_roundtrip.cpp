@@ -3710,6 +3710,7 @@ public:
     require(results->count()==2, "configured account returns both variations");
     const auto left = results->visualItemRect(results->item(0));
     const auto right = results->visualItemRect(results->item(1));
+    qInfo() << "result tile bounds" << results->viewport()->rect() << left << right << results->gridSize();
     require(left.top()==right.top() && left.right()<right.left() && results->viewport()->rect().contains(right),
             "two results fit side by side within the card viewport");
     auto* item = results->item(0);
@@ -3951,15 +3952,46 @@ public:
       for(auto scheme:{ColorSchemePreference::Light,ColorSchemePreference::Dark}) {
         ThemeManager::instance().set_preference(scheme,false);
         bool captured=false;
-        QTimer::singleShot(150,[&] {
-          auto* dlg=qobject_cast<QDialog*>(QApplication::activeModalWidget());
-          if (!dlg) return;
-          const auto suffix=scheme==ColorSchemePreference::Dark ? "/unsharp-dark.png" : "/unsharp-light.png";
-          captured=dlg->findChildren<QSlider*>().size()==4 && dlg->grab().save(capture+suffix);
-          dlg->reject();
+        QTimer probe;
+        QObject::connect(&probe,&QTimer::timeout,&w,[&] {
+          for (auto* widget:QApplication::topLevelWidgets()) {
+            auto* dlg=qobject_cast<QDialog*>(widget);
+            if (!dlg || !dlg->isVisible() || dlg==&panel) continue;
+            const auto suffix=scheme==ColorSchemePreference::Dark ? "/unsharp-dark.png" : "/unsharp-light.png";
+            captured=dlg->findChildren<QSlider*>().size()==4 && dlg->grab().save(capture+suffix);
+            dlg->reject();
+            break;
+          }
         });
+        probe.start(100);
         w.unsharp_mask_smart_filter_dialog(smart);
+        probe.stop();
         require(captured,"render four Unsharp Mask sliders");
+      }
+      w.document().set_active_layer(source);
+      const std::pair<const char*,void (MainWindow::*)()> dialogs[]={
+        {"levels",&MainWindow::levels_dialog},{"exposure",&MainWindow::exposure_dialog},
+        {"color-balance",&MainWindow::color_balance_dialog},{"vibrance",&MainWindow::vibrance_dialog},
+        {"hue-saturation",&MainWindow::hue_saturation_dialog}};
+      for (const auto& [name,open]:dialogs) {
+        for(auto scheme:{ColorSchemePreference::Light,ColorSchemePreference::Dark}) {
+          ThemeManager::instance().set_preference(scheme,false);
+          QTimer probe;
+          bool captured=false;
+          QObject::connect(&probe,&QTimer::timeout,&w,[&] {
+            for(auto* widget:QApplication::topLevelWidgets()) {
+              auto* dlg=qobject_cast<QDialog*>(widget);
+              if (!dlg || !dlg->isVisible() || dlg==&panel) continue;
+              const auto suffix=scheme==ColorSchemePreference::Dark?"-dark.png":"-light.png";
+              captured=dlg->grab().save(capture+"/"+name+suffix);
+              dlg->reject();
+              break;
+            }
+          });
+          probe.start(100);
+          (w.*open)();
+          require(captured,name);
+        }
       }
     }
     std::cout<<"PASS selected result blending, copied mask, replacement cancellation, undo and clipped Color Master"<<std::endl;

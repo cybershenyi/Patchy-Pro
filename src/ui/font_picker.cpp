@@ -1799,11 +1799,23 @@ void FontPickerCombo::showPopup() {
 
   search->installEventFilter(new SearchKeyForwarder(list, search));
 
+  class HoverExit final : public QObject {
+   public:
+    using QObject::QObject;
+    std::function<void()> clear;
+    bool eventFilter(QObject*, QEvent* event) override {
+      if (event->type() == QEvent::Leave || event->type() == QEvent::Hide) clear();
+      return false;
+    }
+  };
+  auto* exit = new HoverExit(popup);
+  exit->clear = [this] { if (preview_candidate) preview_candidate({}); };
+  list->viewport()->installEventFilter(exit);
   connect(list, &QListView::entered, popup, [this, preview](const QModelIndex& index) {
     if (is_family_row(index)) {
       preview->set_family(index.data(Qt::DisplayRole).toString());
       if (preview_candidate) preview_candidate(index.data(Qt::DisplayRole).toString());
-    }
+    } else if (preview_candidate) preview_candidate({});
   });
   connect(list->selectionModel(), &QItemSelectionModel::currentChanged, popup,
           [preview](const QModelIndex& current, const QModelIndex&) {

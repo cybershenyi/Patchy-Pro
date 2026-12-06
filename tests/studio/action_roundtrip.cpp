@@ -2130,6 +2130,9 @@ public:
             panel->findChild<QFrame*>("imageStudioResults"), "the studio has separate prompt and output columns");
     auto* studioPages = panel->findChild<QStackedWidget*>("imageStudioPages");
     window.open_image_generation_accounts();
+    QApplication::processEvents();
+    require(panel->height() >= panel->screen()->availableGeometry().height() - 40,
+            "account model list uses the available screen height");
     auto* accountTools = studioPages ? studioPages->widget(1)->findChild<OpenAiImagesDialog*>() : nullptr;
     require(studioPages && studioPages->currentIndex() == 1 && accountTools && accountTools != tools &&
             !studioPages->widget(1)->isAncestorOf(tools),

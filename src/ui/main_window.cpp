@@ -10644,12 +10644,23 @@ void MainWindow::bind_canvas_font_preview(QComboBox* combo) {
     using QObject::QObject;
     std::function<void()> clear;
     bool eventFilter(QObject*, QEvent* event) override {
-      if (event->type() == QEvent::Hide || event->type() == QEvent::Close) clear();
+      if (event->type() == QEvent::Hide || event->type() == QEvent::Close || event->type() == QEvent::Leave) clear();
       return false;
     }
   };
   auto previous = std::make_shared<QPointer<CanvasWidget>>();
-  const auto clear = [previous] {
+  auto editorCopy = std::make_shared<QPointer<QTextEdit>>();
+  auto editorSource = std::make_shared<QPointer<QTextEdit>>();
+  const auto clear = [previous, editorCopy, editorSource] {
+    if (*editorCopy) {
+      (*editorCopy)->hide();
+      (*editorCopy)->deleteLater();
+      editorCopy->clear();
+    }
+    if (*editorSource) {
+      (*editorSource)->viewport()->show();
+      editorSource->clear();
+    }
     if (!*previous) return;
     (*previous)->setProperty("fontPreviewImage", {});
     (*previous)->update();
@@ -10658,6 +10669,40 @@ void MainWindow::bind_canvas_font_preview(QComboBox* combo) {
   const auto preview = [=,this](QString family, QString style) {
     clear();
     if (family.isEmpty() || !canvas_ || !has_active_document()) return;
+    auto* editor = canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    if (editor && editor->isVisible() && !editor->property(kTextEditorFinishedProperty).toBool()) {
+      auto* copy = new QTextEdit(editor);
+      copy->setAttribute(Qt::WA_TransparentForMouseEvents);
+      copy->setAttribute(Qt::WA_NoMousePropagation);
+      copy->setFocusPolicy(Qt::NoFocus);
+      copy->setReadOnly(true);
+      copy->setFrameShape(QFrame::NoFrame);
+      copy->setPalette(editor->palette());
+      copy->setLineWrapMode(editor->lineWrapMode());
+      copy->setLineWrapColumnOrWidth(editor->lineWrapColumnOrWidth());
+      copy->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+      copy->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+      copy->setDocument(editor->document()->clone(copy));
+      QTextCursor target(copy->document());
+      const auto selection = editor->textCursor();
+      if (selection.hasSelection()) {
+        target.setPosition(selection.selectionStart());
+        target.setPosition(selection.selectionEnd(), QTextCursor::KeepAnchor);
+      } else target.select(QTextCursor::Document);
+      QTextCharFormat format;
+      apply_text_family_to_format(format, family);
+      if (!style.isEmpty()) format.setFontStyleName(style);
+      target.mergeCharFormat(format);
+      copy->setGeometry(editor->viewport()->geometry());
+      *editorCopy = copy;
+      *editorSource = editor;
+      editor->viewport()->hide();
+      copy->show();
+      copy->raise();
+      copy->horizontalScrollBar()->setValue(editor->horizontalScrollBar()->value());
+      copy->verticalScrollBar()->setValue(editor->verticalScrollBar()->value());
+      return;
+    }
     const auto* layer = text_character_target_layer();
     if (!layer) return;
     auto inputs = text_render_inputs_from_layer(*layer);
@@ -10705,6 +10750,7 @@ void MainWindow::bind_canvas_font_preview(QComboBox* combo) {
     };
     for (auto* list : {combo->view(), combo->completer()->popup()}) {
       list->installEventFilter(watcher);
+      list->viewport()->installEventFilter(watcher);
       list->setMouseTracking(true);
       connect(list, &QAbstractItemView::entered, combo, hover);
     }

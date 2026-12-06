@@ -63,11 +63,13 @@ public:
   using QTabBar::QTabBar;
   std::function<void(int)> activateTab;
   std::function<void()> finishedGesture;
+  std::function<void(QString,QPoint)> droppedOutside;
   [[nodiscard]] bool pressed() const noexcept { return pressed_; }
 
 protected:
   void mousePressEvent(QMouseEvent* event) override {
     if (event->button()==Qt::LeftButton && tabAt(event->position().toPoint())>=0) {
+      draggedPanel_=tabData(tabAt(event->position().toPoint())).toString();
       press_=event->globalPosition().toPoint();
       pressed_=true;
       moved_=false;
@@ -85,6 +87,8 @@ protected:
     QTabBar::mouseReleaseEvent(event);
     if (!completed) return;
     const int index=tabAt(event->position().toPoint());
+    if (moved_ && droppedOutside && !rect().adjusted(-8,-8,8,8).contains(event->position().toPoint()))
+      droppedOutside(draggedPanel_,event->globalPosition().toPoint());
     if (!moved_ && index>=0 && activateTab) activateTab(index);
     if (finishedGesture) finishedGesture();
   }
@@ -96,6 +100,7 @@ protected:
     return QTabBar::event(event);
   }
 private:
+  QString draggedPanel_;
   QPoint press_;
   bool pressed_{}, moved_{};
 };
@@ -116,117 +121,7 @@ public:
       if (!d->objectName().startsWith("studio.") && d != character &&
           d != paragraph && d->objectName() != "customActionsDock")
         continue;
-      panels_.append(d);
-      d->setAcceptDrops(true);
-      auto *title = new QWidget(d);
-      title->setObjectName("studioPanelTitle");
-      if (d->objectName()=="studio.bigBangDock") title->setProperty("bigBangTitle",true);
-      auto *row = new QHBoxLayout(title);
-      row->setContentsMargins(4, 0, 4, 0);
-      row->setSpacing(0);
-      auto* tabs = new StudioTitleTabBar(title);
-      tabs->setObjectName("studioTitleTabs");
-      tabs->setMovable(true);
-      tabs->setDrawBase(false);
-      tabs->setExpanding(false);
-      tabs->setLayoutDirection(Qt::LeftToRight);
-      tabs->setUsesScrollButtons(true);
-      tabs->setContextMenuPolicy(Qt::CustomContextMenu);
-      tabs->finishedGesture=[this]{refresh_.start(0);};
-      tabs->activateTab=[this,tabs](int index) {
-        const auto id=tabs->tabData(index).toString();
-        for (auto* panel : panels_)
-          if (panel->objectName()==id) { panel->raise(); break; }
-      };
-      connect(tabs, &QTabBar::tabMoved, this, [this, tabs](int,int) {
-        QStringList order;
-        for (int i=0; i<tabs->count(); ++i) order.append(tabs->tabData(i).toString());
-        tabOrders_.insert(tabs->property("group").toString(),order);
-        app_settings().setValue(QStringLiteral("studio/dockTabOrder"),tabOrders_);
-        refresh_.start(0);
-      });
-      connect(tabs, &QTabBar::customContextMenuRequested, tabs, [tabs](const QPoint& pos) {
-        const int index=tabs->tabAt(pos);
-        if (index<0 || tabs->count()<2) return;
-        const bool chinese=LocalizationManager::instance().current_language().startsWith("zh");
-        QMenu menu(tabs);
-        auto* left=menu.addAction(chinese ? QStringLiteral("标签左移") : QStringLiteral("Move Tab Left"));
-        auto* right=menu.addAction(chinese ? QStringLiteral("标签右移") : QStringLiteral("Move Tab Right"));
-        left->setEnabled(index>0);
-        right->setEnabled(index+1<tabs->count());
-        auto* chosen=menu.exec(tabs->mapToGlobal(pos));
-        if (chosen==left || chosen==right) tabs->moveTab(index,index+(chosen==left ? -1 : 1));
-      });
-      tabs->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);
-      row->addWidget(tabs,1);
-      auto *name = new QLabel(d->windowTitle(), title);
-      name->setObjectName("studioPanelName");
-      name->setAttribute(Qt::WA_TransparentForMouseEvents);
-      connect(d, &QWidget::windowTitleChanged, name, &QLabel::setText);
-      row->addWidget(name,1,Qt::AlignLeft | Qt::AlignVCenter);
-      auto button = [&](QString text) {
-        auto *b = new StudioHeaderButton(title);
-        b->setText(text);
-        b->setAutoRaise(true);
-        b->setFocusPolicy(Qt::NoFocus);
-        b->setFixedSize(26, 26);
-        row->addWidget(b,0,Qt::AlignVCenter);
-        return b;
-      };
-      if (d->objectName() == "studio.bigBangDock") {
-        auto* dismiss = button(QStringLiteral("×"));
-        dismiss->setObjectName("bigBangClose");
-        auto translate_close = [dismiss] {
-          dismiss->setAccessibleName(QObject::tr("Close"));
-          dismiss->setToolTip(QObject::tr("Close") + QStringLiteral(" (Esc)"));
-        };
-        translate_close();
-        connect(d,&QWidget::windowTitleChanged,dismiss,translate_close);
-        connect(dismiss,&QToolButton::clicked,d,&QWidget::hide);
-      }
-      auto* options = button(QStringLiteral("≡"));
-      auto* menu = new QMenu(options);
-      auto* detach = menu->addAction(QStringLiteral("浮动／停靠"));
-      auto* close = menu->addAction(QStringLiteral("关闭面板"));
-      options->setMenu(menu);
-      options->setPopupMode(QToolButton::InstantPopup);
-      auto *fold = button(QStringLiteral("»"));
-      options->setAccessibleName(QStringLiteral("面板菜单"));
-      fold->setAccessibleName(QStringLiteral("收起或展开这一列"));
-      fold->setObjectName("studioColumnFold");
-      connect(detach, &QAction::triggered, d,
-              [d] { d->setFloating(!d->isFloating()); });
-      connect(close, &QAction::triggered, d, &QWidget::close);
-      connect(fold, &QToolButton::clicked, this, [this, d] { toggle(d); });
-      d->setTitleBarWidget(title);
-      d->setMinimumWidth(minWidth);
-      if (d == character || d == paragraph)
-        capHeight(d);
-      connect(d, &QDockWidget::dockLocationChanged, this,
-              [this, d, previous = window_->dockWidgetArea(d)](
-                  Qt::DockWidgetArea area) mutable {
-                if (previous == area)
-                  return;
-                previous = area;
-                if (area == Qt::LeftDockWidgetArea ||
-                    area == Qt::RightDockWidgetArea)
-                  QTimer::singleShot(0, d, [this, d] {
-                    if (!d->isHidden() && !d->isFloating() && !collapsed(d))
-                      window_->resizeDocks({d}, {preferredWidth},
-                                           Qt::Horizontal);
-                  });
-              });
-      connect(d, &QDockWidget::topLevelChanged, this, [d](bool floating) {
-        if (floating && !collapsed(d))
-          d->resize(std::max(preferredWidth, d->minimumSizeHint().width()),
-                    std::min({d->height(), d->maximumHeight(), 500}));
-      });
-      d->installEventFilter(this);
-      if (d->widget()) {
-        d->widget()->installEventFilter(this);
-        if (d->objectName() == "studio.propertiesDock" || d->objectName() == "studio.openAiToolsDock")
-          for (auto* child : d->widget()->findChildren<QWidget*>()) child->installEventFilter(this);
-      }
+      installPanel(d);
     }
     window_->installEventFilter(this);
     refresh_.start(0);
@@ -245,6 +140,11 @@ public:
 
 protected:
   bool eventFilter(QObject *watched, QEvent *e) override {
+    if (watched == window_ && e->type() == QEvent::ChildAdded) {
+      // A canvas creates its assistant dock on demand, after workspace setup.
+      discoverAssistantDocks_ = true;
+      if (!refresh_.isActive()) refresh_.start(0);
+    }
     if (watched == window_ && handleDivider(e)) return true;
     switch (e->type()) {
     case QEvent::Move:
@@ -262,6 +162,137 @@ protected:
   }
 
 private:
+  void installPanel(QDockWidget* d) {
+    panels_.append(d);
+    d->setAcceptDrops(true);
+    auto *title = new QWidget(d);
+    title->setObjectName("studioPanelTitle");
+    if (d->objectName()=="studio.bigBangDock") title->setProperty("bigBangTitle",true);
+    auto *row = new QHBoxLayout(title);
+    row->setContentsMargins(4, 0, 4, 0);
+    row->setSpacing(0);
+    auto* tabs = new StudioTitleTabBar(title);
+    tabs->setObjectName("studioTitleTabs");
+    tabs->setMovable(true);
+    tabs->setDrawBase(false);
+    tabs->setExpanding(false);
+    tabs->setLayoutDirection(Qt::LeftToRight);
+    tabs->setUsesScrollButtons(true);
+    tabs->setContextMenuPolicy(Qt::CustomContextMenu);
+    tabs->finishedGesture=[this]{refresh_.start(0);};
+    tabs->droppedOutside=[this](const QString& id,QPoint point) {
+      auto* moving=window_->findChild<QDockWidget*>(id);
+      if (!moving) return;
+      QWidget* hit=QApplication::widgetAt(point);
+      while(hit && !qobject_cast<QDockWidget*>(hit)) hit=hit->parentWidget();
+      auto* target=qobject_cast<QDockWidget*>(hit);
+      if(target==moving) return;
+      if(target && panels_.contains(target) && !target->isFloating()) {
+        moving->setFloating(false);
+        window_->tabifyDockWidget(target,moving);
+      } else {
+        moving->setFloating(true);
+        moving->move(point-QPoint(25,12));
+      }
+      moving->show();
+      moving->raise();
+    };
+    tabs->activateTab=[this,tabs](int index) {
+      const auto id=tabs->tabData(index).toString();
+      for (auto* panel : panels_)
+        if (panel->objectName()==id) { panel->raise(); break; }
+    };
+    connect(tabs, &QTabBar::tabMoved, this, [this, tabs](int,int) {
+      QStringList order;
+      for (int i=0; i<tabs->count(); ++i) order.append(tabs->tabData(i).toString());
+      tabOrders_.insert(tabs->property("group").toString(),order);
+      app_settings().setValue(QStringLiteral("studio/dockTabOrder"),tabOrders_);
+      refresh_.start(0);
+    });
+    connect(tabs, &QTabBar::customContextMenuRequested, tabs, [tabs](const QPoint& pos) {
+      const int index=tabs->tabAt(pos);
+      if (index<0 || tabs->count()<2) return;
+      const bool chinese=LocalizationManager::instance().current_language().startsWith("zh");
+      QMenu menu(tabs);
+      auto* left=menu.addAction(chinese ? QStringLiteral("标签左移") : QStringLiteral("Move Tab Left"));
+      auto* right=menu.addAction(chinese ? QStringLiteral("标签右移") : QStringLiteral("Move Tab Right"));
+      left->setEnabled(index>0);
+      right->setEnabled(index+1<tabs->count());
+      auto* chosen=menu.exec(tabs->mapToGlobal(pos));
+      if (chosen==left || chosen==right) tabs->moveTab(index,index+(chosen==left ? -1 : 1));
+    });
+    tabs->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);
+    row->addWidget(tabs,1);
+    auto *name = new QLabel(d->windowTitle(), title);
+    name->setObjectName("studioPanelName");
+    name->setAttribute(Qt::WA_TransparentForMouseEvents);
+    connect(d, &QWidget::windowTitleChanged, name, &QLabel::setText);
+    row->addWidget(name,1,Qt::AlignLeft | Qt::AlignVCenter);
+    auto button = [&](QString text) {
+      auto *b = new StudioHeaderButton(title);
+      b->setText(text);
+      b->setAutoRaise(true);
+      b->setFocusPolicy(Qt::NoFocus);
+      b->setFixedSize(26, 26);
+      row->addWidget(b,0,Qt::AlignVCenter);
+      return b;
+    };
+    if (d->objectName() == "studio.bigBangDock") {
+      auto* dismiss = button(QStringLiteral("×"));
+      dismiss->setObjectName("bigBangClose");
+      auto translate_close = [dismiss] {
+        dismiss->setAccessibleName(QObject::tr("Close"));
+        dismiss->setToolTip(QObject::tr("Close") + QStringLiteral(" (Esc)"));
+      };
+      translate_close();
+      connect(d,&QWidget::windowTitleChanged,dismiss,translate_close);
+      connect(dismiss,&QToolButton::clicked,d,&QWidget::hide);
+    }
+    auto* options = button(QStringLiteral("≡"));
+    auto* menu = new QMenu(options);
+    auto* detach = menu->addAction(QStringLiteral("浮动／停靠"));
+    auto* close = menu->addAction(QStringLiteral("关闭面板"));
+    options->setMenu(menu);
+    options->setPopupMode(QToolButton::InstantPopup);
+    auto *fold = button(QStringLiteral("»"));
+    options->setAccessibleName(QStringLiteral("面板菜单"));
+    fold->setAccessibleName(QStringLiteral("收起或展开这一列"));
+    fold->setObjectName("studioColumnFold");
+    connect(detach, &QAction::triggered, d,
+            [d] { d->setFloating(!d->isFloating()); });
+    connect(close, &QAction::triggered, d, &QWidget::close);
+    connect(fold, &QToolButton::clicked, this, [this, d] { toggle(d); });
+    d->setTitleBarWidget(title);
+    d->setMinimumWidth(minWidth);
+    if (d == character_ || d == paragraph_)
+      capHeight(d);
+    connect(d, &QDockWidget::dockLocationChanged, this,
+            [this, d, previous = window_->dockWidgetArea(d)](
+                Qt::DockWidgetArea area) mutable {
+              if (previous == area)
+                return;
+              previous = area;
+              if (area == Qt::LeftDockWidgetArea ||
+                  area == Qt::RightDockWidgetArea)
+                QTimer::singleShot(0, d, [this, d] {
+                  if (!d->isHidden() && !d->isFloating() && !collapsed(d))
+                    window_->resizeDocks({d}, {preferredWidth},
+                                         Qt::Horizontal);
+                });
+            });
+    connect(d, &QDockWidget::topLevelChanged, this, [d](bool floating) {
+      if (floating && !collapsed(d))
+        d->resize(std::max(preferredWidth, d->minimumSizeHint().width()),
+                  std::min({d->height(), d->maximumHeight(), 500}));
+    });
+    d->installEventFilter(this);
+    if (d->widget()) {
+      d->widget()->installEventFilter(this);
+      if (d->objectName() == "studio.propertiesDock" || d->objectName() == "studio.openAiToolsDock")
+        for (auto* child : d->widget()->findChildren<QWidget*>()) child->installEventFilter(this);
+    }
+  }
+  bool discoverAssistantDocks_ = true;
   QVariantMap tabOrders_;
   static constexpr int minWidth = 280, preferredWidth = 280;
   static QString key(QDockWidget *d) {
@@ -484,6 +515,17 @@ private:
   }
 
   void refreshHeaders() {
+    if (discoverAssistantDocks_) {
+      discoverAssistantDocks_ = false;
+      for (auto* dock : window_->findChildren<QDockWidget*>("assistantPhotoDock", Qt::FindDirectChildrenOnly)) {
+        if (panels_.contains(dock)) continue;
+        installPanel(dock);
+        connect(dock, &QObject::destroyed, this, [this,dock] {
+          panels_.removeAll(dock);
+          drag_.removeIf([dock](const ColumnWidth& item) { return item.dock == dock; });
+        });
+      }
+    }
     selectStartupTabs();
     // QMainWindow creates these tab bars lazily. The visible switchers share
     // the draggable title row with the column controls.

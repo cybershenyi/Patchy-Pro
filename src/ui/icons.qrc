@@ -29,6 +29,8 @@
     <file alias="images/studio54-dealer-light.png">../../docs/releases/images/studio54-dealer-light.png</file>
     <file alias="images/studio54-dealer-dark.png">../../docs/releases/images/studio54-dealer-dark.png</file>
     <file alias="images/studio54-ledger.png">../../docs/releases/images/studio54-ledger.png</file>
+    <file alias="1.47.59.md">../../docs/releases/studio-v1.47.59-zh-CN.md</file>
+    <file alias="1.47.59-en.md">../../docs/releases/studio-v1.47.59-en.md</file>
     <file alias="1.47.58.md">../../docs/releases/studio-v1.47.58-zh-CN.md</file>
     <file alias="1.47.58-en.md">../../docs/releases/studio-v1.47.58-en.md</file>
     <file alias="1.47.57.md">../../docs/releases/studio-v1.47.57-zh-CN.md</file>

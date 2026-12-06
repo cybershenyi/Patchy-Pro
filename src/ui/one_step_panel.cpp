@@ -279,7 +279,8 @@ void OneStepPanel::paintEvent(QPaintEvent* event) {
   }
 }
 void OneStepPanel::set_position(bool animate) {
-  const int top = tabs_->tabBar()->isVisible() ? tabs_->tabBar()->geometry().bottom()+1 : 0;
+  const auto* bar=tabs_->tabBar();
+  const int top = bar->isHidden() ? 0 : bar->mapTo(tabs_,QPoint(0,0)).y()+std::max(bar->height(),bar->sizeHint().height());
   resize(std::min(158,tabs_->width()), std::max(1,tabs_->height()-top));
   const QPoint end(open_ ? 0 : -width(),top);
   slide_->stop();

@@ -54,7 +54,12 @@ inline QDir model_artwork_directory() {
 }
 
 inline QPixmap load_model_artwork(const QString& name) {
-  return QPixmap(model_artwork_directory().filePath(name));
+  const auto dir = model_artwork_directory();
+  if (name.endsWith(QStringLiteral(".png"))) {
+    const auto compressed = dir.filePath(name.chopped(4) + QStringLiteral(".webp"));
+    if (QFileInfo::exists(compressed)) return QPixmap(compressed);
+  }
+  return QPixmap(dir.filePath(name));
 }
 
 inline QIcon model_portrait(const QString& identity) {

@@ -212,9 +212,11 @@ public:
     set_themed_style(*this,QStringLiteral(
       "QDialog#canvasAssistantPanel, QDialog#canvasAssistantPanel QStackedWidget {background:@field_bg_large;color:@text_primary;}"
       "QDialog#canvasAssistantPanel QLabel, QDialog#canvasAssistantPanel QCheckBox {color:@text_primary;}"
-      "QDialog#canvasAssistantPanel QPlainTextEdit,QDialog#canvasAssistantPanel QLineEdit,QDialog#canvasAssistantPanel QComboBox,QDialog#canvasAssistantPanel QDoubleSpinBox {background:@field_bg;color:@text_primary;border:1px solid @field_border;border-radius:4px;padding:3px;}"
-      "QDialog#canvasAssistantPanel QPushButton {background:@button_bg;color:@text_primary;border:1px solid @field_border;border-radius:5px;padding:4px 9px;}"
-      "QDialog#canvasAssistantPanel QPushButton:hover {border-color:@icon_accent;}"));
+      "QDialog#canvasAssistantPanel QPlainTextEdit,QDialog#canvasAssistantPanel QLineEdit,QDialog#canvasAssistantPanel QComboBox,QDialog#canvasAssistantPanel QDoubleSpinBox {background:@field_bg;color:@text_primary;border:1px solid @field_border;border-radius:0;padding:3px;}"
+      "QDialog#canvasAssistantPanel QPushButton {background:@button_bg;color:@text_primary;border:1px solid @field_border;border-radius:0;padding:4px 9px;}"
+      "QDialog#canvasAssistantPanel QPushButton:hover {border-color:@icon_accent;}"
+      "QPushButton#assistantApiSettings {background:transparent;border:1px solid transparent;padding:3px;}"
+      "QPushButton#assistantApiSettings:hover,QPushButton#assistantApiSettings:focus {background:transparent;border-color:@icon_accent;}"));
     setWindowTitle(assistant_text("Patchy Pro   |   AI 助手", "Patchy Pro   |   AI Assistant"));
     studio_dialog_title(this);
     setAcceptDrops(true);
@@ -264,7 +266,7 @@ public:
     layerRow->addStretch();
     body->addWidget(layerActions);
     connect(renameLayers,&QPushButton::clicked,this,[this,onlySelected]{ renameDocumentLayers(onlySelected->isChecked()); });
-    auto* config=new QPushButton;config->setFixedWidth(32);config->setAccessibleName(assistant_text("接口设置", "API settings"));config->setToolTip(config->accessibleName());top->addWidget(config);
+    auto* config=new QPushButton;config->setObjectName("assistantApiSettings");config->setFixedWidth(32);config->setAccessibleName(assistant_text("接口设置", "API settings"));config->setToolTip(config->accessibleName());top->addWidget(config);
     words=new PromptEdit;words->setFixedHeight(96);words->attach=[this](QImage im){addImage(im);};words->set_idle_placeholder(assistant_text("输入问题或编辑指令，也可粘贴截图…", "Ask a question, describe an edit, or paste a screenshot…"));words->installEventFilter(this);
 
     auto* inputBar=new QFrame;
@@ -297,7 +299,7 @@ public:
     photoPreview->setObjectName("assistantPhotoPreview");
     photoPreview->setAlignment(Qt::AlignCenter);
     photoPreview->setFixedHeight(145);
-    set_themed_style(*photoPreview,QStringLiteral("QLabel {background:@panel_inset_bg;border-radius:7px;color:@text_secondary;}"));
+    set_themed_style(*photoPreview,QStringLiteral("QLabel {background:@panel_inset_bg;border-radius:0;color:@text_secondary;}"));
     body->addWidget(photoPreview);
     connect(photoScope,&QComboBox::currentIndexChanged,this,[this] {
       invalidate();
@@ -331,10 +333,10 @@ public:
       scheduleIntent();
     });
     set_themed_style(*inputBar,QStringLiteral(
-      "QFrame#critiqueInputBar{background:@field_bg_large;border:1px solid @field_border;border-radius:10px;}"
+      "QFrame#critiqueInputBar{background:@field_bg_large;border:1px solid @field_border;border-radius:0;}"
       "QFrame#critiqueInputBar QPlainTextEdit,QFrame#critiqueInputBar QPushButton{background:transparent;border:0;}"
       "QFrame#critiqueInputBar QPushButton:hover{background:@button_hover_bg;}"
-      "QFrame#critiqueInputBar QPushButton#assistantSubmit{background:@panel_inset_bg;color:@icon_success;font-weight:bold;padding:5px 10px;border-radius:7px;}"));
+      "QFrame#critiqueInputBar QPushButton#assistantSubmit{background:@panel_inset_bg;color:@icon_success;font-weight:bold;padding:5px 10px;border-radius:0;}"));
     auto* thumbnails = new QWidget(main);
     thumbs = new QHBoxLayout(thumbnails);
     thumbs->setContentsMargins(0,0,0,0);
@@ -386,7 +388,7 @@ public:
     body->addWidget(photoNotes,1);
     photoNotes->hide();
     review=new QLabel;review->setObjectName("assistantEditReview");
-    set_themed_style(*review,QStringLiteral("QLabel#assistantEditReview{background:@panel_inset_bg;border-radius:8px;padding:12px;}"));
+    set_themed_style(*review,QStringLiteral("QLabel#assistantEditReview{background:@panel_inset_bg;border-radius:0;padding:12px;}"));
     review->setWordWrap(true);review->setTextFormat(Qt::PlainText);review->setTextInteractionFlags(Qt::TextSelectableByMouse);auto* reviewBody = new QWidget;
     auto* reviewLayout = new QVBoxLayout(reviewBody);
     reviewLayout->setContentsMargins(0,0,0,0);

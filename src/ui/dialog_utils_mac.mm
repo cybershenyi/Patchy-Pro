@@ -363,6 +363,19 @@ private:
 void install_title_language_button(QWidget* owner) {
   if (!platform_is_cocoa() || owner->property("studioNativeTitleStyled").toBool()) return;
   owner->setProperty("studioNativeTitleStyled",true);
+  static id shortcutMonitor=[NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown handler:^NSEvent*(NSEvent* event) {
+    const auto modifiers=event.modifierFlags & (NSEventModifierFlagCommand|NSEventModifierFlagControl|NSEventModifierFlagOption|NSEventModifierFlagShift);
+    if(modifiers==NSEventModifierFlagCommand && [event.charactersIgnoringModifiers.lowercaseString isEqualToString:@"h"]) {
+      auto* active=QApplication::activeWindow();
+      auto* action=active ? active->findChild<QAction*>("viewExtrasAction") : nullptr;
+      if(action && action->isEnabled() && action->shortcuts().contains(QKeySequence(Qt::CTRL|Qt::Key_H))) {
+        if (!event.isARepeat) action->trigger();
+        return nil;
+      }
+    }
+    return event;
+  }];
+  (void)shortcutMonitor;
   // Cocoa may replace Qt's NSWindow as the welcome screen becomes a document.
   // Reattach to the current window after it is mapped and after fullscreen transitions.
   class TitleStyle final : public QObject {
@@ -403,6 +416,22 @@ void install_title_language_button(QWidget* owner) {
       }
       if (assistantDock || qobject_cast<QDialog*>(owner_)) {
         if (owner_->objectName() == "studioDealer") window.titleVisibility = NSWindowTitleHidden;
+        if (host && owner_->objectName() != "studioDealer" && owner_->objectName() != "patchyPreferencesDialog") {
+          window.titleVisibility = NSWindowTitleHidden;
+          NSTextField* label=nil;
+          for(NSView* child in host.subviews)
+            if([child.identifier isEqualToString:@"patchy.dialog.title"]) label=(NSTextField*)child;
+          if (!label) {
+            label=[NSTextField labelWithString:@""];
+            label.identifier=@"patchy.dialog.title";
+            label.font=[NSFont boldSystemFontOfSize:15];
+            label.translatesAutoresizingMaskIntoConstraints=NO;
+            [host addSubview:label];
+            [label.centerXAnchor constraintEqualToAnchor:host.centerXAnchor].active=YES;
+            [label.centerYAnchor constraintEqualToAnchor:close.centerYAnchor].active=YES;
+          }
+          label.stringValue=owner_->windowTitle().toNSString();
+        }
         if (host && owner_->objectName() == "patchyPreferencesDialog") {
           window.titleVisibility = NSWindowTitleHidden;
           NSStackView* group = nil;
@@ -445,7 +474,7 @@ void install_title_language_button(QWidget* owner) {
   protected:
     bool eventFilter(QObject*, QEvent* e) override {
       if (e->type() == QEvent::Show || e->type() == QEvent::WinIdChange || e->type() == QEvent::LanguageChange ||
-          e->type() == QEvent::WindowStateChange || e->type() == QEvent::WindowActivate)
+          e->type() == QEvent::WindowTitleChange || e->type() == QEvent::WindowStateChange || e->type() == QEvent::WindowActivate)
         QTimer::singleShot(0, this, [this] { apply(); });
       return false;
     }

@@ -319,8 +319,7 @@ void check_native_dealer(const QString& temp) {
   auto* front = first->findChild<QWidget*>("dealerCardBack");
   auto* back = black->findChild<QWidget*>("dealerCardBack");
   auto* prompt = board->findChild<QPlainTextEdit*>("dealerPrompt");
-  if (!front || !back || !front->isVisible() || !back->isVisible())
-    throw std::runtime_error("configured and unconfigured cards both start face down");
+  if (!front || !back) throw std::runtime_error("dealer cards have a portrait side");
   if (!prompt || frame->geometry().right() >= prompt->geometry().left() || frame->width() >= prompt->width())
     throw std::runtime_error("reference tray belongs to the left of the wider prompt");
   for (auto* card : visible_cards)
@@ -345,22 +344,29 @@ void check_native_dealer(const QString& temp) {
   board->resize(widthLimit, board->height());
   QTimer::singleShot(510, &loop, &QEventLoop::quit);
   loop.exec();
-  for(auto* card:visible_cards)
-    if(card->findChild<QWidget*>("dealerCardBack")->isVisible()) throw std::runtime_error("first-use demonstration shows all eight faces");
-  QTimer::singleShot(1050, &loop, &QEventLoop::quit);
-  loop.exec();
-  if (!front->isVisible() || !back->isVisible()) throw std::runtime_error("demonstration returns cards to their backs");
-  QTimer::singleShot(2100, &loop, &QEventLoop::quit);
-  loop.exec();
-  if (front->isVisible() || !back->isVisible())
-    throw std::runtime_error("only configured models flip after the opening pause");
+  for(auto* card:visible_cards) {
+    const bool checked=card->findChild<QCheckBox*>()->isChecked();
+    if(card->findChild<QWidget*>("dealerCardBack")->isVisible()==checked)
+      throw std::runtime_error("a face-up card must be selected");
+  }
   const auto capture = qEnvironmentVariable("PATCHY_TEST_CAPTURE_DIR");
   if (!capture.isEmpty()) {
+    const auto previousSize=board->size();
+    board->resize(1408,1152);
+    QList<QCheckBox*> demoCards;
+    for (int i : {2, 5, 7}) {
+      auto* check=visible_cards[i]->findChild<QCheckBox*>();
+      if (!check->isChecked()) {check->setChecked(true);demoCards.append(check);}
+    }
+    QTimer::singleShot(500,&loop,&QEventLoop::quit);
+    loop.exec();
     for (const auto scheme : {ColorSchemePreference::Light, ColorSchemePreference::Dark}) {
       ThemeManager::instance().set_preference(scheme, false);
       QApplication::processEvents();
       board->grab().save(capture + (scheme == ColorSchemePreference::Light ? "/dealer-light.png" : "/dealer-dark.png"));
     }
+    board->resize(previousSize);
+    for(auto* check:demoCards) check->setChecked(false);
   }
   if (!capture.isEmpty()) {
     QList<QCheckBox*> flipped;

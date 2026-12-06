@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.26)
 
 project(
   Patchy
-  VERSION 1.47.58
+  VERSION 1.47.59
   DESCRIPTION "A native, PSD-oriented image editor foundation"
   LANGUAGES CXX
 )
@@ -2624,7 +2624,13 @@ exec \"$(dirname \"$(readlink -f \"$0\")\")/patchy\" --mcp-connector \"$@\"
       set(patchy_model_portrait_commands)
       set(patchy_model_portrait_files)
       if(IS_DIRECTORY "${PATCHY_MODEL_PORTRAITS_DIR}")
-        file(GLOB patchy_model_portrait_files CONFIGURE_DEPENDS "${PATCHY_MODEL_PORTRAITS_DIR}/*.png")
+        file(GLOB patchy_model_portrait_files CONFIGURE_DEPENDS "${PATCHY_MODEL_PORTRAITS_DIR}/*.png" "${PATCHY_MODEL_PORTRAITS_DIR}/*.webp")
+        file(GLOB bundled_portraits CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/resources/model-portraits/*.webp")
+        foreach(portrait IN LISTS bundled_portraits)
+          get_filename_component(stem "${portrait}" NAME_WE)
+          list(REMOVE_ITEM patchy_model_portrait_files "${PATCHY_MODEL_PORTRAITS_DIR}/${stem}.png" "${PATCHY_MODEL_PORTRAITS_DIR}/${stem}.webp")
+          list(APPEND patchy_model_portrait_files "${portrait}")
+        endforeach()
         if(patchy_model_portrait_files)
           list(APPEND patchy_model_portrait_commands
             COMMAND ${CMAKE_COMMAND} -E make_directory

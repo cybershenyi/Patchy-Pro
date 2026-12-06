@@ -5986,6 +5986,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
       if (clock->lastSession() > 0)
         lapMenu->addSection((timingZh() ? QStringLiteral("上次编辑 ") : QStringLiteral("Previous session ")) +
                             EditSessionClock::duration(clock->lastSession()));
+      if (!clock->laps.isEmpty())
+        lapMenu->addSection(timingZh() ? QStringLiteral("序号   本段用时   ·   累计用时")
+                                       : QStringLiteral("#     Split time   ·   Elapsed time"));
       auto previous = qint64(0);
       for (qsizetype i=0; i<clock->laps.size(); ++i) {
         auto end = clock->laps[i];

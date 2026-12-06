@@ -783,17 +783,35 @@ void MainWindow::create_action_panel() {
   const QList<QDockWidget*> workspace{character_dock_, paragraph_dock_, layers, channels, properties, dock};
   for (auto* panel : workspace)
     removeDockWidget(panel);
-  addDockWidget(Qt::RightDockWidgetArea, character_dock_);
-  splitDockWidget(character_dock_, properties, Qt::Horizontal);
-  splitDockWidget(character_dock_, layers, Qt::Vertical);
-  splitDockWidget(properties, dock, Qt::Vertical);
-  tabifyDockWidget(character_dock_, paragraph_dock_);
-  tabifyDockWidget(layers, channels);
-  for (auto* panel : workspace)
-    panel->show();
 #ifndef Q_OS_WASM
   install_openai_docks();
 #endif
+  auto* ai=findChild<QDockWidget*>("studio.openAiToolsDock");
+  if (ai) removeDockWidget(ai);
+  removeDockWidget(properties);
+  addDockWidget(Qt::RightDockWidgetArea,character_dock_);
+  splitDockWidget(character_dock_,ai ? ai : properties,Qt::Horizontal);
+  splitDockWidget(character_dock_,layers,Qt::Vertical);
+  if (ai) {
+    splitDockWidget(ai,properties,Qt::Vertical);
+    tabifyDockWidget(properties,dock);
+    ai->show();
+  } else splitDockWidget(properties,dock,Qt::Vertical);
+  tabifyDockWidget(character_dock_,paragraph_dock_);
+  tabifyDockWidget(layers,channels);
+  if(auto* color=findChild<QDockWidget*>("studio.colorDock")) {
+    tabifyDockWidget(character_dock_,color);
+    color->show();
+  }
+  if(auto* paths=findChild<QDockWidget*>("studio.pathsDock")) {
+    tabifyDockWidget(layers,paths);
+    paths->show();
+  }
+  for(auto* panel:workspace) panel->show();
+  if(ai) dock->hide();
+  character_dock_->raise();
+  layers->raise();
+  properties->raise();
   auto* toolOptions = findChild<QToolBar*>("Options");
   if (toolOptions) toolOptions->show();
   auto* columns = new StudioDockColumns(this, character_dock_, paragraph_dock_);
@@ -897,12 +915,7 @@ void MainWindow::create_action_panel() {
   } else {
     arrange_studio_workspace(preset);
   }
-  // Older saved workspaces sometimes captured the Home Screen with Options hidden.
-  // Migrate its visibility once, then respect explicit changes in the Window menu.
-  if (toolOptions && !app_settings().value("studio/optionsBarRestored8", false).toBool()) {
-    toolOptions->show();
-    app_settings().setValue("studio/optionsBarRestored8", true);
-  }
+  if (toolOptions) toolOptions->show();
 #ifdef Q_OS_MACOS
   QTimer::singleShot(0, this, [this] { install_title_language_button(this); });
 #endif
@@ -1018,7 +1031,8 @@ void MainWindow::size_default_studio_workspace() {
   layout()->activate();
   resizeDocks({character_dock_, properties}, {280, 280}, Qt::Horizontal);
   resizeDocks({character_dock_, layers}, {typeHeight, available - typeHeight}, Qt::Vertical);
-  resizeDocks({properties, actions}, {available * 4 / 5, available / 5}, Qt::Vertical);
+  if (auto* ai=findChild<QDockWidget*>("studio.openAiToolsDock"))
+    resizeDocks({ai, properties}, {available*2/5, available*3/5}, Qt::Vertical);
   layout()->activate();
   for (auto* panel : panels) {
     panel->setMaximumWidth(QWIDGETSIZE_MAX);

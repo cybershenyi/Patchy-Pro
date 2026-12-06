@@ -2201,6 +2201,14 @@ public:
           "/api-workbench-a-light.png" : "/api-workbench-a-dark.png"));
     }
     studioPages->setCurrentIndex(0);
+    QApplication::processEvents();
+    if (!capture.isEmpty()) {
+      const auto previousSize=panel->size();
+      panel->resize(1408,1152);
+      QApplication::processEvents();
+      require(panel->grab().save(capture+"/studio-welcome-dark.png"),"save studio documentation screenshot");
+      panel->resize(previousSize);
+    }
     require(!panel->isAncestorOf(tools), "the tools editor remains in its dock while returning to the studio");
 
     const auto until = [](auto done) {
@@ -3063,9 +3071,9 @@ public:
     const auto assertTabs = [&window] {
       QTabBar *type=nullptr, *layer=nullptr;
       for (auto* tab : window.findChildren<QTabBar*>("studioTitleTabs")) {
-        if (!tab->isVisible()) continue;
+        if (!tab->isVisible() || !window.rect().contains(tab->mapTo(&window,tab->rect().center()))) continue;
         const auto members=tab->property("group").toString();
-        if (members.contains("customCharacterDock") && tab->count()==2) type=tab;
+        if (members.contains("customCharacterDock") && members.contains("studio.colorDock") && tab->count()==3) type=tab;
         if (members.contains("studio.layersDock") && tab->count()==3) layer=tab;
       }
       require(type && layer,"both stacked tab groups are visible");

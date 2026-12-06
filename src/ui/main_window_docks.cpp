@@ -1082,6 +1082,7 @@ void MainWindow::install_window_panel_entries() {
   window_toolbars_separator_->setSeparator(true);
   for (const auto* toolbar_name : {"toolPalette", "Options"}) {
     if (auto* toolbar = findChild<QToolBar*>(QLatin1String(toolbar_name)); toolbar != nullptr) {
+      if (toolbar->objectName()=="Options") toolbar->toggleViewAction()->setEnabled(false);
       window_toolbar_actions_.push_back(toolbar->toggleViewAction());
     }
   }
@@ -3653,7 +3654,7 @@ void MainWindow::create_docks() {
   auto *fill = new QPushButton;
   fill->setObjectName("studioTextFill");
   auto *fillLabel = new QLabel;
-  bind_widget_text(fillLabel,QT_TR_NOOP("Text color"));
+  bind_widget_text(fillLabel,QT_TR_NOOP("Fill"));
   auto* fillForm = new QFormLayout;
   fillSection.layout->addLayout(fillForm);
   auto* colorRow = new QHBoxLayout;
@@ -3664,6 +3665,10 @@ void MainWindow::create_docks() {
   colorRow->addWidget(fill);
   colorRow->addWidget(hex, 1);
   fillForm->addRow(fillLabel, colorRow);
+  auto* stroke=new QPushButton;
+  bind_widget_text(stroke,QT_TR_NOOP("Stroke..."));
+  fillForm->addRow(stroke);
+  connect(stroke,&QPushButton::clicked,this,[this] {edit_active_layer_style(LayerStyleEffect::Stroke);});
   connect(fill,&QPushButton::clicked,this,&MainWindow::choose_text_color);
   };
   const auto psType = section(properties_layout, "Character", "字符");

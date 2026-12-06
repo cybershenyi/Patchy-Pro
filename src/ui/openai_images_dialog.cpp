@@ -521,9 +521,12 @@ class DealerModelCard final : public QFrame {
   QStringList artworkChoices() const {
     QStringList patterns{artworkId_+"-*.png"};
     if (artworkId_=="seed") patterns << "original-seed-*.png";
+    const auto pngPatterns = patterns;
+    for (auto pattern : pngPatterns) patterns << pattern.replace(".png", ".webp");
     QStringList choices;
     for (const auto& file:model_artwork_directory().entryList(patterns,QDir::Files,QDir::Name))
       choices << QFileInfo(file).completeBaseName();
+    choices.removeDuplicates();
     return choices;
   }
   QPixmap dispatchArt() const { return cover_ ? cover_->back : QPixmap(); }
@@ -652,8 +655,7 @@ class DealerModelCard final : public QFrame {
       if (blank) {
         activated_ = true;
         const bool onFront = face_ || !cover_ || cover_->back.isNull();
-        if (choice->isEnabled() && choice->isChecked() == onFront) choice->click();
-        showFace(!onFront);
+        if (choice->isEnabled()) choice->setChecked(!onFront);
       }
     }
     if (!blank) return false;
@@ -1238,6 +1240,11 @@ QString OpenAiImagesDialog::account_path(int index) const {
 }
 
 void OpenAiImagesDialog::build_ui() {
+  std::vector<std::function<void()>> languageBindings;
+  const auto bindText = [&](std::function<void()> update) {
+    update();
+    languageBindings.push_back(std::move(update));
+  };
   auto* root = new QVBoxLayout(this);
   root->setContentsMargins(0, 0, 0, 0);
   auto* content = docked_ ? root : install_dark_dialog_chrome(*this, root, tr("OpenAI Image Tools via API Key"));
@@ -1448,7 +1455,8 @@ void OpenAiImagesDialog::build_ui() {
   key_buttons->setObjectName("apiAccountKeyActions");
   auto* key_actions = new QHBoxLayout(key_buttons);
   key_actions->setContentsMargins(0,0,0,0);
-  auto* paste_key = new QPushButton(tr("Paste"),key_buttons);
+  auto* paste_key = new QPushButton(key_buttons);
+  bindText([paste_key] { paste_key->setText(tr("Paste")); });
   paste_key->setObjectName("apiAccountPasteKey");
   auto* reveal_key = new QPushButton(key_buttons);
   reveal_key->setObjectName("apiAccountRevealKey");
@@ -1479,7 +1487,8 @@ void OpenAiImagesDialog::build_ui() {
   add_account->setPopupMode(QToolButton::InstantPopup);
   auto* account_menu=new QMenu(add_account);
   add_account->setMenu(account_menu);
-  const QStringList families={"OpenAI","Seedream",panel_text("OpenAI compatible","OpenAI 兼容"),panel_text("Qwen Image","千问 Image"),"Gemini 3.1 Flash Image","FLUX.2 Pro","Grok Imagine Image 2.0","腾讯混元 Image 3.5 Preview","Krea 2 Large","Microsoft MAI Image 2.7","Recraft V4.1 Pro","Riverflow V2 Pro","Gemini · Nano Banana (Google)"};
+  const auto familyNames=[] {return QStringList{"OpenAI","Seedream",panel_text("OpenAI compatible","OpenAI 兼容"),panel_text("Qwen Image","千问 Image"),"Gemini 3.1 Flash Image","FLUX.2 Pro","Grok Imagine Image 2.0","腾讯混元 Image 3.5 Preview","Krea 2 Large","Microsoft MAI Image 2.7","Recraft V4.1 Pro","Riverflow V2 Pro","Gemini · Nano Banana (Google)"};};
+  const auto families=familyNames();
   const QStringList routedModels={"google/gemini-3.1-flash-image","black-forest-labs/flux.2-pro",
       "x-ai/grok-imagine-image-2.0","tencent/hy-image-v3.5-preview","krea/krea-2-large",
       "microsoft/mai-image-2.7","recraft/recraft-v4.1-pro","sourceful/riverflow-v2-pro"};
@@ -1487,14 +1496,15 @@ void OpenAiImagesDialog::build_ui() {
   for (int i=0;i<families.size();++i) {
     const bool nativeGemini=i==families.size()-1;
     auto* preset = (i>=4 && !nativeGemini?routedMenu:account_menu)->addAction(families[i]);
+    bindText([preset,familyNames,i] {preset->setText(familyNames().at(i)); preset->setToolTip(preset->text());});
     preset->setObjectName(QStringLiteral("imageAccountPreset%1").arg(i));
     connect(preset,&QAction::triggered,this,[=,this]{
       if (busy()) return;
       auto settings=app_settings();
       const auto id=QUuid::createUuid().toString(QUuid::WithoutBraces);
       int number=2;
-      QString name=families[i];
-      while(provider_combo_->findText(name)>=0) name=families[i]+QStringLiteral(" (%1)").arg(number++);
+      QString name=preset->text();
+      while(provider_combo_->findText(name)>=0) name=preset->text()+QStringLiteral(" (%1)").arg(number++);
       auto ids=settings.value("imageAccounts/list").toStringList();
       ids.append(id);
       const auto prefix="imageAccounts/"+id+"/";
@@ -1521,7 +1531,8 @@ void OpenAiImagesDialog::build_ui() {
   account_menu->addMenu(routedMenu);
   profile_row->addWidget(add_account);
   config_layout->addWidget(legacy_selector);
-  auto* name_label = new QLabel(panel_text("Account name","账户名称"),editor);
+  auto* name_label = new QLabel(editor);
+  bindText([name_label] { name_label->setText(panel_text("Account name","账户名称")); });
   name_label->hide();
   config_layout->addWidget(name_label);
   auto* account_name=new QLineEdit(provider_combo_->currentText(),config_page);
@@ -1556,7 +1567,7 @@ void OpenAiImagesDialog::build_ui() {
 #endif
     return docked_ ? tr("Remember key") : tr("Remember the key on this computer");
   };
-  remember_check_->setToolTip(tr("Remember the key on this computer"));
+  bindText([=, this] { remember_check_->setToolTip(tr("Remember the key on this computer")); });
   remember_check_->setObjectName(QStringLiteral("openAiImagesRememberCheck"));
   remember_check_->setEnabled(key_store_->available());
   // The info mark (Clone Source's) explains where this platform keeps the key.
@@ -1726,7 +1737,7 @@ void OpenAiImagesDialog::build_ui() {
   });
   paste_reference_button_ = new QPushButton(tr("Paste"), references_box_);
   paste_reference_button_->setObjectName(QStringLiteral("openAiImagesPasteReferenceButton"));
-  paste_reference_button_->setToolTip(tr("Add the image on the clipboard as a reference image"));
+  bindText([=, this] { paste_reference_button_->setToolTip(tr("Add the image on the clipboard as a reference image")); });
   connect(paste_reference_button_, &QPushButton::clicked, this, &OpenAiImagesDialog::paste_or_report);
   if (auto* clipboard = QApplication::clipboard(); clipboard != nullptr) {
     connect(clipboard, &QClipboard::dataChanged, this, &OpenAiImagesDialog::update_reference_buttons);
@@ -1750,25 +1761,41 @@ void OpenAiImagesDialog::build_ui() {
   auto* create_options = new QFormLayout();
   size_combo_ = new QComboBox(create_page);
   size_combo_->setObjectName(QStringLiteral("openAiImagesSizeCombo"));
-  size_combo_->addItem(tr("Match the canvas"), QString::fromLatin1(kSizeCanvas));
-  size_combo_->addItem(tr("Match canvas (economy)"), QStringLiteral("canvasEconomy"));
-  size_combo_->addItem(tr("Square (1024 x 1024)"), QStringLiteral("1024x1024"));
-  size_combo_->addItem(tr("Landscape (1536 x 1024)"), QStringLiteral("1536x1024"));
-  size_combo_->addItem(tr("Portrait (1024 x 1536)"), QStringLiteral("1024x1536"));
-  size_combo_->addItem(tr("Chosen by the model"), QString::fromLatin1(kSizeAuto));
-  size_combo_->setToolTip(tr("Match the canvas requests the canvas's shape and scales the result to fit it"));
+  size_combo_->addItem(QString(), QString::fromLatin1(kSizeCanvas));
+  size_combo_->addItem(QString(), QStringLiteral("canvasEconomy"));
+  size_combo_->addItem(QString(), QStringLiteral("1024x1024"));
+  size_combo_->addItem(QString(), QStringLiteral("1536x1024"));
+  size_combo_->addItem(QString(), QStringLiteral("1024x1536"));
+  size_combo_->addItem(QString(), QString::fromLatin1(kSizeAuto));
+  bindText([this] {
+    size_combo_->setItemText(0, tr("Match the canvas"));
+    size_combo_->setItemText(1, tr("Match canvas (economy)"));
+    size_combo_->setItemText(2, tr("Square (1024 x 1024)"));
+    size_combo_->setItemText(3, tr("Landscape (1536 x 1024)"));
+    size_combo_->setItemText(4, tr("Portrait (1024 x 1536)"));
+    size_combo_->setItemText(5, tr("Chosen by the model"));
+  });
+  bindText([=, this] { size_combo_->setToolTip(tr("Match the canvas requests the canvas's shape and scales the result to fit it")); });
   // Size and Background share a row, to keep the dialog short.
   auto* create_row = new QWidget(create_page);
   auto* create_row_layout = new QHBoxLayout(create_row);
   create_row_layout->setContentsMargins(0, 0, 0, 0);
   create_row_layout->addWidget(size_combo_, 3);
-  create_options->addRow(tr("Size:"), create_row);
+  auto* create_optionsLabel = new QLabel;
+  bindText([create_optionsLabel] { create_optionsLabel->setText(tr("Size:")); });
+  create_options->addRow(create_optionsLabel, create_row);
   background_combo_ = new QComboBox(create_page);
   background_combo_->setObjectName(QStringLiteral("openAiImagesBackgroundCombo"));
-  background_combo_->addItem(tr("Transparent"), QStringLiteral("transparent"));
-  background_combo_->addItem(tr("Opaque"), QStringLiteral("opaque"));
-  background_combo_->addItem(tr("Chosen by the model"), QStringLiteral("auto"));
-  auto* background_label = new QLabel(tr("Background:"), create_row);
+  background_combo_->addItem(QString(), QStringLiteral("transparent"));
+  background_combo_->addItem(QString(), QStringLiteral("opaque"));
+  background_combo_->addItem(QString(), QStringLiteral("auto"));
+  bindText([this] {
+    background_combo_->setItemText(0, tr("Transparent"));
+    background_combo_->setItemText(1, tr("Opaque"));
+    background_combo_->setItemText(2, tr("Chosen by the model"));
+  });
+  auto* background_label = new QLabel(create_row);
+  bindText([background_label] { background_label->setText(tr("Background:")); });
   background_label->setBuddy(background_combo_);
   create_row_layout->addSpacing(8);
   create_row_layout->addWidget(background_label);
@@ -1779,8 +1806,9 @@ void OpenAiImagesDialog::build_ui() {
   // Edit and Remove work on the selection: the visible image around it goes to OpenAI with a
   // mask, and the result comes back as a new layer masked to the selection
   // (docs/openai-images.md#edit-and-remove).
-  const auto add_hint = [](QWidget* page, QVBoxLayout* layout, const QString& text, const char* object_name) {
-    auto* hint = new QLabel(text, page);
+  const auto add_hint = [&](QWidget* page, QVBoxLayout* layout, const std::function<QString()>& text, const char* object_name) {
+    auto* hint = new QLabel(page);
+    bindText([hint, text] { hint->setText(text()); });
     hint->setObjectName(QString::fromLatin1(object_name));
     hint->setWordWrap(true);
     set_themed_style(*hint, QStringLiteral("QLabel {color:@text_secondary; padding-bottom:4px;}"));
@@ -1791,9 +1819,9 @@ void OpenAiImagesDialog::build_ui() {
   auto* edit_layout = new QVBoxLayout(edit_page);
   edit_layout->setContentsMargins(0, 8, 0, 0);
   add_hint(edit_page, edit_layout,
-           tr("Select the area to change (Marquee, Lasso or Object Selection), or nothing to change the whole "
+           [] {return tr("Select the area to change (Marquee, Lasso or Object Selection), or nothing to change the whole "
               "picture. The result goes on a new layer, masked to the selection; Edge blend sets how softly it meets "
-              "the rest. The picture is sent as image 1, so reference images start at image 2."),
+              "the rest. The picture is sent as image 1, so reference images start at image 2.");},
            "openAiImagesEditHint");
   edit_prompt_edit_ = new PromptEdit(edit_page, docked_);
   edit_prompt_edit_->setObjectName(QStringLiteral("openAiImagesEditPromptEdit"));
@@ -1820,8 +1848,8 @@ void OpenAiImagesDialog::build_ui() {
   auto* remove_layout = new QVBoxLayout(remove_page);
   remove_layout->setContentsMargins(0, 8, 0, 0);
   add_hint(remove_page, remove_layout,
-           tr("Select what to remove, with a little room around it. The area is filled from its surroundings "
-              "on a new layer, masked to the selection, so the original stays underneath."),
+           [] {return tr("Select what to remove, with a little room around it. The area is filled from its surroundings "
+              "on a new layer, masked to the selection, so the original stays underneath.");},
            "openAiImagesRemoveHint");
   remove_layout->addStretch(1);
   mode_tabs_->addTab(remove_page, tr("Remove"));
@@ -1835,12 +1863,12 @@ void OpenAiImagesDialog::build_ui() {
   auto* expand_layout = new QVBoxLayout(expand_page);
   expand_layout->setContentsMargins(0, 8, 0, 0);
   add_hint(expand_page, expand_layout,
-           tr("Add room around the image: Patchy grows the canvas by the pixels below and fills the new area on a "
+           [] {return tr("Add room around the image: Patchy grows the canvas by the pixels below and fills the new area on a "
               "new layer above the original, which stays untouched underneath. Blend sets how far that layer reaches "
-              "into the original."),
+              "into the original.");},
            "openAiImagesExpandHint");
   expand_view_ = new OpenAiExpandFrameView(expand_page);
-  expand_view_->setToolTip(tr("Drag an edge or a corner outward to add room on that side"));
+  bindText([=, this] { expand_view_->setToolTip(tr("Drag an edge or a corner outward to add room on that side")); });
   expand_view_->set_on_margins_changed([this](QMargins margins) {
     const QSignalBlocker block_left(expand_left_);
     const QSignalBlocker block_top(expand_top_);
@@ -1854,12 +1882,13 @@ void OpenAiImagesDialog::build_ui() {
   });
   expand_layout->addWidget(expand_view_, 2);
   auto* sides = new QGridLayout();
-  const auto make_side = [&](const QString& label, const char* object_name, int row, int column) {
-    auto* caption = new QLabel(label, expand_page);
+  const auto make_side = [&](const std::function<QString()>& label, const char* object_name, int row, int column) {
+    auto* caption = new QLabel(expand_page);
+    bindText([caption, label] { caption->setText(label()); });
     auto* spin = new QSpinBox(expand_page);
     spin->setObjectName(QString::fromLatin1(object_name));
     spin->setRange(0, 10000);
-    spin->setSuffix(tr(" px"));
+    bindText([spin] { spin->setSuffix(tr(" px")); });
     caption->setBuddy(spin);
     if (docked_) { row = row * 2 + column; column = 0; }
     sides->addWidget(caption, row, column * 2);
@@ -1867,10 +1896,10 @@ void OpenAiImagesDialog::build_ui() {
     connect(spin, &QSpinBox::valueChanged, this, &OpenAiImagesDialog::update_expand_readout);
     return spin;
   };
-  expand_left_ = make_side(tr("Left:"), "openAiImagesExpandLeft", 0, 0);
-  expand_right_ = make_side(tr("Right:"), "openAiImagesExpandRight", 0, 1);
-  expand_top_ = make_side(tr("Top:"), "openAiImagesExpandTop", 1, 0);
-  expand_bottom_ = make_side(tr("Bottom:"), "openAiImagesExpandBottom", 1, 1);
+  expand_left_ = make_side([] {return tr("Left:");}, "openAiImagesExpandLeft", 0, 0);
+  expand_right_ = make_side([] {return tr("Right:");}, "openAiImagesExpandRight", 0, 1);
+  expand_top_ = make_side([] {return tr("Top:");}, "openAiImagesExpandTop", 1, 0);
+  expand_bottom_ = make_side([] {return tr("Bottom:");}, "openAiImagesExpandBottom", 1, 1);
   sides->setColumnStretch(docked_ ? 1 : 4, 1);
   expand_layout->addLayout(sides);
   expand_readout_ = new QLabel(expand_page);
@@ -1881,15 +1910,16 @@ void OpenAiImagesDialog::build_ui() {
   if (docked_) expand_layout->addWidget(expand_readout_);
   else readout_row->addWidget(expand_readout_);
   readout_row->addStretch(1);
-  auto* blend_label = new QLabel(tr("Blend:"), expand_page);
+  auto* blend_label = new QLabel(expand_page);
+  bindText([blend_label] { blend_label->setText(tr("Blend:")); });
   expand_blend_slider_ = make_blend_slider(expand_page);
   expand_blend_slider_->setObjectName(QStringLiteral("openAiImagesExpandBlendSlider"));
   expand_blend_slider_->setRange(0, 100);
   expand_blend_slider_->setValue(kExpandBlendDefault);
   expand_blend_slider_->setMinimumWidth(160);
-  expand_blend_slider_->setToolTip(
+  bindText([=, this] { expand_blend_slider_->setToolTip(
       tr("How much of the original next to the new area takes OpenAI's version before fading into the original: "
-         "0% keeps the original up to its edge, 100% uses OpenAI's whole picture"));
+         "0% keeps the original up to its edge, 100% uses OpenAI's whole picture")); });
   blend_label->setBuddy(expand_blend_slider_);
   expand_blend_label_ = new QLabel(expand_page);
   expand_blend_label_->setMinimumWidth(40);
@@ -1932,8 +1962,8 @@ void OpenAiImagesDialog::build_ui() {
   auto* animate_layout = new QVBoxLayout(animate_page);
   animate_layout->setContentsMargins(0, 8, 0, 0);
   add_hint(animate_page, animate_layout,
-           tr("Make a short animation. It opens as a new document with one layer per frame, frame 1 on top, ready "
-              "for File > Export > Layers as Animated GIF."),
+           [] {return tr("Make a short animation. It opens as a new document with one layer per frame, frame 1 on top, ready "
+              "for File > Export > Layers as Animated GIF.");},
            "openAiImagesAnimateHint");
   animate_prompt_edit_ = new PromptEdit(animate_page, docked_);
   animate_prompt_edit_->setObjectName(QStringLiteral("openAiImagesAnimatePromptEdit"));
@@ -1957,9 +1987,10 @@ void OpenAiImagesDialog::build_ui() {
   animate_options->setHorizontalSpacing(8);
   animate_options->setColumnStretch(1, 1);
   if (!docked_) animate_options->setColumnStretch(3, 1);
-  const auto add_option = [this, &animate_options, animate_page](int row, int column, const QString& text, QWidget* field,
+  const auto add_option = [&](int row, int column, const std::function<QString()>& text, QWidget* field,
                                                            int span = 1) {
-    auto* label = new QLabel(text, animate_page);
+    auto* label = new QLabel(animate_page);
+    bindText([label, text] { label->setText(text()); });
     label->setBuddy(field);
     if (docked_) { row = row * 2 + column / 2; column = 0; span = 1; }
     animate_options->addWidget(label, row, column);
@@ -1967,43 +1998,52 @@ void OpenAiImagesDialog::build_ui() {
   };
   animate_source_combo_ = new QComboBox(animate_page);
   animate_source_combo_->setObjectName(QStringLiteral("openAiImagesAnimateSourceCombo"));
-  animate_source_combo_->addItem(tr("The prompt only"), QStringLiteral("prompt"));
-  animate_source_combo_->addItem(tr("The active layer"), QStringLiteral("layer"));
-  animate_source_combo_->addItem(tr("The visible image"), QStringLiteral("visible"));
-  add_option(0, 0, tr("Start from:"), animate_source_combo_);
+  animate_source_combo_->addItem(QString(), QStringLiteral("prompt"));
+  animate_source_combo_->addItem(QString(), QStringLiteral("layer"));
+  animate_source_combo_->addItem(QString(), QStringLiteral("visible"));
+  bindText([this] {
+    animate_source_combo_->setItemText(0, tr("The prompt only"));
+    animate_source_combo_->setItemText(1, tr("The active layer"));
+    animate_source_combo_->setItemText(2, tr("The visible image"));
+  });
+  add_option(0, 0, [] {return tr("Start from:");}, animate_source_combo_);
   // Colors: OpenAI's GIF mode (the default, Seth 2026-11-07) shares one 256-color palette
   // across all frames; Full color asks for the frames on one PNG sheet and slices it here.
   animate_colors_combo_ = new QComboBox(animate_page);
   animate_colors_combo_->setObjectName(QStringLiteral("openAiImagesAnimateColorsCombo"));
-  animate_colors_combo_->addItem(tr("GIF (256 colors)"), QStringLiteral("gif"));
-  animate_colors_combo_->addItem(tr("Full color (experimental)"), QStringLiteral("sheet"));
-  animate_colors_combo_->setToolTip(
+  animate_colors_combo_->addItem(QString(), QStringLiteral("gif"));
+  animate_colors_combo_->addItem(QString(), QStringLiteral("sheet"));
+  bindText([this] {
+    animate_colors_combo_->setItemText(0, tr("GIF (256 colors)"));
+    animate_colors_combo_->setItemText(1, tr("Full color (experimental)"));
+  });
+  bindText([=, this] { animate_colors_combo_->setToolTip(
       tr("GIF uses OpenAI's animation mode, with 256 colors shared by all frames. Full color asks for the frames "
          "as one full-color picture and cuts it into layers, with soft transparency; the frame count rounds up to "
-         "fill its grid."));
-  add_option(0, 2, tr("Colors:"), animate_colors_combo_);
+         "fill its grid.")); });
+  add_option(0, 2, [] {return tr("Colors:");}, animate_colors_combo_);
   // A starting image goes first, so the references' numbers move up by one.
   connect(animate_source_combo_, &QComboBox::currentIndexChanged, this, [this] { number_references(); });
   animate_frames_spin_ = new QSpinBox(animate_page);
   animate_frames_spin_->setObjectName(QStringLiteral("openAiImagesAnimateFramesSpin"));
   animate_frames_spin_->setRange(openai::kMinGifFrames, openai::kMaxGifFrames);
   animate_frames_spin_->setValue(9);
-  add_option(1, 0, tr("Frames:"), animate_frames_spin_);
+  add_option(1, 0, [] {return tr("Frames:");}, animate_frames_spin_);
   animate_delay_spin_ = new QSpinBox(animate_page);
   animate_delay_spin_->setObjectName(QStringLiteral("openAiImagesAnimateDelaySpin"));
   animate_delay_spin_->setRange(openai::kMinGifFrameMs, openai::kMaxGifFrameMs);
   animate_delay_spin_->setSingleStep(10);
   animate_delay_spin_->setValue(200);
-  animate_delay_spin_->setSuffix(tr(" ms"));
-  add_option(1, 2, tr("Frame delay:"), animate_delay_spin_);
+  bindText([=, this] { animate_delay_spin_->setSuffix(tr(" ms")); });
+  add_option(1, 2, [] {return tr("Frame delay:");}, animate_delay_spin_);
   animate_size_combo_ = new QComboBox(animate_page);
   animate_size_combo_->setObjectName(QStringLiteral("openAiImagesAnimateSizeCombo"));
   animate_size_combo_->addItem(tr("512 x 512"), 512);
   animate_size_combo_->addItem(tr("720 x 720"), 720);
   animate_size_combo_->addItem(tr("960 x 960"), 960);
-  animate_size_combo_->setToolTip(
-      tr("OpenAI draws every frame on one sheet, so more than 9 frames allow at most 720 x 720"));
-  add_option(2, 0, tr("Frame size:"), animate_size_combo_);
+  bindText([=, this] { animate_size_combo_->setToolTip(
+      tr("OpenAI draws every frame on one sheet, so more than 9 frames allow at most 720 x 720")); });
+  add_option(2, 0, [] {return tr("Frame size:");}, animate_size_combo_);
   // Sizes too large for the frame count are greyed out (openai::max_gif_frame_edge).
   const auto limit_sizes = [this](int frames) {
     auto* items = qobject_cast<QStandardItemModel*>(animate_size_combo_->model());
@@ -2027,10 +2067,14 @@ void OpenAiImagesDialog::build_ui() {
   limit_sizes(animate_frames_spin_->value());
   animate_background_combo_ = new QComboBox(animate_page);
   animate_background_combo_->setObjectName(QStringLiteral("openAiImagesAnimateBackgroundCombo"));
-  animate_background_combo_->addItem(tr("Transparent"), QStringLiteral("transparent"));
-  animate_background_combo_->addItem(tr("Opaque"), QStringLiteral("opaque"));
-  animate_background_combo_->setToolTip(tr("GIF transparency is on or off per pixel, so soft edges come out hard"));
-  add_option(2, 2, tr("Background:"), animate_background_combo_);
+  animate_background_combo_->addItem(QString(), QStringLiteral("transparent"));
+  animate_background_combo_->addItem(QString(), QStringLiteral("opaque"));
+  bindText([this] {
+    animate_background_combo_->setItemText(0, tr("Transparent"));
+    animate_background_combo_->setItemText(1, tr("Opaque"));
+  });
+  bindText([=, this] { animate_background_combo_->setToolTip(tr("GIF transparency is on or off per pixel, so soft edges come out hard")); });
+  add_option(2, 2, [] {return tr("Background:");}, animate_background_combo_);
   animate_layout->addLayout(animate_options);
   animate_layout->addStretch(1);
   mode_tabs_->addTab(animate_page, tr("Animate"));
@@ -2043,16 +2087,22 @@ void OpenAiImagesDialog::build_ui() {
   auto* describe_layout = new QVBoxLayout(describe_page);
   describe_layout->setContentsMargins(0, 8, 0, 0);
   add_hint(describe_page, describe_layout,
-           tr("The image below goes to OpenAI's %1 model, which writes a detailed description of it here. Nothing "
+           [] {return tr("The image below goes to OpenAI's %1 model, which writes a detailed description of it here. Nothing "
               "is added to the document.")
-               .arg(QString::fromLatin1(openai::kDescribeModel)),
+               .arg(QString::fromLatin1(openai::kDescribeModel));},
            "openAiImagesDescribeHint");
   auto* describe_options = new QFormLayout();
   describe_source_combo_ = new QComboBox(describe_page);
   describe_source_combo_->setObjectName(QStringLiteral("openAiImagesDescribeSourceCombo"));
-  describe_source_combo_->addItem(tr("The visible image"), QStringLiteral("visible"));
-  describe_source_combo_->addItem(tr("The active layer"), QStringLiteral("layer"));
-  describe_options->addRow(tr("Image:"), describe_source_combo_);
+  describe_source_combo_->addItem(QString(), QStringLiteral("visible"));
+  describe_source_combo_->addItem(QString(), QStringLiteral("layer"));
+  bindText([this] {
+    describe_source_combo_->setItemText(0, tr("The visible image"));
+    describe_source_combo_->setItemText(1, tr("The active layer"));
+  });
+  auto* describe_optionsLabel = new QLabel;
+  bindText([describe_optionsLabel] { describe_optionsLabel->setText(tr("Image:")); });
+  describe_options->addRow(describe_optionsLabel, describe_source_combo_);
   describe_layout->addLayout(describe_options);
   describe_preview_ = new QLabel(describe_page);
   describe_preview_->setObjectName(QStringLiteral("openAiImagesDescribePreview"));
@@ -2162,7 +2212,7 @@ void OpenAiImagesDialog::build_ui() {
   for (const auto& id : openai::image_model_choices()) model_combo_->addItem(model_label(id),id);
   use_scrolling_list_popup(*model_combo_);
   fit_combo_popup_to_entries(*model_combo_);
-  model_combo_->setToolTip(tr("Check Key greys out a model your key cannot use"));
+  bindText([=, this] { model_combo_->setToolTip(tr("Check Key greys out a model your key cannot use")); });
   // Model and Quality share a row, to keep the dialog short.
   auto* model_row = new QWidget(this);
   model_row->setObjectName("apiAccountModelFields");
@@ -2197,11 +2247,14 @@ void OpenAiImagesDialog::build_ui() {
   purposes->setObjectName("apiAccountPurposes");
   auto* purpose_row = new QHBoxLayout(purposes);
   purpose_row->setContentsMargins(0,0,0,0);
-  auto* studio_use = new QCheckBox(panel_text("Image generation","生图"),purposes);
-  auto* dealer_use = new QCheckBox(panel_text("Poker Dealer","发牌手"),purposes);
-  auto* assistant_use = new QCheckBox(panel_text("Assistant image tasks","助手"),purposes);
-  assistant_use->setToolTip(panel_text("Default image account for tasks prepared by the assistant.",
-                                       "设为 AI 助手准备图像任务时的默认生图账户。"));
+  auto* studio_use = new QCheckBox(purposes);
+  bindText([studio_use] { studio_use->setText(panel_text("Image generation","生图")); });
+  auto* dealer_use = new QCheckBox(purposes);
+  bindText([dealer_use] { dealer_use->setText(panel_text("Poker Dealer","发牌手")); });
+  auto* assistant_use = new QCheckBox(purposes);
+  bindText([assistant_use] { assistant_use->setText(panel_text("Assistant image tasks","助手")); });
+  bindText([assistant_use] { assistant_use->setToolTip(panel_text("Default image account for tasks prepared by the assistant.",
+                                       "设为 AI 助手准备图像任务时的默认生图账户。")); });
   for (auto* choice : {studio_use,dealer_use,assistant_use}) purpose_row->addWidget(choice);
   purpose_row->addStretch();
   config_layout->addWidget(purposes);
@@ -2260,8 +2313,8 @@ void OpenAiImagesDialog::build_ui() {
   connect(service_model_, &QLineEdit::textChanged, pricing, refresh_pricing);
   refresh_pricing();
   add_hint(config_page, config_layout,
-           tr("The model and quality apply to every image tab. Describe always uses %1.")
-               .arg(QString::fromLatin1(openai::kDescribeModel)),
+           [] {return tr("The model and quality apply to every image tab. Describe always uses %1.")
+               .arg(QString::fromLatin1(openai::kDescribeModel));},
            "openAiImagesConfigHint");
   auto* resultToggle = new SectionDisclosure(config_page);
   resultToggle->setText(panel_text("Result layer settings", "返图图层设置"));
@@ -2273,19 +2326,20 @@ void OpenAiImagesDialog::build_ui() {
   auto* treatmentForm = new QFormLayout(treatments);
   treatmentForm->setContentsMargins(0,0,0,0);
   const auto stored = result_treatment();
-  const auto option = [&](const QString& text, const char* key, bool value) {
-    auto* box = new QCheckBox(text, treatments);
+  const auto option = [&](const std::function<QString()>& text, const char* key, bool value) {
+    auto* box = new QCheckBox(treatments);
+    bindText([box,text] {box->setText(text());});
     box->setChecked(value);
     connect(box, &QCheckBox::toggled, this, [key](bool on) { app_settings().setValue(key,on); });
     treatmentForm->addRow(box);
     return box;
   };
-  auto* smart = option(panel_text("Create Smart Object","创建为智能对象"), "aiResults/smart", stored.smart);
-  auto* expanded = option(panel_text("Expand Smart Filter details","展开智能滤镜明细"),"aiResults/expanded",
+  auto* smart = option([] {return panel_text("Create Smart Object","创建为智能对象");}, "aiResults/smart", stored.smart);
+  auto* expanded = option([] {return panel_text("Expand Smart Filter details","展开智能滤镜明细");}, "aiResults/expanded",
                           app_settings().value("aiResults/expanded",false).toBool());
   expanded->setEnabled(smart->isChecked());
   connect(smart,&QCheckBox::toggled,expanded,&QWidget::setEnabled);
-  auto* blur = option(panel_text("Gaussian Blur","高斯模糊"), "aiResults/blur", stored.blur);
+  auto* blur = option([] {return panel_text("Gaussian Blur","高斯模糊");}, "aiResults/blur", stored.blur);
   const auto radius = [&](QCheckBox* enabled, const char* key, double value) {
     auto* spin = new QDoubleSpinBox(treatments);
     spin->setRange(0.1, 1000);
@@ -2295,12 +2349,14 @@ void OpenAiImagesDialog::build_ui() {
     spin->setEnabled(enabled->isChecked());
     connect(enabled,&QCheckBox::toggled,spin,&QWidget::setEnabled);
     connect(spin,&QDoubleSpinBox::valueChanged,this,[key](double v){ app_settings().setValue(key,v); });
-    treatmentForm->addRow(panel_text("Radius","半径"), spin);
+    auto* label=new QLabel;
+    bindText([label] {label->setText(panel_text("Radius","半径"));});
+    treatmentForm->addRow(label, spin);
   };
   radius(blur, "aiResults/blurRadius", stored.blur_radius);
-  auto* usm = option(panel_text("Unsharp Mask","USM 锐化"), "aiResults/usm", stored.sharpen);
+  auto* usm = option([] {return panel_text("Unsharp Mask","USM 锐化");}, "aiResults/usm", stored.sharpen);
   radius(usm, "aiResults/usmRadius", stored.sharpen_radius);
-  const auto integer = [&](const QString& name, const char* key, int value, int min, int max, const QString& suffix) {
+  const auto integer = [&](const std::function<QString()>& name, const char* key, int value, int min, int max, const QString& suffix) {
     auto* spin = new QSpinBox(treatments);
     spin->setRange(min,max);
     spin->setValue(value);
@@ -2308,10 +2364,12 @@ void OpenAiImagesDialog::build_ui() {
     spin->setEnabled(usm->isChecked());
     connect(usm,&QCheckBox::toggled,spin,&QWidget::setEnabled);
     connect(spin,&QSpinBox::valueChanged,this,[key](int v){ app_settings().setValue(key,v); });
-    treatmentForm->addRow(name,spin);
+    auto* label=new QLabel;
+    bindText([label,name] {label->setText(name());});
+    treatmentForm->addRow(label,spin);
   };
-  integer(panel_text("Amount","数量"),"aiResults/amount",stored.amount,1,500,"%");
-  integer(panel_text("Threshold","阈值"),"aiResults/threshold",stored.threshold,0,255,{});
+  integer([] {return panel_text("Amount","数量");},"aiResults/amount",stored.amount,1,500,"%");
+  integer([] {return panel_text("Threshold","阈值");},"aiResults/threshold",stored.threshold,0,255,{});
   const auto syncSmart = [smart,blur,usm] {
     const bool required = blur->isChecked() || usm->isChecked();
     const QSignalBlocker block(smart);
@@ -2343,7 +2401,7 @@ void OpenAiImagesDialog::build_ui() {
     button->setFixedHeight(22);
     button->setStyleSheet("QToolButton {padding: 0 3px; font-size: 11px;}");
     if (docked_) button->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-    button->setToolTip(tr("Each generated result is billed separately"));
+    bindText([=] { button->setToolTip(tr("Each generated result is billed separately")); });
     count_group_->addButton(button, count);
     count_row->addWidget(button);
   }
@@ -2376,7 +2434,7 @@ void OpenAiImagesDialog::build_ui() {
     button->setCheckable(true);
     button->setIconSize(QSize(44, 44));
     button->setFixedSize(docked_ ? 40 : 52, docked_ ? 40 : 52);
-    button->setToolTip(tr("Show variation %1").arg(index + 1));
+    bindText([=] { button->setToolTip(tr("Show variation %1").arg(index + 1)); });
     results_group_->addButton(button, index);
     results_layout->addWidget(button);
   }
@@ -2389,7 +2447,7 @@ void OpenAiImagesDialog::build_ui() {
   target_combo_->setObjectName(QStringLiteral("openAiImagesTargetCombo"));
   target_combo_->addItem(tr("New layer"), QStringLiteral("new"));
   target_combo_->addItem(tr("Active layer"), QStringLiteral("active"));
-  target_combo_->setToolTip(tr("Active layer writes the result into the active pixel layer, inside the selection"));
+  bindText([=, this] { target_combo_->setToolTip(tr("Active layer writes the result into the active pixel layer, inside the selection")); });
   target_label_ = new QLabel(tr("Target:"), this);
   // The target and both blend sliders share the Edit and Remove options row.
   auto* masked_row = new QWidget(this);
@@ -2441,9 +2499,9 @@ void OpenAiImagesDialog::build_ui() {
   shared_options->addRow(target_label_, masked_row);
   include_surroundings_ = new QCheckBox(tr("Include surrounding pixels"), this);
   include_surroundings_->setObjectName("aiIncludeSurroundings");
-  include_surroundings_->setToolTip(tr("Leave off for small text. Enable when the model needs the nearby background."));
-  edge_slider_->setToolTip(tr("Start at 0% for text. Increase to 10–30% if the join is visible."));
-  edge_value_label_->setToolTip(edge_slider_->toolTip());
+  bindText([=, this] { include_surroundings_->setToolTip(tr("Leave off for small text. Enable when the model needs the nearby background.")); });
+  bindText([=, this] { edge_slider_->setToolTip(tr("Start at 0% for text. Increase to 10–30% if the join is visible.")); });
+  bindText([=, this] { edge_value_label_->setToolTip(edge_slider_->toolTip()); });
   shared_options->addRow(include_surroundings_);
   auto* scope = new QWidget(this);
   scope->setObjectName("removeReferenceScope");
@@ -2459,7 +2517,7 @@ void OpenAiImagesDialog::build_ui() {
     button->setChecked(index == std::clamp(app_settings().value("imageServices/removeScope",0).toInt(),0,2));
     scopeRow->addWidget(button);
   }
-  scope->setToolTip(tr("Larger areas include more background but may leave fewer output pixels for the selection."));
+  bindText([scope] { scope->setToolTip(tr("Larger areas include more background but may leave fewer output pixels for the selection.")); });
   shared_options->addRow(scope);
   auto* rangeHint=new QLabel(this);
   rangeHint->setWordWrap(true);
@@ -2789,17 +2847,21 @@ void OpenAiImagesDialog::build_ui() {
   list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   auto* left = new QVBoxLayout(accounts);
   left->setContentsMargins(14,14,14,14);
-  left->addWidget(new QLabel(panel_text("Services and accounts","服务与账户"),accounts));
+  auto* servicesHeading=new QLabel(accounts);
+  bindText([servicesHeading] { servicesHeading->setText(panel_text("Services and accounts","服务与账户")); });
+  left->addWidget(servicesHeading);
   left->addWidget(list);
   auto* new_account = new QToolButton(accounts);
-  new_account->setText(panel_text("+ Add account","＋ 添加账户"));
+  bindText([new_account] { new_account->setText(panel_text("+ Add account","＋ 添加账户")); });
   new_account->setPopupMode(QToolButton::InstantPopup);
   new_account->setMenu(account_menu);
   new_account->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
   left->addWidget(new_account);
   auto* right = new QVBoxLayout(resources);
   right->setContentsMargins(14,14,14,14);
-  right->addWidget(new QLabel(panel_text("Official links","官方链接"),resources));
+  auto* linksHeading=new QLabel(resources);
+  bindText([linksHeading] { linksHeading->setText(panel_text("Official links","官方链接")); });
+  right->addWidget(linksHeading);
   auto* links = new QLabel(resources);
   links->setWordWrap(true);
   links->setTextFormat(Qt::RichText);
@@ -2812,7 +2874,8 @@ void OpenAiImagesDialog::build_ui() {
   right->addWidget(reference_price);
   right->addStretch();
 
-  auto* save = new QPushButton(panel_text("Save configuration","保存配置"),editor);
+  auto* save = new QPushButton(editor);
+  bindText([save] { save->setText(panel_text("Save configuration","保存配置")); });
   save->setObjectName("apiAccountSave");
   save->hide();
   auto* actions = new QHBoxLayout;
@@ -3038,6 +3101,17 @@ void OpenAiImagesDialog::build_ui() {
     fit_tabs_to_current_page();
   };
   retranslate_panel_ = [=, this] {
+    for (const auto& update : languageBindings) update();
+    mask_key(reveal_key->isChecked());
+    if (app_settings().value(account_path(2)+"name").toString().trimmed().isEmpty()) {
+      const auto name=tr("Custom · OpenAI Images API");
+      provider_combo_->setItemText(2,name);
+      if (auto* toggle=account_checks_->button(2)) toggle->setText(name);
+    }
+    if (docked_) {
+      if (auto* hint=edit_page->findChild<QLabel*>("openAiImagesEditHint"))
+        edit_prompt_edit_->setToolTip(hint->text());
+    }
     if (app_settings().value(account_path(1)+"name").toString().trimmed().isEmpty()) {
       const auto name=panel_text("Volcengine · Seedream 5.5","火山引擎 · 豆包 Seedream 5.5");
       provider_combo_->setItemText(1,name);
@@ -3082,6 +3156,8 @@ void OpenAiImagesDialog::build_ui() {
     add_layer_button_->setText(tr("Add Layer"));
     add_visible_button_->setText(tr("Add Visible"));
     add_file_button_->setText(tr("Add File..."));
+    for (auto* action : {add_layer_button_, add_visible_button_, add_file_button_})
+      action->setToolTip(action->text());
     paste_reference_button_->setText(tr("Paste"));
     remove_reference_button_->setText(tr("Remove"));
     count_label->setText(tr("Variations:"));
@@ -4247,7 +4323,7 @@ void OpenAiImagesDialog::dispatch_models() {
   const auto sourceSession = window_->openai_target_session_id();
   const int operation = mode_tabs_->currentIndex()==ConfigTab ? EditTab : mode_tabs_->currentIndex();
   board->setProperty("dealerSession",qlonglong(sourceSession));
-  dialog.setWindowFlags(Qt::Tool | Qt::WindowTitleHint | Qt::WindowCloseButtonHint | Qt::CustomizeWindowHint);
+  dialog.setWindowFlags(Qt::Dialog | Qt::WindowTitleHint | Qt::WindowCloseButtonHint | Qt::CustomizeWindowHint);
   dialog.setWindowModality(Qt::NonModal);
 #ifdef Q_OS_MACOS
   dialog.setAttribute(Qt::WA_MacAlwaysShowToolWindow);
@@ -4392,6 +4468,43 @@ void OpenAiImagesDialog::dispatch_models() {
   legend->setWordWrap(true);
   legend->setVisible(operation != CreateTab);
   sample->addWidget(legend);
+  if (operation != CreateTab) {
+    const auto addBlend=[&](const QString& title,QSlider* source) {
+      auto* label=new QLabel;
+      auto* slider=new QSlider(Qt::Horizontal);
+      slider->setRange(0,100);
+      slider->setValue(source->value());
+      const auto update=[label,title](int v){label->setText(title+" · "+QString::number(v)+"%");};
+      update(slider->value());
+      connect(slider,&QSlider::valueChanged,label,update);
+      connect(slider,&QSlider::valueChanged,source,&QSlider::setValue);
+      connect(source,&QSlider::valueChanged,slider,&QSlider::setValue);
+      sample->addWidget(label);
+      sample->addWidget(slider);
+    };
+    addBlend(panel_text("Edge blend","边缘融合"),edge_slider_);
+    addBlend(panel_text("Deep blend","深度融合"),deep_blend_slider_);
+  }
+  const auto treatment=result_treatment();
+  const auto addOption=[&](const QString& caption,const char* key,bool checked){
+    auto* box=new QCheckBox(caption);
+    box->setChecked(checked);
+    connect(box,&QCheckBox::toggled,box,[key](bool on){app_settings().setValue(key,on);});
+    sample->addWidget(box);
+    return box;
+  };
+  auto* smart=addOption(panel_text("Smart Object","返图转智能对象"),"aiResults/smart",treatment.smart);
+  auto* blur=addOption(panel_text("Gaussian Blur","高斯模糊"),"aiResults/blur",treatment.blur);
+  auto* sharpen=addOption(panel_text("Unsharp Mask","USM 锐化"),"aiResults/usm",treatment.sharpen);
+  const auto syncSmart=[=] {
+    const QSignalBlocker blocker(smart);
+    const bool required=blur->isChecked() || sharpen->isChecked();
+    smart->setEnabled(!required);
+    smart->setChecked(required || app_settings().value("aiResults/smart",false).toBool());
+  };
+  connect(blur,&QCheckBox::toggled,smart,syncSmart);
+  connect(sharpen,&QCheckBox::toggled,smart,syncSmart);
+  syncSmart();
   const auto editArea = [=] {
     const auto originalBounds = selection->boundingRect();
     if (originalBounds.isEmpty() || operation == CreateTab) return canvasRect;
@@ -4403,7 +4516,7 @@ void OpenAiImagesDialog::dispatch_models() {
   auto* referenceBox = new QFrame(board);
   referenceBox->setObjectName("dealerReferenceFrame");
   set_themed_style(*referenceBox, QStringLiteral(
-      "QFrame#dealerReferenceFrame {border:1px solid @field_border; border-radius:7px; background:@field_bg_large;}"));
+      "QFrame#dealerReferenceFrame QLabel,QFrame#dealerReferenceFrame QPushButton {font-size:15px;} QFrame#dealerReferenceFrame {border:1px solid @field_border; border-radius:7px; background:@field_bg_large;}"));
   referenceBox->setProperty("dealerLock", true);
   auto* referenceLayout = new QVBoxLayout(referenceBox);
   referenceLayout->setContentsMargins(9, 6, 9, 6);
@@ -4455,7 +4568,7 @@ void OpenAiImagesDialog::dispatch_models() {
   sharedPrompt->setMinimumHeight(78);
 
   sharedPrompt->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
-  set_themed_style(*sharedPrompt,QStringLiteral("QPlainTextEdit {background:@field_bg_large; border:1px solid @field_border; border-radius:7px; padding:8px;} QPlainTextEdit:focus {border-color:@accent;}"));
+  set_themed_style(*sharedPrompt,QStringLiteral("QPlainTextEdit {font-size:15px; background:@field_bg_large; border:1px solid @field_border; border-radius:7px; padding:8px;} QPlainTextEdit:focus {border-color:@accent;}"));
   auto* composer=operation==EditTab ? edit_prompt_edit_ : prompt_edit_;
   sharedPrompt->setPlainText(operation==RemoveTab ? edit_prompt_edit_->toPlainText() : composer->toPlainText());
   sharedPrompt->setPlaceholderText(tr("Prompt"));
@@ -5004,7 +5117,7 @@ void OpenAiImagesDialog::dispatch_models() {
         const auto family=name.startsWith("original-seed-")?panel_text("Seed plush","Seed 抱枕"):
                           name.startsWith("seed-")?panel_text("Miss Doubao","豆姐"):
                           name.startsWith("deepseek-rice-")?panel_text("Rice time","开饭啦"):QString();
-        auto* item=styles->addAction((family.isEmpty()?QString():family+" · ")+dealer_style_name(name.section('-',-1)));
+        auto* item=styles->addAction((family.isEmpty()?QString():family+" · ")+(name.endsWith("-junior") ? panel_text("Junior","幼年款") : name.endsWith("-revised") ? panel_text("Revised C","C 修订款") : name.endsWith("-axe") ? dealer_style_name(name.section('-',-2,-2)) + panel_text(" · Axe"," · 双刃斧") : dealer_style_name(name.section('-',-1))));
         item->setCheckable(true);item->setChecked(previous->activeArtwork()==name);
         connect(item,&QAction::triggered,board,[=]{previous->selectArtwork(name);});
       }
@@ -5070,6 +5183,7 @@ void OpenAiImagesDialog::dispatch_models() {
   credit->setObjectName("dealerInspiration");
   set_themed_style(*credit,QStringLiteral("QLabel {font-size:9px;color:@text_secondary;background:transparent;}"));
   layout->addWidget(credit);
+  buttons->setStyleSheet("QPushButton {font-size:15px;}");
   buttons->setCenterButtons(true);
   footer->addWidget(buttons);layout->addLayout(footer);
   auto* cancelAll = buttons->addButton(tr("Cancel all"),QDialogButtonBox::ActionRole);
@@ -5268,27 +5382,8 @@ void OpenAiImagesDialog::dispatch_models() {
     board->move(board->x(), std::clamp(board->y(), room.top() + 22,
         std::max(room.top() + 22, room.bottom() - board->height() - 22)));
   });
-  const auto revealConfigured=[seats,rows,providerKey] {
-    for (const auto& row:rows)
-      if (seats->contains(row.card) && !providerKey(row.provider).trimmed().isEmpty())
-        row.card->demonstrateFace(true);
-  };
-  if (app_settings().value("studio/dealerFlipTutorialSeen").toBool()) {
-    QTimer::singleShot(1500,Qt::PreciseTimer,board,revealConfigured);
-  } else {
-    const auto demonstrate=[seats,rows](bool front) {
-      for (const auto& row:rows)
-        if (seats->contains(row.card)) row.card->demonstrateFace(front);
-    };
-    QTimer::singleShot(100,board,[board,demonstrate,revealConfigured]{
-      demonstrate(true);
-      QTimer::singleShot(1050,board,[board,demonstrate,revealConfigured]{
-        demonstrate(false);
-        app_settings().setValue("studio/dealerFlipTutorialSeen",true);
-        QTimer::singleShot(1500,Qt::PreciseTimer,board,revealConfigured);
-      });
-    });
-  }
+  for (const auto& row : rows)
+    if (seats->contains(row.card)) row.card->demonstrateFace(row.check->isChecked());
 }
 
 void OpenAiImagesDialog::generate() {

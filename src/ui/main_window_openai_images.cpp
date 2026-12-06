@@ -957,8 +957,8 @@ void MainWindow::install_openai_docks() {
   });
   auto* properties = findChild<QDockWidget*>("studio.propertiesDock");
   if (properties) tabifyDockWidget(properties, tools);
-  connect(tools, &QDockWidget::visibilityChanged, this, [this, tools, panel](bool visible) {
-    if (!visible || openai_images_dialog_) return;
+  const auto ensureTools=[this,tools,panel] {
+    if (openai_images_dialog_) return;
     // Redraw the viewport after scrolling at fractional display scales. Moving
     // the backing-store pixels directly can leave a single stale device column.
     class ImageToolsScrollArea final : public QScrollArea {
@@ -1015,9 +1015,10 @@ void MainWindow::install_openai_docks() {
       }
     });
     timer->start(150);
-  });
-  tools->enter_tools = [this, last_session = std::int64_t{-1}, last_region = QRegion{},
+  };
+  tools->enter_tools = [this,ensureTools, last_session = std::int64_t{-1}, last_region = QRegion{},
                         last_mask = qint64{}, last_bounds = QRect{}](bool just_opened) mutable {
+    ensureTools();
     auto* dialog = qobject_cast<OpenAiImagesDialog*>(openai_images_dialog_.data());
     if (!dialog || !has_active_document() || !canvas_ || !canvas_->has_selection()) {
       last_session = -1;
@@ -1977,10 +1978,23 @@ class ImageStudioPreview final : public QWidget {
 public:
   using QWidget::QWidget;
   QImage image;
+  bool idle = true;
+  QPixmap welcome = load_model_artwork(QStringLiteral("studio-welcome.webp"));
 protected:
   void paintEvent(QPaintEvent*) override {
     QPainter painter(this);
     if (image.isNull()) {
+      if (!idle) return;
+      if (!welcome.isNull()) {
+        const qreal scale = std::min(std::max(qreal(width()) / welcome.width(), qreal(height()) / welcome.height()),
+                                     std::min(qreal(width()) / 920, qreal(height()) / 880));
+        const QSizeF extent = QSizeF(welcome.size()) * scale;
+        QRectF target(QPointF(), extent);
+        target.moveCenter(QRectF(rect()).center());
+        painter.setRenderHint(QPainter::SmoothPixmapTransform);
+        painter.drawPixmap(target, welcome, QRectF(welcome.rect()));
+        return;
+      }
       painter.setPen(palette().color(QPalette::Text));
       painter.drawText(rect().adjusted(16, 16, -16, -16), Qt::AlignCenter | Qt::TextWordWrap,
                        property("emptyPreviewText").toString());
@@ -2022,7 +2036,7 @@ void MainWindow::open_image_generation_studio() {
     emit image_studio_opened();
     return;
   }
-  auto* panel = new QDialog(this, Qt::Tool | Qt::WindowTitleHint | Qt::WindowCloseButtonHint);
+  auto* panel = new QDialog(this, Qt::Dialog | Qt::WindowTitleHint | Qt::WindowCloseButtonHint);
 #ifdef Q_OS_MACOS
   panel->setAttribute(Qt::WA_MacAlwaysShowToolWindow);
 #endif
@@ -2113,9 +2127,13 @@ void MainWindow::open_image_generation_studio() {
   auto* top = new QHBoxLayout;
   auto* title = new QLabel(l("创作台", "Image studio"),panel);
   auto titleFont = title->font();
-  titleFont.setPixelSize(22);
+  titleFont.setPixelSize(30);
+  title->setStyleSheet(QStringLiteral("font-size: 30px; font-weight: bold;"));
   titleFont.setBold(true);
   title->setFont(titleFont);
+  bind_window_drag_area(*panel,*studioPage);
+  bind_window_drag_area(*panel,*title);
+  bind_window_drag_area(*panel,*accountPage);
   top->addWidget(title);
   top->addStretch();
   auto* split = new QSplitter(Qt::Horizontal,panel);
@@ -2568,6 +2586,7 @@ void MainWindow::open_image_generation_studio() {
   updateReferences();
   refreshSelection();
   const auto updatePreview = [=](int row) {
+    preview->idle = state->tasks.isEmpty();
     preview->image = row >= 0 && row < state->tasks.size() ? state->tasks[row].result : QImage();
     preview->update();
     taskStatus->setText(row >= 0 && row < state->tasks.size() ? state->tasks[row].status : QString{});

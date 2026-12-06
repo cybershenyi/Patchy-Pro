@@ -1142,13 +1142,6 @@
     </message>
 </context>
 <context>
-    <name>QFileDialog</name>
-    <message>
-        <source>Parent Directory</source>
-        <translation>Parent Directory</translation>
-    </message>
-</context>
-<context>
     <name>QGnomeTheme</name>
     <message>
         <source>&amp;OK</source>
@@ -10931,10 +10924,6 @@ Do you want to replace it?</source>
         <translation>إعادة</translation>
     </message>
     <message>
-        <source>Liquify edits pixels directly. Rasterize a Smart Object before using it.</source>
-        <translation>يحرر التسييل البكسلات مباشرة. نقّط الكائن الذكي قبل استخدامه.</translation>
-    </message>
-    <message>
         <source>Amount:</source>
         <translation>المقدار:</translation>
     </message>
@@ -17364,6 +17353,14 @@ Disk space available: %5</translation>
     <message>
         <source>This export uses sRGB.</source>
         <translation>This export uses sRGB.</translation>
+    </message>
+    <message>
+        <source>Purple</source>
+        <translation>أرجواني</translation>
+    </message>
+    <message>
+        <source>Orange</source>
+        <translation>برتقالي</translation>
     </message>
 </context>
 <context>
@@ -32997,10 +32994,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation>تسييل</translation>
     </message>
     <message>
-        <source>Rasterize the Smart Object before using Liquify</source>
-        <translation>نقّط الكائن الذكي قبل استخدام التسييل</translation>
-    </message>
-    <message>
         <source>Cancelled Liquify</source>
         <translation>تم إلغاء التسييل</translation>
     </message>
@@ -39406,6 +39399,10 @@ Y: %2
         <source>Graphic and Web</source>
         <translation>Graphic and Web</translation>
     </message>
+    <message>
+        <source>Add Custom Color…</source>
+        <translation>إضافة لون مخصص…</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -40038,10 +40035,6 @@ Y: %2
         <translation>الهدف:</translation>
     </message>
     <message>
-        <source>0% keeps the result inside the selection with a hard edge; 100% lets it reach past the selection with a soft edge</source>
-        <translation>القيمة 0% تبقي النتيجة داخل التحديد بحافة حادة؛ والقيمة 100% تدعها تتجاوز التحديد بحافة ناعمة</translation>
-    </message>
-    <message>
         <source>Edge blend:</source>
         <translation>مزج الحافة:</translation>
     </message>
@@ -40561,6 +40554,14 @@ Y: %2
     <message>
         <source>Resubmit</source>
         <translation>Resubmit</translation>
+    </message>
+    <message>
+        <source>Deep blend:</source>
+        <translation>دمج عميق:</translation>
+    </message>
+    <message>
+        <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
+        <translation>يتلاشى نحو 8–50% من النتيجة تدريجيًا من الحواف إلى الداخل. 0% يعطّل التأثير.</translation>
     </message>
 </context>
 <context>
@@ -43362,6 +43363,56 @@ Y: %2
     <message>
         <source>Return to editor</source>
         <translation>Return to editor</translation>
+    </message>
+    <message>
+        <source>Back to parent folder</source>
+        <translation>العودة إلى المجلد الأصل</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>فتح</translation>
+    </message>
+    <message>
+        <source>Copy file</source>
+        <translation>نسخ الملف</translation>
+    </message>
+    <message>
+        <source>Paste files</source>
+        <translation>لصق الملفات</translation>
+    </message>
+    <message>
+        <source>Could not copy these files:
+%1</source>
+        <translation>تعذر نسخ هذه الملفات:
+%1</translation>
+    </message>
+    <message>
+        <source>Show in file manager</source>
+        <translation>إظهار في مدير الملفات</translation>
+    </message>
+    <message>
+        <source>Color tag</source>
+        <translation>وسم لوني</translation>
+    </message>
+    <message>
+        <source>No color</source>
+        <translation>بلا لون</translation>
+    </message>
+    <message>
+        <source>Could not change the file’s color tag.</source>
+        <translation>تعذر تغيير الوسم اللوني للملف.</translation>
+    </message>
+    <message>
+        <source>Move to Trash</source>
+        <translation>نقل إلى سلة المهملات</translation>
+    </message>
+    <message>
+        <source>Could not move the file to Trash.</source>
+        <translation>تعذر نقل الملف إلى سلة المهملات.</translation>
+    </message>
+    <message>
+        <source>%1 pain points addressed · %2 workflow improvements</source>
+        <translation>تمت معالجة %1 من المشكلات · %2 من تحسينات سير العمل</translation>
     </message>
 </context>
 <context>

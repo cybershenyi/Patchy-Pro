@@ -1,4 +1,7 @@
 #include "ui/fill_sampling.hpp"
+#include "ui/main_window_shared.hpp"
+#include <QShortcut>
+#include <QWheelEvent>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
@@ -20,6 +23,7 @@ public:
       : job(source),
         mask(source.snapshot.size(), QImage::Format_ARGB32_Premultiplied) {
     setMinimumSize(200, 180);
+    setMouseTracking(true);
     setCursor(Qt::CrossCursor);
     reset();
   }
@@ -41,11 +45,22 @@ public:
   }
 
 private:
-  QPointF previous;
+  QPointF previous, pan, hover;
+  bool showRing=false;
+  double zoom=1;
+  void wheelEvent(QWheelEvent* event) override {
+    const auto pos=event->position();
+    const auto center=target().center();
+    const double next=std::clamp(zoom*std::pow(1.2,event->angleDelta().y()/120.),.25,16.);
+    pan+=(pos-center)*(1.-next/zoom);
+    zoom=next;
+    update();event->accept();
+  }
+  void leaveEvent(QEvent*) override {showRing=false;update();}
   QRectF target() const {
-    const QSizeF box = QSizeF(mask.size()).scaled(size(), Qt::KeepAspectRatio);
+    const QSizeF box = QSizeF(mask.size()).scaled(size(), Qt::KeepAspectRatio)*zoom;
     return QRectF((width() - box.width()) / 2., (height() - box.height()) / 2.,
-                  box.width(), box.height());
+                  box.width(), box.height()).translated(pan);
   }
   void paintEvent(QPaintEvent *) override {
     QPainter p(this);
@@ -68,6 +83,11 @@ private:
     p.drawImage(QRectF(r.topLeft() + job.bounds.topLeft() * k,
                        QSizeF(job.bounds.size()) * k),
                 hole);
+    if (showRing) {
+      const auto radius=diameter*k/2;
+      p.setPen(QPen(Qt::black,3));p.drawEllipse(hover,radius,radius);
+      p.setPen(QPen(Qt::white,1));p.drawEllipse(hover,radius,radius);
+    }
   }
   QImage hole;
   void stroke(QMouseEvent *e, bool first) {
@@ -94,6 +114,7 @@ private:
       stroke(e, true);
   }
   void mouseMoveEvent(QMouseEvent *e) override {
+    hover=e->position();showRing=true;update();
     if (e->buttons() & Qt::LeftButton)
       stroke(e, false);
   }
@@ -143,7 +164,10 @@ edit_fill_sampling(QWidget *parent, const CanvasWidget::RemoveObjectJob &job) {
   std::optional<CanvasWidget::RemoveObjectComputed> latest;
   auto cancel = std::make_shared<std::atomic<bool>>(false);
   int generation = 0;
+  QTimer debounce;
+  debounce.setSingleShot(true);
   view->changed = [&] {
+    debounce.start(220);
     ++generation;
     cancel->store(true);
     latest.reset();
@@ -159,7 +183,9 @@ edit_fill_sampling(QWidget *parent, const CanvasWidget::RemoveObjectJob &job) {
                    [=] { view->reset(true); });
   QObject::connect(reset, &QPushButton::clicked, &dlg, [=] { view->reset(); });
   const auto compute = [&] {
-    view->changed();
+    debounce.stop();
+    cancel->store(true);
+    ++generation;
     cancel = std::make_shared<std::atomic<bool>>(false);
     preview->setEnabled(false);
     result->setText(QObject::tr("Processing…"));
@@ -223,6 +249,15 @@ edit_fill_sampling(QWidget *parent, const CanvasWidget::RemoveObjectJob &job) {
     QObject::connect(worker, &QThread::finished, worker, &QObject::deleteLater);
     worker->start();
   };
+  for (const auto key : {Qt::Key_BracketLeft,Qt::Key_BracketRight}) {
+    auto* shortcut=new QShortcut(QKeySequence(key),&dlg);
+    QObject::connect(shortcut,&QShortcut::activated,&dlg,[=]{
+      int direction=key==Qt::Key_BracketLeft ? -1 : 1;
+      diameter->setValue(diameter->value()+direction*proportional_brush_step(diameter->value(),direction,false));
+      view->update();
+    });
+  }
+  QObject::connect(&debounce,&QTimer::timeout,&dlg,compute);
   QObject::connect(preview, &QPushButton::clicked, &dlg, compute);
   QObject::connect(buttons, &QDialogButtonBox::accepted, &dlg,
                    &QDialog::accept);

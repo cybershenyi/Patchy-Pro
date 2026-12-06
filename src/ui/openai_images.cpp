@@ -370,6 +370,86 @@ QImage inward_edge_coverage(const QImage& selection, int band, double amount) {
   return mask;
 }
 
+QImage deep_blend_coverage(const QImage& coverage, int percent) {
+  if (percent <= 0 || coverage.isNull()) {
+    return coverage;
+  }
+  auto result = coverage.convertToFormat(QImage::Format_Grayscale8);
+  const int width = result.width();
+  const int height = result.height();
+  const std::size_t stride = static_cast<std::size_t>(width) + 2;
+  // Chamfer distances use three units per pixel. A zero border also feathers full-canvas results.
+  std::vector<int> distance(stride * (static_cast<std::size_t>(height) + 2));
+  constexpr int unvisited_depth = std::numeric_limits<int>::max() / 2;
+  for (int y = 0; y < height; ++y) {
+    const auto* alpha = result.constScanLine(y);
+    auto* row = distance.data() + (y + 1) * stride + 1;
+    for (int x = 0; x < width; ++x) {
+      row[x] = alpha[x] ? unvisited_depth : 0;
+    }
+  }
+  for (int y = 0; y < height; ++y) {
+    auto* row = distance.data() + (y + 1) * stride + 1;
+    const auto* above = row - stride;
+    for (int x = 0; x < width; ++x) {
+      row[x] = std::min({row[x], row[x - 1] + 3, above[x] + 3, above[x - 1] + 4, above[x + 1] + 4});
+    }
+  }
+  std::vector<std::uint64_t> histogram(static_cast<std::size_t>(std::min(width, height) / 2 + 1) * 3 + 1);
+  std::uint64_t total = 0;
+  int maximum = 0;
+  for (int y = height - 1; y >= 0; --y) {
+    auto* row = distance.data() + (y + 1) * stride + 1;
+    const auto* below = row + stride;
+    const auto* alpha = result.constScanLine(y);
+    for (int x = width - 1; x >= 0; --x) {
+      row[x] = std::min({row[x], row[x + 1] + 3, below[x] + 3, below[x - 1] + 4, below[x + 1] + 4});
+      histogram[row[x]] += alpha[x];
+      total += alpha[x];
+      maximum = std::max(maximum, row[x]);
+    }
+  }
+  if (total == 0) {
+    return result;
+  }
+
+  // Target an opacity-weighted area so irregular selections and their holes can fade evenly.
+  const double removed = 0.08 + 0.42 * (std::clamp(percent, 1, 100) - 1) / 99.0;
+  const double target = total * (1.0 - removed);
+  const double fade = std::max(3.0, maximum * 0.28);
+  const auto opacity = [fade](double depth, double start) {
+    const double t = std::clamp((depth - start) / fade, 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+  };
+  double low = -fade;
+  double high = maximum;
+  for (int iteration = 0; iteration < 18; ++iteration) {
+    const double start = (low + high) / 2.0;
+    double remaining = 0.0;
+    for (int depth = 1; depth <= maximum; ++depth) {
+      remaining += histogram[depth] * opacity(depth, start);
+    }
+    if (remaining > target) {
+      low = start;
+    } else {
+      high = start;
+    }
+  }
+  // The same remapping is shared by pixels at the same distance from the boundary.
+  std::vector<double> weights(static_cast<std::size_t>(maximum) + 1);
+  for (int depth = 1; depth <= maximum; ++depth) {
+    weights[depth] = opacity(depth, (low + high) / 2.0);
+  }
+  for (int y = 0; y < height; ++y) {
+    auto* alpha = result.scanLine(y);
+    const auto* row = distance.data() + (y + 1) * stride + 1;
+    for (int x = 0; x < width; ++x) {
+      alpha[x] = static_cast<uchar>(qRound(alpha[x] * weights[row[x]]));
+    }
+  }
+  return result;
+}
+
 QImage tone_ring(const QImage& coverage, int band) {
   const auto inner = dilate_coverage(coverage, 3 * band);
   auto ring = dilate_coverage(coverage, 3 * band + std::max(8, band));
@@ -1077,7 +1157,13 @@ GenerateResult parse_images_response(const QByteArray& body, QString* error) {
     return result;
   }
   const auto root = document.object();
-  for (const auto& entry : root.value(QStringLiteral("data")).toArray()) {
+  auto entries=root.value(QStringLiteral("data")).toArray();
+  if(root.value("object").toString()=="interaction")
+    for(const auto& step:root.value("steps").toArray())
+      if(step.toObject()["type"]=="model_output")
+        for(const auto& item:step.toObject()["content"].toArray())
+          if(item.toObject()["type"]=="image")entries.append(QJsonObject{{"b64_json",item.toObject()["data"]}});
+  for (const auto& entry : entries) {
     const auto encoded = entry.toObject().value(QStringLiteral("b64_json")).toString().toLatin1();
     if (encoded.isEmpty()) {
       continue;
@@ -1184,6 +1270,13 @@ ErrorHelp api_error_help(const QByteArray& body, int http_status) {
 QStringList image_model_ids(const QByteArray& models_body, QString* error) {
   QStringList ids;
   const auto document = QJsonDocument::fromJson(models_body);
+  if(document.object()["models"].isArray()) {
+    for(const auto& entry:document.object()["models"].toArray()){
+      const auto name=entry.toObject()["name"].toString().section('/',-1);
+      if(name.contains("image") || name.contains("nano-banana"))ids.append(name);
+    }
+    return ids;
+  }
   if (!document.isObject() || !document.object().value(QStringLiteral("data")).isArray()) {
     if (error != nullptr) {
       *error = QCoreApplication::translate("patchy::ui::OpenAiImagesDialog", "OpenAI sent a reply Patchy could not read.");
@@ -1362,7 +1455,8 @@ QNetworkRequest Client::make_request(const QString& path) const {
   }
   url.setPath(base_path + path);
   QNetworkRequest request(url);
-  request.setRawHeader("Authorization", "Bearer " + api_key_.toUtf8());
+  if (url.host()=="generativelanguage.googleapis.com") request.setRawHeader("x-goog-api-key",api_key_.toUtf8());
+  else request.setRawHeader("Authorization", "Bearer " + api_key_.toUtf8());
   request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::SameOriginRedirectPolicy);
   request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
   request.setTransferTimeout(kTransferTimeoutMs);
@@ -1485,11 +1579,12 @@ void Client::generate(const GenerateRequest& request, std::function<void(Generat
 void Client::generate_now(const GenerateRequest& request, std::function<void(GenerateResult)> done,
                       std::function<void(QString)> failed) {
   const bool router=provider_==Provider::Compatible && base_url_.host()=="openrouter.ai";
-  if(router && (request.animated_gif || !request.edit_mask.isNull())){
+  const bool google=provider_==Provider::Compatible && base_url_.host()=="generativelanguage.googleapis.com";
+  if((router || google) && (request.animated_gif || !request.edit_mask.isNull())){
     failed(QStringLiteral("此生图接口支持图片生成与参考图编辑。动画和蒙版移除请使用对应模型。"));return;
   }
-  if (provider_ == Provider::Seedream || router) {
-    if (!router && request.references.size() + !request.edit_image.isNull() > 10) {
+  if (provider_ == Provider::Seedream || router || google) {
+    if (provider_ == Provider::Seedream && request.references.size() + !request.edit_image.isNull() > 10) {
       failed(QCoreApplication::translate("patchy::ui::OpenAiImagesDialog", "Seedream accepts up to 10 input images."));
       return;
     }
@@ -1497,7 +1592,19 @@ void Client::generate_now(const GenerateRequest& request, std::function<void(Gen
     preparing_ = true;
     const auto generation = generation_;
     auto bytes = std::make_shared<QByteArray>();
-    auto* worker = QThread::create([request, bytes, router] {
+    auto* worker = QThread::create([request, bytes, router, google] {
+      if(google) {
+        QJsonArray input{QJsonObject{{"type","text"},{"text",request.prompt}}};
+        const auto add=[&](const QImage& image){
+          if(!image.isNull())input.append(QJsonObject{{"type","image"},{"mime_type","image/png"},
+              {"data",QString::fromLatin1(png_bytes(image).toBase64())}});
+        };
+        add(request.edit_image);
+        for(const auto& ref:request.references)add(ref);
+        add(request.edit_markup);
+        *bytes=QJsonDocument(QJsonObject{{"model",request.model},{"input",input}}).toJson(QJsonDocument::Compact);
+        return;
+      }
       auto size = request.size;
       QString dimensions = QStringLiteral("2K");
       if (size.isValid() && !size.isEmpty()) {
@@ -1524,10 +1631,10 @@ void Client::generate_now(const GenerateRequest& request, std::function<void(Gen
       *bytes = QJsonDocument(object).toJson(QJsonDocument::Compact);
     });
     QObject::connect(worker, &QThread::finished, worker, &QObject::deleteLater);
-    QObject::connect(worker, &QThread::finished, owner_, [this, bytes, generation, count=request.count, done, failed, router] {
+    QObject::connect(worker, &QThread::finished, owner_, [this, bytes, generation, count=request.count, done, failed, router, google] {
       if (generation != generation_) return;
       preparing_ = false;
-      generate_series(router?QStringLiteral("/images"):QStringLiteral("/images/generations"), *bytes, std::clamp(count, 1, kMaxImagesPerRequest), {}, done, failed);
+      generate_series(google?QStringLiteral("/interactions"):router?QStringLiteral("/images"):QStringLiteral("/images/generations"), *bytes, std::clamp(count, 1, kMaxImagesPerRequest), {}, done, failed);
     });
     worker->start();
     return;

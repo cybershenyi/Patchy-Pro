@@ -2174,6 +2174,8 @@ Document read_document(std::span<const std::uint8_t> bytes, ReadOptions options)
   // pattern fills resolve); saved/work/clipping paths parse from the preserved
   // image resources.
   finalize_vector_layers(document);
+  if (const auto labels = find_image_resource_payload(image_resources, kImageResourcePatchyCustomLayerLabels))
+    apply_custom_layer_label_resource(document, *labels);
   if (const auto compound = find_image_resource_payload(image_resources, kImageResourcePatchyCompoundVectors)) {
     apply_compound_vector_resource(document, *compound);
   }

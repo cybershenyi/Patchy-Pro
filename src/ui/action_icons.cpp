@@ -941,7 +941,7 @@ QIcon distribute_mode_icon(DistributeMode mode) {
                            &ThemePalette::icon_ink, std::move(glyph));
 }
 
-QIcon text_alignment_icon(Qt::Alignment alignment, bool vertical) {
+QIcon text_alignment_icon(Qt::Alignment alignment, bool vertical, bool selected) {
   // Drawn in a 22-unit square: four ragged lines of text, the word-processor convention.
   // Long and short lines alternate so the shared edge (or center) reads at 18 px.
   // Justify (GitHub issue 673 follow-up): four full lines, the last one too, since the bar's
@@ -972,7 +972,18 @@ QIcon text_alignment_icon(Qt::Alignment alignment, bool vertical) {
       }
     }
   };
-  return themed_glyph_icon(QStringLiteral("text-align-%1-%2").arg(mode).arg(vertical ? 1 : 0), 22.0,
+  return themed_glyph_icon(QStringLiteral("text-align-%1-%2-%3").arg(mode).arg(vertical).arg(selected), 22.0,
+                           selected ? &ThemePalette::accent : &ThemePalette::icon_ink, std::move(glyph));
+}
+
+QIcon text_justified_last_line_icon(int last_line) {
+  auto glyph = [last_line](QPainter& painter, const QColor& ink) {
+    painter.setPen(QPen(ink, 1.45, Qt::SolidLine, Qt::RoundCap));
+    for (const int y : {4, 8, 12}) painter.drawLine(3, y, 17, y);
+    const int start = last_line == 1 ? 6 : last_line == 2 ? 9 : 3;
+    painter.drawLine(start, 16, last_line == 3 ? 17 : start + 8, 16);
+  };
+  return themed_glyph_icon(QStringLiteral("studio-justify-%1").arg(last_line), 20.,
                            &ThemePalette::icon_ink, std::move(glyph));
 }
 

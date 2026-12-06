@@ -45,6 +45,7 @@
 #include "ui/tile_preview_window.hpp"
 #include "ui/warp_text_dialog.hpp"
 #include "ui/start_panel.hpp"
+#include "ui/one_step_panel.hpp"
 #include "ui/theme_palette.hpp"
 
 #include <QAction>
@@ -74,6 +75,8 @@
 #include "ui/action_icons.hpp"
 #include <QTimer>
 #include "ui/ocr_clipboard.hpp"
+#include "ui/document_file_rename.hpp"
+#include "ui/ocr_recognition.hpp"
 #include <QWidget>
 #include <Qt>
 #include <QtGlobal>
@@ -441,7 +444,7 @@ void MainWindow::update_start_panel_visibility() {
     start_panel_->set_return_available(!sessions_.empty());
     refresh_recent_history();
     start_panel_->set_recent_files(recent_files_);
-    start_panel_->setGeometry(document_tabs_->rect());
+    start_panel_->setGeometry(home_rect_with_project_sidebar(*document_tabs_));
     start_panel_->raise();
   }
   start_panel_->setVisible(show);
@@ -853,7 +856,8 @@ bool MainWindow::close_document_session(DocumentSession& target_session, CloseCo
   // narrow use-after-free window on the freed Document.
   if (const auto* clock = EditSessionClock::forCanvas(canvas)) {
     clock->checkpoint(live_session->path);
-    project_ledger::updateProjectTiming(std::as_const(live_session->document).file_info(), live_session->path, *clock);
+    project_ledger::updateProjectTiming(std::as_const(live_session->document).file_info(), live_session->path, *clock,
+          project_ledger::countEditableTextLayers(std::as_const(live_session->document).layers()));
   }
   delete canvas;
   // Re-resolve after the teardown events above: they run arbitrary handlers. The
@@ -1631,6 +1635,92 @@ void MainWindow::populate_document_context_menu(QMenu& menu, std::int64_t sessio
 #endif
   auto* copy_path_action = menu.addAction(tr("Copy File Path"));
   auto* rename_file_action = menu.addAction(tr("Rename File..."));
+#ifdef Q_OS_MACOS
+  auto* batchRename = menu.addAction(project_ledger::label("按内容批量命名已打开文档…", "Name open documents by content…"));
+  batchRename->setObjectName("batchNameOpenDocuments");
+  connect(batchRename,&QAction::triggered,this,[this] {
+    auto* dialog = new QDialog(this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setWindowTitle(project_ledger::label("按内容批量命名", "Name documents by content"));
+    auto* layout = new QVBoxLayout(dialog);
+    auto* table = new QTableWidget(0,3,dialog);
+    table->setHorizontalHeaderLabels({project_ledger::label("文件","File"),project_ledger::label("新文件名","New name"),project_ledger::label("状态","Status")});
+    table->horizontalHeader()->setSectionResizeMode(1,QHeaderView::Stretch);
+    layout->addWidget(table);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Apply|QDialogButtonBox::Retry|QDialogButtonBox::Close,dialog);
+    layout->addWidget(buttons);
+    auto* apply = buttons->button(QDialogButtonBox::Apply);
+    auto* retry = buttons->button(QDialogButtonBox::Retry);
+    for (const auto& doc : sessions_) {
+      const int row=table->rowCount();
+      table->insertRow(row);
+      auto* source=new QTableWidgetItem(doc->path.isEmpty() ? doc->title : QFileInfo(doc->path).fileName());
+      source->setFlags(source->flags() & ~Qt::ItemIsEditable);
+      source->setData(Qt::UserRole,qlonglong(doc->session_id));
+      source->setData(Qt::UserRole+1,doc->path);
+      table->setItem(row,0,source);
+      table->setItem(row,1,new QTableWidgetItem);
+      auto* status=new QTableWidgetItem;
+      status->setFlags(status->flags() & ~Qt::ItemIsEditable);
+      table->setItem(row,2,status);
+    }
+    const auto suggest=[this,dialog,table,apply,retry] {
+      apply->setEnabled(false);
+      retry->setEnabled(false);
+      auto* queue=new QTimer(dialog);
+      queue->setSingleShot(true);
+      connect(queue,&QTimer::timeout,dialog,[this,table,queue,apply,retry,dialog,row=0]() mutable {
+        while(row<table->rowCount() && (!table->item(row,1)->text().isEmpty() || table->isRowHidden(row))) ++row;
+        if(row==table->rowCount()){apply->setEnabled(true);retry->setEnabled(true);queue->deleteLater();return;}
+        const int index=row++;
+        const auto* doc=session_with_id(table->item(index,0)->data(Qt::UserRole).toLongLong());
+        QString error;
+        const auto source=doc ? ocr_source_image(doc->document,{},{},&error) : std::nullopt;
+        if(!source){table->item(index,2)->setText(project_ledger::label("文档不可用","Document unavailable"));queue->start(0);return;}
+        auto result=std::make_shared<QString>();
+        auto* worker=QThread::create([image=source->image.scaled(1400,1400,Qt::KeepAspectRatio,Qt::SmoothTransformation),result]{*result=suggested_image_stem(image);});
+        connect(worker,&QThread::finished,dialog,[table,index,result,queue] {
+          if(table->item(index,1)->text().isEmpty()) table->item(index,1)->setText(*result);
+          table->item(index,2)->setText(result->isEmpty() ? tr("No text was recognized") : QString());
+          queue->start(0);
+        });
+        connect(worker,&QThread::finished,worker,&QObject::deleteLater);
+        worker->start();
+      });
+      queue->start(0);
+    };
+    connect(retry,&QPushButton::clicked,dialog,suggest);
+    connect(apply,&QPushButton::clicked,dialog,[this,table] {
+      for(int row=0;row<table->rowCount();++row){
+        if(table->isRowHidden(row)) continue;
+        auto* source=table->item(row,0);
+        auto* status=table->item(row,2);
+        auto* doc=session_with_id(source->data(Qt::UserRole).toLongLong());
+        if(!doc || doc->path!=source->data(Qt::UserRole+1).toString()){status->setText(tr("File is missing"));continue;}
+        const auto parts=split_file_name(source->text());
+        const auto stem=table->item(row,1)->text().trimmed();
+        const auto problem=file_name_problem(stem,parts.extension);
+        if(!problem.isEmpty()){status->setText(problem);continue;}
+        const auto name=stem+parts.extension;
+        if(doc->path.isEmpty()){doc->title=name;refresh_document_tab_titles();}
+        else if(name!=source->text()){
+          const auto path=doc->path;
+          const auto target=QFileInfo(path).dir().absoluteFilePath(name);
+          const auto result=rename_file_without_replacing(path,target);
+          if(result.status!=FileRenameStatus::Renamed){
+            status->setText(result.status==FileRenameStatus::TargetExists ? tr("A file named %1 already exists in this folder.").arg(name) : tr("Could not rename the file: %1").arg(result.detail));continue;
+          }
+          adopt_renamed_document_path(path,target);
+        }
+        table->hideRow(row);
+      }
+    });
+    connect(buttons,&QDialogButtonBox::rejected,dialog,&QWidget::close);
+    dialog->resize(660,360);
+    dialog->open();
+    suggest();
+  });
+#endif
   menu.addSeparator();
   // File > Scan for Watermarks for the clicked document (docs/document-tabs.md).
   auto* scan_watermarks_action = menu.addAction(tr("Scan for Watermarks..."));

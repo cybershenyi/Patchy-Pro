@@ -1,8 +1,12 @@
+#include <QWidgetAction>
+#include <QListWidget>
+#include <QPushButton>
 #include "ui/studio_controls.hpp"
 #include "ui/app_settings.hpp"
 // Run against WindowServer: QWidget::grab() does not include AppKit views above Qt.
 #import <AppKit/AppKit.h>
 #import <QuartzCore/QuartzCore.h>
+#import <WebKit/WebKit.h>
 
 #include "ui/main_window.hpp"
 #include "ui/openai_images_dialog.hpp"
@@ -18,6 +22,19 @@
 #include <QAction>
 #include <QDialog>
 #include <QSpinBox>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QMouseEvent>
+#include <QPlainTextEdit>
+#include "ui/app_style.hpp"
+#include "ui/focus_radio.hpp"
+#include <QSlider>
+#include <QDataStream>
+#include <QIODevice>
+#include <QPointer>
+#include <memory>
+#include <QStatusBar>
+#include <QToolButton>
 #include <QLineEdit>
 #include <QApplication>
 #include <QEventLoop>
@@ -45,7 +62,152 @@ void send_native_cmd_q(QWidget* focus) {
   [NSApp postEvent:key atStart:YES];
   QApplication::processEvents();
 }
+void check_native_online_music() {
+  QApplication::setStyle(new AppStyle);
+  MainWindow window;
+  window.resize(1160, 780);
+  window.show();
+  QApplication::processEvents();
+  auto* button = window.findChild<QToolButton*>("studioRadioPlayback");
+  if (!button || !button->menu()) throw std::runtime_error("online music entry");
+  auto* menu = button->menu();
+  const auto sources = menu->actions();
+  if (sources.isEmpty() || !sources.front()->text().contains("MapleStory"))
+    throw std::runtime_error("public online music source");
+  sources.front()->trigger();
+  const auto wait = [](int milliseconds) {
+    QEventLoop loop;
+    QTimer::singleShot(milliseconds, &loop, &QEventLoop::quit);
+    loop.exec();
+  };
+  const auto findWeb = [](const auto& self, NSView* root) -> WKWebView* {
+    if ([root isKindOfClass:WKWebView.class]) return (WKWebView*)root;
+    for (NSView* child in root.subviews) if (auto* web = self(self, child)) return web;
+    return nil;
+  };
+  auto* web = findWeb(findWeb, reinterpret_cast<NSView*>(window.winId()));
+  if (!web) throw std::runtime_error("missing native web audio view");
+  // A real WebKit media element, with a silent fixture and the same document-start bridge as online sources.
+  [web stopLoading];
+  web.navigationDelegate = nil;
+  QByteArray wave;
+  QDataStream stream(&wave, QIODevice::WriteOnly);
+  stream.setByteOrder(QDataStream::LittleEndian);
+  constexpr int sampleRate = 8000;
+  constexpr int pcmLength = 20 * sampleRate * 2;
+  stream.writeRawData("RIFF", 4); stream << quint32(36 + pcmLength);
+  stream.writeRawData("WAVEfmt ", 8);
+  stream << quint32(16) << quint16(1) << quint16(1) << quint32(sampleRate) << quint32(sampleRate * 2)
+         << quint16(2) << quint16(16);
+  stream.writeRawData("data", 4); stream << quint32(pcmLength);
+  wave.append(QByteArray(pcmLength, 0));
+  const auto html = QStringLiteral(
+      "<audio preload='auto' src='data:audio/wav;base64,%1'></audio>"
+      "<div id='song-list'><button class='z-sel' data-action='playByIndex' onclick='document.querySelector(&quot;audio&quot;).play()'>Local fixture</button><button data-action='playByIndex'>Second track</button><button data-action='playByIndex'>Third track</button></div>")
+      .arg(QString::fromLatin1(wave.toBase64()));
+  [web loadHTMLString:html.toNSString() baseURL:nil];
+  wait(850);
+  menu->popup(button->mapToGlobal(QPoint(0, -380)));
+  wait(420);
+  auto* panel = menu->findChild<QWidget*>("studioOnlineMusicPlayer");
+  auto* progress = panel ? panel->findChild<QSlider*>("studioOnlineMusicSeek") : nullptr;
+  auto* volume = panel ? panel->findChild<QSlider*>("studioOnlineMusicVolume") : nullptr;
+  auto* readout = panel ? panel->findChild<QLabel*>("studioOnlineMusicTime") : nullptr;
+  if (!panel || !panel->isVisible() || !progress || !volume || !readout)
+    throw std::runtime_error("playlist, transport, progress and volume in the music popup");
+  auto* source = qobject_cast<QWidgetAction*>(menu->actions().front());
+  auto* sourceButton = source ? qobject_cast<QPushButton*>(source->defaultWidget()) : nullptr;
+  if (!sourceButton) throw std::runtime_error("playlist stays open via source row");
+  sourceButton->click();
+  wait(450);
+  auto* tracks = menu->findChild<QListWidget*>("studioOnlineMusicTracks");
+  if (!menu->isVisible() || !tracks || !tracks->isVisible() || tracks->window()==menu ||
+      tracks->window()->height()>window.height()/2 || (tracks->count()!=3 || tracks->viewport()->height()<3*tracks->sizeHintForRow(0)))
+    throw std::runtime_error("anchored track list and persistent root menu");
+  tracks->window()->close();
+  wait(100);
+  const int ambience = app_settings().value("focus/trackVolumes/0", 90).toInt();
+  volume->setValue(38);
+  if (app_settings().value("focus/radioVolume").toInt() != 38 ||
+      app_settings().value("focus/trackVolumes/0", 90).toInt() != ambience)
+    throw std::runtime_error("online music volume persists independently of ambience");
+  auto* play = panel->findChild<QToolButton*>("studioOnlineMusicPlay");
+  if (!play) throw std::runtime_error("play in the music popup");
+  play->click();
+  const auto read = [&] {
+    auto current = std::make_shared<FocusRadioPlayback>();
+    QEventLoop loop;
+    read_focus_radio_playback(window, [current, guard = QPointer(&loop)](FocusRadioPlayback value) {
+      *current = value;
+      if (guard) guard->quit();
+    });
+    QTimer::singleShot(350, &loop, &QEventLoop::quit);
+    loop.exec();
+    return *current;
+  };
+  FocusRadioPlayback current;
+  for (int i = 0; i < 10; ++i) {
+    wait(360);
+    current = read();
+    if (current.duration == 20 && current.seekable && current.playing && progress->maximum() == 20) break;
+  }
+  if (current.duration != 20 || !current.seekable || !current.playing || progress->maximum() != 20)
+    throw std::runtime_error("native playback exposes duration and a seekable range");
+  progress->setValue(11);
+  wait(350);
+  current = read();
+  if (current.seconds < 11 || current.seconds > 13)
+    throw std::runtime_error("music slider seeks through the native bridge");
+  if (const auto output = qEnvironmentVariable("PATCHY_TEST_CAPTURE_DIR"); !output.isEmpty()) {
+    for (auto mode : {ColorSchemePreference::Light, ColorSchemePreference::Dark}) {
+      ThemeManager::instance().set_preference(mode, false);
+      QApplication::processEvents();
+      menu->grab().save(output + (mode == ColorSchemePreference::Dark ? "/online-music-dark.png" : "/online-music-light.png"));
+    }
+  }
+  menu->hide();
+  set_focus_radio_playing(window, false);
+  for(int attempt=0;attempt<12;++attempt){
+    wait(350);
+    auto saved=app_settings().value("focus/radioSession").toMap();
+    if(saved.value("seconds").toInt()>=11 && !saved.value("playing").toBool()) break;
+  }
+  const auto checkpoint=app_settings().value("focus/radioSession").toMap();
+  if (checkpoint.value("seconds").toInt()<11 || checkpoint.value("track").toInt()!=0 || checkpoint.value("playing").toBool())
+    throw std::runtime_error(QString("paused checkpoint track=%1 time=%2 playing=%3").arg(checkpoint.value("track").toInt()).arg(checkpoint.value("seconds").toInt()).arg(checkpoint.value("playing").toBool()).toStdString());
+  MainWindow reopened;
+  reopened.show();
+  wait(650);
+  auto* restoredView=findWeb(findWeb,reinterpret_cast<NSView*>(reopened.winId()));
+  if (!restoredView) throw std::runtime_error("saved source opens when a fresh main window starts");
+  [restoredView stopLoading];
+  restoredView.navigationDelegate=nil;
+  [restoredView loadHTMLString:html.toNSString() baseURL:nil];
+  wait(900);
+  const auto readRestored=[&] {
+    auto state=std::make_shared<FocusRadioPlayback>();
+    QEventLoop loop;
+    read_focus_radio_playback(reopened,[state,guard=QPointer(&loop)](FocusRadioPlayback result){
+      *state=result;if(guard)guard->quit();
+    });
+    QTimer::singleShot(800,&loop,&QEventLoop::quit);loop.exec();return *state;
+  };
+  if (readRestored().playing) throw std::runtime_error("paused session must remain paused when reopened");
+  set_focus_radio_playing(reopened,true);
+  wait(850);
+  const auto resumed=readRestored();
+  if (!resumed.playing || resumed.seconds<checkpoint.value("seconds").toInt() || resumed.seconds>checkpoint.value("seconds").toInt()+2)
+    throw std::runtime_error("resumed source starts at saved track position");
+  set_focus_radio_playing(reopened,false);
+  std::printf("PASS native music popup, independent volume and fixture seek, duration=%lld, seekable=%d\n",
+      static_cast<long long>(current.duration), current.seekable);
+}
+
 void check_native_dealer(const QString& temp) {
+  QApplication::setStyle(new AppStyle);
+  app_settings().remove("studio/dealerFlipTutorialSeen");
+  qputenv("OPENAI_API_KEY", "patchy-fixture-no-network");
+  qunsetenv("ARK_API_KEY");
   MainWindow window;
   window.show();
   Document document(240,160,PixelFormat::rgba8());
@@ -76,27 +238,76 @@ void check_native_dealer(const QString& temp) {
   auto* add=board->findChild<QPushButton*>("dealerAddReference");
   auto* paste=board->findChild<QPushButton*>("dealerPasteReference");
   if (!frame || !frame->isVisible() || !frame->isAncestorOf(add) || !frame->isAncestorOf(paste) ||
-      add->x()>frame->width()/2 || paste->x()-add->geometry().right()>20)
+      paste->x()-add->geometry().right()>20)
     throw std::runtime_error("empty reference frame groups both actions beside its title");
   QList<QFrame*> visible_cards;
   for (auto* card:board->findChildren<QFrame*>("dealerModel")) if (card->isVisible()) visible_cards.append(card);
-  if (visible_cards.size()<2) throw std::runtime_error("missing model cards");
-  auto* first=visible_cards.front();
-  auto* last=visible_cards.back();
-  auto* addModel=board->findChild<QPushButton*>("dealerAddModel");
-  if (!addModel || !addModel->isVisible() || addModel->size() != first->size() || first->width()>=first->height())
-    throw std::runtime_error("dealer starts with portrait cards and a matching add card");
-  board->resize(board->maximumWidth()+100,board->height());
-  QTimer::singleShot(80,&loop,&QEventLoop::quit);
+  if (visible_cards.size()!=8) throw std::runtime_error("eight default dealer seats");
+  const auto cardFor = [&visible_cards](const char* tag) -> QFrame* {
+    for (auto* card : visible_cards)
+      if (card->findChild<QCheckBox*>()->text().contains(tag)) return card;
+    throw std::runtime_error("missing expected model");
+  };
+  auto* first = cardFor("sunburst");
+  auto* last = visible_cards.back();
+  auto* black = cardFor("gemini");
+  auto* front = first->findChild<QWidget*>("dealerCardBack");
+  auto* back = black->findChild<QWidget*>("dealerCardBack");
+  auto* prompt = board->findChild<QPlainTextEdit*>("dealerPrompt");
+  if (!front || !back || !front->isVisible() || !back->isVisible())
+    throw std::runtime_error("configured and unconfigured cards both start face down");
+  if (!prompt || frame->geometry().right() >= prompt->geometry().left() || frame->width() >= prompt->width())
+    throw std::runtime_error("reference tray belongs to the left of the wider prompt");
+  for (auto* card : visible_cards)
+    if (card->height() != card->width() * 7 / 5)
+      throw std::runtime_error("all dealer cards keep the fixed ratio");
+  if (board->screen()->availableGeometry().height() >= 822 &&
+      board->screen()->availableGeometry().width() >= 1040 &&
+      board->findChild<QScrollArea*>()->verticalScrollBar()->maximum() != 0)
+    throw std::runtime_error(QStringLiteral("two rows must fit: desktop %1 × %2, board %3 × %4, card %5 × %6, overflow %7")
+        .arg(board->screen()->availableGeometry().width()).arg(board->screen()->availableGeometry().height())
+        .arg(board->width()).arg(board->height()).arg(first->width()).arg(first->height())
+        .arg(board->findChild<QScrollArea*>()->verticalScrollBar()->maximum()).toStdString());
+  const auto widthLimit = board->width();
+  board->resize(widthLimit + 100, board->height());
+  if (board->width() != widthLimit) throw std::runtime_error("dealer width stays locked");
+  QTimer::singleShot(510, &loop, &QEventLoop::quit);
   loop.exec();
-  if (board->width()!=board->maximumWidth() || first->width()>first->height() ||
-      addModel->size()!=first->size())
-    throw std::runtime_error("dealer width and added model cards stop at the square limit");
-  board->resize(board->minimumWidth(),board->height());
-  QTimer::singleShot(80,&loop,&QEventLoop::quit);
+  for(auto* card:visible_cards)
+    if(card->findChild<QWidget*>("dealerCardBack")->isVisible()) throw std::runtime_error("first-use demonstration shows all eight faces");
+  QTimer::singleShot(1050, &loop, &QEventLoop::quit);
   loop.exec();
-  if (qEnvironmentVariableIsSet("PATCHY_TEST_CAPTURE_DIR"))
-    board->grab().save(qEnvironmentVariable("PATCHY_TEST_CAPTURE_DIR")+"/dealer-layout.png");
+  if (!front->isVisible() || !back->isVisible()) throw std::runtime_error("demonstration returns cards to their backs");
+  QTimer::singleShot(2100, &loop, &QEventLoop::quit);
+  loop.exec();
+  if (front->isVisible() || !back->isVisible())
+    throw std::runtime_error("only configured models flip after the opening pause");
+  const auto capture = qEnvironmentVariable("PATCHY_TEST_CAPTURE_DIR");
+  if (!capture.isEmpty()) {
+    for (const auto scheme : {ColorSchemePreference::Light, ColorSchemePreference::Dark}) {
+      ThemeManager::instance().set_preference(scheme, false);
+      QApplication::processEvents();
+      board->grab().save(capture + (scheme == ColorSchemePreference::Light ? "/dealer-light.png" : "/dealer-dark.png"));
+    }
+  }
+  const auto clickBlank = [first] {
+    const auto pos = QPoint(4, first->height()/2);
+    for (const auto kind : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+      QMouseEvent event(kind, pos, first->mapToGlobal(pos), Qt::LeftButton,
+                        kind == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
+      QApplication::sendEvent(first, &event);
+    }
+  };
+  clickBlank();
+  QTimer::singleShot(420, &loop, &QEventLoop::quit);
+  loop.exec();
+  if (!front->isVisible() || first->findChild<QCheckBox*>()->isChecked())
+    throw std::runtime_error("clicking the front outside controls turns it back and clears the checkmark");
+  clickBlank();
+  QTimer::singleShot(420, &loop, &QEventLoop::quit);
+  loop.exec();
+  if (front->isVisible() || !first->findChild<QCheckBox*>()->isChecked())
+    throw std::runtime_error("clicking the back opens and selects a configured card");
   auto* results=first->findChild<QListWidget*>();
   for(int i=0;i<4;++i) results->addItem(QString(45,'X'));
   for (int width : {850,1060,1250}) {
@@ -143,25 +354,6 @@ void check_native_dealer(const QString& temp) {
         throw std::runtime_error("incomplete themed reference border");
     }
   }
-  auto* modelMenu = board->findChild<QPushButton*>("dealerAddModel")->findChild<QMenu*>();
-  for (auto* action : modelMenu->actions()) {
-    if (!action->text().startsWith("gpt-image")) continue;
-    action->trigger();
-    break;
-  }
-  QApplication::processEvents();
-  QList<QFrame*> openAiCards;
-  for (auto* card : board->findChildren<QFrame*>("dealerModel")) {
-    auto* choice = card->findChild<QCheckBox*>();
-    if (card->isVisible() && choice && choice->text().startsWith("gpt-image")) openAiCards.append(card);
-  }
-  if (openAiCards.size() != 2 ||
-      openAiCards.front()->property("dealerBrandAccent") != openAiCards.back()->property("dealerBrandAccent"))
-    throw std::runtime_error("both OpenAI variants must share a dealer accent");
-  const auto portrait = [](QFrame* card) { return card->findChild<QLabel*>("dealerModelPortrait")->pixmap().toImage(); };
-  if (portrait(openAiCards.front()).isNull() || portrait(openAiCards.front()) != portrait(openAiCards.back()))
-    throw std::runtime_error("both OpenAI variants must share an avatar");
-
   NSWindow* floating = reinterpret_cast<NSView*>(board->winId()).window;
   NSButton* close = [floating standardWindowButton:NSWindowCloseButton];
   if (!floating || !floating.movable || floating.sheetParent || !close || close.hidden || !close.enabled ||
@@ -208,11 +400,11 @@ void check_export_lift_path(QWidget* window, QRect canvas, QRect landing) {
   }
   throw std::runtime_error("missing native export trajectory");
 }
-double export_lift_position(QWidget* window) {
+double export_lift_position(QWidget* window, bool archive) {
   NSView* host = reinterpret_cast<NSView*>(window->winId());
   for (NSView* view in host.subviews)
     for (CALayer* layer in view.layer.sublayers)
-      if ([layer.name isEqual:@"patchy.export.lift"] && layer.presentationLayer)
+      if ([layer.name isEqual:(archive ? @"patchy.export.archive" : @"patchy.export.lift")] && layer.presentationLayer)
         return ((CALayer*)layer.presentationLayer).position.x;
   return -1.;
 }

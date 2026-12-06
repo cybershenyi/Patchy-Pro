@@ -17,6 +17,7 @@ namespace patchy::ui {
 // resolution.
 [[nodiscard]] std::optional<LiquifyMesh> request_liquify(
     QWidget* parent, const PixelBuffer& source, Rect bounds,
-    const QRegion& selection, double document_ppi = 300.0);
+    const QRegion& selection, double document_ppi = 300.0,
+    const LiquifyMesh* initial_mesh = nullptr);
 
 }  // namespace patchy::ui

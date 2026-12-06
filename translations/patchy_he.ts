@@ -1138,13 +1138,6 @@
     </message>
 </context>
 <context>
-    <name>QFileDialog</name>
-    <message>
-        <source>Parent Directory</source>
-        <translation>Parent Directory</translation>
-    </message>
-</context>
-<context>
     <name>QGnomeTheme</name>
     <message>
         <source>&amp;OK</source>
@@ -10855,10 +10848,6 @@ Do you want to replace it?</source>
         <translation>ביצוע חוזר</translation>
     </message>
     <message>
-        <source>Liquify edits pixels directly. Rasterize a Smart Object before using it.</source>
-        <translation>הנזלה עורכת פיקסלים ישירות. יש להמיר אובייקט חכם לרסטר לפני השימוש בה.</translation>
-    </message>
-    <message>
         <source>Amount:</source>
         <translation>כמות:</translation>
     </message>
@@ -17136,6 +17125,14 @@ Disk space available: %5</translation>
     <message>
         <source>This export uses sRGB.</source>
         <translation>This export uses sRGB.</translation>
+    </message>
+    <message>
+        <source>Purple</source>
+        <translation>סגול</translation>
+    </message>
+    <message>
+        <source>Orange</source>
+        <translation>כתום</translation>
     </message>
 </context>
 <context>
@@ -32609,10 +32606,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation>הנזלה</translation>
     </message>
     <message>
-        <source>Rasterize the Smart Object before using Liquify</source>
-        <translation>יש להמיר את האובייקט החכם לרסטר לפני השימוש בהנזלה</translation>
-    </message>
-    <message>
         <source>Cancelled Liquify</source>
         <translation>בוטל: הנזלה</translation>
     </message>
@@ -38858,6 +38851,10 @@ Y: %2
         <source>Graphic and Web</source>
         <translation>Graphic and Web</translation>
     </message>
+    <message>
+        <source>Add Custom Color…</source>
+        <translation>הוסף צבע מותאם אישית…</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39490,10 +39487,6 @@ Y: %2
         <translation>יעד:</translation>
     </message>
     <message>
-        <source>0% keeps the result inside the selection with a hard edge; 100% lets it reach past the selection with a soft edge</source>
-        <translation>0% שומר את התוצאה בתוך הבחירה עם קצה חד; 100% מאפשר לה לחרוג מהבחירה עם קצה רך</translation>
-    </message>
-    <message>
         <source>Edge blend:</source>
         <translation>מיזוג קצוות:</translation>
     </message>
@@ -40001,6 +39994,14 @@ Y: %2
     <message>
         <source>Resubmit</source>
         <translation>Resubmit</translation>
+    </message>
+    <message>
+        <source>Deep blend:</source>
+        <translation>מיזוג עמוק:</translation>
+    </message>
+    <message>
+        <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
+        <translation>מעמעם בעדינות כ־8–50% מהתוצאה מהשוליים פנימה. ערך של 0% מכבה את האפקט.</translation>
     </message>
 </context>
 <context>
@@ -42794,6 +42795,56 @@ Y: %2
     <message>
         <source>Return to editor</source>
         <translation>Return to editor</translation>
+    </message>
+    <message>
+        <source>Back to parent folder</source>
+        <translation>חזרה לתיקיית האב</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>פתיחה</translation>
+    </message>
+    <message>
+        <source>Copy file</source>
+        <translation>העתקת קובץ</translation>
+    </message>
+    <message>
+        <source>Paste files</source>
+        <translation>הדבקת קבצים</translation>
+    </message>
+    <message>
+        <source>Could not copy these files:
+%1</source>
+        <translation>לא ניתן להעתיק את הקבצים הבאים:
+%1</translation>
+    </message>
+    <message>
+        <source>Show in file manager</source>
+        <translation>הצגה במנהל הקבצים</translation>
+    </message>
+    <message>
+        <source>Color tag</source>
+        <translation>תג צבע</translation>
+    </message>
+    <message>
+        <source>No color</source>
+        <translation>ללא צבע</translation>
+    </message>
+    <message>
+        <source>Could not change the file’s color tag.</source>
+        <translation>לא ניתן לשנות את תג הצבע של הקובץ.</translation>
+    </message>
+    <message>
+        <source>Move to Trash</source>
+        <translation>העברה לפח</translation>
+    </message>
+    <message>
+        <source>Could not move the file to Trash.</source>
+        <translation>לא ניתן להעביר את הקובץ לפח.</translation>
+    </message>
+    <message>
+        <source>%1 pain points addressed · %2 workflow improvements</source>
+        <translation>%1 בעיות נפתרו · %2 שיפורים בתהליך העבודה</translation>
     </message>
 </context>
 <context>

@@ -52,7 +52,8 @@ QIcon distribute_mode_icon(DistributeMode mode);
 // start, center, or end. `alignment` is Qt::AlignLeft, Qt::AlignHCenter, Qt::AlignRight,
 // or Qt::AlignJustify (four full lines); `vertical` turns the lines into columns aligned top,
 // center, or bottom, for vertical type.
-QIcon text_alignment_icon(Qt::Alignment alignment, bool vertical);
+QIcon text_alignment_icon(Qt::Alignment alignment, bool vertical, bool selected = false);
+QIcon text_justified_last_line_icon(int last_line);
 // The Type options bar's Vertical and RTL toggles: a capital T with an arrow pointing down
 // beside it (`vertical`) or pointing left under it (right to left).
 QIcon text_flow_toggle_icon(bool vertical);

@@ -267,7 +267,6 @@ void FilterParameterPanel::rebuild(const FilterDialogSpec& spec,
       }
       configure_dialog_spinbox(spin, options.double_spin_width);
       if (options.plus_minus_spin_buttons) {
-        spin->setButtonSymbols(QAbstractSpinBox::PlusMinus);
       }
       slider->setRange(0, ticks);
       scale_slider_steps(*slider, ticks);
@@ -331,7 +330,6 @@ void FilterParameterPanel::rebuild(const FilterDialogSpec& spec,
       }
       configure_dialog_spinbox(spin, options.integer_spin_width);
       if (options.plus_minus_spin_buttons) {
-        spin->setButtonSymbols(QAbstractSpinBox::PlusMinus);
       }
       QObject::connect(slider, &QSlider::valueChanged, spin,
                        &QSpinBox::setValue);

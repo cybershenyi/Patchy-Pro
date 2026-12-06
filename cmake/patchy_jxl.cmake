@@ -76,7 +76,7 @@ function(patchy_add_jxl)
       "/FI${PROJECT_SOURCE_DIR}/src/formats/jxl_symbols.hpp")
   else()
     target_compile_options(patchy_jxl PRIVATE -w
-      "SHELL:-include ${PROJECT_SOURCE_DIR}/src/formats/jxl_symbols.hpp")
+      -include "${PROJECT_SOURCE_DIR}/src/formats/jxl_symbols.hpp")
   endif()
   if(UNIX AND NOT APPLE AND NOT EMSCRIPTEN)
     target_link_libraries(patchy_jxl PRIVATE m)

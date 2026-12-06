@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/theme_palette.hpp"
+#include "ui/app_style.hpp"
 #include <QPainter>
 #include <QToolButton>
 #include <algorithm>
@@ -34,14 +35,9 @@ protected:
     painter.drawRoundedRect(bounds,4,4);
     const auto ink = isEnabled() ? colors.text_primary : colors.text_disabled;
     const qreal h = fontMetrics().height();
-    painter.save();
-    painter.translate(7+h/2.,bounds.center().y());
-    if (isChecked()) painter.rotate(90);
-    const qreal a = std::clamp(h*.17,2.,4.);
-    painter.setPen(QPen(ink,1.6,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
-    painter.setBrush(Qt::NoBrush);
-    painter.drawPolyline(QPolygonF{{-a/2,-a},{a/2,0},{-a/2,a}});
-    painter.restore();
+    const qreal size = 10. * std::clamp(h / 16., .8, 2.);
+    draw_disclosure_arrow(painter, {7 + h / 2., bounds.center().y()},
+                          isChecked() ? Qt::DownArrow : Qt::RightArrow, ink, size);
     painter.setPen(ink);
     painter.drawText(rect().adjusted(qRound(h)+10,0,-6,0),Qt::AlignVCenter|Qt::AlignLeft,text());
   }

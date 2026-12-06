@@ -47,7 +47,7 @@ inline void paint_big_bang_burst(QPainter& painter, QRectF field, qreal progress
     painter.setPen(QPen(i % 3 ? bright : ocean, 1.6, Qt::SolidLine, Qt::RoundCap));
     painter.drawLine(tail, tip);
     painter.setPen(Qt::NoPen);
-    painter.setBrush(Qt::white);
+    painter.setBrush(Qt::white);  // color-literal-ok: white spark artwork
     painter.drawEllipse(tip, 1.35, 1.35);
   }
   painter.restore();

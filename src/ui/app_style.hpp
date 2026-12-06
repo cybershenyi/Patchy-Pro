@@ -8,6 +8,8 @@
 
 namespace patchy::ui {
 
+void draw_disclosure_arrow(QPainter& painter, QPointF center, Qt::ArrowType direction, const QColor& ink, qreal size);
+
 // A QToolBar whose property of this name is true reserves no band for its overflow
 // extension button (AppStyle answers PM_ToolBarExtensionExtent with 0), and the window
 // sheet gives the tool palette's button no height (main_window_theme.cpp). The tool palette
@@ -18,6 +20,9 @@ inline constexpr const char* kToolBarExtensionHiddenProperty = "toolBarExtension
 class AppStyle : public QProxyStyle {
  public:
   using QProxyStyle::QProxyStyle;
+
+  using QProxyStyle::polish;
+  void polish(QWidget* widget) override;
 
   int pixelMetric(PixelMetric metric, const QStyleOption* option, const QWidget* widget) const override;
   int styleHint(StyleHint hint, const QStyleOption* option, const QWidget* widget,

@@ -1139,13 +1139,6 @@
     </message>
 </context>
 <context>
-    <name>QFileDialog</name>
-    <message>
-        <source>Parent Directory</source>
-        <translation>Родительская папка</translation>
-    </message>
-</context>
-<context>
     <name>QGnomeTheme</name>
     <message>
         <source>&amp;OK</source>
@@ -6598,10 +6591,6 @@
     <message>
         <source>Restore All</source>
         <translation>Восстановить все</translation>
-    </message>
-    <message>
-        <source>Liquify edits pixels directly. Rasterize a Smart Object before using it.</source>
-        <translation>Фильтр «Пластика» изменяет пиксели напрямую. Перед его использованием растрируйте смарт-объект.</translation>
     </message>
     <message>
         <source>Missing Font</source>
@@ -17193,6 +17182,14 @@ Disk space available: %5</source>
     <message>
         <source>This export uses sRGB.</source>
         <translation>This export uses sRGB.</translation>
+    </message>
+    <message>
+        <source>Purple</source>
+        <translation>Фиолетовый</translation>
+    </message>
+    <message>
+        <source>Orange</source>
+        <translation>Оранжевый</translation>
     </message>
 </context>
 <context>
@@ -29117,10 +29114,6 @@ Save your work and close Patchy before running the installer.</source>
         <translation>Фильтр «Пластика» недоступен при просмотре канала документа</translation>
     </message>
     <message>
-        <source>Rasterize the Smart Object before using Liquify</source>
-        <translation>Перед использованием фильтра «Пластика» растрируйте смарт-объект</translation>
-    </message>
-    <message>
         <source>Liquify</source>
         <translation>Пластика</translation>
     </message>
@@ -38995,6 +38988,10 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>Graphic and Web</source>
         <translation>Graphic and Web</translation>
     </message>
+    <message>
+        <source>Add Custom Color…</source>
+        <translation>Добавить свой цвет…</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39723,10 +39720,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation>Изменить</translation>
     </message>
     <message>
-        <source>0% keeps the result inside the selection with a hard edge; 100% lets it reach past the selection with a soft edge</source>
-        <translation>0% оставляет результат внутри выделения с жёстким краем; 100% позволяет ему выйти за выделение с мягким краем</translation>
-    </message>
-    <message>
         <source>%1%</source>
         <translation>%1%</translation>
     </message>
@@ -40141,6 +40134,14 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>%1 px per side</source>
         <translation>По %1 пикс. с каждой стороны</translation>
+    </message>
+    <message>
+        <source>Deep blend:</source>
+        <translation>Глубокое смешивание:</translation>
+    </message>
+    <message>
+        <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
+        <translation>Плавно ослабляет примерно 8–50% результата от краёв к центру. При 0% эффект отключён.</translation>
     </message>
 </context>
 <context>
@@ -42936,6 +42937,56 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>%1 additional features</source>
         <translation>Дополнительных функций: %1</translation>
+    </message>
+    <message>
+        <source>Back to parent folder</source>
+        <translation>Вернуться в родительскую папку</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Открыть</translation>
+    </message>
+    <message>
+        <source>Copy file</source>
+        <translation>Копировать файл</translation>
+    </message>
+    <message>
+        <source>Paste files</source>
+        <translation>Вставить файлы</translation>
+    </message>
+    <message>
+        <source>Could not copy these files:
+%1</source>
+        <translation>Не удалось скопировать эти файлы:
+%1</translation>
+    </message>
+    <message>
+        <source>Show in file manager</source>
+        <translation>Показать в файловом менеджере</translation>
+    </message>
+    <message>
+        <source>Color tag</source>
+        <translation>Цветовая метка</translation>
+    </message>
+    <message>
+        <source>No color</source>
+        <translation>Без цвета</translation>
+    </message>
+    <message>
+        <source>Could not change the file’s color tag.</source>
+        <translation>Не удалось изменить цветовую метку файла.</translation>
+    </message>
+    <message>
+        <source>Move to Trash</source>
+        <translation>Переместить в корзину</translation>
+    </message>
+    <message>
+        <source>Could not move the file to Trash.</source>
+        <translation>Не удалось переместить файл в корзину.</translation>
+    </message>
+    <message>
+        <source>%1 pain points addressed · %2 workflow improvements</source>
+        <translation>Устранено затруднений: %1 · Улучшений рабочего процесса: %2</translation>
     </message>
 </context>
 <context>

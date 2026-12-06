@@ -55,17 +55,34 @@ public:
     update();
   }
 
-protected:
-  void paintEvent(QPaintEvent*) override {
-    QStylePainter painter(this);
-    QStyleOptionToolButton option;
-    initStyleOption(&option);
-    option.text.clear();
-    option.icon = {};
-    painter.drawComplexControl(QStyle::CC_ToolButton, option);
+  QRect thumbnail_rect() const {
+    const auto [font, label, height] = caption();
+    Q_UNUSED(font);
+    Q_UNUSED(label);
+    const int inset = compact_ ? 4 : 6;
+    const QRect area = rect().adjusted(inset, 3, -inset, -height - 2);
+    if (area.isEmpty() || image_.isNull()) return area;
+    QRect photo(QPoint(), image_.size().scaled(area.size(), Qt::KeepAspectRatio).expandedTo({1, 1}));
+    photo.moveCenter(area.center());
+    return photo;
+  }
+
+  void conceal_preview(bool concealed) {
+    concealed_ = concealed;
+    update();
+  }
+
+private:
+  struct Caption {
+    QFont font;
+    QString text;
+    int height;
+  };
+
+  Caption caption() const {
     const int inset = compact_ ? 4 : 6;
     const int available = std::max(1, width() - 2 * inset);
-    auto font = painter.font();
+    auto font = this->font();
     font.setPixelSize(std::max(9, std::min(fontMetrics().height() - 3, 12)));
     const QFontMetrics metrics(font);
     QString label = accessibleName();
@@ -80,17 +97,27 @@ protected:
     if (label_width > available) {
       font.setPixelSize(std::max(8, font.pixelSize() * available / label_width));
     }
-    const int label_height = QFontMetrics(font).lineSpacing() * lines.size() + 5;
-    const QRect photo_box = rect().adjusted(inset, 3, -inset, -label_height - 2);
-    if (!photo_box.isEmpty()) {
+    return {font, label, int(QFontMetrics(font).lineSpacing() * lines.size() + 5)};
+  }
+
+protected:
+  void paintEvent(QPaintEvent*) override {
+    QStylePainter painter(this);
+    QStyleOptionToolButton option;
+    initStyleOption(&option);
+    option.text.clear();
+    option.icon = {};
+    painter.drawComplexControl(QStyle::CC_ToolButton, option);
+    const auto [font, label, label_height] = caption();
+    const int inset = compact_ ? 4 : 6;
+    const int available = std::max(1, width() - 2 * inset);
+    const QRect photo = thumbnail_rect();
+    if (!concealed_ && !photo.isEmpty()) {
+      painter.fillRect(photo, theme().field_bg);
       if (image_.isNull()) {
-        painter.fillRect(photo_box, theme().field_bg);
-        icon().paint(&painter, photo_box.adjusted(2, 2, -2, -2), Qt::AlignCenter,
+        icon().paint(&painter, photo.adjusted(2, 2, -2, -2), Qt::AlignCenter,
                      isEnabled() ? QIcon::Normal : QIcon::Disabled);
       } else {
-        QRect photo(QPoint(), image_.size().scaled(photo_box.size(), Qt::KeepAspectRatio).expandedTo({1, 1}));
-        photo.moveCenter(photo_box.center());
-        painter.fillRect(photo, theme().field_bg);
         painter.setRenderHint(QPainter::SmoothPixmapTransform);
         painter.drawPixmap(photo, image_, image_.rect());
       }
@@ -103,6 +130,7 @@ protected:
 private:
   QPixmap image_;
   bool compact_{};
+  bool concealed_{};
 };
 
 QColor ink_for(const QWidget& widget) {
@@ -162,7 +190,7 @@ void ColorWellSwatch::paintEvent(QPaintEvent* /*event*/) {
   painter.fillRect(box, color_);
   // A hairline of the opposite tone inside the ink border keeps a swatch that
   // matches the palette background visible.
-  painter.setPen(QPen(color_.lightness() < 128 ? QColor(255, 255, 255, 60) : QColor(0, 0, 0, 60), 1.0));
+  painter.setPen(QPen(color_.lightness() < 128 ? QColor(255, 255, 255, 60) : QColor(0, 0, 0, 60), 1.0));  // color-literal-ok: contrast against the selected swatch color
   painter.drawRect(box.adjusted(1, 1, -1, -1));
   painter.setPen(QPen(ink_for(*this), 1.0));
   painter.drawRect(box);
@@ -305,6 +333,16 @@ void ToolPaletteFooter::refresh_archive(const QString& updated_path) {
   apply_rows();
 }
 
+QRect ToolPaletteFooter::archive_thumbnail_bounds(const QWidget* window) const {
+  if (!archive_button_ || !archive_button_->isVisible()) return {};
+  const auto photo = static_cast<ArchivePreviewButton*>(archive_button_)->thumbnail_rect();
+  return QRect(archive_button_->mapToGlobal(photo.topLeft()) - window->mapToGlobal(QPoint()), photo.size());
+}
+
+void ToolPaletteFooter::conceal_archive_thumbnail(bool concealed) {
+  if (archive_button_) static_cast<ArchivePreviewButton*>(archive_button_)->conceal_preview(concealed);
+}
+
 void ToolPaletteFooter::configure_ledger(std::function<QJsonObject()> current, std::function<bool(QJsonObject)> save) {
   ledger_current_=std::move(current);
   ledger_save_=std::move(save);
@@ -370,10 +408,10 @@ void ToolPaletteFooter::configure_ledger(std::function<QJsonObject()> current, s
   saveButton->setIconSize({12,12});
   saveButton->setCursor(Qt::PointingHandCursor);
   const auto makeCheck = [](bool saved) {
-    return themed_glyph_icon(saved ? "ledger-confirmed" : "ledger-confirm", 12, &ThemePalette::icon_ink,
-        [saved](QPainter& painter, const QColor& ink) {
-          const QColor color = saved ? (ink.lightnessF() > 0.5 ? QColor("#7de8a3") : QColor("#167446")) : ink;
-          painter.setPen(QPen(color, 1.45, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    return themed_glyph_icon(saved ? "ledger-confirmed" : "ledger-confirm", 12,
+        saved ? &ThemePalette::icon_success : &ThemePalette::icon_ink,
+        [](QPainter& painter, const QColor& ink) {
+          painter.setPen(QPen(ink, 1.45, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
           painter.drawPolyline(QPolygonF{{2.2, 6.1}, {4.8, 8.7}, {9.8, 3.6}});
         });
   };

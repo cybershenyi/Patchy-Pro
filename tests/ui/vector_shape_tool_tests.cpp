@@ -11371,13 +11371,12 @@ void ui_shape_appearance_dialog_fits_1080p_and_has_two_columns() {
     CHECK(feather->mapTo(dialog, QPoint(0, 0)).x() < stroke_width->mapTo(dialog, QPoint(0, 0)).x());
     CHECK(fill_kind->mapTo(dialog, QPoint(0, 0)).x() < stroke_width->mapTo(dialog, QPoint(0, 0)).x());
     CHECK(fill_kind->mapTo(dialog, QPoint(0, 0)).y() < geometry_x->mapTo(dialog, QPoint(0, 0)).y());
-    // The right column's steppers stay inside the viewport after the paint
-    // kinds switched (the width was measured with every row visible).
+    // The right column's angle stays inside the viewport after changing the paint kind.
     auto* scroll = dialog->findChild<QScrollArea*>(QStringLiteral("shapeAppearanceScroll"));
-    auto* angle_increase =
-        dialog->findChild<QPushButton*>(QStringLiteral("shapeStrokeGradientAngleSpinIncreaseButton"));
-    CHECK(scroll != nullptr && angle_increase != nullptr && angle_increase->isVisible());
-    const auto right_edge = angle_increase->mapTo(scroll->viewport(), QPoint(angle_increase->width(), 0)).x();
+    auto* stroke_angle =
+        dialog->findChild<QSpinBox*>(QStringLiteral("shapeStrokeGradientAngleSpin"));
+    CHECK(scroll != nullptr && stroke_angle != nullptr && stroke_angle->isVisible());
+    const auto right_edge = stroke_angle->mapTo(scroll->viewport(), QPoint(stroke_angle->width(), 0)).x();
     CHECK(right_edge <= scroll->viewport()->width());
     // The buttons sit under the scroll area and stay visible.
     auto* buttons = dialog->findChild<QDialogButtonBox*>();
@@ -11463,7 +11462,7 @@ void ui_shape_appearance_grows_to_fit_gradient_stroke() {
   CHECK(checked);
 }
 
-void ui_shape_appearance_spins_have_step_buttons() {
+void ui_shape_appearance_spins_use_wheel_without_buttons() {
   VectorSettingsGuard settings_guard;
   auto&& [window, canvas] = ShownWindowFixture{};
   auto& document = patchy::ui::MainWindowTestAccess::document(window);
@@ -11476,39 +11475,26 @@ void ui_shape_appearance_spins_have_step_buttons() {
     if (dialog == nullptr) {
       return;
     }
-    const auto check_buttons = [&](const QString& name) {
-      auto* decrease = dialog->findChild<QPushButton*>(name + QStringLiteral("DecreaseButton"));
-      auto* increase = dialog->findChild<QPushButton*>(name + QStringLiteral("IncreaseButton"));
-      CHECK(decrease != nullptr && increase != nullptr);
-      if (decrease == nullptr || increase == nullptr) {
-        return;
-      }
-      CHECK(!decrease->icon().isNull() && !increase->icon().isNull());
-      CHECK(decrease->autoRepeat() && increase->autoRepeat());
+    const auto check_field = [&](const QAbstractSpinBox* spin) {
+      CHECK(spin->buttonSymbols() == QAbstractSpinBox::NoButtons);
+      CHECK(dialog->findChild<QPushButton*>(spin->objectName() + QStringLiteral("DecreaseButton")) == nullptr);
+      CHECK(dialog->findChild<QPushButton*>(spin->objectName() + QStringLiteral("IncreaseButton")) == nullptr);
       ++spins_checked;
     };
-    for (const auto* spin : dialog->findChildren<QSpinBox*>()) {
-      check_buttons(spin->objectName());
-    }
-    for (const auto* spin : dialog->findChildren<QDoubleSpinBox*>()) {
-      check_buttons(spin->objectName());
-    }
-    // A hidden pattern row hides its buttons with it (fill is Solid here).
+    for (const auto* spin : dialog->findChildren<QSpinBox*>()) check_field(spin);
+    for (const auto* spin : dialog->findChildren<QDoubleSpinBox*>()) check_field(spin);
     auto* pattern_scale = dialog->findChild<QSpinBox*>(QStringLiteral("shapePatternScaleSpin"));
-    auto* pattern_scale_increase =
-        dialog->findChild<QPushButton*>(QStringLiteral("shapePatternScaleSpinIncreaseButton"));
     CHECK(pattern_scale != nullptr && !pattern_scale->isVisible());
-    CHECK(pattern_scale_increase != nullptr && !pattern_scale_increase->isVisible());
-    // The stroke width stays usable with the stroke off: it is the switch (issue 311).
-    auto* stroke_width_increase =
-        dialog->findChild<QPushButton*>(QStringLiteral("shapeStrokeWidthSpinIncreaseButton"));
-    CHECK(stroke_width_increase != nullptr && stroke_width_increase->isEnabled());
-    // Stepping the width by one grows the live rect by one pixel.
+    auto* stroke_width = dialog->findChild<QDoubleSpinBox*>(QStringLiteral("shapeStrokeWidthSpin"));
+    CHECK(stroke_width != nullptr && stroke_width->isEnabled());
     auto* width = dialog->findChild<QDoubleSpinBox*>(QStringLiteral("shapeGeometryWidthSpin"));
-    auto* width_increase = dialog->findChild<QPushButton*>(QStringLiteral("shapeGeometryWidthSpinIncreaseButton"));
-    CHECK(width != nullptr && width_increase != nullptr);
+    CHECK(width != nullptr);
     const auto before = width->value();
-    width_increase->click();
+    width->setFocus();
+    const auto point = width->rect().center();
+    QWheelEvent up(point, width->mapToGlobal(point), {}, {0, 120}, Qt::NoButton,
+                   Qt::NoModifier, Qt::NoScrollPhase, false);
+    QApplication::sendEvent(width, &up);
     CHECK(std::abs(width->value() - (before + 1.0)) < 1e-9);
     QApplication::processEvents();
     dialog->accept();
@@ -12342,7 +12328,7 @@ std::vector<patchy::test::TestCase> vector_shape_tool_tests() {
       {"ui_shape_appearance_dialog_fits_1080p_and_has_two_columns",
        ui_shape_appearance_dialog_fits_1080p_and_has_two_columns},
       {"ui_shape_appearance_grows_to_fit_gradient_stroke", ui_shape_appearance_grows_to_fit_gradient_stroke},
-      {"ui_shape_appearance_spins_have_step_buttons", ui_shape_appearance_spins_have_step_buttons},
+      {"ui_shape_appearance_spins_use_wheel_without_buttons", ui_shape_appearance_spins_use_wheel_without_buttons},
       {"ui_shape_appearance_reset_restores_factory_defaults",
        ui_shape_appearance_reset_restores_factory_defaults},
       {"ui_options_bar_mode_combo_stays_first_for_shape_tools",

@@ -6,9 +6,10 @@
 #include <QComboBox>
 #include <QFormLayout>
 #include <QDockWidget>
+#include <QDoubleSpinBox>
+#include <QSpinBox>
 #include <QIcon>
 #include <QPainter>
-#include <QStyleOptionSpinBox>
 #include <QWidget>
 
 #include <algorithm>
@@ -19,6 +20,29 @@ static bool inside_dock(const QWidget* widget) {
   for (; widget; widget = widget->parentWidget())
     if (qobject_cast<const QDockWidget*>(widget)) return true;
   return false;
+}
+
+void draw_disclosure_arrow(QPainter& painter, QPointF center, Qt::ArrowType direction, const QColor& ink, qreal size) {
+  painter.save();
+  painter.setRenderHint(QPainter::Antialiasing);
+  painter.translate(center);
+  switch (direction) {
+    case Qt::LeftArrow: painter.rotate(90); break;
+    case Qt::UpArrow: painter.rotate(180); break;
+    case Qt::RightArrow: painter.rotate(-90); break;
+    default: break;
+  }
+  painter.setPen(QPen(ink, size * .15, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+  painter.setBrush(Qt::NoBrush);
+  painter.drawPolyline(QPolygonF{{-size * .42, -size * .21}, {0, size * .21}, {size * .42, -size * .21}});
+  painter.restore();
+}
+
+void AppStyle::polish(QWidget* widget) {
+  QProxyStyle::polish(widget);
+  if (qobject_cast<QSpinBox*>(widget) || qobject_cast<QDoubleSpinBox*>(widget)) {
+    static_cast<QAbstractSpinBox*>(widget)->setButtonSymbols(QAbstractSpinBox::NoButtons);
+  }
 }
 
 int AppStyle::pixelMetric(PixelMetric metric, const QStyleOption* option, const QWidget* widget) const {
@@ -92,6 +116,19 @@ QIcon AppStyle::standardIcon(StandardPixmap standard_icon, const QStyleOption* o
 
 void AppStyle::drawPrimitive(PrimitiveElement element, const QStyleOption* option, QPainter* painter,
                              const QWidget* widget) const {
+  if (option && painter && widget && (element == PE_IndicatorArrowDown ||
+      element == PE_IndicatorArrowUp || element == PE_IndicatorArrowLeft || element == PE_IndicatorArrowRight)) {
+    const auto direction = element == PE_IndicatorArrowDown ? Qt::DownArrow :
+        element == PE_IndicatorArrowUp ? Qt::UpArrow :
+        element == PE_IndicatorArrowLeft ? Qt::LeftArrow : Qt::RightArrow;
+    const auto ink = option->state.testFlag(State_Enabled) ? theme().icon_ink : theme().text_disabled;
+    const qreal scale = std::clamp(option->fontMetrics.height() / 16.0, .8, 2.);
+    const qreal size = std::min(10. * scale, qreal(option->rect.width()));
+    if (size > 2.) {
+      draw_disclosure_arrow(*painter, QRectF(option->rect).center(), direction, ink, size);
+      return;
+    }
+  }
   // A separator row of a combo box's list (QComboBox::insertSeparator). Qt's list delegate
   // paints it as the base style's toolbar separator from a default option, so in that
   // style's shape and the application palette's window color, neither of which the theme
@@ -107,26 +144,6 @@ void AppStyle::drawPrimitive(PrimitiveElement element, const QStyleOption* optio
     painter->fillRect(QRect(row.left() + kSideMargin, row.top() + (row.height() - 1) / 2,
                             std::max(0, row.width() - 2 * kSideMargin), 1),
                       theme().menu_separator);
-    return;
-  }
-  // A spin box framed by the app stylesheet (the Color panel's number boxes) gets its step
-  // arrows from the base style. Fusion, the Linux desktop style and the style of every
-  // offscreen run (Qt's offscreen platform names no other), receives an arrow rect one frame
-  // width too small and draws nothing in it, so the buttons came out blank (the internal
-  // screenshots of GitHub issue 404). Hand it the frame back; the Windows style draws there
-  // already.
-  if ((element == PE_IndicatorSpinUp || element == PE_IndicatorSpinDown) && option != nullptr &&
-      baseStyle()->name().compare(QStringLiteral("fusion"), Qt::CaseInsensitive) == 0) {
-    const int frame = baseStyle()->pixelMetric(PM_DefaultFrameWidth, option, widget);
-    if (const auto* spin = qstyleoption_cast<const QStyleOptionSpinBox*>(option)) {
-      QStyleOptionSpinBox widened(*spin);
-      widened.rect = spin->rect.adjusted(-frame, -frame, frame, frame);
-      QProxyStyle::drawPrimitive(element, &widened, painter, widget);
-      return;
-    }
-    QStyleOption widened(*option);
-    widened.rect = option->rect.adjusted(-frame, -frame, frame, frame);
-    QProxyStyle::drawPrimitive(element, &widened, painter, widget);
     return;
   }
   QProxyStyle::drawPrimitive(element, option, painter, widget);

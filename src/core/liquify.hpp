@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace patchy {
@@ -40,6 +41,10 @@ public:
   [[nodiscard]] int columns() const noexcept;
   [[nodiscard]] int rows() const noexcept;
   [[nodiscard]] bool is_identity() const noexcept;
+  bool operator==(const LiquifyMesh&) const = default;
+  [[nodiscard]] LiquifyMesh resized(int width, int height) const;
+  [[nodiscard]] std::vector<std::uint8_t> encode() const;
+  [[nodiscard]] static std::optional<LiquifyMesh> decode(std::span<const std::uint8_t> bytes);
   // True when any node carries freeze protection (the workspace skips its blue
   // overlay pass otherwise).
   [[nodiscard]] bool has_frozen_nodes() const noexcept;

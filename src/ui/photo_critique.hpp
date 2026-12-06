@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/theme_palette.hpp"
+#include "ui/localization.hpp"
 #include <QJsonObject>
 #include <QLabel>
 #include <QPainter>
@@ -12,6 +13,10 @@
 
 namespace patchy::ui {
 
+inline QString assistant_text(const char* chinese, const char* english) {
+  return QString::fromUtf8(LocalizationManager::instance().current_language().startsWith("zh") ? chinese : english);
+}
+
 struct PhotoCritique {
   int score;
   QStringList sections;
@@ -21,8 +26,12 @@ struct PhotoCritique {
     if (score < 1 || score > 10) return std::nullopt;
     QStringList sections;
     const std::pair<const char*, QString> fields[] = {
-        {"impression", "第一观感"}, {"strength", "优点"}, {"weakness", praise ? "值得留意的细节" : "短板"},
-        {"advice", praise ? "下次值得保留" : "下次怎么拍"}};
+        {"impression", assistant_text("第一观感", "First impression")},
+        {"strength", assistant_text("优点", "Strengths")},
+        {"weakness", praise ? assistant_text("值得留意的细节", "Details worth noticing")
+                            : assistant_text("短板", "What could improve")},
+        {"advice", praise ? assistant_text("下次值得保留", "What to keep next time")
+                          : assistant_text("下次怎么拍", "What to try next")}};
     for (const auto& [key, title] : fields) {
       const auto value = response.value(key).toString().trimmed();
       if (value.isEmpty()) return std::nullopt;
@@ -52,7 +61,7 @@ public:
     animation_.stop();
     progress_ = 0;
     score_ = score;
-    setAccessibleName(QStringLiteral("照片得分 %1 / 10").arg(score));
+    setAccessibleName(assistant_text("照片得分 %1 / 10", "Photo score %1 / 10").arg(score));
     show();
     animation_.start();
   }
@@ -107,7 +116,7 @@ protected:
     painter.drawText(QRectF(ring.left(),center.y()+12,ring.width(),16),
                      Qt::AlignCenter,QStringLiteral("/ 10"));
     painter.drawText(QRectF(center.x()-60,ring.bottom()+8,120,18),
-                     Qt::AlignCenter,QStringLiteral("照片评分"));
+                     Qt::AlignCenter,assistant_text("照片评分", "Photo score"));
   }
 
 private:

@@ -365,7 +365,19 @@ QStringList apple_font_search_families(const QString& query) {
           QStringLiteral("SF Pro Text"),QStringLiteral("SF Pro Display")};
 }
 
+bool money_font_search(const QString& query) {
+  static const QSet<QString> aliases{
+      QStringLiteral("金额"), QStringLiteral("钱"), QStringLiteral("money"), QStringLiteral("金"),
+      QStringLiteral("钞票"), QStringLiteral("张小龙"), QStringLiteral("腾讯"), QStringLiteral("阿里"),
+      QStringLiteral("支付"), QStringLiteral("宝"),
+  };
+  return aliases.contains(query.trimmed().toCaseFolded());
+}
+
 QStringList font_app_search_families(const QString& query) {
+  if (money_font_search(query)) {
+    return {QStringLiteral("WeChat Sans Std"), QStringLiteral("AlibabaSans102 V2 Num_Alipay")};
+  }
   if (auto apple = apple_font_search_families(query); !apple.isEmpty()) return apple;
   static const auto aliases = [] {
     QMap<QString, QStringList> rows;

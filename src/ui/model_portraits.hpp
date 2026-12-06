@@ -28,7 +28,8 @@ inline ModelBrand model_brand(const QString& identity) {
     {"anthropic", {"claude", 0xFFC67F55}}, {"glm", {"glm", 0xFF8A95A8}},
     {"grok", {"grok", 0xFFBA806D}}, {"kimi", {"kimi", 0xFF9485C6}},
     {"minimax", {"minimax", 0xFFBF78A1}}, {"flux", {"flux", 0xFF62A6BB}},
-    {"black-forest-labs", {"flux", 0xFF62A6BB}}
+    {"black-forest-labs", {"flux", 0xFF62A6BB}}, {"hy-image", {"hunyuan", 0xFF778ED2}},
+    {"ernie", {"baidu", 0xFF557FCF}}, {"baidu", {"baidu", 0xFF557FCF}}, {"百度", {"baidu", 0xFF557FCF}}
   };
   for (const auto& [marker, brand] : aliases)
     if (identity.contains(QString::fromUtf8(marker), Qt::CaseInsensitive)) return brand;
@@ -42,18 +43,22 @@ inline QColor model_brand_accent(const QString& provider, const QString& model) 
   return QColor::fromHsl(hue, 135, 151);
 }
 
+inline QDir model_artwork_directory() {
+  const QDir app(QCoreApplication::applicationDirPath());
+  for (const auto& prefix : {"../Resources/", "", "../../../", "../share/patchy/"}) {
+    QDir directory(app.filePath(QString::fromLatin1(prefix) + QStringLiteral("Model Portraits")));
+    if (directory.exists()) return directory;
+  }
+  return QDir(app.filePath(QStringLiteral("Model Portraits")));
+}
+
+inline QPixmap load_model_artwork(const QString& name) {
+  return QPixmap(model_artwork_directory().filePath(name));
+}
+
 inline QIcon model_portrait(const QString& identity) {
   const auto brand = model_brand(identity);
-  QPixmap source;
-  if (brand.id) {
-    const QDir application(QCoreApplication::applicationDirPath());
-    const auto file = QStringLiteral("Model Portraits/%1.png").arg(QString::fromLatin1(brand.id));
-    for (const auto& relative : {QStringLiteral("../Resources/"), QString(),
-                                 QStringLiteral("../../../"), QStringLiteral("../share/patchy/")}) {
-      const auto path = application.filePath(relative + file);
-      if (QFile::exists(path) && source.load(path)) break;
-    }
-  }
+  const auto source = brand.id ? load_model_artwork(QString::fromLatin1(brand.id) + QStringLiteral(".png")) : QPixmap();
   QPixmap result(96, 96);
   result.fill(Qt::transparent);
   QPainter painter(&result);

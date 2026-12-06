@@ -16,6 +16,7 @@
 #include "ui/main_window_shared.hpp"
 #include "ui/new_layer_dialog.hpp"
 #include "ui/web_export.hpp"
+#include "ui/theme_qss.hpp"
 #include <QBoxLayout>
 #include <QCheckBox>
 #include <QButtonGroup>
@@ -323,6 +324,11 @@ void MainWindow::create_action_panel() {
   auto button = [&](const QString& glyph) {
     auto* b = new QPushButton(glyph, body);
     b->setFlat(true);
+    set_themed_style(*b, QStringLiteral(
+        "QPushButton { background:transparent; border:1px solid transparent; color:@text_primary; }"
+        "QPushButton:hover:enabled { background:@button_hover_bg; }"
+        "QPushButton:pressed:enabled { border-color:@accent; }"
+        "QPushButton:disabled { color:@text_disabled; }"));
     b->setFixedSize(28, 24);
     row->addWidget(b);
     return b;

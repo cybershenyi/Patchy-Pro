@@ -2,6 +2,8 @@
 
 #include "ui/app_settings.hpp"
 #include "ui/action_icons.hpp"
+#include "ui/dialog_utils.hpp"
+#include "ui/focus_radio.hpp"
 #include "ui/theme_palette.hpp"
 #include <QPainterPath>
 #include <array>
@@ -20,12 +22,6 @@
 
 namespace patchy::ui {
 
-#ifdef Q_OS_MACOS
-bool show_focus_radio(QMainWindow& window, const QUrl& page, const QString& title);
-bool toggle_focus_radio(QMainWindow& window);
-void control_focus_radio(QMainWindow& window, const QString& action);
-void read_focus_radio_tracks(QMainWindow& window, std::function<void(QStringList, int)> callback);
-#endif
 
 class FocusTools final : public QWidget {
  public:
@@ -72,6 +68,7 @@ class FocusTools final : public QWidget {
     radioButton_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     radioButton_->setAutoRaise(true);
     radioButton_->setCursor(Qt::PointingHandCursor);
+    radioButton_->setStyleSheet(QStringLiteral("QToolButton::menu-indicator {image:none;width:0;height:0;}"));
     radioButton_->setPopupMode(QToolButton::InstantPopup);
     radioPlayButton_ = new QToolButton(this);
     radioPlayButton_->setObjectName(QStringLiteral("studioRadioToggle"));
@@ -92,6 +89,14 @@ class FocusTools final : public QWidget {
       else setRadioPlaying(!radioPlaying_);
     });
     loadMix();
+#ifdef Q_OS_MACOS
+    QTimer::singleShot(0,this,[this] {
+      const auto saved = app_settings().value("focus/radioSession").toMap();
+      const auto page = neteasePage(saved.value("page").toString());
+      if (!radioReady_ && !page.isEmpty())
+        openRadio(page, saved.value("title").toString());
+    });
+#endif
     connect(&ticker_, &QTimer::timeout, this, [this] { updateTimer(); });
     ticker_.start(200);
     fade_.setDuration(420);
@@ -434,7 +439,8 @@ class FocusTools final : public QWidget {
     auto* window = qobject_cast<QMainWindow*>(status_->window());
     if (!window || !radioReady_ || radioPlaying_ == play) return;
     if (play) pauseAmbienceForRadio();
-    radioPlaying_ = toggle_focus_radio(*window);
+    radioPlaying_ = play;
+    set_focus_radio_playing(*window, play);
     updateRadioButton();
 #else
     Q_UNUSED(play);
@@ -454,6 +460,23 @@ class FocusTools final : public QWidget {
     radioReady_ = true;
     radioPlaying_ = false;
     radioTitle_ = title;
+    radioPage_ = page;
+    if (!radioCheckpoint_) {
+      radioCheckpoint_ = new QTimer(this);
+      connect(radioCheckpoint_, &QTimer::timeout, this, [this,window] {
+        const auto page = radioPage_;
+        read_focus_radio_playback(*window,[guard=QPointer(this),page](FocusRadioPlayback state) {
+          if (!guard || guard->radioPage_ != page || state.track < 0 || !state.duration) return;
+          guard->radioPlaying_ = state.playing;
+          guard->updateRadioButton();
+          QVariantMap saved{{"page",page.toString()},{"title",guard->radioTitle_},{"track",state.track},
+                            {"seconds",state.seconds},{"playing",state.playing}};
+          auto settings = app_settings();
+          if (settings.value("focus/radioSession").toMap()!=saved) settings.setValue("focus/radioSession",saved);
+        });
+      });
+      radioCheckpoint_->start(1500);
+    }
     control_focus_radio(*window, QStringLiteral("mode:") + app_settings().value("focus/radioMode", "sequence").toString());
     updateRadioButton();
 #else
@@ -464,88 +487,293 @@ class FocusTools final : public QWidget {
   }
 
   void addNeteaseLink() {
-    bool accepted = false;
-    auto* parent = status_->window();
-    const QString link = QInputDialog::getText(parent,label("添加网易云链接","Add NetEase link"),
+    const auto ask = [this](const QString& title, const QString& prompt) -> std::optional<QString> {
+      QInputDialog dialog(status_->window());
+      dialog.setInputMode(QInputDialog::TextInput);
+      dialog.setWindowTitle(title);
+      dialog.setLabelText(prompt);
+      dialog.adjustSize();
+      position_popup_below(*radioButton_, dialog);
+      if (dialog.exec() != QDialog::Accepted) return std::nullopt;
+      return dialog.textValue().trimmed();
+    };
+    const auto link = ask(label("添加网易云链接","Add NetEase link"),
         label("粘贴可免费播放的网易云歌单或播客链接（仅限非 VIP 内容）",
-              "Paste a NetEase playlist or podcast link with free-to-play tracks (no VIP content)."),
-        QLineEdit::Normal,{},&accepted);
-    if (!accepted) return;
-    const auto page = neteasePage(link);
+              "Paste a NetEase playlist or podcast link with free-to-play tracks (no VIP content)."));
+    if (!link) return;
+    const auto page = neteasePage(*link);
     if (page.isEmpty()) {
       status_->showMessage(label("请输入 music.163.com 的歌单或电台链接",
                                 "Enter a playlist or radio URL from music.163.com"),5000);
       return;
     }
-    const auto name = QInputDialog::getText(parent,label("收藏名称","Bookmark name"),
-        label("给这个入口起个名字","Name this shortcut"),QLineEdit::Normal,{},&accepted).trimmed();
-    if (!accepted) return;
+    const auto name = ask(label("收藏名称","Bookmark name"), label("给这个入口起个名字","Name this shortcut"));
+    if (!name) return;
     auto settings = app_settings();
     auto bookmarks = settings.value("focus/radioBookmarks").toMap();
-    bookmarks.insert(page.toString(),name.isEmpty() ? label("我的网易云收藏","My NetEase collection") : name.left(70));
+    bookmarks.insert(page.toString(),name->isEmpty() ? label("我的网易云收藏","My NetEase collection") : name->left(70));
     settings.setValue("focus/radioBookmarks",bookmarks);
     status_->showMessage(label("链接已保存到「在线音乐」","Link saved in Online music"),4500);
   }
 
+#ifdef Q_OS_MACOS
+  static QString radioTime(qint64 seconds) {
+    const QString minutesAndSeconds = QStringLiteral("%1:%2")
+        .arg(seconds / 60 % 60, 2, 10, QLatin1Char('0')).arg(seconds % 60, 2, 10, QLatin1Char('0'));
+    return seconds < 3600 ? minutesAndSeconds : QString::number(seconds / 3600) + ':' + minutesAndSeconds;
+  }
+
+  void showRadioTracks(QMenu* parent, QWidget* anchor, QMainWindow* window) {
+    auto* detail = new QMenu(parent);
+    detail->setAttribute(Qt::WA_DeleteOnClose);
+    auto* action = new QWidgetAction(detail);
+    auto* tracks = new QListWidget(detail);
+    tracks->setObjectName(QStringLiteral("studioOnlineMusicTracks"));
+    tracks->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    tracks->setTextElideMode(Qt::ElideRight);
+    tracks->setFixedWidth(std::clamp(window->width()/3, 200, 460));
+    tracks->setFixedHeight(tracks->fontMetrics().height()+12);
+    action->setDefaultWidget(tracks);
+    detail->addAction(action);
+    const auto command = [this, window](QString command) {
+      pauseAmbienceForRadio();
+      radioPlaying_ = true;
+      updateRadioButton();
+      control_focus_radio(*window, command);
+    };
+    tracks->setToolTip(label("双击曲目开始播放", "Double-click a track to play"));
+    auto* empty = new QListWidgetItem(label("正在读取曲目…", "Loading tracks…"), tracks);
+    empty->setFlags(Qt::NoItemFlags);
+    auto* trackProbe = new QTimer(tracks);
+    auto* trackTimeout = new QTimer(tracks);
+    const auto cacheKey = QStringLiteral("focus/radioTracks/") + QString::fromLatin1(radioPage_.toEncoded().toHex());
+    const auto display = [target=QPointer(tracks), popup=QPointer(detail), window](const QStringList& titles, int current) {
+      if (!target || !popup || titles.isEmpty()) return;
+      if (target->property("titles").toStringList() != titles) {
+        target->setProperty("titles", titles);
+        target->clear();
+        for (const auto& title : titles) {
+          auto* item = new QListWidgetItem(title, target);
+          item->setToolTip(title);
+        }
+        const int height = std::clamp(target->sizeHintForRow(0)*titles.size()+2*target->frameWidth(),
+                                      qsizetype(24), qsizetype(std::max(24,window->height()/2-12)));
+        target->setFixedHeight(height);
+        popup->setFixedHeight(height + 2*popup->style()->pixelMetric(QStyle::PM_MenuPanelWidth));
+      }
+      if (current >= 0) target->setCurrentRow(current);
+    };
+    const auto cached = app_settings().value(cacheKey).toStringList();
+    display(cached, -1);
+    const auto loadTracks = [window, target=QPointer(tracks), cacheKey, display] {
+      if (!target || target->property("radioTrackProbePending").toBool()) return;
+      target->setProperty("radioTrackProbePending", true);
+      read_focus_radio_tracks(*window, [target, cacheKey, display](const QStringList& titles, int current) {
+        if (!target) return;
+        target->setProperty("radioTrackProbePending", false);
+        if (titles.isEmpty()) return;
+        display(titles, current);
+        auto settings = app_settings();
+        if (settings.value(cacheKey).toStringList()!=titles) settings.setValue(cacheKey,titles);
+      });
+    };
+    connect(trackProbe, &QTimer::timeout, tracks, loadTracks);
+    trackTimeout->setSingleShot(true);
+    connect(trackTimeout, &QTimer::timeout, tracks, [tracks, trackProbe] {
+      trackProbe->stop();
+      if (tracks->count() == 1 && tracks->item(0)->flags() == Qt::NoItemFlags)
+        tracks->item(0)->setText(label("此来源未提供曲目列表", "No tracks available from this source"));
+    });
+    connect(detail, &QMenu::aboutToHide, trackProbe, &QTimer::stop);
+    connect(detail, &QMenu::aboutToHide, trackTimeout, &QTimer::stop);
+    trackProbe->start(900);
+    trackTimeout->start(12000);
+    loadTracks();
+    connect(tracks, &QListWidget::itemActivated, tracks, [this, window, tracks, command](QListWidgetItem* item) {
+      if (item && item->flags().testFlag(Qt::ItemIsEnabled))
+        read_focus_radio_tracks(*window, [guard=QPointer(tracks), owner=QPointer(this), command,
+                                       row=tracks->row(item), name=item->text()](const QStringList& live, int) {
+          if (!guard || !owner) return;
+          const int index = live.value(row)==name ? row : live.indexOf(name);
+          if (index>=0) command(QStringLiteral("track:%1").arg(index));
+          else owner->status_->showMessage(label("该曲目暂不可播放","Track currently unavailable"),3000);
+        });
+    });
+    connect(detail, &QMenu::aboutToHide, detail, &QObject::deleteLater);
+    detail->popup(QPoint(parent->frameGeometry().right()+1, anchor->mapToGlobal(QPoint()).y()));
+  }
+
+  void addRadioControls(QMenu* menu, QMainWindow* window) {
+    auto* action = new QWidgetAction(menu);
+    auto* player = new QWidget(menu);
+    player->setObjectName(QStringLiteral("studioOnlineMusicPlayer"));
+    auto* layout = new QVBoxLayout(player);
+    layout->setContentsMargins(10, 6, 10, 8);
+    layout->setSpacing(6);
+    auto* heading = new QLabel(radioTitle_, player);
+    player->setEnabled(radioReady_);
+    heading->setObjectName(QStringLiteral("studioOnlineMusicTitle"));
+    heading->setTextFormat(Qt::PlainText);
+    heading->setWordWrap(true);
+    layout->addWidget(heading);
+    const auto command = [this, window](QString command) {
+      pauseAmbienceForRadio();
+      radioPlaying_ = true;
+      updateRadioButton();
+      control_focus_radio(*window, command);
+    };
+    auto* buttons = new QHBoxLayout;
+    auto* previous = new QToolButton(player);
+    auto* play = new QToolButton(player);
+    auto* next = new QToolButton(player);
+    play->setObjectName(QStringLiteral("studioOnlineMusicPlay"));
+    previous->setText(QStringLiteral("⏮"));
+    next->setText(QStringLiteral("⏭"));
+    previous->setToolTip(label("上一首", "Previous track"));
+    next->setToolTip(label("下一首", "Next track"));
+    previous->setAccessibleName(previous->toolTip());
+    next->setAccessibleName(next->toolTip());
+    for (auto* button : {previous, play, next}) buttons->addWidget(button);
+    connect(previous, &QToolButton::clicked, player, [command] { command(QStringLiteral("prev")); });
+    connect(play, &QToolButton::clicked, player, [this] { setRadioPlaying(!radioPlaying_); });
+    connect(next, &QToolButton::clicked, player, [command] { command(QStringLiteral("next")); });
+    buttons->addStretch();
+    auto* modes = new QComboBox(player);
+    modes->setAccessibleName(label("播放方式", "Playback mode"));
+    for (const auto& [id, zh, en] : {std::tuple{"sequence","顺序播放","Play in order"},
+                                    {"repeat","列表循环","Repeat playlist"},
+                                    {"one","单曲循环","Repeat track"},
+                                    {"shuffle","随机播放","Shuffle"}})
+      modes->addItem(label(zh, en), QLatin1String(id));
+    int modeWidth = 0;
+    for (int i=0; i<modes->count(); ++i)
+      modeWidth = std::max(modeWidth, modes->fontMetrics().horizontalAdvance(modes->itemText(i)));
+    modes->setMinimumWidth(modeWidth + 52);
+    modes->view()->setMinimumWidth(modeWidth + 52);
+    modes->setCurrentIndex(std::max(0, modes->findData(app_settings().value("focus/radioMode", "sequence"))));
+    connect(modes, &QComboBox::activated, player, [modes, window] (int) {
+      const auto mode = modes->currentData().toString();
+      app_settings().setValue("focus/radioMode", mode);
+      control_focus_radio(*window, QStringLiteral("mode:") + mode);
+    });
+    buttons->addWidget(modes);
+    layout->addLayout(buttons);
+
+    auto* readout = new QLabel(player);
+    readout->setObjectName(QStringLiteral("studioOnlineMusicTime"));
+    layout->addWidget(readout);
+    auto* progress = new QSlider(Qt::Horizontal, player);
+    progress->setObjectName(QStringLiteral("studioOnlineMusicSeek"));
+    progress->setAccessibleName(label("播放进度", "Playback position"));
+    progress->setTracking(false);
+    progress->setRange(0, 0);
+    layout->addWidget(progress);
+    auto* volumeRow = new QHBoxLayout;
+    auto* volume = new QSlider(Qt::Horizontal, player);
+    volume->setObjectName(QStringLiteral("studioOnlineMusicVolume"));
+    set_themed_style(*volume, QStringLiteral(
+        "QSlider {background:transparent;border:0;padding:2px 0;min-height:20px;}"
+        "QSlider::groove:horizontal {height:4px;background:@field_border;border:0;border-radius:2px;}"
+        "QSlider::handle:horizontal {width:14px;height:14px;margin:-5px 0;background:@status_text;border:0;border-radius:7px;}"));
+    volume->setRange(0, 100);
+    volume->setValue(app_settings().value("focus/radioVolume", 100).toInt());
+    auto* volumeLabel = new QLabel(label("音乐音量", "Music volume"), player);
+    volumeLabel->setBuddy(volume);
+    auto* percent = new QLabel(player);
+    volumeRow->addWidget(volumeLabel);
+    volumeRow->addWidget(volume, 1);
+    volumeRow->addWidget(percent);
+    layout->addLayout(volumeRow);
+    const auto showVolume = [percent](int value) { percent->setText(QStringLiteral("%1%").arg(value)); };
+    showVolume(volume->value());
+    connect(volume, &QSlider::valueChanged, player, [showVolume, window](int value) {
+      showVolume(value);
+      app_settings().setValue("focus/radioVolume", value);
+      set_focus_radio_volume(*window, value);
+    });
+    connect(progress, &QSlider::sliderMoved, player, [=](int value) {
+      readout->setText(radioTime(value) + " / " + radioTime(progress->maximum()));
+    });
+    connect(progress, &QSlider::valueChanged, player, [owner=QPointer(this), window](int value) {
+      seek_focus_radio(*window, value, [owner](bool ok) {
+        if (owner && !ok) owner->status_->showMessage(label("此来源暂时无法跳转到这段进度",
+                                                          "This source cannot seek to that position."), 3000);
+      });
+    });
+    auto* poll = new QTimer(player);
+    const auto refresh = [owner=QPointer(this), window, guard=QPointer(player), play, progress, readout] {
+      read_focus_radio_playback(*window, [=](FocusRadioPlayback state) {
+        if (!owner || !guard) return;
+        if (state.track >= 0 || state.duration > 0) owner->radioPlaying_ = state.playing;
+        owner->updateRadioButton();
+        play->setIcon(owner->playbackIcon(owner->radioPlaying_));
+        play->setAccessibleName(owner->radioPlayButton_->accessibleName());
+        play->setToolTip(play->accessibleName());
+        if (progress->isSliderDown()) return;
+        const QSignalBlocker blocker(progress);
+        progress->setRange(0, int(state.duration));
+        progress->setValue(int(state.seconds));
+        progress->setEnabled(state.seekable);
+        const auto explanation = label("此来源暂时不支持拖动进度", "This source does not currently support seeking");
+        progress->setToolTip(state.seekable ? QString{} : explanation);
+        readout->setText(radioTime(state.seconds) + " / " +
+            (state.duration > 0 ? radioTime(state.duration) : QStringLiteral("—")));
+        readout->setToolTip(state.seekable ? QString{} : explanation);
+        if (!state.seekable && state.duration > 0) readout->setText(readout->text() + " · " + explanation);
+      });
+    };
+    connect(poll, &QTimer::timeout, player, refresh);
+    connect(menu, &QMenu::aboutToHide, poll, &QTimer::stop);
+    poll->start(650);
+    refresh();
+    action->setDefaultWidget(player);
+    menu->addAction(action);
+  }
+#endif
+
   void updateRadioMenu(QMenu* menu) {
     menu->clear();
+    const auto addSource = [this,menu](const QUrl& url, const QString& title) {
+#ifdef Q_OS_MACOS
+      auto* source = new QWidgetAction(menu);
+      source->setText(title);
+      auto* button = new QPushButton(title, menu);
+      set_themed_style(*button, QStringLiteral("QPushButton{text-align:left;padding:5px 12px;background:transparent;border:0;} QPushButton:hover,QPushButton:focus{background:@button_hover_bg;}"));
+      source->setDefaultWidget(button);
+      menu->addAction(source);
+
+      const auto choose = [this,url,title,menu,button] {
+        if (!radioReady_ || radioPage_ != url) openRadio(url,title);
+        if (auto* player=menu->findChild<QWidget*>("studioOnlineMusicPlayer")) {
+          player->setEnabled(radioReady_);
+          if (auto* heading=player->findChild<QLabel*>("studioOnlineMusicTitle")) heading->setText(radioTitle_);
+        }
+        if (menu->isVisible() && radioReady_ && radioPage_ == url)
+          if (auto* window = qobject_cast<QMainWindow*>(status_->window())) showRadioTracks(menu, button, window);
+      };
+      connect(button,&QPushButton::clicked,this,choose);
+      connect(source,&QAction::triggered,this,choose);
+#else
+      menu->addAction(title,this,[this,url,title]{openRadio(url,title);});
+#endif
+    };
     const auto playlist = label("冒险岛 AI 翻奏音乐 BGM","MapleStory AI Covers BGM");
     const QUrl radio(QStringLiteral("https://music.163.com/#/djradio?id=1502968985"));
-    menu->addAction(playlist,this,[this,radio,playlist] { openRadio(radio,playlist); });
+    addSource(radio, playlist);
     const auto podcast = label("老罗的十字路口", "Luo Yonghao’s Crossroads");
     const auto crossroads = neteasePage(QStringLiteral("https://music.163.com/djradio?id=1228129846"));
-    menu->addAction(podcast, this, [this, crossroads, podcast] { openRadio(crossroads, podcast); });
+    addSource(crossroads, podcast);
     const auto bookmarks = app_settings().value("focus/radioBookmarks").toMap();
     for (auto it = bookmarks.cbegin(); it != bookmarks.cend(); ++it) {
       const auto url = neteasePage(it.key());
       if (url.isEmpty() || url == radio || url == crossroads) continue;
       const auto name = it.value().toString();
-      menu->addAction(name,this,[this,url,name] { openRadio(url,name); });
+      addSource(url,name);
     }
     menu->addSeparator();
 #ifdef Q_OS_MACOS
-    if (auto* window = qobject_cast<QMainWindow*>(status_->window()); window && radioReady_) {
-      const auto command = [this, window](QString action) {
-        if (action == "prev" || action == "next" || action.startsWith("track:")) {
-          pauseAmbienceForRadio();
-          radioPlaying_ = true;
-          updateRadioButton();
-        }
-        control_focus_radio(*window, action);
-      };
-      menu->addAction(label("上一首","Previous track"),menu,[command] { command(QStringLiteral("prev")); });
-      menu->addAction(label("下一首","Next track"),menu,[command] { command(QStringLiteral("next")); });
-      auto* modes = menu->addMenu(label("播放方式","Playback mode"));
-      auto* mode_group = new QActionGroup(modes);
-      for (const auto& [id,zh,en] : {std::tuple{"sequence","顺序播放","Play in order"},
-                                    {"repeat","列表循环","Repeat playlist"},
-                                    {"one","单曲循环","Repeat track"},
-                                    {"shuffle","随机播放","Shuffle"}}) {
-        auto* item = modes->addAction(label(zh,en));
-        item->setCheckable(true);
-        item->setChecked(app_settings().value("focus/radioMode","sequence").toString() == QLatin1String(id));
-        mode_group->addAction(item);
-        connect(item,&QAction::triggered,modes,[id,command] {
-          app_settings().setValue("focus/radioMode",QLatin1String(id));
-          command(QStringLiteral("mode:") + QLatin1String(id));
-        });
-      }
-      auto* tracks = menu->addMenu(label("当前歌单曲目","Tracks"));
-      auto* waiting = tracks->addAction(label("正在读取曲目…","Loading tracks…"));
-      waiting->setEnabled(false);
-      read_focus_radio_tracks(*window, [target=QPointer<QMenu>(tracks),command](QStringList titles,int current) {
-        if (!target) return;
-        target->clear();
-        if (titles.isEmpty()) {
-          target->addAction(label("此来源未提供曲目列表","The source did not expose its tracks"))->setEnabled(false);
-          return;
-        }
-        for (int i=0; i<titles.size(); ++i)
-          target->addAction((i==current ? QStringLiteral("▶  ") : QString()) + titles[i],target,[command,i] {
-            command(QStringLiteral("track:%1").arg(i));
-          });
-      });
-    }
+    if (auto* window = qobject_cast<QMainWindow*>(status_->window()); window)
+      addRadioControls(menu, window);
 #endif
     menu->addAction(label("添加网易云链接…","Add NetEase link…"),this,[this] {
       if (popup_) popup_->close();
@@ -725,6 +953,8 @@ class FocusTools final : public QWidget {
 
   QStatusBar* status_;
   QToolButton *timerButton_, *soundButton_, *playbackButton_;
+  QTimer* radioCheckpoint_ = nullptr;
+  QUrl radioPage_;
   QToolButton* radioButton_ = nullptr;
   QToolButton* radioPlayButton_ = nullptr;
   QPointer<QFrame> popup_;

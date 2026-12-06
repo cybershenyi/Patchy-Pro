@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/layer.hpp"
 #include "formats/metadata/xmp.hpp"
 #include "ui/app_settings.hpp"
 #include "support/network_path.hpp"
@@ -85,17 +86,28 @@ bool store(FileInfo& info, QJsonObject order, bool updateLocal = true) {
   return true;
 }
 
+inline int countEditableTextLayers(const std::vector<Layer>& layers) {
+  int count = 0;
+  for (const auto& layer : layers) {
+    if (layer.kind() == LayerKind::Text) ++count;
+    count += countEditableTextLayers(layer.children());
+  }
+  return count;
+}
+
 template <typename FileInfo>
-void updateProjectTiming(const FileInfo& info, const QString& path, const EditSessionClock& clock) {
+void updateProjectTiming(const FileInfo& info, const QString& path, const EditSessionClock& clock,
+                         std::optional<int> textLayerCount = {}) {
   auto order = forDocument(info);
   if (order.isEmpty()) return;
-  if (!path.isEmpty()) {
+  if (!path.isEmpty() && (EditSessionClock::isPsd(path) || !EditSessionClock::isPsd(order["path"].toString()))) {
     order["path"] = path;
     order["project"] = QFileInfo(path).fileName();
   }
   if (order["started"].toString().isEmpty()) order["started"] = clock.start.toString(Qt::ISODate);
   order["ended"] = QDateTime::currentDateTime().toString(Qt::ISODate);
   order["editMs"] = clock.total();
+  if (textLayerCount) order["textLayerCount"] = *textLayerCount;
   auto list = orders();
   list[order["id"].toString()] = order;
   app_settings().setValue(kLocalOrders, QJsonDocument(list).toJson(QJsonDocument::Compact));
@@ -310,6 +322,37 @@ class LedgerDashboard final : public QFrame {
   std::function<void()> retranslate;
 };
 
+inline constexpr int kLedgerEditorTextRole = Qt::UserRole + 1;
+
+class LedgerCellEditor final : public QStyledItemDelegate {
+ public:
+  using QStyledItemDelegate::QStyledItemDelegate;
+  std::function<bool(const QModelIndex&, const QString&)> save;
+  [[nodiscard]] bool editing() const { return editor_ && editor_->isVisible(); }
+
+  QWidget* createEditor(QWidget* parent, const QStyleOptionViewItem&, const QModelIndex&) const override {
+    auto* edit = new QLineEdit(parent);
+    edit->setObjectName(QStringLiteral("welcomeIncomeCellEditor"));
+    edit->setFrame(false);
+    editor_ = edit;
+    return edit;
+  }
+
+  void setEditorData(QWidget* editor, const QModelIndex& index) const override {
+    auto* field = static_cast<QLineEdit*>(editor);
+    field->setAlignment(Qt::AlignCenter);
+    field->setText(index.data(kLedgerEditorTextRole).toString());
+    field->selectAll();
+  }
+
+  void setModelData(QWidget* editor, QAbstractItemModel*, const QModelIndex& index) const override {
+    if (save) save(index, static_cast<QLineEdit*>(editor)->text().trimmed());
+  }
+
+ private:
+  mutable QPointer<QLineEdit> editor_;
+};
+
 inline LedgerDashboard* dashboard(QWidget* parent) {
   auto* card=new LedgerDashboard(parent);
   card->setObjectName(QStringLiteral("welcomeProjectLedger"));
@@ -324,22 +367,48 @@ inline LedgerDashboard* dashboard(QWidget* parent) {
   toggle->setAutoRaise(true);
   top->addWidget(toggle,0,Qt::AlignLeft);
   auto* content=new QWidget(card);
-  auto* layout=new QVBoxLayout(content);
-  layout->setContentsMargins(0,4,0,0);
-  auto* controls=new QHBoxLayout;
-  auto* date=new QDateEdit(QDate::currentDate(),content);
-  date->setMinimumWidth(136);
-  date->setFocusPolicy(Qt::ClickFocus);
-  date->setCalendarPopup(true);
-  date->setDisplayFormat("yyyy-MM-dd");
-  auto* copy=new QPushButton(label("复制汇总","Copy summary"),content);
+  auto* columns = new QHBoxLayout(content);
+  columns->setContentsMargins(0, 4, 0, 0);
+  columns->setSpacing(12);
+  auto* calendarPanel = new QWidget(content);
+  auto* calendarLayout = new QVBoxLayout(calendarPanel);
+  calendarLayout->setContentsMargins(0, 0, 0, 0);
+  auto* date = new QCalendarWidget(calendarPanel);
+  date->setObjectName("welcomeIncomeCalendar");
+  date->setVerticalHeaderFormat(QCalendarWidget::NoVerticalHeader);
+  date->setSelectedDate(QDate::currentDate());
+  for (auto* nav:date->findChildren<QToolButton*>()) {
+    const auto name=nav->objectName();
+    if (name=="qt_calendar_prevmonth" || name=="qt_calendar_nextmonth") {
+      nav->setIcon(QIcon());
+      nav->setArrowType(name=="qt_calendar_prevmonth" ? Qt::LeftArrow : Qt::RightArrow);
+    }
+    set_themed_style(*nav,QStringLiteral("QToolButton{background:transparent;border:0;padding:3px 6px;} QToolButton:hover{background:@button_hover_bg;}"));
+  }
+  auto* todayButton = new QPushButton(calendarPanel);
+  auto* projectCount = new QLabel(calendarPanel);
+  calendarLayout->addWidget(date);
+  calendarLayout->addWidget(todayButton);
+  calendarLayout->addWidget(projectCount);
+  calendarLayout->addStretch();
+  columns->addWidget(calendarPanel);
+  auto* results = new QWidget(content);
+  auto* layout = new QVBoxLayout(results);
+  layout->setContentsMargins(0, 0, 0, 0);
+  columns->addWidget(results, 1);
+  auto* controls = new QHBoxLayout;
+  auto* copy = new QPushButton(label("复制汇总", "Copy summary"), results);
   auto* summary=new QLabel(content);
   summary->setTextFormat(Qt::PlainText);
-  controls->addWidget(date);controls->addWidget(summary,1);controls->addWidget(copy);
+  summary->setWordWrap(true);
+  controls->addWidget(summary, 1);
+  controls->addWidget(copy);
   layout->addLayout(controls);
-  auto* table = new QTableWidget(0, 7, content);
+  auto* table = new QTableWidget(0, 8, results);
   table->setObjectName("welcomeIncomeOrders");
-  table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+  table->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
+  auto* cell_editor = new LedgerCellEditor(table);
+  table->setItemDelegate(cell_editor);
   table->setSelectionBehavior(QAbstractItemView::SelectRows);
   table->setAlternatingRowColors(true);
   table->setShowGrid(false);
@@ -352,7 +421,7 @@ inline LedgerDashboard* dashboard(QWidget* parent) {
   header->setSectionResizeMode(QHeaderView::Interactive);
   header->setMinimumSectionSize(56);
   header->setStretchLastSection(false);
-  constexpr int defaultWidths[]{96, 244, 112, 116, 116, 112, 128};
+  constexpr int defaultWidths[]{82, 195, 102, 102, 102, 100, 114, 90};
   constexpr auto widthSetting = "studio/ledger/columnWidths";
   const auto storedWidths = app_settings().value(widthSetting).toList();
   for (int column = 0; column < table->columnCount(); ++column) {
@@ -369,26 +438,33 @@ inline LedgerDashboard* dashboard(QWidget* parent) {
       "QTableWidget {background:@field_bg;alternate-background-color:@panel_inset_bg;color:@text_primary;"
       "border:0;selection-background-color:@tab_selected_bg;selection-color:@text_primary;}"
       "QHeaderView::section {background:@panel_bg;color:@text_secondary;border:0;padding:4px 8px;}"));
+  auto* edit_feedback = new QLabel(results);
+  edit_feedback->setObjectName(QStringLiteral("welcomeIncomeEditFeedback"));
+  edit_feedback->setWordWrap(true);
+  edit_feedback->hide();
+  layout->addWidget(edit_feedback);
   layout->addWidget(table);
   top->addWidget(content);
   content->hide();
   const auto headings = [] {
     return QStringList{label("客户","Customer"),label("项目","Project"),label("订单金额","Order amount"),
       label("开始时间","Started"),label("结束时间","Ended"),label("累计用时","Editing time"),
-      label("折算时薪","Hourly equivalent")};
+      label("折算时薪","Hourly equivalent"), label("文字图层","Text layers")};
   };
   const auto rate = [](double cents, double milliseconds) {
     if (milliseconds <= 0) return QStringLiteral("—");
     return QStringLiteral("¥%1").arg(QLocale().toString(cents * 36000. / milliseconds, 'f', 2)) +
         label("/小时","/h");
   };
+  const auto savedKeys = QStringList{"customer", "projectOverride", "fee", "startedOverride",
+      "endedOverride", "editMsOverride", QString{}, "textLayerCountOverride"};
   const auto refresh = [=] {
     qint64 dailyIncome = 0, monthlyIncome = 0, selectedFees = 0;
     double timedFees = 0, timedMilliseconds = 0;
     QStringList copyRows;
     const auto list = orders();
     const QDate today = QDate::currentDate();
-    const auto shown = date->date().toString(Qt::ISODate);
+    const auto shown = date->selectedDate().toString(Qt::ISODate);
     const auto now = QDateTime::currentDateTime();
     table->setRowCount(0);
     for (const auto& entry : list) {
@@ -414,7 +490,8 @@ inline LedgerDashboard* dashboard(QWidget* parent) {
           classify_path_location(rawPath.toUtf8().toStdString()).kind == PathLocationKind::Local ? rawPath : QString{};
       const auto cached = path.isEmpty() ? QVariantList{} :
           app_settings().value(EditSessionClock::checkpointKey(path)).toList();
-      const auto duration = std::max(order["editMs"].toInteger(), cached.value(0).toLongLong());
+      const auto duration = order["editMsOverride"].isDouble() ? order["editMsOverride"].toInteger()
+          : std::max(order["editMs"].toInteger(), cached.value(0).toLongLong());
       if (hasFee && duration > 0) {
         timedFees += cents;
         timedMilliseconds += duration;
@@ -424,17 +501,32 @@ inline LedgerDashboard* dashboard(QWidget* parent) {
         if (!time.isValid()) return QStringLiteral("—");
         return time.toString(time.date() == now.date() ? "HH:mm:ss" : "MM-dd HH:mm");
       };
-      const auto project = !path.isEmpty() && !QFileInfo::exists(path)
-          ? label("已删除项目","Deleted project") : order["project"].toString();
+      const auto project = order["projectOverride"].toString(order["project"].toString());
+      const auto textLayers = order.contains("textLayerCountOverride") ? order["textLayerCountOverride"] : order["textLayerCount"];
       const QStringList row{order["customer"].toString(), project,
-        hasFee ? money(cents,"CNY") : QStringLiteral("—"), displayTime(order["started"]),
-        displayTime(order["ended"]), duration > 0 ? EditSessionClock::duration(duration) : QStringLiteral("—"),
-        hasFee ? rate(cents, duration) : QStringLiteral("—")};
+        hasFee ? money(cents,"CNY") : QStringLiteral("—"),
+        displayTime(order.value("startedOverride").isString() ? order["startedOverride"] : order["started"]),
+        displayTime(order.value("endedOverride").isString() ? order["endedOverride"] : order["ended"]),
+        duration > 0 ? EditSessionClock::duration(duration) : QStringLiteral("—"),
+        hasFee ? rate(cents, duration) : QStringLiteral("—"),
+        textLayers.isDouble() ? QString::number(textLayers.toInt()) : QStringLiteral("—")};
       const int r = table->rowCount();
       table->insertRow(r);
       for (int i = 0; i < row.size(); ++i) {
         auto* cell = new QTableWidgetItem(row.at(i));
         cell->setTextAlignment(Qt::AlignCenter);
+        cell->setData(Qt::UserRole, order["id"].toString());
+        if (i == 6) cell->setFlags(cell->flags() & ~Qt::ItemIsEditable);
+        auto editValue = row.at(i);
+        if (i == 2) editValue = hasFee ? units(cents) : QString{};
+        if (i == 3 || i == 4) {
+          const auto base = i == 3 ? "started" : "ended";
+          const auto timestamp = order.value(savedKeys[i]).toString(order.value(base).toString());
+          editValue = QDateTime::fromString(timestamp, Qt::ISODate).toString(Qt::ISODate);
+        }
+        if (i == 5) editValue = duration > 0 ? EditSessionClock::duration(duration) : QString{};
+        if (i == 7 && !textLayers.isDouble()) editValue.clear();
+        cell->setData(kLedgerEditorTextRole, editValue);
         cell->setToolTip(i == 1 && !path.isEmpty() ? path : row.at(i));
         table->setItem(r, i, cell);
       }
@@ -442,6 +534,7 @@ inline LedgerDashboard* dashboard(QWidget* parent) {
     }
     toggle->setText(label("今日收入 ","Today's income ")+money(dailyIncome,"CNY")+
         label("  ·  本月收入 ","  ·  This month ")+money(monthlyIncome,"CNY")+(toggle->isChecked()?"  ⌃":"  ⌄"));
+    projectCount->setText(label("当日项目 %1", "%1 projects on this date").arg(table->rowCount()));
     summary->setText(label("订单金额 ","Order amount ")+money(selectedFees,"CNY")+
         label("  ·  平均时薪 ","  ·  Average hourly rate ")+rate(timedFees,timedMilliseconds));
     summary->setToolTip(label("平均时薪按有金额与耗时的项目合计计算：订单金额合计 ÷ 累计用时。",
@@ -452,20 +545,96 @@ inline LedgerDashboard* dashboard(QWidget* parent) {
   };
   card->retranslate=[=] {
     copy->setText(label("复制汇总","Copy summary"));
+    todayButton->setText(label("回到今天","Today"));
     table->setHorizontalHeaderLabels(headings());
     refresh();
   };
   QObject::connect(toggle,&QToolButton::toggled,card,[=](bool open){content->setVisible(open);refresh();});
-  QObject::connect(date,&QDateEdit::dateChanged,card,refresh);
+  QObject::connect(date, &QCalendarWidget::selectionChanged, card, refresh);
+  QObject::connect(todayButton, &QPushButton::clicked, card, [date] {
+    date->setSelectedDate(QDate::currentDate());
+  for (auto* nav:date->findChildren<QToolButton*>()) {
+    const auto name=nav->objectName();
+    if (name=="qt_calendar_prevmonth" || name=="qt_calendar_nextmonth") {
+      nav->setIcon(QIcon());
+      nav->setArrowType(name=="qt_calendar_prevmonth" ? Qt::LeftArrow : Qt::RightArrow);
+    }
+    set_themed_style(*nav,QStringLiteral("QToolButton{background:transparent;border:0;padding:3px 6px;} QToolButton:hover{background:@button_hover_bg;}"));
+  }
+    date->showSelectedDate();
+  });
+  cell_editor->save = [=](const QModelIndex& cell, const QString& text) {
+    const int column = cell.column();
+    if (!cell.isValid() || column < 0 || column >= savedKeys.size() || savedKeys[column].isEmpty()) return false;
+    const auto id = cell.data(Qt::UserRole).toString();
+    auto latest = orders();
+    auto edited = latest.value(id).toObject();
+    if (edited.isEmpty()) return false;
+    const auto key = savedKeys[column];
+    bool valid = true;
+    if (text.isEmpty()) {
+      edited.remove(key);
+    } else if (column == 2) {
+      const auto amount = inputAmount(text);
+      valid = amount.has_value();
+      if (valid) edited[key] = *amount;
+    } else if (column == 3 || column == 4) {
+      auto timestamp = QDateTime::fromString(text, Qt::ISODate);
+      if (!timestamp.isValid()) {
+        const auto time = QTime::fromString(text, text.count(u':') == 1 ? "H:mm" : "H:mm:ss");
+        const auto stored = QDateTime::fromString(cell.data(kLedgerEditorTextRole).toString(), Qt::ISODate);
+        if (time.isValid()) {
+          timestamp = stored.isValid() ? stored : QDateTime(date->selectedDate(), time);
+          timestamp.setTime(time);
+        }
+      }
+      valid = timestamp.isValid();
+      if (valid) edited[key] = timestamp.toString(Qt::ISODate);
+    } else if (column == 5 || column == 7) {
+      auto amount = text.toLongLong(&valid);
+      if (column==5 && text.contains(':')) {
+        const auto parts=text.split(':');
+        static const QRegularExpression durationPattern(QStringLiteral("^[0-9]{1,9}:[0-5][0-9]:[0-5][0-9]$"));
+        valid=durationPattern.match(text).hasMatch();
+        if (valid) amount=parts[0].toLongLong()*3600+parts[1].toInt()*60+parts[2].toInt();
+      }
+      valid = valid && amount >= 0 && amount <= 999999999;
+      if (valid) edited[key] = column == 5 ? amount * 1000 : amount;
+    } else {
+      edited[key] = text;
+    }
+    if (!valid) {
+      const auto message = column == 5 ? label("请用 时:分:秒 填写，留空恢复自动。", "Enter hours:minutes:seconds. Clear the field to use recorded time.") :
+          column == 7 ? label("请输入非负整数，留空恢复自动。", "Enter a non-negative integer or clear to use the automatic count.") :
+          column == 3 || column == 4 ? label("请输入 HH:mm 或 HH:mm:ss。", "Enter HH:mm or HH:mm:ss.") :
+          label("请输入有效金额，最多两位小数。", "Enter an amount with up to two decimal places.");
+      edit_feedback->setText(message);
+      edit_feedback->show();
+      return false;
+    }
+    edit_feedback->hide();
+    // An unedited value must not turn automatically tracked fields into manual overrides.
+    if (!text.isEmpty() && text == cell.data(kLedgerEditorTextRole).toString()) return true;
+    latest[id] = edited;
+    const auto blob = QJsonDocument(latest).toJson(QJsonDocument::Compact);
+    app_settings().setValue(kLocalOrders, blob);
+    const auto row = cell.row();
+    QTimer::singleShot(0, card, [=] {
+      card->setProperty("ledgerSnapshot", blob);
+      refresh();
+      if (table->rowCount() > row) table->setCurrentCell(row, column);
+    });
+    return true;
+  };
   QObject::connect(copy,&QPushButton::clicked,card,[copy]{QApplication::clipboard()->setText(copy->property("ledgerText").toString());});
   auto* update=new QTimer(card);
   update->setInterval(1000);
   QObject::connect(update,&QTimer::timeout,card,[=] {
-    if (!card->isVisible()) return;
+    if (!card->isVisible() || cell_editor->editing()) return;
     const auto raw=app_settings().value(kLocalOrders).toByteArray();
     const auto today=QDate::currentDate();
     if (raw==card->property("ledgerSnapshot").toByteArray() && today==card->property("ledgerToday").toDate()) return;
-    if (date->date()==card->property("ledgerToday").toDate()) date->setDate(today);
+    if (date->selectedDate()==card->property("ledgerToday").toDate()) date->setSelectedDate(today);
     card->setProperty("ledgerSnapshot",raw);card->setProperty("ledgerToday",today);
     refresh();
   });

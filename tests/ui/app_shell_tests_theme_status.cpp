@@ -725,13 +725,16 @@ void ui_blocking_refusal_shows_error_status_and_info_clears_it() {
   patchy::ui::MainWindow window;
   show_window(window);
 
-  require_action(window, "filterConvertForSmartFiltersAction")->trigger();
-  QApplication::processEvents();
-  require_action(window, "filterLiquifyAction")->trigger();
+  auto* canvas = patchy::ui::MainWindowTestAccess::canvas(window);
+  CHECK(canvas != nullptr);
+  canvas->set_quick_mask_active(true);
+  auto* liquify = require_action(window, "filterLiquifyAction");
+  liquify->setEnabled(true);
+  liquify->trigger();
   QApplication::processEvents();
 
   CHECK(window.statusBar()->currentMessage() ==
-        QStringLiteral("Rasterize the Smart Object before using Liquify"));
+        QStringLiteral("Liquify is unavailable in Quick Mask mode"));
   auto* bar = qobject_cast<patchy::ui::ZoomStatusBar*>(window.statusBar());
   CHECK(bar != nullptr);
   CHECK(bar->error_message_active());

@@ -347,6 +347,11 @@ bool patch_schema_settings(DescriptorObject& filter, const SmartFilterSchema& sc
   return true;
 }
 
+// Patchy's mesh stays separate from the unmodeled Photoshop Liquify case.
+constexpr char kLiquifyFilterClass[] = "org.patchy.liquify";
+constexpr std::uint32_t kLiquifyFilterId = 0x504c5131U;  // PLQ1
+constexpr char kLiquifyMeshKey[] = "patchyLiquifyMesh";
+
 struct SmartFilterDescriptorSpec {
   std::optional<double> radius;
   double minimum_radius{0.1};
@@ -372,6 +377,7 @@ struct SmartFilterDescriptorSpec {
   const AdjustmentSettings* adjustment{nullptr};
   // Filter Gallery entries (psd_smart_filter_gallery.hpp) patch their effects in place.
   const FilterGallerySmartFilter* gallery{nullptr};
+  const LiquifyMesh* liquify{nullptr};
   // Table-described filters author every schema field in schema order.
   const SmartFilterSchema* schema{nullptr};
   const SchemaSmartFilter* schema_settings{nullptr};
@@ -389,7 +395,16 @@ struct SmartFilterDescriptorSpec {
 std::optional<SmartFilterDescriptorSpec>
 smart_filter_descriptor_spec(const SmartFilterEntry &entry) {
   SmartFilterDescriptorSpec spec;
-  if (entry.kind == SmartFilterKind::GaussianBlur) {
+  if (entry.kind == SmartFilterKind::Liquify) {
+    const auto* mesh = std::get_if<LiquifyMesh>(&entry.parameters);
+    if (mesh == nullptr || mesh->width() <= 0 || mesh->height() <= 0) return std::nullopt;
+    spec.liquify = mesh;
+    spec.default_entry_name = "Liquify";
+    spec.filter_name = "Patchy Liquify";
+    spec.filter_class_id = kLiquifyFilterClass;
+    spec.filter_class_id_long_form = true;
+    spec.filter_id = kLiquifyFilterId;
+  } else if (entry.kind == SmartFilterKind::GaussianBlur) {
     const auto* gaussian =
         std::get_if<GaussianBlurSmartFilter>(&entry.parameters);
     if (gaussian == nullptr) {
@@ -697,6 +712,12 @@ make_smart_filter_entry_descriptor(const SmartFilterEntry &entry) {
       spec->filter_class_id != nullptr ? spec->filter_class_id : "",
       spec->filter_class_id_long_form,
       spec->filter_name != nullptr ? spec->filter_name : "");
+  if (spec->liquify != nullptr) {
+    DescriptorValue data;
+    data.type = DescriptorValue::Type::Raw;
+    data.raw_value = spec->liquify->encode();
+    add_smart_filter_value(*filter.object_value, kLiquifyMeshKey, true, std::move(data));
+  }
   if (spec->highlight_strength.has_value()) {
     add_smart_filter_value(
         *filter.object_value, "Hghl", false,
@@ -1069,6 +1090,11 @@ bool patch_smart_filter_descriptor(
     opacity->double_value = std::clamp(entry.opacity, 0.0, 1.0) * 100.0;
     mode->enum_value = std::string(blend_mode_lfx2_string(entry.blend_mode));
     mode->enum_value_long_form = true;
+    if (spec->liquify != nullptr) {
+      auto* data = const_cast<DescriptorValue*>(descriptor_value(*filter, kLiquifyMeshKey));
+      if (data == nullptr || data->type != DescriptorValue::Type::Raw || data->raw_is_alias) return false;
+      data->raw_value = spec->liquify->encode();
+    }
     if (spec->schema != nullptr && filter != nullptr &&
         !patch_schema_settings(*filter, *spec->schema, *spec->schema_settings)) {
       return false;
@@ -1456,7 +1482,17 @@ std::optional<SmartFilterStack> smart_filter_stack_from_descriptor(
       if (filter != nullptr) {
         entry.native_class_id = filter->class_id;
       }
-      if (filter != nullptr && filter->class_id == "UnsM" &&
+      if (filter != nullptr && filter->class_id == kLiquifyFilterClass && entry.native_filter_id == kLiquifyFilterId) {
+        const auto* data = descriptor_value(*filter, kLiquifyMeshKey);
+        auto mesh = (data && data->type == DescriptorValue::Type::Raw && !data->raw_is_alias)
+                        ? LiquifyMesh::decode(data->raw_value) : std::nullopt;
+        if (mesh) {
+          entry.kind = SmartFilterKind::Liquify;
+          entry.parameters = std::move(*mesh);
+        } else {
+          entry_supported = false;
+        }
+      } else if (filter != nullptr && filter->class_id == "UnsM" &&
           entry.native_filter_id == 0x556e734dU) {
         const auto *amount = descriptor_value_either(*filter, "Amnt", "amount");
         const auto *radius = descriptor_value_either(*filter, "Rds ", "Rds");

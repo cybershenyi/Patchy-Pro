@@ -14,6 +14,7 @@
 #include "ui/dialog_utils.hpp"
 
 #include <QAction>
+#include <QApplication>
 #include <QPointer>
 #include <QCursor>
 #include <QDialog>
@@ -40,7 +41,9 @@
 @end
 
 bool patchy::ui::animate_export_photo(QWidget* owner, const QPixmap& picture, QRectF from,
-                                      QRectF to, QRectF source, int duration) {
+                                      QRectF to, QRectF source, int duration, ExportCardEffect effect) {
+  const bool archive = effect == ExportCardEffect::Archive;
+  const bool paired = archive || effect == ExportCardEffect::ArchiveReceipt;
   if (QGuiApplication::platformName()!=QStringLiteral("cocoa") || picture.isNull()) return false;
   NSView* parent = reinterpret_cast<NSView*>(owner->window()->winId());
   if (!parent.window || NSIsEmptyRect(parent.bounds)) return false;
@@ -51,7 +54,7 @@ bool patchy::ui::animate_export_photo(QWidget* owner, const QPixmap& picture, QR
   [parent addSubview:overlay positioned:NSWindowAbove relativeTo:nil];
   auto* root = overlay.layer;
   auto* photo = [CALayer layer];
-  photo.name = @"patchy.export.lift";
+  photo.name = archive ? @"patchy.export.archive" : @"patchy.export.lift";
   photo.contents = (id)bitmap;
   CGImageRelease(bitmap);
   photo.contentsGravity = kCAGravityResize;
@@ -68,9 +71,10 @@ bool patchy::ui::animate_export_photo(QWidget* owner, const QPixmap& picture, QR
   const QRectF normalized(source.x()/picture.width(),source.y()/picture.height(),
                           source.width()/picture.width(),source.height()/picture.height());
   const auto mix=[](QRectF a,QRectF b,double t){return QRectF(a.topLeft()*(1-t)+b.topLeft()*t,a.size()*(1-t)+b.size()*t);};
-  for (int i=0;i<=48;++i) {
-    const double t=i/48.;
-    const auto [rect, travel, elevation] = export_photo_frame(from,to,t);
+  const int sampleCount = paired ? 72 : 48;
+  for (int i=0;i<=sampleCount;++i) {
+    const double t=double(i)/sampleCount;
+    const auto [rect, travel, elevation] = export_photo_frame(from,to,t,effect);
     const QPointF center = rect.center()*pointsPerQtUnit;
     const auto bounds=CGRectMake(0,0,rect.width()*pointsPerQtUnit,rect.height()*pointsPerQtUnit);
     const CGFloat y = overlay.isFlipped ? NSMinY(overlay.bounds)+center.y() : NSMaxY(overlay.bounds)-center.y();
@@ -88,6 +92,7 @@ bool patchy::ui::animate_export_photo(QWidget* owner, const QPixmap& picture, QR
   photo.position=[[positions lastObject] pointValue];
   photo.bounds=[[sizes lastObject] rectValue];
   photo.shadowPath=(CGPathRef)[shadows lastObject];
+  if (archive) photo.shadowOpacity = 0.f;
   [root addSublayer:photo];
   for (NSString* key in @[@"position",@"bounds",@"contentsRect",@"shadowPath",@"shadowOpacity"]) {
     CAKeyframeAnimation* animation=[CAKeyframeAnimation animationWithKeyPath:key];
@@ -97,7 +102,7 @@ bool patchy::ui::animate_export_photo(QWidget* owner, const QPixmap& picture, QR
     [photo addAnimation:animation forKey:key];
   }
   [CATransaction commit];
-  [CATransaction flush];
+  if (!paired) [CATransaction flush];
   QObject::connect(owner,&QObject::destroyed,[overlay]{[overlay removeFromSuperview];[overlay release];});
   return true;
 }
@@ -328,6 +333,14 @@ private:
       return;
     }
     QWidget* parent_widget = dialog_.parentWidget();
+    if (const auto* handle = dialog_.windowHandle(); handle && handle->transientParent()) {
+      for (auto* candidate : QApplication::topLevelWidgets()) {
+        if (candidate->windowHandle() == handle->transientParent()) {
+          parent_widget = candidate;
+          break;
+        }
+      }
+    }
     NSWindow* parent = ns_window_for_widget(parent_widget != nullptr ? parent_widget->window() : nullptr);
     if (parent == nil || parent == child) {
       return;

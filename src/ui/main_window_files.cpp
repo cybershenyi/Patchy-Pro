@@ -7219,7 +7219,8 @@ protected:
 class QuickExportCard final : public QFrame {
  public:
   QuickExportCard(QWidget* window, const QString& path, const QPixmap& preview, QRect canvas, QRect visible,
-                  QString psd_path, std::function<void(const QString&, const QString&)> adopt_path)
+                  QString psd_path, std::function<void(const QString&, const QString&)> adopt_path,
+                  std::function<void()> landed = {})
       : QFrame(window), hoverMotion_(this), path_(QFileInfo(path).absoluteFilePath()),
         psd_path_(std::move(psd_path)), adopt_path_(std::move(adopt_path)) {
     setObjectName("quickExportCard");
@@ -7272,8 +7273,8 @@ class QuickExportCard final : public QFrame {
     name->setAlignment(Qt::AlignCenter);
     name->setAttribute(Qt::WA_TransparentForMouseEvents);
     tools->addWidget(name);
-    auto* actions = new QHBoxLayout;
-    actions->setSpacing(6);
+    auto* actions = new QVBoxLayout;
+    actions->setSpacing(3);
     tools->addLayout(actions);
     auto* viewButton = new QPushButton(MainWindow::tr("View preview"), this);
     viewButton->setObjectName("quickExportView");
@@ -7335,17 +7336,19 @@ class QuickExportCard final : public QFrame {
     arrangePhoto();
     reposition();
     const QRect landing(image_->mapTo(window, QPoint()), image_->size());
-    auto land=[self=QPointer(this)] {
+    auto land=[self=QPointer(this), landed=std::move(landed)] {
       if (!self || self->retired_) return;
       self->show(); self->raise();
       self->setHover(self->rect().contains(self->mapFromGlobal(QCursor::pos())));
+      if (landed) landed();
     };
     if (visible.isEmpty() || canvas.isEmpty()) { land(); return; }
     const QRectF source((visible.x()-canvas.x())*double(preview.width())/canvas.width(),
                         (visible.y()-canvas.y())*double(preview.height())/canvas.height(),
                         visible.width()*double(preview.width())/canvas.width(),
                         visible.height()*double(preview.height())/canvas.height());
-    transition_=new ExportCardMotion(window,preview,visible,landing,source,false,std::move(land));
+    transition_=new ExportCardMotion(window,preview,visible,landing,source,
+        psd_path_.isEmpty() ? ExportCardEffect::Receipt : ExportCardEffect::ArchiveReceipt, std::move(land));
   }
 
   void complete(const QImage& finalImage) {
@@ -7375,7 +7378,7 @@ class QuickExportCard final : public QFrame {
     const QRect dustOrigin = geometry();
     setEnabled(false);
     hide();
-    transition_=new ExportCardMotion(parentWidget(),dust,dustOrigin,{},{},true,[self=QPointer(this)] {
+    transition_=new ExportCardMotion(parentWidget(),dust,dustOrigin,{},{},ExportCardEffect::Dust,[self=QPointer(this)] {
       if (self) self->deleteLater();
     });
   }
@@ -7645,7 +7648,8 @@ static void show_export_receipt(QWidget* window, const QStringList& paths) {
 }
 
 void MainWindow::studio_quick_export(bool save_psd_and_close) {
-  if (!has_active_document() || preview_dialog_edit_locked() || property("studioExportSaving").toBool()) return;
+  if (!has_active_document() || preview_dialog_edit_locked() || property("studioExportSaving").toBool() ||
+      property("studioArchiveAnimating").toBool()) return;
   QPointer<CanvasWidget> target(canvas_);
   finish_active_text_editor();
   const QFileInfo source(session().path);
@@ -7678,24 +7682,26 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
   if (!prepare_directory(folder) || (save_psd_and_close && !prepare_directory(archive))) return;
   QStringList paths;
   QPointer<QuickExportCard> card;
-  const auto startCard = [&](const QString& path, const QPixmap& preview) {
+  const auto source_geometry = [this] {
+    const auto size = openai_canvas_size();
+    const QRect bounds(canvas_->widget_position_for_document_point({0, 0}),
+                       canvas_->widget_position_for_document_point({size.width(), size.height()}));
+    const auto mapped = [this](QRect rect) { return QRect(canvas_->mapTo(this, rect.topLeft()), rect.size()); };
+    return std::pair(mapped(bounds), mapped(bounds.intersected(canvas_->visibleRegion().boundingRect())));
+  };
+  const auto startCard = [this](const QString& path, const QPixmap& preview, QRect bounds, QRect visible,
+                                const QString& psdPath, std::function<void()> landed = {}) {
     if (auto* old = dynamic_cast<QuickExportCard*>(findChild<QFrame*>("quickExportCard", Qt::FindDirectChildrenOnly)))
       old->retire();
-    const auto size = openai_canvas_size();
-    const QRect bounds(canvas_->widget_position_for_document_point({0,0}),
-                       canvas_->widget_position_for_document_point({size.width(),size.height()}));
-    const auto mapped = [this](QRect r) { return QRect(canvas_->mapTo(this,r.topLeft()),r.size()); };
-    const auto psd_path = save_psd_and_close && !paths.isEmpty() ? paths.back() : QString{};
-    card = new QuickExportCard(this, path, preview, mapped(bounds),
-                               mapped(bounds.intersected(canvas_->visibleRegion().boundingRect())), psd_path,
-                               [this](const QString& old_path, const QString& new_path) {
+    return new QuickExportCard(this, path, preview, bounds, visible, psdPath,
+        [this](const QString& old_path, const QString& new_path) {
       adopt_renamed_document_path(old_path, new_path);
       for (auto* open : findChildren<QDialog*>("quickExportPreview", Qt::FindDirectChildrenOnly)) {
         if (!same_stored_path(open->property("exportPath").toString(), old_path)) continue;
         open->setProperty("exportPath", new_path);
         open->setWindowTitle(QFileInfo(new_path).fileName());
       }
-    });
+    }, std::move(landed));
   };
   // Reserve each new name exclusively so concurrent exports cannot replace an earlier file.
   const auto save_unique = [&](const QString& directory, const QString& suffix, bool copy) {
@@ -7711,10 +7717,12 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
       options->metadata_policy = default_export_metadata_policy();
       options->jpeg_exif_thumbnail_without_metadata = false;
     }
-    if (copy) {
+    if (copy && !save_psd_and_close) {
       auto image = canvas_->current_composite();
       if (!image.isNull()) {
-        startCard(file.fileName(), QPixmap::fromImage(image.scaled(960,720,Qt::KeepAspectRatio,Qt::FastTransformation)));
+        const auto [bounds, visible] = source_geometry();
+        card = startCard(file.fileName(), QPixmap::fromImage(image.scaled(960,720,Qt::KeepAspectRatio,Qt::FastTransformation)),
+                         bounds, visible, {});
       }
     }
     if (save_document_to_path(file.fileName(), options, policy)) {
@@ -7731,37 +7739,93 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
     setProperty("studioQuickExportInFlight", false);
     setProperty("studioExportSaving", false);
   });
+  const auto [archiveBounds, archiveVisible] = source_geometry();
+  const QImage archivePreview = save_psd_and_close ? canvas_->current_composite().scaled(
+      960, 720, Qt::KeepAspectRatio, Qt::SmoothTransformation) : QImage{};
+  const auto sessionId = session().session_id;
   if (save_psd_and_close && !save_unique(archive, "psd", false)) return;
-  if (!target || target != canvas_ || !save_unique(folder, extension, true)) return;
+  const QString psdPath = save_psd_and_close ? paths.front() : QString{};
+  const bool exportSaved = target && target == canvas_ && save_unique(folder, extension, true);
+  if (!exportSaved && !save_psd_and_close) return;
   QImage thumbnail;
-  const auto path = paths.front();
-  run_save_write(path, true, false, [&](SaveProgress&) {
-    QImageReader reader(path);
-    reader.setAutoTransform(true);
-    const auto original = reader.size();
-    if (original.isValid()) reader.setScaledSize(original.scaled(900,720,Qt::KeepAspectRatio));
-    thumbnail = reader.read();
-  });
-  if (!card && target && target == canvas_) {
-    auto preview = QPixmap::fromImage(thumbnail);
-    if (preview.isNull()) preview = QFileIconProvider().icon(QFileInfo(path)).pixmap(64,64);
-    startCard(path, preview);
+  const auto path = exportSaved ? paths.front() : QString{};
+  if (exportSaved) {
+    run_save_write(path, true, false, [&](SaveProgress&) {
+      QImageReader reader(path);
+      reader.setAutoTransform(true);
+      const auto original = reader.size();
+      if (original.isValid()) reader.setScaledSize(original.scaled(900,720,Qt::KeepAspectRatio));
+      thumbnail = reader.read();
+    });
   }
-  if (card) card->complete(thumbnail);
-  if (save_psd_and_close && target && target == canvas_) {
-    QByteArray thumbnailData;
-    QBuffer buffer(&thumbnailData);
-    if (!thumbnail.isNull() && buffer.open(QIODevice::WriteOnly))
-      thumbnail.scaled(96, 96, Qt::KeepAspectRatio, Qt::SmoothTransformation).save(&buffer, "PNG");
-    auto settings = app_settings();
-    settings.setValue("studio/recentF10Path", paths.back());
-    settings.setValue("studio/recentF10Thumbnail", thumbnailData);
-    if (tool_palette_footer_) tool_palette_footer_->refresh_archive();
-    close_active_document();
-    if (!card) show_export_receipt(this, paths);
-    if (card && card->isVisible()) card->raise();
+  if (!save_psd_and_close) {
+    if (!card && target && target == canvas_) {
+      auto preview = QPixmap::fromImage(thumbnail);
+      if (preview.isNull()) preview = QFileIconProvider().icon(QFileInfo(path)).pixmap(64,64);
+      const auto [bounds, visible] = source_geometry();
+      card = startCard(path, preview, bounds, visible, {});
+    }
+    if (card) card->complete(thumbnail);
+    fire_theme_event(ThemeSoundEvent::ExportDone);
+    return;
   }
-  fire_theme_event(ThemeSoundEvent::ExportDone);
+
+  QByteArray thumbnailData;
+  QBuffer buffer(&thumbnailData);
+  if (!archivePreview.isNull() && buffer.open(QIODevice::WriteOnly))
+    archivePreview.scaled(96, 96, Qt::KeepAspectRatio, Qt::SmoothTransformation).save(&buffer, "PNG");
+  auto settings = app_settings();
+  settings.setValue("studio/recentF10Path", psdPath);
+  settings.setValue("studio/recentF10Thumbnail", thumbnailData);
+  if (tool_palette_footer_) tool_palette_footer_->refresh_archive();
+  const auto* savedSession = session_with_id(sessionId);
+  if (!savedSession) return;
+  const auto savedRevision = savedSession->saved_revision;
+  auto flightPreview = QPixmap::fromImage(archivePreview.isNull() ? thumbnail : archivePreview);
+  if (flightPreview.isNull() && exportSaved)
+    flightPreview = QFileIconProvider().icon(QFileInfo(path)).pixmap(64, 64);
+  setProperty("studioArchiveAnimating", true);
+  const auto pending = std::make_shared<int>(exportSaved ? 2 : 1);
+  const auto finishArchive = [this, sessionId, savedRevision, exportSaved] {
+    setProperty("studioArchiveAnimating", false);
+    auto* current = session_with_id(sessionId);
+    if (exportSaved && current && current->revision == savedRevision) close_document_session(*current);
+  };
+  const auto landed = [this, pending, target, archiveVisible, finishArchive, sessionId, savedRevision, exportSaved] {
+    if (--*pending > 0) return;
+    const auto* current = session_with_id(sessionId);
+    if (!exportSaved || !current || current->revision != savedRevision ||
+        !target || target != canvas_ || archiveVisible.isEmpty()) {
+      finishArchive();
+      return;
+    }
+    QTimer::singleShot(140, this, [this, target, archiveVisible, finishArchive, sessionId, savedRevision] {
+      const auto* active = session_with_id(sessionId);
+      if (target && target == canvas_ && active && active->revision == savedRevision)
+        show_archive_completion_burst(this, archiveVisible.center(), finishArchive);
+      else
+        finishArchive();
+    });
+  };
+  const QRect destination = tool_palette_footer_ ? tool_palette_footer_->archive_thumbnail_bounds(this) : QRect{};
+  const auto touchDown = [this, landed] {
+    if (tool_palette_footer_) tool_palette_footer_->conceal_archive_thumbnail(false);
+    landed();
+  };
+  if (destination.isEmpty() || archiveVisible.isEmpty() || archivePreview.isNull()) {
+    touchDown();
+  } else {
+    const double x = double(archivePreview.width()) / archiveBounds.width();
+    const double y = double(archivePreview.height()) / archiveBounds.height();
+    const QRectF crop((archiveVisible.x() - archiveBounds.x()) * x,
+                      (archiveVisible.y() - archiveBounds.y()) * y,
+                      archiveVisible.width() * x, archiveVisible.height() * y);
+    tool_palette_footer_->conceal_archive_thumbnail(true);
+    new ExportCardMotion(this, flightPreview, archiveVisible, destination,
+                         crop, ExportCardEffect::Archive, touchDown);
+  }
+  if (exportSaved) startCard(path, flightPreview, archiveBounds, archiveVisible, psdPath, landed)->complete(thumbnail);
+  if (exportSaved) fire_theme_event(ThemeSoundEvent::ExportDone);
 }
 
 void MainWindow::export_for_web() {

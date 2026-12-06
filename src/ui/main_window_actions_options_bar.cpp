@@ -480,7 +480,7 @@ class FeatureButtonLayout final : public QObject {
   }
  private:
   void sync() {
-    const bool compact = bar_->width() < 1650;
+    const bool compact = app_settings().value("studio/featureIconsOnly", bar_->width() < 1650).toBool();
     for (auto* button : bar_->findChildren<QToolButton*>(Qt::FindDirectChildrenOnly)) {
       if (!button->property("studioFeatureButton").toBool()) continue;
       const bool icon = compact || button->property("studioAlwaysIconOnly").toBool();
@@ -488,7 +488,8 @@ class FeatureButtonLayout final : public QObject {
     }
   }
   bool eventFilter(QObject*, QEvent* event) override {
-    if (event->type() == QEvent::Resize || event->type() == QEvent::Show) sync();
+    if (event->type() == QEvent::Resize || event->type() == QEvent::Show ||
+        event->type() == QEvent::DynamicPropertyChange) sync();
     return false;
   }
   QToolBar* bar_;
@@ -1607,10 +1608,19 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   };
   connect(warp, &QToolButton::clicked, this, open_warp_styles);
   add_option_widget(warp, {CanvasTool::Move});
+  auto* rotationPair = new QWidget(toolbar);
+  auto* rotationLayout = new QHBoxLayout(rotationPair);
+  rotationLayout->setContentsMargins(0, 0, 0, 0);
+  rotationLayout->setSpacing(2);
   for (bool clockwise : {false,true}) {
-    auto* rotate = new QToolButton(toolbar);
+    auto* rotate = new QToolButton(rotationPair);
     rotate->setObjectName(clockwise ? "moveRotateCW" : "moveRotateCCW");
     rotate->setText(clockwise ? QStringLiteral("↻") : QStringLiteral("↺"));
+    auto glyphFont = rotate->font();
+    if (glyphFont.pixelSize() > 0) glyphFont.setPixelSize(qRound(glyphFont.pixelSize() * 1.2));
+    else glyphFont.setPointSizeF(glyphFont.pointSizeF() * 1.2);
+    rotate->setFont(glyphFont);
+    rotate->setFixedWidth(24);
     rotate->setAutoRaise(true);
     rotate->setFocusPolicy(Qt::NoFocus);
     bind_tooltip(rotate, clockwise ? QT_TR_NOOP("Rotate the canvas 90 degrees clockwise")
@@ -1619,8 +1629,9 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
       auto* action=findChild<QAction*>(clockwise ? "imageRotateClockwiseAction" : "imageRotateCounterclockwiseAction");
       if (action && action->isEnabled()) action->trigger();
     });
-    add_option_widget(rotate,{CanvasTool::Move});
+    rotationLayout->addWidget(rotate);
   }
+  add_option_widget(rotationPair, {CanvasTool::Move});
   // Align buttons MIRROR the Layer > Arrange > Align QActions (docs/alignment.md)
   // rather than wrapping them as default actions: refresh_options_bar hides
   // and re-enables a button's default action with the tool row, which would
@@ -2649,7 +2660,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   crop_preset_combo_->setObjectName(QStringLiteral("cropPresetCombo"));
   // A fixed width: a saved preset's name never changes the bar's row (the popup widens to
   // the entries; the closed box elides a longer one).
-  crop_preset_combo_->setFixedWidth(ui_text_length(128));
+  crop_preset_combo_->setFixedWidth(ui_text_length(108));
   bind_tooltip(crop_preset_combo_,
                QT_TRANSLATE_NOOP("patchy::ui::MainWindow",
                                  "Crop presets: Ratio and Size show their fields; a ratio or a pixel size fills "
@@ -2668,7 +2679,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   crop_ratio_w_spin_->setDecimals(2);
   crop_ratio_w_spin_->setValue(0.0);
   bind_tooltip(crop_ratio_w_spin_, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Aspect ratio width (0 = unconstrained)"));
-  configure_toolbar_spinbox(crop_ratio_w_spin_, 64);
+  configure_toolbar_spinbox(crop_ratio_w_spin_, 52);
   crop_ratio_option_widgets_.push_back(add_option_widget(crop_ratio_w_spin_, {CanvasTool::Crop}));
   // The swap button stands where the ":" was (GitHub issue 697): 16 : 9 becomes 9 : 16.
   crop_ratio_swap_button_ = make_swap_dimensions_button("cropRatioSwapButton");
@@ -2679,7 +2690,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   crop_ratio_h_spin_->setDecimals(2);
   crop_ratio_h_spin_->setValue(0.0);
   bind_tooltip(crop_ratio_h_spin_, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Aspect ratio height (0 = unconstrained)"));
-  configure_toolbar_spinbox(crop_ratio_h_spin_, 64);
+  configure_toolbar_spinbox(crop_ratio_h_spin_, 52);
   crop_ratio_option_widgets_.push_back(add_option_widget(crop_ratio_h_spin_, {CanvasTool::Crop}));
   crop_ratio_clear_button_ = new QPushButton(tr("Clear"), toolbar);
   crop_ratio_clear_button_->setObjectName(QStringLiteral("cropRatioClearButton"));
@@ -2741,7 +2752,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     crop_overlay_combo_->addItem(tr(source), QString::fromLatin1(token));
   }
   crop_overlay_combo_->setCurrentIndex(current_crop_overlay_);
-  crop_overlay_combo_->setFixedWidth(ui_text_length(112));
+  crop_overlay_combo_->setFixedWidth(ui_text_length(100));
   QPointer<QComboBox> crop_overlay_combo(crop_overlay_combo_);
   register_retranslation([crop_overlay_combo] {
     if (crop_overlay_combo == nullptr || crop_overlay_combo->count() != static_cast<int>(kCropOverlayItems.size())) {
@@ -2959,7 +2970,6 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   crop_apply_button_->setFixedWidth(30);
   crop_apply_button_->setIconSize(QSize(20, 20));
   crop_apply_button_->setProperty("optionsSessionButton", true);
-  add_option_separator({CanvasTool::Crop});
   add_option_widget(crop_apply_button_, {CanvasTool::Crop});
   crop_cancel_button_ = new QPushButton(toolbar);
   crop_cancel_button_->setObjectName(QStringLiteral("cropCancelButton"));

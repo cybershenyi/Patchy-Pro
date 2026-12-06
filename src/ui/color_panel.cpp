@@ -1349,7 +1349,7 @@ void PatchyColorPickerPrivate::build_ui() {
   palette_scroll->setWidget(palette_grid_);
   // Wide enough for the classic 8-column block of 24px swatches plus the grid's
   // gutter and the scroll bar, tall enough for 4 rows; big palettes scroll.
-  palette_scroll->setMinimumWidth(7 * (kSwatchSize + kSwatchSpacing) - kSwatchSpacing + kPaletteScrollGutter +
+  palette_scroll->setMinimumWidth(8 * (kSwatchSize + kSwatchSpacing) - kSwatchSpacing + kPaletteScrollGutter +
                                   palette_scroll->verticalScrollBar()->sizeHint().width());
   palette_scroll->setMinimumHeight(4 * (kSwatchSize + kSwatchSpacing) - kSwatchSpacing);
   swatch_layout->addWidget(palette_scroll, 1);
@@ -1636,7 +1636,6 @@ void PatchyColorPickerPrivate::build_ui() {
   blue_spin_->setAccessibleName(PatchyColorPicker::tr("Blue:"));
   auto* model = new QComboBox(picker_column);
   model->setObjectName("pickerChannelModel");
-  set_themed_style(*model,QStringLiteral("QComboBox{padding:2px 5px;border:1px solid @panel_border_strong;border-radius:5px;}"));
   model->addItems({"HSB","RGB","CMYK"});
   fit_combo_to_entries(*model);
   fields_grid->addWidget(model,0,0);
@@ -2751,7 +2750,8 @@ void PatchyColorPicker::hideEvent(QHideEvent* event) {
   impl_->end_field_pick();
   impl_->canvas_sampling = false;
   impl_->consumed_canvas_press = false;
-  refresh_canvas_cursors();
+  // Hiding also happens during parent destruction while its child list is being torn down.
+  QMetaObject::invokeMethod(this, &PatchyColorPicker::refresh_canvas_cursors, Qt::QueuedConnection);
   impl_->finish_screen_pick({}, false);
   QWidget::hideEvent(event);
 }

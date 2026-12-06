@@ -1138,13 +1138,6 @@
     </message>
 </context>
 <context>
-    <name>QFileDialog</name>
-    <message>
-        <source>Parent Directory</source>
-        <translation>Carpeta superior</translation>
-    </message>
-</context>
-<context>
     <name>QGnomeTheme</name>
     <message>
         <source>&amp;OK</source>
@@ -6396,10 +6389,6 @@
     <message>
         <source>Restore All</source>
         <translation>Restaurar todo</translation>
-    </message>
-    <message>
-        <source>Liquify edits pixels directly. Rasterize a Smart Object before using it.</source>
-        <translation>Licuar edita los píxeles directamente. Rasterice el objeto inteligente antes de usarlo.</translation>
     </message>
     <message>
         <source>Missing Font</source>
@@ -17136,6 +17125,14 @@ Espacio disponible: %5</translation>
     <message>
         <source>This export uses sRGB.</source>
         <translation>This export uses sRGB.</translation>
+    </message>
+    <message>
+        <source>Purple</source>
+        <translation>Morado</translation>
+    </message>
+    <message>
+        <source>Orange</source>
+        <translation>Naranja</translation>
     </message>
 </context>
 <context>
@@ -28354,10 +28351,6 @@ Guarde su trabajo y cierre Patchy antes de ejecutar el instalador.</translation>
         <translation>Licuar no está disponible mientras se visualiza un canal del documento</translation>
     </message>
     <message>
-        <source>Rasterize the Smart Object before using Liquify</source>
-        <translation>Rasterice el objeto inteligente antes de usar Licuar</translation>
-    </message>
-    <message>
         <source>Liquify</source>
         <translation>Licuar</translation>
     </message>
@@ -38858,6 +38851,10 @@ Esta acción no se puede deshacer. Los archivos en sí no se eliminan.</translat
         <source>Graphic and Web</source>
         <translation>Graphic and Web</translation>
     </message>
+    <message>
+        <source>Add Custom Color…</source>
+        <translation>Añadir color personalizado…</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39583,10 +39580,6 @@ Esta acción no se puede deshacer. Los archivos en sí no se eliminan.</translat
         <translation>Editar</translation>
     </message>
     <message>
-        <source>0% keeps the result inside the selection with a hard edge; 100% lets it reach past the selection with a soft edge</source>
-        <translation>0% mantiene el resultado dentro de la selección con un borde duro; 100% le permite pasar de la selección con un borde suave</translation>
-    </message>
-    <message>
         <source>%1%</source>
         <translation>%1%</translation>
     </message>
@@ -40001,6 +39994,14 @@ Esta acción no se puede deshacer. Los archivos en sí no se eliminan.</translat
     <message>
         <source>%1 px per side</source>
         <translation>%1 px por lado</translation>
+    </message>
+    <message>
+        <source>Deep blend:</source>
+        <translation>Fusión profunda:</translation>
+    </message>
+    <message>
+        <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
+        <translation>Atenúa suavemente entre el 8 y el 50 % del resultado desde los bordes hacia dentro. El 0 % desactiva el efecto.</translation>
     </message>
 </context>
 <context>
@@ -42794,6 +42795,56 @@ Esta acción no se puede deshacer. Los archivos en sí no se eliminan.</translat
     <message>
         <source>%1 additional features</source>
         <translation>%1 funciones adicionales</translation>
+    </message>
+    <message>
+        <source>Back to parent folder</source>
+        <translation>Volver a la carpeta superior</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Abrir</translation>
+    </message>
+    <message>
+        <source>Copy file</source>
+        <translation>Copiar archivo</translation>
+    </message>
+    <message>
+        <source>Paste files</source>
+        <translation>Pegar archivos</translation>
+    </message>
+    <message>
+        <source>Could not copy these files:
+%1</source>
+        <translation>No se pudieron copiar estos archivos:
+%1</translation>
+    </message>
+    <message>
+        <source>Show in file manager</source>
+        <translation>Mostrar en el gestor de archivos</translation>
+    </message>
+    <message>
+        <source>Color tag</source>
+        <translation>Etiqueta de color</translation>
+    </message>
+    <message>
+        <source>No color</source>
+        <translation>Sin color</translation>
+    </message>
+    <message>
+        <source>Could not change the file’s color tag.</source>
+        <translation>No se pudo cambiar la etiqueta de color del archivo.</translation>
+    </message>
+    <message>
+        <source>Move to Trash</source>
+        <translation>Mover a la papelera</translation>
+    </message>
+    <message>
+        <source>Could not move the file to Trash.</source>
+        <translation>No se pudo mover el archivo a la papelera.</translation>
+    </message>
+    <message>
+        <source>%1 pain points addressed · %2 workflow improvements</source>
+        <translation>%1 problemas resueltos · %2 mejoras del flujo de trabajo</translation>
     </message>
 </context>
 <context>

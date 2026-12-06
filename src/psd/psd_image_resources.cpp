@@ -1,3 +1,4 @@
+#include <charconv>
 // Image-resources (8BIM) section codec for the PSD reader/writer: resource
 // parse/serialize, alpha-channel names/identifiers/display-info records, the
 // resolution (1005) and grid/guides (1032) resources, and the private Patchy
@@ -946,6 +947,16 @@ std::optional<std::string_view> recognized_text_group_value(const Layer& layer) 
 
 }  // namespace
 
+std::optional<std::uint32_t> custom_layer_label_rgb(const Layer& layer) {
+  const auto entry = layer.metadata().find(kLayerMetadataCustomLabel);
+  if (entry == layer.metadata().end() || entry->second.size() != 7 || entry->second.front() != '#')
+    return std::nullopt;
+  std::uint32_t rgb{};
+  const auto end = entry->second.data() + entry->second.size();
+  const auto result = std::from_chars(entry->second.data() + 1, end, rgb, 16);
+  return result.ec == std::errc{} && result.ptr == end ? std::optional(rgb) : std::nullopt;
+}
+
 // Besides compound vectors, this also assigns a native 'lyid' to every layer
 // whose long-shadow fields must travel in resource 4212, and to every Recognized
 // Text group for resource 4214 (both resources key by that id), so the prepared
@@ -965,6 +976,7 @@ std::optional<Document> prepare_compound_vector_psd(const Document& document) {
       if (compound_vector_group_kind(layer) != CompoundVectorGroupKind::None ||
           layer_has_continuous_drop_shadow(layer) ||
           recognized_text_group_value(layer).has_value() ||
+          custom_layer_label_rgb(layer).has_value() ||
           layer.metadata().contains("pcmp") ||
           layer.metadata().contains("paut") ||
           layer.metadata().contains(kLayerMetadataTextAutoHeight) ||
@@ -1099,6 +1111,37 @@ void apply_recognized_text_resource(Document& document, std::span<const std::uin
     const auto* layer = std::as_const(document).find_layer(found->second.front());
     if (layer == nullptr || layer->kind() != LayerKind::Group) { continue; }
     document.find_layer(found->second.front())->metadata()[kLayerMetadataOcrGroup] = value;
+  }
+}
+
+void apply_custom_layer_label_resource(Document& document, std::span<const std::uint8_t> payload) {
+  if (payload.size() < 8 || (payload.size() - 8) % 8 != 0 || payload.size() > 8 + 32767 * 8) return;
+  BigEndianReader reader(payload);
+  if (reader.read_u32() != kPatchyCustomLayerLabelsMagic || reader.read_u16() != 1 || reader.read_u16() != 0) return;
+  std::map<std::uint32_t, std::uint32_t> entries;
+  while (reader.remaining()) {
+    const auto id = reader.read_u32();
+    const auto rgb = reader.read_u32();
+    if (id == 0 || rgb > 0xffffffU || !entries.emplace(id, rgb).second) return;
+  }
+  std::map<std::uint32_t, std::vector<LayerId>> matches;
+  const auto collect = [&](const auto& self, const std::vector<Layer>& layers) -> void {
+    for (const auto& layer : layers) {
+      if (const auto id = photoshop_layer_id(layer); id && entries.contains(*id))
+        matches[*id].push_back(layer.id());
+      self(self, layer.children());
+    }
+  };
+  collect(collect, std::as_const(document).layers());
+  for (const auto& [id, matching] : matches) {
+    if (matching.size() != 1) continue;
+    auto* layer = document.find_layer(matching.front());
+    if (!layer || layer->color_label() != kLayerColorNone) continue;
+    const auto rgb = entries.at(id);
+    std::string hex = "#000000";
+    for (unsigned digit = 0; digit < 6; ++digit)
+      hex[6 - digit] = "0123456789ABCDEF"[(rgb >> (digit * 4)) & 0xf];
+    layer->metadata()[kLayerMetadataCustomLabel] = std::move(hex);
   }
 }
 
@@ -1454,10 +1497,18 @@ std::vector<std::uint8_t> image_resources_for_document(const Document& document,
   custom_names.write_u32(kPatchyCustomTextNamesMagic);
   BigEndianWriter auto_height;
   auto_height.write_u32(kPatchyAutoHeightMagic);
+  BigEndianWriter custom_labels;
+  custom_labels.write_u32(kPatchyCustomLayerLabelsMagic);
+  custom_labels.write_u16(1);
+  custom_labels.write_u16(0);
   BigEndianWriter compound_entries;
   const auto collect_compound = [&](const auto& self, const std::vector<Layer>& layers) -> void {
     for (const auto& layer : layers) {
       if (const auto id = photoshop_layer_id(layer)) {
+        if (const auto rgb = custom_layer_label_rgb(layer); rgb && layer.color_label() == kLayerColorNone) {
+          custom_labels.write_u32(*id);
+          custom_labels.write_u32(*rgb);
+        }
         for (const char *key : {"paut", "pcmp"}) {
           const auto it = layer.metadata().find(key);
           if (it == layer.metadata().end() || it->second.empty() ||
@@ -1484,6 +1535,15 @@ std::vector<std::uint8_t> image_resources_for_document(const Document& document,
     }
   };
   collect_compound(collect_compound, document.layers());
+  if (layered && custom_labels.bytes().size() > 8) {
+    upsert_image_resource(*parsed, kImageResourcePatchyCustomLayerLabels, custom_labels.bytes());
+  } else {
+    std::erase_if(*parsed, [](const auto& resource) {
+      if (resource.id != kImageResourcePatchyCustomLayerLabels || resource.payload.size() < 8) return false;
+      BigEndianReader reader(resource.payload);
+      return reader.read_u32() == kPatchyCustomLayerLabelsMagic && reader.read_u16() == 1;
+    });
+  }
   if (layered && design.bytes().size() > 4)
     upsert_image_resource(*parsed, 4217, design.bytes());
   else

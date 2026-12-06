@@ -1282,10 +1282,48 @@ void MainWindow::apply_layer_footer_icon_size(ToolbarIconSize size) {
   }
 }
 
+namespace {
+class LayerFooterDragHandle final : public QToolButton {
+public:
+  using QToolButton::QToolButton;
+  std::function<void(QPoint, bool)> moveRow;
+
+protected:
+  void mousePressEvent(QMouseEvent* event) override {
+    if (event->button() != Qt::LeftButton) return;
+    pressed_ = true;
+    setCursor(Qt::ClosedHandCursor);
+    grabMouse();
+    event->accept();
+  }
+  void mouseMoveEvent(QMouseEvent* event) override {
+    if (pressed_) moveRow(event->globalPosition().toPoint(), false);
+  }
+  void mouseReleaseEvent(QMouseEvent* event) override {
+    if (!pressed_ || event->button() != Qt::LeftButton) return;
+    pressed_ = false;
+    releaseMouse();
+    setCursor(Qt::OpenHandCursor);
+    moveRow(event->globalPosition().toPoint(), true);
+    event->accept();
+  }
+
+private:
+  bool pressed_ = false;
+};
+}  // namespace
+
 void MainWindow::show_layer_footer_menu(const QPoint& global_position) {
   auto* menu = new QMenu(this);
   menu->setObjectName(QStringLiteral("layerFooterButtonsMenu"));
   menu->setAttribute(Qt::WA_DeleteOnClose);
+  auto* insertionLine = new QFrame(menu);
+  insertionLine->setAttribute(Qt::WA_TransparentForMouseEvents);
+  set_themed_style(*insertionLine, QStringLiteral("background:@accent; border:0;"));
+  insertionLine->hide();
+  auto order = std::make_shared<QList<QWidgetAction*>>();
+  auto* separator = new QAction(menu);
+  separator->setSeparator(true);
   const auto& hidden = tool_palette_customization_.hidden_layer_buttons;
   // A row per button: a checkbox with the button's icon and name, so the tick and the icon
   // both show (a menu item draws one or the other) and several can change before the menu
@@ -1302,13 +1340,50 @@ void MainWindow::show_layer_footer_menu(const QPoint& global_position) {
     auto* row = new QWidget(menu);
     row->setObjectName(QStringLiteral("layerFooterToggleRow"));
     auto* row_layout = new QHBoxLayout(row);
-    row_layout->setContentsMargins(10, 3, 24, 3);
+    row_layout->setContentsMargins(10, 3, 7, 3);
     auto* box = new QCheckBox(tr(footer.name_source), row);
     box->setObjectName(QStringLiteral("layerFooterToggleBox_") + id);
     box->setIcon(footer.button->icon());
     box->setIconSize(QSize(18, 18));
     box->setChecked(action->isChecked());
-    row_layout->addWidget(box);
+    row_layout->addWidget(box, 1);
+    auto* handle = new LayerFooterDragHandle(row);
+    handle->setObjectName(QStringLiteral("layerFooterDrag_") + id);
+    handle->setText(QStringLiteral("⠿"));
+    handle->setAccessibleName(tr(footer.name_source));
+    handle->setCursor(Qt::OpenHandCursor);
+    handle->setAutoRaise(true);
+    handle->setFixedWidth(22);
+    row_layout->addWidget(handle);
+    order->append(action);
+    handle->moveRow = [this, menu, action, order, insertionLine, separator](QPoint global, bool dropped) {
+      const auto local = menu->mapFromGlobal(global);
+      insertionLine->hide();
+      if (!menu->rect().contains(local)) return;
+      const auto last = menu->actionGeometry(order->back());
+      if (local.y() < menu->actionGeometry(order->front()).top() || local.y() > last.bottom() + 3) return;
+      const auto target = std::ranges::find_if(*order, [&](auto* candidate) {
+        return local.y() < menu->actionGeometry(candidate).center().y();
+      });
+      auto* before = target == order->end() ? separator : static_cast<QAction*>(*target);
+      if (!dropped) {
+        const int y = target == order->end() ? last.bottom() : menu->actionGeometry(before).top();
+        insertionLine->setGeometry(10, y - 1, menu->width() - 20, 2);
+        insertionLine->raise();
+        insertionLine->show();
+        return;
+      }
+      if (before == action) return;
+      order->removeOne(action);
+      const int index = before == separator ? order->size() : order->indexOf(static_cast<QWidgetAction*>(before));
+      order->insert(index, action);
+      menu->insertAction(before, action);
+      auto customization = tool_palette_customization_;
+      customization.layer_button_order.clear();
+      for (const auto* item : *order)
+        customization.layer_button_order.append(item->objectName().mid(QStringLiteral("layerFooterToggle_").size()));
+      apply_tool_palette_customization(customization);
+    };
     action->setDefaultWidget(row);
     menu->addAction(action);
     rows.emplace_back(action, box);
@@ -1343,7 +1418,7 @@ void MainWindow::show_layer_footer_menu(const QPoint& global_position) {
     connect(box, &QCheckBox::clicked, this, set_shown);
     connect(action, &QAction::triggered, this, set_shown);
   }
-  menu->addSeparator();
+  menu->addAction(separator);
   auto* show_all = menu->addAction(tr("Show All Buttons"));
   show_all->setObjectName(QStringLiteral("layerFooterShowAllAction"));
   show_all->setEnabled(!hidden.isEmpty());
@@ -1374,6 +1449,16 @@ QMenu* MainWindow::createPopupMenu() {
     menu->addAction(action);
   }
   add_window_toolbar_entries(*menu);
+  if (auto* options = findChild<QToolBar*>(QStringLiteral("Options"))) {
+    auto* iconsOnly = menu->addAction(LocalizationManager::instance().current_language().startsWith("zh")
+        ? QStringLiteral("仅显示图标") : QStringLiteral("Show icons only"));
+    iconsOnly->setCheckable(true);
+    iconsOnly->setChecked(app_settings().value("studio/featureIconsOnly", options->width() < 1650).toBool());
+    connect(iconsOnly, &QAction::toggled, options, [options](bool enabled) {
+      app_settings().setValue("studio/featureIconsOnly", enabled);
+      options->setProperty("studioFeatureIconsOnly", enabled);
+    });
+  }
   if (window_reset_panels_action_ != nullptr) {
     menu->addSeparator();
     menu->addAction(window_show_panel_titles_action_);
@@ -2197,6 +2282,25 @@ void MainWindow::create_docks() {
   lock_controls->addWidget(lock_image_pixels_button_);
   lock_controls->addWidget(lock_position_button_);
   lock_controls->addWidget(lock_all_button_);
+  auto* organize = new QToolButton(layers_panel);
+  organize->setObjectName("organizeLayersWithAI");
+  organize->setAutoRaise(true);
+  organize->setIconSize({18,18});
+  organize->setFixedSize(24,24);
+  register_document_widget(organize);
+  register_retranslation([organize] {
+    organize->setToolTip(LocalizationManager::instance().current_language().startsWith("zh") ?
+        QStringLiteral("AI 整理图层…") : QStringLiteral("Organize layers with AI…"));
+    organize->setAccessibleName(organize->toolTip());
+  });
+  connect(organize,&QToolButton::clicked,this,[this] {
+    if (canvas_) if (auto* action=canvas_->findChild<QAction*>("organizeCanvasLayers")) action->trigger();
+  });
+  lock_controls->addWidget(organize);
+  color_properties_sync_.push_back([this,organize] {
+    if (canvas_) if (auto* avatar=canvas_->findChild<QToolButton*>("assistantModelAvatar"))
+      organize->setIcon(avatar->icon());
+  });
   layer_name_filter_edit_ = new QLineEdit(layers_panel);
   layer_name_filter_edit_->setObjectName(QStringLiteral("layerNameFilterEdit"));
   layer_name_filter_edit_->setClearButtonEnabled(true);
@@ -3601,16 +3705,7 @@ void MainWindow::create_docks() {
                                 "Justify (last line right)", "Justify all"};
     for (int i = 0; i < justifyModes.size(); ++i) {
       auto* button = new QToolButton;
-      QPixmap glyph(32, 32);
-      glyph.fill(Qt::transparent);
-      QPainter painter(&glyph);
-      painter.setPen(QPen(stack == designType.layout ? QColor(58,58,58) : palette().color(QPalette::WindowText), 2));
-      for (int y : {5,12,19}) painter.drawLine(3,y,29,y);
-      const int start = i == 1 ? 9 : i == 2 ? 15 : 3;
-      painter.drawLine(start,26,i == 3 ? 29 : start+14,26);
-      painter.end();
-      glyph.setDevicePixelRatio(2);
-      button->setIcon(QIcon(new PaletteGlyph(QIcon(glyph))));
+      button->setIcon(text_justified_last_line_icon(i));
       register_retranslation([button,label=justifyLabels[i]] {
         button->setToolTip(tr(label));
         button->setAccessibleName(tr(label));
@@ -3664,7 +3759,7 @@ void MainWindow::create_docks() {
   designPanel->setStyleSheet(QStringLiteral(R"(
     QWidget { background: #fafafa; color: #252525; font-size: 12px; font-weight: normal; }
     QPushButton#studioSection, QPushButton#studioSection:checked { background: #fafafa; color: #222; text-align:left; padding:8px; border:0; border-top:1px solid #dedede; font-weight:600; }
-    QAbstractSpinBox, QComboBox, QPushButton#studioTextFill { background:#efefef; color:#242424; border:1px solid #dfdfdf; border-radius:4px; padding:3px; min-height:18px; }
+    QAbstractSpinBox, QComboBox, QPushButton#studioTextFill { background:#efefef; color:#242424; border:1px solid #dfdfdf; border-radius:0; padding:3px 5px; min-height:18px; }
     QAbstractSpinBox:disabled, QComboBox:disabled { color:#999; }
     QLineEdit { background:transparent; color:#242424; border:none; }
     QToolButton#studioParagraphAlign {background:#fafafa; border:0; padding:1px;}

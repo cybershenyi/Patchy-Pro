@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/liquify.hpp"
+
 #include "core/adjustment_layer.hpp"
 #include "core/layer.hpp"
 #include "core/rect_utils.hpp"
@@ -70,6 +72,7 @@ enum class SmartFilterKind {
   // Smart Sharpen's legacy Gaussian case only (SmartSharpenSmartFilter).
   SmartSharpen,
   SharpenEdges,
+  Liquify,
 };
 
 struct GaussianBlurSmartFilter {
@@ -270,7 +273,7 @@ using SmartFilterParameters =
                  MosaicSmartFilter, EmbossSmartFilter, BoxBlurSmartFilter,
                  RadialBlurSmartFilter, AddNoiseSmartFilter,
                  SchemaSmartFilter, TableSmartFilter, AdjustmentSmartFilter,
-                 FilterGallerySmartFilter, SmartSharpenSmartFilter>;
+                 FilterGallerySmartFilter, SmartSharpenSmartFilter, LiquifyMesh>;
 
 struct SmartFilterEntry {
   SmartFilterKind kind{SmartFilterKind::Unsupported};

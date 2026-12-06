@@ -520,7 +520,8 @@ public:
   // About 22 percent of the label color over the row background.
   static constexpr int kAlpha = 56;
 
-  LayerRowColorTint(QWidget* row, LayerColorLabel label) : QWidget(row), label_(label) {
+  LayerRowColorTint(QWidget* row, LayerColorLabel label, QColor custom)
+      : QWidget(row), label_(label), custom_(std::move(custom)) {
     setObjectName(QStringLiteral("layerRowColorTint"));
     setAttribute(Qt::WA_TransparentForMouseEvents, true);
     setFocusPolicy(Qt::NoFocus);
@@ -540,10 +541,9 @@ protected:
 
   void paintEvent(QPaintEvent*) override {
     const auto role = layer_color_label_role(label_);
-    if (role == nullptr || parentWidget() == nullptr || parentWidget()->property("layerRowSelected").toBool()) {
-      return;
-    }
-    auto color = theme().*role;
+    if ((!custom_.isValid() && role == nullptr) || parentWidget() == nullptr ||
+        parentWidget()->property("layerRowSelected").toBool()) return;
+    auto color = custom_.isValid() ? custom_ : theme().*role;
     color.setAlpha(kAlpha);
     QPainter painter(this);
     // The row's bottom border stays the theme's.
@@ -552,6 +552,7 @@ protected:
 
 private:
   LayerColorLabel label_;
+  QColor custom_;
 };
 
 // The row's lock badges, one per lock while they fit; a row out of room (every badge at once
@@ -1967,17 +1968,23 @@ QWidget* make_layer_row_widget(const Layer& layer, QListWidgetItem* item, QWidge
   // The layer's color label (GitHub issue 244): a strip down the row's left
   // edge, inside the base indent, so it takes no layout width and leaves the eye
   // column alone. Mouse presses pass through to the row.
-  if (const auto color = layer.color_label();
-      color != kLayerColorNone && color <= kLayerColorLast) {
+  const auto color = layer.color_label();
+  const auto customLabel = layer.metadata().find(kLayerMetadataCustomLabel);
+  const QColor custom = customLabel == layer.metadata().end() ? QColor() :
+      QColor(QString::fromStdString(customLabel->second));
+  if (custom.isValid() || (color != kLayerColorNone && color <= kLayerColorLast)) {
     if (tint_whole_row) {
-      new LayerRowColorTint(row, color);
-      // The row's own opaque parts (lock strip, Layer Styles rows) let the tint through (QSS).
+      new LayerRowColorTint(row, color, custom);
       row->setProperty("layerRowTinted", true);
     }
     auto* strip = new QWidget(main_row);
     strip->setObjectName(QStringLiteral("layerRowColorStrip"));
     const auto id = layer_color_label_id(color);
     strip->setProperty("layerColor", QString::fromLatin1(id.data(), static_cast<qsizetype>(id.size())));
+    if (custom.isValid()) {
+      strip->setToolTip(custom.name().toUpper());
+      strip->setStyleSheet(QStringLiteral("QWidget#layerRowColorStrip{background:%1;}").arg(custom.name()));
+    }
     strip->setAttribute(Qt::WA_StyledBackground, true);
     strip->setAttribute(Qt::WA_TransparentForMouseEvents, true);
     strip->setGeometry(0, 0, kLayerColorStripWidth, main_row->maximumHeight());
@@ -2690,7 +2697,10 @@ QWidget* make_layer_row_widget(const Layer& layer, QListWidgetItem* item, QWidge
 
       QString entry_name;
       QString entry_tooltip;
-      if (entry.kind == SmartFilterKind::GaussianBlur) {
+      if (entry.kind == SmartFilterKind::Liquify) {
+        entry_name = QObject::tr("Liquify");
+        entry_tooltip = entry_name;
+      } else if (entry.kind == SmartFilterKind::GaussianBlur) {
         entry_name = QObject::tr("Gaussian Blur");
         entry_tooltip = entry_name;
         if (const auto* gaussian =

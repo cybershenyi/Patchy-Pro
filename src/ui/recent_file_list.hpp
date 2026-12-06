@@ -19,6 +19,7 @@ namespace patchy::ui {
 // row an empty path.
 inline constexpr int kRecentPathRole = Qt::UserRole + 1;
 inline constexpr int kRecentDirectoryRole = Qt::UserRole + 2;
+inline constexpr int kRecentColorTagRole = Qt::UserRole + 3;
 inline constexpr int kRecentRowHeight = 40;
 // kRecentRowHeight grown with the interface text size (two text lines; docs/ui-text-size.md).
 [[nodiscard]] int recent_row_height();

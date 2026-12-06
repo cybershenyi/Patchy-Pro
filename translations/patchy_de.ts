@@ -1138,13 +1138,6 @@
     </message>
 </context>
 <context>
-    <name>QFileDialog</name>
-    <message>
-        <source>Parent Directory</source>
-        <translation>Übergeordneter Ordner</translation>
-    </message>
-</context>
-<context>
     <name>QGnomeTheme</name>
     <message>
         <source>&amp;OK</source>
@@ -6396,10 +6389,6 @@
     <message>
         <source>Restore All</source>
         <translation>Alle wiederherstellen</translation>
-    </message>
-    <message>
-        <source>Liquify edits pixels directly. Rasterize a Smart Object before using it.</source>
-        <translation>Verflüssigen bearbeitet Pixel direkt. Rastern Sie ein Smartobjekt, bevor Sie es verwenden.</translation>
     </message>
     <message>
         <source>Missing Font</source>
@@ -17136,6 +17125,14 @@ Freier Speicher: %5</translation>
     <message>
         <source>This export uses sRGB.</source>
         <translation>This export uses sRGB.</translation>
+    </message>
+    <message>
+        <source>Purple</source>
+        <translation>Violett</translation>
+    </message>
+    <message>
+        <source>Orange</source>
+        <translation>Orange</translation>
     </message>
 </context>
 <context>
@@ -28354,10 +28351,6 @@ Speichern Sie Ihre Arbeit und schließen Sie Patchy, bevor Sie das Installations
         <translation>Verflüssigen ist beim Anzeigen eines Dokumentkanals nicht verfügbar</translation>
     </message>
     <message>
-        <source>Rasterize the Smart Object before using Liquify</source>
-        <translation>Rastern Sie das Smartobjekt, bevor Sie Verflüssigen verwenden</translation>
-    </message>
-    <message>
         <source>Liquify</source>
         <translation>Verflüssigen</translation>
     </message>
@@ -38858,6 +38851,10 @@ Dies kann nicht rückgängig gemacht werden. Die Dateien selbst werden nicht gel
         <source>Graphic and Web</source>
         <translation>Graphic and Web</translation>
     </message>
+    <message>
+        <source>Add Custom Color…</source>
+        <translation>Benutzerdefinierte Farbe hinzufügen…</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39583,10 +39580,6 @@ Dies kann nicht rückgängig gemacht werden. Die Dateien selbst werden nicht gel
         <translation>Bearbeiten</translation>
     </message>
     <message>
-        <source>0% keeps the result inside the selection with a hard edge; 100% lets it reach past the selection with a soft edge</source>
-        <translation>0 % hält das Ergebnis mit harter Kante in der Auswahl; 100 % lässt es mit weicher Kante über die Auswahl hinausreichen</translation>
-    </message>
-    <message>
         <source>%1%</source>
         <translation>%1%</translation>
     </message>
@@ -40001,6 +39994,14 @@ Dies kann nicht rückgängig gemacht werden. Die Dateien selbst werden nicht gel
     <message>
         <source>%1 px per side</source>
         <translation>%1 px je Seite</translation>
+    </message>
+    <message>
+        <source>Deep blend:</source>
+        <translation>Tiefenüberblendung:</translation>
+    </message>
+    <message>
+        <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
+        <translation>Blendet etwa 8–50 % des Ergebnisses sanft vom Rand nach innen aus. Bei 0 % ist der Effekt aus.</translation>
     </message>
 </context>
 <context>
@@ -42794,6 +42795,56 @@ Dies kann nicht rückgängig gemacht werden. Die Dateien selbst werden nicht gel
     <message>
         <source>%1 additional features</source>
         <translation>%1 zusätzliche Funktionen</translation>
+    </message>
+    <message>
+        <source>Back to parent folder</source>
+        <translation>Zum übergeordneten Ordner</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Öffnen</translation>
+    </message>
+    <message>
+        <source>Copy file</source>
+        <translation>Datei kopieren</translation>
+    </message>
+    <message>
+        <source>Paste files</source>
+        <translation>Dateien einfügen</translation>
+    </message>
+    <message>
+        <source>Could not copy these files:
+%1</source>
+        <translation>Diese Dateien konnten nicht kopiert werden:
+%1</translation>
+    </message>
+    <message>
+        <source>Show in file manager</source>
+        <translation>In der Dateiverwaltung anzeigen</translation>
+    </message>
+    <message>
+        <source>Color tag</source>
+        <translation>Farbmarkierung</translation>
+    </message>
+    <message>
+        <source>No color</source>
+        <translation>Keine Farbe</translation>
+    </message>
+    <message>
+        <source>Could not change the file’s color tag.</source>
+        <translation>Die Farbmarkierung der Datei konnte nicht geändert werden.</translation>
+    </message>
+    <message>
+        <source>Move to Trash</source>
+        <translation>In den Papierkorb verschieben</translation>
+    </message>
+    <message>
+        <source>Could not move the file to Trash.</source>
+        <translation>Die Datei konnte nicht in den Papierkorb verschoben werden.</translation>
+    </message>
+    <message>
+        <source>%1 pain points addressed · %2 workflow improvements</source>
+        <translation>%1 Hürden behoben · %2 Verbesserungen im Arbeitsablauf</translation>
     </message>
 </context>
 <context>

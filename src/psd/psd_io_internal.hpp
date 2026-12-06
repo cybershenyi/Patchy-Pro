@@ -110,6 +110,9 @@ constexpr std::uint32_t kPatchyFileInfoTextMagic = 0x5074634DU;  // 'PtcM'
 // Recognized Text group (docs/ocr.md), so a reopened document still knows which groups
 // hold recognized text. The text layers inside are ordinary type layers. Photoshop may
 // drop the resource when it re-saves.
+// Private image resource: 'PtcL', u16 version, u16 reserved, then pairs of lyid and RGB.
+constexpr std::uint16_t kImageResourcePatchyCustomLayerLabels = 4218;
+constexpr std::uint32_t kPatchyCustomLayerLabelsMagic = 0x5074634cU;
 constexpr std::uint16_t kImageResourcePatchyCustomTextNames = 4216;
 constexpr std::uint32_t kPatchyCustomTextNamesMagic = 0x504E4D31; // PNM1
 constexpr std::uint16_t kImageResourcePatchyAutoHeight = 4215;
@@ -909,6 +912,7 @@ std::optional<std::pair<DocumentGridSettings, std::vector<DocumentGuide>>>
 grid_guides_from_resource(std::span<const std::uint8_t> payload);
 void apply_patchy_palette_resource(Document& document, std::span<const std::uint8_t> payload);
 std::optional<Document> prepare_compound_vector_psd(const Document& document);
+void apply_custom_layer_label_resource(Document& document, std::span<const std::uint8_t> payload);
 void apply_compound_vector_resource(Document& document, std::span<const std::uint8_t> payload);
 // Resource 4212: restores LayerDropShadow::continuous/fade onto the drop
 // shadows already parsed from lfx2, matched by unique 'lyid' and index. Any

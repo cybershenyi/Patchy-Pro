@@ -1137,13 +1137,6 @@
     </message>
 </context>
 <context>
-    <name>QFileDialog</name>
-    <message>
-        <source>Parent Directory</source>
-        <translation>親フォルダー</translation>
-    </message>
-</context>
-<context>
     <name>QGnomeTheme</name>
     <message>
         <source>&amp;OK</source>
@@ -5927,10 +5920,6 @@ Mixed selection</source>
     <message>
         <source>Restore All</source>
         <translation>すべてを復元</translation>
-    </message>
-    <message>
-        <source>Liquify edits pixels directly. Rasterize a Smart Object before using it.</source>
-        <translation>ゆがみはピクセルを直接編集します。使用する前にスマートオブジェクトをラスタライズしてください。</translation>
     </message>
     <message>
         <source>Gradient Manager</source>
@@ -17079,6 +17068,14 @@ Disk space available: %5</source>
     <message>
         <source>This export uses sRGB.</source>
         <translation>This export uses sRGB.</translation>
+    </message>
+    <message>
+        <source>Purple</source>
+        <translation>紫</translation>
+    </message>
+    <message>
+        <source>Orange</source>
+        <translation>オレンジ</translation>
     </message>
 </context>
 <context>
@@ -29717,10 +29714,6 @@ Clipped to the layer below</source>
         <translation>ドキュメントチャンネルの表示中はゆがみを使用できません</translation>
     </message>
     <message>
-        <source>Rasterize the Smart Object before using Liquify</source>
-        <translation>ゆがみを使用する前にスマートオブジェクトをラスタライズしてください</translation>
-    </message>
-    <message>
         <source>Cancelled Liquify</source>
         <translation>ゆがみをキャンセルしました</translation>
     </message>
@@ -38721,6 +38714,10 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>Graphic and Web</source>
         <translation>Graphic and Web</translation>
     </message>
+    <message>
+        <source>Add Custom Color…</source>
+        <translation>カスタムカラーを追加…</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39443,10 +39440,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation>編集</translation>
     </message>
     <message>
-        <source>0% keeps the result inside the selection with a hard edge; 100% lets it reach past the selection with a soft edge</source>
-        <translation>0% では結果を選択範囲の内側にくっきりした境界で収めます。100% では柔らかい境界で選択範囲の外まで広げます</translation>
-    </message>
-    <message>
         <source>%1%</source>
         <translation>%1%</translation>
     </message>
@@ -39861,6 +39854,14 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>%1 px per side</source>
         <translation>各辺 %1 px</translation>
+    </message>
+    <message>
+        <source>Deep blend:</source>
+        <translation>深いブレンド:</translation>
+    </message>
+    <message>
+        <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
+        <translation>結果の外側から内側へ約8〜50%をやわらかくなじませます。0%でオフになります。</translation>
     </message>
 </context>
 <context>
@@ -42652,6 +42653,56 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>%1 additional features</source>
         <translation>追加機能 %1 件</translation>
+    </message>
+    <message>
+        <source>Back to parent folder</source>
+        <translation>上のフォルダーに戻る</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>開く</translation>
+    </message>
+    <message>
+        <source>Copy file</source>
+        <translation>ファイルをコピー</translation>
+    </message>
+    <message>
+        <source>Paste files</source>
+        <translation>ファイルを貼り付け</translation>
+    </message>
+    <message>
+        <source>Could not copy these files:
+%1</source>
+        <translation>次のファイルをコピーできませんでした：
+%1</translation>
+    </message>
+    <message>
+        <source>Show in file manager</source>
+        <translation>ファイルマネージャーで表示</translation>
+    </message>
+    <message>
+        <source>Color tag</source>
+        <translation>カラータグ</translation>
+    </message>
+    <message>
+        <source>No color</source>
+        <translation>色なし</translation>
+    </message>
+    <message>
+        <source>Could not change the file’s color tag.</source>
+        <translation>ファイルのカラータグを変更できませんでした。</translation>
+    </message>
+    <message>
+        <source>Move to Trash</source>
+        <translation>ゴミ箱に入れる</translation>
+    </message>
+    <message>
+        <source>Could not move the file to Trash.</source>
+        <translation>ファイルをゴミ箱に入れられませんでした。</translation>
+    </message>
+    <message>
+        <source>%1 pain points addressed · %2 workflow improvements</source>
+        <translation>%1 件の課題を解消 · %2 件の作業効率化</translation>
     </message>
 </context>
 <context>

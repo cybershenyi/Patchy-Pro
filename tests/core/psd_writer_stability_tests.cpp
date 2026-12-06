@@ -224,6 +224,29 @@ void psd_generated_drop_shadow_marks_angle_as_local() {
   CHECK(*(found + kLfx2UglgItem.size()) == 0U);
 }
 
+void psd_custom_layer_color_round_trips_with_standard_labels() {
+  using namespace patchy;
+  Document document(32, 32, PixelFormat::rgb8());
+  auto& ordinary = document.add_pixel_layer("Standard", solid_rgb(32, 32, 220, 80, 120));
+  ordinary.set_color_label(kLayerColorOrange);
+  Layer folder(document.allocate_layer_id(), "Folder", LayerKind::Group);
+  folder.metadata()[kLayerMetadataCustomLabel] = "#11AA72";
+  Layer child(document.allocate_layer_id(), "Child", solid_rgb(32, 32, 200, 210, 220));
+  child.metadata()[kLayerMetadataCustomLabel] = "#000000";
+  folder.add_child(std::move(child));
+  document.add_layer(std::move(folder));
+  auto decoded = psd::DocumentIo::read(psd::DocumentIo::write_layered_rgb8(document));
+  CHECK(decoded.layers().size() == 2);
+  CHECK(decoded.layers()[0].color_label() == kLayerColorOrange);
+  CHECK(decoded.layers()[1].color_label() == kLayerColorNone);
+  CHECK(decoded.layers()[1].metadata().at(kLayerMetadataCustomLabel) == "#11AA72");
+  CHECK(decoded.layers()[1].children().front().metadata().at(kLayerMetadataCustomLabel) == "#000000");
+  decoded.layers()[1].metadata().erase(kLayerMetadataCustomLabel);
+  auto restored = psd::DocumentIo::read(psd::DocumentIo::write_layered_rgb8(decoded));
+  CHECK(!restored.layers()[1].metadata().contains(kLayerMetadataCustomLabel));
+  CHECK(restored.layers()[1].children().front().metadata().at(kLayerMetadataCustomLabel) == "#000000");
+}
+
 // Patchy's continuous (long) shadow travels in plug-in image resource 4212
 // beside a standard DrSh (Photoshop shows a plain shadow at Distance).
 void psd_continuous_drop_shadow_uses_plugin_resource() {
@@ -1887,6 +1910,8 @@ std::vector<patchy::test::TestCase> psd_writer_stability_tests() {
        psd_photoshop_unlinked_mask_fixture_reads_unlinked},
       {"psd_generated_drop_shadow_marks_angle_as_local",
        psd_generated_drop_shadow_marks_angle_as_local},
+      {"psd_custom_layer_color_round_trips_with_standard_labels",
+       psd_custom_layer_color_round_trips_with_standard_labels},
       {"psd_continuous_drop_shadow_uses_plugin_resource", psd_continuous_drop_shadow_uses_plugin_resource},
       {"psd_recognized_text_group_marker_uses_plugin_resource",
        psd_recognized_text_group_marker_uses_plugin_resource},

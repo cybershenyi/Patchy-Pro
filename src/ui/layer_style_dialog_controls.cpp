@@ -54,7 +54,7 @@ QSpinBox* add_slider_spin_row(QFormLayout* form, QWidget* parent, const QString&
                                                    int slider_maximum) {
     return add_dialog_slider_spin_row(form, parent, label, slider_object_name(spin_object_name),
                                       spin_object_name, minimum, maximum, value, suffix, spin_width,
-                                      /*row_spacing=*/8, /*step_buttons=*/true, slider_maximum);
+                                      /*row_spacing=*/8, /*step_buttons=*/false, slider_maximum);
 }
   // Effect sizes and distances: most picks are small, so the slider gives the
   // low end most of its track (SliderCurve::FineLowEnd).
@@ -64,21 +64,12 @@ QSpinBox* add_size_slider_spin_row(QFormLayout* form, QWidget* parent, const QSt
                                                         int slider_maximum) {
     return add_dialog_slider_spin_row(form, parent, label, slider_object_name(spin_object_name),
                                       spin_object_name, minimum, maximum, value, {}, 72,
-                                      /*row_spacing=*/8, /*step_buttons=*/true, slider_maximum,
+                                      /*row_spacing=*/8, /*step_buttons=*/false, slider_maximum,
                                       SliderCurve::FineLowEnd);
 }
 namespace {
-// The field and its - / + pair at the right end of `row_layout`, where the
-// slider rows put theirs, so a page's number fields share one column.
-void add_angle_field(QHBoxLayout* row_layout, QSpinBox* spin, const QString& label) {
-    auto* field_layout = new QHBoxLayout();
-    field_layout->setContentsMargins(0, 0, 0, 0);
-    field_layout->setSpacing(2);
-    field_layout->addWidget(spin);
-    row_layout->addLayout(field_layout);
-    // Level with the row's label, not centered on the taller dial.
-    row_layout->setAlignment(field_layout, Qt::AlignTop);
-    add_spin_step_buttons(spin, field_layout, label);
+void add_angle_field(QHBoxLayout* row_layout, QSpinBox* spin) {
+  row_layout->addWidget(spin, 0, Qt::AlignTop);
 }
 
 QSpinBox* make_angle_spin(QWidget* row, const QString& object_name, int minimum, int maximum, int value) {
@@ -102,7 +93,7 @@ QSpinBox* add_angle_spin_row(QFormLayout* form, QWidget* parent, const QString& 
     auto* spin = make_angle_spin(row, spin_object_name, minimum, maximum, value);
     row_layout->addWidget(dial);
     row_layout->addStretch(1);
-    add_angle_field(row_layout, spin, label);
+    add_angle_field(row_layout, spin);
     bind_angle_dial(*dial, *spin);
     form->addRow(label, row);
     return spin;
@@ -122,7 +113,7 @@ AngleAltitudeSpins add_angle_altitude_rows(QFormLayout* form, QWidget* parent, c
     spins.angle = make_angle_spin(angle_row, angle_object_name, -180, 180, angle);
     angle_layout->addWidget(dial);
     angle_layout->addStretch(1);
-    add_angle_field(angle_layout, spins.angle, angle_label);
+    add_angle_field(angle_layout, spins.angle);
     form->addRow(angle_label, angle_row);
 
     auto* altitude_row = new QWidget(parent);
@@ -131,7 +122,7 @@ AngleAltitudeSpins add_angle_altitude_rows(QFormLayout* form, QWidget* parent, c
     altitude_layout->setSpacing(8);
     spins.altitude = make_angle_spin(altitude_row, altitude_object_name, 0, 90, altitude);
     altitude_layout->addStretch(1);
-    add_angle_field(altitude_layout, spins.altitude, altitude_label);
+    add_angle_field(altitude_layout, spins.altitude);
     form->addRow(altitude_label, altitude_row);
     bind_angle_dial(*dial, *spins.angle, spins.altitude);
     return spins;

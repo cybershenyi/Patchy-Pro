@@ -442,6 +442,9 @@ QString photoshop_style_template() {
       spacing: 5px;
       padding: 4px 7px;
     }
+    QToolBar#Options QWidget#OptionsContent {
+      background: transparent;
+    }
     QToolBar#Options QFrame#optionSeparator {
       color: @option_separator;
       max-width: 2px;
@@ -532,6 +535,13 @@ QString photoshop_style_template() {
     }
     QToolBar#Options QPushButton[optionsSessionButton="true"] {
       padding: 0 2px; /* the 20px session icons need the width the default 7px padding eats */
+    }
+    QToolBar#Options QPushButton#textAlignLeftButton:checked,
+    QToolBar#Options QPushButton#textAlignCenterButton:checked,
+    QToolBar#Options QPushButton#textAlignRightButton:checked,
+    QToolBar#Options QPushButton#textJustifyButton:checked {
+      background: transparent;
+      border-color: @accent;
     }
     QToolBar#Options QPushButton:checked {
       background: @accent_checked_bg;
@@ -648,6 +658,10 @@ QString photoshop_style_template() {
       color: @text_primary;
       border: 1px solid @field_border;
       min-height: 20px;
+    }
+    QComboBox, QSpinBox, QDoubleSpinBox {
+      padding-left: 5px;
+      border-radius: 0;
     }
     /* Both colors: without selection-color the selected row's text comes from the platform
        palette, white on GNOME/KDE, which is light on light under the Light scheme. */
@@ -1055,6 +1069,10 @@ QString photoshop_style_template() {
     QToolButton[layerLockControl="true"][mixed="true"] {
       background: @layer_lock_mixed_bg;
       border-color: @layer_lock_mixed_border;
+    }
+    QToolButton[layerLockControl="true"], QToolButton[layerLockControl="true"]:checked,
+    QToolButton[layerLockControl="true"][mixed="true"], QToolButton#organizeLayersWithAI {
+      background:transparent;border:0;padding:0;margin:0;
     }
     QToolButton#layerMaskLinkButton, QToolButton#layerVectorMaskLinkButton, QToolButton#layerFxBadgeButton,
     QToolButton#layerBlendingBadgeButton, QToolButton#layerSmartObjectBadgeButton,

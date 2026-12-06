@@ -1,6 +1,6 @@
 #include <winver.h>
 
-1 ICON "@PROJECT_SOURCE_DIR@/src/app/patchy.ico"
+1 ICON "patchy-app-icon.ico"
 
 1 VERSIONINFO
 FILEVERSION @PATCHY_WINDOWS_VERSION@

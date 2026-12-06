@@ -2146,6 +2146,8 @@ void MainWindow::edit_smart_filter(LayerId layer_id,
   const auto kind = smart_filter_dialog_kind(stack->entries[execution_index]);
   if (kind == SmartFilterKind::Adjustment) {
     edit_adjustment_smart_filter(layer_id, execution_index);
+  } else if (kind == SmartFilterKind::Liquify) {
+    liquify_smart_filter_dialog(layer_id, execution_index);
   } else if (kind == SmartFilterKind::FilterGallery) {
     show_status_error(tr("Patchy edits Filter Gallery entries that hold one effect"));
   } else if (native_smart_filter_kind_supported(kind)) {
@@ -3140,6 +3142,88 @@ void MainWindow::auto_all_adjustments() {
   statusBar()->showMessage(tr("Applied %1").arg(display_name));
 }
 
+void MainWindow::liquify_smart_filter_dialog(LayerId layer_id,
+                                            std::optional<std::size_t> execution_index) {
+  if (!has_active_document() || canvas_ == nullptr) return;
+  if (layer_id_locks_image_pixels(layer_id)) {
+    show_status_error(tr("Layer pixels are locked."));
+    return;
+  }
+
+  const auto& doc = std::as_const(document());
+  const auto* layer = doc.find_layer(layer_id);
+  if (layer == nullptr || !layer_is_smart_object(*layer)) return;
+  const auto lock = smart_object_lock_reason(*layer);
+  if (!lock.empty() && lock != "external") {
+    show_status_error(tr("This Smart Object can only preserve its imported filters"));
+    return;
+  }
+  if (static_cast<std::uint64_t>(doc.width()) * doc.height() > psd::kMaximumEditableSmartFilterMaskPixels) {
+    show_status_error(tr("Editable Smart Filters currently support documents up to 64 megapixels"));
+    return;
+  }
+
+  const auto* previous = layer->smart_filter_stack();
+  if (previous && previous->support != SmartFilterStackSupport::Supported) {
+    show_status_error(tr("This Smart Filter can only be preserved, not edited"));
+    return;
+  }
+  if (execution_index && (!previous || *execution_index >= previous->entries.size() ||
+                          previous->entries[*execution_index].kind != SmartFilterKind::Liquify)) return;
+
+  const auto directory = session().path.isEmpty() ? QString() : QFileInfo(session().path).absolutePath();
+  auto input = render_smart_object_unfiltered_layer_preview(doc, *layer, canvas_->transform_interpolation(), directory);
+  if (!input) {
+    show_status_error(tr("Could not render this Smart Object"));
+    return;
+  }
+  SmartFilterStack candidate;
+  if (previous) {
+    candidate = *previous;
+    auto prefix = candidate;
+    prefix.entries.resize(execution_index.value_or(prefix.entries.size()));
+    prefix.mask = {};
+    prefix.mask.linked = false;
+    if (!prefix.entries.empty() && prefix.enabled) {
+      try {
+        *input = render_smart_filter_stack(input->pixels, input->bounds,
+            smart_filter_canvas_bounds(doc.width(), doc.height(), input->bounds), prefix);
+      } catch (const std::exception&) {
+        show_status_error(tr("Could not render this Smart Object"));
+        return;
+      }
+    }
+  } else {
+    candidate.mask = new_smart_filter_stack_mask(doc, canvas_);
+  }
+  const auto* initial = execution_index ? std::get_if<LiquifyMesh>(&candidate.entries[*execution_index].parameters) : nullptr;
+  const QRegion selection = previous ? QRegion() : filter_selection(*canvas_).region;
+  const auto mesh = request_liquify(this, input->pixels, input->bounds, selection, document_field_units().ppi, initial);
+  if (!mesh) {
+    statusBar()->showMessage(tr("Cancelled Liquify"));
+    return;
+  }
+  if (initial ? *mesh == initial->resized(mesh->width(), mesh->height()) : mesh->is_identity()) {
+    statusBar()->showMessage(tr("Liquify made no changes"));
+    return;
+  }
+  std::vector<std::optional<std::size_t>> sources;
+  if (execution_index) {
+    candidate.entries[*execution_index].parameters = *mesh;
+  } else {
+    for (std::size_t index = 0; index < candidate.entries.size(); ++index) sources.emplace_back(index);
+    sources.emplace_back(std::nullopt);
+    SmartFilterEntry entry;
+    entry.kind = SmartFilterKind::Liquify;
+    entry.parameters = *mesh;
+    candidate.entries.push_back(std::move(entry));
+  }
+  if (!commit_smart_filter_stack_edit(layer_id, std::move(candidate), std::move(sources),
+                                       tr("Liquify"), tr("Applied Liquify"))) {
+    show_status_error(tr("This Smart Filter descriptor cannot be edited safely"));
+  }
+}
+
 void MainWindow::liquify_dialog() {
   if (!has_active_document()) {
     return;
@@ -3176,15 +3260,13 @@ void MainWindow::liquify_dialog() {
     return;
   }
   if (layer_is_smart_object(*source_layer)) {
-    show_status_error(
-        tr("Rasterize the Smart Object before using Liquify"));
+    liquify_smart_filter_dialog(*active);
     return;
   }
   if (layer_id_locks_image_pixels(*active)) {
     show_status_error(tr("Layer pixels are locked."));
     return;
   }
-  // Liquify refuses smart objects, so only Rasterize is offered on text/shape.
   if (!prompt_rasterize_procedural_layer(*active, tr("Liquify"), false)) {
     return;
   }

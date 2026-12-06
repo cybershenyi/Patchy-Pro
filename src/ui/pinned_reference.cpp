@@ -155,7 +155,7 @@ public:
       host->setAttribute(Qt::WA_ShowWithoutActivating);
       host->setGeometry(area);
       host->show();
-      new ExportCardMotion(host,snapshot,photo.translated(-area.topLeft()),{},{},true,
+      new ExportCardMotion(host,snapshot,photo.translated(-area.topLeft()),{},{},ExportCardEffect::Dust,
                            [host]{host->hide(); host->deleteLater();});
       close();
     });

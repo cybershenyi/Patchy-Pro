@@ -4196,6 +4196,74 @@ void MainWindow::populate_layer_color_actions(QMenu* menu) {
       menu->addSeparator();
     }
   }
+  menu->addSeparator();
+  auto* add = menu->addAction(tr("Add Custom Color…"));
+  add->setObjectName(QStringLiteral("layerAddCustomColorAction"));
+  bind_action_text(add, QT_TR_NOOP("Add Custom Color…"));
+  connect(add, &QAction::triggered, this, [this] {
+    QTimer::singleShot(0, this, [this] {
+      if (!has_active_document() || preview_dialog_edit_locked()) return;
+      const auto sessionId = session().session_id;
+      const auto initial = QColor(app_settings().value("layersPanel/customLabels").toStringList().value(0));
+      const auto color = request_patchy_color(this, initial.isValid() ? initial : theme().accent,
+                                             tr("Add Custom Color…"));
+      if (!color || !has_active_document() || session().session_id != sessionId) return;
+      auto settings = app_settings();
+      auto colors = settings.value("layersPanel/customLabels").toStringList();
+      const auto hex = color->name().toUpper();
+      if (!colors.contains(hex)) colors.prepend(hex);
+      settings.setValue("layersPanel/customLabels", colors);
+      set_selected_layers_color(kLayerColorNone, hex);
+    });
+  });
+  connect(menu, &QMenu::aboutToShow, menu, [this, menu, add] {
+    for (auto* action : menu->actions()) {
+      if (!action->property("patchyCustomLayerLabel").isValid()) continue;
+      menu->removeAction(action);
+      action->deleteLater();
+    }
+    if (!has_active_document() || preview_dialog_edit_locked()) {
+      add->setEnabled(false);
+      return;
+    }
+    add->setEnabled(true);
+    const auto ids = selected_or_active_layer_ids();
+    const auto& doc = std::as_const(document());
+    auto colors = app_settings().value("layersPanel/customLabels").toStringList();
+    for (const auto id : ids) {
+      if (const auto* layer = doc.find_layer(id)) {
+        const auto item = layer->metadata().find(kLayerMetadataCustomLabel);
+        if (item == layer->metadata().end()) continue;
+        const auto value = QString::fromStdString(item->second);
+        if (!colors.contains(value)) colors.prepend(value);
+      }
+    }
+    for (const auto& hex : colors) {
+      const QColor color(hex);
+      if (!color.isValid() || hex.size() != 7 || !hex.startsWith(u'#')) continue;
+      auto* action = new QAction(hex, menu);
+      action->setProperty("patchyCustomLayerLabel", hex);
+      action->setCheckable(true);
+      action->setChecked(!ids.empty() && std::ranges::all_of(ids, [&](LayerId id) {
+        const auto* layer = doc.find_layer(id);
+        if (!layer) return false;
+        const auto found = layer->metadata().find(kLayerMetadataCustomLabel);
+        return found != layer->metadata().end() && found->second == hex.toStdString();
+      }));
+      QPixmap swatch(16, 16);
+      swatch.fill(Qt::transparent);
+      QPainter painter(&swatch);
+      painter.setRenderHint(QPainter::Antialiasing);
+      painter.setPen(Qt::NoPen);
+      painter.setBrush(color);
+      painter.drawRoundedRect(QRect(2, 2, 12, 12), 2, 2);
+      painter.end();
+      action->setIcon(QIcon(swatch));
+      action->setIconVisibleInMenu(true);
+      menu->insertAction(add, action);
+      connect(action, &QAction::triggered, this, [this, hex] { set_selected_layers_color(kLayerColorNone, hex); });
+    }
+  });
 }
 
 void MainWindow::refresh_layer_color_action_states() {
@@ -4212,7 +4280,7 @@ void MainWindow::refresh_layer_color_action_states() {
       any = true;
       // An index Patchy does not know shows as no color.
       const auto label = layer->color_label() <= kLayerColorLast ? layer->color_label() : kLayerColorNone;
-      mixed = mixed || (common.has_value() && *common != label);
+      mixed = mixed || layer->metadata().contains(kLayerMetadataCustomLabel) || (common.has_value() && *common != label);
       common = label;
     }
   }
@@ -4224,7 +4292,7 @@ void MainWindow::refresh_layer_color_action_states() {
   }
 }
 
-void MainWindow::set_selected_layers_color(LayerColorLabel label) {
+void MainWindow::set_selected_layers_color(LayerColorLabel label, QString custom) {
   if (preview_dialog_edit_locked()) {
     show_preview_dialog_edit_lock_message();
     return;
@@ -4234,9 +4302,13 @@ void MainWindow::set_selected_layers_color(LayerColorLabel label) {
   }
   const auto ids = selected_or_active_layer_ids();
   auto& doc = document();
+  const auto rgb = custom.toStdString();
   const bool changes = std::any_of(ids.begin(), ids.end(), [&](LayerId id) {
     const auto* layer = std::as_const(doc).find_layer(id);
-    return layer != nullptr && layer->color_label() != label;
+    if (!layer) return false;
+    const auto previous = layer->metadata().find(kLayerMetadataCustomLabel);
+    return layer->color_label() != label ||
+        (previous == layer->metadata().end() ? !rgb.empty() : previous->second != rgb);
   });
   if (!changes) {
     refresh_layer_color_action_states();
@@ -4247,6 +4319,8 @@ void MainWindow::set_selected_layers_color(LayerColorLabel label) {
   for (const auto id : ids) {
     if (auto* layer = doc.find_layer(id); layer != nullptr) {
       layer->set_color_label(label);
+      if (rgb.empty()) layer->metadata().erase(kLayerMetadataCustomLabel);
+      else layer->metadata()[kLayerMetadataCustomLabel] = rgb;
     }
   }
   const auto active = doc.active_layer_id();

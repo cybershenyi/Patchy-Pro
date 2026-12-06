@@ -3,6 +3,10 @@
 #include <QTimer>
 #include <functional>
 #include "ui/app_settings.hpp"
+#include "ui/focus_radio.hpp"
+#include <algorithm>
+#include <cmath>
+#include <climits>
 #include <QObject>
 #include <QUrl>
 #include <QUrlQuery>
@@ -32,19 +36,37 @@ namespace patchy::ui {
 namespace {
 class RadioPlayer final : public QObject {
 public:
-  explicit RadioPlayer(QMainWindow& window) : QObject(&window) {
+  RadioPlayer(QMainWindow& window, const QUrl& page) : QObject(&window) {
     setObjectName(QStringLiteral("focusNativeRadio"));
     auto* config = [WKWebViewConfiguration new];
     config.websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore;
     config.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;
     const auto mode = app_settings().value("focus/radioMode", "sequence").toString();
-    const auto settings = QStringLiteral("window.patchyMode=%1;").arg(
+    const int volume = std::clamp(app_settings().value("focus/radioVolume", 100).toInt(), 0, 100);
+    auto settings = QStringLiteral("window.patchyMode=%1; window.patchyGain=%2/100;").arg(
         mode=="one" ? QStringLiteral("'one'") : mode=="repeat" ? QStringLiteral("'repeat'")
-        : mode=="shuffle" ? QStringLiteral("'shuffle'") : QStringLiteral("'sequence'"));
+        : mode=="shuffle" ? QStringLiteral("'shuffle'") : QStringLiteral("'sequence'")).arg(volume);
+    const auto saved = app_settings().value("focus/radioSession").toMap();
+    if (saved.value("page").toString() == page.toString()) {
+      settings += QStringLiteral("window.patchyResume={track:%1,seconds:%2,playing:%3};")
+          .arg(std::max(0,saved.value("track").toInt())).arg(std::max(0,saved.value("seconds").toInt()))
+          .arg(saved.value("playing").toBool() ? "true" : "false");
+    }
     NSString* behavior = @R"JS(
       (() => {
-        const player = () => document.querySelector('audio,video');
-        const tracks = () => [...document.querySelectorAll('#song-list [data-action=playByIndex], #list-box [data-action=playByIndex]')];
+        let activeMedia = null;
+        const player = () => activeMedia || document.querySelector('audio,video');
+        // The embed can play a detached Audio object. Its events never bubble to document.
+        const nativePlay = HTMLMediaElement.prototype.play;
+        HTMLMediaElement.prototype.play = function(...args) {
+          activeMedia = this;
+          return nativePlay.apply(this, args);
+        };
+        const tracks = () => [...document.querySelectorAll('#song-list [data-action=playByIndex], #list-box [data-action=playByIndex]')]
+          .filter(row => !row.matches('[disabled],[aria-disabled=true],.js-dis,.disabled,.z-dis') &&
+            !row.querySelector('.icon-vip,.u-icn-vip,[data-vip="1"],[data-trial="1"]') &&
+            ![row.title,...Array.from(row.querySelectorAll('[title]'),e=>e.title)]
+              .some(t=>/仅限会员|VIP专享|仅试听|地区限制|not available in your region/i.test(t)));
         const current = rows => rows.findIndex(row => row.matches('.z-sel,.active,.selected') ||
                                                       row.closest('.z-sel,.active,.selected'));
         window.patchyFade = (volume, pause = false, duration = 420) => {
@@ -63,7 +85,7 @@ public:
           if (!(event.target instanceof HTMLMediaElement)) return;
           finishing.delete(event.target);
           event.target.volume = 0;
-          window.patchyFade(1);
+          window.patchyFade(window.patchyGain);
         }, true);
         document.addEventListener('timeupdate', event => {
           const media = event.target;
@@ -78,10 +100,10 @@ public:
           const media = event.target;
           if (media instanceof HTMLMediaElement && finishing.has(media) && media.duration - media.currentTime > 1) {
             finishing.delete(media);
-            if (!media.paused) window.patchyFade(1);
+            if (!media.paused) window.patchyFade(window.patchyGain);
           }
         }, true);
-        const playbackTimeout = 12000;
+        const playbackTimeout = 30000;
         let waiting = 0;
         let failed = 0;
         const cancelWait = () => {
@@ -93,11 +115,10 @@ public:
           if (manual) failed = 0;
           const rows = tracks();
           if (!rows[index]) return false;
-          rows[index].click();
           waiting = window.setTimeout(() => {
             waiting = 0;
             const media = player();
-            if (current(tracks()) === index && media && !media.paused && media.currentTime > 0.1) {
+            if (!media || (!media.ended && media.currentTime > 0.1)) {
               failed = 0;
               return;
             }
@@ -107,9 +128,16 @@ public:
             if (next < available) selectTrack(next);
             else if (window.patchyMode === 'repeat' || window.patchyMode === 'shuffle') selectTrack(0);
           }, playbackTimeout);
+          rows[index].click();
           return true;
         };
         window.patchyCancelTrackWait = cancelWait;
+        document.addEventListener('timeupdate', event => {
+          if (waiting && event.target instanceof HTMLMediaElement && !event.target.paused && event.target.currentTime > 0.1) {
+            cancelWait();
+            failed = 0;
+          }
+        }, true);
         document.addEventListener('playing', event => {
           if (!(event.target instanceof HTMLMediaElement)) return;
           cancelWait();
@@ -131,17 +159,70 @@ public:
             selectTrack(0);
           }
         }, true);
+        window.patchyRadioState = () => {
+          const media = player();
+          const duration = media && Number.isFinite(media.duration) ? media.duration : 0;
+          return {seconds:media?.currentTime || 0, duration, track:window.patchyResume ? -1 : current(tracks()),
+                  playing:!!waiting || !!(media && !media.paused && !media.ended),
+                  seekable:duration > 0 && media.seekable.length > 0};
+        };
+        window.patchyRadioSeek = seconds => {
+          const media = player();
+          if (!media || !Number.isFinite(media.duration)) return false;
+          const time = Math.max(0, Math.min(media.duration, seconds));
+          for (let i = 0; i < media.seekable.length; ++i) {
+            if (time >= media.seekable.start(i) && time <= media.seekable.end(i)) {
+              media.currentTime = time;
+              return true;
+            }
+          }
+          return false;
+        };
+        window.patchyRadioVolume = value => {
+          window.patchyGain = Math.min(1, Math.max(0, value));
+          const media = player();
+          if (media && !media.paused && !finishing.has(media)) window.patchyFade(window.patchyGain, false, 100);
+        };
         window.patchyRadioTracks = () => {
           const rows = tracks();
           return {names:rows.map(r => (r.querySelector('.song-name,.name,[title]')?.textContent || r.textContent).trim().replace(/\s+/g,' ')),
                   current:current(rows)};
         };
-        window.patchyRadioTrack = index => selectTrack(index, true);
+        const resume = () => {
+          const saved = window.patchyResume;
+          if (!saved || !tracks()[saved.track]) return false;
+          delete window.patchyResume;
+          const seekSaved = () => {
+            if (current(tracks()) === saved.track && window.patchyRadioSeek(saved.seconds)) return;
+            if (++tries < 30) retry = setTimeout(seekSaved, 200);
+          };
+          let tries = 0, retry;
+          const cancel = () => clearTimeout(retry);
+          window.patchyCancelResume?.();
+          window.patchyCancelResume = cancel;
+          if (!selectTrack(saved.track, true)) return false;
+          retry = setTimeout(seekSaved, 150);
+          return true;
+        };
+        if (window.patchyResume?.playing) {
+          let ticks = 0;
+          const timer = setInterval(() => {
+            if (!window.patchyResume?.playing || resume() || ++ticks >= 60) clearInterval(timer);
+          }, 250);
+        }
+        window.patchyRadioTrack = index => {
+          delete window.patchyResume;
+          window.patchyCancelResume?.();
+          return selectTrack(index, true);
+        };
         window.patchyStartUnplayed = () => {
+          if (resume()) return true;
           if (player()?.currentTime > 0.1) return false;
           return selectTrack(Math.max(0, current(tracks())), true);
         };
         window.patchyRadioStep = step => {
+          delete window.patchyResume;
+          window.patchyCancelResume?.();
           const rows = tracks();
           const now = current(rows);
           if (!rows.length) return false;
@@ -182,11 +263,11 @@ public:
     [web_ loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:embed.toNSString()]]];
   }
 
-  bool toggle() {
-    desired_ = !desired_;
+  void setPlaying(bool playing) {
+    desired_ = playing;
     const auto request = ++sequence_;
     if (!desired_) {
-      [web_ evaluateJavaScript:@"window.patchyCancelTrackWait?.(); window.patchyFade?.(0,true)" completionHandler:nil];
+      [web_ evaluateJavaScript:@"if(window.patchyResume) window.patchyResume.playing=false; window.patchyCancelTrackWait?.(); window.patchyFade?.(0,true)" completionHandler:nil];
       QTimer::singleShot(450,this,[this,request] {
         if (sequence_ != request || desired_) return;
         [web_ evaluateJavaScript:@"document.querySelector('#player [data-action=pause]')?.click()" completionHandler:nil];
@@ -195,10 +276,9 @@ public:
     } else {
       __weak WKWebView* view = web_;
       [web_ setAllMediaPlaybackSuspended:NO completionHandler:^{
-        [view evaluateJavaScript:@"if (!window.patchyStartUnplayed?.()) document.querySelector('#player [data-action=play]')?.click(); window.patchyFade?.(1)" completionHandler:nil];
+        [view evaluateJavaScript:@"if (!window.patchyStartUnplayed?.()) document.querySelector('#player [data-action=play]')?.click(); window.patchyFade?.(window.patchyGain ?? 1)" completionHandler:nil];
       }];
     }
-    return desired_;
   }
 
   void control(const QString& action) {
@@ -246,6 +326,39 @@ public:
     }];
   }
 
+  void playback(std::function<void(FocusRadioPlayback)> callback) {
+    [web_ evaluateJavaScript:@"window.patchyRadioState?.()" completionHandler:^(id value, NSError*) {
+      FocusRadioPlayback state;
+      if ([value isKindOfClass:NSDictionary.class]) {
+        NSDictionary* map = value;
+        const auto number = [map](NSString* key) -> NSNumber* {
+          id field = map[key];
+          return [field isKindOfClass:NSNumber.class] ? field : nil;
+        };
+        const auto seconds = [number(@"seconds") doubleValue];
+        const auto duration = [number(@"duration") doubleValue];
+        if (std::isfinite(seconds) && seconds >= 0 && seconds < INT_MAX) state.seconds = qint64(seconds);
+        if (std::isfinite(duration) && duration > 0 && duration < INT_MAX) state.duration = qint64(duration);
+        if (NSNumber* index = number(@"track")) state.track = index.intValue;
+        state.playing = [number(@"playing") boolValue];
+        state.seekable = state.duration > 0 && [number(@"seekable") boolValue];
+      }
+      callback(state);
+    }];
+  }
+
+  void seek(qint64 seconds, std::function<void(bool)> callback) {
+    const auto command = QStringLiteral("window.patchyRadioSeek?.(%1)").arg(std::max<qint64>(0, seconds));
+    [web_ evaluateJavaScript:command.toNSString() completionHandler:^(id value, NSError* error) {
+      callback(!error && [value isKindOfClass:NSNumber.class] && [value boolValue]);
+    }];
+  }
+
+  void setVolume(int volume) {
+    const auto command = QStringLiteral("window.patchyRadioVolume?.(%1/100)").arg(std::clamp(volume, 0, 100));
+    [web_ evaluateJavaScript:command.toNSString() completionHandler:nil];
+  }
+
 private:
   PatchyRadioNavigation* navigation_ = nil;
   WKWebView* web_ = nil;
@@ -262,14 +375,13 @@ RadioPlayer* player(QMainWindow& window) {
 
 bool show_focus_radio(QMainWindow& window, const QUrl& page, const QString&) {
   delete player(window);
-  auto* radio = new RadioPlayer(window);
+  auto* radio = new RadioPlayer(window, page);
   radio->load(page);
   return true;
 }
 
-bool toggle_focus_radio(QMainWindow& window) {
-  if (auto* radio = player(window)) return radio->toggle();
-  return false;
+void set_focus_radio_playing(QMainWindow& window, bool playing) {
+  if (auto* radio = player(window)) radio->setPlaying(playing);
 }
 void control_focus_radio(QMainWindow& window, const QString& action) {
   if (auto* radio = player(window)) radio->control(action);
@@ -278,5 +390,18 @@ void control_focus_radio(QMainWindow& window, const QString& action) {
 void read_focus_radio_tracks(QMainWindow& window, std::function<void(QStringList,int)> callback) {
   if (auto* radio = player(window)) radio->tracks(std::move(callback));
   else callback({}, -1);
+}
+void read_focus_radio_playback(QMainWindow& window, std::function<void(FocusRadioPlayback)> callback) {
+  if (auto* radio = player(window)) radio->playback(std::move(callback));
+  else callback({});
+}
+
+void seek_focus_radio(QMainWindow& window, qint64 seconds, std::function<void(bool)> callback) {
+  if (auto* radio = player(window)) radio->seek(seconds, std::move(callback));
+  else callback(false);
+}
+
+void set_focus_radio_volume(QMainWindow& window, int volume) {
+  if (auto* radio = player(window)) radio->setVolume(volume);
 }
 }  // namespace patchy::ui

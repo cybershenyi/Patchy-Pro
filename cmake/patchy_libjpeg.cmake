@@ -67,7 +67,7 @@ function(patchy_add_libjpeg)
     target_compile_definitions(patchy_libjpeg PRIVATE _CRT_SECURE_NO_WARNINGS)
     target_compile_options(patchy_libjpeg PRIVATE /w "/FI${root}/patchy_libjpeg_symbols.h")
   else()
-    target_compile_options(patchy_libjpeg PRIVATE -w "SHELL:-include ${root}/patchy_libjpeg_symbols.h")
+    target_compile_options(patchy_libjpeg PRIVATE -w -include "${root}/patchy_libjpeg_symbols.h")
   endif()
 endfunction()
 

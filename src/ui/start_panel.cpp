@@ -42,6 +42,13 @@
 
 #include <QDir>
 #include <QComboBox>
+#include <QClipboard>
+#include <QFile>
+#include <QHash>
+#include <QMenu>
+#include <QMessageBox>
+#include <QMimeData>
+#include <QScopeGuard>
 #include <QFileSystemModel>
 #include <QListView>
 #include "ui/localization.hpp"
@@ -80,6 +87,12 @@
 
 #include "patchy_version.hpp"
 
+#if defined(Q_OS_MACOS)
+#include <CoreFoundation/CoreFoundation.h>
+#include <sys/xattr.h>
+#include <cerrno>
+#endif
+
 namespace patchy::ui {
 
 namespace {
@@ -91,6 +104,118 @@ namespace {
 // more of them before the box scrolls, and a box with few entries is only as tall as
 // they need (GitHub issue 750 follow-up; it was a fixed 8 rows, or 3 rows of cells).
 constexpr int kMaxRecentEntries = 200;
+
+#ifndef Q_OS_WASM
+// Apple's native Finder label numbers, also used for the local tags on other platforms.
+QColor folder_tag_color(int label) {
+  static constexpr QRgb colors[]{0, 0xff8c9199, 0xff34c65a, 0xffa86ce4, 0xff368be6, 0xffedbb2b, 0xffe3514b, 0xffed8841};
+  return label > 0 && label < static_cast<int>(std::size(colors)) ? QColor::fromRgb(colors[label]) : QColor();
+}
+
+#if defined(Q_OS_MACOS)
+// Finder tags are a binary property list of names, with an optional color suffix.
+constexpr char kFinderUserTags[] = "com.apple.metadata:_kMDItemUserTags";
+constexpr const char* kFinderColorNames[]{"", "Gray", "Green", "Purple", "Blue", "Yellow", "Red", "Orange"};
+
+std::optional<QStringList> finder_tags(const QByteArray& path) {
+  const auto length = getxattr(path.constData(), kFinderUserTags, nullptr, 0, 0, XATTR_NOFOLLOW);
+  if (length < 0) return errno == ENOATTR ? std::optional<QStringList>{QStringList()} : std::nullopt;
+  if (length > 1024 * 1024) return std::nullopt;
+  QByteArray bytes(length, Qt::Uninitialized);
+  if (getxattr(path.constData(), kFinderUserTags, bytes.data(), bytes.size(), 0, XATTR_NOFOLLOW) != length)
+    return std::nullopt;
+  const auto data = CFDataCreate(kCFAllocatorDefault, reinterpret_cast<const UInt8*>(bytes.constData()), bytes.size());
+  if (data == nullptr) return std::nullopt;
+  const auto release_data = qScopeGuard([data] { CFRelease(data); });
+  const auto plist = CFPropertyListCreateWithData(kCFAllocatorDefault, data, kCFPropertyListImmutable, nullptr, nullptr);
+  if (plist == nullptr) return std::nullopt;
+  const auto release_plist = qScopeGuard([plist] { CFRelease(plist); });
+  if (CFGetTypeID(plist) != CFArrayGetTypeID()) return std::nullopt;
+  const auto list = static_cast<CFArrayRef>(plist);
+  QStringList names;
+  for (CFIndex i = 0; i < CFArrayGetCount(list); ++i) {
+    const auto value = CFArrayGetValueAtIndex(list, i);
+    if (CFGetTypeID(value) != CFStringGetTypeID()) return std::nullopt;
+    const auto str = static_cast<CFStringRef>(value);
+    const auto size = CFStringGetMaximumSizeForEncoding(CFStringGetLength(str), kCFStringEncodingUTF8);
+    QByteArray encoded(size + 1, Qt::Uninitialized);
+    if (!CFStringGetCString(str, encoded.data(), encoded.size(), kCFStringEncodingUTF8)) return std::nullopt;
+    names << QString::fromUtf8(encoded.constData());
+  }
+  return names;
+}
+
+int finder_tag_color(const QString& tag) {
+  if (tag.size() < 2 || tag[tag.size() - 2] != QLatin1Char('\n')) return 0;
+  return std::clamp(tag.back().digitValue(), 0, 7);
+}
+
+int folder_file_tag(const QString& path) {
+  const auto tags = finder_tags(QFile::encodeName(path));
+  if (!tags) return 0;
+  for (const auto& tag : *tags)
+    if (const int label = finder_tag_color(tag); label > 0) return label;
+  return 0;
+}
+
+bool set_folder_file_tag(const QString& path, int label) {
+  const auto encoded_path = QFile::encodeName(path);
+  auto names = finder_tags(encoded_path);
+  if (!names) return false;
+  names->removeIf([](const QString& tag) {
+    const int color = finder_tag_color(tag);
+    return color > 0 && tag.chopped(2) == QString::fromLatin1(kFinderColorNames[color]);
+  });
+  if (label > 0 && label <= 7)
+    names->prepend(QStringLiteral("%1\n%2").arg(QString::fromLatin1(kFinderColorNames[label])).arg(label));
+  const auto list = CFArrayCreateMutable(kCFAllocatorDefault, names->size(), &kCFTypeArrayCallBacks);
+  if (list == nullptr) return false;
+  const auto release_list = qScopeGuard([list] { CFRelease(list); });
+  for (const auto& name : *names) {
+    const auto utf8 = name.toUtf8();
+    const auto value = CFStringCreateWithBytes(kCFAllocatorDefault, reinterpret_cast<const UInt8*>(utf8.constData()),
+                                               utf8.size(), kCFStringEncodingUTF8, false);
+    if (value == nullptr) return false;
+    CFArrayAppendValue(list, value);
+    CFRelease(value);
+  }
+  const auto data = CFPropertyListCreateData(kCFAllocatorDefault, list, kCFPropertyListBinaryFormat_v1_0, 0, nullptr);
+  if (data == nullptr) return false;
+  const auto release_data = qScopeGuard([data] { CFRelease(data); });
+  return setxattr(encoded_path.constData(), kFinderUserTags, CFDataGetBytePtr(data), CFDataGetLength(data), 0,
+                  XATTR_NOFOLLOW) == 0;
+}
+
+#else
+QString folder_file_tag_key(const QString& path) {
+  return QStringLiteral("studio/folderTags/") + QString::fromLatin1(QDir::cleanPath(path).toUtf8().toHex());
+}
+
+int folder_file_tag(const QString& path) {
+  return app_settings().value(folder_file_tag_key(path), 0).toInt();
+}
+
+bool set_folder_file_tag(const QString& path, int label) {
+  auto settings = app_settings();
+  if (label == 0) settings.remove(folder_file_tag_key(path));
+  else settings.setValue(folder_file_tag_key(path), label);
+  return settings.status() == QSettings::NoError;
+}
+#endif
+
+bool paste_folder_file(const QString& source, const QDir& folder) {
+  const QFileInfo original(source);
+  if (!original.isFile() || !folder.exists()) return false;
+  auto target = folder.filePath(original.fileName());
+  const auto suffix = original.suffix().isEmpty() ? QString() : QLatin1Char('.') + original.suffix();
+  for (int copy = 2; QFileInfo::exists(target) || QFileInfo(target).isSymLink(); ++copy)
+    target = folder.filePath(QStringLiteral("%1 (%2)%3").arg(original.completeBaseName()).arg(copy).arg(suffix));
+  if (!QFile::copy(source, target)) return false;
+  if (const int label = folder_file_tag(source); label > 0) set_folder_file_tag(target, label);
+  return true;
+}
+#endif
+
 
 constexpr int kArtworkSize = 146;
 constexpr int kHeaderSpacing = 18;
@@ -601,16 +726,15 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
                           tr("%1 additional features").arg(PATCHY_STUDIO_FEATURE_COUNT));
   });
   header_text->addWidget(fork_credit);
-  auto* feedback = new QLabel(column);
-  feedback->setObjectName(QStringLiteral("startPanelFeedback"));
-  feedback->setWordWrap(true);
-  feedback->setTextFormat(Qt::RichText);
-  retranslation_callbacks_.push_back([feedback] {
-    const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
-    feedback->setText(zh ? QStringLiteral("欢迎私信或留言，<nobr>一起加速迭代。</nobr>")
-                         : QStringLiteral("Send a message or leave a comment to help speed up development."));
+  auto* feature_counts = new QLabel(column);
+  feature_counts->setObjectName(QStringLiteral("startPanelFeatureCounts"));
+  feature_counts->setWordWrap(true);
+  set_themed_style(*feature_counts, QStringLiteral("color:@text_secondary;background:transparent;"));
+  retranslation_callbacks_.push_back([feature_counts] {
+    feature_counts->setText(tr("%1 pain points addressed · %2 workflow improvements")
+        .arg(PATCHY_STUDIO_PAIN_COUNT).arg(PATCHY_STUDIO_DELIGHT_COUNT) + (LocalizationManager::instance().current_language().startsWith("zh") ? QStringLiteral("  ·  欢迎私信或留言，一起加速迭代。") : QStringLiteral("  ·  Send a message or leave a comment.")));
   });
-  header_text->addWidget(feedback);
+  header_text->addWidget(feature_counts);
   struct ProfileLink {
     const char* label;
     const char* icon;
@@ -927,7 +1051,8 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   content_layout->addWidget(library);
   library->setObjectName("homeFolderLibrary");
   library->installEventFilter(this);
-  rebuild_folder_cards_ = [this, cards, library] {
+  const auto folder_locations = std::make_shared<QHash<QString, QString>>();
+  rebuild_folder_cards_ = [this, cards, library, folder_locations] {
     const int columns = library->width() >= ui_text_length(660) ? 2 : 1;
     cards->setColumnStretch(1, columns == 2 ? 1 : 0);
     while (auto* entry = cards->takeAt(0)) {
@@ -1026,7 +1151,8 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
         remove->setText("×");
         remove->setToolTip(QCoreApplication::translate("PatchyStudio", "Unpin"));
         titleRow->addWidget(remove);
-        connect(remove, &QToolButton::clicked, card, [this, path] {
+        connect(remove, &QToolButton::clicked, card, [this, path, folder_locations] {
+          folder_locations->remove(path);
           auto remaining = app_settings().value("studio/pinnedFolders").toStringList();
           remaining.removeAll(path);
           app_settings().setValue("studio/pinnedFolders", remaining);
@@ -1041,16 +1167,25 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
       column->addWidget(new HomeHeightGrip(list, key + "/height"));
       auto* cache = recent_thumbnails_;
       auto* watcher = new QFileSystemWatcher(card);
-      const auto current = std::make_shared<QString>(path);
+      const auto current = std::make_shared<QString>(folder_locations->value(path, path));
       auto* up = new QToolButton(card);
       up->setObjectName("homeFolderUp");
-      up->setIcon(style()->standardIcon(QStyle::SP_ArrowUp));
-      up->setToolTip(QCoreApplication::translate("QFileDialog", "Parent Directory"));
-      titleRow->insertWidget(0, up);
+      up->setIcon(style()->standardIcon(QStyle::SP_ArrowBack));
+      up->setText(tr("Back to parent folder"));
+      up->setToolTip(up->text());
+      up->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+      up->setAutoRaise(true);
+      column->insertWidget(column->indexOf(list), up, 0, Qt::AlignLeft);
       const auto files = std::make_shared<QStringList>();
       const auto filter = [=] {
         fill_recent_file_list(*list, *files, search->text(),
                               QCoreApplication::translate("PatchyStudio", "No matching files"));
+        for (int row = 0; row < list->count(); ++row) {
+          auto* item = list->item(row);
+          const auto entry_path = item->data(kRecentPathRole).toString();
+          if (!entry_path.isEmpty())
+            item->setData(kRecentColorTagRole, folder_tag_color(folder_file_tag(entry_path)));
+        }
         const bool grid = pair->checkedId() == 1;
         list->set_grid_view(grid, cache, 2);
         zoom->setEnabled(grid);
@@ -1060,6 +1195,8 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
           *current = QFileInfo(*current).absolutePath();
         const QDir dir(*current);
         up->setVisible(*current != path);
+        folder_locations->insert(path, *current);
+        list->setProperty("currentFolderPath", *current);
         name->setText(dir.dirName());
         name->setToolTip(dir.absolutePath());
         for (const auto& watched : watcher->directories())
@@ -1097,15 +1234,91 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
         search->clear();
         refresh();
       });
-      connect(list, &QListWidget::itemClicked, card, [=, this](QListWidgetItem* item) {
-        if (item->data(kRecentDirectoryRole).toBool()) {
-          *current = item->data(kRecentPathRole).toString();
+      const auto open_entry = [=, this](const QString& entry, bool directory) {
+        if (entry.isEmpty()) return;
+        if (directory) {
+          *current = entry;
           search->clear();
           refresh();
-          return;
+        } else {
+          emit recent_file_requested(entry);
         }
-        const auto p = item->data(kRecentPathRole).toString();
-        if (!p.isEmpty()) emit recent_file_requested(p);
+      };
+      connect(list, &QListWidget::itemClicked, card, [=](QListWidgetItem* item) {
+        open_entry(item->data(kRecentPathRole).toString(), item->data(kRecentDirectoryRole).toBool());
+      });
+      list->setContextMenuPolicy(Qt::CustomContextMenu);
+      connect(list, &QWidget::customContextMenuRequested, card, [=, this](QPoint position) {
+        const auto* item = list->itemAt(position);
+        const auto entry = item ? item->data(kRecentPathRole).toString() : QString();
+        const bool directory = item && item->data(kRecentDirectoryRole).toBool();
+        const auto paste_here = directory ? entry : *current;
+        QMenu menu;
+        connect(card, &QObject::destroyed, &menu, &QMenu::close);
+        if (!entry.isEmpty()) {
+          menu.addAction(tr("Open"), &menu, [=] { open_entry(entry, directory); });
+          if (!directory) {
+            menu.addAction(tr("Copy file"), &menu, [entry] {
+              auto* data = new QMimeData;
+              data->setUrls({QUrl::fromLocalFile(entry)});
+              QApplication::clipboard()->setMimeData(data);
+            });
+          }
+        }
+        const auto* clipboard = QApplication::clipboard()->mimeData();
+        QList<QUrl> files_to_paste;
+        if (clipboard) {
+          for (const auto& url : clipboard->urls()) {
+            if (url.isLocalFile() && QFileInfo(url.toLocalFile()).isFile()) files_to_paste.push_back(url);
+          }
+        }
+        auto* paste = menu.addAction(tr("Paste files"), &menu, [=, this] {
+          QStringList failed;
+          const QDir destination(paste_here);
+          for (const auto& url : files_to_paste) {
+            if (!paste_folder_file(url.toLocalFile(), destination)) failed << url.fileName();
+          }
+          refresh();
+          if (!failed.isEmpty())
+            QMessageBox::warning(this, tr("Paste files"), tr("Could not copy these files:\n%1").arg(failed.join(QLatin1Char('\n'))));
+        });
+        paste->setEnabled(!files_to_paste.isEmpty() && QFileInfo(paste_here).isWritable());
+        menu.addAction(tr("Show in file manager"), &menu, [=] {
+          QDesktopServices::openUrl(QUrl::fromLocalFile(entry.isEmpty() || directory ? paste_here : QFileInfo(entry).absolutePath()));
+        });
+        if (!entry.isEmpty()) {
+          menu.addSeparator();
+          auto* colors = menu.addMenu(tr("Color tag"));
+          const QStringList names{tr("No color"), QObject::tr("Gray"), QObject::tr("Green"), QObject::tr("Purple"),
+                                  QObject::tr("Blue"), QObject::tr("Yellow"), QObject::tr("Red"), QObject::tr("Orange")};
+          const int selected = folder_file_tag(entry);
+          for (int label = 0; label < names.size(); ++label) {
+            auto* action = colors->addAction(names[label], &menu, [=, this] {
+              if (set_folder_file_tag(entry, label)) refresh();
+              else QMessageBox::warning(this, tr("Color tag"), tr("Could not change the file’s color tag."));
+            });
+            action->setCheckable(true);
+            action->setChecked(selected == label);
+            if (label > 0) {
+              QPixmap chip(10, 10);
+              chip.fill(folder_tag_color(label));
+              action->setIcon(QIcon(chip));
+            }
+          }
+          if (!directory) {
+            menu.addAction(tr("Move to Trash"), &menu, [=, this] {
+              if (QFile::moveToTrash(entry)) {
+#if !defined(Q_OS_MACOS)
+                set_folder_file_tag(entry, 0);
+#endif
+                refresh();
+              } else {
+                QMessageBox::warning(this, tr("Move to Trash"), tr("Could not move the file to Trash."));
+              }
+            });
+          }
+        }
+        menu.exec(list->viewport()->mapToGlobal(position));
       });
       refresh();
     }

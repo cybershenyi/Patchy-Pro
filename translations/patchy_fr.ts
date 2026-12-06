@@ -1138,13 +1138,6 @@
     </message>
 </context>
 <context>
-    <name>QFileDialog</name>
-    <message>
-        <source>Parent Directory</source>
-        <translation>Dossier parent</translation>
-    </message>
-</context>
-<context>
     <name>QGnomeTheme</name>
     <message>
         <source>&amp;OK</source>
@@ -6396,10 +6389,6 @@
     <message>
         <source>Restore All</source>
         <translation>Tout restaurer</translation>
-    </message>
-    <message>
-        <source>Liquify edits pixels directly. Rasterize a Smart Object before using it.</source>
-        <translation>Fluidité modifie directement les pixels. Pixellisez l&apos;objet dynamique avant de l&apos;utiliser.</translation>
     </message>
     <message>
         <source>Missing Font</source>
@@ -17136,6 +17125,14 @@ Espace disponible : %5</translation>
     <message>
         <source>This export uses sRGB.</source>
         <translation>This export uses sRGB.</translation>
+    </message>
+    <message>
+        <source>Purple</source>
+        <translation>Violet</translation>
+    </message>
+    <message>
+        <source>Orange</source>
+        <translation>Orange</translation>
     </message>
 </context>
 <context>
@@ -28354,10 +28351,6 @@ Enregistrez votre travail et fermez Patchy avant de lancer le programme d&apos;i
         <translation>Fluidité n&apos;est pas disponible pendant l&apos;affichage d&apos;une couche du document</translation>
     </message>
     <message>
-        <source>Rasterize the Smart Object before using Liquify</source>
-        <translation>Pixellisez l&apos;objet dynamique avant d&apos;utiliser Fluidité</translation>
-    </message>
-    <message>
         <source>Liquify</source>
         <translation>Fluidité</translation>
     </message>
@@ -38858,6 +38851,10 @@ Cette action est irréversible. Les fichiers eux-mêmes ne sont pas supprimés.<
         <source>Graphic and Web</source>
         <translation>Graphic and Web</translation>
     </message>
+    <message>
+        <source>Add Custom Color…</source>
+        <translation>Ajouter une couleur personnalisée…</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39583,10 +39580,6 @@ Cette action est irréversible. Les fichiers eux-mêmes ne sont pas supprimés.<
         <translation>Modifier</translation>
     </message>
     <message>
-        <source>0% keeps the result inside the selection with a hard edge; 100% lets it reach past the selection with a soft edge</source>
-        <translation>0 % garde le résultat dans la sélection avec un bord net ; 100 % le laisse dépasser la sélection avec un bord doux</translation>
-    </message>
-    <message>
         <source>%1%</source>
         <translation>%1%</translation>
     </message>
@@ -40001,6 +39994,14 @@ Cette action est irréversible. Les fichiers eux-mêmes ne sont pas supprimés.<
     <message>
         <source>%1 px per side</source>
         <translation>%1 px par côté</translation>
+    </message>
+    <message>
+        <source>Deep blend:</source>
+        <translation>Fusion profonde :</translation>
+    </message>
+    <message>
+        <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
+        <translation>Estompe en douceur environ 8 à 50 % du résultat, des bords vers l’intérieur. À 0 %, l’effet est désactivé.</translation>
     </message>
 </context>
 <context>
@@ -42794,6 +42795,56 @@ Cette action est irréversible. Les fichiers eux-mêmes ne sont pas supprimés.<
     <message>
         <source>%1 additional features</source>
         <translation>%1 fonctionnalités supplémentaires</translation>
+    </message>
+    <message>
+        <source>Back to parent folder</source>
+        <translation>Revenir au dossier parent</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Ouvrir</translation>
+    </message>
+    <message>
+        <source>Copy file</source>
+        <translation>Copier le fichier</translation>
+    </message>
+    <message>
+        <source>Paste files</source>
+        <translation>Coller les fichiers</translation>
+    </message>
+    <message>
+        <source>Could not copy these files:
+%1</source>
+        <translation>Impossible de copier ces fichiers :
+%1</translation>
+    </message>
+    <message>
+        <source>Show in file manager</source>
+        <translation>Afficher dans le gestionnaire de fichiers</translation>
+    </message>
+    <message>
+        <source>Color tag</source>
+        <translation>Étiquette de couleur</translation>
+    </message>
+    <message>
+        <source>No color</source>
+        <translation>Aucune couleur</translation>
+    </message>
+    <message>
+        <source>Could not change the file’s color tag.</source>
+        <translation>Impossible de modifier l’étiquette de couleur du fichier.</translation>
+    </message>
+    <message>
+        <source>Move to Trash</source>
+        <translation>Placer dans la corbeille</translation>
+    </message>
+    <message>
+        <source>Could not move the file to Trash.</source>
+        <translation>Impossible de placer le fichier dans la corbeille.</translation>
+    </message>
+    <message>
+        <source>%1 pain points addressed · %2 workflow improvements</source>
+        <translation>%1 difficultés résolues · %2 améliorations du flux de travail</translation>
     </message>
 </context>
 <context>

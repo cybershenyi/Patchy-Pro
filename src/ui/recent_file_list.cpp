@@ -496,6 +496,12 @@ void paint_grid_cell(QPainter* painter, const QStyleOptionViewItem& option, cons
                                                         Qt::ElideRight, inner.width() - 8));
   }
 
+  if (const auto color = index.data(kRecentColorTagRole).value<QColor>(); color.isValid()) {
+    painter->setPen(QPen(theme().text_primary, 1));
+    painter->setBrush(color);
+    painter->drawEllipse(QRect(picture.left() + 4, picture.top() + 4, 9, 9));
+    painter->setBrush(Qt::NoBrush);
+  }
   const bool remove_hovered = list.remove_button_hovered(index.row());
   if (list.has_remove_button() && (hovered || (selected && !list.keyboard_rows()) || remove_hovered)) {
     paint_remove_button(painter, RecentFileList::grid_remove_button_rect(option.rect), remove_hovered, true);
@@ -595,6 +601,13 @@ void RecentFileDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
   if (index.data(kRecentDirectoryRole).toBool()) {
     QApplication::style()->standardIcon(QStyle::SP_DirIcon).paint(painter, QRect(row.left() + left, row.center().y() - 9, 18, 18));
     left += 24;
+  }
+  if (const auto color = index.data(kRecentColorTagRole).value<QColor>(); color.isValid()) {
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(color);
+    painter->drawEllipse(QRect(row.left() + left, row.center().y() - 4, 8, 8));
+    painter->setBrush(Qt::NoBrush);
+    left += 13;
   }
   const QRect text_area = row.adjusted(left, 3, -(text_right_inset - 2), -3);
   const auto name_font = offset_font(option.font, 0, true);

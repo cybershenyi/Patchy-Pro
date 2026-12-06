@@ -4,6 +4,7 @@
 #include "support/translate_noop.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -296,6 +297,69 @@ bool LiquifyMesh::is_identity() const noexcept {
                      [](std::int32_t value) { return value == 0; }) &&
          std::all_of(displacement_y_256_.begin(), displacement_y_256_.end(),
                      [](std::int32_t value) { return value == 0; });
+}
+
+LiquifyMesh LiquifyMesh::resized(int width, int height) const {
+  if (width == width_ && height == height_) return *this;
+  LiquifyMesh mesh(width, height);
+  if (width_ <= 0 || height_ <= 0) return mesh;
+  const double scale_x = static_cast<double>(std::max(1, width - 1)) / std::max(1, width_ - 1);
+  const double scale_y = static_cast<double>(std::max(1, height - 1)) / std::max(1, height_ - 1);
+  for (int row = 0; row < mesh.rows_; ++row) {
+    for (int col = 0; col < mesh.columns_; ++col) {
+      const auto index = mesh.node_index(col, row);
+      const double x = col * (width_ - 1.0) / (mesh.columns_ - 1);
+      const double y = row * (height_ - 1.0) / (mesh.rows_ - 1);
+      const auto vector = displacement_at(x, y);
+      mesh.displacement_x_256_[index] = clamp_field_value(std::llround(vector[0] * scale_x * kFieldScale));
+      mesh.displacement_y_256_[index] = clamp_field_value(std::llround(vector[1] * scale_y * kFieldScale));
+      mesh.freeze_mask_[index] = static_cast<std::uint8_t>(std::lround(freeze_strength_at(x, y) * 255.0));
+    }
+  }
+  return mesh;
+}
+
+std::vector<std::uint8_t> LiquifyMesh::encode() const {
+  std::vector<std::uint8_t> bytes{'P', 'L', 'Q', 1};
+  bytes.reserve(20 + freeze_mask_.size() * 9);
+  const auto append = [&bytes](std::int32_t value) {
+    const auto bits = std::bit_cast<std::uint32_t>(value);
+    for (int shift = 0; shift < 32; shift += 8)
+      bytes.push_back(static_cast<std::uint8_t>(bits >> shift));
+  };
+  for (const int value : {width_, height_, columns_, rows_}) append(value);
+  for (const auto value : displacement_x_256_) append(value);
+  for (const auto value : displacement_y_256_) append(value);
+  bytes.insert(bytes.end(), freeze_mask_.begin(), freeze_mask_.end());
+  return bytes;
+}
+
+std::optional<LiquifyMesh> LiquifyMesh::decode(std::span<const std::uint8_t> bytes) {
+  if (bytes.size() < 20 || bytes[0] != 'P' || bytes[1] != 'L' || bytes[2] != 'Q' || bytes[3] != 1U)
+    return std::nullopt;
+  std::size_t cursor = 4;
+  const auto read = [&] {
+    std::uint32_t bits = 0;
+    for (int shift = 0; shift < 32; shift += 8) bits |= std::uint32_t{bytes[cursor++]} << shift;
+    return std::bit_cast<std::int32_t>(bits);
+  };
+  LiquifyMesh mesh;
+  mesh.width_ = read();
+  mesh.height_ = read();
+  mesh.columns_ = read();
+  mesh.rows_ = read();
+  if (mesh.width_ < 1 || mesh.height_ < 1 || mesh.width_ > 16384 || mesh.height_ > 16384 ||
+      mesh.columns_ < 2 || mesh.columns_ > 513 || mesh.rows_ < 2 || mesh.rows_ > 513)
+    return std::nullopt;
+  const auto count = static_cast<std::size_t>(mesh.columns_) * mesh.rows_;
+  if (bytes.size() != cursor + 9 * count) return std::nullopt;
+  mesh.displacement_x_256_.resize(count);
+  mesh.displacement_y_256_.resize(count);
+  for (auto& value : mesh.displacement_x_256_) value = clamp_field_value(read());
+  for (auto& value : mesh.displacement_y_256_) value = clamp_field_value(read());
+  const auto freeze = bytes.subspan(cursor);
+  mesh.freeze_mask_.assign(freeze.begin(), freeze.end());
+  return mesh;
 }
 
 std::size_t LiquifyMesh::node_index(int column, int row) const noexcept {

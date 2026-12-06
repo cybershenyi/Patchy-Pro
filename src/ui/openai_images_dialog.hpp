@@ -91,6 +91,7 @@ class OpenAiImagesDialog final : public QDialog {
 
  Q_SIGNALS:
   void account_verification_changed();
+  void account_configuration_saved();
 
  public:
   struct GenerationAccount {
@@ -99,6 +100,7 @@ class OpenAiImagesDialog final : public QDialog {
     openai::Provider provider;
   };
   [[nodiscard]] QList<GenerationAccount> generation_accounts() const;
+  void sync_saved_accounts_from(const OpenAiImagesDialog& source);
 
   bool stage_assistant_request(Tab tab, const QString& prompt, const QList<QImage>& references, bool dealer);
   bool wants_selection_preview() const;
@@ -208,6 +210,7 @@ class OpenAiImagesDialog final : public QDialog {
     int band{0};
     bool selection_only{false};
     bool edge_adjustable{false};
+    bool whole_image{false};
     bool expand_adjustable{false};  // Expand: the Blend slider re-prepares the pixels
   };
   struct SelectionAttempt {
@@ -388,11 +391,11 @@ class OpenAiImagesDialog final : public QDialog {
   QButtonGroup* results_group_{nullptr};
   QComboBox* target_combo_{nullptr};
   QSlider* edge_slider_{nullptr};
+  QSlider* deep_blend_slider_{nullptr};
   QSlider* expand_blend_slider_{nullptr};
   QLabel* expand_blend_label_{nullptr};
   QTimer* expand_blend_timer_{nullptr};
   QLabel* edge_value_label_{nullptr};
-  QWidget* edge_row_{nullptr};
   QTimer* edge_timer_{nullptr};
   QLabel* target_label_{nullptr};
   std::optional<ResultSet> results_;

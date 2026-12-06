@@ -2816,87 +2816,16 @@ ThemedQss dialog_spinbox_button_style() {
       background: @field_bg;
       border: 1px solid @field_inset_border;
       border-top-color: @field_bevel_top;
-      border-radius: 2px;
+      border-radius: 0;
       color: @text_bright;
       min-height: 26px;
       padding-left: 6px;
-      padding-right: 54px; /* keep text clear of the - / + buttons */
+      padding-right: 4px;
     }
     QSpinBox:disabled,
     QDoubleSpinBox:disabled {
       background: @spinbox_disabled_bg;
       color: @spinbox_disabled_text;
-    }
-    /* The decrement button sits on the left, the increment button on the
-       far right, so the right-hand button always raises the value. */
-    QSpinBox::down-button,
-    QDoubleSpinBox::down-button {
-      subcontrol-origin: border;
-      subcontrol-position: center right;
-      right: 27px;
-      width: 24px;
-      height: 24px;
-      background: @button_bg;
-      border: 1px solid @field_inset_border;
-      border-top-color: @field_bevel_top;
-      border-radius: 2px;
-    }
-    QSpinBox::up-button,
-    QDoubleSpinBox::up-button {
-      subcontrol-origin: border;
-      subcontrol-position: center right;
-      right: 1px;
-      width: 24px;
-      height: 24px;
-      background: @button_bg;
-      border: 1px solid @field_inset_border;
-      border-top-color: @field_bevel_top;
-      border-radius: 2px;
-    }
-    QSpinBox::up-button:hover,
-    QSpinBox::down-button:hover,
-    QDoubleSpinBox::up-button:hover,
-    QDoubleSpinBox::down-button:hover {
-      background: @button_hover_bg;
-      border-color: @button_hover_border;
-    }
-    QSpinBox::up-button:pressed,
-    QSpinBox::down-button:pressed,
-    QDoubleSpinBox::up-button:pressed,
-    QDoubleSpinBox::down-button:pressed {
-      background: @accent_pressed_bg;
-      border-color: @accent_border_bright;
-    }
-    QSpinBox::up-button:disabled,
-    QSpinBox::down-button:disabled,
-    QDoubleSpinBox::up-button:disabled,
-    QDoubleSpinBox::down-button:disabled {
-      background: @spin_button_disabled_bg;
-      border-top-color: @spin_button_disabled_bevel;
-    }
-    QSpinBox::up-arrow,
-    QDoubleSpinBox::up-arrow {
-      image: url(@icon(spin-plus));
-      width: 12px;
-      height: 12px;
-    }
-    QSpinBox::up-arrow:disabled,
-    QSpinBox::up-arrow:off,
-    QDoubleSpinBox::up-arrow:disabled,
-    QDoubleSpinBox::up-arrow:off {
-      image: url(@icon(spin-plus-disabled));
-    }
-    QSpinBox::down-arrow,
-    QDoubleSpinBox::down-arrow {
-      image: url(@icon(spin-minus));
-      width: 12px;
-      height: 12px;
-    }
-    QSpinBox::down-arrow:disabled,
-    QSpinBox::down-arrow:off,
-    QDoubleSpinBox::down-arrow:disabled,
-    QDoubleSpinBox::down-arrow:off {
-      image: url(@icon(spin-minus-disabled));
     }
   )"));
 }

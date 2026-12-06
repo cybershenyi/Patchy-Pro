@@ -1139,13 +1139,6 @@
     </message>
 </context>
 <context>
-    <name>QFileDialog</name>
-    <message>
-        <source>Parent Directory</source>
-        <translation>Folder nadrzędny</translation>
-    </message>
-</context>
-<context>
     <name>QGnomeTheme</name>
     <message>
         <source>&amp;OK</source>
@@ -6598,10 +6591,6 @@
     <message>
         <source>Restore All</source>
         <translation>Przywróć wszystko</translation>
-    </message>
-    <message>
-        <source>Liquify edits pixels directly. Rasterize a Smart Object before using it.</source>
-        <translation>Skraplanie bezpośrednio edytuje piksele. Rasteryzuj obiekt inteligentny przed jego użyciem.</translation>
     </message>
     <message>
         <source>Missing Font</source>
@@ -17193,6 +17182,14 @@ Wolne miejsce: %5</translation>
     <message>
         <source>This export uses sRGB.</source>
         <translation>This export uses sRGB.</translation>
+    </message>
+    <message>
+        <source>Purple</source>
+        <translation>Fioletowy</translation>
+    </message>
+    <message>
+        <source>Orange</source>
+        <translation>Pomarańczowy</translation>
     </message>
 </context>
 <context>
@@ -29117,10 +29114,6 @@ Zapisz pracę i zamknij Patchy przed uruchomieniem instalatora.</translation>
         <translation>Funkcja Skraplanie jest niedostępna podczas przeglądania kanału dokumentów</translation>
     </message>
     <message>
-        <source>Rasterize the Smart Object before using Liquify</source>
-        <translation>Przed użyciem funkcji Skraplanie zrasteryzuj obiekt inteligentny</translation>
-    </message>
-    <message>
         <source>Liquify</source>
         <translation>Skraplanie</translation>
     </message>
@@ -38995,6 +38988,10 @@ Tej operacji nie można cofnąć. Same pliki nie zostaną usunięte.</translatio
         <source>Graphic and Web</source>
         <translation>Graphic and Web</translation>
     </message>
+    <message>
+        <source>Add Custom Color…</source>
+        <translation>Dodaj kolor niestandardowy…</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39723,10 +39720,6 @@ Tej operacji nie można cofnąć. Same pliki nie zostaną usunięte.</translatio
         <translation>Edytuj</translation>
     </message>
     <message>
-        <source>0% keeps the result inside the selection with a hard edge; 100% lets it reach past the selection with a soft edge</source>
-        <translation>0% utrzymuje wynik wewnątrz zaznaczenia z ostrą krawędzią; 100% pozwala mu wyjść poza zaznaczenie z miękką krawędzią</translation>
-    </message>
-    <message>
         <source>%1%</source>
         <translation>%1%</translation>
     </message>
@@ -40141,6 +40134,14 @@ Tej operacji nie można cofnąć. Same pliki nie zostaną usunięte.</translatio
     <message>
         <source>%1 px per side</source>
         <translation>%1 px z każdej strony</translation>
+    </message>
+    <message>
+        <source>Deep blend:</source>
+        <translation>Głębokie wtapianie:</translation>
+    </message>
+    <message>
+        <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
+        <translation>Łagodnie wygasza około 8–50% wyniku od krawędzi do środka. Wartość 0% wyłącza efekt.</translation>
     </message>
 </context>
 <context>
@@ -42936,6 +42937,56 @@ Tej operacji nie można cofnąć. Same pliki nie zostaną usunięte.</translatio
     <message>
         <source>%1 additional features</source>
         <translation>Dodatkowe funkcje: %1</translation>
+    </message>
+    <message>
+        <source>Back to parent folder</source>
+        <translation>Wróć do folderu nadrzędnego</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Otwórz</translation>
+    </message>
+    <message>
+        <source>Copy file</source>
+        <translation>Kopiuj plik</translation>
+    </message>
+    <message>
+        <source>Paste files</source>
+        <translation>Wklej pliki</translation>
+    </message>
+    <message>
+        <source>Could not copy these files:
+%1</source>
+        <translation>Nie udało się skopiować tych plików:
+%1</translation>
+    </message>
+    <message>
+        <source>Show in file manager</source>
+        <translation>Pokaż w menedżerze plików</translation>
+    </message>
+    <message>
+        <source>Color tag</source>
+        <translation>Etykieta koloru</translation>
+    </message>
+    <message>
+        <source>No color</source>
+        <translation>Brak koloru</translation>
+    </message>
+    <message>
+        <source>Could not change the file’s color tag.</source>
+        <translation>Nie udało się zmienić etykiety koloru pliku.</translation>
+    </message>
+    <message>
+        <source>Move to Trash</source>
+        <translation>Przenieś do kosza</translation>
+    </message>
+    <message>
+        <source>Could not move the file to Trash.</source>
+        <translation>Nie udało się przenieść pliku do kosza.</translation>
+    </message>
+    <message>
+        <source>%1 pain points addressed · %2 workflow improvements</source>
+        <translation>Rozwiązane problemy: %1 · Usprawnienia przepływu pracy: %2</translation>
     </message>
 </context>
 <context>

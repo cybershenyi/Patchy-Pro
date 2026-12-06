@@ -635,12 +635,11 @@ int add_grid_widget_row(GridSection& section, const QString& label, QWidget* fie
   return grid_row;
 }
 
-// A field with its - / + steppers; `field_rows` maps the spin to its row widget.
+// Track each field so shape-specific options can show or hide their rows.
 int add_grid_spin_row(GridSection& section, std::map<QWidget*, QWidget*>& field_rows, const QString& label,
                       QAbstractSpinBox* spin) {
-  auto* row = wrap_spin_with_step_buttons(spin, section.group, label);
-  field_rows[spin] = row;
-  return add_grid_widget_row(section, label, row);
+  field_rows[spin] = spin;
+  return add_grid_widget_row(section, label, spin);
 }
 
 // A normal-sized checkable chain button centered on a thin bracket that reaches the first
@@ -804,30 +803,28 @@ ShapeAppearanceBody build_shape_appearance_body(QWidget& host, QDialog& window, 
   append_themed_style(dialog, QStringLiteral("QScrollArea#shapeAppearanceScroll,"
                                              "QWidget#shapeAppearancePage, QWidget#shapeAppearanceLeftColumn,QWidget#shapeAppearanceRightColumn { background: transparent; }"));
 
-  // Every numeric field gets compact - / + steppers. The row widgets are
-  // tracked so the per-kind visibility and enabled toggles below act on the
-  // whole row (spin plus buttons) and its label.
   std::map<QWidget*, QWidget*> field_rows;
-  const auto add_spin_row = [&field_rows](QFormLayout* form, const QString& label,
-                                          QAbstractSpinBox* spin) {
-    auto* row = wrap_spin_with_step_buttons(spin, form->parentWidget(), label);
+  const auto add_spin_row = [&field_rows](QFormLayout* form, const QString& label, QAbstractSpinBox* spin) {
+    auto* row = new QWidget(form->parentWidget());
+    auto* controls = new QHBoxLayout(row);
+    controls->setContentsMargins(0, 0, 0, 0);
+    controls->setSpacing(2);
+    controls->addWidget(spin, 1);
     field_rows[spin] = row;
     form->addRow(label, row);
     return row;
   };
-  // Angle fields get the round AngleDial (GitHub issue 618), which follows the
-  // field both ways, and a slider (GitHub #565). The row reads dial, slider,
-  // field, - / + (the dial first since GitHub #713), so the steppers stay in the
-  // column the other rows keep theirs in; Tab follows that order.
+  // Keep angle adjustment on the dial, slider and numeric value.
   const auto add_angle_row = [&field_rows](QFormLayout* form, const QString& label, auto* spin) {
-    auto* row = wrap_spin_with_step_buttons(spin, form->parentWidget(), label);
+    auto* row = new QWidget(form->parentWidget());
+    auto* controls = new QHBoxLayout(row);
+    controls->setContentsMargins(0, 0, 0, 0);
+    controls->setSpacing(8);
+    controls->addWidget(spin, 1);
     field_rows[spin] = row;
     auto* dial = new AngleDial(AngleDial::Mode::Angle, row);
     dial->setObjectName(angle_dial_object_name(spin->objectName()));
-    if (auto* layout = qobject_cast<QHBoxLayout*>(row->layout()); layout != nullptr) {
-      layout->insertWidget(0, dial);
-      layout->insertSpacing(1, 8 - layout->spacing());
-    }
+    controls->insertWidget(0, dial);
     // The label is as tall as the dial, so its text centers on the row with
     // the dial and the field: QFormLayout gives a shorter label only 7/4 of
     // its own height, which leaves it near the top of a tall row.
@@ -839,13 +836,6 @@ ShapeAppearanceBody build_shape_appearance_body(QWidget& host, QDialog& window, 
     auto* slider = add_row_slider(row, spin);
     QWidget::setTabOrder(dial, slider);
     QWidget::setTabOrder(slider, spin);
-    QWidget* previous = spin;
-    // `row` has a dependent type in this generic lambda: clang needs the `template` keyword.
-    const auto steppers = row->template findChildren<QPushButton*>(Qt::FindDirectChildrenOnly);
-    for (auto* stepper : steppers) {
-      QWidget::setTabOrder(previous, stepper);
-      previous = stepper;
-    }
     return row;
   };
   // A paint's own settings form a nested block under its picker row (GitHub
@@ -2074,8 +2064,7 @@ ShapeAppearanceBody build_shape_appearance_body(QWidget& host, QDialog& window, 
   auto* stroke_dash_offset_layout = new QHBoxLayout(stroke_dash_offset_row);
   stroke_dash_offset_layout->setContentsMargins(0, 0, 0, 0);
   stroke_dash_offset_layout->setSpacing(6);
-  stroke_dash_offset_layout->addWidget(
-      wrap_spin_with_step_buttons(stroke_dash_offset_spin, stroke_dash_offset_row, QObject::tr("Dash offset:")));
+  stroke_dash_offset_layout->addWidget(stroke_dash_offset_spin);
   stroke_dash_offset_layout->addWidget(new QLabel(QObject::tr("x width"), stroke_dash_offset_row));
   stroke_dash_offset_layout->addStretch(1);
   stroke_form->addRow(QObject::tr("Dash offset:"), stroke_dash_offset_row);

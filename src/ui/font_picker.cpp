@@ -626,6 +626,9 @@ public:
     // family folded into a same-face twin has no row of its own: Recent and Favorites show the
     // twin (issue 691 follow-up 2).
     families_ = names_.sorted(names_.without_twins(font_families_without_foundries(listed)));
+    families_.removeIf([this](const QString& family) {
+      return family.startsWith(QLatin1Char('.')) || names_.display_name(family).startsWith(QLatin1Char('.'));
+    });
     const QSet<QString> installed(families_.cbegin(), families_.cend());
     for (const auto& stored : stored_recent_font_families()) {
       if (const auto family = names_.row_family(stored); installed.contains(family) && !recent_.contains(family)) {

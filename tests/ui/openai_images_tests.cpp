@@ -16,6 +16,7 @@
 #include "ui_test_support.hpp"
 #include "unicode_path_names.hpp"
 #include "ui/ui_text_size.hpp"
+#include "ui/theme_manager.hpp"
 
 #include <QAction>
 #include <QApplication>
@@ -631,6 +632,102 @@ void ui_openai_seam_helpers_dilate_feather_and_match_tone() {
   CHECK(!openai::animation_prompt(QStringLiteral("x"), 6, false).contains(QStringLiteral("provided image")));
   CHECK(openai::animation_prompt(QStringLiteral("x"), 6, true, 2).contains(QStringLiteral("Animate the first provided image")));
   CHECK(openai::animation_prompt(QStringLiteral("x"), 6, false, 2).startsWith(QStringLiteral("Use the provided images as references")));
+}
+
+void ui_openai_deep_blend() {
+  QImage selection(256, 160, QImage::Format_Grayscale8);
+  selection.fill(255);
+  for (int y = 50; y < 80; ++y) std::fill_n(selection.scanLine(y) + 50, 20, uchar{0});
+  const auto total_alpha = [](const QImage& mask) {
+    double total = 0;
+    for (int y = 0; y < mask.height(); ++y)
+      for (int x = 0; x < mask.width(); ++x) total += mask.constScanLine(y)[x];
+    return total;
+  };
+  auto alpha = [](const QImage& mask, int x, int y) { return mask.constScanLine(y)[x]; };
+  CHECK(openai::deep_blend_coverage(selection, 0) == selection);
+  const auto start = openai::deep_blend_coverage(selection, 1);
+  const auto full = openai::deep_blend_coverage(selection, 100);
+  CHECK(std::abs(total_alpha(start) / total_alpha(selection) - 0.92) < 0.005);
+  CHECK(std::abs(total_alpha(full) / total_alpha(selection) - 0.50) < 0.005);
+  CHECK(alpha(full, 200, 1) == 0);
+  CHECK(alpha(full, 200, 20) > 0 && alpha(full, 200, 20) < 255);
+  CHECK(alpha(full, 200, 80) == 255);
+  CHECK(alpha(full, 59, 60) == 0 && alpha(full, 70, 60) < alpha(start, 70, 60));
+}
+
+void ui_openai_deep_blend_in_dialog() {
+  SettingsGroupRestorer settings(QStringLiteral("imageServices"));
+  patchy::ui::app_settings().setValue("imageServices/provider", 0);
+  patchy::ui::app_settings().setValue("imageServices/delaySubmission", false);
+  auto key = std::make_shared<QString>(QStringLiteral("fixture"));
+  openai::set_key_store_factory_for_testing([key] { return std::make_unique<MemoryKeyStore>(key); });
+  const auto store = qScopeGuard([] { openai::set_key_store_factory_for_testing(nullptr); });
+  FakeApi api;
+  CHECK(api.start());
+  api.reply_body = images_response(1);
+  patchy::ui::MainWindow window;
+  show_window(window);
+  patchy::Document document(128, 96, patchy::PixelFormat::rgba8());
+  document.add_pixel_layer("Base", solid_pixels(128, 96, patchy::PixelFormat::rgba8(), Qt::white));
+  window.add_document_session(std::move(document), QStringLiteral("Deep blend"));
+  patchy::ui::OpenAiImagesDialog dialog(&window);
+  dialog.show_operation(patchy::ui::OpenAiImagesDialog::EditTab);
+  dialog.show();
+  QApplication::processEvents();
+  dialog.client().set_base_url(api.base_url());
+  auto* deep = dialog.findChild<QSlider*>("openAiImagesDeepBlendSlider");
+  auto* edge = dialog.findChild<QSlider*>("openAiImagesEdgeBlendSlider");
+  CHECK(deep && edge && deep->value() == 0 && deep->isVisible());
+  CHECK(edge->mapToGlobal(QPoint()).y() < deep->mapToGlobal(QPoint()).y());
+  dialog.findChild<QComboBox*>("openAiImagesTargetCombo")->setCurrentIndex(0);
+  dialog.findChild<QPlainTextEdit*>("openAiImagesEditPromptEdit")->setPlainText(QStringLiteral("Make it warm"));
+  dialog.findChild<QPushButton*>("openAiImagesGenerateButton")->click();
+  CHECK(wait_until([&] { return !dialog.busy() && dialog.result_count() == 1; }));
+  CHECK(api.requests.size() == 1);
+  const auto displayed = [&]() {
+    return find_layer_named(std::as_const(patchy::ui::MainWindowTestAccess::document(window)), "OpenAI Edit: Make it warm");
+  };
+  CHECK(displayed() && !displayed()->mask());
+  deep->setValue(100);
+  CHECK(wait_until([&] { return displayed()->mask().has_value(); }));
+  CHECK(displayed()->mask()->pixels.row(0)[0] == 0 && displayed()->mask()->pixels.row(48)[64] == 255);
+  deep->setValue(0);
+  CHECK(wait_until([&] { return !displayed()->mask(); }));
+  CHECK(api.requests.size() == 1);
+
+  auto* canvas = patchy::ui::MainWindowTestAccess::canvas(window);
+  patchy::PixelBuffer selection(48, 36, patchy::PixelFormat::gray8());
+  std::fill(selection.data().begin(), selection.data().end(), std::uint8_t{255});
+  canvas->set_selection_from_coverage(QRect(20, 16, 48, 36), selection);
+  dialog.findChild<QCheckBox*>("aiIncludeSurroundings")->setChecked(true);
+  edge->setValue(30);
+  dialog.findChild<QPlainTextEdit*>("openAiImagesEditPromptEdit")->setPlainText(QStringLiteral("New tone"));
+  dialog.findChild<QPushButton*>("openAiImagesGenerateButton")->click();
+  CHECK(wait_until([&] { return !dialog.busy() && api.requests.size() == 2; }));
+  const auto current_mask = [&]() -> const patchy::LayerMask& {
+    const auto* layer = find_layer_named(std::as_const(patchy::ui::MainWindowTestAccess::document(window)),
+                                         "OpenAI Edit: New tone");
+    CHECK(layer && layer->mask());
+    return *layer->mask();
+  };
+  const double initial_feather = current_mask().feather;
+  CHECK(initial_feather > 0.0);
+  deep->setValue(100);
+  CHECK(wait_until([&] { return current_mask().feather == 0.0; }));
+  auto& theme = patchy::ui::ThemeManager::instance();
+  const auto previous_theme = theme.preference();
+  const auto restore_theme = qScopeGuard([&] { theme.set_preference(previous_theme, false); });
+  for (const auto scheme : {patchy::ui::ColorSchemePreference::Light, patchy::ui::ColorSchemePreference::Dark}) {
+    theme.set_preference(scheme, false);
+    QApplication::processEvents();
+    CHECK(edge->isVisible() && deep->isVisible() && deep->value() == 100);
+    (void)capture_widget_artifact(scheme == patchy::ui::ColorSchemePreference::Light ?
+                                 "deep_blend_light" : "deep_blend_dark", dialog);
+  }
+  deep->setValue(0);
+  CHECK(wait_until([&] { return current_mask().feather == initial_feather; }));
+  CHECK(api.requests.size() == 2);
 }
 
 // Animate: the GIF request fields, and the returned GIF's frames with their delays.
@@ -1775,5 +1872,7 @@ std::vector<patchy::test::TestCase> openai_images_tests() {
       {"ui_openai_expand_frame_marks_only_the_new_area", ui_openai_expand_frame_marks_only_the_new_area},
       {"ui_openai_gif_requests_and_frames", ui_openai_gif_requests_and_frames},
       {"ui_openai_seam_helpers_dilate_feather_and_match_tone", ui_openai_seam_helpers_dilate_feather_and_match_tone},
+      {"ui_openai_deep_blend", ui_openai_deep_blend},
+      {"ui_openai_deep_blend_in_dialog", ui_openai_deep_blend_in_dialog},
   };
 }

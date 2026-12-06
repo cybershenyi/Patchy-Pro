@@ -16,10 +16,15 @@
     <file alias="images/rename-image.png">../../docs/releases/images/rename-image.png</file>
     <file alias="1.46.44.md">../../docs/releases/studio-v1.46.44-zh-CN.md</file>
     <file alias="1.46.47.md">../../docs/releases/studio-v1.46.47-zh-CN.md</file>
+    <file alias="1.46.51.md">../../docs/releases/studio-v1.46.51-zh-CN.md</file>
+    <file alias="1.46.51-en.md">../../docs/releases/studio-v1.46.51-en.md</file>
     <file alias="1.46.50.md">../../docs/releases/studio-v1.46.50-zh-CN.md</file>
     <file alias="1.46.49.md">../../docs/releases/studio-v1.46.49-zh-CN.md</file>
     <file alias="1.46.48.md">../../docs/releases/studio-v1.46.48-zh-CN.md</file>
     <file alias="images/150-onestep-portrait.png">../../docs/releases/images/150-onestep-portrait.png</file>
+    <file alias="images/review15-card-240-dark.png">../../docs/releases/images/review15-card-240-dark.png</file>
+    <file alias="images/review15-ledger-table-light.png">../../docs/releases/images/review15-ledger-table-light.png</file>
+    <file alias="images/review15-assistant-accounts-dark.png">../../docs/releases/images/review15-assistant-accounts-dark.png</file>
     <file alias="images/150-picker-dark.png">../../docs/releases/images/150-picker-dark.png</file>
     <file alias="images/150-watermark-en.png">../../docs/releases/images/150-watermark-en.png</file>
     <file alias="images/148-welcome-profiles.png">../../docs/releases/images/148-welcome-profiles.png</file>

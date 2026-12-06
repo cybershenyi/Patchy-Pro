@@ -1138,13 +1138,6 @@
     </message>
 </context>
 <context>
-    <name>QFileDialog</name>
-    <message>
-        <source>Parent Directory</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>QGnomeTheme</name>
     <message>
         <source>&amp;OK</source>
@@ -6398,10 +6391,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Liquify edits pixels directly. Rasterize a Smart Object before using it.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Missing Font</source>
         <translation type="unfinished"></translation>
     </message>
@@ -8137,7 +8126,7 @@ RGB: %2, %3, %4</source>
     </message>
     <message>
         <source>Open</source>
-        <translation type="unfinished"></translation>
+        <translation>Open</translation>
     </message>
     <message>
         <source>Retry Preview</source>
@@ -17115,6 +17104,14 @@ Disk space available: %5</source>
         <source>This export uses sRGB.</source>
         <translation>This export uses sRGB.</translation>
     </message>
+    <message>
+        <source>Purple</source>
+        <translation>Purple</translation>
+    </message>
+    <message>
+        <source>Orange</source>
+        <translation>Orange</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -17132,7 +17129,7 @@ Disk space available: %5</source>
     </message>
     <message>
         <source>Open</source>
-        <translation type="unfinished"></translation>
+        <translation>Open</translation>
     </message>
     <message>
         <source>&amp;Yes</source>
@@ -27326,7 +27323,7 @@ Rect: -</source>
     </message>
     <message>
         <source>Open</source>
-        <translation type="unfinished"></translation>
+        <translation>Open</translation>
     </message>
     <message>
         <source>Drop a supported image, Photoshop document, or font</source>
@@ -28311,10 +28308,6 @@ Save your work and close Patchy before running the installer.</source>
     </message>
     <message>
         <source>Liquify is unavailable while viewing a document channel</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Rasterize the Smart Object before using Liquify</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -33838,7 +33831,7 @@ Patchy can download the update, replace this AppImage, and start again. You will
     </message>
     <message>
         <source>Orange</source>
-        <translation type="unfinished"></translation>
+        <translation>Orange</translation>
     </message>
     <message>
         <source>Violet</source>
@@ -38768,6 +38761,10 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>Graphic and Web</source>
         <translation>Graphic and Web</translation>
     </message>
+    <message>
+        <source>Add Custom Color…</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39493,10 +39490,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>0% keeps the result inside the selection with a hard edge; 100% lets it reach past the selection with a soft edge</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>%1%</source>
         <translation type="unfinished"></translation>
     </message>
@@ -39911,6 +39904,14 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>%1 px per side</source>
         <translation>%1 px per side</translation>
+    </message>
+    <message>
+        <source>Deep blend:</source>
+        <translation>Deep blend:</translation>
+    </message>
+    <message>
+        <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
+        <translation>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</translation>
     </message>
 </context>
 <context>
@@ -42703,6 +42704,56 @@ This cannot be undone. The files themselves are not deleted.</source>
     </message>
     <message>
         <source>%1 additional features</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Back to parent folder</source>
+        <translation>Back to parent folder</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Open</translation>
+    </message>
+    <message>
+        <source>Copy file</source>
+        <translation>Copy file</translation>
+    </message>
+    <message>
+        <source>Paste files</source>
+        <translation>Paste files</translation>
+    </message>
+    <message>
+        <source>Could not copy these files:
+%1</source>
+        <translation>Could not copy these files:
+%1</translation>
+    </message>
+    <message>
+        <source>Show in file manager</source>
+        <translation>Show in file manager</translation>
+    </message>
+    <message>
+        <source>Color tag</source>
+        <translation>Color tag</translation>
+    </message>
+    <message>
+        <source>No color</source>
+        <translation>No color</translation>
+    </message>
+    <message>
+        <source>Could not change the file’s color tag.</source>
+        <translation>Could not change the file’s color tag.</translation>
+    </message>
+    <message>
+        <source>Move to Trash</source>
+        <translation>Move to Trash</translation>
+    </message>
+    <message>
+        <source>Could not move the file to Trash.</source>
+        <translation>Could not move the file to Trash.</translation>
+    </message>
+    <message>
+        <source>%1 pain points addressed · %2 workflow improvements</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

@@ -37,6 +37,7 @@
 #include <QTransform>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <QWheelEvent>
 
 #include <algorithm>
 #include <array>
@@ -279,6 +280,36 @@ protected:
     }
   }
 
+  void wheelEvent(QWheelEvent* event) override {
+    if (dragging_) {
+      event->accept();
+      return;
+    }
+    const double steps = event->angleDelta().y() != 0 ? event->angleDelta().y() / 120.0
+                                                      : event->pixelDelta().y() / 80.0;
+    if (steps == 0.0) {
+      event->ignore();
+      return;
+    }
+    const auto before = displayed_rect();
+    const double zoom = std::clamp(zoom_ * std::pow(1.2, steps), 0.25, 12.0);
+    if (zoom != zoom_ && !before.isEmpty()) {
+      const auto anchor = event->position();
+      const double ratio = zoom / zoom_;
+      zoom_ = zoom;
+      preview_center_offset_ += anchor + (before.center() - anchor) * ratio - before.center();
+      const auto target = displayed_rect();
+      const double limit_x = std::max(0.0, (target.width() - width()) / 2.0);
+      const double limit_y = std::max(0.0, (target.height() - height()) / 2.0);
+      preview_center_offset_.setX(std::clamp(preview_center_offset_.x(), -limit_x, limit_x));
+      preview_center_offset_.setY(std::clamp(preview_center_offset_.y(), -limit_y, limit_y));
+      cursor_position_ = anchor;
+      cursor_inside_ = true;
+      update();
+    }
+    event->accept();
+  }
+
   // A pen's pressure scales Pressure for the mouse events Qt synthesizes from it, so the
   // tablet event itself is left unaccepted.
   void tabletEvent(QTabletEvent* event) override {
@@ -419,12 +450,11 @@ private:
       return {};
     }
     const QRectF available = rect().adjusted(12, 12, -12, -12);
-    const double scale = std::min(available.width() / preview_image_.width(),
-                                  available.height() / preview_image_.height());
-    const QSizeF size(preview_image_.width() * scale,
-                      preview_image_.height() * scale);
-    return QRectF(QPointF((width() - size.width()) * 0.5,
-                          (height() - size.height()) * 0.5),
+    const double scale = zoom_ * std::min(available.width() / preview_image_.width(),
+                                          available.height() / preview_image_.height());
+    const QSizeF size(preview_image_.width() * scale, preview_image_.height() * scale);
+    return QRectF(QPointF((width() - size.width()) * 0.5, (height() - size.height()) * 0.5) +
+                      preview_center_offset_,
                   size);
   }
 
@@ -504,6 +534,8 @@ private:
   LiquifyTool tool_{LiquifyTool::ForwardWarp};
   QImage preview_image_;
   QImage original_display_;
+  double zoom_{1.0};
+  QPointF preview_center_offset_;
   QPointF cursor_position_;
   QPointF last_point_;
   int size_{150};
@@ -556,7 +588,8 @@ std::optional<LiquifyMesh> request_liquify(QWidget* parent,
                                             const PixelBuffer& source,
                                             Rect bounds,
                                             const QRegion& selection,
-                                            double document_ppi) {
+                                            double document_ppi,
+                                            const LiquifyMesh* initial_mesh) {
   auto source_image = qimage_from_pixel_buffer(source);
   if (source_image.isNull()) {
     return std::nullopt;
@@ -623,6 +656,8 @@ std::optional<LiquifyMesh> request_liquify(QWidget* parent,
   auto* preview = new LiquifyPreviewWidget(
       std::move(proxy_pixels), proxy_image, bounds, selection, source.width(),
       source.height(), &dialog);
+  if (initial_mesh != nullptr)
+    preview->show_mesh_state(initial_mesh->resized(proxy_size.width(), proxy_size.height()));
   content->addWidget(preview, 1);
 
   auto* controls = new QVBoxLayout();
@@ -689,13 +724,6 @@ std::optional<LiquifyMesh> request_liquify(QWidget* parent,
   history_row->addWidget(undo);
   history_row->addWidget(redo);
   controls->addLayout(history_row);
-  auto* note = new QLabel(
-      QObject::tr("Liquify edits pixels directly. Rasterize a Smart Object before using it."),
-      &dialog);
-  note->setObjectName(QStringLiteral("liquifyRasterNote"));
-  note->setWordWrap(true);
-  note->setMaximumWidth(ui_text_length(190));
-  controls->addWidget(note);
   controls->addStretch(1);
   content->addLayout(controls);
 

@@ -473,7 +473,7 @@ void suggest_dropped_image_name(QTabWidget* tabs, QWidget* canvas, const QString
           card->render(&snapshot);
           const QRect origin=card->geometry();
           card->hide();
-          new ExportCardMotion(tabs,std::move(snapshot),origin,{},{},true,{});
+          new ExportCardMotion(tabs,std::move(snapshot),origin,{},{},ExportCardEffect::Dust,{});
           card->deleteLater();
         });
       };

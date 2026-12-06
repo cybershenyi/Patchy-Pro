@@ -1,6 +1,7 @@
 #include "ui/one_step_panel.hpp"
 #include "ui/canvas_widget.hpp"
 #include "ui/layer_list_widget.hpp"
+#include "ui/start_panel.hpp"
 #include <algorithm>
 #include <QApplication>
 #include <QMenu>
@@ -11,6 +12,7 @@
 #include <QTextLayout>
 #include "ui/localization.hpp"
 #include "ui/theme_palette.hpp"
+#include "ui/theme_manager.hpp"
 #include <QDragEnterEvent>
 #include <QMouseEvent>
 #include <QPropertyAnimation>
@@ -24,6 +26,7 @@ namespace {
 constexpr int kPreviewHeightRole = Qt::UserRole + 6;
 constexpr int kLandscapePreviewHeight = 88;
 constexpr int kMaximumPreviewHeight = 244;
+constexpr int kCaptionGap = 6;
 
 int caption_height(const QFontMetrics& font) { return 2 * font.lineSpacing(); }
 
@@ -32,7 +35,7 @@ class ProjectCard final : public QStyledItemDelegate {
   using QStyledItemDelegate::QStyledItemDelegate;
   QSize sizeHint(const QStyleOptionViewItem& opt,const QModelIndex& index) const override {
     return {144, std::max(kLandscapePreviewHeight, index.data(kPreviewHeightRole).toInt()) +
-                     caption_height(opt.fontMetrics) + 12};
+                     caption_height(opt.fontMetrics) + 9 + kCaptionGap};
   }
   void paint(QPainter* p,const QStyleOptionViewItem& opt,const QModelIndex& index) const override {
     p->save();
@@ -51,14 +54,20 @@ class ProjectCard final : public QStyledItemDelegate {
     const int margin=inFamily?9:4;
     const auto r=opt.rect.adjusted(margin+inset,firstInFamily?9:3,-margin-inset,last?-9:-3);
     const bool active=opt.state.testFlag(QStyle::State_Selected);
-    p->setPen(active ? theme().accent : theme().panel_border_strong);
-    p->setBrush(active ? theme().layer_row_selected_bg : theme().window_bg);
+    const bool builtInDark = active_color_scheme() == ColorScheme::Dark &&
+        !ThemeManager::instance().active_custom_theme_id();
+    // Paint the built-in Dark selection with the matching roles from medium-gray.patchytheme.
+    const auto selectedStroke = builtInDark ? QColor(0x14, 0x73, 0xe6) : theme().accent;  // color-literal-ok: Medium Gray accent
+    const auto selectedFill = builtInDark ? QColor(0x2d, 0x4c, 0x6d) : theme().layer_row_selected_bg;  // color-literal-ok: Medium Gray selection
+    p->setPen(active ? selectedStroke : theme().panel_border_strong);
+    p->setBrush(active ? selectedFill : theme().window_bg);
     p->drawRoundedRect(r,6,6);
-    const QRect image=r.adjusted(6,6,-6,-5-2*opt.fontMetrics.lineSpacing());
+    const QRect image = r.adjusted(6, 6, -6, -2 - kCaptionGap - caption_height(opt.fontMetrics));
     const bool small=index.data(Qt::UserRole+3).toBool();
     qvariant_cast<QIcon>(index.data(Qt::DecorationRole)).paint(p,small ? image.adjusted(8,6,-8,-6) : image,Qt::AlignCenter);
     const auto name=index.data().toString();
-    const QRect caption(r.left()+6,image.bottom()+3,r.width()-12,2*opt.fontMetrics.lineSpacing());
+    const QRect caption(r.left() + 6, image.bottom() + kCaptionGap + 1, r.width() - 12,
+                        caption_height(opt.fontMetrics));
     QTextLayout text(name,opt.font);
     QTextOption options; options.setWrapMode(QTextOption::WrapAnywhere); text.setTextOption(options);
     text.beginLayout();
@@ -78,6 +87,12 @@ class ProjectCard final : public QStyledItemDelegate {
   }
 };
 }
+QRect home_rect_with_project_sidebar(const QTabWidget& tabs) {
+  const auto* sidebar = tabs.findChild<QWidget*>(QStringLiteral("studioOneStepProjects"), Qt::FindDirectChildrenOnly);
+  const int occupied = sidebar && !sidebar->isHidden() ? std::max(0, sidebar->x() + sidebar->width()) : 0;
+  return tabs.rect().adjusted(occupied, 0, 0, 0);
+}
+
 OneStepPanel::OneStepPanel(QTabWidget* tabs) : QListWidget(tabs), tabs_(tabs), slide_(new QPropertyAnimation(this,"pos",this)) {
   setObjectName("studioOneStepProjects");
   setAccessibleName("OneStep");
@@ -124,6 +139,9 @@ OneStepPanel::OneStepPanel(QTabWidget* tabs) : QListWidget(tabs), tabs_(tabs), s
       auto inset = margins;
       inset.setLeft(margins.left() + std::clamp(x() + width(), 0, width()));
       pages->setContentsMargins(inset);
+      if (auto* home = tabs_->findChild<StartPanel*>(QString{}, Qt::FindDirectChildrenOnly)) {
+        home->setGeometry(home_rect_with_project_sidebar(*tabs_));
+      }
     };
     connect(slide_, &QVariantAnimation::valueChanged, pages, update_inset);
     connect(slide_, &QPropertyAnimation::finished, pages, update_inset);

@@ -91,7 +91,7 @@ On a vector shape, Properties offers solid fill stacks, stroke opacity and align
 
 The Studio toolbar preview shows two JPEG compression icons side by side. Both open Create JPEG Compressed Copy.
 
-F12 writes an image to the desktop’s PS导出 folder. F10 writes a dated PSD archive as well and closes the document after both files succeed. The export preview lifts 5% from the visible image before flying directly to its card at the top right of the application window, including at custom interface scales. The receipt names each file and links to its folder.
+F12 writes an image to the desktop’s PS导出 folder. F10 writes a dated PSD archive as well and closes the document after both files succeed. The export preview lifts 5% from the visible image before flying directly to its card at the top right of the application window, including at custom interface scales. F10 lifts two stacked copies and sends them together to the left PSD thumbnail and the right export receipt. On macOS both flights use native Core Animation. A brief burst at the center of the canvas plays after both copies land and the saved document then closes. The receipt names each file and links to its folder.
 
 The Crop toolbar checkmark finishes the crop and returns to Move. Finishing the original frame leaves the image dimensions and undo history intact.
 
@@ -107,7 +107,7 @@ On Mac the Home scale control, title bar percentage and configurable increase/de
 
 - **Patchy Pro 组件与 OneStep** — 多选图层后可在右键菜单创建组件。实例可推回修改、恢复母版、定位母版和解除关联。OneStep 在一个外框内展示源工程和它打开的全部智能对象。
 
-The Character panel supports per-run baseline shift in points. The canvas AI assistant can send the current composite to the configured vision model for a photo critique and an animated ten-point score. The canvas prompt accepts pasted references and voice transcription before manual submission. Preferences and the assistant share model settings for analysis and image tools. Results show elapsed time, reported tokens and estimated CNY cost when rates are available.
+The Character panel supports per-run baseline shift in points. The canvas AI assistant can send the current composite to the configured vision model for a photo critique and an animated ten-point score. The canvas prompt accepts pasted references and voice transcription before manual submission. The floating assistant opens below its canvas button and stays within the current screen. It follows the English or Chinese interface. The settings gear opens the selected chat account in the API accounts workbench, where chat and image models have separate tabs. Preferences and the assistant share model settings for analysis and image tools. Results show elapsed time, reported tokens and estimated CNY cost when rates are available.
 
 OneStep reserves space beside the document ruler. The color picker supports repeated screen samples until dismissed. Tool group menus align shortcuts and names in separate columns.
 

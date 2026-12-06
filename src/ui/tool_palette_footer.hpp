@@ -98,6 +98,8 @@ public:
   void configure_archive(std::function<void(const QString&)> open, std::function<QString()> latest,
                          std::function<QImage(const QString&)> thumbnail);
   void refresh_archive(const QString& updated_path = {});
+  [[nodiscard]] QRect archive_thumbnail_bounds(const QWidget* window) const;
+  void conceal_archive_thumbnail(bool concealed);
   void configure_ledger(std::function<QJsonObject()> current, std::function<bool(QJsonObject)> save);
   void refresh_ledger(bool active, bool replaceDraft = false);
   void retranslate_ledger();

@@ -2201,7 +2201,8 @@ void MainWindow::build_tool_palette(ActionBuildContext& ctx) {
     }
     mark_session_modified(session());
     if (const auto* clock = EditSessionClock::forCanvas(canvas_))
-      project_ledger::updateProjectTiming(std::as_const(*this).document().file_info(), session().path, *clock);
+      project_ledger::updateProjectTiming(std::as_const(*this).document().file_info(), session().path, *clock,
+          project_ledger::countEditableTextLayers(std::as_const(*this).document().layers()));
     statusBar()->showMessage(project_ledger::label("订单已保存","Order saved"),2500);
     return true;
   });

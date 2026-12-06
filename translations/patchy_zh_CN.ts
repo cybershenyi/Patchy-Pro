@@ -1137,13 +1137,6 @@
     </message>
 </context>
 <context>
-    <name>QFileDialog</name>
-    <message>
-        <source>Parent Directory</source>
-        <translation>上一级文件夹</translation>
-    </message>
-</context>
-<context>
     <name>QGnomeTheme</name>
     <message>
         <source>&amp;OK</source>
@@ -6386,10 +6379,6 @@
     <message>
         <source>Restore All</source>
         <translation>恢复全部</translation>
-    </message>
-    <message>
-        <source>Liquify edits pixels directly. Rasterize a Smart Object before using it.</source>
-        <translation>液化会直接编辑像素。使用前请先栅格化智能对象。</translation>
     </message>
     <message>
         <source>Missing Font</source>
@@ -17079,6 +17068,14 @@ Patchy 临时文件和恢复文件 %4
     <message>
         <source>This export uses sRGB.</source>
         <translation>此格式将以 sRGB 导出。</translation>
+    </message>
+    <message>
+        <source>Purple</source>
+        <translation>紫色</translation>
+    </message>
+    <message>
+        <source>Orange</source>
+        <translation>橙色</translation>
     </message>
 </context>
 <context>
@@ -28267,10 +28264,6 @@ Save your work and close Patchy before running the installer.</source>
         <translation>查看文档通道时无法使用液化</translation>
     </message>
     <message>
-        <source>Rasterize the Smart Object before using Liquify</source>
-        <translation>使用液化前，请先栅格化智能对象</translation>
-    </message>
-    <message>
         <source>Liquify</source>
         <translation>液化</translation>
     </message>
@@ -38721,6 +38714,10 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>Graphic and Web</source>
         <translation>图形和 Web</translation>
     </message>
+    <message>
+        <source>Add Custom Color…</source>
+        <translation>添加自定义颜色…</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39443,10 +39440,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation>编辑</translation>
     </message>
     <message>
-        <source>0% keeps the result inside the selection with a hard edge; 100% lets it reach past the selection with a soft edge</source>
-        <translation>0% 让结果以硬边缘留在选区内；100% 让它以柔和边缘延伸到选区之外</translation>
-    </message>
-    <message>
         <source>%1%</source>
         <translation>%1%</translation>
     </message>
@@ -39861,6 +39854,14 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>%1 px per side</source>
         <translation>每侧 %1 像素</translation>
+    </message>
+    <message>
+        <source>Deep blend:</source>
+        <translation>深度融合：</translation>
+    </message>
+    <message>
+        <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
+        <translation>从返图边缘向内柔和淡出约 8%～50% 的范围。0% 时关闭。</translation>
     </message>
 </context>
 <context>
@@ -42652,6 +42653,56 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>%1 additional features</source>
         <translation>相比原版新增 %1 项功能</translation>
+    </message>
+    <message>
+        <source>Back to parent folder</source>
+        <translation>返回上一层</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>打开</translation>
+    </message>
+    <message>
+        <source>Copy file</source>
+        <translation>复制文件</translation>
+    </message>
+    <message>
+        <source>Paste files</source>
+        <translation>粘贴文件</translation>
+    </message>
+    <message>
+        <source>Could not copy these files:
+%1</source>
+        <translation>无法复制以下文件：
+%1</translation>
+    </message>
+    <message>
+        <source>Show in file manager</source>
+        <translation>在文件管理器中显示</translation>
+    </message>
+    <message>
+        <source>Color tag</source>
+        <translation>颜色标签</translation>
+    </message>
+    <message>
+        <source>No color</source>
+        <translation>无颜色</translation>
+    </message>
+    <message>
+        <source>Could not change the file’s color tag.</source>
+        <translation>无法更改文件的颜色标签。</translation>
+    </message>
+    <message>
+        <source>Move to Trash</source>
+        <translation>移到废纸篓</translation>
+    </message>
+    <message>
+        <source>Could not move the file to Trash.</source>
+        <translation>无法将文件移到废纸篓。</translation>
+    </message>
+    <message>
+        <source>%1 pain points addressed · %2 workflow improvements</source>
+        <translation>解决 %1 项痛点 · %2 项爽点</translation>
     </message>
 </context>
 <context>

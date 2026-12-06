@@ -1972,12 +1972,6 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
   set_themed_style(*format_hint, QStringLiteral("color: @hint_text;"));
   controls->addWidget(format_hint);
 
-  // The number fields get the shared - and + buttons (dialog_spinbox_button_style); they step
-  // as the field always has (GitHub issue 571).
-  const auto with_step_buttons = [](QAbstractSpinBox* spin) {
-    spin->setButtonSymbols(QAbstractSpinBox::UpDownArrows);
-    spin->setProperty("webExportStepSpin", true);
-  };
   // Each Quality field has a chevron of presets against it (Patchy's own names and values; the
   // drop-down Preferences > Interface scale uses): picking one sets the quality, and the preset
   // the field holds is ticked.
@@ -1986,7 +1980,6 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
     quality_presets.push_back({QCoreApplication::translate("QObject", preset.name), preset.quality});
   }
   const auto add_quality_presets = [&](QSpinBox* quality, const char* object_name) {
-    with_step_buttons(quality);
     auto* row = quality->parentWidget();
     auto* button = make_spin_presets_button(quality, row, QLatin1String(object_name) + QStringLiteral("Button"),
                                             QLatin1String(object_name) + QStringLiteral("Menu"),
@@ -2057,7 +2050,6 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
   avif_speed->setValue(settings.avif_speed);
   avif_speed->setToolTip(QObject::tr("Lower speed makes smaller files and takes longer to save."));
   configure_dialog_spinbox(avif_speed, 76);
-  with_step_buttons(avif_speed);
   avif_form->addRow(QObject::tr("Speed:"), avif_speed);
   auto* avif_lossless = new QCheckBox(QObject::tr("Lossless (larger file)"), avif_group);
   avif_lossless->setObjectName(QStringLiteral("webExportAvifLosslessCheck"));
@@ -2079,7 +2071,6 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
   jxl_effort->setValue(settings.jxl_effort);
   jxl_effort->setToolTip(QObject::tr("Higher effort makes smaller files and takes longer to save."));
   configure_dialog_spinbox(jxl_effort, 76);
-  with_step_buttons(jxl_effort);
   jxl_form->addRow(QObject::tr("Effort:"), jxl_effort);
   auto* jxl_lossless = new QCheckBox(QObject::tr("Lossless (larger file)"), jxl_group);
   jxl_lossless->setObjectName(QStringLiteral("webExportJxlLosslessCheck"));
@@ -2117,9 +2108,6 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
   const auto png_rows = add_palette_rows(png_palette_form, png_palette_box, QStringLiteral("webExportPng"),
                                          settings.png_colors, settings.png_dither, settings.png_dither_amount);
   png_form->addRow(png_palette_box);
-  for (auto* spin : {static_cast<QAbstractSpinBox*>(png_rows.colors), static_cast<QAbstractSpinBox*>(png_rows.amount)}) {
-    with_step_buttons(spin);
-  }
   auto* png_animation_note =
       new QLabel(QObject::tr("An animated PNG is written in full color; the palette applies to still images."), png_group);
   png_animation_note->setObjectName(QStringLiteral("webExportPngAnimationNote"));
@@ -2133,9 +2121,6 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
   auto* gif_form = make_form(gif_group);
   const auto gif_rows = add_palette_rows(gif_form, gif_group, QStringLiteral("webExportGif"), settings.gif_colors,
                                          settings.gif_dither, settings.gif_dither_amount);
-  for (auto* spin : {static_cast<QAbstractSpinBox*>(gif_rows.colors), static_cast<QAbstractSpinBox*>(gif_rows.amount)}) {
-    with_step_buttons(spin);
-  }
   controls->addWidget(gif_group);
 
   // Animation, built from the same helper as the Export > Layers as Animated ... dialogs:
@@ -2282,7 +2267,6 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
     configure_dialog_spinbox(spin, kSizeSpinWidth);
     // One "px" after Height instead of a suffix in each field; typed units still convert.
     spin->setSuffix(QString());
-    with_step_buttons(spin);
     return spin;
   };
   // One row: "Size: [width] [link] [height] px".
@@ -2321,7 +2305,6 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
   scale_spin->setObjectName(QStringLiteral("webExportScaleSpin"));
   scale_spin->setSuffix(percent_suffix());
   configure_dialog_spinbox(scale_spin, kSizeSpinWidth);
-  with_step_buttons(scale_spin);
   scale_layout->addWidget(scale_spin);
   auto* original_size = new QLabel(
       QObject::tr("of %1 x %2").arg(document_size.width()).arg(document_size.height()), scale_row);

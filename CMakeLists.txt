@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.26)
 
 project(
   Patchy
-  VERSION 1.46.50
+  VERSION 1.46.51
   DESCRIPTION "A native, PSD-oriented image editor foundation"
   LANGUAGES CXX
 )
@@ -1327,10 +1327,20 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
                    "${CMAKE_CURRENT_BINARY_DIR}/theme_packages.qrc" COPYONLY)
     set(studio_inventory ${PROJECT_SOURCE_DIR}/docs/studio-feature-inventory.md)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${studio_inventory}")
-    file(STRINGS "${studio_inventory}" studio_features REGEX "^- ")
+    file(STRINGS "${studio_inventory}" studio_features ENCODING UTF-8 REGEX "^- ")
     list(LENGTH studio_features studio_feature_count)
+    file(STRINGS "${studio_inventory}" studio_pain_points ENCODING UTF-8 REGEX "^- .*<!-- pain -->$")
+    file(STRINGS "${studio_inventory}" studio_delights ENCODING UTF-8 REGEX "^- .*<!-- delight -->$")
+    list(LENGTH studio_pain_points studio_pain_count)
+    list(LENGTH studio_delights studio_delight_count)
+    math(EXPR studio_classified_count "${studio_pain_count} + ${studio_delight_count}")
+    if(NOT studio_classified_count EQUAL studio_feature_count)
+      message(FATAL_ERROR "Each studio inventory feature needs a pain or delight tag")
+    endif()
     set_property(SOURCE src/ui/start_panel.cpp APPEND PROPERTY COMPILE_DEFINITIONS
-                 PATCHY_STUDIO_FEATURE_COUNT=${studio_feature_count})
+                 PATCHY_STUDIO_FEATURE_COUNT=${studio_feature_count}
+                 PATCHY_STUDIO_PAIN_COUNT=${studio_pain_count}
+                 PATCHY_STUDIO_DELIGHT_COUNT=${studio_delight_count})
     add_library(patchy_ui
       src/ui/action_icons.cpp
       src/ui/icon_theme.hpp
@@ -2483,6 +2493,8 @@ exec \"$(dirname \"$(readlink -f \"$0\")\")/patchy\" --mcp-connector \"$@\"
       endforeach()
       list(JOIN PATCHY_WINDOWS_VERSION_PARTS "," PATCHY_WINDOWS_VERSION)
       set(PATCHY_WINDOWS_RESOURCE "${CMAKE_CURRENT_BINARY_DIR}/generated/patchy.rc")
+      # RC must be able to read the icon from checkouts on drives with Unicode names.
+      configure_file(src/app/patchy.ico "${CMAKE_CURRENT_BINARY_DIR}/patchy-app-icon.ico" COPYONLY)
       configure_file(src/app/patchy.rc.in "${PATCHY_WINDOWS_RESOURCE}" @ONLY)
       target_sources(patchy PRIVATE "${PATCHY_WINDOWS_RESOURCE}")
       # The resource compiler's dependency scan follows #include only, not the
@@ -2590,7 +2602,7 @@ exec \"$(dirname \"$(readlink -f \"$0\")\")/patchy\" --mcp-connector \"$@\"
           COMMAND ${CMAKE_COMMAND} -E copy_if_different "${PROJECT_SOURCE_DIR}/src/filters/gmic/pocketfft/LICENSE.md"
                   "$<TARGET_BUNDLE_CONTENT_DIR:patchy>/Resources/licenses/pocketfft-LICENSE.md")
       endif()
-      set(PATCHY_MODEL_PORTRAITS_DIR "" CACHE PATH "Optional local model portrait artwork")
+      set(PATCHY_MODEL_PORTRAITS_DIR "${PROJECT_SOURCE_DIR}/resources/model-portraits" CACHE PATH "Optional local model portrait artwork")
       set(patchy_model_portrait_commands)
       set(patchy_model_portrait_files)
       if(IS_DIRECTORY "${PATCHY_MODEL_PORTRAITS_DIR}")

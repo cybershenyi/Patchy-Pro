@@ -13,6 +13,7 @@ class QTabWidget;
 class QLabel;
 namespace patchy::ui {
 class CanvasWidget;
+QRect home_rect_with_project_sidebar(const QTabWidget& tabs);
 inline QEvent::Type one_step_transfer_event() {
   static const auto type = static_cast<QEvent::Type>(QEvent::registerEventType());
   return type;

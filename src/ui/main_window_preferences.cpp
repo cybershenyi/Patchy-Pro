@@ -1,3 +1,4 @@
+#include <QStandardPaths>
 #include "ui/canvas_assistant.hpp"
 #include <QTableWidget>
 #include <QHeaderView>
@@ -2479,6 +2480,53 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
 #ifndef Q_OS_WASM
   auto [backupHost, backupLayout] = make_tab_page(page_stack);
   auto* backupPage=backupLayout->parentWidget();
+  const auto presetLabel=[](const char* zh,const char* en) {
+    return QString::fromUtf8(LocalizationManager::instance().current_language().startsWith("zh") ? zh : en);
+  };
+  auto* presetButtons=new QHBoxLayout;
+  auto* authorButton=new QPushButton(presetLabel("应用作者预设","Apply author preset"),backupPage);
+  auto* resetButton=new QPushButton(presetLabel("恢复默认设置…","Restore workspace defaults…"),backupPage);
+  authorButton->setObjectName("applyAuthorWorkspace");
+  resetButton->setObjectName("resetAuthorWorkspace");
+  presetButtons->addWidget(authorButton);
+  presetButtons->addWidget(resetButton);
+  presetButtons->addStretch();
+  backupLayout->addLayout(presetButtons);
+  auto* presetState=new QLabel(backupPage);
+  backupLayout->addWidget(presetState);
+  const auto switchPreset=[this,backupPage,presetState,presetLabel](bool author) {
+    if(!author && QMessageBox::question(backupPage,tr("Reset Workspace"),
+        presetLabel("恢复内置快捷键和工作区布局？","Restore built-in shortcuts and workspace layout?"),
+        QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok)return;
+    if(!home_screen_chrome_hidden_)save_studio_workspace();
+    write_panel_layout();
+    auto settings=app_settings();
+    QVariantMap previous;
+    for(const auto& key:settings.allKeys()){
+      const auto category=backup_category(key);
+      if(category==BackupCategory::Workspace || category==BackupCategory::Shortcuts)previous.insert(key,settings.value(key));
+    }
+    const auto backupFolder=QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)+"/Workspace Backups";
+    const auto backupName=backupFolder+'/'+QUuid::createUuid().toString(QUuid::WithoutBraces)+".patchybackup";
+    QSaveFile backup(backupName);
+    const auto data=encode_settings_backup(previous,3);
+    if(!QDir().mkpath(backupFolder) || !backup.open(QIODevice::WriteOnly) || backup.write(data)!=data.size() || !backup.commit()){
+      presetState->setText(backup.errorString());return;
+    }
+    HotkeyOverrideMap keys;
+    if(author){
+      for(const auto& [id,key]:{std::pair{"recorded.新建白图层",Qt::Key_F1},{"recorded.Mod苹方",Qt::Key_F2},
+          {"recorded.Mod SF pro display",Qt::Key_F4},{"file.archive_export_close",Qt::Key_F10},{"file.quick_export_source",Qt::Key_F12}})
+        if(hotkey_registry_.find_command(id))keys.insert(id,{QKeySequence(key)});
+    }
+    hotkey_registry_.apply_overrides(std::move(keys));
+    switch_studio_workspace(author ? "author" : "essentials",true);
+    presetState->setText((author ? presetLabel("已应用作者预设","Author preset applied") :
+        presetLabel("已恢复默认设置","Workspace defaults restored"))+" · "+QDir::toNativeSeparators(backupName));
+    presetState->setWordWrap(true);
+  };
+  connect(authorButton,&QPushButton::clicked,backupPage,[switchPreset]{switchPreset(true);});
+  connect(resetButton,&QPushButton::clicked,backupPage,[switchPreset]{switchPreset(false);});
   auto* backupTitle = new QLabel(tr("Choose what to back up"),backupPage);
   backupLayout->addWidget(backupTitle);
   const QStringList backupLabels{tr("Hotkeys"),tr("Workspace"),tr("Recorded actions"),tr("Application and tool preferences")};

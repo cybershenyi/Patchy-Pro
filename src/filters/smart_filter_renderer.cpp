@@ -2997,7 +2997,10 @@ void validate_stack(const PixelBuffer &pixels, Rect bounds,
     double radius = 0.0;
     double minimum_radius = kMinimumGaussianRadius;
     double maximum_radius = kMaximumGaussianRadius;
-    if (entry.kind == SmartFilterKind::GaussianBlur) {
+    if (entry.kind == SmartFilterKind::Liquify) {
+      const auto* mesh = std::get_if<LiquifyMesh>(&entry.parameters);
+      parameters_valid = mesh != nullptr && mesh->width() > 0 && mesh->height() > 0;
+    } else if (entry.kind == SmartFilterKind::GaussianBlur) {
       const auto *gaussian =
           std::get_if<GaussianBlurSmartFilter>(&entry.parameters);
       if (gaussian == nullptr) {
@@ -3168,6 +3171,7 @@ void validate_stack(const PixelBuffer &pixels, Rect bounds,
          entry.kind != SmartFilterKind::AddNoise &&
          entry.kind != SmartFilterKind::Adjustment &&
          entry.kind != SmartFilterKind::FilterGallery &&
+         entry.kind != SmartFilterKind::Liquify &&
          find_smart_filter_schema(entry.kind) == nullptr &&
          smart_filter_table_spec(entry.kind) == nullptr &&
          (!std::isfinite(radius) || radius < minimum_radius ||
@@ -3546,7 +3550,18 @@ FilterRenderResult render_smart_filter_stack(const PixelBuffer &placed_pixels,
     }
     auto filter_progress = phase_progress(progress, phase++, phase_count);
     FilterRenderResult filtered;
-    if (entry.kind == SmartFilterKind::GaussianBlur) {
+    if (entry.kind == SmartFilterKind::Liquify) {
+      filtered = current;
+      if (!current.pixels.empty()) {
+        const auto& mesh = std::get<LiquifyMesh>(entry.parameters);
+        auto pixels = mesh.render(current.pixels, [&filter_progress](int done, int total) {
+          report_progress(&filter_progress, done, total, FilterProgressStage::Distorting);
+          return true;
+        });
+        if (!pixels) throw FilterCancelled{};
+        filtered.pixels = std::move(*pixels);
+      }
+    } else if (entry.kind == SmartFilterKind::GaussianBlur) {
       const auto &gaussian =
           std::get<GaussianBlurSmartFilter>(entry.parameters);
       auto gaussian_input = embed_in_filter_canvas(

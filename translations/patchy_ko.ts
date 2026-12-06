@@ -1137,13 +1137,6 @@
     </message>
 </context>
 <context>
-    <name>QFileDialog</name>
-    <message>
-        <source>Parent Directory</source>
-        <translation>상위 폴더</translation>
-    </message>
-</context>
-<context>
     <name>QGnomeTheme</name>
     <message>
         <source>&amp;OK</source>
@@ -6576,10 +6569,6 @@
     <message>
         <source>Restore All</source>
         <translation>모두 복원</translation>
-    </message>
-    <message>
-        <source>Liquify edits pixels directly. Rasterize a Smart Object before using it.</source>
-        <translation>유동화는 픽셀을 직접 편집합니다. 사용하기 전에 스마트 개체를 래스터화하세요.</translation>
     </message>
     <message>
         <source>Missing Font</source>
@@ -17079,6 +17068,14 @@ Disk space available: %5</source>
     <message>
         <source>This export uses sRGB.</source>
         <translation>This export uses sRGB.</translation>
+    </message>
+    <message>
+        <source>Purple</source>
+        <translation>보라색</translation>
+    </message>
+    <message>
+        <source>Orange</source>
+        <translation>주황색</translation>
     </message>
 </context>
 <context>
@@ -28933,10 +28930,6 @@ Save your work and close Patchy before running the installer.</source>
         <translation>문서 채널을 보는 동안 유동화를 사용할 수 없습니다.</translation>
     </message>
     <message>
-        <source>Rasterize the Smart Object before using Liquify</source>
-        <translation>유동화를 사용하기 전에 스마트 개체를 래스터화하세요</translation>
-    </message>
-    <message>
         <source>Liquify</source>
         <translation>유동화</translation>
     </message>
@@ -38721,6 +38714,10 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>Graphic and Web</source>
         <translation>Graphic and Web</translation>
     </message>
+    <message>
+        <source>Add Custom Color…</source>
+        <translation>사용자 지정 색상 추가…</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39443,10 +39440,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation>편집</translation>
     </message>
     <message>
-        <source>0% keeps the result inside the selection with a hard edge; 100% lets it reach past the selection with a soft edge</source>
-        <translation>0%는 결과를 선택 영역 안에 딱딱한 가장자리로 둡니다. 100%는 부드러운 가장자리로 선택 영역 밖까지 닿게 합니다</translation>
-    </message>
-    <message>
         <source>%1%</source>
         <translation>%1%</translation>
     </message>
@@ -39861,6 +39854,14 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>%1 px per side</source>
         <translation>각 변 %1 px</translation>
+    </message>
+    <message>
+        <source>Deep blend:</source>
+        <translation>깊은 혼합:</translation>
+    </message>
+    <message>
+        <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
+        <translation>결과의 가장자리에서 안쪽으로 약 8~50%를 부드럽게 흐리게 합니다. 0%에서는 효과를 끕니다.</translation>
     </message>
 </context>
 <context>
@@ -42652,6 +42653,56 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>%1 additional features</source>
         <translation>추가 기능 %1개</translation>
+    </message>
+    <message>
+        <source>Back to parent folder</source>
+        <translation>상위 폴더로 돌아가기</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>열기</translation>
+    </message>
+    <message>
+        <source>Copy file</source>
+        <translation>파일 복사</translation>
+    </message>
+    <message>
+        <source>Paste files</source>
+        <translation>파일 붙여넣기</translation>
+    </message>
+    <message>
+        <source>Could not copy these files:
+%1</source>
+        <translation>다음 파일을 복사할 수 없습니다.
+%1</translation>
+    </message>
+    <message>
+        <source>Show in file manager</source>
+        <translation>파일 관리자에서 표시</translation>
+    </message>
+    <message>
+        <source>Color tag</source>
+        <translation>색상 태그</translation>
+    </message>
+    <message>
+        <source>No color</source>
+        <translation>색상 없음</translation>
+    </message>
+    <message>
+        <source>Could not change the file’s color tag.</source>
+        <translation>파일의 색상 태그를 변경할 수 없습니다.</translation>
+    </message>
+    <message>
+        <source>Move to Trash</source>
+        <translation>휴지통으로 이동</translation>
+    </message>
+    <message>
+        <source>Could not move the file to Trash.</source>
+        <translation>파일을 휴지통으로 옮길 수 없습니다.</translation>
+    </message>
+    <message>
+        <source>%1 pain points addressed · %2 workflow improvements</source>
+        <translation>%1개 불편 사항 해결 · %2개 작업 흐름 개선</translation>
     </message>
 </context>
 <context>

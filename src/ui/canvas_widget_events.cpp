@@ -1605,10 +1605,6 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
         return;
       }
     }
-    if (event->button() == Qt::LeftButton && press_bigbang_field(this,event->position(), false)) {
-      event->accept();
-      return;
-    }
     // A press inside the pixel selection moves the selected pixels of the target layer
     // on that layer, with Auto-Select on or off (GitHub issue 532): a floating session
     // that commits on release as one Move step. Shift locks the axis; Alt keeps

@@ -555,7 +555,7 @@ public:
   // Plugins > OpenAI Image Tools (docs/openai-images.md): single non-modal instance. Not on wasm.
   void open_openai_images_dialog(bool edit_selection = false);
   void open_image_generation_studio();
-  void open_image_generation_accounts();
+  void open_image_generation_accounts(QWidget* owner = nullptr);
   void install_openai_docks();
   void install_openai_selection_bar(CanvasWidget* canvas);
   void refresh_openai_variations();
@@ -694,6 +694,9 @@ public:
 
   // The first show starts the Home Screen's hiding (home_screen_chrome_ready_).
   void setVisible(bool visible) override;
+
+ Q_SIGNALS:
+  void image_studio_opened();
 
 protected:
   bool eventFilter(QObject* watched, QEvent* event) override;
@@ -1930,6 +1933,8 @@ private:
   bool prompt_rasterize_procedural_layer(LayerId layer_id, const QString& operation_name,
                                          bool offer_convert_to_smart_object);
   void liquify_dialog();
+  void liquify_smart_filter_dialog(LayerId layer_id,
+                                  std::optional<std::size_t> execution_index = std::nullopt);
   // Filter > Perspective Planes... (docs/perspective-planes.md).
   void perspective_planes_dialog();
   struct PerspectiveLayerInput {
@@ -2374,7 +2379,7 @@ private:
   void edit_active_fill_layer_settings();
   // Layer color labels (GitHub issue 244): one undo step that labels every
   // selected (else the active) layer, groups included.
-  void set_selected_layers_color(LayerColorLabel label);
+  void set_selected_layers_color(LayerColorLabel label, QString custom = {});
   // Fills `menu` with the shared None..Gray actions, creating them on first use.
   void populate_layer_color_actions(QMenu* menu);
   // Checks the action matching the selection's common label (none when mixed).

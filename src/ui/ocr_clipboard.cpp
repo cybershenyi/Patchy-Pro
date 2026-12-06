@@ -1,3 +1,4 @@
+#include <QInputDialog>
 #include "ui/app_settings.hpp"
 #include <QDockWidget>
 #include <QGraphicsOpacityEffect>
@@ -363,6 +364,7 @@ public:
   PhraseChip(const QString& phrase, QWidget* parent) : QPushButton(phrase, parent) {
     setAccessibleName(phrase);
     auto policy = sizePolicy();
+    policy.setVerticalPolicy(QSizePolicy::Preferred);
     policy.setHeightForWidth(true);
     setSizePolicy(policy);
   }
@@ -381,7 +383,7 @@ public:
 
   int heightForWidth(int width) const override {
     const auto bounds = fontMetrics().boundingRect(QRect(0, 0, std::max(1, width - 20), 0), wrap_flags, text());
-    return std::max(QPushButton::sizeHint().height(), bounds.height() + 12);
+    return std::max(QPushButton::sizeHint().height(), bounds.height() + 16);
   }
 
 protected:
@@ -391,7 +393,7 @@ protected:
     initStyleOption(&option);
     option.text.clear();
     painter.drawControl(QStyle::CE_PushButton, option);
-    painter.drawItemText(rect().adjusted(10, 4, -10, -4), wrap_flags,
+    painter.drawItemText(rect().adjusted(10, 7, -10, -7), wrap_flags,
                          palette(), isEnabled(), text(), QPalette::ButtonText);
   }
 
@@ -487,8 +489,18 @@ private:
       chip->setContextMenuPolicy(Qt::CustomContextMenu);
       connect(chip, &QWidget::customContextMenuRequested, this, [this, chip, text](QPoint pos) {
         QMenu menu(chip);
-        auto* remove = menu.addAction(QObject::tr("Remove"));
-        if (menu.exec(chip->mapToGlobal(pos)) == remove) {
+        auto* edit=menu.addAction(LocalizationManager::instance().current_language().startsWith("zh") ? QStringLiteral("编辑文本") : QStringLiteral("Edit text"));
+        auto* remove=menu.addAction(QObject::tr("Remove"));
+        const auto* selected=menu.exec(chip->mapToGlobal(pos));
+        if (selected==edit) {
+          bool ok=false;
+          auto replacement=QInputDialog::getMultiLineText(this,edit->text(),{},text,&ok).trimmed();
+          auto values=phrases();
+          int index=values.indexOf(text);
+          if (ok && index>=0 && !replacement.isEmpty() && replacement!=text) {
+            values[index]=replacement;values.removeDuplicates();save(values);
+          }
+        } else if (selected==remove) {
           auto values = phrases();
           values.removeAll(text);
           save(values);
@@ -605,10 +617,7 @@ public:
     });
     section(QT_TRANSLATE_NOOP("QObject", "Recognized words"), result, "words");
     for (bool global : {false,true}) {
-      auto* line = new QFrame;
-      line->setFrameShape(QFrame::HLine);
       layout->addSpacing(4);
-      layout->addWidget(line);
       auto* shelf = new PhraseShelf(global, status, panel);
       shelf->setObjectName(global ? "globalPhraseShelf" : "documentPhraseShelf");
       if (!global) local = shelf;

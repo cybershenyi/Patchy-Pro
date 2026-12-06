@@ -4,6 +4,7 @@
 
 #include "ui/canvas_widget.hpp"
 #include "core/smart_object.hpp"
+#include "psd/psd_document_io.hpp"
 #include "ui/filter_parameter_panel.hpp"
 #include "ui/filter_workflows.hpp"
 #include "ui/image_document_io.hpp"
@@ -38,6 +39,7 @@
 #include <QStringList>
 #include <QSlider>
 #include <QTest>
+#include <QWheelEvent>
 #include <QTimer>
 #include <QToolButton>
 #include <QWidget>
@@ -753,6 +755,12 @@ void ui_liquify_dialog_exposes_manual_tools_and_brush_controls() {
     CHECK(pressure->minimum() == 1 && pressure->maximum() == 100);
     CHECK(density->minimum() == 1 && density->maximum() == 100);
     CHECK(show_mask->isChecked());
+    const QPointF zoom_anchor = preview->rect().center();
+    const QPointF zoom_global = preview->mapToGlobal(zoom_anchor.toPoint());
+    const auto fit_preview = preview->grab().toImage();
+    QWheelEvent zoom(zoom_anchor, zoom_global, {}, QPoint(0, 240), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+    QApplication::sendEvent(preview, &zoom);
+    CHECK(zoom.isAccepted() && preview->grab().toImage() != fit_preview);
     auto* bloat = dialog->findChild<QToolButton*>(
         QStringLiteral("liquifyBloatTool"));
     CHECK(bloat != nullptr);
@@ -1518,12 +1526,36 @@ void check_liquify_action_applies_selection_as_one_undo_step(bool fragmented) {
   CHECK(smart_layer != nullptr && patchy::layer_is_smart_object(*smart_layer));
   const auto smart_undo_depth =
       patchy::ui::MainWindowTestAccess::active_session_undo_depth(window);
+  const auto smart_uuid = patchy::smart_object_source_uuid(*smart_layer);
+  QTimer::singleShot(0, guarded([] {
+    auto* dialog = find_top_level_dialog(QStringLiteral("liquifyDialog"));
+    CHECK(dialog != nullptr);
+    auto* preview = dialog->findChild<QWidget*>("liquifyPreview");
+    CHECK(preview != nullptr);
+    QTest::mouseClick(dialog->findChild<QToolButton*>("liquifyBloatTool"), Qt::LeftButton);
+    QTest::mouseClick(preview, Qt::LeftButton, Qt::NoModifier, preview->rect().center());
+    dialog->accept();
+  }));
   require_action(window, "filterLiquifyAction")->trigger();
   QApplication::processEvents();
-  CHECK(window.statusBar()->currentMessage() ==
-        QStringLiteral("Rasterize the Smart Object before using Liquify"));
+  const auto* filtered = std::as_const(
+      patchy::ui::MainWindowTestAccess::document(window)).find_layer(layer_id);
+  CHECK(filtered != nullptr && patchy::layer_is_smart_object(*filtered));
+  CHECK(patchy::smart_object_source_uuid(*filtered) == smart_uuid);
+  CHECK(filtered->smart_filter_stack() && filtered->smart_filter_stack()->entries.size() == 1);
+  CHECK(filtered->smart_filter_stack()->entries.front().kind == patchy::SmartFilterKind::Liquify);
+  const auto& mesh = std::get<patchy::LiquifyMesh>(filtered->smart_filter_stack()->entries.front().parameters);
+  CHECK(patchy::LiquifyMesh::decode(mesh.encode()) == mesh);
+  const auto reopened = patchy::psd::DocumentIo::read(patchy::psd::DocumentIo::write_layered_rgb8(
+      std::as_const(patchy::ui::MainWindowTestAccess::document(window))));
+  const auto saved = std::find_if(reopened.layers().begin(), reopened.layers().end(), [&](const auto& layer) {
+    return patchy::layer_is_smart_object(layer) && patchy::smart_object_source_uuid(layer) == smart_uuid;
+  });
+  CHECK(saved != reopened.layers().end() && saved->smart_filter_stack());
+  CHECK(saved->smart_filter_stack()->support == patchy::SmartFilterStackSupport::Supported);
+  CHECK(std::get<patchy::LiquifyMesh>(saved->smart_filter_stack()->entries.front().parameters) == mesh);
   CHECK(patchy::ui::MainWindowTestAccess::active_session_undo_depth(window) ==
-        smart_undo_depth);
+        smart_undo_depth + 1);
 }
 
 void ui_liquify_action_applies_selection_as_one_undo_step() {

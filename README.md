@@ -1,41 +1,30 @@
 # Patchy Pro
 
-Patchy Pro is an open-source PSD editor built on [Patchy](https://github.com/SethRobinson/Patchy) for macOS and Windows. It supports Chinese and English and is designed to make everyday Photoshop workflows less repetitive, with practical ideas from other creative tools and features built for PSD work.
+Patchy Pro 是一款支持分层 PSD 的开源图像编辑器。可以把图层拖到另一个工程，从截图中提取可编辑的文字，或把同一组选区和提示词交给多个模型试做。
 
-Patchy Pro 是基于开源 Patchy 的中英双语 PSD 编辑器，适用于 macOS 和 Windows。它把常见的 PS 繁琐操作做得更顺手，吸收其他创作工具的好用设计，也为 PSD 工作流做了自己的改进。
+[English](README.en.md) · [下载已发布版本](https://github.com/ikun2027/Patchy-Pro/releases) · [中文更新日志](docs/releases/studio-v1.46.51-zh-CN.md) · [英文更新日志](docs/releases/studio-v1.46.51-en.md) · [完整功能清单](docs/studio-feature-inventory.md)
 
-[Download for macOS and Windows / 下载](https://github.com/ikun2027/Patchy-Pro/releases) · [中文功能清单](docs/studio-feature-inventory.md) · [本版更新日志](docs/releases/studio-v1.46.50-zh-CN.md)
+## 功能总览
 
-## At a glance / 功能总览
-
-| What slows you down / 常见痛点 | What feels better / 顺手之处 | Feature / 功能 |
+| 经常遇到的问题 | 在 Patchy Pro 里怎么做 | 功能入口 |
 | --- | --- | --- |
-| Compare AI edits one model at a time / 多模型改图要来回切换 | Send one prompt and compare outputs side by side / 一次发给多个模型，并排挑结果 | **Model Dealer / 发牌手** |
-| Retype text from screenshots / 截图文字要手动重输 | Click recognized words, drag across phrases, or edit recognized text on canvas / 点词、框选复制，也能在画布上改字 | **Big Bang OCR / 大爆炸与究极大爆炸** |
-| Switch PSDs just to move a layer / 跨工程复制图层反复切标签 | See open projects as cards and transfer layers directly / 看缩略图找工程，直接把图层拖过去 | **OneStep 项目栏** |
-| Export and then hunt for the output / 导出后还要翻目录找成品 | Drag out the exported image, rename related files, or reopen the recent PSD / 成品可直接拖出，关联文件可改名，也能快速回到 PSD | **Quick export and archive / 快速导出与归档** |
-| Rebuild the same workspace on another computer / 换电脑后重新配置布局 | Move shortcuts, actions, and workspace layouts together / 快捷键、动作与布局可集中迁移 | **Workspace backup / 工作区备份** |
+| 比较几个模型要重复上传图片、重输提示词 | 把同一份参考图和提示词发给选中的模型，分别查看返图 | 发牌手 |
+| 截图里的日期和文案需要重新打字 | 识别画布文字，点词复制或生成可编辑文本图层 | 大爆炸 |
+| 跨工程复制图层时总要来回切标签 | 按缩略图找到目标工程，直接把图层拖过去 | OneStep |
+| 导出后需要再翻文件夹找成品 | 从导出浮窗把成品拖走，或打开所在文件夹 | 快速导出 |
+| 多处局部修图容易弄混选区和返图 | 每组选区单独保留提示词和候选结果 | 多选区修图 |
+| 工时与订单要在两个地方记录 | 在欢迎页核对记录，双击单元格直接修改 | 工程记账 |
+| 换电脑后要重新配置快捷键和面板 | 一起导出工作区、动作和快捷键，再到新设备恢复 | 工作区备份 |
 
-![Model Dealer model cards / 发牌手多模型卡片](docs/releases/images/147-dealer-deck.png)
+![当前 Mac 验收版的发牌手，已配置与未配置的模型并列显示](docs/releases/images/studio51-dealer-light.png)
 
-| Compact picker in light and dark themes / 浅色与暗色取色器 | OneStep portrait preview / OneStep 竖图预览 |
-| --- | --- |
-| ![Light and dark picker / 取色器主题切换](docs/releases/images/150-picker-themes.gif) | ![Taller portrait preview / 竖图原比例预览](docs/releases/images/150-onestep-portrait.png) |
-
-**Install / 安装** — On Apple silicon, open the DMG and drag Patchy Pro to Applications. The beta uses local signing and has no Apple notarization. On Windows x64, extract the complete ZIP before running `patchy.exe`.
-
-Apple 芯片的 Mac 打开 DMG 后将 App 拖入「应用程序」。本测试版使用本地签名，尚未经过 Apple 公证。Windows x64 请完整解压 ZIP 后运行 `patchy.exe`。
-
-<details>
-<summary>More screenshots / 更多界面演示</summary>
-
-![Switch built-in watermark templates to English / 切换英文水印预设](docs/releases/images/150-watermark-language.gif)
-
-![Selection tools on canvas / 画布选区工具](docs/releases/images/selection-mist-light.png)
-
-</details>
+**安装**　Apple 芯片 Mac 可从 DMG 将应用拖入「应用程序」。本地验收包采用本地签名。Windows 用户请完整解压已发布的 ZIP，再运行其中的程序。
 
 ## 本版更新
+
+1.46.51 Beta 支持切换整副牌或单张卡牌的设计、在卡面选择生图模型版本，并为每个参与模型播放发牌动画。
+
+本地 Mac 验收版支持原位编辑记账。AI 助手的中英文界面共用 API 账户工作台。F10 叠起两张图，分别飞向 PSD 归档和导出回执，落位后播放收尾动效。
 
 - AI 生图创作台、统一 API 账户与发牌手布局。
 - 紧凑取色器、圆角锚点和一键切换英文水印预设。
@@ -45,25 +34,19 @@ Apple 芯片的 Mac 打开 DMG 后将 App 拖入「应用程序」。本测试�
 
 ## 欢迎页与声音
 
+![Mac 验收版在线音乐控制面板](docs/releases/images/review15-music.png)
+
 欢迎页的三个图标可以打开项目仓库、作者的小红书和 B 站主页。单击本版配图可打开大图。底栏可分别打开白噪音与在线音乐，白噪音支持最多三路独立音量混音。
 
 ## 选区与文字浮窗
 
 圈出选区后，浮窗提供 AI 生成式填充、AI 移除和内容识别填充。切换到文字工具并选中文字图层，可以就地调整字体、字号、颜色和对齐。两种浮窗都支持拖动和固定位置。 画布右上角的 AI 助手从标尺下方展开。
 
-![浅色主题的选区浮窗](docs/releases/images/selection-mist-light.png)
-
-![暗色主题的文字浮窗](docs/releases/images/text-mist-dark.png)
-
 ## 工作区与备份
 
 首次启动采用「作者推荐」双栏。在「首选项 → 工作区」或「窗口 → 工作区」可切换基本功能、动感、绘画、摄影、图形和 Web。各工作区单独记住调整。 图层、通道和路径的标签可横向拖动，也可从右键菜单左移或右移。
 
-![欢迎页功能预览布局参考](docs/releases/images/update-panel-feature-preview.png)
-
 「首选项 → 备份与迁移」可按类别导出快捷键、工作区、录制动作和应用及工具设置，也可一键导出。换机后导入备份，重启生效。
-
-![发牌手工具栏图标](src/ui/icons/poker-dealer.png)
 
 - **发牌手**在 OneStep 左侧，AI 图像工具面板也有同一枚扑克牌图标。打开任一入口即可选择参评模型。
 - **动作面板**支持右键重命名。选中多个动作后点底部文件夹即可建组，也可把动作拖入已有分组。
@@ -74,9 +57,9 @@ Apple 芯片的 Mac 打开 DMG 后将 App 拖入「应用程序」。本测试�
 
 打开一张照片，点击画布右上角的 **AI 助手**，或「锐评照片」，选择整幅图或当前选区，再在评价面板点击「开始评分」。选择支持图片输入的模型并配置自己的密钥后，助手会把当前画布预览发给该模型。点评返回时，动画揭晓 1 至 10 分的摄影评分，并列出第一观感、优点、短板和下一次拍摄时可以尝试的调整。
 
-![照片评分功能示意](docs/releases/images/photo-score.png)
-
 ## AI 图像工具与发牌手
+
+![发牌手的参考图和提示词区域](docs/releases/images/review15-tray.png)
 
 使用自己的 API 密钥连接服务，生成费用由所选服务商收取。
 
@@ -86,21 +69,11 @@ Apple 芯片的 Mac 打开 DMG 后将 App 拖入「应用程序」。本测试�
 - **在画布上挑结果。** 点击候选图即可原位比较，也可多选并插入独立图层。局部返图支持自动对齐、蒙版融合，以及可编辑的智能对象、高斯模糊和 USM 锐化。
 - **任务记录。** 查看提交时间、耗时、返回尺寸、用量及参考费用，OpenAI 费用附人民币估算。可以删除整组任务及其输出图层，Mac 可通过钥匙串记住服务密钥。
 
-![发牌手中文界面，左侧显示选区，中间并排展示模型卡片，下方共用参考图与提示词](docs/images/studio-overview/dealer.png)
-
 ## 大爆炸、审稿水印与欢迎页
 
 - **大爆炸（Big Bang）**　在顶部工具栏识别图中文字，点击复制一个词，或拖过多个词一起复制。想挑单个字时，可把词块再拆开。
 - **审稿水印**　在工具栏用印章按钮切换导出水印，点「水印设置」调整模板、墨色和角落标记。导出前可以对照原图检查水印效果。
 - **欢迎页**　可查看暂存盘占用和可用空间。固定常用文件夹，直接浏览子目录和当天归档的 PSD／PSB。切回画布处理图片，再回欢迎页时，各浏览区会记住自己的视图、缩略图尺寸和高度。
-
-![工具栏上的大爆炸、水印开关和水印设置](docs/images/studio-overview/toolbar.png)
-
-| 大爆炸 · 识别后逐词复制 | 审稿水印 · 在照片上预览模板 |
-| --- | --- |
-| ![海报文案拆分成可复制的词块](docs/images/studio-overview/big-bang.png) | ![在水印设置中检查样稿和调整模板](docs/images/studio-overview/watermark.png) |
-
-![欢迎页展示最近文件、当天归档与固定的设计素材文件夹](docs/images/studio-overview/welcome.png)
 
 ## 导出后直接拖走
 
@@ -108,15 +81,9 @@ Apple 芯片的 Mac 打开 DMG 后将 App 拖入「应用程序」。本测试�
 
 **F10** 按日期归档 PSD、导出图片，成功后关闭文档，同样提供可拖动浮窗。两种快捷键共用「导出前预览」设置的图片目录，PSD 归档目录可单独指定。支持完成提示音和默认元数据策略。
 
-![快速导出实录：山景从画布抬起，在右上角停靠，悬停后显示文件操作](docs/images/studio-overview/quick-export.gif)
-
 ## 组件、自动布局与快捷键
 
 在图层面板多选文字、形状或图层组，右键选「创建组件」。选中母版后点「创建实例」。双击母版缩略图编辑内容，按 ⌘S 更新实例。双击实例可单独替换文案或颜色，再从「组件」菜单选择「推送内容到母版」「恢复母版内容」或「解除实例关联」。横向自动布局可让按钮随文字伸缩。欢迎页可以预览「超好用的推荐快捷键」与默认键的逐项差异，再决定是否切换。[1.46.42 图文更新日志](docs/releases/studio-v1.46.42-zh-CN.md)
-
-![欢迎页快捷键方案中的逐项改键对照](docs/images/studio-overview/recommended.png)
-
-![组件与实例操作](docs/images/studio-overview/component.png)
 
 ## Figma 式形状与文字编辑
 

@@ -34,6 +34,8 @@
 #include "ui/tiff_jpeg_reader.hpp"
 #include "ui/transparency_checkerboard.hpp"
 #include "ui/ui_text_size.hpp"
+#include "ui/theme_manager.hpp"
+#include "ui/theme_qss.hpp"
 #include "ui_test_access.hpp"
 #include "ui_test_support.hpp"
 #include "unicode_path_names.hpp"
@@ -77,7 +79,15 @@
 #include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
+#include <QClipboard>
+#include <QMimeData>
+#include <QScopeGuard>
+#include <QTemporaryDir>
 #include <QToolTip>
+
+#ifdef Q_OS_MACOS
+#include <sys/xattr.h>
+#endif
 
 #ifdef Q_OS_WIN
 #include <fcntl.h>
@@ -1104,6 +1114,97 @@ void ui_recent_thumbnails_skip_network_missing_and_unreadable_files() {
 }
 
 // --- The grid view on the Home Screen ---------------------------------------------------------
+
+void ui_start_panel_pinned_folder_navigation_and_files() {
+  using namespace patchy::test::ui;
+  SettingsValueRestorer pinned(QStringLiteral("studio/pinnedFolders"));
+  SettingsValueRestorer archive(QStringLiteral("studio/archiveDaily"));
+  SettingsGroupRestorer tags(QStringLiteral("studio/folderTags"));
+  patchy::ui::app_settings().setValue("studio/archiveDaily", false);
+  QTemporaryDir fixture(scratch_file(QStringLiteral("pinned-XXXXXX")));
+  fixture.setAutoRemove(false);
+  CHECK(fixture.isValid());
+  const auto clean = qScopeGuard([&] { CHECK(remove_test_scratch_dir(fixture.path())); });
+  const QDir root(fixture.path());
+  CHECK(root.mkdir(QStringLiteral("Nested")));
+  const QString image = write_png(root.filePath(QStringLiteral("Nested/样图.png")), QColor(180, 48, 80), QSize(24, 48));
+#ifdef Q_OS_MACOS
+  const char* tag_attribute = "com.apple.metadata:_kMDItemUserTags";
+  const auto file_name = QFile::encodeName(image);
+  const auto original_tags = QByteArray::fromHex("62706c6973743030a201025f10134b65657020546869732050726f6a6563740a3454576f726b080b210000000000000101000000000000000300000000000000000000000000000026");
+  CHECK(setxattr(file_name.constData(), tag_attribute, original_tags.constData(), original_tags.size(), 0, 0) == 0);
+#endif
+  patchy::ui::app_settings().setValue("studio/pinnedFolders", QStringList{root.path()});
+  patchy::ui::StartPanel home;
+  home.resize(1100, 820);
+  home.show();
+  QApplication::processEvents();
+  patchy::ui::RecentFileList* files = nullptr;
+  for (auto* candidate : home.findChildren<QListWidget*>(QStringLiteral("studioPinnedFiles"))) {
+    if (candidate->property("folderPath").toString() == root.path())
+      files = static_cast<patchy::ui::RecentFileList*>(candidate);
+  }
+  CHECK(files && files->count() == 1);
+  auto* up = files->parentWidget()->findChild<QToolButton*>(QStringLiteral("homeFolderUp"));
+  CHECK(up && up->isHidden());
+  files->itemClicked(files->item(0));
+  CHECK(!up->isHidden() && files->item(0)->data(patchy::ui::kRecentPathRole).toString() == image);
+  home.resize(680, 800);
+  QApplication::processEvents();
+  CHECK(!up->isHidden() && files->property("currentFolderPath").toString() == root.filePath("Nested"));
+
+  const auto choose = [&](const QString& text, const QString& submenu = {}) {
+    bool triggered = false;
+    QTimer::singleShot(0, guarded([&] {
+      auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+      CHECK(menu != nullptr);
+      const auto close = qScopeGuard([menu] { menu->close(); });
+      auto options = menu->actions();
+      if (!submenu.isEmpty()) {
+        const auto group = std::find_if(options.begin(), options.end(), [&](const auto* action) { return action->text() == submenu; });
+        CHECK(group != options.end() && (*group)->menu());
+        options = (*group)->menu()->actions();
+      }
+      const auto action = std::find_if(options.begin(), options.end(), [&](const auto* item) { return item->text() == text; });
+      CHECK(action != options.end() && (*action)->isEnabled());
+      (*action)->trigger();
+      triggered = true;
+    }));
+    files->customContextMenuRequested(files->visualItemRect(files->item(0)).center());
+    CHECK(triggered);
+  };
+
+  choose(QStringLiteral("Red"), QStringLiteral("Color tag"));
+  CHECK(files->item(0)->data(patchy::ui::kRecentColorTagRole).value<QColor>().isValid());
+#ifdef Q_OS_MACOS
+  QByteArray updated_tags(512, Qt::Uninitialized);
+  const auto size = getxattr(file_name.constData(), tag_attribute, updated_tags.data(), updated_tags.size(), 0, 0);
+  CHECK(size > 0);
+  updated_tags.truncate(size);
+  CHECK(updated_tags.contains("Keep This Project\n4") && updated_tags.contains("Work") && updated_tags.contains("Red\n6"));
+#endif
+  auto& theme = patchy::ui::ThemeManager::instance();
+  const auto previous_theme = theme.preference();
+  const auto restore_theme = qScopeGuard([&] { theme.set_preference(previous_theme, false); });
+  for (const auto scheme : {patchy::ui::ColorSchemePreference::Light, patchy::ui::ColorSchemePreference::Dark}) {
+    theme.set_preference(scheme, false);
+    // The standalone fixture has no MainWindow to redecorate its child styles.
+    patchy::ui::rebuild_themed_styles_in(home);
+    QApplication::processEvents();
+    CHECK(!up->isHidden());
+    save_widget_artifact(scheme == patchy::ui::ColorSchemePreference::Light ?
+                         "pinned_folder_light" : "pinned_folder_dark", *files->parentWidget());
+  }
+  choose(QStringLiteral("Copy file"));
+  CHECK(QApplication::clipboard()->mimeData()->urls() == QList<QUrl>{QUrl::fromLocalFile(image)});
+  choose(QStringLiteral("Paste files"));
+  CHECK(QFileInfo::exists(root.filePath(QStringLiteral("Nested/样图 (2).png"))));
+  CHECK(QFileInfo::exists(image));
+  up->click();
+  CHECK(up->isHidden() && files->count() == 1);
+  CHECK(files->item(0)->data(patchy::ui::kRecentDirectoryRole).toBool());
+  QApplication::clipboard()->clear();
+}
 
 void ui_start_panel_recent_grid_view_toggles_and_persists() {
   using namespace patchy::test::ui;
@@ -4455,6 +4556,7 @@ std::vector<patchy::test::TestCase> start_panel_grid_tests() {
        ui_recent_thumbnails_cache_reads_and_writes_unicode_paths},
       {"ui_recent_thumbnails_skip_network_missing_and_unreadable_files",
        ui_recent_thumbnails_skip_network_missing_and_unreadable_files},
+      {"ui_start_panel_pinned_folder_navigation_and_files", ui_start_panel_pinned_folder_navigation_and_files},
       {"ui_start_panel_recent_grid_view_toggles_and_persists", ui_start_panel_recent_grid_view_toggles_and_persists},
       {"ui_start_panel_recent_grid_filter_menu_and_remove", ui_start_panel_recent_grid_filter_menu_and_remove},
       {"ui_start_panel_recent_grid_click_and_enter_open_files", ui_start_panel_recent_grid_click_and_enter_open_files},

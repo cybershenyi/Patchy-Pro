@@ -192,6 +192,9 @@ inline constexpr const char* kLayerMetadataPdfPageRect = "patchy.pdf.page_rect";
 // block carries kLayerMetadataOcrLine until it is rasterized: where its lines were found
 // (ui/pdf_recognized_text.hpp owns the value). Session keys like the page rect above: never
 // written to PSD as layer data.
+// Patchy layer-label extensions store an opaque #RRGGBB swatch independently of Photoshop's lclr.
+inline constexpr const char* kLayerMetadataCustomLabel = "patchy.layer.label.color";
+
 inline constexpr const char* kLayerMetadataOcrGroup = "patchy.ocr.group";
 inline constexpr const char* kLayerMetadataOcrLine = "patchy.ocr.line";
 

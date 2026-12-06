@@ -80,3 +80,5 @@ Affinity features not supported yet, or only partly supported:
 - Affinity 1.x-era files: embedded-document placement can land slightly off
 
 Studio opens Export Preview in Single image mode and remembers the last view. The metadata editor offers camera presets, and Export color space can retain the document profile or convert to sRGB, Display P3 or Adobe RGB. GIF uses sRGB.
+
+- On macOS, use the document tab menu to propose names for open documents from their images, edit individual stems and retry collisions. File extensions are fixed.

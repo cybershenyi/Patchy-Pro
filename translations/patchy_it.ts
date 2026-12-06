@@ -1138,13 +1138,6 @@
     </message>
 </context>
 <context>
-    <name>QFileDialog</name>
-    <message>
-        <source>Parent Directory</source>
-        <translation>Cartella superiore</translation>
-    </message>
-</context>
-<context>
     <name>QGnomeTheme</name>
     <message>
         <source>&amp;OK</source>
@@ -6396,10 +6389,6 @@
     <message>
         <source>Restore All</source>
         <translation>Ripristina tutto</translation>
-    </message>
-    <message>
-        <source>Liquify edits pixels directly. Rasterize a Smart Object before using it.</source>
-        <translation>Fluidifica modifica direttamente i pixel. Rasterizza l&apos;oggetto avanzato prima di usarlo.</translation>
     </message>
     <message>
         <source>Missing Font</source>
@@ -17136,6 +17125,14 @@ Spazio disponibile: %5</translation>
     <message>
         <source>This export uses sRGB.</source>
         <translation>This export uses sRGB.</translation>
+    </message>
+    <message>
+        <source>Purple</source>
+        <translation>Viola</translation>
+    </message>
+    <message>
+        <source>Orange</source>
+        <translation>Arancione</translation>
     </message>
 </context>
 <context>
@@ -28354,10 +28351,6 @@ Salva il lavoro e chiudi Patchy prima di eseguire il programma di installazione.
         <translation>Fluidifica non è disponibile durante la visualizzazione di un canale del documento</translation>
     </message>
     <message>
-        <source>Rasterize the Smart Object before using Liquify</source>
-        <translation>Rasterizza l&apos;oggetto avanzato prima di usare Fluidifica</translation>
-    </message>
-    <message>
         <source>Liquify</source>
         <translation>Fluidifica</translation>
     </message>
@@ -38858,6 +38851,10 @@ L&apos;operazione non può essere annullata. I file stessi non vengono eliminati
         <source>Graphic and Web</source>
         <translation>Graphic and Web</translation>
     </message>
+    <message>
+        <source>Add Custom Color…</source>
+        <translation>Aggiungi colore personalizzato…</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -39583,10 +39580,6 @@ L&apos;operazione non può essere annullata. I file stessi non vengono eliminati
         <translation>Modifica</translation>
     </message>
     <message>
-        <source>0% keeps the result inside the selection with a hard edge; 100% lets it reach past the selection with a soft edge</source>
-        <translation>0% mantiene il risultato dentro la selezione con un bordo netto; 100% lo lascia andare oltre la selezione con un bordo morbido</translation>
-    </message>
-    <message>
         <source>%1%</source>
         <translation>%1%</translation>
     </message>
@@ -40001,6 +39994,14 @@ L&apos;operazione non può essere annullata. I file stessi non vengono eliminati
     <message>
         <source>%1 px per side</source>
         <translation>%1 px per lato</translation>
+    </message>
+    <message>
+        <source>Deep blend:</source>
+        <translation>Fusione profonda:</translation>
+    </message>
+    <message>
+        <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
+        <translation>Sfuma delicatamente circa il 8–50% del risultato dai bordi verso l’interno. Lo 0% disattiva l’effetto.</translation>
     </message>
 </context>
 <context>
@@ -42794,6 +42795,56 @@ L&apos;operazione non può essere annullata. I file stessi non vengono eliminati
     <message>
         <source>%1 additional features</source>
         <translation>%1 funzioni aggiuntive</translation>
+    </message>
+    <message>
+        <source>Back to parent folder</source>
+        <translation>Torna alla cartella superiore</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Apri</translation>
+    </message>
+    <message>
+        <source>Copy file</source>
+        <translation>Copia file</translation>
+    </message>
+    <message>
+        <source>Paste files</source>
+        <translation>Incolla file</translation>
+    </message>
+    <message>
+        <source>Could not copy these files:
+%1</source>
+        <translation>Impossibile copiare questi file:
+%1</translation>
+    </message>
+    <message>
+        <source>Show in file manager</source>
+        <translation>Mostra nel gestore file</translation>
+    </message>
+    <message>
+        <source>Color tag</source>
+        <translation>Etichetta colorata</translation>
+    </message>
+    <message>
+        <source>No color</source>
+        <translation>Nessun colore</translation>
+    </message>
+    <message>
+        <source>Could not change the file’s color tag.</source>
+        <translation>Impossibile modificare l’etichetta colorata del file.</translation>
+    </message>
+    <message>
+        <source>Move to Trash</source>
+        <translation>Sposta nel cestino</translation>
+    </message>
+    <message>
+        <source>Could not move the file to Trash.</source>
+        <translation>Impossibile spostare il file nel cestino.</translation>
+    </message>
+    <message>
+        <source>%1 pain points addressed · %2 workflow improvements</source>
+        <translation>%1 problemi risolti · %2 miglioramenti del flusso di lavoro</translation>
     </message>
 </context>
 <context>

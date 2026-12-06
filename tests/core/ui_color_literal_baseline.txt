@@ -53,10 +53,10 @@ src/ui/main_window.cpp 9
 src/ui/main_window.hpp 4
 src/ui/main_window_actions_menus.cpp 8
 src/ui/main_window_actions_options_bar.cpp 3
-src/ui/main_window_docks.cpp 2
+src/ui/main_window_docks.cpp 1
 src/ui/main_window_document_dialogs.cpp 14
 src/ui/main_window_layer_ops.cpp 20
-src/ui/main_window_layer_panel.cpp 95
+src/ui/main_window_layer_panel.cpp 94
 src/ui/main_window_palette.cpp 1
 src/ui/main_window_perspective.cpp 1
 src/ui/main_window_plugins.cpp 1
@@ -92,7 +92,7 @@ src/ui/theme_effects.cpp 1
 src/ui/tile_preview_window.cpp 2
 src/ui/tool_cursors.cpp 28
 src/ui/tool_palette_customization.hpp 2
-src/ui/tool_palette_footer.cpp 4
+src/ui/tool_palette_footer.cpp 2
 src/ui/tool_palette_footer.hpp 1
 src/ui/visual_filter_gallery_dialog.cpp 11
 src/ui/web_export.cpp 4

@@ -257,6 +257,8 @@ struct MaskedEditImages {
 [[nodiscard]] QImage edge_coverage(const QImage& selection, int band, double amount);
 [[nodiscard]] QImage inward_edge_coverage(const QImage& selection, int band, double amount);
 [[nodiscard]] double edge_feather(int band, double amount);
+// Softly removes 8–50% of the mask's opacity from its perimeter inward. 0 returns it unchanged.
+[[nodiscard]] QImage deep_blend_coverage(const QImage& coverage, int percent);
 // The ring match_tone reads for a selection `coverage` and band: just outside the area the
 // request let the model change.
 [[nodiscard]] QImage tone_ring(const QImage& coverage, int band);

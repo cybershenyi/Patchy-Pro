@@ -2967,7 +2967,8 @@ void ui_layer_footer_follows_stored_order() {
   if (auto* layers_panel = duplicate->parentWidget(); layers_panel != nullptr) {
     (void)capture_widget_artifact("ui_layer_footer_reordered", *layers_panel);
   }
-  // The right-click menu lists the buttons in the same order.
+  auto afterDrag = expected;
+  // The right-click menu lists the same order and supports reordering by its handles.
   const QPoint position = duplicate->rect().center();
   QContextMenuEvent event(QContextMenuEvent::Mouse, position, duplicate->mapToGlobal(position));
   QApplication::sendEvent(duplicate, &event);
@@ -2978,13 +2979,30 @@ void ui_layer_footer_follows_stored_order() {
     CHECK(menu->actions().size() > 2 &&
           menu->actions()[0]->objectName() == QStringLiteral("layerFooterToggle_delete") &&
           menu->actions()[1]->objectName() == QStringLiteral("layerFooterToggle_duplicate"));
+    auto* handle = menu->findChild<QToolButton*>(QStringLiteral("layerFooterDrag_duplicate"));
+    CHECK(handle != nullptr);
+    if (handle) {
+      const auto deck = menu->actions().front();
+      const QPoint source = handle->mapToGlobal(handle->rect().center());
+      const QPoint destination = menu->mapToGlobal(menu->actionGeometry(deck).topLeft() + QPoint(8, 2));
+      for (const auto type : {QEvent::MouseButtonPress, QEvent::MouseMove, QEvent::MouseButtonRelease}) {
+        const auto global = type == QEvent::MouseButtonPress ? source : destination;
+        QMouseEvent drag(type, handle->mapFromGlobal(global), global,
+                         type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                         type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(handle, &drag);
+      }
+      afterDrag.move(1, 0);
+      CHECK(menu->actions().front()->objectName() == QStringLiteral("layerFooterToggle_duplicate"));
+      CHECK(window.tool_palette_customization().layer_button_order == afterDrag);
+    }
     menu->close();
   }
   settle();
   // A new window (a restart) starts with the stored order.
   {
     patchy::ui::MainWindow second;
-    CHECK(second.tool_palette_customization().layer_button_order == expected);
+    CHECK(second.tool_palette_customization().layer_button_order == afterDrag);
   }
   // Back to the default order: the footer too, and no key.
   window.apply_tool_palette_customization(ToolPaletteCustomization{});

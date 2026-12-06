@@ -394,7 +394,8 @@ std::optional<DocumentSaveResult> DocumentSaveCoordinator::write_prepared(
   target->path = path;
   if (const auto* clock = EditSessionClock::forCanvas(target->canvas)) {
     clock->checkpoint(path);
-    project_ledger::updateProjectTiming(std::as_const(target->document).file_info(), path, *clock);
+    project_ledger::updateProjectTiming(std::as_const(target->document).file_info(), path, *clock,
+          project_ledger::countEditableTextLayers(std::as_const(target->document).layers()));
   }
   target->disk_stamp = written;
   target->title = QFileInfo(path).fileName();

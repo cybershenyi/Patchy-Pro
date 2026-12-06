@@ -1,5 +1,6 @@
 <RCC>
   <qresource prefix="/patchy/studio">
+    <file alias="focus-radio.js">focus_radio_player.js</file>
     <file alias="ai-image-generation.svg">icons/ai-image-generation.svg</file>
   </qresource>
   <qresource prefix="/patchy/search"><file alias="pinyin">fonts-pinyin.txt</file></qresource>

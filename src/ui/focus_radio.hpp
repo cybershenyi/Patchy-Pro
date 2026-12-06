@@ -16,7 +16,7 @@ struct FocusRadioPlayback {
   bool seekable = false;
 };
 
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(PATCHY_WINDOWS_RADIO)
 bool show_playlist_embed(QMainWindow& window, const QUrl& page, const QString& title);
 bool show_focus_radio(QMainWindow& window, const QUrl& page, const QString& title);
 void set_focus_radio_playing(QMainWindow& window, bool playing);

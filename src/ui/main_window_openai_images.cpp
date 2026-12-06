@@ -786,6 +786,7 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
   row->addWidget(family);
   auto* face = new QComboBox(tools);
   face->setObjectName("floatingTextFace");
+  if (text_style_combo_) face->setModel(text_style_combo_->model());
   face->setFixedWidth(ui_text_length(68));
   bind_translated_tooltip(face, QT_TR_NOOP("Font style"));
   row->addWidget(face);

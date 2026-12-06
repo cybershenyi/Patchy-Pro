@@ -2091,6 +2091,24 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
     endif()
     # main_window.cpp exceeds the default COFF section limit under MSVC.
     target_compile_options(patchy_ui PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/bigobj>)
+    if(WIN32 AND MSVC)
+      include(FetchContent)
+      FetchContent_Declare(patchy_webview2
+        URL "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.2903.40/microsoft.web.webview2.1.0.2903.40.nupkg"
+        URL_HASH SHA256=ef128016dd1e51c59178c827ed5b8aa3322c57afa8675d930f8109505542ad74)
+      FetchContent_MakeAvailable(patchy_webview2)
+      if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(ARM64|arm64|aarch64)$" OR CMAKE_GENERATOR_PLATFORM STREQUAL "ARM64")
+        set(webview_arch arm64)
+      elseif(CMAKE_SIZEOF_VOID_P EQUAL 8)
+        set(webview_arch x64)
+      else()
+        set(webview_arch x86)
+      endif()
+      target_include_directories(patchy_ui PRIVATE "${patchy_webview2_SOURCE_DIR}/build/native/include")
+      target_link_libraries(patchy_ui PRIVATE "${patchy_webview2_SOURCE_DIR}/build/native/${webview_arch}/WebView2LoaderStatic.lib" ole32 shlwapi version)
+      target_compile_definitions(patchy_ui PRIVATE PATCHY_WINDOWS_RADIO)
+      target_sources(patchy_ui PRIVATE src/ui/focus_radio_win.cpp)
+    endif()
     if(APPLE)
       add_executable(patchy_studio_action_test EXCLUDE_FROM_ALL tests/studio/action_roundtrip.cpp
                      tests/studio/native_window_mac.mm)

@@ -89,7 +89,7 @@ class FocusTools final : public QWidget {
       else setRadioPlaying(!radioPlaying_);
     });
     loadMix();
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(PATCHY_WINDOWS_RADIO)
     QTimer::singleShot(0,this,[this] {
       const auto saved = app_settings().value("focus/radioSession").toMap();
       const auto page = neteasePage(saved.value("page").toString());
@@ -442,7 +442,7 @@ class FocusTools final : public QWidget {
   }
 
   void setRadioPlaying(bool play) {
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(PATCHY_WINDOWS_RADIO)
     auto* window = qobject_cast<QMainWindow*>(status_->window());
     if (!window || !radioReady_ || radioPlaying_ == play) return;
     if (play) pauseAmbienceForRadio();
@@ -456,7 +456,7 @@ class FocusTools final : public QWidget {
 
   void openRadio(const QUrl& page, const QString& title) {
     if (popup_) popup_->close();
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(PATCHY_WINDOWS_RADIO)
     auto* window = qobject_cast<QMainWindow*>(status_->window());
     if (!window) return;
     pauseAmbienceForRadio();
@@ -536,7 +536,7 @@ class FocusTools final : public QWidget {
     status_->showMessage(label("链接已保存到「在线音乐」","Link saved in Online music"),4500);
   }
 
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(PATCHY_WINDOWS_RADIO)
   static QString radioTime(qint64 seconds) {
     const QString minutesAndSeconds = QStringLiteral("%1:%2")
         .arg(seconds / 60 % 60, 2, 10, QLatin1Char('0')).arg(seconds % 60, 2, 10, QLatin1Char('0'));
@@ -754,7 +754,7 @@ class FocusTools final : public QWidget {
   void updateRadioMenu(QMenu* menu) {
     menu->clear();
     const auto addSource = [this,menu](const QUrl& url, const QString& title) {
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(PATCHY_WINDOWS_RADIO)
       auto* source = new QWidgetAction(menu);
       source->setText(title);
       auto* button = new QPushButton(title, menu);
@@ -798,7 +798,7 @@ class FocusTools final : public QWidget {
       });
     }
     menu->addSeparator();
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(PATCHY_WINDOWS_RADIO)
     if (auto* window = qobject_cast<QMainWindow*>(status_->window()); window)
       addRadioControls(menu, window);
 #endif

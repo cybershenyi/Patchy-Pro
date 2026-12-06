@@ -38,7 +38,9 @@ struct Release {
 };
 
 Release read_release(const QString& version) {
-  QFile file(notes_root + version + ".md");
+  const auto english = notes_root + version + "-en.md";
+  QFile file(!LocalizationManager::instance().current_language().startsWith("zh") && QFile::exists(english)
+             ? english : notes_root + version + ".md");
   Release note;
   if (!file.open(QIODevice::ReadOnly)) return note;
   const QRegularExpression image(QStringLiteral(R"md(^!\[([^\]]+)\]\(([^ )]+)(?: "([^"]*)")?\)$)md"));
@@ -226,6 +228,7 @@ WelcomeReleaseNotes::WelcomeReleaseNotes(QWidget* parent) : QFrame(parent) {
   layout->setContentsMargins(12,10,12,9);
   layout->setSpacing(8);
   QStringList versions = QDir(notes_root).entryList({"*.md"}, QDir::Files);
+  versions.removeIf([](const QString& file) { return file.endsWith("-en.md"); });
   for (auto& file : versions) file.chop(3);
   std::sort(versions.begin(),versions.end(),[](const QString& a,const QString& b){
     return QVersionNumber::fromString(a)>QVersionNumber::fromString(b);

@@ -2730,7 +2730,7 @@ public:
       QApplication::processEvents();
       auto* panel=window.findChild<QFrame*>("studioFocusPopup");
       require(panel && panel->isVisible() && panel->findChild<QSlider*>(),"sound picker has volume control");
-      require(panel->findChildren<QPushButton*>().size()==13,"ambience panel contains only its own controls");
+      require(panel->findChildren<QPushButton*>().size()==15,"ambience panel contains only its own controls");
       auto* wind=panel->findChild<QPushButton*>("focusScene1");
       auto* surf=panel->findChild<QPushButton*>("focusScene2");
       auto* chime=panel->findChild<QPushButton*>("focusScene11");

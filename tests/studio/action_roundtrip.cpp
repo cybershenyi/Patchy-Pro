@@ -3931,6 +3931,37 @@ public:
     w.document().set_active_layer(target);
     w.new_color_adjustment_group(true);
     require(doc.find_layer(*doc.active_layer_id())->clipped(),"Color Master clips to selected layer");
+    const auto capture=qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+    if (!capture.isEmpty()) {
+      w.show();
+      auto* controls=w.build_color_properties();
+      controls->setParent(&w,Qt::Tool);
+      controls->resize(350,480);controls->show();
+      for(auto scheme:{ColorSchemePreference::Light,ColorSchemePreference::Dark}) {
+        ThemeManager::instance().set_preference(scheme,false);
+        QApplication::processEvents();
+        require(controls->findChildren<QSlider*>().size()==9,"nine Color Master sliders");
+        const auto suffix=scheme==ColorSchemePreference::Dark ? "/color-master-dark.png" : "/color-master-light.png";
+        require(controls->grab().save(capture+suffix),"render Color Master");
+      }
+      controls->close();
+      w.document().set_active_layer(target);
+      w.convert_to_smart_object();
+      const auto smart=*w.document().active_layer_id();
+      for(auto scheme:{ColorSchemePreference::Light,ColorSchemePreference::Dark}) {
+        ThemeManager::instance().set_preference(scheme,false);
+        bool captured=false;
+        QTimer::singleShot(150,[&] {
+          auto* dlg=qobject_cast<QDialog*>(QApplication::activeModalWidget());
+          if (!dlg) return;
+          const auto suffix=scheme==ColorSchemePreference::Dark ? "/unsharp-dark.png" : "/unsharp-light.png";
+          captured=dlg->findChildren<QSlider*>().size()==4 && dlg->grab().save(capture+suffix);
+          dlg->reject();
+        });
+        w.unsharp_mask_smart_filter_dialog(smart);
+        require(captured,"render four Unsharp Mask sliders");
+      }
+    }
     std::cout<<"PASS selected result blending, copied mask, replacement cancellation, undo and clipped Color Master"<<std::endl;
   }
   static void check_review(const QString& dir) {

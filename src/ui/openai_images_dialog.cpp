@@ -656,6 +656,7 @@ class DealerModelCard final : public QFrame {
         activated_ = true;
         const bool onFront = face_ || !cover_ || cover_->back.isNull();
         if (choice->isEnabled()) choice->setChecked(!onFront);
+        showFace(!onFront);
       }
     }
     if (!blank) return false;

@@ -3880,6 +3880,56 @@ public:
     require(qwen->isChecked(),"removal recalls Qwen");
     std::cout<<"PASS named accounts execute independently"<<std::endl;
   }
+  static void check_unconfigured_card(const QString& dir) {
+    qunsetenv("OPENAI_API_KEY");
+    qunsetenv("ARK_API_KEY");
+    MainWindow window;
+    QImage input(64, 64, QImage::Format_RGB32);
+    input.fill(Qt::white);
+    const auto path = dir + "/card.png";
+    require(input.save(path), "write a document for the dealer");
+    window.open_command_line_files({path});
+    OpenAiImagesDialog panel(&window, &window, true);
+    panel.show_operation(OpenAiImagesDialog::CreateTab);
+    panel.findChild<QPushButton*>("imageDispatchModels")->click();
+    auto* board = panel.findChild<QDialog*>("studioDealer");
+    require(board && board->isVisible(), "open dealer with no API keys");
+    auto* submit = board->findChild<QPushButton*>("dealerSubmit");
+    for (auto theme : {ColorSchemePreference::Light, ColorSchemePreference::Dark}) {
+      ThemeManager::instance().set_preference(theme, false);
+      QApplication::processEvents();
+      bool tested = false;
+      for (auto* card : board->findChildren<QFrame*>("dealerModel")) {
+        auto* check = card->findChild<QCheckBox*>();
+        auto* back = card->findChild<QWidget*>("dealerCardBack");
+        if (!card->isVisible() || !back || !back->isVisible() || check->isEnabled()) continue;
+        for (bool front : {true, false}) {
+          const QPoint point(card->width()/2, card->height()/16);
+          auto* target = card->childAt(point);
+          if (!target) target = card;
+          const QPoint global = card->mapToGlobal(point);
+          for (auto type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+            QMouseEvent click(type, target->mapFromGlobal(global), global, Qt::LeftButton,
+                              type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
+            QApplication::sendEvent(target, &click);
+          }
+          QElapsedTimer timer;
+          timer.start();
+          do { QApplication::processEvents(); } while (timer.elapsed() < 500);
+          require(back->isHidden() == front, "unconfigured card flips in both directions");
+          check->click();
+          require(!check->isEnabled() && !check->isChecked() && !submit->isEnabled(),
+                  "previewing a card without a key cannot select or submit it");
+          require(!board->grab().isNull(), "render the flipped card");
+        }
+        tested = true;
+        break;
+      }
+      require(tested, "found a visible unconfigured illustrated card");
+    }
+    std::puts("PASS unconfigured card flips both ways, stays unchecked, and cannot deal in light and dark");
+  }
+
   static void check_dispatch(const QString& dir) {
     const QUrl url(qEnvironmentVariable("PATCHY_OPENAI_BASE_URL"));
     require(url.host() == "127.0.0.1" && url.scheme() == "http", "loopback fixture required");
@@ -6120,6 +6170,10 @@ int main(int argc, char **argv) {
     if (argc == 2 && (QByteArray(argv[1]) == "--check-inspector-paints" || QByteArray(argv[1]) == "--check-native-paints")) {patchy::ui::StudioActionTest::check_inspector_paints(tmp.path());return 0;}
     if (argc == 2 && QByteArray(argv[1]) == "--check-record-compose") { patchy::ui::StudioActionTest::check_composition(); return 0; }
     if (argc == 2 && QByteArray(argv[1]) == "--check-named-accounts") { patchy::ui::StudioActionTest::check_named_accounts(tmp.path()); return 0; }
+    if (argc == 2 && QByteArray(argv[1]) == "--check-unconfigured-card") {
+      patchy::ui::StudioActionTest::check_unconfigured_card(tmp.path());
+      return 0;
+    }
     if (argc == 2 && QByteArray(argv[1]) == "--check-dispatch") {
       patchy::ui::StudioActionTest::check_dispatch(tmp.path());
       return 0;

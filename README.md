@@ -14,7 +14,7 @@
 
 感谢开源社区，感谢老罗的裤衩。
 
-[English](README.en.md) · [下载已发布版本](https://github.com/ikun2027/Patchy-Pro/releases) · [中文更新日志](docs/releases/studio-v1.47.59-zh-CN.md) · [英文更新日志](docs/releases/studio-v1.47.59-en.md) · [完整功能清单](docs/studio-feature-inventory.md)
+[English](README.en.md) · [下载已发布版本](https://github.com/ikun2027/Patchy-Pro/releases) · [中文更新日志](docs/releases/studio-v1.47.60-zh-CN.md) · [英文更新日志](docs/releases/studio-v1.47.60-en.md) · [完整功能清单](docs/studio-feature-inventory.md)
 
 ![Patchy Pro 中文工作区，展示发牌手的 UFO 返图和 AI 照片评分](docs/images/studio-overview/workspace-zh.png)
 

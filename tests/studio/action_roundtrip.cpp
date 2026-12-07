@@ -3533,21 +3533,32 @@ public:
   static void check_one_step_and_phrases() {
     {
       app_settings().remove("studio/oneStepThumbnailMode");
+      app_settings().remove("studio/oneStepOpen");
       MainWindow probe;
       probe.show();
+      auto* toggle=probe.findChild<QToolButton*>("studioOneStep");
+      require(toggle,"OneStep toolbar button");
+      toggle->click();
+      QApplication::processEvents();
       auto* probeList=probe.findChild<QListWidget*>("studioOneStepProjects");
       require(probeList && probeList->property("thumbnailMode").toInt()==0,
               "fresh configuration opens the large single column layout");
     }
     {
       app_settings().setValue("studio/oneStepThumbnailMode",1);
+      app_settings().remove("studio/oneStepOpen");
       MainWindow probe;
       probe.show();
+      auto* toggle=probe.findChild<QToolButton*>("studioOneStep");
+      require(toggle,"OneStep toolbar button");
+      toggle->click();
+      QApplication::processEvents();
       auto* probeList=probe.findChild<QListWidget*>("studioOneStepProjects");
       require(probeList && probeList->property("thumbnailMode").toInt()==2,
               "retired two-column preference migrates to small single column");
     }
     app_settings().remove("studio/oneStepThumbnailMode");
+    app_settings().remove("studio/oneStepOpen");
     for (bool expected : {false,true,false}) {
       MainWindow w;
       w.show();

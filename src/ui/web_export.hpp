@@ -60,7 +60,7 @@ struct WebExportSettings {
   std::shared_ptr<const WebExportMetadata> metadata_edit;
   ProofWatermark proof;
   WebExportFormat format{WebExportFormat::Jpeg};
-  int jpeg_quality{80};
+  int jpeg_quality{100};
   bool jpeg_progressive{true};
   bool jpeg_optimize{true};
   // The one background color: JPEG's forced fill and every format's "Fill with" (the

@@ -374,7 +374,7 @@ bool money_font_search(const QString& query) {
   return aliases.contains(query.trimmed().toCaseFolded());
 }
 
-QStringList font_app_search_families(const QString& query) {
+static QStringList builtin_app_search_families(const QString& query) {
   if (money_font_search(query)) {
     return {QStringLiteral("WeChat Sans Std"), QStringLiteral("AlibabaSans102 V2 Num_Alipay")};
   }
@@ -427,6 +427,28 @@ QStringList font_app_search_families(const QString& query) {
       if (!it.key().startsWith(key) && it.key().contains(key)) append(it.value());
   }
   return matches;
+}
+
+static QVariantMap& stored_keyword_fonts() {
+  static QVariantMap rows = app_settings().value("fonts/keywordMappings").toMap();
+  return rows;
+}
+
+QVariantMap custom_keyword_fonts() { return stored_keyword_fonts(); }
+
+void set_custom_keyword_fonts(const QVariantMap& rows) {
+  stored_keyword_fonts() = rows;
+  app_settings().setValue("fonts/keywordMappings", rows);
+}
+
+QStringList font_app_search_families(const QString& query) {
+  auto candidates = builtin_app_search_families(query);
+  const auto custom = stored_keyword_fonts().value(query.trimmed().toCaseFolded()).toStringList();
+  if (!custom.isEmpty()) {
+    candidates.append(custom);
+    candidates.removeDuplicates();
+  }
+  return candidates;
 }
 
 bool FontDisplayNames::matches_search(const QString& family, const QString& text) const {

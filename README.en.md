@@ -1,6 +1,6 @@
 # Patchy Pro
 
-[中文](README.md) · [Downloads](https://github.com/ikun2027/Patchy-Pro/releases) · [Release notes](docs/releases/studio-v1.47.62-en.md)
+[中文](README.md) · [Downloads](https://github.com/ikun2027/Patchy-Pro/releases) · [Release notes](docs/releases/studio-v1.47.63-en.md)
 
 **Patchy Pro is an open-source PSD editor for macOS and Windows. I maintain it independently as a fork of Seth A. Robinson’s Patchy.**
 
@@ -41,8 +41,8 @@ The Properties panel brings together fills, strokes, corner radii and typography
 
 <table>
   <tr>
-    <td width="50%" align="center"><a href="docs/releases/images/studio59-image-studio-dark.png"><img src="docs/releases/images/studio59-image-studio-dark.png" alt="AI image tools" width="100%"></a><br><strong>AI image tools</strong></td>
-    <td width="50%" align="center"><a href="docs/releases/images/studio59-dealer-dark.png"><img src="docs/releases/images/studio59-dealer-dark.png" alt="Poker Dealer" width="100%"></a><br><strong>Poker Dealer</strong></td>
+    <td width="50%" align="center"><a href="docs/releases/images/studio63-image-studio-dark.png"><img src="docs/releases/images/studio63-image-studio-dark.png" alt="AI image tools" width="100%"></a><br><strong>AI image tools</strong></td>
+    <td width="50%" align="center"><a href="docs/releases/images/studio63-dealer-dark.png"><img src="docs/releases/images/studio63-dealer-dark.png" alt="Poker Dealer" width="100%"></a><br><strong>Poker Dealer</strong></td>
   </tr>
 </table>
 

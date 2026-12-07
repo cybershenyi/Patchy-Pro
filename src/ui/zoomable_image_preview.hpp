@@ -66,6 +66,7 @@ public:
   void zoom_to_fit();
   void zoom_to(double factor,
                std::optional<QPointF> anchor = std::nullopt);
+  void set_fine_zoom(bool enabled) { fine_zoom_ = enabled; }
   void zoom_step(int direction,
                  std::optional<QPointF> anchor = std::nullopt);
   void set_zoom_changed_callback(std::function<void()> callback);
@@ -227,6 +228,7 @@ private:
       tilt_shift_changed_;
   std::optional<NormalizedTiltShiftOverlay> tilt_shift_gesture_start_;
   double zoom_{1.0};
+  bool fine_zoom_{false};
   bool fit_mode_{true};
   bool panning_{false};
   Qt::MouseButton pan_button_{Qt::NoButton};

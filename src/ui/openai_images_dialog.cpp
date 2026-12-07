@@ -1726,6 +1726,12 @@ void OpenAiImagesDialog::build_ui() {
   add_layer_button_->setObjectName(QStringLiteral("openAiImagesAddLayerAction"));
   add_layer_button_->setToolTip(tr("Add the active layer as a reference image"));
   connect(add_layer_button_, &QAction::triggered, this, &OpenAiImagesDialog::add_reference_from_layer);
+  auto* chooseLayers = add_menu->addAction(panel_text("Choose layers", "从图层选择"));
+  connect(chooseLayers, &QAction::triggered, this, [this] {
+    if (!window_) return;
+    const auto layers = window_->choose_reference_layers(this, openai::kMaxReferenceImages - reference_count());
+    for (const auto& entry : layers) add_reference(entry.second, entry.first);
+  });
   add_visible_button_ = add_menu->addAction(tr("Add Visible"));
   add_visible_button_->setObjectName(QStringLiteral("openAiImagesAddVisibleAction"));
   add_visible_button_->setToolTip(tr("Add the visible image, all layers merged, as a reference image"));
@@ -2540,8 +2546,18 @@ void OpenAiImagesDialog::build_ui() {
     const auto text = edit_prompt_edit_->toPlainText();
     const bool matched = text.contains(QStringLiteral("移除")) ||
         text.contains(QRegularExpression(QStringLiteral("\\bremove\\b"), QRegularExpression::CaseInsensitiveOption));
-    if (matched && !previouslyMatched) include_surroundings_->setChecked(true);
+    if (matched && !previouslyMatched && mode_tabs_->currentIndex() != RemoveTab) include_surroundings_->setChecked(true);
     previouslyMatched = matched;
+  });
+  const auto restoreScope = [this](int tab) {
+    if (tab == RemoveTab)
+      include_surroundings_->setChecked(app_settings().value("imageServices/removeIncludeScope",true).toBool());
+  };
+  restoreScope(mode_tabs_->currentIndex());
+  connect(mode_tabs_, &QTabWidget::currentChanged, this, restoreScope);
+  connect(include_surroundings_, &QCheckBox::toggled, this, [this](bool enabled) {
+    if (mode_tabs_->currentIndex() == RemoveTab)
+      app_settings().setValue("imageServices/removeIncludeScope", enabled);
   });
   connect(ranges,&QButtonGroup::idClicked,this,updateScope);
   connect(include_surroundings_,&QCheckBox::toggled,this,updateScope);
@@ -2661,7 +2677,30 @@ void OpenAiImagesDialog::build_ui() {
   generate_button_->setDefault(true);
   generate_button_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
   generate_button_->setMinimumHeight(30);
-  connect(generate_button_, &QPushButton::clicked, this, &OpenAiImagesDialog::generate);
+  auto* pending = new QTimer(this);
+  pending->setSingleShot(true);
+  pending->setInterval(2000);
+  auto* cancelPending = new QPushButton(panel_text("× Cancel", "× 取消"), this);
+  cancelPending->setAutoDefault(false);
+  cancelPending->hide();
+  buttons->addWidget(cancelPending);
+  const auto endPending = [=, this] {
+    pending->stop();
+    cancelPending->hide();
+    generate_button_->setEnabled(true);
+  };
+  connect(cancelPending, &QPushButton::clicked, this, endPending);
+  connect(mode_tabs_, &QTabWidget::currentChanged, this, [=](int) { if (pending->isActive()) endPending(); });
+  connect(generate_button_, &QPushButton::clicked, this, [=, this] {
+    if (!docked_ || busy()) { generate(); return; }
+    generate_button_->setEnabled(false);
+    cancelPending->show();
+    pending->start();
+  });
+  connect(pending, &QTimer::timeout, this, [=, this] {
+    endPending();
+    if (isVisible()) generate();
+  });
   auto* close_button = new QPushButton(tr("Close"), this);
   close_button->setObjectName(QStringLiteral("openAiImagesCloseButton"));
   connect(close_button, &QPushButton::clicked, this, &QDialog::reject);
@@ -2865,6 +2904,7 @@ void OpenAiImagesDialog::build_ui() {
   bindText([linksHeading] { linksHeading->setText(panel_text("Official links","官方链接")); });
   right->addWidget(linksHeading);
   auto* links = new QLabel(resources);
+  links->setObjectName("apiOfficialLinks");
   links->setWordWrap(true);
   links->setTextFormat(Qt::RichText);
   links->setTextInteractionFlags(Qt::TextBrowserInteraction);
@@ -2999,6 +3039,14 @@ void OpenAiImagesDialog::build_ui() {
       keys="https://aistudio.google.com/api-keys";
       docs="https://ai.google.dev/gemini-api/docs/image-generation";
       price="https://ai.google.dev/gemini-api/docs/pricing";
+    } else if (host=="api.x.ai") {
+      keys = "https://console.x.ai/";
+      docs = "https://docs.grok.com/developers/model-capabilities/images/generation";
+      price = "https://docs.grok.com/developers/models";
+    } else if (host=="api.minimax.io") {
+      keys = "https://platform.minimax.io/user-center/basic-information/interface-key";
+      docs = "https://platform.minimax.io/docs";
+      price = "https://platform.minimax.io/docs/pricing/overview";
     } else if (host=="openrouter.ai") {
       keys = "https://openrouter.ai/settings/keys";
       docs = "https://openrouter.ai/docs";
@@ -3103,6 +3151,9 @@ void OpenAiImagesDialog::build_ui() {
     fit_tabs_to_current_page();
   };
   retranslate_panel_ = [=, this] {
+    chooseLayers->setText(panel_text("Choose layers", "从图层选择"));
+    chooseLayers->setToolTip(chooseLayers->text());
+    cancelPending->setText(panel_text("× Cancel", "× 取消"));
     for (const auto& update : languageBindings) update();
     mask_key(reveal_key->isChecked());
     if (app_settings().value(account_path(2)+"name").toString().trimmed().isEmpty()) {
@@ -4421,6 +4472,7 @@ void OpenAiImagesDialog::dispatch_models() {
   surface->setLayout(deck);
   scroll->setWidgetResizable(true);
   scroll->setFrameShape(QFrame::NoFrame);
+  scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   scroll->setWidget(surface);
   layout->addWidget(scroll,1);
   layout->setAlignment(Qt::AlignTop);
@@ -4534,7 +4586,15 @@ void OpenAiImagesDialog::dispatch_models() {
   addReference->setObjectName("dealerAddReference");
   pasteReference->setObjectName("dealerPasteReference");
   referenceHeader->addWidget(addReference);
+  auto* fromLayers = new QPushButton(panel_text("Choose layers", "从图层选择"), referenceBox);
+
+  connect(fromLayers, &QPushButton::clicked, board, [=,this] {
+    if (!window_) return;
+    const auto layers = window_->choose_reference_layers(board, openai::kMaxReferenceImages - (operation != CreateTab) - reference_count());
+    for (const auto& entry : layers) add_reference(entry.second, entry.first);
+  });
   referenceHeader->addWidget(pasteReference);
+  referenceHeader->addWidget(fromLayers);
   referenceHeader->addStretch();
   referenceLayout->addLayout(referenceHeader);
   auto* refs = new QListView(referenceBox);
@@ -5132,6 +5192,15 @@ void OpenAiImagesDialog::dispatch_models() {
         item->setCheckable(true);item->setChecked(previous->activeArtwork()==name);
         connect(item,&QAction::triggered,board,[=]{previous->selectArtwork(name);});
       }
+      auto* remove = menu.addAction(panel_text("Remove card", "移除卡牌"));
+      remove->setEnabled(seatCount->currentIndex() > 0);
+      connect(remove, &QAction::triggered, board, [=] {
+        if (!seats->removeOne(previous)) return;
+        previous->choice->setChecked(false);
+        seats->append(previous);
+        saveSeats();
+        seatCount->setCurrentIndex(seatCount->currentIndex() - 1);
+      });
       replacements=menu.addMenu(panel_text("Replace model…","替换模型…"));
     }
     for (const auto& row : rows) {
@@ -5250,6 +5319,7 @@ void OpenAiImagesDialog::dispatch_models() {
     QTimer::singleShot(0, board, refreshPreview);
   };
   const auto fitWidth = [=] {
+    board->setMinimumWidth(110 + columns() * (defaultCardWidth + cardGap) + frameWidth);
     board->resize(std::min(availableWidth, sourceWidth + columns() * (defaultCardWidth + cardGap) + frameWidth), board->height());
   };
   fitWidth();

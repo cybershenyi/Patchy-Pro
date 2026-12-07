@@ -3365,7 +3365,7 @@ CanvasFileDropMode canvas_file_drop_mode(bool unattended) {
   Q_UNUSED(unattended);
   return CanvasFileDropMode::Tab;
 #else
-  const auto mode = app_settings().value(QString::fromLatin1(kCanvasFileDropKey), QStringLiteral("ask")).toString();
+  const auto mode = app_settings().value(QString::fromLatin1(kCanvasFileDropKey), QStringLiteral("smartObject")).toString();
   if (mode == QStringLiteral("tab")) {
     return CanvasFileDropMode::Tab;
   }
@@ -3536,8 +3536,19 @@ QStringList MainWindow::place_dropped_files_as_smart_objects(std::int64_t target
       break;
     }
     QString error;
+    SmartObjectPlaceOptions placement;
+    if (const auto size = QImageReader(path).size(); size.isValid()) {
+      const auto& doc = target->document;
+      Rect bounds{0, 0, doc.width(), doc.height()};
+      if (const auto active = doc.active_layer_id())
+        if (const auto* board = artboard_owning_layer(doc, *active)) bounds = board->artboard()->rect;
+      const auto fit = size.scaled(QSize(bounds.width, bounds.height), Qt::KeepAspectRatio);
+      placement.width = fit.width();
+      placement.x = bounds.x + (bounds.width - fit.width()) * 0.5;
+      placement.y = bounds.y + (bounds.height - fit.height()) * 0.5;
+    }
     const auto placed = place_file_as_smart_object(
-        *target, path, SmartObjectPlaceOptions{},
+        *target, path, placement,
         [this, target, &snapshot_taken] {
           // One undo step for the whole drop: the snapshot before the first placed file.
           if (!snapshot_taken) {
@@ -6407,13 +6418,22 @@ void MainWindow::run_save_write(const QString& path, bool on_worker, bool show_p
       dialog = std::make_unique<QProgressDialog>(tr("Saving %1...").arg(file_name), QString(), 0, 0, this);
       dialog->setObjectName(QStringLiteral("saveProgressDialog"));
       set_progress_dialog_title(*dialog, tr("Saving %1"), file_name);
-      dialog->setWindowModality(Qt::WindowModal);
+      const bool tabProgress = QFileInfo(path).suffix().compare("psd", Qt::CaseInsensitive) == 0;
+      if (tabProgress) dialog->setWindowFlags(Qt::ToolTip | Qt::FramelessWindowHint);
+      else dialog->setWindowModality(Qt::WindowModal);
       dialog->setMinimumDuration(0);
       dialog->setCancelButton(nullptr);
       dialog->setAutoClose(false);
       dialog->setAutoReset(false);
-      remember_dialog_position(*dialog);
+      if (!tabProgress) remember_dialog_position(*dialog);
       dialog->show();
+      if (tabProgress && document_tabs_) {
+        auto* bar = document_tabs_->tabBar();
+        const auto anchor = bar->mapToGlobal(bar->tabRect(bar->currentIndex()).topLeft());
+        const auto room = bar->screen()->availableGeometry();
+        dialog->move(std::clamp(anchor.x(), room.left(), std::max(room.left(), room.right()-dialog->width()+1)),
+                     std::max(room.top(), anchor.y()-dialog->height()));
+      }
     }
     const auto state = progress.state();
     QString text;
@@ -7085,6 +7105,7 @@ bool MainWindow::save_document_to_path(QString path, std::optional<ImageSaveOpti
         (effective_image_options.export_cmyk || cmyk_psd ? tr("Saved %1 in CMYK") : tr("Saved %1")).arg(path) +
         export_notes_suffix);
     if (!property("studioExportSaving").toBool()) fire_theme_event(ThemeSoundEvent::SaveDone);
+    if (tool_palette_footer_) tool_palette_footer_->remember_saved_psd(path);
     if (linked_external_child) {
       if (auto* saved_session = session_with_id(saving_session_id)) {
         refresh_external_smart_object_after_save(*saved_session);
@@ -7313,6 +7334,13 @@ class QuickExportCard final : public QFrame {
     name->setAlignment(Qt::AlignCenter);
     name->setAttribute(Qt::WA_TransparentForMouseEvents);
     tools->addWidget(name);
+    details_ = new QLabel(controls_);
+    details_->setTextFormat(Qt::PlainText);
+    details_->setAlignment(Qt::AlignCenter);
+    auto detailFont = details_->font();
+    if (detailFont.pointSizeF() > 0) detailFont.setPointSizeF(std::max(8.0, detailFont.pointSizeF() - 1));
+    details_->setFont(detailFont);
+    tools->addWidget(details_);
     auto* actions = new QVBoxLayout;
     actions->setSpacing(3);
     tools->addLayout(actions);
@@ -7391,7 +7419,15 @@ class QuickExportCard final : public QFrame {
         psd_path_.isEmpty() ? ExportCardEffect::Receipt : ExportCardEffect::ArchiveReceipt, std::move(land));
   }
 
-  void complete(const QImage& finalImage) {
+  void complete(const QImage& finalImage, int quality) {
+    const auto metadata = patchy::metadata::extract_file_info_from_path(to_filesystem_path(path_));
+    const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+    const auto gamut = finalImage.colorSpace().description();
+    details_->setText(QStringLiteral("%1  %2\n%3  %4\n%5  %6")
+        .arg(zh ? "品质" : "Quality", quality >= 0 ? QString::number(quality) + "%" : QStringLiteral("—"),
+             zh ? "元数据" : "Metadata", metadata.has_metadata() ? (zh ? "有" : "Yes") : (zh ? "无" : "No"),
+             zh ? "导出色域" : "Color space", gamut.isEmpty() ? (zh ? "未标记" : "Untagged") : gamut));
+
     if (!finalImage.isNull()) {
       rename_preview_ = finalImage;
       const auto box = QSize(392,312).boundedTo(parentWidget()->size()*0.65).expandedTo({1,1});
@@ -7608,7 +7644,7 @@ class QuickExportCard final : public QFrame {
     const QSize photo=(thumb_.deviceIndependentSize()*(1.+.035*zoomAmount_)).toSize().expandedTo({1,1});
     const int controlsWidth=std::max(controls_->minimumSizeHint().width(),photo.width()-12);
     const int controlsHeight=controls_->sizeHint().height();
-    const bool below=hovered_ && (photo.width()<controlsWidth || photo.height()<controlsHeight+48);
+    const bool below=true;
     const QSize slot=(base*1.035).expandedTo(photo);
     // Reserve the wider footer slot before hover so both elements share the
     // same center even when the thumbnail is much narrower than the buttons.
@@ -7634,6 +7670,7 @@ class QuickExportCard final : public QFrame {
   bool hovered_{};
   QLabel* image_{};
   QLabel* name_{};
+  QLabel* details_{};
   bool ready_{}, pressed_{}, dragging_{}, retired_{}, dissolving_{}, renaming_{};
 };
 
@@ -7744,6 +7781,7 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
     }, std::move(landed));
   };
   // Reserve each new name exclusively so concurrent exports cannot replace an earlier file.
+  int exportedQuality = -1;
   const auto save_unique = [&](const QString& directory, const QString& suffix, bool copy) {
     QFile file;
     if (!reserve_studio_file(file,directory,stem,suffix)) {
@@ -7754,6 +7792,13 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
     std::optional<ImageSaveOptions> options;
     if (copy) {
       options = image_save_defaults_for_document();
+      if (suffix == "jpg" || suffix == "jpeg") {
+        options->jpeg_quality = std::clamp(app_settings().value("exportForWeb/jpegQuality", 100).toInt(), 1, 100);
+      }
+      if (suffix == "jpg" || suffix == "jpeg") exportedQuality = options->jpeg_quality;
+      else if (suffix == "webp") exportedQuality = options->webp_quality;
+      else if (suffix == "avif") exportedQuality = options->avif_quality;
+      else if (suffix == "jxl") exportedQuality = options->jxl_quality;
       options->metadata_policy = default_export_metadata_policy();
       options->jpeg_exif_thumbnail_without_metadata = false;
     }
@@ -7805,7 +7850,7 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
       const auto [bounds, visible] = source_geometry();
       card = startCard(path, preview, bounds, visible, {});
     }
-    if (card) card->complete(thumbnail);
+    if (card) card->complete(thumbnail, exportedQuality);
     fire_theme_event(ThemeSoundEvent::ExportDone);
     return;
   }
@@ -7829,7 +7874,11 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
   const auto finishArchive = [this, sessionId, savedRevision, exportSaved] {
     setProperty("studioArchiveAnimating", false);
     auto* current = session_with_id(sessionId);
-    if (exportSaved && current && current->revision == savedRevision) close_document_session(*current);
+    if (exportSaved && current && current->revision == savedRevision) {
+      setProperty("closingArchivedSession", QVariant::fromValue(sessionId));
+      close_document_session(*current);
+      setProperty("closingArchivedSession", QVariant{});
+    }
   };
   const auto landed = [this, pending, target, archiveVisible, finishArchive, sessionId, savedRevision, exportSaved] {
     if (--*pending > 0) return;
@@ -7864,7 +7913,7 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
     new ExportCardMotion(this, flightPreview, archiveVisible, destination,
                          crop, ExportCardEffect::Archive, touchDown);
   }
-  if (exportSaved) startCard(path, flightPreview, archiveBounds, archiveVisible, psdPath, landed)->complete(thumbnail);
+  if (exportSaved) startCard(path, flightPreview, archiveBounds, archiveVisible, psdPath, landed)->complete(thumbnail, exportedQuality);
   if (exportSaved) fire_theme_event(ThemeSoundEvent::ExportDone);
 }
 

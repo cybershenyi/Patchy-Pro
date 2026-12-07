@@ -15,8 +15,7 @@ void install_canvas_quit_dispatch(QWidget* owner, HotkeyRegistry& registry) {
     if (mods != NSEventModifierFlagCommand || ![event.charactersIgnoringModifiers.lowercaseString isEqualToString:@"q"] ||
         QApplication::activePopupWidget() || QApplication::activeModalWidget() ||
         QApplication::activeWindow() != owner) return event;
-    auto* focus = QApplication::focusWidget();
-    if (!qobject_cast<CanvasWidget*>(focus)) return event;
+    if (!owner->findChild<CanvasWidget*>()) return event;
     const QKeySequence key(Qt::CTRL | Qt::Key_Q);
     for (const auto& command : registry.commands()) {
       auto* action = command.action.data();

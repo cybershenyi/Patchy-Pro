@@ -24,7 +24,7 @@ struct ImageSaveOptions {
   // write all of it; the Export section offers the choice and persists it as
   // saveOptions/exportMetadata (metadata_policy_key tokens); scripts pass `metadata`.
   metadata::MetadataPolicy metadata_policy{metadata::MetadataPolicy::All};
-  int jpeg_quality{95};
+  int jpeg_quality{100};
   // JPEG coding (File > Export for Web, docs/web-export.md; scripts pass `progressive` and
   // `optimizeCoding`): progressive scans and optimized Huffman tables. Off here, so Save,
   // Save As and Export Flat Image keep their bytes; the Export for Web dialog turns both on.

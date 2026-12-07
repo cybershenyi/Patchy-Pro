@@ -430,7 +430,7 @@ WebExportSettings load_web_export_settings() {
   auto stored = app_settings();
   settings.format = web_export_format_from_key(stored.value(QLatin1String(kFormatKey)).toString())
                         .value_or(WebExportFormat::Jpeg);
-  settings.jpeg_quality = std::clamp(stored.value(QLatin1String(kJpegQualityKey), 80).toInt(), 1, 100);
+  settings.jpeg_quality = std::clamp(stored.value(QLatin1String(kJpegQualityKey), 100).toInt(), 1, 100);
   settings.jpeg_progressive = stored.value(QLatin1String(kJpegProgressiveKey), true).toBool();
   settings.jpeg_optimize = stored.value(QLatin1String(kJpegOptimizeKey), true).toBool();
   const QColor background(stored.value(QLatin1String(kJpegBackgroundKey)).toString());
@@ -2404,6 +2404,7 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
   half_pane->hide();
   quarter_pane->hide();
   const std::array<WebExportPane*, 4> panes{main_pane, original_pane, half_pane, quarter_pane};
+  for (auto* pane : panes) pane->set_fine_zoom(true);
   preview_column->addLayout(panes_grid, 1);
 
   // One row under the preview (GitHub issue 571): "View: Split | Side by side | 4-up |
@@ -2429,7 +2430,7 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
   };
   auto* single = make_compare_button(QObject::tr("Single image"), "webExportCompareSingle", WebExportCompare::Single);
   single->setToolTip(QObject::tr("Click again to switch between original and result"));
-  bool single_original = true;
+  bool single_original = !proof.enabled;
   (void)make_compare_button(QObject::tr("Split"), "webExportCompareSplit", WebExportCompare::Split);
   (void)make_compare_button(QObject::tr("Side by side"), "webExportCompareSideBySide", WebExportCompare::SideBySide);
   (void)make_compare_button(QObject::tr("4-up"), "webExportCompareQuad", WebExportCompare::Quad)
@@ -3367,9 +3368,21 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
 
   QObject::connect(format_list, &QTreeWidget::currentItemChanged, &dialog,
                    [&](QTreeWidgetItem*, QTreeWidgetItem*) { on_changed(); });
-  QObject::connect(proof_check, &QCheckBox::toggled, &dialog, [&](bool on) { proof.enabled=on; on_changed(); });
+  QObject::connect(proof_check, &QCheckBox::toggled, &dialog, [&](bool on) {
+    proof.enabled = on;
+    if (compare_mode() == WebExportCompare::Single) {
+      single_original = false;
+      refresh_compare();
+    }
+    on_changed();
+  });
   QObject::connect(proof_edit, &QPushButton::clicked, &dialog, [&] {
-    if (edit_proof_watermark(&dialog,proof)) on_changed();
+    if (edit_proof_watermark(&dialog,proof)) {
+      proof_check->setChecked(true);
+      single_original = false;
+      refresh_compare();
+      on_changed();
+    }
   });
   QObject::connect(jpeg_quality, &QSpinBox::valueChanged, &dialog, [&](int) { on_changed(); });
   QObject::connect(webp_quality, &QSpinBox::valueChanged, &dialog, [&](int) { on_changed(); });

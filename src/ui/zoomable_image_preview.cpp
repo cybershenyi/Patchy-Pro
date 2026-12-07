@@ -161,6 +161,10 @@ void ZoomableImagePreview::zoom_to(double factor,
 
 void ZoomableImagePreview::zoom_step(int direction,
                                      std::optional<QPointF> anchor) {
+  if (fine_zoom_) {
+    zoom_to(zoom() * std::pow(1.08, direction), anchor);
+    return;
+  }
   static constexpr std::array<double, 15> kSteps = {
       kMinimumZoom, 0.125, 0.25, 1.0 / 3.0, 0.5, 2.0 / 3.0, 1.0,
       1.5,          2.0,   3.0,  4.0,       6.0, 8.0,       12.0,
@@ -687,6 +691,14 @@ void ZoomableImagePreview::focusOutEvent(QFocusEvent* event) {
 }
 
 void ZoomableImagePreview::wheelEvent(QWheelEvent* event) {
+  if (fine_zoom_) {
+    const double steps = event->pixelDelta().y() ? event->pixelDelta().y() / 48.0 : event->angleDelta().y() / 120.0;
+    if (steps != 0.0) {
+      zoom_to(zoom() * std::pow(1.08, steps), event->position());
+      event->accept();
+      return;
+    }
+  }
   const auto delta = event->angleDelta().y();
   if (delta == 0) {
     event->ignore();

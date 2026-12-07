@@ -50,7 +50,7 @@ constexpr int kMaxBrushSizeForGlyph = 1024;
   if (distance > radius) {
     return 0.0;
   }
-  const auto edge = std::max(1.0, radius * static_cast<double>(softness) / 100.0);
+  const auto edge = std::max(1.0, radius * static_cast<double>(std::min(100, softness)) / 100.0);
   const auto inner = std::max(0.0, radius - edge);
   if (distance <= inner) {
     return 1.0;
@@ -108,7 +108,7 @@ void BrushContextPreview::set_state(const BrushContextPreviewState& state) {
   }
   state_ = state;
   state_.size = std::max(1, state_.size);
-  state_.softness = std::clamp(state_.softness, 0, 100);
+  state_.softness = std::clamp(state_.softness, 0, 150);
   state_.roundness = std::clamp(state_.roundness, 1, 100);
   state_.smoothing = std::clamp(state_.smoothing, 0, 100);
   dirty_ = true;

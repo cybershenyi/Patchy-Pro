@@ -1263,6 +1263,7 @@ QString photoshop_style_template() {
       color: @text_on_raised;
       border-bottom-color: @tab_selected_bg;
     }
+    QTabBar#documentTabBar::tab:selected { border: 1px solid #76aaca; }
     QTabBar#panelTabGroupTabBar::tab:selected {
       background: @tab_bg;
       color: @text_primary;

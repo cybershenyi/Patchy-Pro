@@ -2665,8 +2665,8 @@ void ui_save_prompt_uses_yes_no_cancel_with_letter_hotkeys() {
       buttons_are_yes_no_cancel =
           save != nullptr && discard != nullptr && cancel != nullptr &&
           dialog->button(QMessageBox::Yes) == nullptr && dialog->button(QMessageBox::No) == nullptr &&
-          dialog->defaultButton() == save && save->text() == QStringLiteral("&Yes") &&
-          discard->text() == QStringLiteral("&No") && cancel->text() == QStringLiteral("&Cancel") &&
+          dialog->defaultButton() == save && save->text() == QStringLiteral("&Yes (Y)") &&
+          discard->text() == QStringLiteral("&No (N)") && cancel->text() == QStringLiteral("&Cancel (C)") &&
           dialog->text().endsWith(QLatin1Char('?'));
       name_is_quoted =
           dialog->text() == QStringLiteral("Save changes to \"ui_save_prompt_yes_no.tga\" before closing?");

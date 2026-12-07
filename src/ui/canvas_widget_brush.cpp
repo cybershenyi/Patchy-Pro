@@ -723,7 +723,7 @@ int CanvasWidget::brush_flow() const noexcept {
 
 void CanvasWidget::set_brush_softness(int softness) {
   invalidate_brush_overlay();
-  brush_softness_ = std::clamp(softness, 0, 100);
+  brush_softness_ = std::clamp(softness, 0, 150);
   update_tool_cursor();
   invalidate_brush_overlay();
   pending_pixel_shape_inputs_changed();
@@ -977,7 +977,7 @@ std::shared_ptr<const patchy::ScaledBrushTip> CanvasWidget::scaled_brush_tip_for
     mips = brush_shape_ == patchy::BrushShape::Square ? &square_dynamics_tip_mips() : &round_dynamics_tip_mips();
   }
   size = std::max(1, size);
-  softness = std::clamp(softness, 0, 100);
+  softness = std::clamp(softness, 0, 150);
   // The Soft setting feathers the stamp outward; a quarter of the procedural edge width reads
   // similarly soft without ballooning the stamp.
   const auto feather = static_cast<int>(std::lround(static_cast<double>(size) * softness / 400.0));
@@ -2468,7 +2468,7 @@ std::vector<QRect> CanvasWidget::flush_brush_dab_batch() {
   // the same statements here, with the per-dab terms worked out once, skip a call per pixel.
   const auto round_footprint = options.brush_shape == patchy::BrushShape::Round &&
                                std::clamp(options.brush_roundness, 1, 100) >= 99;
-  const auto softness = std::clamp(options.brush_softness, 0, 100);
+  const auto softness = std::clamp(options.brush_softness, 0, 150);
   struct RoundTerms {
     double radius_squared{0.0};
     double edge_width{1.0};
@@ -2501,13 +2501,15 @@ std::vector<QRect> CanvasWidget::flush_brush_dab_batch() {
     if (softness <= 0 || distance_squared < terms.surely_inner_squared) {
       return 1.0F;
     }
+    if (softness >= 100) {
+      return brush_coverage(distance_squared, walk.radius, softness);
+    }
     const auto distance = std::sqrt(distance_squared);
     if (distance <= terms.inner_radius) {
       return 1.0F;
     }
     const auto t = std::clamp((distance - terms.inner_radius) / terms.edge_width, 0.0, 1.0);
-    const auto smooth = t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
-    return static_cast<float>(1.0 - smooth);
+    return static_cast<float>(soft_brush_falloff(t, softness));
   };
 
   // Paints one cell; returns the bounds of the pixels whose bytes changed.
@@ -3796,6 +3798,8 @@ QRect CanvasWidget::draw_mask_brush_segment(QPointF from, QPointF to, bool erase
       auto run_left = std::numeric_limits<int>::max();
       auto run_right = std::numeric_limits<int>::min();
       for (int x = row.runs[run].first; x < row.runs[run].end; ++x) {
+        auto* sample = row_bytes + static_cast<std::size_t>(x - bounds.x()) * pixel_bytes;
+        if (format.bit_depth == BitDepth::UInt8 && *sample == paint_value) continue;
         const QPoint document_point(x, y);
         if (selection_clips && !selection_allows(document_point)) {
           continue;
@@ -3825,7 +3829,7 @@ QRect CanvasWidget::draw_mask_brush_segment(QPointF from, QPointF to, bool erase
         }
         coverage *= opacity;
 
-        auto* sample = row_bytes + static_cast<std::size_t>(x - bounds.x()) * pixel_bytes;
+
         if (format.bit_depth == BitDepth::UInt8) {
           const auto blended = blend_mask_value(*sample, paint_value, coverage);
           if (blended == *sample) continue;

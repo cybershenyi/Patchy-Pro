@@ -811,6 +811,9 @@ bool MainWindow::close_document_session(DocumentSession& target_session, CloseCo
   // away.
   if (!live_session->path.isEmpty()) {
     capture_recent_thumbnail(live_session->path, -1);
+    const auto archived = property("closingArchivedSession");
+    if (tool_palette_footer_ && (!archived.isValid() || archived.toLongLong() != live_session->session_id))
+      tool_palette_footer_->remember_saved_psd(live_session->path);
   }
 #ifndef Q_OS_WASM
   // The session is going away with the user's consent: its recovery copy has no
@@ -1916,7 +1919,7 @@ bool MainWindow::confirm_close_session(DocumentSession& target_session) {
     // changes; the last one asked keeps the three answers (local-041).
     auto buttons = QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel;
 #ifndef Q_OS_WASM
-    if (!live_session->smart_object_link) buttons |= QMessageBox::SaveAll;
+    if (!live_session->smart_object_link) buttons |= QMessageBox::SaveAll | QMessageBox::Retry;
 #endif
     if (close_batch_.has_value()) {
       const bool others_waiting = std::ranges::any_of(close_batch_->pending_ids, [&](std::int64_t id) {
@@ -1930,6 +1933,10 @@ bool MainWindow::confirm_close_session(DocumentSession& target_session) {
     const auto answer =
         show_warning_message(this, tr("Save changes?"), tr("Save changes to \"%1\" before closing?").arg(title),
                              buttons, QMessageBox::Save, QStringLiteral("saveChangesMessageBox"));
+    if (answer == QMessageBox::Retry) {
+      rename_document_file(session_id, true);
+      continue;
+    }
     if (answer == QMessageBox::SaveAll) {
       auto* saving = session_with_id(session_id);
       if (!saving) return false;
@@ -2153,7 +2160,7 @@ void MainWindow::refresh_document_window_title() {
   setWindowFilePath(active ? active->path : QString());
   setWindowModified(active && session_is_modified(*active));
 #endif
-  setWindowTitle(QStringLiteral("Patchy Pro 2026 · " PATCHY_VERSION " Beta"));
+  setWindowTitle(QStringLiteral("Patchy Pro 2026 · " PATCHY_VERSION));
 }
 
 void MainWindow::set_session_saved(DocumentSession& target_session) {

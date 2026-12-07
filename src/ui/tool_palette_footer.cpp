@@ -39,7 +39,7 @@ constexpr int kLedgerHeight = 52;
 constexpr int kCompactLedgerHeight = 32;
 constexpr int kArchiveHeight = 89;
 constexpr int kCompactArchiveHeight = 77;
-constexpr int kArchiveGap = 8;
+constexpr int kArchiveGap = 28;
 
 class ArchivePreviewButton final : public QToolButton {
 public:
@@ -311,6 +311,14 @@ void ToolPaletteFooter::configure_archive(std::function<void(const QString&)> op
   refresh_archive();
 }
 
+void ToolPaletteFooter::remember_saved_psd(const QString& path) {
+  if (QFileInfo(path).suffix().compare("psd", Qt::CaseInsensitive) != 0 || !QFileInfo(path).isFile()) return;
+  auto settings = app_settings();
+  settings.setValue("studio/recentF10Path", path);
+  settings.remove("studio/recentF10Thumbnail");
+  refresh_archive();
+}
+
 void ToolPaletteFooter::refresh_archive(const QString& updated_path) {
   if (!archive_button_ || (!updated_path.isEmpty() && updated_path != archive_path_)) return;
   auto settings = app_settings();
@@ -536,6 +544,10 @@ void ToolPaletteFooter::set_single_column(bool single_column) {
   apply_rows();
 }
 
+bool ToolPaletteFooter::ledger_visible() const {
+  return ledger_active_ && app_settings().value("studio/showLedgerOnWelcome", true).toBool();
+}
+
 void ToolPaletteFooter::update_ledger_layout() {
   if (!ledger_rows_) return;
   if (ledger_compact_ && ledger_rows_->parentWidget() != ledger_popup_) {
@@ -544,8 +556,9 @@ void ToolPaletteFooter::update_ledger_layout() {
     ledger_popup_->hide();
     ledger_rows_->setParent(parentWidget());
   }
-  ledger_rows_->setVisible(ledger_active_);
-  ledger_button_->setVisible(ledger_active_ && ledger_compact_);
+  if (!ledger_visible()) ledger_popup_->hide();
+  ledger_rows_->setVisible(ledger_visible());
+  ledger_button_->setVisible(ledger_visible() && ledger_compact_);
 }
 
 void ToolPaletteFooter::apply_rows() {
@@ -562,9 +575,9 @@ void ToolPaletteFooter::apply_rows() {
   update_ledger_layout();
   height_ = (shows_colors_ ? well_height_ : 0) + (shows_quick_mask_ ? length(kQuickMaskRowHeight) : 0) +
             (screen_mode_shown ? length(kScreenModeRowHeight) : 0) +
-            (ledger_active_ ? length(ledger_compact_ ? kCompactLedgerHeight : kLedgerHeight) : 0) +
+            (ledger_visible() ? length(ledger_compact_ ? kCompactLedgerHeight : kLedgerHeight) : 0) +
             (archive_button_ && !archive_button_->isHidden()
-                 ? length((ledger_compact_ ? kCompactArchiveHeight : kArchiveHeight) + (ledger_active_ ? kArchiveGap : 0))
+                 ? length((ledger_compact_ ? kCompactArchiveHeight : kArchiveHeight) + (ledger_visible() ? kArchiveGap : 0))
                  : 0);
   setFixedHeight(height_);
   place_controls();
@@ -620,7 +633,7 @@ void ToolPaletteFooter::place_controls() {
   }
   int bottom = parentWidget()->height() - parentWidget()->contentsMargins().bottom() - 2;
   const int footer_width = std::max(1, (ledger_compact_ ? std::min(width(), cell_width_) : width()) - 3);
-  if (ledger_active_) {
+  if (ledger_visible()) {
     const int row_height = length(ledger_compact_ ? kCompactLedgerHeight : kLedgerHeight);
     bottom -= row_height;
     auto* row = ledger_compact_ ? static_cast<QWidget*>(ledger_button_) : ledger_rows_;
@@ -629,7 +642,7 @@ void ToolPaletteFooter::place_controls() {
   }
   if (archive_button_ && !archive_button_->isHidden()) {
     const auto rowHeight = length(ledger_compact_ ? kCompactArchiveHeight : kArchiveHeight);
-    const auto gap = ledger_active_ ? length(kArchiveGap) : 0;
+    const auto gap = ledger_visible() ? length(kArchiveGap) : 0;
     static_cast<ArchivePreviewButton*>(archive_button_)->set_compact(ledger_compact_);
     const auto iconSide = length(ledger_compact_ ? 30 : 44);
     archive_button_->setIconSize(QSize(iconSide, iconSide));

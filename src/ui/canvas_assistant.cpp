@@ -1750,6 +1750,9 @@ public:
       refreshAvatar();
       position();
     };
+    expanded = app_settings().value("assistant/canvasExpanded", false).toBool();
+    progress = expanded ? 1.0 : 0.0;
+    restyle();
     retranslate_launcher_();
   }
   void changeEvent(QEvent* event) override {
@@ -1799,6 +1802,7 @@ public:
   void expand(bool value){
     if(expanded==value || (!value && (recordingUI||transcribing)))return;
     expanded=value;
+    app_settings().setValue("assistant/canvasExpanded", value);
     animation.stop();animation.setStartValue(progress);animation.setEndValue(value?1.:0.);
     restyle();position();animation.start();
     if(value)entry->setFocus(Qt::MouseFocusReason);
@@ -1863,7 +1867,7 @@ public:
     const int top=qCeil(content.top())+10;
     const int critiqueWidth = std::max(94, critique->fontMetrics().horizontalAdvance(critique->text()) + 14);
     critique->setGeometry(right-critiqueWidth,top,critiqueWidth,32);
-    const int edge=critique->x()-6;
+    const int edge=right;
     const int chipWidth=std::max(78, fontMetrics().horizontalAdvance(text()) + 14);
     const int available=expanded?edge:edge-chipWidth-6;
     const int w=std::clamp(available-left,0,expanded?316:310);
@@ -1886,9 +1890,9 @@ public:
     cancelRecording->setVisible(recordingUI);finishRecording->setVisible(recordingUI);
     modelAvatar->setVisible(expanded && !recording);
     modelAvatar->setGeometry(w-34, 3, 28, 26);
-    composer->setVisible(w>=(expanded?125:175));
+    composer->setVisible(expanded && w >= 125);
     composer->setGeometry(available-w,top,w,h);
-    critique->setVisible(right-critiqueWidth>=left);
+    critique->hide();
     setVisible(edge-chipWidth>=left || (expanded && composer->isVisible()));
     if(expanded && composer->isVisible()){
       setGeometry(composer->x()+7,top+3,chipWidth,25);
@@ -2011,6 +2015,27 @@ QWidget* make_ai_settings_page(QWidget* parent, bool chatOnly){
   auto* name=new QLineEdit;auto* address=new QLineEdit;auto* model=new QLineEdit;auto* key=new QLineEdit;
   key->setEchoMode(QLineEdit::Password);key->setPlaceholderText(assistant_text("已保存的密钥可留空", "Leave blank to keep the saved key"));
   form->addRow(assistant_text("名称", "Name"),name);form->addRow(assistant_text("API 地址", "API address"),address);form->addRow(assistant_text("模型 ID", "Model ID"),model);form->addRow("API Key",key);
+  auto* website = new QLabel(page);
+  website->setOpenExternalLinks(true);
+  form->addRow(QString{}, website);
+  QObject::connect(address, &QLineEdit::textChanged, website, [=](const QString& endpoint) {
+    static const QHash<QString, QString> sites{
+      {"api.x.ai", "https://console.x.ai/"}, {"api.minimax.io", "https://platform.minimax.io/"},
+      {"api.deepseek.com", "https://platform.deepseek.com/"}, {"api.moonshot.cn", "https://platform.moonshot.cn/"},
+      {"api.xiaomimimo.com", "https://platform.xiaomimimo.com/"}, {"api.z.ai", "https://z.ai/model-api"},
+      {"api.openai.com", "https://platform.openai.com/"}, {"api.anthropic.com", "https://console.anthropic.com/"},
+      {"tokenhub.tencentmaas.com", "https://cloud.tencent.com/product/hunyuan"},
+      {"qianfan.baidubce.com", "https://cloud.baidu.com/product/wenxinworkshop"},
+      {"dashscope.aliyuncs.com", "https://help.aliyun.com/zh/model-studio/"},
+      {"generativelanguage.googleapis.com", "https://ai.google.dev/"},
+      {"ark.cn-beijing.volces.com", "https://console.volcengine.com/ark"},
+      {"openrouter.ai", "https://openrouter.ai/docs"}
+    };
+    const auto link = sites.value(QUrl(endpoint.trimmed()).host());
+    website->setText(link.isEmpty() ? QString{} : QStringLiteral("<a href='%1'>%2 ↗</a>").arg(
+        link, assistant_text("API 官网", "API website")));
+    form->setRowVisible(website, !link.isEmpty());
+  });
   auto* protocol=new QComboBox;protocol->addItems({assistant_text("OpenAI Images 兼容", "OpenAI Images compatible"),assistant_text("火山引擎 Seedream", "Volcengine Seedream")});form->addRow(assistant_text("生图协议", "Image protocol"),protocol);
   auto* in=new QDoubleSpinBox;auto* out=new QDoubleSpinBox;
   for(auto* price:{in,out}){price->setRange(-1,100000);price->setDecimals(4);price->setSpecialValueText(assistant_text("自动", "Auto"));}

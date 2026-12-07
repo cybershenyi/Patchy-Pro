@@ -10773,9 +10773,16 @@ void MainWindow::bind_canvas_font_preview(QComboBox* combo) {
     picker->preview_candidate = [preview](const QString& family) { preview(family, {}); };
   } else {
     auto* watcher = new PopupWatcher(combo);
-    watcher->clear = clear;
-    const auto hover = [preview](const QModelIndex& item) {
-      preview(item.data(Qt::UserRole).toString(), item.data(Qt::UserRole + 2).toString());
+    auto* timer = new QTimer(combo);
+    timer->setSingleShot(true);
+    timer->setInterval(75);
+    auto pending = std::make_shared<QPair<QString, QString>>();
+    connect(timer, &QTimer::timeout, combo, [preview, pending]{ preview(pending->first, pending->second); });
+    const auto cancelPreview = [timer,clear]{ timer->stop(); clear(); };
+    watcher->clear = cancelPreview;
+    const auto hover = [pending,timer](const QModelIndex& item) {
+      *pending = {item.data(Qt::UserRole).toString(), item.data(Qt::UserRole + 2).toString()};
+      timer->start();
     };
     for (auto* list : {combo->view(), combo->completer()->popup()}) {
       list->installEventFilter(watcher);
@@ -10783,8 +10790,8 @@ void MainWindow::bind_canvas_font_preview(QComboBox* combo) {
       list->setMouseTracking(true);
       connect(list, &QAbstractItemView::entered, combo, hover);
     }
-    connect(combo, &QComboBox::activated, combo, clear);
-    connect(combo->completer(), qOverload<const QModelIndex&>(&QCompleter::activated), combo, clear);
+    connect(combo, &QComboBox::activated, combo, cancelPreview);
+    connect(combo->completer(), qOverload<const QModelIndex&>(&QCompleter::activated), combo, cancelPreview);
   }
   connect(combo, &QObject::destroyed, this, clear);
 }
@@ -12307,6 +12314,14 @@ void MainWindow::apply_text_style_to_editor(QTextEdit& editor, const QString& st
         }
       }
     }
+#ifdef Q_OS_MACOS
+    if (family.compare("MiSans", Qt::CaseInsensitive) == 0) {
+      const auto exact = render_text_font_for_display_family(family, std::max(1, font.pixelSize()),
+                                                           flags.bold, flags.italic, 3, style);
+      font.setFamilies(exact.families());
+      font.setStyleName(exact.styleName());
+    }
+#endif
     format.setFont(font);
     if (record_style) {
       format.setProperty(kTextStyleNameFormatProperty, style);

@@ -3006,13 +3006,13 @@ void MainWindow::load_tool_settings() {
       stored_int(settings, "tools/brushSize", defaults.size, 1, kMaxBrushSize),
       stored_int(settings, "tools/brushOpacity", defaults.opacity, 0, 100),
       stored_int(settings, "tools/brushFlow", defaults.flow, 0, 100),
-      stored_int(settings, "tools/brushSoftness", defaults.softness, 0, 100),
+      stored_int(settings, "tools/brushSoftness", defaults.softness, 0, 150),
       stored_bool(settings, "tools/brushAirbrush", defaults.airbrush)};
   stored_eraser_brush_settings_ = defaults;
   stored_eraser_brush_settings_.size = stored_int(settings, "tools/eraserSize", defaults.size, 1, kMaxBrushSize);
   stored_eraser_brush_settings_.opacity = stored_int(settings, "tools/eraserOpacity", defaults.opacity, 0, 100);
   stored_eraser_brush_settings_.softness =
-      stored_int(settings, "tools/eraserSoftness", defaults.softness, 0, 100);
+      stored_int(settings, "tools/eraserSoftness", defaults.softness, 0, 150);
   set_active_brush_tip(settings.value(QStringLiteral("tools/brushTip")).toString(), false,
                        /*apply_tool_settings=*/false);
   if (brush_preset_combo_ != nullptr) {

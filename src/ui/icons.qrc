@@ -29,6 +29,10 @@
     <file alias="images/studio54-dealer-light.png">../../docs/releases/images/studio54-dealer-light.png</file>
     <file alias="images/studio54-dealer-dark.png">../../docs/releases/images/studio54-dealer-dark.png</file>
     <file alias="images/studio54-ledger.png">../../docs/releases/images/studio54-ledger.png</file>
+    <file alias="images/studio63-accounts.png">../../docs/releases/images/studio63-accounts.png</file>
+    <file alias="images/studio63-export.png">../../docs/releases/images/studio63-export.png</file>
+    <file alias="1.47.63.md">../../docs/releases/studio-v1.47.63-zh-CN.md</file>
+    <file alias="1.47.63-en.md">../../docs/releases/studio-v1.47.63-en.md</file>
     <file alias="1.47.62.md">../../docs/releases/studio-v1.47.62-zh-CN.md</file>
     <file alias="1.47.62-en.md">../../docs/releases/studio-v1.47.62-en.md</file>
     <file alias="1.47.61.md">../../docs/releases/studio-v1.47.61-zh-CN.md</file>
@@ -271,5 +275,10 @@
     <file alias="tool-rotate-view.svg">icons/tool-rotate-view.svg</file>
     <file alias="tool-zoom.svg">icons/tool-zoom.svg</file>
     <file alias="tool-flyout-corner.svg">icons/tool-flyout-corner.svg</file>
+  </qresource>
+  <qresource prefix="/studio/loading">
+    <file alias="openai.gif">../../resources/model-portraits/loading/openai.gif</file>
+    <file alias="seed.gif">../../resources/model-portraits/loading/seed.gif</file>
+    <file alias="grok.gif">../../resources/model-portraits/loading/grok.gif</file>
   </qresource>
 </RCC>

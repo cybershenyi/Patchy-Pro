@@ -577,6 +577,7 @@ public:
   bool openai_session_exists(std::int64_t id);
   bool openai_can_place_selection() const;
   [[nodiscard]] std::int64_t openai_target_session_id() const;
+  QList<QPair<QString, QImage>> choose_reference_layers(QWidget* parent, int limit);
   [[nodiscard]] QImage openai_reference_from_active_layer(QString* label, QString* error) const;
   [[nodiscard]] QImage openai_reference_from_visible_image(QString* error) const;
   // Adds each image as a new pixel layer above the selection in the document with
@@ -700,7 +701,6 @@ public:
   void setVisible(bool visible) override;
 
  Q_SIGNALS:
-  void image_studio_opened();
 
 protected:
   bool eventFilter(QObject* watched, QEvent* event) override;

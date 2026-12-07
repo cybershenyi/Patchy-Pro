@@ -847,6 +847,14 @@ TransparencyChoiceWidgets add_transparency_choice(QVBoxLayout* layout, QWidget* 
   fill_layout->setSpacing(8);
   widgets.fill = new QRadioButton(QObject::tr("Fill with:"), widgets.fill_row);
   widgets.fill->setObjectName(object_prefix + QStringLiteral("FillTransparencyRadio"));
+  for (auto* radio : {widgets.keep, widgets.fill}) {
+    set_themed_style(*radio, QStringLiteral(
+        "QRadioButton {background:transparent;spacing:6px;}"
+        "QRadioButton::indicator {width:12px;height:12px;border-radius:7px;"
+        "border:1px solid @field_border;background:@field_bg_large;}"
+        "QRadioButton::indicator:checked {background:@text_primary;border:3px solid @accent;}"
+        "QRadioButton::indicator:disabled {background:@button_bg;border-color:@button_border;}"));
+  }
   widgets.background_label = new QLabel(QObject::tr("Background:"), widgets.fill_row);
   widgets.background_label->setObjectName(object_prefix + QStringLiteral("BackgroundLabel"));
   widgets.swatch = new QPushButton(widgets.fill_row);

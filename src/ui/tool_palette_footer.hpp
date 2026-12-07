@@ -97,10 +97,12 @@ public:
   [[nodiscard]] QToolButton* screen_mode_button() const noexcept { return screen_mode_; }
   void configure_archive(std::function<void(const QString&)> open, std::function<QString()> latest,
                          std::function<QImage(const QString&)> thumbnail);
+  void remember_saved_psd(const QString& path);
   void refresh_archive(const QString& updated_path = {});
   [[nodiscard]] QRect archive_thumbnail_bounds(const QWidget* window) const;
   void conceal_archive_thumbnail(bool concealed);
   void configure_ledger(std::function<QJsonObject()> current, std::function<bool(QJsonObject)> save);
+  void refresh_ledger_visibility() { apply_rows(); }
   void refresh_ledger(bool active, bool replaceDraft = false);
   void retranslate_ledger();
   void set_single_column(bool single_column);
@@ -148,6 +150,7 @@ private:
   QString archive_path_;
   QToolButton* ledger_button_{nullptr};
   QWidget* ledger_popup_{nullptr};
+  bool ledger_visible() const;
   bool ledger_active_{false};
   bool ledger_compact_{false};
   QWidget* ledger_rows_{nullptr};

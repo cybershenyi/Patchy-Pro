@@ -10,12 +10,15 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QVariantMap>
 
 #include <functional>
 
 namespace patchy::ui {
 QString font_search_spellings(const QString& name);
 QString font_brand_search_family(const QString& query);
+QVariantMap custom_keyword_fonts();
+void set_custom_keyword_fonts(const QVariantMap& rows);
 QStringList font_app_search_families(const QString& query);
 bool money_font_search(const QString& query);
 QStringList apple_font_search_families(const QString& query);

@@ -14,7 +14,7 @@
 
 感谢开源社区，感谢老罗的裤衩。
 
-[English](README.en.md) · [下载已发布版本](https://github.com/ikun2027/Patchy-Pro/releases) · [中文更新日志](docs/releases/studio-v1.47.62-zh-CN.md) · [英文更新日志](docs/releases/studio-v1.47.62-en.md) · [完整功能清单](docs/studio-feature-inventory.md)
+[English](README.en.md) · [下载已发布版本](https://github.com/ikun2027/Patchy-Pro/releases) · [中文更新日志](docs/releases/studio-v1.47.63-zh-CN.md) · [英文更新日志](docs/releases/studio-v1.47.63-en.md) · [完整功能清单](docs/studio-feature-inventory.md)
 
 ![Patchy Pro 中文工作区，展示发牌手的 UFO 返图和 AI 照片评分](docs/images/studio-overview/workspace-zh.png)
 
@@ -45,8 +45,8 @@
 
 <table>
   <tr>
-    <td width="50%" align="center"><a href="docs/releases/images/studio59-image-studio-dark.png"><img src="docs/releases/images/studio59-image-studio-dark.png" alt="AI 图像工具" width="100%"></a><br><strong>AI 图像工具</strong></td>
-    <td width="50%" align="center"><a href="docs/releases/images/studio59-dealer-dark.png"><img src="docs/releases/images/studio59-dealer-dark.png" alt="发牌手" width="100%"></a><br><strong>发牌手</strong></td>
+    <td width="50%" align="center"><a href="docs/releases/images/studio63-image-studio-dark.png"><img src="docs/releases/images/studio63-image-studio-dark.png" alt="AI 图像工具" width="100%"></a><br><strong>AI 图像工具</strong></td>
+    <td width="50%" align="center"><a href="docs/releases/images/studio63-dealer-dark.png"><img src="docs/releases/images/studio63-dealer-dark.png" alt="发牌手" width="100%"></a><br><strong>发牌手</strong></td>
   </tr>
 </table>
 

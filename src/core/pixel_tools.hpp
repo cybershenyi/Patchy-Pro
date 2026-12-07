@@ -144,7 +144,7 @@ inline double soft_brush_falloff(double t, int softness) {
   // A bell-shaped profile with a gentle shoulder and a smooth, transparent rim.
   const double u = 1.0 - t * t;
   const double bell = u * u * u * u;
-  if (softness == 100) return bell;
+  if (softness >= 100) return bell + (softness - 100) / 50.0 * (bell * bell - bell);
   const double previous = 1.0 - t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
   const double weight = softness / 100.0;
   return previous + weight * weight * (bell - previous);

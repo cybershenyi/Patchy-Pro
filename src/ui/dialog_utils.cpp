@@ -304,6 +304,8 @@ private:
       candidates = minimum <= 0.0
                        ? std::vector<double>{0, 10, 25, 50, 75, 100}
                        : std::vector<double>{1, 5, 10, 25, 50, 75, 100};
+    } else if (spin_->suffix().trimmed() == QStringLiteral("%") && minimum == 0 && maximum == 150) {
+      candidates = {0, 25, 50, 75, 100, 125, 150};
     } else if (base_name_ == QStringLiteral("brushSize")) {
       candidates = {1, 5, 10, 25, 50, 100, 250};
     } else if (base_name_ == QStringLiteral("textSize")) {
@@ -4103,10 +4105,10 @@ QMessageBox::StandardButton show_warning_message(QWidget* parent, const QString&
   auto* save = dialog.button(QMessageBox::Save);
   auto* discard = dialog.button(QMessageBox::Discard);
   if (save != nullptr && discard != nullptr) {
-    save->setText(QObject::tr("&Yes"));
-    discard->setText(QObject::tr("&No"));
+    save->setText(QObject::tr("&Yes") + QStringLiteral(" (Y)"));
+    discard->setText(QObject::tr("&No") + QStringLiteral(" (N)"));
     if (auto* cancel = dialog.button(QMessageBox::Cancel); cancel != nullptr) {
-      cancel->setText(QObject::tr("&Cancel"));
+      cancel->setText(QObject::tr("&Cancel") + QStringLiteral(" (C)"));
     }
     // Closing several documents adds No to All (A), which discards the rest unasked.
     if (auto* no_to_all = dialog.button(QMessageBox::NoToAll); no_to_all != nullptr) {
@@ -4124,6 +4126,10 @@ QMessageBox::StandardButton show_warning_message(QWidget* parent, const QString&
     }
   }
   if (object_name == QStringLiteral("saveChangesMessageBox")) {
+    if (auto* rename = dialog.button(QMessageBox::Retry)) {
+      rename->setObjectName(QStringLiteral("renameFromImage"));
+      rename->setText(QCoreApplication::translate("patchy::ui::MainWindow", "Rename"));
+    }
     if (auto* archive = dialog.button(QMessageBox::SaveAll)) {
       archive->setObjectName("saveToDailyPsd");
       archive->setText(QObject::tr("Save to today’s PSD folder"));

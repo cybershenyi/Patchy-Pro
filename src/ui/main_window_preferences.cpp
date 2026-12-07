@@ -1,4 +1,6 @@
 #include <QStandardPaths>
+#include <QFontComboBox>
+#include <QTreeWidget>
 #include "ui/canvas_assistant.hpp"
 #include <QTableWidget>
 #include <QHeaderView>
@@ -16,6 +18,7 @@
 #include "core/guide_layout.hpp"
 #include "ui/hotkey_registry.hpp"
 #include "ui/main_window.hpp"
+#include "ui/tool_palette_footer.hpp"
 #include "core/pixel_tools.hpp"
 #include "formats/raw_document_io.hpp"
 #include "ui/brush_tip_library.hpp"
@@ -665,8 +668,8 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
   popup_position->setCurrentIndex(std::max(0, popup_position->findData(
       app_settings().value("studio/popupPosition", "remember"))));
   application_form->addRow(popup_labels_zh ? QStringLiteral("弹窗位置") : QStringLiteral("Popup position"), popup_position);
-  auto* ledger_on_welcome = new QCheckBox(popup_labels_zh ? QStringLiteral("在欢迎页显示项目记账") :
-                                                         QStringLiteral("Show the project ledger on the welcome page"), application_group);
+  auto* ledger_on_welcome = new QCheckBox(popup_labels_zh ? QStringLiteral("显示项目记账（编辑器和欢迎页）") :
+                                                         QStringLiteral("Show project ledger in the editor and on the welcome page"), application_group);
   ledger_on_welcome->setChecked(app_settings().value("studio/showLedgerOnWelcome", true).toBool());
   application_form->addRow(ledger_on_welcome);
 
@@ -993,6 +996,55 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
          "Korean, under their English names. Search finds either name."));
   english_font_names_check->setChecked(stored_show_font_names_in_english());
   application_form->addRow(english_font_names_check);
+  auto fontLinks = custom_keyword_fonts();
+  const bool keywordZh = current_language.startsWith("zh");
+  auto* keywordButton = new QPushButton(keywordZh ? "字体关键词关联…" : "Font keyword associations…", application_group);
+  application_form->addRow(keywordButton);
+  connect(keywordButton, &QPushButton::clicked, keywordButton, [&, keywordButton, keywordZh]{
+    QDialog editor(keywordButton);
+    editor.setWindowTitle(keywordButton->text());
+    auto* layout = new QVBoxLayout(&editor);
+    auto* table = new QTreeWidget(&editor);
+    table->setHeaderLabels({keywordZh ? "关键词" : "Keyword", keywordZh ? "关联字体" : "Fonts"});
+    table->header()->setStretchLastSection(true);
+    layout->addWidget(table);
+    QVariantMap draft = fontLinks;
+    const auto reload = [&]{
+      table->clear();
+      auto keys = draft.keys();
+      for (const auto* key : {"苹果","小米","华为","微信","支付宝","美团","抖音","京东","淘宝","vivo","OPPO"}) keys << QString::fromUtf8(key);
+      keys.removeDuplicates(); keys.sort();
+      for (const auto& key : keys) {
+        auto fonts = font_app_search_families(key);
+        const auto brand = font_brand_search_family(key);
+        if (!brand.isEmpty()) fonts << brand;
+        fonts << draft.value(key.toCaseFolded()).toStringList();
+        fonts.removeDuplicates();
+        new QTreeWidgetItem(table, {key, fonts.join("、")});
+      }
+    };
+    reload();
+    auto* fields = new QHBoxLayout;
+    auto* word = new QLineEdit(&editor);
+    word->setPlaceholderText(keywordZh ? "软件或品牌关键词" : "App or brand keyword");
+    auto* font = new QFontComboBox(&editor);
+    auto* add = new QPushButton(keywordZh ? "添加关联" : "Add association", &editor);
+    fields->addWidget(word); fields->addWidget(font); fields->addWidget(add); layout->addLayout(fields);
+    connect(table, &QTreeWidget::itemClicked, &editor, [=](QTreeWidgetItem* item){ word->setText(item->text(0)); });
+    connect(add, &QPushButton::clicked, &editor, [&]{
+      const auto key = word->text().trimmed().toCaseFolded();
+      if (key.isEmpty()) return;
+      auto values = draft.value(key).toStringList();
+      values << font->currentFont().family(); values.removeDuplicates(); draft.insert(key, values);
+      reload();
+    });
+    auto* actions = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &editor);
+    layout->addWidget(actions);
+    connect(actions, &QDialogButtonBox::accepted, &editor, &QDialog::accept);
+    connect(actions, &QDialogButtonBox::rejected, &editor, &QDialog::reject);
+    editor.resize(580, 420);
+    if (editor.exec() == QDialog::Accepted) fontLinks = draft;
+  });
   auto* missing_links_check = new WrappingCheckBox(
       tr("Show the Missing Linked Files dialog when opening a document with missing linked files"), application_group);
   missing_links_check->setObjectName(QStringLiteral("preferencesShowMissingLinksDialogCheck"));
@@ -1106,7 +1158,7 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
          "document tabs still opens in a new tab, and so do PDFs and camera raw files."));
   const bool canvas_file_drop_stored = settings.contains(QStringLiteral("imports/canvasFileDrop"));
   const auto canvas_file_drop_index = canvas_file_drop_combo->findData(
-      settings.value(QStringLiteral("imports/canvasFileDrop"), QStringLiteral("ask")).toString());
+      settings.value(QStringLiteral("imports/canvasFileDrop"), QStringLiteral("smartObject")).toString());
   canvas_file_drop_combo->setCurrentIndex(canvas_file_drop_index >= 0 ? canvas_file_drop_index : 0);
   // The token the row opened with: OK writes the key only when it was stored already or the
   // user changed the row, so pressing OK for another setting never pins today's default.
@@ -2850,6 +2902,7 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
   if (dialog_result == QDialog::Accepted) {
     settings.setValue("studio/popupPosition", popup_position->currentData());
     settings.setValue("studio/showLedgerOnWelcome", ledger_on_welcome->isChecked());
+    if (tool_palette_footer_) tool_palette_footer_->refresh_ledger_visibility();
     if (auto* ledger = start_panel_->findChild<QFrame*>("welcomeProjectLedger"))
       ledger->setVisible(ledger_on_welcome->isChecked());
     switch_studio_workspace(workspacePicker->currentData().toString(), resetWorkspace->isChecked());
@@ -2937,6 +2990,7 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
     settings.setValue(QStringLiteral("imports/flatAlphaAsLayerMask"), flat_alpha_mask_check->isChecked());
     settings.setValue(QStringLiteral("newDocument/addEmptyLayer"), new_document_layer_check->isChecked());
     settings.setValue(QStringLiteral("imports/showMissingFontsDialog"), missing_fonts_check->isChecked());
+    set_custom_keyword_fonts(fontLinks);
     set_stored_show_font_names_in_english(english_font_names_check->isChecked());
     settings.setValue(QStringLiteral("imports/showMissingLinksDialog"), missing_links_check->isChecked());
     settings.setValue(QStringLiteral("imports/adoptIndexedPalette"), indexed_open_combo->currentData().toString());

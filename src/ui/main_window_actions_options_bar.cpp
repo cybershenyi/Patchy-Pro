@@ -474,6 +474,34 @@ void open_options_bar_lists_below(QToolBar& toolbar) {
 // A combo box of fixed width whose entries can be longer than the box (the Crop bar's Preset
 // list: "1080 x 1350 px (Portrait Post)", a saved preset's name): the closed box ends a long
 // entry in an ellipsis instead of cutting it mid-letter. The open list shows entries whole.
+class ExportToolButton final : public QToolButton {
+ public:
+  using QToolButton::QToolButton;
+  void set_caption(QLabel* caption) {
+    caption_ = caption;
+  }
+  void set_compact(bool compact) {
+    caption_->setVisible(!compact);
+    layout()->invalidate();
+    updateGeometry();
+  }
+  QSize sizeHint() const override {
+    return layout() ? layout()->sizeHint() : QToolButton::sizeHint();
+  }
+  QSize minimumSizeHint() const override { return sizeHint(); }
+ protected:
+  void paintEvent(QPaintEvent*) override {
+    QStyleOptionToolButton option;
+    initStyleOption(&option);
+    option.text.clear();
+    option.icon = {};
+    QStylePainter painter(this);
+    painter.drawComplexControl(QStyle::CC_ToolButton, option);
+  }
+ private:
+  QLabel* caption_{};
+};
+
 class FeatureButtonLayout final : public QObject {
  public:
   explicit FeatureButtonLayout(QToolBar* bar) : QObject(bar), bar_(bar) {
@@ -484,6 +512,10 @@ class FeatureButtonLayout final : public QObject {
   void sync() {
     const bool compact = app_settings().value("studio/featureIconsOnly", bar_->width() < 1650).toBool();
     for (auto* button : bar_->findChildren<QToolButton*>(Qt::FindDirectChildrenOnly)) {
+      if (auto* exportButton = dynamic_cast<ExportToolButton*>(button)) {
+        exportButton->set_compact(compact);
+        continue;
+      }
       if (!button->property("studioFeatureButton").toBool()) continue;
       const bool icon = compact || button->property("studioAlwaysIconOnly").toBool();
       button->setToolButtonStyle(icon ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
@@ -495,39 +527,6 @@ class FeatureButtonLayout final : public QObject {
     return false;
   }
   QToolBar* bar_;
-};
-
-class ExportToolButton final : public QToolButton {
- public:
-  using QToolButton::QToolButton;
-  void set_caption(QLabel* caption) {
-    caption_ = caption;
-    window()->installEventFilter(this);
-    update_caption();
-  }
-  QSize sizeHint() const override { return layout() ? layout()->sizeHint() : QToolButton::sizeHint(); }
- protected:
-  bool eventFilter(QObject* watched, QEvent* event) override {
-    if (watched == window() && event->type() == QEvent::Resize) update_caption();
-    return QToolButton::eventFilter(watched, event);
-  }
-  void paintEvent(QPaintEvent*) override {
-    QStyleOptionToolButton option;
-    initStyleOption(&option);
-    option.text.clear();
-    option.icon = {};
-    QStylePainter painter(this);
-    painter.drawComplexControl(QStyle::CC_ToolButton, option);
-  }
- private:
-  void update_caption() {
-    if (!caption_) return;
-    const bool full = window()->width() >= 1650;
-    caption_->setVisible(full);
-    if (auto* badge=findChild<QLabel*>("studioExportShortcut"))
-      badge->setVisible(full && !badge->text().isEmpty());
-  }
-  QLabel* caption_{};
 };
 
 class ElidingComboBox final : public QComboBox {
@@ -1011,6 +1010,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   const auto export_button = [&](const char* label, const char* glyph, auto callback, const char* command = nullptr, QKeySequence shortcut = {}) {
     auto* button = new ExportToolButton(toolbar);
     button->setAutoRaise(false);
+    button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     set_themed_style(*button, QStringLiteral(
         "QToolButton {background:@button_bg;color:@text_primary;border:1px solid @button_border;"
         "border-radius:4px;padding:3px 5px;margin:0 1px;}"
@@ -1027,10 +1027,18 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     class Glyph final : public QLabel {
     public:
       Glyph(QWidget* parent, QIcon glyph):QLabel(parent), icon(std::move(glyph)){setFixedSize(16,16);}
-      void paintEvent(QPaintEvent*) override {QPainter p(this);icon.paint(&p,rect(),Qt::AlignCenter,isEnabled()?QIcon::Normal:QIcon::Disabled);}
+      void paintEvent(QPaintEvent*) override {
+        auto image = icon.pixmap(size(), devicePixelRatioF());
+        QPainter tint(&image);
+        tint.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        tint.fillRect(rect(), isEnabled() ? theme().text_primary : theme().text_secondary);
+        tint.end();
+        QPainter painter(this);
+        painter.drawPixmap(rect(), image);
+      }
       QIcon icon;
     };
-    auto* icon = new Glyph(button,QIcon(new PaletteGlyph(themed_svg_icon(QString::fromLatin1(glyph)))));
+    auto* icon = new Glyph(button,themed_svg_icon(QString::fromLatin1(glyph)));
     auto* title = new QLabel(button);
     auto* badge = new QLabel(button);
     badge->setObjectName("studioExportShortcut");
@@ -1045,7 +1053,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
       const auto key = action->shortcut().toString(QKeySequence::NativeText);
       title->setText(action->text());
       badge->setText(key);
-      badge->setVisible(button->window()->width() >= 1650 && !key.isEmpty());
+      badge->setVisible(!key.isEmpty());
       icon->update();
       button->setAccessibleName(action->text());
       button->setToolTip(key.isEmpty() ? action->text() : action->text() + " · " + key);
@@ -3776,7 +3784,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
        CanvasTool::Eraser, CanvasTool::Line}));
   auto* brush_softness = new QSpinBox(toolbar);
   brush_softness->setObjectName(QStringLiteral("brushSoftnessSpin"));
-  brush_softness->setRange(0, 100);
+  brush_softness->setRange(0, 150);
   brush_softness->setValue(canvas_defaults->brush_softness());
   brush_softness->setSuffix(percent_suffix());
   configure_toolbar_spinbox(brush_softness, 52);

@@ -642,6 +642,15 @@ class FocusTools final : public QWidget {
     });
     connect(detail, &QMenu::aboutToHide, trackProbe, &QTimer::stop);
     connect(detail, &QMenu::aboutToHide, trackTimeout, &QTimer::stop);
+    auto* retryAction = new QWidgetAction(detail);
+    auto* retry = new QPushButton(label("重新加载曲目", "Reload tracks"), detail);
+    retryAction->setDefaultWidget(retry);
+    detail->addAction(retryAction);
+    connect(retry, &QPushButton::clicked, tracks, [trackProbe, trackTimeout, loadTracks] {
+      trackProbe->start(900);
+      trackTimeout->start(12000);
+      loadTracks();
+    });
     trackProbe->start(900);
     trackTimeout->start(12000);
     loadTracks();
@@ -695,6 +704,12 @@ class FocusTools final : public QWidget {
     connect(previous, &QToolButton::clicked, player, [command] { command(QStringLiteral("prev")); });
     connect(play, &QToolButton::clicked, player, [this] { setRadioPlaying(!radioPlaying_); });
     connect(next, &QToolButton::clicked, player, [command] { command(QStringLiteral("next")); });
+    auto* playlist = new QToolButton(player);
+    playlist->setText(label("曲目列表", "Tracks"));
+    buttons->addWidget(playlist);
+    connect(playlist, &QToolButton::clicked, menu, [this, menu, playlist, window] {
+      showRadioTracks(menu, playlist, window);
+    });
     buttons->addStretch();
     auto* modes = new QComboBox(player);
     modes->setAccessibleName(label("播放方式", "Playback mode"));

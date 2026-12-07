@@ -126,6 +126,7 @@
 #include <QTimer>
 #include <QThread>
 #include <QToolBar>
+#include <QContextMenuEvent>
 #include <QToolButton>
 #include <QTreeWidget>
 #include <QUuid>
@@ -1110,7 +1111,7 @@ public:
     const auto thumbs = w.findChildren<QPushButton*>("releaseFigureTab");
     auto* figure = w.findChild<QWidget*>("releaseFigureImage");
     auto* figureCaption = w.findChild<QLabel*>("releaseFigureCaption");
-    require(thumbs.size()>=9 && figure && figure->isVisible(),"multiple current release illustrations");
+    require(thumbs.size()>=2 && figure && figure->isVisible(),"multiple current release illustrations");
     require(!thumbs.front()->text().contains(QStringLiteral("浅色")),"the release gallery opens on a feature, not a theme sample");
     const auto firstCaption = figureCaption->text();
     thumbs.back()->click();
@@ -1387,6 +1388,26 @@ public:
     w.select_layers_in_layer_list({original_layer},original_layer);
     require(verify_glyph(),"unselected text layer has glyph");
     w.session().advance_revision();
+    QTimer::singleShot(25, &w, [&w] {
+      auto* box = w.findChild<QMessageBox*>("saveChangesMessageBox");
+      require(box && box->button(QMessageBox::Save)->text().contains("(Y)") &&
+              box->button(QMessageBox::Discard)->text().contains("(N)"), "close dialog advertises letter keys");
+      auto* rename = box->findChild<QPushButton*>("renameFromImage");
+      require(rename, "close dialog offers image rename");
+      QTimer::singleShot(50, &w, [&w] {
+        auto* dialog = w.findChild<QDialog*>("patchyRenameFileDialog");
+        require(dialog, "rename opens the existing document naming dialog");
+        dialog->reject();
+        QTimer::singleShot(50, &w, [&w] {
+          auto* confirmation = w.findChild<QMessageBox*>("saveChangesMessageBox");
+          require(confirmation, "canceling rename returns to save confirmation");
+          QKeyEvent cancel(QEvent::KeyPress, Qt::Key_C, Qt::NoModifier);
+          QApplication::sendEvent(confirmation, &cancel);
+        });
+      });
+      rename->click();
+    });
+    require(!w.close_active_document() && w.session().title == "Daily", "rename alone never closes the document");
     auto choose_daily = [&] {
       QTimer::singleShot(25, &w, [&w,capture] {
         auto* prompt = w.findChild<QMessageBox*>("saveChangesMessageBox");
@@ -1892,6 +1913,48 @@ public:
     (void)file;
 #endif
   }
+  static void check_misans_transfer(const QString& dir) {
+    MainWindow w;
+    w.show();
+    Document source(480, 200, PixelFormat::rgba8());
+    source.add_pixel_layer("Base", PixelBuffer(480, 200, PixelFormat::rgba8()));
+    w.add_document_session(std::move(source), "Source");
+    w.add_text_at({20, 70});
+    auto* edit = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    edit->insertPlainText("MiSans 画笔");
+    edit->selectAll();
+    w.apply_text_family_to_editor(*edit, "MiSans");
+    w.apply_text_style_to_editor(*edit, "Semibold");
+    w.commit_active_text_editor();
+    const auto path = dir + "/font-transfer.psd";
+    require(w.save_document_to_path(path), "write source PSD");
+    auto reopened = psd::DocumentIo::read_file(path.toStdString());
+    w.add_document_session(std::move(reopened), "Source PSD");
+    const auto srcId = w.session().session_id;
+    const auto textId = w.document().layers().back().id();
+    Document destination(600, 400, PixelFormat::rgba8());
+    destination.add_pixel_layer("Base", PixelBuffer(600, 400, PixelFormat::rgba8()));
+    w.add_document_session(std::move(destination), "Destination");
+    require(w.duplicate_layers_to_session(srcId, {textId}, w.session().session_id, {}), "OneStep layer transfer");
+    const auto copied = *w.document().active_layer_id();
+    for (const auto* face : {"Semibold", "Bold", "Medium", "Semibold"}) {
+      w.edit_text_layer(copied);
+      edit = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+      require(edit, "transferred text remains editable");
+      edit->selectAll();
+      w.apply_text_style_to_editor(*edit, face);
+      w.commit_active_text_editor();
+      w.edit_text_layer(copied);
+      edit = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+      edit->selectAll();
+      const auto raw = QRawFont::fromFont(edit->textCursor().charFormat().font());
+      if (raw.styleName().compare(face, Qt::CaseInsensitive) != 0)
+        throw std::runtime_error(QString("requested %1, reopened as %2").arg(face,raw.styleName()).toStdString());
+      require(w.text_style_combo_->currentText().compare(face,Qt::CaseInsensitive)==0, "reopened weight in picker");
+      w.commit_active_text_editor();
+    }
+    std::cout << "PASS OneStep MiSans Semibold/Bold/Medium/Semibold PSD transfer and re-edit" << std::endl;
+  }
   static void check_character_font_weights() {
     QWidget parent;
     std::unique_ptr<QComboBox> picker(make_character_font_combo(&parent));
@@ -2180,6 +2243,19 @@ public:
             accountResources->isVisible() && accountLeft->geometry().right()<accountEditor->x() &&
             accountEditor->geometry().right()<accountResources->x(),
             "the API workbench shows three separate columns and the provider presets");
+    auto* official = accountResources->findChild<QLabel*>("apiOfficialLinks");
+    const auto selectAccount = [&](const QString& prefix) {
+      const auto matches = accounts->findItems(prefix, Qt::MatchStartsWith);
+      require(!matches.isEmpty(), "built-in account exists");
+      accounts->setCurrentItem(matches.front());
+    };
+    selectAccount("Grok Imagine");
+    require(official && official->openExternalLinks() && official->text().contains("console.x.ai/") &&
+            official->text().contains("docs.grok.com/developers/models"), "Grok links use the direct provider");
+    selectAccount("MiniMax Image");
+    require(official->text().contains("platform.minimax.io/") && !official->text().contains("console.x.ai"),
+            "switching accounts updates official links");
+    accounts->setCurrentRow(0);
     const auto initialKey = key->text();
     require(key->echoMode()==QLineEdit::Password && reveal && save, "the workbench masks the key");
     reveal->click();
@@ -2248,7 +2324,15 @@ public:
     require(size->view()->viewport()->width() >= combo_list_entry_width(*size, wide_option),
             "size popup fits the full experimental size label");
     size->hidePopup();
-    panel->findChild<QPlainTextEdit*>("imageStudioPrompt")->setPlainText("A green square");
+    auto* editor = panel->findChild<QPlainTextEdit*>("imageStudioPrompt");
+    editor->setPlainText("A green square");
+    editor->selectAll();
+    auto* library = panel->findChild<QPushButton*>("imageStudioPromptLibrary");
+    require(library && library->menu()->actions().size() == 5, "prompt library categories available");
+    library->menu()->actions().first()->menu()->actions().first()->trigger();
+    require(editor->toPlainText().startsWith("A green square\nKeep the subject"), "append preserves selected original text");
+    editor->undo();
+    require(editor->toPlainText() == "A green square", "one undo removes only the inserted phrase");
     auto* generate = panel->findChild<QPushButton*>("imageStudioGenerate");
     require(until([&] { return generate->isEnabled(); }), "connection check finishes");
     generate->click();
@@ -2275,7 +2359,17 @@ public:
     require(window.openai_target_session_id()==sourceId && window.openai_canvas_size()==QSize(64,64),
             "insertion preserves the source canvas");
     for (auto* button : panel->findChildren<QPushButton*>())
+      if (button->text()=="Insert as Smart Object") button->click();
+    const auto active = window.document().active_layer_id();
+    const auto* fitted = active ? window.document().find_layer(*active) : nullptr;
+    const auto geometry = fitted ? smart_object_placement_from_layer(*fitted) : std::nullopt;
+    require(geometry && std::abs(geometry->transform[0]) < 0.001 &&
+            std::abs(geometry->transform[2] - 64) < 0.001 &&
+            std::abs(geometry->transform[5] - geometry->transform[1] - 64.0 * 11 / 23) < 0.001,
+            "smaller generated result spans canvas width with proportional height");
+    for (auto* button : panel->findChildren<QPushButton*>())
       if (button->text()=="Open as new document") button->click();
+    require(window.session().title == "gpt-A green square", "new document uses the selected task name");
     require(window.openai_target_session_id()!=sourceId && window.openai_canvas_size()==QSize(23,11),
             "second result opens as a separate document at its native size");
     auto* services = panel->findChild<QComboBox*>("imageStudioService");
@@ -2299,6 +2393,26 @@ public:
     const auto* placed=window.document().find_layer(picked.front());
     require(placed && layer_is_smart_object(*placed) && placed->bounds().width==23 && placed->bounds().height==11,
             "smart insertion uses native pixel dimensions");
+    require(panel->findChild<QListWidget*>("imageStudioBatchResults")->count() == 3 &&
+            panel->findChild<QLabel*>("imageStudioSelectedModels")->text().contains(services->itemText(1)),
+            "all selected models and batch results remain available");
+    services->setItemData(1, Qt::Unchecked, Qt::CheckStateRole);
+    editor->setPlainText("First pending group");
+    generate->click();
+    require(generate->isEnabled() && services->isEnabled(), "draft controls stay usable during generation");
+    editor->setPlainText("Another group");
+    generate->click();
+    QKeyEvent escapeKey(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+    QApplication::sendEvent(panel, &escapeKey);
+    require(!panel->isVisible(), "Escape hides the studio");
+    require(until([&]{ return tasks->count() == 9 && !tasks->item(8)->icon().isNull(); }),
+            "both pending groups finish with the window closed");
+    entry->click();
+    require(panel->isVisible() && editor->toPlainText() == "Another group" && generateCalls == 4,
+            "reopen restores draft and task history");
+    panel->close();
+    entry->click();
+    require(panel->isVisible() && tasks->count() == 9, "window close also preserves the session");
     panel->close();
     std::cout << "PASS independent image studio connection, request, selected result insertion and independent original-size document" << std::endl;
   }
@@ -3177,6 +3291,36 @@ public:
         std::unique_ptr<QMenu> panelMenu(w.createPopupMenu());
         require(panelMenu->actions().front()->text() == QStringLiteral("Show icons only") &&
                 panelMenu->actions().front()->isCheckable(), "icons-only toggle comes first");
+        auto* options = w.findChild<QToolBar*>("Options");
+        auto badges = options->findChildren<QLabel*>("studioExportShortcut");
+        require(badges.size() == 3, "three export toolbar buttons");
+        for (auto* badge : badges) {
+          auto* button = badge->parentWidget();
+          const auto center = button->rect().center();
+          QContextMenuEvent context(QContextMenuEvent::Mouse, center, button->mapToGlobal(center));
+          QApplication::sendEvent(button, &context);
+          auto* popup = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+          require(popup && popup->objectName() == "toolbarPanelMenu", "right-click on each export button opens the shared menu");
+          popup->close();
+        }
+        for (const auto theme : {ColorSchemePreference::Light, ColorSchemePreference::Dark}) {
+          ThemeManager::instance().set_preference(theme, false);
+          QApplication::processEvents();
+          for (const bool compact : {true, false, true}) {
+            panelMenu->actions().front()->setChecked(compact);
+            QApplication::processEvents();
+            for (auto* badge : badges) {
+              auto* caption = badge->parentWidget()->layout()->itemAt(1)->widget();
+              require(caption->isHidden() == compact, "export captions share feature display mode");
+              require(badge->isHidden() == badge->text().isEmpty(), "shortcut remains visible in both modes");
+            }
+          }
+          const auto out = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+          if (!out.isEmpty()) {
+            const auto scheme = theme == ColorSchemePreference::Light ? "light" : "dark";
+            options->grab().save(out + "/export-toolbar-" + scheme + ".png");
+          }
+        }
         auto* reference = w.findChild<QWidget*>("studioPinDropZone");
         auto* studio = w.findChild<QWidget*>("studioImageGeneration");
         require(reference && studio && reference->width() >= 64 &&
@@ -4747,7 +4891,9 @@ public:
     const auto check = [&](QComboBox* combo, QAbstractItemView* list, const QModelIndex& index) {
       require(combo && list && index.isValid(), "font list entry");
       list->entered(index);
-      QApplication::processEvents();
+      QEventLoop hoverDelay;
+      QTimer::singleShot(150, &hoverDelay, &QEventLoop::quit);
+      hoverDelay.exec();
       require(!w.canvas_->property("fontPreviewImage").value<QImage>().isNull(), "canvas renders hover candidate");
       require(w.document().find_layer(id)->metadata() == initial, "hover preserves text metadata");
       combo->hidePopup();
@@ -6072,6 +6218,7 @@ int main(int argc, char **argv) {
     if(argc==2 && QByteArray(argv[1])=="--check-ocr-bursts"){patchy::ui::StudioActionTest::check_ocr_bursts();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-release-panels"){patchy::ui::StudioActionTest::check_release_panels();return 0;}
     if(argc==3 && QByteArray(argv[1])=="--check-calibrated-amount"){patchy::ui::StudioActionTest::check_calibrated_amount(QString::fromLocal8Bit(argv[2]));return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-misans-transfer"){patchy::ui::StudioActionTest::check_misans_transfer(tmp.path());return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-character-font-weights"){patchy::ui::StudioActionTest::check_character_font_weights();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-picker-and-pin"){patchy::ui::StudioActionTest::check_picker_and_pin();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-image-studio"){patchy::ui::StudioActionTest::check_image_studio();return 0;}

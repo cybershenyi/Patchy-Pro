@@ -5610,7 +5610,9 @@ QWidget* MainWindow::shape_boolean_buttons(QWidget* parent, QComboBox* draw_mode
 QWidget* MainWindow::build_studio_shape_properties() {
   auto* panel = new QWidget;
   auto* layout = new QVBoxLayout(panel);
-  layout->setContentsMargins(5, 5, 5, 5);
+  layout->setContentsMargins(5, 3, 5, 3);
+  layout->setAlignment(Qt::AlignTop);
+  layout->setSpacing(4);
   layout->addWidget(shape_boolean_buttons(panel));
   const auto selected = [this]() -> const Layer* {
     if (!has_active_document()) return nullptr;
@@ -5631,7 +5633,9 @@ QWidget* MainWindow::build_studio_shape_properties() {
     set_themed_style(*box,QStringLiteral("QGroupBox {border:1px solid @panel_card_border;border-radius:4px;margin-top:3px;}"));
     layout->addWidget(box);
     auto* form = new QFormLayout(box);
-    form->setContentsMargins(8, 5, 8, 6);
+    form->setContentsMargins(7, 4, 7, 4);
+    form->setVerticalSpacing(3);
+    box->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
     form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     return form;
   };

@@ -35,7 +35,7 @@ constexpr int kSwatchSize = 22;
 constexpr int kGlyphSize = 14;
 // QToolBar#toolPalette's border-right (main_window_theme.cpp).
 constexpr int kPaletteBorder = 1;
-constexpr int kLedgerHeight = 52;
+constexpr int kLedgerHeight = 30;
 constexpr int kCompactLedgerHeight = 32;
 constexpr int kArchiveHeight = 89;
 constexpr int kCompactArchiveHeight = 77;
@@ -385,11 +385,8 @@ void ToolPaletteFooter::configure_ledger(std::function<QJsonObject()> current, s
   auto* rows=new QVBoxLayout(ledger_rows_);
   rows->setContentsMargins(3,3,3,2);
   rows->setSpacing(3);
-  ledger_customer_=new QLineEdit(ledger_rows_);
   ledger_fee_=new QLineEdit(ledger_rows_);
-  ledger_customer_->setObjectName("projectLedgerCustomer");
   ledger_fee_->setObjectName("projectLedgerFee");
-  ledger_customer_->setMaxLength(150);
   ledger_fee_->setMaxLength(20);
   set_themed_style(*ledger_rows_,QStringLiteral(
       "QWidget#projectLedgerFields{background:transparent;border:0;}"
@@ -399,7 +396,6 @@ void ToolPaletteFooter::configure_ledger(std::function<QJsonObject()> current, s
       "QLineEdit#projectLedgerFee{padding:1px 2px;}"
       "QToolButton#projectLedgerSave{min-width:0;min-height:0;padding:0;background:transparent;border:1px solid transparent;border-radius:5px;}"
       "QToolButton#projectLedgerSave:hover{background:@button_hover_bg;border-color:@accent;}"));
-  rows->addWidget(ledger_customer_,1);
   auto* paymentRow = new QHBoxLayout;
   paymentRow->setSpacing(2);
   auto* yuan = new QLabel(QStringLiteral("¥"),ledger_rows_);
@@ -429,8 +425,8 @@ void ToolPaletteFooter::configure_ledger(std::function<QJsonObject()> current, s
   bounce->setStartValue(QSize(11, 11));
   bounce->setKeyValueAt(0.45, QSize(16, 16));
   bounce->setEndValue(QSize(12, 12));
-  for (auto* input : {ledger_customer_, ledger_fee_}) {
-    connect(input, &QLineEdit::textEdited, saveButton, [saveButton, makeCheck, bounce] {
+  {
+    connect(ledger_fee_, &QLineEdit::textEdited, saveButton, [saveButton, makeCheck, bounce] {
       bounce->stop();
       saveButton->setIconSize({12, 12});
       saveButton->setIcon(makeCheck(false));
@@ -438,24 +434,10 @@ void ToolPaletteFooter::configure_ledger(std::function<QJsonObject()> current, s
   }
   paymentRow->addWidget(saveButton);
   rows->addLayout(paymentRow,1);
-  const auto openDetails=[this] {
-    if (auto edited=project_ledger::edit(window(),ledger_current_())) ledger_save_(std::move(*edited));
-    refresh_ledger(true,true);
-  };
-  for (auto* input : {ledger_customer_,ledger_fee_}) {
-    input->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
-    input->setContextMenuPolicy(Qt::CustomContextMenu);
-    connect(input,&QLineEdit::customContextMenuRequested,this,[input,openDetails](const QPoint& pos) {
-      std::unique_ptr<QMenu> menu(input->createStandardContextMenu());
-      menu->addSeparator();
-      menu->addAction(project_ledger::label("订单详情","Order details"),input,openDetails);
-      menu->exec(input->mapToGlobal(pos));
-    });
-  }
+  ledger_fee_->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
   const auto commit = [this, saveButton, makeCheck, bounce] {
     if (!ledger_rows_->isVisible()) return;
     auto order=ledger_current_();
-    if (ledger_customer_->isModified()) order["customer"]=ledger_customer_->text().trimmed();
     if (ledger_fee_->isModified()) {
       order["currency"] = QStringLiteral("CNY");
       if (ledger_fee_->text().trimmed().isEmpty()) order.remove("fee");
@@ -466,8 +448,7 @@ void ToolPaletteFooter::configure_ledger(std::function<QJsonObject()> current, s
         return;
       }
     }
-    if ((!ledger_customer_->isModified() && !ledger_fee_->isModified()) || !ledger_save_(order)) return;
-    ledger_customer_->setModified(false);
+    if (!ledger_fee_->isModified() || !ledger_save_(order)) return;
     ledger_fee_->setModified(false);
     refresh_ledger(true);
     saveButton->setIcon(makeCheck(true));
@@ -476,7 +457,6 @@ void ToolPaletteFooter::configure_ledger(std::function<QJsonObject()> current, s
                        project_ledger::label("已保存", "Saved"), saveButton, QRect(), 1500);
   };
   connect(saveButton,&QToolButton::clicked,this,commit);
-  connect(ledger_customer_,&QLineEdit::editingFinished,this,commit);
   connect(ledger_fee_,&QLineEdit::editingFinished,this,commit);
   refresh_ledger(false);
 }
@@ -484,7 +464,6 @@ void ToolPaletteFooter::configure_ledger(std::function<QJsonObject()> current, s
 void ToolPaletteFooter::refresh_ledger(bool active, bool replaceDraft) {
   if (!ledger_rows_) return;
   const auto order=active ? ledger_current_() : QJsonObject{};
-  if (!active || replaceDraft || !ledger_customer_->isModified()) ledger_customer_->setText(order["customer"].toString());
   if (!active || replaceDraft || !ledger_fee_->isModified()) ledger_fee_->setText(order["fee"].isDouble() ? project_ledger::units(order["fee"].toInteger()) : QString());
   retranslate_ledger();
   if (ledger_active_ == active) return;
@@ -498,15 +477,12 @@ void ToolPaletteFooter::retranslate_ledger() {
   const auto title = project_ledger::label("项目记账", "Project ledger");
   ledger_button_->setToolTip(title);
   ledger_button_->setAccessibleName(title);
-  ledger_customer_->setPlaceholderText(project_ledger::label("客户名","Client"));
   ledger_fee_->setPlaceholderText(QStringLiteral("0.00"));
   if (auto* save=ledger_rows_->findChild<QToolButton*>("projectLedgerSave")) {
     save->setToolTip(project_ledger::label("保存记账","Save order"));
     save->setAccessibleName(save->toolTip());
   }
-  ledger_customer_->setToolTip(project_ledger::label("客户名 · 右键打开订单详情","Customer · Right-click for order details"));
-  ledger_fee_->setToolTip(project_ledger::label("项目记账 · 输入人民币金额并点右侧勾保存 · 右键查看详情","Project ledger · Enter a CNY amount and click the checkmark to save"));
-  ledger_customer_->setAccessibleName(project_ledger::label("客户昵称","Customer"));
+  ledger_fee_->setToolTip(project_ledger::label("项目记账 · 输入人民币金额并点右侧勾保存","Project ledger · Enter a CNY amount and click the checkmark to save"));
   ledger_fee_->setAccessibleName(project_ledger::label("订单金额","Agreed fee"));
 }
 
@@ -545,7 +521,7 @@ void ToolPaletteFooter::set_single_column(bool single_column) {
 }
 
 bool ToolPaletteFooter::ledger_visible() const {
-  return ledger_active_ && app_settings().value("studio/showLedgerOnWelcome", true).toBool();
+  return ledger_active_ && app_settings().value("studio/showLedgerOnWelcome", false).toBool();
 }
 
 void ToolPaletteFooter::update_ledger_layout() {

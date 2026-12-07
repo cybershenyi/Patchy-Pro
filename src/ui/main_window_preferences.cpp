@@ -670,8 +670,10 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
   application_form->addRow(popup_labels_zh ? QStringLiteral("弹窗位置") : QStringLiteral("Popup position"), popup_position);
   auto* ledger_on_welcome = new QCheckBox(popup_labels_zh ? QStringLiteral("显示项目记账（编辑器和欢迎页）") :
                                                          QStringLiteral("Show project ledger in the editor and on the welcome page"), application_group);
-  ledger_on_welcome->setChecked(app_settings().value("studio/showLedgerOnWelcome", true).toBool());
+  ledger_on_welcome->setChecked(app_settings().value("studio/showLedgerOnWelcome", false).toBool());
+#ifdef Q_OS_WASM
   application_form->addRow(ledger_on_welcome);
+#endif
 
 
   // A number field that takes any whole percent in the range, with - and + buttons in 5%
@@ -799,7 +801,7 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
   delay_seconds->setAccessibleName(delay_check->text());
   for (int seconds=2; seconds<=5; ++seconds) delay_seconds->addItem(tr("%1 s").arg(seconds),seconds);
   delay_check->setChecked(settings.value("imageServices/delaySubmission",true).toBool());
-  delay_seconds->setCurrentIndex(std::clamp(settings.value("imageServices/delaySeconds",3).toInt(),2,5)-2);
+  delay_seconds->setCurrentIndex(std::clamp(settings.value("imageServices/delaySeconds",2).toInt(),2,5)-2);
   delay_seconds->setEnabled(delay_check->isChecked());
   connect(delay_check,&QCheckBox::toggled,delay_seconds,&QWidget::setEnabled);
   delay_layout->addWidget(delay_check);
@@ -998,52 +1000,66 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
   application_form->addRow(english_font_names_check);
   auto fontLinks = custom_keyword_fonts();
   const bool keywordZh = current_language.startsWith("zh");
-  auto* keywordButton = new QPushButton(keywordZh ? "字体关键词关联…" : "Font keyword associations…", application_group);
-  application_form->addRow(keywordButton);
-  connect(keywordButton, &QPushButton::clicked, keywordButton, [&, keywordButton, keywordZh]{
-    QDialog editor(keywordButton);
-    editor.setWindowTitle(keywordButton->text());
-    auto* layout = new QVBoxLayout(&editor);
-    auto* table = new QTreeWidget(&editor);
-    table->setHeaderLabels({keywordZh ? "关键词" : "Keyword", keywordZh ? "关联字体" : "Fonts"});
-    table->header()->setStretchLastSection(true);
-    layout->addWidget(table);
-    QVariantMap draft = fontLinks;
-    const auto reload = [&]{
-      table->clear();
-      auto keys = draft.keys();
-      for (const auto* key : {"苹果","小米","华为","微信","支付宝","美团","抖音","京东","淘宝","vivo","OPPO"}) keys << QString::fromUtf8(key);
-      keys.removeDuplicates(); keys.sort();
-      for (const auto& key : keys) {
-        auto fonts = font_app_search_families(key);
-        const auto brand = font_brand_search_family(key);
-        if (!brand.isEmpty()) fonts << brand;
-        fonts << draft.value(key.toCaseFolded()).toStringList();
-        fonts.removeDuplicates();
-        new QTreeWidgetItem(table, {key, fonts.join("、")});
+  auto [fontPage, fontLayout] = make_tab_page(page_stack);
+  auto* fontHost = fontLayout->parentWidget();
+  fontLayout->addWidget(missing_fonts_check);
+  fontLayout->addWidget(english_font_names_check);
+  auto* table = new QTreeWidget(fontHost);
+  table->setHeaderLabels({keywordZh ? "搜索关键词" : "Search keyword", keywordZh ? "关联字体" : "Associated font"});
+  table->setRootIsDecorated(false);
+  fontLayout->addWidget(table,1);
+  const auto reloadLinks = [&, table] {
+    table->clear();
+    QStringList keys = fontLinks.keys();
+    for (const auto* key : {"苹果","小米","华为","微信","支付宝","美团","抖音","京东","淘宝","vivo","oppo"}) keys << QString::fromUtf8(key);
+    keys.removeDuplicates(); keys.sort();
+    for (const auto& key : keys) {
+      auto fonts = builtin_app_search_families(key);
+      const auto brand = font_brand_search_family(key);
+      if (!brand.isEmpty()) fonts << brand;
+      const auto custom = fontLinks.value(key).toStringList();
+      fonts << custom;
+      fonts.removeDuplicates();
+      for (const auto& face : fonts) {
+        auto* item = new QTreeWidgetItem(table,{key,face});
+        item->setData(0,Qt::UserRole,custom.contains(face));
       }
-    };
-    reload();
-    auto* fields = new QHBoxLayout;
-    auto* word = new QLineEdit(&editor);
-    word->setPlaceholderText(keywordZh ? "软件或品牌关键词" : "App or brand keyword");
-    auto* font = new QFontComboBox(&editor);
-    auto* add = new QPushButton(keywordZh ? "添加关联" : "Add association", &editor);
-    fields->addWidget(word); fields->addWidget(font); fields->addWidget(add); layout->addLayout(fields);
-    connect(table, &QTreeWidget::itemClicked, &editor, [=](QTreeWidgetItem* item){ word->setText(item->text(0)); });
-    connect(add, &QPushButton::clicked, &editor, [&]{
-      const auto key = word->text().trimmed().toCaseFolded();
-      if (key.isEmpty()) return;
-      auto values = draft.value(key).toStringList();
-      values << font->currentFont().family(); values.removeDuplicates(); draft.insert(key, values);
-      reload();
-    });
-    auto* actions = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &editor);
-    layout->addWidget(actions);
-    connect(actions, &QDialogButtonBox::accepted, &editor, &QDialog::accept);
-    connect(actions, &QDialogButtonBox::rejected, &editor, &QDialog::reject);
-    editor.resize(580, 420);
-    if (editor.exec() == QDialog::Accepted) fontLinks = draft;
+    }
+  };
+  reloadLinks();
+  auto* fields = new QHBoxLayout;
+  auto* word = new QLineEdit(fontHost);
+  word->setPlaceholderText(keywordZh ? "软件或品牌关键词" : "App or brand keyword");
+  auto* fontChoice = new QFontComboBox(fontHost);
+  auto* addLink = new QPushButton(keywordZh ? "添加关联" : "Add association",fontHost);
+  auto* removeLink = new QPushButton(keywordZh ? "移除关联" : "Remove association",fontHost);
+  fields->addWidget(word); fields->addWidget(fontChoice,1);
+  fontLayout->addLayout(fields);
+  auto* linkActions = new QHBoxLayout;
+  linkActions->addWidget(addLink); linkActions->addWidget(removeLink); linkActions->addStretch();
+  fontLayout->addLayout(linkActions);
+  removeLink->setEnabled(false);
+  connect(table,&QTreeWidget::currentItemChanged,fontHost,[=](QTreeWidgetItem* row){
+    removeLink->setEnabled(row && row->data(0,Qt::UserRole).toBool());
+    if (row) word->setText(row->text(0));
+  });
+  connect(addLink,&QPushButton::clicked,fontHost,[&]{
+    const auto key=word->text().trimmed().toCaseFolded();
+    const auto face=fontChoice->currentFont().family();
+    if (key.isEmpty() || face.isEmpty()) return;
+    auto values=fontLinks.value(key).toStringList();
+    if (!values.contains(face)) values << face;
+    fontLinks.insert(key,values);
+    reloadLinks();
+  });
+  connect(removeLink,&QPushButton::clicked,fontHost,[&]{
+    const auto* row=table->currentItem();
+    if (!row || !row->data(0,Qt::UserRole).toBool()) return;
+    const auto key=row->text(0);
+    auto values=fontLinks.value(key).toStringList();
+    values.removeAll(row->text(1));
+    if (values.isEmpty()) fontLinks.remove(key); else fontLinks.insert(key,values);
+    reloadLinks();
   });
   auto* missing_links_check = new WrappingCheckBox(
       tr("Show the Missing Linked Files dialog when opening a document with missing linked files"), application_group);
@@ -1395,6 +1411,7 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
   application_layout->addWidget(development_group);
   application_layout->addStretch(1);
   add_page(application_page, tr("Application"), QStringLiteral("application"));
+  add_page(fontPage,keywordZh ? "字体" : "Fonts","fonts");
 
 #ifndef Q_OS_WASM
   auto [scratch_page, scratch_layout] = make_tab_page(page_stack);
@@ -2582,6 +2599,24 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
   };
   connect(authorButton,&QPushButton::clicked,backupPage,[switchPreset]{switchPreset(true);});
   connect(resetButton,&QPushButton::clicked,backupPage,[switchPreset]{switchPreset(false);});
+  backupLayout->addWidget(ledger_on_welcome);
+  auto* ledgerExport = new QPushButton(presetLabel("导出全部记账数据…","Export all ledger records…"),backupPage);
+  backupLayout->addWidget(ledgerExport,0,Qt::AlignLeft);
+  connect(ledgerExport,&QPushButton::clicked,backupPage,[&dialog,presetLabel] {
+    const auto title = presetLabel("导出全部记账数据","Export all ledger records");
+    const auto path = get_save_file_name(&dialog,title,QStringLiteral("Patchy-Ledger.json"),QStringLiteral("JSON (*.json)"));
+    if (path.isEmpty()) return;
+    const auto raw = app_settings().value("studio/ledger/orders").toByteArray();
+    const auto records = raw.isEmpty() ? QJsonDocument(QJsonObject{}) : QJsonDocument::fromJson(raw);
+    if (!records.isObject()) {
+      show_critical_message(&dialog,title,presetLabel("账本数据无法读取。","Could not read ledger records."));
+      return;
+    }
+    QSaveFile file(path);
+    const auto bytes = records.toJson(QJsonDocument::Indented);
+    if (!file.open(QIODevice::WriteOnly) || file.write(bytes)!=bytes.size() || !file.commit())
+      show_critical_message(&dialog,title,file.errorString());
+  });
   auto* backupTitle = new QLabel(tr("Choose what to back up"),backupPage);
   backupLayout->addWidget(backupTitle);
   const QStringList backupLabels{tr("Hotkeys"),tr("Workspace"),tr("Recorded actions"),tr("Application and tool preferences")};

@@ -1665,7 +1665,11 @@ void MainWindow::set_active_layer_from_selection() {
     if (!previous_active.has_value() || *previous_active != id) {
       doc.set_active_layer(id);
       if (canvas_ != nullptr) {
-        canvas_->set_layer_edit_target(CanvasWidget::LayerEditTarget::Content);
+        const auto* selected = std::as_const(doc).find_layer(id);
+        const bool paint_mask = (current_tool_ == CanvasTool::Brush || current_tool_ == CanvasTool::Fill) &&
+                                selected && selected->mask() && layer_is_smart_object(*selected);
+        canvas_->set_layer_edit_target(paint_mask ? CanvasWidget::LayerEditTarget::Mask
+                                                 : CanvasWidget::LayerEditTarget::Content);
       }
       // The Paths panel's transient layer-path row (and its Photoshop-style
       // auto-targeting) follows the active layer.

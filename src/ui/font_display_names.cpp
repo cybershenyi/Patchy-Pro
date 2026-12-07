@@ -374,7 +374,7 @@ bool money_font_search(const QString& query) {
   return aliases.contains(query.trimmed().toCaseFolded());
 }
 
-static QStringList builtin_app_search_families(const QString& query) {
+QStringList builtin_app_search_families(const QString& query) {
   if (money_font_search(query)) {
     return {QStringLiteral("WeChat Sans Std"), QStringLiteral("AlibabaSans102 V2 Num_Alipay")};
   }

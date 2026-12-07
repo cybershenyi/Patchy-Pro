@@ -171,6 +171,7 @@ constexpr int kHistoryDockPreferredHeight = 190;
 // Properties opens at this height and has no cap: its divider drags it as tall as the
 // column allows (local issue 025).
 constexpr int kPropertiesDockPreferredHeight = 230;
+
 constexpr int kPaletteDockPreferredHeight = 320;
 // The Color panel stays compact: a short field reads fine and leaves the height to Layers.
 constexpr int kColorDockPreferredHeight = 170;
@@ -1972,7 +1973,9 @@ void MainWindow::create_docks() {
     }
     const auto editing_mask_already =
         was_active && canvas_->layer_edit_target() == CanvasWidget::LayerEditTarget::Mask;
-    set_layer_edit_target_ui(target == LayerCtrlClickTarget::MaskThumbnail && !editing_mask_already
+    const bool paint_mask = target == LayerCtrlClickTarget::ContentThumbnail && layer->mask() &&
+        layer_is_smart_object(*layer) && (current_tool_ == CanvasTool::Brush || current_tool_ == CanvasTool::Fill);
+    set_layer_edit_target_ui(paint_mask || (target == LayerCtrlClickTarget::MaskThumbnail && !editing_mask_already)
                                  ? CanvasWidget::LayerEditTarget::Mask
                                  : CanvasWidget::LayerEditTarget::Content,
                              true);
@@ -3783,6 +3786,12 @@ void MainWindow::create_docks() {
   if (auto* menu = menuBar()->findChild<QMenu*>("windowMenu"))
     menu->addAction(designDock->toggleViewAction());
   properties_layout->addStretch(0);
+  for (auto* panel : {properties_panel, designPanel}) {
+    for (auto* spin : panel->findChildren<QAbstractSpinBox*>()) {
+      spin->setFocusPolicy(Qt::StrongFocus);
+      spin->setProperty("propertyWheelArmed",false);
+    }
+  }
   properties_scroll->setWidget(properties_panel);
   properties_panel->installEventFilter(this);  // its Show syncs the layer rows
   panel_specs.push_back(PanelSpec{.id = QStringLiteral("propertiesDock"),

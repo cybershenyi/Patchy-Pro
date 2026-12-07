@@ -154,7 +154,7 @@ private:
   bool ledger_active_{false};
   bool ledger_compact_{false};
   QWidget* ledger_rows_{nullptr};
-  QLineEdit *ledger_customer_{nullptr}, *ledger_fee_{nullptr};
+  QLineEdit *ledger_fee_{nullptr};
   std::function<QJsonObject()> ledger_current_;
   std::function<bool(QJsonObject)> ledger_save_;
   double scale_{1.0};

@@ -1093,7 +1093,7 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   auto* ledger=project_ledger::dashboard(this);
   content_layout->addSpacing(ui_text_length(10));
   content_layout->addWidget(ledger);
-  ledger->setVisible(app_settings().value("studio/showLedgerOnWelcome",true).toBool());
+  ledger->setVisible(app_settings().value("studio/showLedgerOnWelcome",false).toBool());
   retranslation_callbacks_.push_back([ledger]{ledger->retranslate();});
   content_layout->addWidget(recent_section_);
   auto* library = new QWidget;

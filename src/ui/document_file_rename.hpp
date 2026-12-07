@@ -33,6 +33,9 @@ struct FileNameParts {
 // also refuses `< > : " | ? *` and a trailing dot or space, macOS `:`.
 [[nodiscard]] QString file_name_problem(const QString& stem, const QString& extension);
 
+bool needs_psd_rename_copy(const QString& path);
+QString save_rename_copy(const QString& folder, const QString& stem, const std::function<bool(const QString&)>& save);
+
 enum class FileRenameStatus { Renamed, SourceMissing, TargetExists, Failed };
 struct FileRenameResult {
   FileRenameStatus status{FileRenameStatus::Failed};

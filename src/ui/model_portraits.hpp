@@ -19,7 +19,7 @@ inline ModelBrand model_brand(const QString& identity) {
     const char* marker;
     ModelBrand brand;
   } aliases[] = {
-    {"deepseek", {"deepseek", 0xFF558EDE}}, {"gpt", {"openai", 0xFF559D84}},
+    {"relay", {"relay", 0xFF9985D6}}, {"deepseek", {"deepseek", 0xFF558EDE}}, {"gpt", {"openai", 0xFF559D84}},
     {"openai", {"openai", 0xFF559D84}}, {"qwen", {"qwen", 0xFF8583DF}},
     {"千问", {"qwen", 0xFF8583DF}}, {"seed", {"seed", 0xFF728BE8}},
     {"豆包", {"seed", 0xFF728BE8}}, {"火山方舟", {"seed", 0xFF728BE8}},

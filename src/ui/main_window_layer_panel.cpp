@@ -2306,9 +2306,11 @@ QWidget* make_layer_row_widget(const Layer& layer, QListWidgetItem* item, QWidge
   }
   if (layer_is_smart_object(layer)) {
     const bool linked = smart_object_lock_reason(layer) == "external";
+    const bool component_master = studio_layer_settings(layer,"pcmp")["master"].toBool();
     auto* smart_badge = add_badge_button(
         QStringLiteral("layerSmartObjectBadgeButton"),
-        linked ? QStringLiteral("smart-object-linked") : QStringLiteral("smart-object"),
+        component_master ? QStringLiteral("component-master") :
+            linked ? QStringLiteral("smart-object-linked") : QStringLiteral("smart-object"),
         linked ? QObject::tr("Linked smart object. Click to open the linked file.")
                : QObject::tr("Smart object. Click to edit its contents."),
         std::move(open_smart_object));

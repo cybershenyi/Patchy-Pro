@@ -124,6 +124,8 @@ inline constexpr char kMoveAutoSelectTargetSettingsKey[] = "tools/moveAutoSelect
 
 class CanvasWidget final : public QWidget {
   Q_OBJECT
+Q_SIGNALS:
+  void idleCropExitRequested(CanvasTool previousTool);
 
 public:
   using LocalToneRange = patchy::ui::LocalToneRange;
@@ -4431,6 +4433,7 @@ private:
   bool selection_alt_at_press_{false};
   bool selection_alt_released_since_press_{false};
   bool selection_square_constrained_{false};
+  CanvasTool tool_before_crop_{CanvasTool::Move};
   CanvasTool tool_{CanvasTool::Brush};
   LayerEditTarget layer_edit_target_{LayerEditTarget::Content};
   ChannelId active_document_channel_id_{0};

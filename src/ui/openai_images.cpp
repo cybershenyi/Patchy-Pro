@@ -1,3 +1,4 @@
+#include <QRegularExpression>
 #include <QUuid>
 #include "ui/openai_images.hpp"
 #include "ui/localization.hpp"
@@ -1439,7 +1440,7 @@ QString environment_api_key() {
   return QProcessEnvironment::systemEnvironment().value(QStringLiteral("OPENAI_API_KEY")).trimmed();
 }
 
-Client::Client(QObject* owner) : owner_(owner), manager_(new QNetworkAccessManager(owner)), base_url_(default_base_url()) {
+Client::Client(QObject* owner, QNetworkAccessManager* network) : owner_(owner), manager_(network ? network : new QNetworkAccessManager(owner)), base_url_(default_base_url()) {
   const auto override_url = QProcessEnvironment::systemEnvironment().value(QStringLiteral("PATCHY_OPENAI_BASE_URL"));
   if (!override_url.isEmpty()) {
     base_url_ = QUrl(override_url);
@@ -1493,7 +1494,13 @@ void Client::watch(QNetworkReply* reply, std::function<void(const QByteArray&)> 
                                      : QStringLiteral("HTTP 429 · Model usage limit reached. Adjust the limit or disable Safe Experience Mode in Ark Model Activation, then try again."));
                            return;
                          }
-                         failed(QStringLiteral("HTTP %1 · %2").arg(status).arg(message.isEmpty() ? reply->errorString() : message));
+                         const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+                         QString hint;
+                         if (status==401) hint=zh?"请重新复制此网关的完整密钥并保存。":"Copy the complete key from this gateway and save it.";
+                         if (status==403) hint=zh?"请检查密钥的模型权限。":"Check the model permissions for this key.";
+                         if (status==404) hint=zh?"核对基础地址、版本路径及模型 ID。":"Check the base URL, version path and exact model ID.";
+                         if (status==413) hint=zh?"上传内容过大，请减小参考图尺寸或减少张数。":"Reduce reference image dimensions or count.";
+                         failed(QStringLiteral("HTTP %1 · %2").arg(status).arg(message.isEmpty() ? reply->errorString() : message)+" "+hint);
                          return;
                        }
                        last_help_ = api_error_help(body, status);
@@ -1569,7 +1576,7 @@ void Client::schedule_submission(std::function<void()> send) {
   submission_timer_.setSingleShot(true);
   submission_timer_.setTimerType(Qt::PreciseTimer);
   QObject::connect(&submission_timer_, &QTimer::timeout, &submission_timer_, std::move(send), Qt::SingleShotConnection);
-  submission_timer_.start(1000 * std::clamp(settings.value("imageServices/delaySeconds",3).toInt(),2,5));
+  submission_timer_.start(1000 * std::clamp(settings.value("imageServices/delaySeconds",2).toInt(),2,5));
 }
 
 void Client::generate(const GenerateRequest& request, std::function<void(GenerateResult)> done,
@@ -1579,8 +1586,168 @@ void Client::generate(const GenerateRequest& request, std::function<void(Generat
   });
 }
 
+// MCP upload tools can return structured JSON, a resource link, or a text block.
+static QString hiapi_upload_url(const QJsonValue& value, int depth = 0) {
+  if (depth > 8) return {};
+  if (value.isArray()) {
+    for (const auto& item : value.toArray()) {
+      const auto url = hiapi_upload_url(item, depth+1);
+      if (!url.isEmpty()) return url;
+    }
+  } else if (value.isObject()) {
+    const auto obj = value.toObject();
+    for (const auto* key : {"url","fileUrl","file_url","cdnUrl","cdn_url","downloadUrl","download_url",
+                            "publicUrl","public_url","imageUrl","image_url","uri","data","file","files",
+                            "result","resource","content","text"}) {
+      if (!obj.contains(key)) continue;
+      const auto url = hiapi_upload_url(obj.value(key), depth+1);
+      if (!url.isEmpty()) return url;
+    }
+  } else if (value.isString()) {
+    const QString text = value.toString().trimmed();
+    if (text.startsWith('{') || text.startsWith('[')) {
+      const auto doc = QJsonDocument::fromJson(text.toUtf8());
+      if (!doc.isNull()) return hiapi_upload_url(QJsonValue::fromVariant(doc.toVariant()), depth+1);
+    }
+    static const QRegularExpression link(QStringLiteral(R"(https://[^\s<>"'`\]\)]+)"));
+    const QUrl direct(text, QUrl::StrictMode);
+    if (direct.scheme()=="https" && !direct.host().isEmpty() && direct.userInfo().isEmpty() && !text.contains(' ')) return text;
+    const auto match = link.match(text);
+    if (match.hasMatch()) {
+      const auto candidate = match.captured();
+      const QUrl parsed(candidate, QUrl::StrictMode);
+      if (parsed.isValid() && !parsed.host().isEmpty() && parsed.userInfo().isEmpty()) return candidate;
+    }
+  }
+  return {};
+}
+
 void Client::generate_now(const GenerateRequest& request, std::function<void(GenerateResult)> done,
                       std::function<void(QString)> failed) {
+  if (provider_==Provider::Compatible && (base_url_.host()=="api.hiapi.sh" || base_url_.host()=="api.hiapi.ai")) {
+    const bool edit = request.model=="grok-imagine-image-2.0/image-to-image";
+    const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+    if (!edit && request.model!="grok-imagine-image-2.0/text-to-image") {
+      failed(zh ? "HiAPI 当前支持 Grok Image 2.0。请从模型页复制完整的文生图或图生图 ID。" : "Use the complete HiAPI Grok Image 2.0 text-to-image or image-to-image model ID."); return;
+    }
+    if (request.count!=1 || request.animated_gif || !request.edit_mask.isNull()) {
+      failed(zh ? "该接口每次生成一张静态图。请将数量设为 1，并使用普通生图模式。" : "Choose one still image without a mask."); return;
+    }
+    const int refs = int(request.references.size()) + !request.edit_image.isNull();
+    const bool useLink = !request.hiapi_reference_url.isEmpty();
+    const QUrl direct(request.hiapi_reference_url, QUrl::StrictMode);
+    if (useLink && (!edit || !direct.isValid() || direct.scheme() != "https" || direct.host().isEmpty() || !direct.userInfo().isEmpty())) {
+      failed(zh ? "请输入无需登录即可访问的 HTTPS 图片直链。" : "Enter a publicly accessible HTTPS image URL.");
+      return;
+    }
+    if ((!useLink && refs != int(edit)) || !request.edit_markup.isNull()) {
+      failed(zh ? "图生图请添加一张参考图；无参考图时请选择文生图模型。" :
+                  "Choose one reference for image editing, or the text-to-image model for an empty input.");
+      return;
+    }
+    const auto submitTask = [this,request,done,failed](QString imageUrl) {
+    QJsonObject input{{"prompt",request.prompt}};
+    if (!imageUrl.isEmpty()) input.insert("image",imageUrl);
+    if (base_url_.path().isEmpty() || base_url_.path()=="/") last_path_="/v1/tasks";
+    else last_path_="/tasks";
+    submitted_at_=QDateTime::currentDateTimeUtc();
+    auto network=make_request(last_path_);
+    network.setHeader(QNetworkRequest::ContentTypeHeader,"application/json");
+    const auto body=QJsonDocument(QJsonObject{{"model",request.model},{"input",input}}).toJson(QJsonDocument::Compact);
+    watch(manager_->post(network,body),[this,done,failed](const QByteArray& bytes) {
+      const auto root=QJsonDocument::fromJson(bytes).object();
+      const auto task=root["data"].toObject()["taskId"].toString();
+      if (task.isEmpty() || task.contains('/') || task==".." || task==".") { failed("HiAPI: "+root["message"].toString("Missing task ID")); return; }
+      poll_hiapi(task,0,done,failed);
+    },failed);
+    };
+    if (!edit || useLink) { submitTask(request.hiapi_reference_url); return; }
+    const auto image = request.edit_image.isNull() ? request.references.front() : request.edit_image;
+    // HiAPI's media task consumes an HTTPS URL. Obtain it from the same provider
+    // using the upload tool's advertised schema, before creating a billable task.
+    auto session = std::make_shared<QByteArray>();
+    const auto rpc = [this,session,failed](int id,QString method,QJsonObject params,
+                                           std::function<void(QJsonObject)> next) {
+      QNetworkRequest net(QUrl(QStringLiteral("https://mcp.hiapi.ai/mcp")));
+      net.setTransferTimeout(kTransferTimeoutMs);
+      net.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
+      net.setRawHeader("Authorization","Bearer "+api_key_.toUtf8());
+      net.setRawHeader("Accept","application/json, text/event-stream");
+      net.setRawHeader("MCP-Protocol-Version","2025-03-26");
+      if (!session->isEmpty()) net.setRawHeader("Mcp-Session-Id",*session);
+      net.setHeader(QNetworkRequest::ContentTypeHeader,"application/json");
+      QJsonObject message{{"jsonrpc","2.0"},{"method",method},{"params",params}};
+      if (id) message.insert("id",id);
+      auto* reply=manager_->post(net,QJsonDocument(message).toJson(QJsonDocument::Compact));
+      watch(reply,[reply,id,session,next,failed](const QByteArray& raw) {
+        if (reply->hasRawHeader("Mcp-Session-Id")) *session=reply->rawHeader("Mcp-Session-Id");
+        if (!id) { next({}); return; }
+        auto response=QJsonDocument::fromJson(raw).object();
+        if (response.isEmpty()) {
+          for (const auto& line : raw.split('\n')) if (line.startsWith("data:")) {
+            const auto event=QJsonDocument::fromJson(line.mid(5).trimmed()).object();
+            if (event["id"].toInt()==id) { response=event; break; }
+          }
+        }
+        if (!response["result"].isObject()) {
+          failed(QStringLiteral("HiAPI · 参考图上传失败：")+response["error"].toObject()["message"].toString("无有效响应"));
+          return;
+        }
+        next(response["result"].toObject());
+      },failed);
+    };
+    rpc(1,"initialize",{{"protocolVersion","2025-03-26"},{"capabilities",QJsonObject{}},
+        {"clientInfo",QJsonObject{{"name","Patchy Pro"},{"version","1"}}}},[=, this](QJsonObject) {
+      rpc(0,"notifications/initialized",{},[=, this](QJsonObject) {
+        rpc(2,"tools/list",{},[=, this](QJsonObject result) {
+          QJsonObject props;
+          for (const auto& item : result["tools"].toArray()) {
+            const auto tool=item.toObject();
+            if (tool["name"]=="upload_file") props=tool["inputSchema"].toObject()["properties"].toObject();
+          }
+          QJsonObject args;
+          bool added=false;
+          for (auto it=props.begin();it!=props.end();++it) {
+            auto key=it.key().toLower(); key.remove('_');
+            const auto desc=it.value().toObject()["description"].toString().toLower();
+            if (key.contains("filename") || key=="name") args.insert(it.key(),"reference.png");
+            else if (key.contains("mime") || key=="contenttype") args.insert(it.key(),"image/png");
+            else if (key.contains("base64") || key=="data" || key=="content" || desc.contains("base64")) {
+              // HiAPI upload_file expects the raw base64 payload, even when its
+              // schema mentions data URIs to explain that they are rejected.
+              args.insert(it.key(), QString::fromLatin1(png_bytes(image).toBase64()));
+              added = true;
+            }
+          }
+          if (!added) { failed("HiAPI · 此服务未提供可上传本地参考图的工具"); return; }
+          rpc(3,"tools/call",{{"name","upload_file"},{"arguments",args}},[=, this](QJsonObject result) {
+            QString url = hiapi_upload_url(result.value("structuredContent"));
+            QString reason;
+            for (const auto& item : result["content"].toArray()) {
+              const auto block = item.toObject();
+              const auto text = block["text"].toString().trimmed();
+              if (reason.isEmpty()) reason = text.left(240);
+              if (url.isEmpty()) url = hiapi_upload_url(block);
+            }
+            const QUrl parsed(url,QUrl::StrictMode);
+            if (result["isError"].toBool() || !parsed.isValid() || parsed.scheme()!="https" ||
+                parsed.host().isEmpty() || !parsed.userInfo().isEmpty()) {
+              if (result["isError"].toBool()) {
+                if (!api_key_.isEmpty()) reason.replace(api_key_,QStringLiteral("***"));
+                failed((zh ? QStringLiteral("HiAPI 拒绝上传参考图：") : QStringLiteral("HiAPI rejected the upload: ")) + reason);
+              } else {
+                failed(zh ? "HiAPI 上传响应缺少有效的图片地址。可在参考图区粘贴 HTTPS 图片直链后重新生成。" :
+                            "HiAPI returned no usable image URL. Paste an HTTPS image URL in References and generate again.");
+              }
+              return;
+            }
+            submitTask(url);
+          });
+        });
+      });
+    });
+    return;
+  }
   const bool router=provider_==Provider::Compatible && base_url_.host()=="openrouter.ai";
   const bool google=provider_==Provider::Compatible && base_url_.host()=="generativelanguage.googleapis.com";
   if((router || google) && (request.animated_gif || !request.edit_mask.isNull())){
@@ -1677,6 +1844,36 @@ void Client::generate_now(const GenerateRequest& request, std::function<void(Gen
           done(std::move(result));
         },
         failed);
+}
+
+void Client::poll_hiapi(QString task, int attempts, std::function<void(GenerateResult)> done, std::function<void(QString)> failed) {
+  if (attempts>=300) { failed(QStringLiteral("HiAPI · Poll timed out. Check task %1 in your dashboard before retrying.").arg(task)); return; }
+  preparing_=true;
+  QTimer::singleShot(2000,&submission_timer_,[this,task,attempts,done,failed,generation=generation_] {
+    if (generation!=generation_) return;
+    preparing_=false;
+    watch(manager_->get(make_request(last_path_+"/"+task)),[this,task,attempts,done,failed](const QByteArray& bytes) {
+      const auto root=QJsonDocument::fromJson(bytes).object();
+      const auto data=root["data"].toObject();
+      const auto status=data["status"].toString();
+      if (status=="fail" || status=="failed" || status=="cancelled" || status.isEmpty()) {
+        failed("HiAPI · "+data["error"].toObject()["message"].toString(root["message"].toString(status))); return;
+      }
+      if (status!="success") { poll_hiapi(task,attempts+1,done,failed); return; }
+      const auto output=data["output"].toArray();
+      const QUrl url(output.isEmpty()?QString():output.first().toObject()["url"].toString());
+      if (!url.isValid() || url.scheme()!="https" || url.host().isEmpty() || !url.userInfo().isEmpty()) { failed("HiAPI · Invalid result URL"); return; }
+      QNetworkRequest download(url);
+      download.setTransferTimeout(kTransferTimeoutMs);
+      watch(manager_->get(download),[done,failed](const QByteArray& imageData) {
+        auto image=QImage::fromData(imageData);
+        if (image.isNull()) { failed("HiAPI · Could not decode the result image"); return; }
+        GenerateResult result;
+        result.images.push_back(std::move(image));
+        done(std::move(result));
+      },failed);
+    },failed);
+  });
 }
 
 void Client::generate_series(QString path, QByteArray body, int remaining, GenerateResult collected,

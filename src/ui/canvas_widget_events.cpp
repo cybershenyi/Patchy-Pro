@@ -501,7 +501,8 @@ bool CanvasWidget::event(QEvent* event) {
       return true;
     }
     const auto* key_event = static_cast<QKeyEvent*>(event);
-    if ((move_layer_selection_gesture_ || gradient_handle_drag_.has_value() || shape_handle_drag_active()) &&
+    if ((move_layer_selection_gesture_ || gradient_handle_drag_.has_value() || shape_handle_drag_active() ||
+         (tool_ == CanvasTool::Crop && crop_session_active_ && key_event->modifiers() == Qt::NoModifier)) &&
         key_event->key() == Qt::Key_Escape) {
       event->accept();
       return true;
@@ -5069,9 +5070,11 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
       return;
     }
     if (event->key() == Qt::Key_Escape) {
-      // Esc puts the box back around the canvas (Photoshop); only a tool
-      // switch ends the session.
-      reset_crop_session_to_canvas();
+      if (crop_dragging_out_ || crop_session_can_reset()) {
+        reset_crop_session_to_canvas();
+      } else if (!event->isAutoRepeat()) {
+        Q_EMIT idleCropExitRequested(tool_before_crop_);
+      }
       event->accept();
       return;
     }

@@ -79,6 +79,7 @@ struct GenerateRequest {
   int count{1};
   // Optional reference images: sent through the edits endpoint with the prompt, without a
   // mask (docs/legal-constraints.md, "Prompt-driven image generation", lists the open decision).
+  QString hiapi_reference_url;
   std::vector<QImage> references;
   // Edit and Remove: the image to edit at the request size, with either a mask (Remove:
   // transparent where the selection is) or a markup overlay (Edit: a red outline around the
@@ -386,7 +387,7 @@ struct DescribeResult {
 
 class Client final {
  public:
-  explicit Client(QObject* owner);
+  explicit Client(QObject* owner, QNetworkAccessManager* network = nullptr);
   ~Client();
   Client(const Client&) = delete;
   Client& operator=(const Client&) = delete;
@@ -422,6 +423,7 @@ class Client final {
                      std::function<void(const QByteArray&)> done, std::function<void(QString)> failed);
   void watch(QNetworkReply* reply, std::function<void(const QByteArray&)> done, std::function<void(QString)> failed);
 
+  void poll_hiapi(QString task, int attempts, std::function<void(GenerateResult)> done, std::function<void(QString)> failed);
   void generate_series(QString path, QByteArray body, int remaining, GenerateResult collected,
                          std::function<void(GenerateResult)> done, std::function<void(QString)> failed);
   QDateTime submitted_at_;

@@ -17,6 +17,7 @@
 namespace patchy::ui {
 QString font_search_spellings(const QString& name);
 QString font_brand_search_family(const QString& query);
+QStringList builtin_app_search_families(const QString& query);
 QVariantMap custom_keyword_fonts();
 void set_custom_keyword_fonts(const QVariantMap& rows);
 QStringList font_app_search_families(const QString& query);

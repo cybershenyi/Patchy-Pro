@@ -3659,6 +3659,13 @@ bool MainWindow::open_dropped_files(QDropEvent* event, std::optional<std::int64_
         suggest_dropped_image_name(document_tabs_,opened->canvas,path,[this,id,path](const QString& target) {
           auto* doc=session_with_id(id);
           if (!doc || !same_stored_path(doc->path,path)) return;
+          if (needs_psd_rename_copy(path)) {
+            activate_document_session(*doc);
+            const auto error = save_rename_copy(studio_today_psd_directory(), QFileInfo(target).completeBaseName(),
+                [this](const QString& output) { return save_document_to_path(output); });
+            if (!error.isEmpty()) show_status_error(error);
+            return;
+          }
           const auto renamed=rename_file_without_replacing(path,target);
           if (renamed.status==FileRenameStatus::Renamed) adopt_renamed_document_path(path,target);
           else if (renamed.status==FileRenameStatus::TargetExists) show_status_error(tr("A file named %1 already exists in this folder.").arg(QFileInfo(target).fileName()));
@@ -4983,7 +4990,14 @@ void MainWindow::rename_document_file(std::int64_t session_id, bool start_image_
   }
   QWidget* dialog_parent = target_session->float_window != nullptr ? static_cast<QWidget*>(target_session->float_window)
                                                                     : static_cast<QWidget*>(this);
-  (void)request_file_rename(dialog_parent, old_path, [this, &old_path](const QString& new_path) -> QString {
+  (void)request_file_rename(dialog_parent, old_path, [this, session_id, &old_path](const QString& new_path) -> QString {
+    if (needs_psd_rename_copy(old_path)) {
+      auto* doc = session_with_id(session_id);
+      if (!doc || doc->path != old_path) return tr("File is missing");
+      activate_document_session(*doc);
+      return save_rename_copy(studio_today_psd_directory(), QFileInfo(new_path).completeBaseName(),
+                              [this](const QString& path) { return save_document_to_path(path); });
+    }
     const auto new_name = QFileInfo(new_path).fileName();
     const auto result = rename_file_without_replacing(old_path, new_path);
     switch (result.status) {
@@ -7424,9 +7438,9 @@ class QuickExportCard final : public QFrame {
     const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
     const auto gamut = finalImage.colorSpace().description();
     details_->setText(QStringLiteral("%1  %2\n%3  %4\n%5  %6")
-        .arg(zh ? "品质" : "Quality", quality >= 0 ? QString::number(quality) + "%" : QStringLiteral("—"),
+        .arg(zh ? "品质" : "Quality", quality >= 0 ? QString::number(quality) + "%" : (QFileInfo(path_).suffix().compare("png",Qt::CaseInsensitive)==0 ? QStringLiteral("PNG") : QStringLiteral("—")),
              zh ? "元数据" : "Metadata", metadata.has_metadata() ? (zh ? "有" : "Yes") : (zh ? "无" : "No"),
-             zh ? "导出色域" : "Color space", gamut.isEmpty() ? (zh ? "未标记" : "Untagged") : gamut));
+             zh ? "导出色域" : "Color space", gamut.isEmpty() ? (zh ? "未读到颜色配置" : "No profile detected") : gamut));
 
     if (!finalImage.isNull()) {
       rename_preview_ = finalImage;
@@ -7744,6 +7758,16 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
   });
   if (!exportable || is_photoshop_document_extension(extension)) extension = "png";
 
+  std::optional<WebExportSettings> webSettings;
+  if (!save_psd_and_close) {
+    const auto preset = decode_web_action_preset(app_settings().value("studio/quickExportPreset").toByteArray());
+    if (preset) {
+      const QSize size(document().width(),document().height());
+      webSettings = apply_web_export_preset(*preset,load_web_export_settings(),size);
+      webSettings->height = std::max(1,qRound(size.height()*app_settings().value("studio/quickExportHeightScale",1.).toDouble()));
+      extension = web_export_extension(webSettings->format);
+    }
+  }
   if (save_psd_and_close && !app_settings().contains("studio/archiveDaily") && !configure_studio_folders(this))
     return;
   const QString folder = studio_export_folder();
@@ -7808,6 +7832,28 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
         const auto [bounds, visible] = source_geometry();
         card = startCard(file.fileName(), QPixmap::fromImage(image.scaled(960,720,Qt::KeepAspectRatio,Qt::FastTransformation)),
                          bounds, visible, {});
+      }
+    }
+    if (copy && webSettings) {
+      const auto snapshot = std::make_shared<const Document>(std::as_const(document()));
+      const auto job = web_export_job(*webSettings,webSettings->format,QSize(snapshot->width(),snapshot->height()));
+      try {
+        run_save_write(file.fileName(),true,true,[&](SaveProgress& progress) {
+          const ScopedSaveProgress scope(progress);
+          std::optional<Document> narrowed;
+          const auto& source = document_for_8bit_writer(*snapshot,narrowed);
+          const auto prepared = job.animate ? nullptr : WebExportPreviewEngine::prepare(source,job.geometry,job.convert_to_srgb,nullptr,job.wide_gamut);
+          const auto result = WebExportPreviewEngine::encode(source,job,prepared);
+          if (!result.bytes) throw std::runtime_error(result.error.toStdString());
+          write_encoded_image_file(file.fileName(),*result.bytes);
+        });
+        paths.prepend(file.fileName());
+        return true;
+      } catch (const std::exception& error) {
+        if (card) card->retire();
+        file.remove();
+        show_status_error(translated_file_message(error.what()));
+        return false;
       }
     }
     if (save_document_to_path(file.fileName(), options, policy)) {
@@ -8020,7 +8066,7 @@ void MainWindow::export_for_web(const WebExportOpening* opening) {
                        const auto prepared =
                            job.animate ? nullptr
                                        : WebExportPreviewEngine::prepare(source, job.geometry, job.convert_to_srgb,
-                                                                         &notices);
+                                                                         &notices,job.wide_gamut);
                        const auto result = WebExportPreviewEngine::encode(source, job, prepared);
                        write_encoded_image_file(path, *result.bytes);
                      });

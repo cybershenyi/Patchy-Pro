@@ -1,6 +1,7 @@
 #include "ui/document_file_rename.hpp"
 
 #include "ui/dialog_utils.hpp"
+#include "ui/project_ledger.hpp"
 #include "ui/qt_paths.hpp"
 #include "ui/export_card_motion.hpp"
 #include "ui/theme_qss.hpp"
@@ -219,13 +220,40 @@ FileRenameResult rename_file_without_replacing(const QString& from, const QStrin
   return rename_once(from, to);
 }
 
+bool needs_psd_rename_copy(const QString& path) {
+  const QFileInfo source(path);
+  static const QStringList images = {"png","jpg","jpeg","webp","gif","bmp","tif","tiff","heic","heif","avif"};
+  if (path.isEmpty() || !images.contains(source.suffix().toLower())) return false;
+  const auto components = source.absolutePath().toLower().split('/');
+  for (const auto& part : components) {
+    if (part == "com.tencent.xinwechat" || part.endsWith(".com.tencent.xinwechat") || part == "xwechat_files" || part == "wechat files" ||
+        part == "wechatwork" || part == "com.tencent.wechat" || part == "微信文件") return true;
+  }
+  return !QFileInfo(source.absolutePath()).isWritable();
+}
+
+QString save_rename_copy(const QString& folder, const QString& stem, const std::function<bool(const QString&)>& save) {
+  if (const auto error = file_name_problem(stem, ".psd"); !error.isEmpty()) return error;
+  if (folder.isEmpty() || !QDir().mkpath(folder)) return project_ledger::label("无法创建文件夹：%1","Could not create folder: %1").arg(folder);
+  const QString path = QDir(folder).absoluteFilePath(stem + ".psd");
+  QFile reservation(path);
+  if (!reservation.open(QIODevice::WriteOnly | QIODevice::NewOnly))
+    return path + QStringLiteral(": ") + reservation.errorString();
+  reservation.close();
+  if (save(path)) return {};
+  if (QFileInfo(path).size() == 0) reservation.remove();
+  return project_ledger::label("无法保存 %1","Could not save %1").arg(path);
+}
+
 static bool request_file_rename_impl(QWidget* parent, const QString& current_path,
                                     const std::function<QString(const FileRenameChanges&)>& attempt,
                                     QRect tab_anchor, std::function<QImage()> source_image, bool start_image_naming,
-                                    const QString& proposed_stem, const QString& paired_path) {
+                                    const QString& proposed_stem, const QString& paired_path, bool document_rename) {
   const QFileInfo current(current_path);
   const auto current_name = current.fileName();
-  const auto parts = split_file_name(current_name);
+  const bool psd_copy = document_rename && needs_psd_rename_copy(current_path);
+  auto parts = split_file_name(current_name);
+  if (psd_copy) parts.extension = ".psd";
 
   QDialog dialog(parent);
   dialog.setObjectName(QStringLiteral("patchyRenameFileDialog"));
@@ -279,6 +307,8 @@ static bool request_file_rename_impl(QWidget* parent, const QString& current_pat
   auto* ok_button = buttons->button(QDialogButtonBox::Ok);
   ok_button->setText(QCoreApplication::translate("patchy::ui::MainWindow", "Rename"));
 
+  if (psd_copy) ok_button->setText(project_ledger::label("另存为 PSD","Save as PSD"));
+
   const auto show_problem = [problem_label, ok_button](const QString& problem, bool blocks_ok) {
     problem_label->setText(problem);
     problem_label->setVisible(!problem.isEmpty());
@@ -288,7 +318,7 @@ static bool request_file_rename_impl(QWidget* parent, const QString& current_pat
     for (const auto& [path, checkbox] : targets) {
       if (checkbox && !checkbox->isChecked()) continue;
       const QFileInfo file(path);
-      const auto extension = split_file_name(file.fileName()).extension;
+      const auto extension = psd_copy ? QStringLiteral(".psd") : split_file_name(file.fileName()).extension;
       if (const auto problem = file_name_problem(stem, extension); !problem.isEmpty()) return problem;
       const auto new_name = stem + extension;
       if (changes && new_name != file.fileName()) changes->append({path, file.dir().filePath(new_name)});
@@ -375,14 +405,14 @@ bool request_file_rename(QWidget* parent, const QString& current_path,
                          const QString& proposed_stem) {
   return request_file_rename_impl(parent, current_path, [&](const FileRenameChanges& changes) {
     return attempt(changes.front().second);
-  }, tab_anchor, std::move(source_image), start_image_naming, proposed_stem, {});
+  }, tab_anchor, std::move(source_image), start_image_naming, proposed_stem, {}, true);
 }
 
 bool request_export_file_rename(QWidget* parent, const QString& image_path, const QString& psd_path,
                                 const std::function<QString(const FileRenameChanges&)>& attempt,
                                 QRect anchor, QImage image) {
   return request_file_rename_impl(parent, image_path, attempt, anchor,
-                                  [image = std::move(image)] { return image; }, true, {}, psd_path);
+                                  [image = std::move(image)] { return image; }, true, {}, psd_path, false);
 }
 
 #ifdef Q_OS_MACOS

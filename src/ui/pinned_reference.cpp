@@ -1,5 +1,5 @@
 #include "ui/pinned_reference.hpp"
-#include "ui/export_card_motion.hpp"
+#include <QVariantAnimation>
 #include "ui/app_settings.hpp"
 #include "ui/tool_cursors.hpp"
 #include "ui/theme_palette.hpp"
@@ -119,6 +119,61 @@ private:
   const QImage& image_;
   std::function<QRect()> bounds_;
 };
+// Separate the pin from the paper so its lift leads the wind by a few frames.
+class PinDeparture final : public QWidget {
+public:
+  PinDeparture(QWidget* owner, QRect photo, QPixmap image, QIcon pin)
+      : QWidget(owner, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint |
+                        Qt::WindowTransparentForInput | Qt::WindowDoesNotAcceptFocus),
+        image_(std::move(image)), pin_(std::move(pin)) {
+    setObjectName("pinDismissAnimation");
+    setAttribute(Qt::WA_TranslucentBackground);
+    setAttribute(Qt::WA_ShowWithoutActivating);
+    const int travel = qRound(photo.width() * .52);
+    const QRect area = photo.adjusted(-32, -photo.height()/2-70, travel+60, 56);
+    setGeometry(area);
+    paper_ = QRectF(photo.translated(-area.topLeft()));
+    clock_.setDuration(590);
+    clock_.setStartValue(0.);
+    clock_.setEndValue(1.);
+    connect(&clock_, &QVariantAnimation::valueChanged, this, [this] { update(); });
+    connect(&clock_, &QVariantAnimation::finished, this, &QWidget::deleteLater);
+    show();
+    clock_.start();
+  }
+protected:
+  void paintEvent(QPaintEvent*) override {
+    const double t = clock_.currentValue().toDouble();
+    const double wind = std::clamp((t-.23)/.77, 0., 1.);
+    const double lift = std::min(1., t/.38);
+    QPainter p(this);
+    p.setRenderHint(QPainter::SmoothPixmapTransform);
+    p.save();
+    p.setOpacity(1.-wind*wind);
+    p.translate(paper_.center() + QPointF(.52*paper_.width()*wind*wind, -.36*paper_.height()*wind));
+    p.rotate(-11.*wind);
+    p.scale(1.-.24*wind, 1.-.38*wind);
+    // The leading edge lifts first; neighbouring strips share their boundary.
+    constexpr int strips = 40;
+    const double w = paper_.width(), h = paper_.height();
+    for (int i=0; i<strips; ++i) {
+      const double u = double(i)/strips;
+      const double bend = .12*h*wind*std::sin(4.*u-3.*wind);
+      p.drawPixmap(QRectF((u-.5)*w, bend-h/2, w/strips+.35, h), image_,
+                   QRectF(u*image_.width(), 0, image_.width()/double(strips), image_.height()));
+    }
+    p.restore();
+    p.setOpacity(1.-lift*lift);
+    p.translate(paper_.center().x()+16*lift, paper_.top()-pinOverhang+pinSize*.5-42*lift);
+    p.rotate(22*lift);
+    pin_.paint(&p,QRect(-pinSize/2,-pinSize/2,pinSize,pinSize));
+  }
+private:
+  QPixmap image_;
+  QIcon pin_;
+  QRectF paper_;
+  QVariantAnimation clock_;
+};
 class PinWindow final : public QWidget {
 public:
   PinWindow(QWidget* parent,QImage img,QString title,
@@ -143,20 +198,8 @@ public:
     open_->setObjectName("pinOpenDocument");close_->setObjectName("pinClose");
     connect(close_,&QToolButton::clicked,this,[this] {
       if (!isVisible()) return;
-      QPixmap snapshot(size());
-      snapshot.fill(Qt::transparent);
-      render(&snapshot,QPoint(),QRegion(),QWidget::DrawChildren);
-      const QRect photo(mapToGlobal(QPoint()),size());
-      const QRect area=photo.adjusted(-70,-80,70,12);
-      auto* host=new QWidget(parentWidget(),Qt::Tool|Qt::FramelessWindowHint|
-          Qt::WindowStaysOnTopHint|Qt::WindowTransparentForInput|Qt::WindowDoesNotAcceptFocus);
-      host->setObjectName("pinDismissAnimation");
-      host->setAttribute(Qt::WA_TranslucentBackground);
-      host->setAttribute(Qt::WA_ShowWithoutActivating);
-      host->setGeometry(area);
-      host->show();
-      new ExportCardMotion(host,snapshot,photo.translated(-area.topLeft()),{},{},ExportCardEffect::Dust,
-                           [host]{host->hide(); host->deleteLater();});
+      const QRect photo(mapToGlobal(image_rect().topLeft()), image_rect().size());
+      new PinDeparture(parentWidget(), photo, display_image(), red_pin_icon_);
       close();
     });
     connect(open_,&QToolButton::clicked,this,[this,open,title]{open(image_,title);});
@@ -165,7 +208,7 @@ protected:
   void paintEvent(QPaintEvent*) override {
     QPainter p(this);
     p.setRenderHint(QPainter::SmoothPixmapTransform);
-    p.drawImage(image_rect(),image_);
+    p.drawPixmap(image_rect(), display_image());
     p.save();
     p.translate(pin_rect().topLeft());
     p.scale(pinSize / 32.0, pinSize / 32.0);
@@ -195,9 +238,11 @@ protected:
   }
   void leaveEvent(QEvent*) override {open_->hide();close_->hide();update();}
   void mousePressEvent(QMouseEvent* e) override {
+    if (e->button()==Qt::RightButton) { close_->click(); return; }
     if(e->button()!=Qt::LeftButton)return;
     start_=e->globalPosition().toPoint(); original_=geometry();
     const auto pt=e->position().toPoint();
+    pin_click_=pin_rect().contains(pt);
     resizing_=pt.x()>=width()-17 && pt.y()>=height()-17;
     picking_=!resizing_ && image_rect().contains(pt) && !pin_rect().contains(pt) && sample_(std::nullopt,false);
     if(picking_) pick(pt);
@@ -209,6 +254,8 @@ protected:
       return;
     }
     const QPoint delta=e->globalPosition().toPoint()-start_;
+    if (pin_click_ && delta.manhattanLength()<QApplication::startDragDistance()) return;
+    pin_click_=false;
     if(picking_) pick(pt);
     else if(resizing_) {
       const QSize original_image(original_.width(), original_.height()-pinOverhang);
@@ -219,6 +266,12 @@ protected:
     } else move(original_.topLeft()+delta);
   }
   void mouseReleaseEvent(QMouseEvent* e) override {
+    if (pin_click_ && e->button()==Qt::LeftButton) {
+      pin_click_=false;
+      if (pin_rect().contains(e->position().toPoint()) &&
+          (e->globalPosition().toPoint()-start_).manhattanLength()<QApplication::startDragDistance()) close_->click();
+      return;
+    }
     if (picking_ && e->button()==Qt::LeftButton) {pick(e->position().toPoint(),true); picking_=false;}
   }
   void wheelEvent(QWheelEvent* e) override {
@@ -226,6 +279,14 @@ protected:
     scale_window(image_rect().size()*std::pow(1.12,d));e->accept();
   }
 private:
+  const QPixmap& display_image() {
+    const QSize pixels = image_rect().size()*devicePixelRatioF();
+    if (display_.size()!=pixels)
+      display_=QPixmap::fromImage(image_.scaled(pixels,Qt::IgnoreAspectRatio,Qt::SmoothTransformation));
+    return display_;
+  }
+  QPixmap display_;
+  bool pin_click_{};
   void update_pointer(QPoint pt) {
     if (pt.x() >= width()-17 && pt.y() >= height()-17) setCursor(Qt::SizeFDiagCursor);
     else if (image_rect().contains(pt) && !pin_rect().contains(pt) && sample_(std::nullopt,false))

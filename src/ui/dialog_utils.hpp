@@ -526,6 +526,9 @@ void suppress_native_tab_bar_base(QTabWidget& tabs);
 [[nodiscard]] QMessageBox::StandardButton show_warning_message(
     QWidget* parent, const QString& title, const QString& text, QMessageBox::StandardButtons buttons,
     QMessageBox::StandardButton default_button = QMessageBox::NoButton, const QString& object_name = QString());
+[[nodiscard]] QMessageBox::StandardButton show_save_changes_message(
+    QWidget* parent, const QString& title, const QString& text, QMessageBox::StandardButtons buttons,
+    std::function<void(QMessageBox&, QAbstractButton*)> rename);
 void show_information_message(QWidget* parent, const QString& title, const QString& text,
                               const QString& object_name = QString());
 void show_critical_message(QWidget* parent, const QString& title, const QString& text,

@@ -475,7 +475,7 @@ WebExportSettings load_web_export_settings() {
                           : WebExportResample::Smooth;
   settings.trim = stored.value(QLatin1String(kTrimKey), false).toBool();
   settings.wide_gamut = gamut_from_key(stored.value(kWideGamutKey).toString());
-  settings.convert_to_srgb = stored.value(QLatin1String(kConvertToSrgbKey), true).toBool();
+  settings.convert_to_srgb = stored.value(QLatin1String(kConvertToSrgbKey), false).toBool();
   settings.compare = compare_from_key(stored.value(QLatin1String(kCompareKey)).toString());
   settings.reveal_when_done = stored.value(QLatin1String(kRevealKey), false).toBool();
   return settings;
@@ -2322,6 +2322,7 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
   resample_combo->setMinimumContentsLength(10);
   fit_combo_popup_to_entries(*resample_combo);
   size_form->addRow(QObject::tr("Resample:"), resample_combo);
+  size_form->addRow(QStringLiteral("PPI"), new QLabel(QString::number(document->print_settings().horizontal_ppi, 'g', 6) + " × " + QString::number(document->print_settings().vertical_ppi, 'g', 6),size_group));
   auto* trim_check = new QCheckBox(QObject::tr("Trim transparent edges"), size_group);
   trim_check->setObjectName(QStringLiteral("webExportTrimCheck"));
   size_form->addRow(QString(), trim_check);
@@ -2540,7 +2541,9 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
   reset_button->setObjectName(QStringLiteral("webExportResetButton"));
   reset_button->setToolTip(QObject::tr("Return every setting to its default"));
   reset_button->setAutoDefault(false);
-  auto* save_button = new QPushButton(QObject::tr("Save..."), &dialog);
+  auto* apply_button = new QPushButton(metadataZh ? QStringLiteral("应用设置") : QStringLiteral("Apply settings"), &dialog);
+  auto* save_button = new QPushButton(metadataZh ? QStringLiteral("导出图片…") : QStringLiteral("Export image…"), &dialog);
+  save_button->setShortcut(QKeySequence(Qt::Key_F12));
   save_button->setObjectName(QStringLiteral("webExportSaveButton"));
   save_button->setDefault(true);
   auto* cancel_button = new QPushButton(QObject::tr("Cancel"), &dialog);
@@ -2557,6 +2560,7 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
   });
   footer->addWidget(reset_button);
   footer->addWidget(pdf_button);
+  footer->addWidget(apply_button);
   footer->addWidget(save_button);
   footer->addWidget(cancel_button);
   // Frameless chrome has no native resize border; the corner grip is the resize handle.
@@ -3516,6 +3520,17 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
     on_changed();
   });
   QObject::connect(cancel_button, &QPushButton::clicked, &dialog, &QDialog::reject);
+  const auto remember = [&](const WebExportSettings& values) {
+    save_web_export_settings(values);
+    const auto preset = make_web_export_preset("F12",values,document_size);
+    app_settings().setValue("studio/quickExportPreset",encode_web_action_preset(preset));
+    app_settings().setValue("studio/quickExportHeightScale",values.height / double(std::max(1,document_size.height())));
+    ProofWatermarks::instance().apply(values.proof);
+  };
+  QObject::connect(apply_button, &QPushButton::clicked, &dialog, [&] {
+    remember(read_settings());
+    dialog.reject();
+  });
   QObject::connect(save_button, &QPushButton::clicked, &dialog, [&] {
     const auto current_job = web_export_job(read_settings(), selected_format(), document_size);
     if (!debounce->isActive() && engine.cached(current_job.signature).has_value()) {
@@ -3623,7 +3638,7 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
     result.notices = cached->notices;
   }
   ProofWatermarks::instance().apply(result.settings.proof);
-  save_web_export_settings(result.settings);
+  remember(result.settings);
   return result;
 }
 

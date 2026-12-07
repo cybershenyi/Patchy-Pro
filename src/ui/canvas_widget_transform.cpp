@@ -946,8 +946,8 @@ TransformedImage resample_transformed_rgba8(const QImage& source, const QTransfo
           pixel[3] = static_cast<float>(alpha / 255.0);
           // Un-premultiplied; overshoot below 0 clamps as the 8-bit path does, values
           // above full scale stay (32-bit linear light is unbounded).
-          const auto unpremultiply = [alpha](double value) {
-            return alpha <= 0.0 ? 0.0F : static_cast<float>(std::max(0.0, value / alpha));
+          const auto unpremultiply = [&sample](double value) {
+            return sample.a <= 0.0 ? 0.0F : static_cast<float>(std::max(0.0, value / sample.a));
           };
           pixel[0] = unpremultiply(sample.r);
           pixel[1] = unpremultiply(sample.g);
@@ -962,9 +962,9 @@ TransformedImage resample_transformed_rgba8(const QImage& source, const QTransfo
           pixel[1] = 0;
           pixel[2] = 0;
         } else {
-          pixel[0] = clamp_sample_channel(sample.r * 255.0 / static_cast<double>(alpha));
-          pixel[1] = clamp_sample_channel(sample.g * 255.0 / static_cast<double>(alpha));
-          pixel[2] = clamp_sample_channel(sample.b * 255.0 / static_cast<double>(alpha));
+          pixel[0] = clamp_sample_channel(sample.r * 255.0 / sample.a);
+          pixel[1] = clamp_sample_channel(sample.g * 255.0 / sample.a);
+          pixel[2] = clamp_sample_channel(sample.b * 255.0 / sample.a);
         }
       }
     }
@@ -1115,8 +1115,8 @@ TransformedImage resample_warped_rgba8(const QImage& source, const WarpSurfaceGr
             if (deep_format.has_value()) {
               auto* deep_pixel = reinterpret_cast<float*>(row) + static_cast<std::size_t>(px - left) * 4U;
               const auto deep_alpha = std::clamp(sample.a, 0.0, 255.0);
-              const auto unpremultiply = [deep_alpha](double value) {
-                return deep_alpha <= 0.0 ? 0.0F : static_cast<float>(std::max(0.0, value / deep_alpha));
+              const auto unpremultiply = [&sample](double value) {
+                return sample.a <= 0.0 ? 0.0F : static_cast<float>(std::max(0.0, value / sample.a));
               };
               deep_pixel[0] = unpremultiply(sample.r);
               deep_pixel[1] = unpremultiply(sample.g);
@@ -1133,9 +1133,9 @@ TransformedImage resample_warped_rgba8(const QImage& source, const WarpSurfaceGr
               pixel[1] = 0;
               pixel[2] = 0;
             } else {
-              pixel[0] = clamp_sample_channel(sample.r * 255.0 / static_cast<double>(alpha));
-              pixel[1] = clamp_sample_channel(sample.g * 255.0 / static_cast<double>(alpha));
-              pixel[2] = clamp_sample_channel(sample.b * 255.0 / static_cast<double>(alpha));
+              pixel[0] = clamp_sample_channel(sample.r * 255.0 / sample.a);
+              pixel[1] = clamp_sample_channel(sample.g * 255.0 / sample.a);
+              pixel[2] = clamp_sample_channel(sample.b * 255.0 / sample.a);
             }
             coverage_row[px - left] = 1;
           }

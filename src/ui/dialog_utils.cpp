@@ -4087,11 +4087,24 @@ class MessageBoxLetterKeyFilter : public QObject {
 
 }  // namespace
 
-QMessageBox::StandardButton show_warning_message(QWidget* parent, const QString& title, const QString& text,
+QMessageBox::StandardButton warning_with_rename(QWidget* parent, const QString& title, const QString& text,
                                                  QMessageBox::StandardButtons buttons,
                                                  QMessageBox::StandardButton default_button,
-                                                 const QString& object_name) {
-  QMessageBox dialog(QMessageBox::Warning, title, text, buttons, parent);
+                                                 const QString& object_name, std::function<void(QMessageBox&, QAbstractButton*)> rename_action) {
+  class WarningBox final : public QMessageBox {
+   public:
+    using QMessageBox::QMessageBox;
+    std::function<void(QMessageBox&, QAbstractButton*)> rename;
+    void done(int result) override {
+      if (rename && result == QMessageBox::Retry) {
+        rename(*this, button(QMessageBox::Retry));
+        return;
+      }
+      QMessageBox::done(result);
+    }
+  };
+  WarningBox dialog(QMessageBox::Warning, title, text, buttons, parent);
+  dialog.rename = std::move(rename_action);
   if (!object_name.isEmpty()) {
     dialog.setObjectName(object_name);
   }
@@ -4145,6 +4158,18 @@ QMessageBox::StandardButton show_warning_message(QWidget* parent, const QString&
   dialog.installEventFilter(new MessageBoxLetterKeyFilter(dialog));
   fire_theme_event(ThemeSoundEvent::Warning);
   return static_cast<QMessageBox::StandardButton>(exec_dialog(dialog));
+}
+
+QMessageBox::StandardButton show_warning_message(QWidget* parent, const QString& title, const QString& text,
+                                                 QMessageBox::StandardButtons buttons,
+                                                 QMessageBox::StandardButton default_button,
+                                                 const QString& object_name) {
+  return warning_with_rename(parent,title,text,buttons,default_button,object_name,{});
+}
+
+QMessageBox::StandardButton show_save_changes_message(QWidget* parent, const QString& title, const QString& text,
+    QMessageBox::StandardButtons buttons, std::function<void(QMessageBox&, QAbstractButton*)> rename) {
+  return warning_with_rename(parent,title,text,buttons,QMessageBox::Save,QStringLiteral("saveChangesMessageBox"),std::move(rename));
 }
 
 void show_information_message(QWidget* parent, const QString& title, const QString& text,

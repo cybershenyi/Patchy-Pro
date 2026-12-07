@@ -98,6 +98,8 @@ class OpenAiImagesDialog final : public QDialog {
     QString id, name, model, key;
     QUrl endpoint;
     openai::Provider provider;
+    bool custom_gateway() const;
+    QString artwork_identity() const;
   };
   [[nodiscard]] QList<GenerationAccount> generation_accounts() const;
   void sync_saved_accounts_from(const OpenAiImagesDialog& source);

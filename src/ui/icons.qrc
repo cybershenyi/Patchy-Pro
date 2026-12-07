@@ -33,6 +33,8 @@
     <file alias="images/studio63-export.png">../../docs/releases/images/studio63-export.png</file>
     <file alias="1.47.63.md">../../docs/releases/studio-v1.47.63-zh-CN.md</file>
     <file alias="1.47.63-en.md">../../docs/releases/studio-v1.47.63-en.md</file>
+    <file alias="1.47.64.md">../../docs/releases/studio-v1.47.64-zh-CN.md</file>
+    <file alias="1.47.64-en.md">../../docs/releases/studio-v1.47.64-en.md</file>
     <file alias="1.47.62.md">../../docs/releases/studio-v1.47.62-zh-CN.md</file>
     <file alias="1.47.62-en.md">../../docs/releases/studio-v1.47.62-en.md</file>
     <file alias="1.47.61.md">../../docs/releases/studio-v1.47.61-zh-CN.md</file>
@@ -141,6 +143,7 @@
     <file alias="checkmark.svg">icons/checkmark.svg</file>
     <file alias="adjustment.svg">icons/adjustment.svg</file>
     <file alias="effects.svg">icons/effects.svg</file>
+    <file alias="component-master.svg">icons/component-master.svg</file>
     <file alias="smart-object.svg">icons/smart-object.svg</file>
     <file alias="smart-object-linked.svg">icons/smart-object-linked.svg</file>
     <file alias="badge-blending.svg">icons/badge-blending.svg</file>

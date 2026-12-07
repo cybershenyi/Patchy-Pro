@@ -114,3 +114,5 @@ OneStep reserves space beside the document ruler. The color picker supports repe
 Studio offers six workspace presets in Preferences and the Window menu. Backup and Migration exports selected groups of settings to a portable backup and restores those groups at the next launch.
 
 - The image studio's API accounts workbench places account selection, credential editing, and official provider resources in three columns, with shared entry points from AI Image Tools and Poker Dealer.
+
+Pinned references reuse their display image while moving. Click the red pin or right-click the photo to lift the pin and send the sheet drifting away. Dragging the pin moves the reference.

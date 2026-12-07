@@ -572,12 +572,12 @@ public:
   std::function<void()> toggleDock;
   void voiceInput(){ if(!busy || timer.isActive()) record(); }
   void manualSend(int index){ if(busy)return;pages->setCurrentIndex(0);mode->setCurrentIndex(index); submit(); }
-  void quickPhoto() {
+  void quickPhoto(int requested = 0) {
     const auto settings = app_settings();
     const int remembered = settings.value("assistant/lastPhotoTask",settings.value("assistant/lastTask",2)).toInt();
     if (busy) return;
     pages->setCurrentIndex(0);
-    mode->setCurrentIndex(remembered==1 ? 1 : 2);
+    mode->setCurrentIndex(requested ? requested : (remembered==1 ? 1 : 2));
     const auto region = access_.photoRegion ? access_.photoRegion() : QRegion{};
     refreshPhotoPreview(true);
     photoScope->setCurrentIndex(region.isEmpty() ? 0 : 1);
@@ -1679,11 +1679,17 @@ public:
     const auto sendShortcut = QKeySequence(Qt::CTRL | Qt::Key_Return).toString(QKeySequence::NativeText);
     sendButton->setToolTip(assistant_text("发送 · %1", "Send · %1").arg(sendShortcut));
     entry->send = [this]{ sendButton->click(); };
+    praisePhoto = new QPushButton(assistant_text("夸", "Praise"), composer);
+    critiquePhoto = new QPushButton(assistant_text("锐评", "Critique"), composer);
+    praisePhoto->setObjectName("canvasPraisePhoto");
+    critiquePhoto->setObjectName("canvasCritiquePhoto");
+    connect(praisePhoto,&QPushButton::clicked,this,[this]{panel->quickPhoto(1);open();});
+    connect(critiquePhoto,&QPushButton::clicked,this,[this]{panel->quickPhoto(2);open();});
     critique=new GlassButton(assistant_text("☆  锐评照片", "☆  Photo review"),canvas);
     critique->setObjectName("canvasCritique");
     critique->setToolTip(assistant_text("按上次选择的模式夸夸或锐评当前照片", "Praise or critique the current photo using the last selected mode"));
     setAccessibleName(assistant_text("AI 助手", "AI Assistant"));
-    for(auto* button:QList<QAbstractButton*>{this,refs,micButton,sendButton,critique})
+    for(auto* button:QList<QAbstractButton*>{this,refs,micButton,sendButton,critique,praisePhoto,critiquePhoto})
       button->setCursor(Qt::PointingHandCursor);
     wave=new VoiceTrace(composer);
     recordTime=new QLabel(composer);
@@ -1733,6 +1739,8 @@ public:
     retranslate_launcher_ = [this, refreshAvatar, sendShortcut] {
       setText(assistant_text("✦  AI 助手", "✦  AI Assistant"));
       setAccessibleName(assistant_text("AI 助手", "AI Assistant"));
+      praisePhoto->setText(assistant_text("夸","Praise"));
+      critiquePhoto->setText(assistant_text("锐评","Critique"));
       critique->setText(assistant_text("☆  锐评照片", "☆  Photo review"));
       critique->setToolTip(assistant_text("按上次选择的模式夸夸或锐评当前照片", "Praise or critique the current photo using the last selected mode"));
       entry->set_idle_placeholder(assistant_text("输入要求或粘贴参考图", "Ask a question or paste a reference"));
@@ -1889,6 +1897,16 @@ public:
     cancelRecording->setGeometry(w-95,h-30,42,26);finishRecording->setGeometry(w-50,h-30,42,26);
     cancelRecording->setVisible(recordingUI);finishRecording->setVisible(recordingUI);
     modelAvatar->setVisible(expanded && !recording);
+    int photoRight = w - 38;
+    for (auto* button : {critiquePhoto,praisePhoto}) {
+      const int width = button->fontMetrics().horizontalAdvance(button->text()) + 14;
+      photoRight -= width;
+      button->setGeometry(photoRight,3,width,25);
+      photoRight -= 3;
+    }
+    const bool photoButtonsFit = expanded && !recording && photoRight >= chipWidth+7;
+    critiquePhoto->setVisible(photoButtonsFit);
+    praisePhoto->setVisible(photoButtonsFit);
     modelAvatar->setGeometry(w-34, 3, 28, 26);
     composer->setVisible(expanded && w >= 125);
     composer->setGeometry(available-w,top,w,h);
@@ -1931,7 +1949,7 @@ private:
   QPointer<QDockWidget> photoDock_;
   PromptEdit* entry;
   QToolButton* refs;
-  QPushButton *micButton,*sendButton,*critique;
+  QPushButton *micButton,*sendButton,*critique,*praisePhoto,*critiquePhoto;
   QList<ReferenceTile*> tiles;
   QLabel *countLabel,*recordTime;
   VoiceTrace* wave;
@@ -2083,7 +2101,7 @@ QWidget* make_ai_settings_page(QWidget* parent, bool chatOnly){
     translateRoles();
     for (int n=0;n<checks.size();++n) {
       if (image && n==3) continue;
-      checks[n]->setChecked(!fresh && (image ? n==2?settings.value(prefix+"dealerDefault",false).toBool():settings.value(n?"imageServices/remove/active":"imageServices/edit/active").toString()==prefix : settings.value(n == 3 ? QStringLiteral("assistant/route/chat") : "assistant/route/"+QString::number(n),0).toInt()==i));
+      checks[n]->setChecked(!fresh && (image ? n==2?settings.value(prefix+"dealerDefault",true).toBool():settings.value(n?"imageServices/remove/active":"imageServices/edit/active").toString()==prefix : settings.value(n == 3 ? QStringLiteral("assistant/route/chat") : "assistant/route/"+QString::number(n),0).toInt()==i));
     }
     info->clear();
   };

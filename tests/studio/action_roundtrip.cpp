@@ -4,6 +4,8 @@
 #include "ui/studio_dock_columns.hpp"
 #include <QProcess>
 #include <QTcpServer>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
 #include <QTcpSocket>
 #include "ui/color_panel.hpp"
 #include "ui/project_ledger.hpp"
@@ -1085,7 +1087,7 @@ public:
     std::cout << "PASS all welcome profile buttons dispatch their configured URLs in both themes" << std::endl;
   }
 
-  static void check_local_workspace(const QString& dir) {
+  static void check_local_workspace(const QString& dir, bool pinAndCropOnly=false) {
     MainWindow w;
     w.resize(1250,800);
     w.show();
@@ -1191,6 +1193,13 @@ public:
     drop(pin,{5,5},image);
     auto* ref=w.findChild<QWidget*>("studioPinnedReference");
     require(ref && ref->isWindow() && ref->windowFlags().testFlag(Qt::WindowStaysOnTopHint),"independent topmost reference");
+    w.activate_tool(CanvasTool::Brush);
+    const auto historyBeforeCrop=w.session().history.current_state_id();
+    w.activate_tool(CanvasTool::Crop);
+    QKeyEvent cancelCrop(QEvent::KeyPress,Qt::Key_Escape,Qt::NoModifier);
+    QApplication::sendEvent(w.canvas_,&cancelCrop);
+    require(w.canvas_->tool()==CanvasTool::Brush && w.session().history.current_state_id()==historyBeforeCrop &&
+            w.document().width()==240 && w.document().height()==200, "idle crop restores brush without edits");
     w.activate_tool(CanvasTool::Eyedropper);
     const auto mid=ref->rect().center();
     QEnterEvent entered(mid, mid, ref->mapToGlobal(mid));
@@ -1227,6 +1236,32 @@ public:
     require(w.document().width()==45 && w.document().height()==31,"open original reference at native resolution");
     ref->findChild<QToolButton*>("pinClose")->click();
     require(w.findChild<QWidget*>("pinDismissAnimation") && !ref->isVisible(),"pin closes with shared dust effect");
+    for (auto scheme : {ColorSchemePreference::Dark, ColorSchemePreference::Light}) {
+      ThemeManager::instance().set_preference(scheme,false);
+      drop(pin,{5,5},image);
+      QWidget* fresh=nullptr;
+      for (auto* child:w.findChildren<QWidget*>("studioPinnedReference"))
+        if (child->isVisible()) fresh=child;
+      require(fresh,"pin creation");
+      const auto needle=fresh->mapToGlobal(QPoint(fresh->width()/2,8));
+      click_at(fresh,QEvent::MouseButtonPress,needle);
+      click_at(fresh,QEvent::MouseMove,needle+QPoint(32,10));
+      click_at(fresh,QEvent::MouseButtonRelease,needle+QPoint(32,10));
+      require(fresh->isVisible(),"dragging the pin keeps the reference");
+      const auto point=fresh->mapToGlobal(QPoint(fresh->width()/2,8));
+      if (scheme==ColorSchemePreference::Dark) {
+        click_at(fresh,QEvent::MouseButtonPress,point);
+        click_at(fresh,QEvent::MouseButtonRelease,point);
+      } else {
+        const auto center=fresh->rect().center();
+        QMouseEvent right(QEvent::MouseButtonPress,center,fresh->mapToGlobal(center),Qt::RightButton,Qt::RightButton,Qt::NoModifier);
+        QApplication::sendEvent(fresh,&right);
+      }
+      require(!fresh->isVisible(),"clicking the pin or right clicking dismisses reference");
+      auto hosts=w.findChildren<QWidget*>("pinDismissAnimation");
+      require(!hosts.isEmpty() && !hosts.last()->grab().isNull(),"departure animation renders");
+    }
+    if (pinAndCropOnly) { std::cout << "PASS pin drag, click, right-click, light/dark rendering and idle crop Escape" << std::endl; return; }
     w.activate_document_session(*src);
     show_ocr_clipboard(&w,{},src->title,src->canvas);
     auto* dock=w.findChild<QDockWidget*>("studio.bigBangDock");
@@ -1913,6 +1948,122 @@ public:
     (void)file;
 #endif
   }
+  static void check_smart_edges(const QString& dir) {
+    QImage input(40,36,QImage::Format_RGBA8888);
+    input.fill(QColor(255,255,255,0));
+    const QColor ink(85,141,172);
+    for(int y=3;y<32;++y) for(int x=2;x<37;++x) input.setPixelColor(x,y,ink);
+    auto checkInk=[&](const QImage& image) {
+      int visible=0;
+      for(int y=0;y<image.height();++y) for(int x=0;x<image.width();++x) {
+        const auto color=image.pixelColor(x,y);
+        if (!color.alpha()) continue;
+        ++visible;
+        require(std::abs(color.red()-ink.red())<=2 && std::abs(color.green()-ink.green())<=2 &&
+                std::abs(color.blue()-ink.blue())<=2,"transform preserves straight color at translucent borders");
+      }
+      require(visible>10,"image retains artwork");
+    };
+    for(auto transform : {QTransform().translate(1.25,-0.7),QTransform().scale(1.7,0.8),
+                           QTransform().rotate(27),QTransform().scale(-1,1),QTransform().shear(.35,.1)})
+      checkInk(resample_transformed_rgba8(input,transform,CanvasWidget::TransformInterpolation::Bicubic).image);
+    const auto path=dir+"/edge.png";
+    require(input.save(path),"write reference");
+    MainWindow w; w.show();
+    w.open_document_path(path);
+    const auto parentId=w.session().session_id;
+    w.convert_to_smart_object();
+    const auto object=*w.document().active_layer_id();
+    Document other(64,64,PixelFormat::rgba8()); other.add_pixel_layer("Other",PixelBuffer(64,64,PixelFormat::rgba8()));
+    w.add_document_session(std::move(other),"Other.psd");
+    w.activate_document_session(*w.session_with_id(parentId));
+    w.open_smart_object_contents();
+    require(w.session().session_id!=parentId,"opened child");
+    w.commit_crop_rect(QRect(1,1,30,27),0);
+    require(w.save_document(),"save cropped child");
+    require(w.close_document_session(w.session(),MainWindow::CloseConfirmation::AlreadyConfirmed),"close child");
+    require(w.session().session_id==parentId,"return to actual parent across an unrelated tab");
+    checkInk(qimage_from_document(w.document(),true));
+    set_studio_layer_settings(*w.document().find_layer(object),"pcmp",{{"family","test-family"},{"master",true}});
+    w.refresh_layer_list();
+    w.open_smart_object_contents();
+    w.commit_crop_rect(QRect(1,1,24,20),0);
+    require(w.save_document(),"save cropped master");
+    require(w.close_document_session(w.session(),MainWindow::CloseConfirmation::AlreadyConfirmed),"close component");
+    require(w.session().session_id==parentId,"component returns to correct PSD");
+    checkInk(qimage_from_document(w.document(),true));
+    const auto capture=qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+    for (auto theme : {ColorSchemePreference::Light,ColorSchemePreference::Dark}) {
+      ThemeManager::instance().set_preference(theme,false);
+      QApplication::processEvents();
+      if (!capture.isEmpty()) w.layer_list_->grab().save(capture + (theme==ColorSchemePreference::Dark ? "/master-dark.png" : "/master-light.png"));
+    }
+    w.activate_tool(CanvasTool::Brush);
+    w.add_layer_mask();
+    const auto otherLayer=w.document().add_pixel_layer("Blank",PixelBuffer(40,36,PixelFormat::rgba8())).id();
+    w.refresh_layer_list();
+    for(auto tool:{CanvasTool::Brush,CanvasTool::Fill}) {
+      w.activate_tool(tool);
+      auto pick=[&](LayerId id){
+        for(int i=0;i<w.layer_list_->count();++i) {
+          auto* item=w.layer_list_->item(i);
+          if(item->data(Qt::UserRole).toULongLong()==id) {w.layer_list_->setCurrentItem(item); return;}
+        }
+        throw std::runtime_error("missing layer row");
+      };
+      pick(otherLayer); pick(object);
+      require(w.canvas_->layer_edit_target()==CanvasWidget::LayerEditTarget::Mask,"paint tools target existing object mask");
+    }
+    auto* spin=w.findChild<QDoubleSpinBox*>("propertiesLayerWidthSpin");
+    require(spin,"properties width control");
+    QWidget wheelWindow;
+    spin->setParent(&wheelWindow);
+    spin->setEnabled(true);
+    QSignalBlocker preventDocumentChanges(spin);
+    spin->show(); wheelWindow.show(); wheelWindow.activateWindow(); QApplication::processEvents();
+    spin->setRange(1,500); spin->setValue(50); spin->setFocus();
+    auto wheel=[&] {
+      QWheelEvent step(QPointF(4,4),spin->mapToGlobal(QPoint(4,4)),{},QPoint(0,120),Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);
+      QApplication::sendEvent(spin,&step);
+    };
+    wheel(); require(spin->value()==50,"focus without a click cannot change width");
+    auto* lineEdit=spin->findChild<QLineEdit*>();
+    QMouseEvent click(QEvent::MouseButtonPress,QPointF(4,4),lineEdit->mapToGlobal(QPoint(4,4)),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
+    QApplication::sendEvent(lineEdit,&click);
+    wheel(); require(spin->value()>50,"click arms the wheel");
+    const auto edited=spin->value();
+    spin->clearFocus(); wheel(); require(spin->value()==edited,"blur disarms the wheel");
+    std::cout<<"PASS guarded property wheel, crop/save, parent activation, mask selection and five transparent-edge transforms"<<std::endl;
+  }
+
+  static void check_wechat_rename(const QString& dir) {
+    const QString folder = dir + "/com.tencent.xinWeChat/cache";
+    require(QDir().mkpath(folder), "create mock chat folder");
+    QImage fixture(40,30,QImage::Format_ARGB32);
+    fixture.fill(Qt::green);
+    const QString path = folder + "/chat.png";
+    require(fixture.save(path), "create chat image");
+    QFile original(path);
+    require(original.open(QIODevice::ReadOnly), "open original");
+    const auto bytes = original.readAll();
+    original.close();
+    app_settings().setValue("studio/archiveRoot",dir + "/archive");
+    MainWindow w;
+    w.show();
+    w.open_document_path(path);
+    QTimer::singleShot(0,&w,[&w] {
+      auto* dialog = w.findChild<QDialog*>("patchyRenameFileDialog");
+      require(dialog && dialog->findChild<QLabel*>("renameFileExtensionLabel")->text() == ".psd", "show actual output extension");
+      dialog->findChild<QLineEdit*>("renameFileNameEdit")->setText("renamed");
+      dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+    });
+    w.rename_document_file(w.session().session_id);
+    require(w.session().path.startsWith(dir + "/archive/") && w.session().path.endsWith("/renamed.psd"), "active document follows archive PSD");
+    auto reopened = psd::DocumentIo::read_file(w.session().path.toStdString());
+    require(reopened.width() == 40 && reopened.height() == 30, "reopen actual PSD");
+    require(original.open(QIODevice::ReadOnly) && original.readAll() == bytes, "preserve original PNG");
+  }
+
   static void check_misans_transfer(const QString& dir) {
     MainWindow w;
     w.show();
@@ -2158,6 +2309,94 @@ public:
     std::cout << "PASS picker HSB/HEX/opacity, repeated sampling, undo, themes and floating pin" << std::endl;
   }
 
+  static void check_hiapi() {
+    class Reply final : public QNetworkReply {
+     public:
+      Reply(const QNetworkRequest& request, QByteArray payload, QObject* owner)
+          : QNetworkReply(owner), buffer(this) {
+        setRequest(request);
+        setUrl(request.url());
+        setAttribute(QNetworkRequest::HttpStatusCodeAttribute,200);
+        buffer.setData(payload);
+        buffer.open(QIODevice::ReadOnly);
+        open(QIODevice::ReadOnly);
+        QTimer::singleShot(0,this,[this] { setFinished(true); emit readyRead(); emit finished(); });
+      }
+      void abort() override {}
+      qint64 bytesAvailable() const override { return buffer.bytesAvailable()+QNetworkReply::bytesAvailable(); }
+     protected:
+      qint64 readData(char* data,qint64 n) override { return buffer.read(data,n); }
+     private:
+      QBuffer buffer;
+    };
+    class Network final : public QNetworkAccessManager {
+     public:
+      int posts=0,polls=0,downloads=0;
+      QNetworkReply* createRequest(Operation op,const QNetworkRequest& req,QIODevice* source) override {
+        const auto path=req.url().path();
+        QByteArray body;
+        if (op==PostOperation && path=="/mcp") {
+          const auto call=QJsonDocument::fromJson(source->readAll()).object();
+          QJsonObject result;
+          if (call["method"]=="tools/list") {
+            const QJsonObject schema{{"properties",QJsonObject{{"data",QJsonObject{{"description","Raw base64, not a data URI"}}}}}};
+            result.insert("tools",QJsonArray{QJsonObject{{"name","upload_file"},{"inputSchema",schema}}});
+          } else if (call["method"]=="tools/call") {
+            auto data=call["params"].toObject()["arguments"].toObject()["data"].toString();
+            require(!data.startsWith("data:"), "HiAPI receives bare base64");
+            require(!QImage::fromData(QByteArray::fromBase64(data.toLatin1())).isNull(),"upload includes actual reference pixels");
+            result.insert("content",QJsonArray{QJsonObject{{"type","text"},{"text","Uploaded reference: [image](https://fixture.invalid/in.png)"}}});
+          }
+          body=QJsonDocument(QJsonObject{{"result",result}}).toJson();
+        } else if (op==PostOperation && path=="/v1/tasks") {
+          ++posts;
+          const auto data=QJsonDocument::fromJson(source->readAll()).object();
+          require(data["input"].toObject()["image"]=="https://fixture.invalid/in.png","HiAPI sends public reference");
+          require(data["model"]=="grok-imagine-image-2.0/image-to-image","HiAPI passes exact model ID");
+          body=R"({"data":{"taskId":"fixture"}})";
+        } else if (op==GetOperation && path=="/v1/tasks/fixture") {
+          ++polls;
+          body=polls==1 ? R"({"data":{"status":"running"}})" : R"({"data":{"status":"success","output":[{"url":"https://cdn.invalid/out.png"}]}})";
+        } else {
+          require(req.url().host()=="cdn.invalid" && !req.hasRawHeader("Authorization"),"download excludes API credentials");
+          ++downloads;
+          QImage image(3,4,QImage::Format_RGB32); image.fill(Qt::green);
+          QBuffer encoder(&body); encoder.open(QIODevice::WriteOnly); image.save(&encoder,"PNG");
+        }
+        return new Reply(req,body,this);
+      }
+    } network;
+    app_settings().setValue("imageServices/delaySubmission",false);
+    openai::Client client(&network,&network);
+    client.set_provider(openai::Provider::Compatible);
+    client.set_base_url(QUrl("https://api.hiapi.sh/v1"));
+    client.set_api_key("fixture-key");
+    openai::GenerateRequest req;
+    req.model="grok-imagine-image-2.0/image-to-image"; req.prompt="clear water";
+    QString error;
+    bool complete=false;
+    auto ok=[&](openai::GenerateResult r){complete=r.images.size()==1 && r.images[0].size()==QSize(3,4);};
+    auto fail=[&](QString message){error=message;};
+    client.generate(req,ok,fail);
+    require(!error.isEmpty() && network.posts==0,"missing public URL rejected before posting");
+    req.references.emplace_back(12,12,QImage::Format_RGB32); req.references.back().fill(Qt::green); error.clear();
+    client.generate(req,ok,fail);
+    QElapsedTimer clock; clock.start();
+    while (!complete && error.isEmpty() && clock.elapsed()<10000) QApplication::processEvents(QEventLoop::AllEvents,30);
+    require(complete && network.posts==1 && network.polls==2 && network.downloads==1,"HiAPI complete async edit");
+    req.hiapi_reference_url="https://fixture.invalid/in.png";
+    complete=false;
+    client.generate(req,ok,fail);
+    clock.restart();
+    while (!complete && error.isEmpty() && clock.elapsed()<10000) QApplication::processEvents(QEventLoop::AllEvents,30);
+    require(complete && network.posts==2,"direct link works with a local reference still selected");
+    req.hiapi_reference_url="file:///local.png";
+    error.clear();
+    client.generate(req,ok,fail);
+    require(!error.isEmpty() && network.posts==2,"invalid link never creates a task");
+    std::cout << "PASS HiAPI local reference, optional link, validation, poll and result download" << std::endl;
+  }
+
   static void check_image_studio() {
     QTcpServer server;
     require(server.listen(QHostAddress::LocalHost), "image studio fixture listens locally");
@@ -2330,6 +2569,9 @@ public:
     auto* library = panel->findChild<QPushButton*>("imageStudioPromptLibrary");
     require(library && library->menu()->actions().size() == 5, "prompt library categories available");
     library->menu()->actions().first()->menu()->actions().first()->trigger();
+    auto* insertPhrase = panel->findChild<QPushButton*>("insertStudioPhrase");
+    require(insertPhrase && editor->toPlainText()=="A green square", "preview precedes phrase insertion");
+    insertPhrase->click();
     require(editor->toPlainText().startsWith("A green square\nKeep the subject"), "append preserves selected original text");
     editor->undo();
     require(editor->toPlainText() == "A green square", "one undo removes only the inserted phrase");
@@ -2423,6 +2665,11 @@ public:
     MainWindow window;
     window.resize(1240, 760);
     window.show();
+    window.open_image_generation_studio();
+    auto* studio=window.findChild<QDialog*>("studioImageGenerationWindow");
+    auto* studioGenerate=studio->findChild<QPushButton*>("imageStudioGenerate");
+    auto* studioPrompt=studio->findChild<QPlainTextEdit*>("imageStudioPrompt");
+    studioPrompt->setPlainText("draft 草稿");
     OpenAiImagesDialog panel(&window, &window, true);
     panel.show_operation(OpenAiImagesDialog::EditTab, false);
     auto* edit = panel.findChild<QToolButton*>("openAiOperation1");
@@ -2434,6 +2681,8 @@ public:
     target->setCurrentIndex(1);
     require(language.set_language("en", false), "switch to English");
     for (int i = 0; i < 4; ++i) QApplication::processEvents();
+    require(studioGenerate->text()=="Generate" && studioPrompt->placeholderText()=="Enter a prompt" &&
+            studioPrompt->toPlainText()=="draft 草稿", "open studio updates English and preserves draft");
     require(edit->text() == "Edit" && dealer->text() == "Poker Dealer" &&
                 prompt->placeholderText().startsWith("Describe what") && target->currentText() == "Active layer",
             "already-open AI image tools switch buttons, input hints and choices to English");
@@ -2441,6 +2690,8 @@ public:
             "language switch preserves the prompt and selected operation");
     require(language.set_language("zh_CN", false), "switch back to Chinese");
     for (int i = 0; i < 4; ++i) QApplication::processEvents();
+    require(studioGenerate->text()=="生成" && studioPrompt->placeholderText()=="输入提示词" &&
+            studio->windowTitle()=="AI 生图" && studioPrompt->toPlainText()=="draft 草稿", "open studio switches back to Chinese");
     require(edit->text() != "Edit" && target->currentIndex() == 1, "return to Chinese without changing the selection");
     std::cout<<"PASS live image tools localization and draft preservation"<<std::endl;
   }
@@ -2585,7 +2836,12 @@ public:
       QApplication::processEvents();
       require(assistant->size() == assistantSize, "all assistant modes use the same portrait window");
     }
-    task->setCurrentIndex(1);
+    for (const auto& [name,index] : {std::pair{"canvasCritiquePhoto",2},std::pair{"canvasPraisePhoto",1}}) {
+      auto* shortcut = canvas->findChild<QPushButton*>(name);
+      require(shortcut,"photo mode shortcut exists");
+      shortcut->click();
+      require(task->currentIndex()==index && requests==1,"shortcut selects only its requested mode");
+    }
     task->setCurrentIndex(0);
     window.recall_openai_selection(window.openai_target_session_id(),
         SelectionSnapshot{.selection=QRegion(QRect(10,8,32,24))});
@@ -2707,6 +2963,9 @@ public:
     const auto today=QDate::currentDate().toString(Qt::ISODate);
     auto* name=window.findChild<QLineEdit*>("projectLedgerCustomer");
     auto* fee=window.findChild<QLineEdit*>("projectLedgerFee");
+    require(!name && fee && !fee->isVisible(),"first launch hides the ledger and removes the editor customer field");
+    app_settings().setValue("studio/showLedgerOnWelcome",true);
+    window.tool_palette_footer_->refresh_ledger_visibility();
     auto* compact_ledger = window.findChild<QToolButton*>("projectLedgerCompactButton");
     auto* recent_psd = window.findChild<QToolButton*>("projectLedgerReopenArchive");
     require(recent_psd && recent_psd->isEnabled() && recent_psd->toolTip().contains("focus-clock.psd"),
@@ -2748,18 +3007,18 @@ public:
     verify_psd_thumbnail({60,20});
     verify_psd_thumbnail({20,60});
     if (!archive_capture.isEmpty()) recent_psd->grab().save(archive_capture + "/recent-psd-single-column.png");
-    require(compact_ledger && compact_ledger->isVisible() && !name->isVisible() &&
+    require(compact_ledger && compact_ledger->isVisible() && !fee->isVisible() &&
                 recent_psd->width() < wide_card.width() && recent_psd->height() < wide_card.height() &&
                 recent_psd->geometry().bottom() < compact_ledger->geometry().top() - 3,
             "single column has a smaller separated preview and a dedicated ledger button");
     compact_ledger->click();
     QApplication::processEvents();
-    require(name && fee && name->isVisible() && fee->y()>name->y(),"ledger fields use a readable two-row form");
+    require(fee->isVisible(),"compact ledger exposes the fee");
     require(fee->fontMetrics().horizontalAdvance(fee->placeholderText())+6 <= fee->width(),
             "the amount hint fits in the toolbar input");
-    name->setText(QStringLiteral("小林"));
-    name->setModified(true);
-    QMetaObject::invokeMethod(name,"editingFinished");
+    auto namedOrder=ledger::forDocument(window.document().file_info());
+    namedOrder["customer"]=QStringLiteral("小林");
+    require(ledger::store(window.document().file_info(),namedOrder),"seed an existing customer name");
     fee->setText(QStringLiteral("300"));
     fee->setModified(true);
     QMetaObject::invokeMethod(fee,"editingFinished");
@@ -3381,9 +3640,12 @@ public:
       surface->set_tool(tool);surface->update();settle();
       require(!fill->isVisible(),"other tools hide pinned selection actions");
     }
+    auto* chipButton=surface->findChild<QPushButton*>("canvasAssistantLaunch");
+    chipButton->click();
+    settle(); settle();
     const auto assertAssistantBounds = [surface] {
       const auto bounds = surface->view_content_rect();
-      for (const auto* name : {"assistantComposer", "canvasAssistantLaunch", "canvasCritique"}) {
+      for (const auto* name : {"assistantComposer", "canvasAssistantLaunch"}) {
         auto* control = surface->findChild<QWidget*>(name);
         require(control && control->isVisible() && bounds.contains(QRectF(control->geometry())),
                 "canvas assistant controls stay inside the artwork viewport");
@@ -3428,7 +3690,6 @@ public:
     const auto screen = w.screen()->availableGeometry();
     w.move(screen.topLeft());
     settle();
-    launcher->click();
     launcher->click();
     settle();
     const QRect chip(launcher->mapToGlobal(QPoint()), launcher->size());
@@ -3529,6 +3790,11 @@ public:
     require(critique && critique->parentWidget()==&canvas,"independent critique button");
     const auto anchor=critique->pos();
     const auto waitForAnimation=[] {QEventLoop loop;QTimer::singleShot(230,&loop,&QEventLoop::quit);loop.exec();};
+    if (composer->isVisible()) {
+      QMouseEvent click(QEvent::MouseButtonPress,QPointF(1,1),QPointF(1,1),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
+      QApplication::sendEvent(&canvas,&click);
+      waitForAnimation();
+    }
     const int collapsedHeight=composer->height();
     launch->click();waitForAnimation();
     require(composer->height()>collapsedHeight && critique->pos()==anchor,"composer expands in place");
@@ -6218,9 +6484,13 @@ int main(int argc, char **argv) {
     if(argc==2 && QByteArray(argv[1])=="--check-ocr-bursts"){patchy::ui::StudioActionTest::check_ocr_bursts();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-release-panels"){patchy::ui::StudioActionTest::check_release_panels();return 0;}
     if(argc==3 && QByteArray(argv[1])=="--check-calibrated-amount"){patchy::ui::StudioActionTest::check_calibrated_amount(QString::fromLocal8Bit(argv[2]));return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-smart-edges"){patchy::ui::StudioActionTest::check_smart_edges(tmp.path());return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-wechat-rename"){patchy::ui::StudioActionTest::check_wechat_rename(tmp.path());return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-misans-transfer"){patchy::ui::StudioActionTest::check_misans_transfer(tmp.path());return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-character-font-weights"){patchy::ui::StudioActionTest::check_character_font_weights();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-picker-and-pin"){patchy::ui::StudioActionTest::check_picker_and_pin();return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-pin-crop"){patchy::ui::StudioActionTest::check_local_workspace(tmp.path(),true);return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-hiapi"){patchy::ui::StudioActionTest::check_hiapi();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-image-studio"){patchy::ui::StudioActionTest::check_image_studio();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-image-intent"){patchy::ui::StudioActionTest::check_image_intent();return 0;}
     if (argc == 2 && QByteArray(argv[1]) == "--check-custom-layer-label") {

@@ -629,6 +629,7 @@ void CanvasWidget::forget_stroke_connect_point() {
 
 void CanvasWidget::set_tool(CanvasTool tool) {
   const auto tool_changed = tool_ != tool;
+  if (tool_changed && tool == CanvasTool::Crop) tool_before_crop_ = tool_;
   const auto old_transform_controls_rect = move_transform_controls_rect();
   if (tool_changed) {
     cancel_canvas_color_picker(*this);

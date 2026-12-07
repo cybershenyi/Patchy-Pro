@@ -753,6 +753,8 @@ bool MainWindow::close_document_session(DocumentSession& target_session, CloseCo
   // smart-object child recursion both run arbitrary UI code (dialogs, nested
   // closes) that can erase sessions_ entries.
   const auto target_id = target_session.session_id;
+  const auto return_parent = &target_session == active_session() && target_session.smart_object_link
+      ? target_session.smart_object_link->parent_session_id : std::int64_t{0};
   if (&target_session == active_session()) finish_pending_shape_appearance_edit();
   // Commit any in-progress inline text edit while its canvas is still active:
   // the pending text belongs in the save-changes decision below, and an editor
@@ -871,7 +873,9 @@ bool MainWindow::close_document_session(DocumentSession& target_session, CloseCo
     // activate_document_session (not _canvas) so a floated successor's window is
     // also raised: the main window would otherwise show an empty tab area while
     // the newly active document sits buried or minimized.
-    if (auto* fallback = session_for_canvas(fallback_active_canvas()); fallback != nullptr) {
+    if (auto* parent = session_with_id(return_parent); return_parent && parent) {
+      activate_document_session(*parent);
+    } else if (auto* fallback = session_for_canvas(fallback_active_canvas()); fallback != nullptr) {
       activate_document_session(*fallback);
     } else {
       activate_document_canvas(nullptr);
@@ -1706,7 +1710,12 @@ void MainWindow::populate_document_context_menu(QMenu& menu, std::int64_t sessio
         if(!problem.isEmpty()){status->setText(problem);continue;}
         const auto name=stem+parts.extension;
         if(doc->path.isEmpty()){doc->title=name;refresh_document_tab_titles();}
-        else if(name!=source->text()){
+        else if (needs_psd_rename_copy(doc->path)) {
+          activate_document_session(*doc);
+          const auto error = save_rename_copy(studio_today_psd_directory(),stem,
+              [this](const QString& output) { return save_document_to_path(output); });
+          if (!error.isEmpty()) { status->setText(error); continue; }
+        } else if(name!=source->text()){
           const auto path=doc->path;
           const auto target=QFileInfo(path).dir().absoluteFilePath(name);
           const auto result=rename_file_without_replacing(path,target);
@@ -1930,13 +1939,69 @@ bool MainWindow::confirm_close_session(DocumentSession& target_session) {
         buttons |= QMessageBox::NoToAll;
       }
     }
-    const auto answer =
-        show_warning_message(this, tr("Save changes?"), tr("Save changes to \"%1\" before closing?").arg(title),
-                             buttons, QMessageBox::Save, QStringLiteral("saveChangesMessageBox"));
-    if (answer == QMessageBox::Retry) {
-      rename_document_file(session_id, true);
-      continue;
-    }
+    const auto rename = [this, session_id](QMessageBox& box, QAbstractButton* button) {
+      auto* doc = session_with_id(session_id);
+      if (!doc) return;
+      const QFileInfo file(doc->path.isEmpty() ? doc->title : doc->path);
+      const bool psd_copy = needs_psd_rename_copy(doc->path);
+      const auto ext = psd_copy ? QStringLiteral(".psd") : split_file_name(file.fileName()).extension;
+      const QString stem = box.property("proposedStem").toString();
+      if (stem.isEmpty()) {
+#ifdef Q_OS_MACOS
+        QString error;
+        const auto source = ocr_source_image(doc->document, {}, {}, &error);
+        if (!source) { box.setInformativeText(error); return; }
+        box.setInformativeText(project_ledger::label("正在识别图中文字…", "Reading text from the image…"));
+        button->setEnabled(false);
+        auto result = std::make_shared<QString>();
+        auto* worker = QThread::create([image=source->image,result] { *result = suggested_image_stem(image); });
+        connect(worker,&QThread::finished,&box,[&box,button,result,ext] {
+          button->setEnabled(true);
+          if (result->isEmpty()) { box.setInformativeText(tr("No text was recognized")); return; }
+          const auto problem = file_name_problem(*result,ext);
+          if (!problem.isEmpty()) { box.setInformativeText(problem); return; }
+          box.setProperty("proposedStem",*result);
+          box.setInformativeText(project_ledger::label("建议名称：","Suggested name: ") + *result + ext);
+          button->setText(project_ledger::label("采纳名称","Use this name"));
+        });
+        connect(worker,&QThread::finished,worker,&QObject::deleteLater);
+        worker->start();
+#endif
+        return;
+      }
+      const QString name = stem + ext;
+      if (doc->path.isEmpty()) {
+        doc->title = name;
+        refresh_document_tab_titles();
+      } else if (psd_copy) {
+        activate_document_session(*doc);
+        const auto error = save_rename_copy(studio_today_psd_directory(),stem,
+            [this](const QString& output) { return save_document_to_path(output); });
+        if (!error.isEmpty()) { box.setInformativeText(error); return; }
+      } else if (name != file.fileName()) {
+        const QString path = file.dir().absoluteFilePath(name);
+        const auto result = rename_file_without_replacing(doc->path,path);
+        if (result.status != FileRenameStatus::Renamed) {
+          box.setInformativeText(result.status == FileRenameStatus::TargetExists
+              ? tr("A file named %1 already exists in this folder.").arg(name) : tr("Could not rename the file: %1").arg(result.detail));
+          return;
+        }
+        const auto old = doc->path;
+        adopt_renamed_document_path(old,path);
+      }
+      box.setText(tr("Save changes to \"%1\" before closing?").arg(name));
+      box.setInformativeText(QString());
+      box.setProperty("proposedStem",QVariant());
+      button->setText(tr("Rename"));
+    };
+#ifdef Q_OS_MACOS
+    const auto answer = show_save_changes_message(this,tr("Save changes?"),
+        tr("Save changes to \"%1\" before closing?").arg(title), buttons,rename);
+#else
+    const auto answer = show_warning_message(this,tr("Save changes?"),tr("Save changes to \"%1\" before closing?").arg(title),
+        buttons,QMessageBox::Save,QStringLiteral("saveChangesMessageBox"));
+    if (answer == QMessageBox::Retry) { rename_document_file(session_id,true); continue; }
+#endif
     if (answer == QMessageBox::SaveAll) {
       auto* saving = session_with_id(session_id);
       if (!saving) return false;

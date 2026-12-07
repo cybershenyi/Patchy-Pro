@@ -306,7 +306,7 @@ void WelcomeReleaseNotes::build_content() {
   controls->addWidget(history);
   controls->addStretch();
   const auto start = note.body.indexOf("\n## ");
-  add_reader(layout,details,start<0 ? note.body : note.body.mid(start+1));
+  add_reader(intro,details,start<0 ? note.body : note.body.mid(start+1));
   auto* previous = new QWidget(content_);
   previous->setObjectName("welcomeReleaseHistoryList");
   auto* list = new QVBoxLayout(previous);
@@ -330,7 +330,7 @@ void WelcomeReleaseNotes::build_content() {
     });
   }
   previous->hide();
-  layout->addWidget(previous);
+  intro->addWidget(previous);
   connect(history,&QToolButton::toggled,previous,&QWidget::setVisible);
   connect(history,&QToolButton::toggled,details,[details](bool open){if (open) details->setChecked(false);});
   connect(details,&QToolButton::toggled,history,[history](bool open){if (open) history->setChecked(false);});
@@ -338,8 +338,9 @@ void WelcomeReleaseNotes::build_content() {
   github->setObjectName("welcomeReleaseGitHub");
   github->setOpenExternalLinks(true);
   github->setTextInteractionFlags(Qt::TextBrowserInteraction);
-  intro->addStretch();
   intro->addWidget(github);
+  intro->addStretch();
+  details->setChecked(true);
   update_text_ = [=] {
     const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
     title->setText((zh ? QStringLiteral("本次更新") : QStringLiteral("What’s new"))+"   "+current);

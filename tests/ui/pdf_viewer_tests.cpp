@@ -6,17 +6,28 @@
 #if defined(PATCHY_HAVE_QT_PDF)
 
 #include "core/book_imposition.hpp"
+#include "core/layer_metadata.hpp"
+#include "core/smart_object.hpp"
+#include "core/layer.hpp"
+#include "core/vector_shape.hpp"
+#include "formats/illustrator_file.hpp"
 #include "import_print_resolution_test_support.hpp"
+#include "local_psd_fixtures.hpp"
 #include "pdf_viewer_test_support.hpp"
+#include "psd/psd_document_io.hpp"
+#include "scripting_test_support.hpp"
 #include "ui/app_settings.hpp"
 #include "ui/canvas_widget.hpp"
+#include "ui/image_document_io.hpp"
 #include "ui/main_window.hpp"
 #include "ui/pdf_book_print_dialog.hpp"
+#include "ui/pdf_image_import.hpp"
 #include "ui/pdf_page_view.hpp"
 #include "ui/pdf_text_search.hpp"
 #include "ui/pdf_viewer_window.hpp"
 #include "ui/qt_paths.hpp"
 #include "ui/recent_file_list.hpp"
+#include "ui/script_engine.hpp"
 #include "ui_test_access.hpp"
 #include "ui_test_support.hpp"
 #include "unicode_path_names.hpp"
@@ -28,6 +39,8 @@
 #include <QComboBox>
 #include <QAbstractItemView>
 #include <QDialog>
+#include <QDir>
+#include <QFileDialog>
 #include <QDropEvent>
 #include <QMimeData>
 #include <QUrl>
@@ -40,19 +53,25 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
+#include <QMessageBox>
 #include <QPdfDocument>
 #include <QPdfDocumentRenderOptions>
 #include <QPointer>
 #include <QPushButton>
 #include <QScrollBar>
 #include <QSpinBox>
+#include <QStatusBar>
 #include <QTest>
 #include <QTextBrowser>
+#include <QTimer>
 #include <QToolBar>
 #include <QWheelEvent>
 #include <QWindow>
 
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <iostream>
 #include <string>
@@ -2048,11 +2067,779 @@ void ui_pdf_viewer_find_text_sample_document() {
   close_find_viewer(viewer);
 }
 
+// --- Illustrator .ai files (GitHub issue 778) -------------------------------------------
+//
+// An .ai from Illustrator 9 or later is a PDF file and opens through every PDF route; an
+// .ai saved without PDF content and a PostScript .ai say what they are instead.
+
+// One page with a 2 x 2 picture on it, for Import PDF's Images choice.
+QByteArray picture_pdf_bytes() {
+  const std::string samples({'\xFF', '\x00', '\x00', '\x00', '\xFF', '\x00', '\x00', '\x00', '\xFF', '\xFF', '\xFF',
+                             '\xFF'});
+  const std::string content = "q 100 0 0 100 50 100 cm /Im0 Do Q";
+  return pdf_from_objects(
+      {"<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+       "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 300]/Contents 4 0 R/Resources<</XObject<</Im0 5 0 R>>>>>>",
+       "<</Length " + std::to_string(content.size()) + ">>\nstream\n" + content + "\nendstream",
+       "<</Type/XObject/Subtype/Image/Width 2/Height 2/ColorSpace/DeviceRGB/BitsPerComponent 8/Length 12>>\nstream\n" +
+           samples + "\nendstream"});
+}
+
+// The page Illustrator writes when "Create PDF Compatible File" is off: nothing but a note,
+// its lines separate strings. Made up here in the note's shape; no Adobe file is involved.
+QByteArray without_pdf_content_bytes() {
+  const std::string content =
+      "BT /F1 12 Tf 14 TL 40 250 Td (This is an Adobe Illustrator File that was) Tj T* "
+      "(saved without PDF Content.) Tj T* (To Place or open this file in other) Tj T* "
+      "(applications, it should be re-saved from) Tj ET";
+  return pdf_from_objects(
+      {"<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+       "<</Type/Page/Parent 2 0 R/MediaBox[0 0 400 300]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>",
+       "<</Length " + std::to_string(content.size()) + ">>\nstream\n" + content + "\nendstream",
+       "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>"});
+}
+
+// Runs `source` the way --run-script does: no dialogs, failures to the log.
+bool run_unattended_script(patchy::ui::MainWindow& window, const QString& source) {
+  auto& host = window.script_engine_host();
+  patchy::ui::ScriptEngineHost::RunOptions options;
+  options.name = QStringLiteral("test-script");
+  options.unattended = true;
+  (void)host.run_source(source, std::move(options));
+  patchy::test::ui::scripting_support::wait_for_run_end(host);
+  CHECK(!host.run_active());
+  return !host.last_run_had_error();
+}
+
+// Opens `path` the way File > Open does and returns the text of the Open failed box, empty
+// when none came up.
+QString open_failed_text(patchy::ui::MainWindow& window, const QString& path) {
+  QString text;
+  bool answered = false;
+  QTimer poll;
+  poll.setInterval(10);
+  QObject::connect(&poll, &QTimer::timeout, [&] {
+    auto* box = qobject_cast<QMessageBox*>(find_top_level_dialog(QStringLiteral("openFailedMessageBox")));
+    if (box == nullptr || !box->isVisible()) {
+      return;
+    }
+    poll.stop();
+    text = box->text();
+    answered = true;
+    box->reject();
+  });
+  poll.start();
+  MainWindowTestAccess::open_document_path_as_user(window, path);
+  (void)process_events_until([&] { return answered; }, 3000);
+  poll.stop();
+  return text;
+}
+
+void ui_illustrator_ai_opens_like_a_pdf() {
+  SettingsValueRestorer viewer_setting(QStringLiteral("imports/pdfOpenInViewer"));
+  SettingsValueRestorer mode_setting(QStringLiteral("imports/pdfMode"));
+  SettingsValueRestorer target_setting(QStringLiteral("imports/pdfPagesTarget"));
+  SettingsValueRestorer resolution_setting(QStringLiteral("imports/pdfResolution"));
+  SettingsValueRestorer positions_setting(QStringLiteral("pdfViewer/positions"));
+  SettingsValueRestorer recent_setting(QStringLiteral("recentFiles"));
+  patchy::ui::app_settings().setValue(QStringLiteral("imports/pdfOpenInViewer"), true);
+  // A Unicode folder and name: .ai is a new way into the PDF readers.
+  const auto dir =
+      patchy::ui::to_qstring(std::filesystem::absolute(patchy::test::unicode_artifact_dir(u8"illustrator-open")));
+  const auto stem = patchy::ui::to_qstring(patchy::test::unicode_path_piece(patchy::test::kUnicodeCombinedStem));
+  const QString art = write_file(QDir(dir).filePath(stem + QStringLiteral(" art.ai")), numbered_pdf_bytes(3));
+  const QString pictures = write_file(QDir(dir).filePath(QStringLiteral("pictures.ai")), picture_pdf_bytes());
+  const QString scripted = write_file(QDir(dir).filePath(QStringLiteral("scripted.AI")), numbered_pdf_bytes(1));
+  QByteArray art_bytes;
+  {
+    QFile file(art);
+    CHECK(file.open(QIODevice::ReadOnly));
+    art_bytes = file.readAll();
+  }
+  CHECK(patchy::ui::MainWindow::openable_file_extensions().contains(QStringLiteral("ai")));
+
+  patchy::ui::MainWindow window;
+  show_window(window);
+  const auto sessions_before = MainWindowTestAccess::session_count(window);
+  {
+    QMimeData mime;
+    mime.setUrls({QUrl::fromLocalFile(art)});
+    QDragEnterEvent enter(QPoint(50, 50), Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
+    CHECK(MainWindowTestAccess::accept_open_file_drag(window, &enter));
+  }
+
+  // Open goes to the PDF viewer, as for a .pdf: no import dialog, no document.
+  MainWindowTestAccess::open_document_path_as_user(window, art);
+  auto* viewer = window.findChild<PdfViewerWindow*>();
+  CHECK(viewer != nullptr);
+  if (viewer == nullptr) {
+    return;
+  }
+  CHECK(viewer->isVisible());
+  CHECK(viewer->page_view()->page_count() == 3);
+  CHECK(MainWindowTestAccess::session_count(window) == sessions_before);
+
+  // The viewer's Edit...: Import PDF with its choices, here editable shapes.
+  bool saw_dialog = false;
+  when_dialog_visible(QStringLiteral("pdfImportDialog"), [&saw_dialog](QDialog& dialog) {
+    saw_dialog = true;
+    auto* pages = dialog.findChild<QListWidget*>(QStringLiteral("pdfImportPagesList"));
+    auto* mode = dialog.findChild<QComboBox*>(QStringLiteral("pdfImportModeCombo"));
+    auto* target = dialog.findChild<QComboBox*>(QStringLiteral("pdfImportPagesTargetCombo"));
+    auto* resolution = dialog.findChild<QComboBox*>(QStringLiteral("pdfImportResolutionCombo"));
+    auto* import_button = dialog.findChild<QPushButton*>(QStringLiteral("pdfImportButton"));
+    CHECK(pages != nullptr && mode != nullptr && target != nullptr && resolution != nullptr &&
+          import_button != nullptr);
+    if (pages == nullptr || mode == nullptr || target == nullptr || resolution == nullptr ||
+        import_button == nullptr) {
+      dialog.reject();
+      return;
+    }
+    CHECK(pages->count() == 3);
+    CHECK(mode->findData(QStringLiteral("editable")) >= 0);
+    CHECK(dialog.findChild<QWidget*>(QStringLiteral("pdfImportImagesRadio")) != nullptr);
+    pages->clearSelection();
+    pages->item(0)->setSelected(true);
+    mode->setCurrentIndex(std::max(0, mode->findData(QStringLiteral("editable"))));
+    target->setCurrentIndex(std::max(0, target->findData(QStringLiteral("documents"))));
+    resolution->setCurrentText(QStringLiteral("72"));
+    import_button->click();
+  });
+  const QPointer<PdfViewerWindow> guard(viewer);
+  viewer->edit_pages();
+  CHECK(saw_dialog);
+  CHECK(MainWindowTestAccess::session_count(window) == sessions_before + 1);
+  if (MainWindowTestAccess::session_count(window) != sessions_before + 1) {
+    return;
+  }
+  CHECK(process_events_until([&guard] { return guard.isNull(); }));
+  CHECK(QFileInfo(MainWindowTestAccess::active_session_path(window)) == QFileInfo(art));
+  CHECK(MainWindowTestAccess::document(window).width() == static_cast<int>(kPageWidth));
+  bool has_shape = false;
+  for (const auto& layer : std::as_const(MainWindowTestAccess::document(window)).layers()) {
+    has_shape = has_shape || patchy::layer_is_vector_shape(layer);
+  }
+  CHECK(has_shape);
+  // No note about the name: an .ai that is a PDF is nothing to remark on.
+  QApplication::processEvents();
+  CHECK(!window.statusBar()->currentMessage().contains(QStringLiteral(".ai")));
+
+  // Save never writes an .ai: it asks for a name, a Patchy type by default.
+  {
+    QString suggested;
+    bool answered = false;
+    QTimer poll;
+    poll.setInterval(10);
+    QObject::connect(&poll, &QTimer::timeout, [&] {
+      auto* dialog = qobject_cast<QFileDialog*>(find_top_level_dialog(QStringLiteral("saveAsFileDialog")));
+      if (dialog == nullptr || !dialog->isVisible()) {
+        return;
+      }
+      poll.stop();
+      const auto selected = dialog->selectedFiles();
+      suggested = selected.isEmpty() ? QString() : QFileInfo(selected.first()).fileName();
+      answered = true;
+      dialog->reject();
+    });
+    poll.start();
+    CHECK(!MainWindowTestAccess::save_document(window));
+    poll.stop();
+    CHECK(answered);
+    CHECK(suggested == stem + QStringLiteral(" art.psd"));
+    QFile file(art);
+    CHECK(file.open(QIODevice::ReadOnly));
+    CHECK(file.readAll() == art_bytes);
+  }
+
+  // With the viewer turned off in Preferences, Open shows Import PDF, and its Images
+  // choice names the documents after the file without its .ai.
+  patchy::ui::app_settings().setValue(QStringLiteral("imports/pdfOpenInViewer"), false);
+  bool saw_images = false;
+  when_dialog_visible(QStringLiteral("pdfImportDialog"), [&saw_images](QDialog& dialog) {
+    saw_images = true;
+    auto* images_radio = dialog.findChild<QAbstractButton*>(QStringLiteral("pdfImportImagesRadio"));
+    auto* images = dialog.findChild<QListWidget*>(QStringLiteral("pdfImportImagesList"));
+    auto* import_button = dialog.findChild<QPushButton*>(QStringLiteral("pdfImportButton"));
+    CHECK(images_radio != nullptr && images != nullptr && import_button != nullptr);
+    if (images_radio == nullptr || images == nullptr || import_button == nullptr) {
+      dialog.reject();
+      return;
+    }
+    images_radio->click();
+    QApplication::processEvents();
+    CHECK(images->count() == 1);
+    if (images->count() == 1) {
+      CHECK(images->item(0)->text().startsWith(QStringLiteral("pictures-1")));
+    }
+    patchy::test::ui::save_widget_artifact("ui_illustrator_ai_import_dialog", dialog);
+    import_button->click();
+  });
+  MainWindowTestAccess::open_document_path_as_user(window, pictures);
+  CHECK(saw_images);
+  CHECK(window.findChild<PdfViewerWindow*>() == nullptr);
+  CHECK(MainWindowTestAccess::session_count(window) == sessions_before + 2);
+  if (MainWindowTestAccess::session_count(window) == sessions_before + 2) {
+    CHECK(MainWindowTestAccess::session_title(window, sessions_before + 1) == QStringLiteral("pictures-1"));
+    CHECK(MainWindowTestAccess::session_document(window, sessions_before + 1).width() == 2);
+  }
+
+  // An unattended script's app.open takes the first page flattened, with no dialog and
+  // whatever the letter case of the extension, and app.pdfImages reads the same file.
+  patchy::ui::app_settings().setValue(QStringLiteral("imports/pdfResolution"), 72);
+  const auto js_path = [](const QString& path) { return QString(path).replace(QLatin1Char('\\'), QLatin1Char('/')); };
+  CHECK(run_unattended_script(
+      window, QStringLiteral("var doc = app.open('%1');"
+                             "if (doc.width !== 200 || doc.height !== 300) throw new Error('size ' + doc.width);"
+                             "if (app.pdfImages('%2').length !== 1) throw new Error('images');"
+                             "console.log('illustrator-open-ok');")
+                  .arg(js_path(scripted), js_path(pictures))));
+  CHECK(patchy::test::ui::scripting_support::backlog_contains(window, QStringLiteral("illustrator-open-ok")));
+  CHECK(MainWindowTestAccess::session_count(window) == sessions_before + 3);
+}
+
+void ui_illustrator_ai_without_pdf_content_or_postscript_says_so() {
+  SettingsValueRestorer viewer_setting(QStringLiteral("imports/pdfOpenInViewer"));
+  SettingsValueRestorer positions_setting(QStringLiteral("pdfViewer/positions"));
+  SettingsValueRestorer recent_setting(QStringLiteral("recentFiles"));
+  const auto dir =
+      patchy::ui::to_qstring(std::filesystem::absolute(patchy::test::unicode_artifact_dir(u8"illustrator-unreadable")));
+  const QString placeholder = write_file(QDir(dir).filePath(QStringLiteral("no-pdf-content.ai")), without_pdf_content_bytes());
+  const QString postscript = write_file(
+      QDir(dir).filePath(QStringLiteral("old.ai")),
+      QByteArray("%!PS-Adobe-3.0\n%%Creator: Adobe Illustrator(R) 8.0\n%%BoundingBox: 0 0 100 100\n%%EndComments\n"
+                 "0 0 moveto 100 100 lineto stroke\n%%EOF\n"));
+  // The same page under a .pdf name is an ordinary PDF: the check is about .ai files.
+  const QString as_pdf = write_file(QDir(dir).filePath(QStringLiteral("note.pdf")), without_pdf_content_bytes());
+  QImage image(8, 6, QImage::Format_RGB32);
+  image.fill(QColor(200, 40, 40));
+  const QString png_as_ai = QDir(dir).filePath(QStringLiteral("picture.ai"));
+  CHECK(image.save(png_as_ai, "PNG"));
+
+  patchy::ui::MainWindow window;
+  show_window(window);
+  const auto sessions_before = MainWindowTestAccess::session_count(window);
+  bool saw_import = false;
+
+  // Whether Open leads to the viewer or to Import PDF, neither comes up: the box does.
+  for (const bool viewer_on : {true, false}) {
+    patchy::ui::app_settings().setValue(QStringLiteral("imports/pdfOpenInViewer"), viewer_on);
+    const QString no_content = open_failed_text(window, placeholder);
+    CHECK(no_content.startsWith(QDir::toNativeSeparators(placeholder)));
+    CHECK(no_content.contains(QStringLiteral("saved without PDF content")));
+    CHECK(no_content.contains(QStringLiteral("Create PDF Compatible File")));
+    const QString old = open_failed_text(window, postscript);
+    CHECK(old.startsWith(QDir::toNativeSeparators(postscript)));
+    CHECK(old.contains(QStringLiteral("Illustrator 8 or older")));
+    CHECK(old.contains(QStringLiteral("PostScript")));
+    CHECK(window.findChild<PdfViewerWindow*>() == nullptr);
+    CHECK(find_top_level_dialog(QStringLiteral("pdfImportDialog")) == nullptr);
+    CHECK(MainWindowTestAccess::session_count(window) == sessions_before);
+  }
+
+  // An unattended script's app.open fails for both too (the reason goes to the log), and
+  // never imports the note page.
+  const auto js_path = [](const QString& path) { return QString(path).replace(QLatin1Char('\\'), QLatin1Char('/')); };
+  CHECK(run_unattended_script(
+      window, QStringLiteral("var opened = 0;"
+                             "for (var path of ['%1', '%2']) {"
+                             "  try { app.open(path); opened += 1; } catch (e) {}"
+                             "}"
+                             "if (opened !== 0) throw new Error('opened ' + opened);"
+                             "console.log('illustrator-unreadable-ok');")
+                  .arg(js_path(placeholder), js_path(postscript))));
+  CHECK(patchy::test::ui::scripting_support::backlog_contains(window, QStringLiteral("illustrator-unreadable-ok")));
+  CHECK(MainWindowTestAccess::session_count(window) == sessions_before);
+
+  // Some other file under the .ai name still opens by its content, with the usual note.
+  CHECK(open_failed_text(window, png_as_ai).isEmpty());
+  CHECK(MainWindowTestAccess::session_count(window) == sessions_before + 1);
+  if (MainWindowTestAccess::session_count(window) == sessions_before + 1) {
+    CHECK(MainWindowTestAccess::document(window).width() == 8);
+    CHECK(window.statusBar()->currentMessage().contains(QStringLiteral("PNG")));
+  }
+
+  // And the note page named .pdf goes to Import PDF like any PDF.
+  when_dialog_visible(QStringLiteral("pdfImportDialog"), [&saw_import](QDialog& dialog) {
+    saw_import = true;
+    dialog.reject();
+  });
+  MainWindowTestAccess::open_document_path_as_user(window, as_pdf);
+  CHECK(saw_import);
+}
+
+// Issue 778's file under the name it had before its reporter renamed it: Stamp.ai, an
+// Illustrator 9 file from 2000. It reaches Import PDF and imports as editable layers exactly
+// as the .pdf copy does (ui_pdf_local_stamp_editable_import_matches_flattened_if_available).
+void ui_pdf_local_stamp_ai_imports_like_the_pdf_if_available() {
+  const auto fixture_path = patchy::test::local_format_fixture_path("pdf", "issue-778-Stamp.pdf");
+  patchy::test::skip_unless_exists(fixture_path);
+  SettingsValueRestorer viewer_setting(QStringLiteral("imports/pdfOpenInViewer"));
+  SettingsValueRestorer mode_setting(QStringLiteral("imports/pdfMode"));
+  SettingsValueRestorer target_setting(QStringLiteral("imports/pdfPagesTarget"));
+  SettingsValueRestorer resolution_setting(QStringLiteral("imports/pdfResolution"));
+  SettingsValueRestorer recent_setting(QStringLiteral("recentFiles"));
+  patchy::ui::app_settings().setValue(QStringLiteral("imports/pdfOpenInViewer"), false);
+  const auto dir =
+      patchy::ui::to_qstring(std::filesystem::absolute(patchy::test::unicode_artifact_dir(u8"illustrator-stamp")));
+  const QString stamp = QDir(dir).filePath(QStringLiteral("Stamp.ai"));
+  CHECK(QFile::copy(patchy::ui::to_qstring(fixture_path), stamp));
+
+  patchy::ui::MainWindow window;
+  show_window(window);
+  const auto sessions_before = MainWindowTestAccess::session_count(window);
+  bool saw_dialog = false;
+  when_dialog_visible(QStringLiteral("pdfImportDialog"), [&saw_dialog](QDialog& dialog) {
+    saw_dialog = true;
+    auto* mode = dialog.findChild<QComboBox*>(QStringLiteral("pdfImportModeCombo"));
+    auto* target = dialog.findChild<QComboBox*>(QStringLiteral("pdfImportPagesTargetCombo"));
+    auto* resolution = dialog.findChild<QComboBox*>(QStringLiteral("pdfImportResolutionCombo"));
+    auto* import_button = dialog.findChild<QPushButton*>(QStringLiteral("pdfImportButton"));
+    auto* thumbnails = dialog.findChild<QTimer*>(QStringLiteral("pdfImportThumbnailTimer"));
+    CHECK(mode != nullptr && target != nullptr && resolution != nullptr && import_button != nullptr);
+    if (mode == nullptr || target == nullptr || resolution == nullptr || import_button == nullptr) {
+      dialog.reject();
+      return;
+    }
+    mode->setCurrentIndex(std::max(0, mode->findData(QStringLiteral("editable"))));
+    target->setCurrentIndex(std::max(0, target->findData(QStringLiteral("documents"))));
+    resolution->setCurrentText(QStringLiteral("144"));
+    if (thumbnails != nullptr) {
+      (void)process_events_until([thumbnails] { return !thumbnails->isActive(); }, 10000);
+    }
+    patchy::test::ui::save_widget_artifact("ui_pdf_local_stamp_ai_import_dialog", dialog);
+    import_button->click();
+  });
+  MainWindowTestAccess::open_document_path_as_user(window, stamp);
+  CHECK(saw_dialog);
+  CHECK(MainWindowTestAccess::session_count(window) == sessions_before + 1);
+  if (MainWindowTestAccess::session_count(window) != sessions_before + 1) {
+    return;
+  }
+  const auto& opened = std::as_const(MainWindowTestAccess::document(window));
+  CHECK(opened.width() == 1584 && opened.height() == 1224);
+  int text_layers = 0;
+  int images = 0;
+  bool saw_trademark_line = false;
+  for (const auto& layer : opened.layers()) {
+    if (patchy::layer_is_text(layer)) {
+      ++text_layers;
+      saw_trademark_line =
+          saw_trademark_line ||
+          layer.metadata().at(patchy::kLayerMetadataText).find("Adobe, and Illustrator are either registered") == 0;
+    } else if (patchy::layer_is_smart_object(layer)) {
+      ++images;
+    }
+  }
+  CHECK(text_layers == 27);
+  CHECK(images == 3);
+  CHECK(saw_trademark_line);
+  CHECK(QFileInfo(MainWindowTestAccess::active_session_path(window)) == QFileInfo(stamp));
+  QApplication::processEvents();
+  CHECK(!window.statusBar()->currentMessage().contains(QStringLiteral("named .ai")));
+}
+
+// --- The Illustrator battery (GitHub issue 778) --------------------------------------------
+//
+// local-test-fixtures/illustrator holds .ai files saved by Illustrator itself through every
+// save option and kind of content, with Illustrator's own PNG of each artboard in
+// reference/ (its README says how each was made; none is committed). Every file goes through
+// what a user gets: the message for the two kinds Patchy does not read, or Import PDF
+// flattened and editable, compared with the reference.
+
+struct BatteryDifference {
+  double mean{0.0};        // mean absolute difference per channel, 0..255
+  double far_fraction{0.0};  // share of pixels with a channel more than 64 off
+  bool comparable{false};
+};
+
+BatteryDifference battery_difference(const QImage& reference, const QImage& candidate) {
+  BatteryDifference result;
+  if (reference.isNull() || candidate.isNull() || std::abs(reference.width() - candidate.width()) > 2 ||
+      std::abs(reference.height() - candidate.height()) > 2) {
+    return result;
+  }
+  const QImage a = reference.convertToFormat(QImage::Format_RGB32);
+  const QImage b = candidate.convertToFormat(QImage::Format_RGB32);
+  const int width = std::min(a.width(), b.width());
+  const int height = std::min(a.height(), b.height());
+  double total = 0.0;
+  qint64 far = 0;
+  for (int y = 0; y < height; ++y) {
+    const auto* row_a = reinterpret_cast<const QRgb*>(a.constScanLine(y));
+    const auto* row_b = reinterpret_cast<const QRgb*>(b.constScanLine(y));
+    for (int x = 0; x < width; ++x) {
+      const int dr = std::abs(qRed(row_a[x]) - qRed(row_b[x]));
+      const int dg = std::abs(qGreen(row_a[x]) - qGreen(row_b[x]));
+      const int db = std::abs(qBlue(row_a[x]) - qBlue(row_b[x]));
+      total += dr + dg + db;
+      far += std::max({dr, dg, db}) > 64 ? 1 : 0;
+    }
+  }
+  const double pixels = static_cast<double>(width) * height;
+  result.mean = pixels > 0.0 ? total / (pixels * 3.0) : 0.0;
+  result.far_fraction = pixels > 0.0 ? static_cast<double>(far) / pixels : 0.0;
+  result.comparable = true;
+  return result;
+}
+
+// What the battery reads off an import besides its picture.
+struct BatteryDetails {
+  QStringList texts;  // every text layer's text, bottom to top, all pages
+  int masks{0};       // layers and folders with a layer mask
+};
+
+// Imports every page of `path` through the Import PDF dialog, one document per page, and
+// returns each page's composite over white. `psd_path`, when given, receives the first page
+// as a layered PSD.
+std::vector<QImage> battery_import(const QString& path, const QString& mode_name, int ppi, QStringList& notes,
+                                   QStringList& layer_counts, BatteryDetails* details = nullptr,
+                                   const QString& psd_path = QString()) {
+  patchy::ui::MainWindow window;
+  show_window(window);
+  const auto sessions_before = MainWindowTestAccess::session_count(window);
+  bool saw_dialog = false;
+  when_dialog_visible(QStringLiteral("pdfImportDialog"), [&saw_dialog, mode_name, ppi](QDialog& dialog) {
+    saw_dialog = true;
+    auto* pages = dialog.findChild<QListWidget*>(QStringLiteral("pdfImportPagesList"));
+    auto* mode = dialog.findChild<QComboBox*>(QStringLiteral("pdfImportModeCombo"));
+    auto* target = dialog.findChild<QComboBox*>(QStringLiteral("pdfImportPagesTargetCombo"));
+    auto* resolution = dialog.findChild<QComboBox*>(QStringLiteral("pdfImportResolutionCombo"));
+    auto* import_button = dialog.findChild<QPushButton*>(QStringLiteral("pdfImportButton"));
+    if (pages == nullptr || mode == nullptr || target == nullptr || resolution == nullptr ||
+        import_button == nullptr) {
+      dialog.reject();
+      return;
+    }
+    pages->selectAll();
+    mode->setCurrentIndex(std::max(0, mode->findData(mode_name)));
+    target->setCurrentIndex(std::max(0, target->findData(QStringLiteral("documents"))));
+    resolution->setCurrentText(QString::number(ppi));
+    if (auto* paper = dialog.findChild<QCheckBox*>(QStringLiteral("pdfImportWhiteBackgroundCheck"))) {
+      paper->setChecked(true);
+    }
+    if (auto* trim = dialog.findChild<QCheckBox*>(QStringLiteral("pdfImportTrimCheck"))) {
+      trim->setChecked(false);
+    }
+    import_button->click();
+  });
+  MainWindowTestAccess::open_document_path_as_user(window, path);
+  std::vector<QImage> pages;
+  if (!saw_dialog) {
+    return pages;
+  }
+  QApplication::processEvents();
+  notes = MainWindowTestAccess::active_session_import_notes(window);
+  for (auto index = sessions_before; index < MainWindowTestAccess::session_count(window); ++index) {
+    const auto& document = std::as_const(MainWindowTestAccess::session_document(window, index));
+    int shapes = 0;
+    int texts = 0;
+    int images = 0;
+    int folders = 0;
+    int others = 0;
+    const auto count = [&](const auto& self, const std::vector<patchy::Layer>& layers) -> void {
+      for (const auto& layer : layers) {
+        if (details != nullptr) {
+          details->masks += layer.mask().has_value() ? 1 : 0;
+          if (patchy::layer_is_text(layer)) {
+            const auto found = layer.metadata().find(patchy::kLayerMetadataText);
+            details->texts << (found != layer.metadata().end() ? QString::fromStdString(found->second) : QString());
+          }
+        }
+        if (layer.kind() == patchy::LayerKind::Group) {
+          ++folders;
+          self(self, layer.children());
+        } else if (patchy::layer_is_text(layer)) {
+          ++texts;
+        } else if (patchy::layer_is_smart_object(layer)) {
+          ++images;
+        } else if (patchy::layer_is_vector_shape(layer)) {
+          ++shapes;
+        } else {
+          ++others;
+        }
+      }
+    };
+    count(count, document.layers());
+    layer_counts.push_back(QStringLiteral("%1s/%2t/%3i/%4f/%5o").arg(shapes).arg(texts).arg(images).arg(folders).arg(others));
+    pages.push_back(patchy::ui::qimage_from_document(document, false).convertToFormat(QImage::Format_RGB32));
+    if (!psd_path.isEmpty() && index == sessions_before) {
+      patchy::psd::DocumentIo::write_layered_rgb8_file(document, patchy::ui::to_filesystem_path(psd_path));
+    }
+  }
+  return pages;
+}
+
+// Text in a font with no Unicode table (a composite font of Adobe's Japan1 collection, the
+// way Illustrator writes Kozuka Gothic) comes in as editable text: the reader asks the PDF
+// library what the glyphs read as (docs/pdf-import-fonts.md). A made-up file whose font is
+// not embedded; horizontal text, then vertical text, which is one layer per character.
+void ui_pdf_import_asks_the_pdf_library_for_text_without_a_unicode_table() {
+  SettingsValueRestorer viewer_setting(QStringLiteral("imports/pdfOpenInViewer"));
+  SettingsValueRestorer mode_setting(QStringLiteral("imports/pdfMode"));
+  SettingsValueRestorer target_setting(QStringLiteral("imports/pdfPagesTarget"));
+  SettingsValueRestorer resolution_setting(QStringLiteral("imports/pdfResolution"));
+  SettingsValueRestorer trim_setting(QStringLiteral("imports/pdfTrimToContent"));
+  SettingsValueRestorer paper_setting(QStringLiteral("imports/pdfWhiteBackground"));
+  SettingsValueRestorer recent_setting(QStringLiteral("recentFiles"));
+  patchy::ui::app_settings().setValue(QStringLiteral("imports/pdfOpenInViewer"), false);
+  const std::string content = "BT /F1 24 Tf 1 0 0 1 30 150 Tm <0CD40E8A07A0> Tj 1 0 0 1 30 100 Tm <00310042> Tj ET "
+                              "BT /F2 24 Tf 1 0 0 1 200 180 Tm <037703C203A9> Tj ET";
+  const std::string descendant = "<</Type/Font/Subtype/CIDFontType0/BaseFont/KozGoPr6N-Regular"
+                                 "/CIDSystemInfo<</Registry(Adobe)/Ordering(Japan1)/Supplement 7>>/DW 1000"
+                                 "/DW2[880 -1000]/W[49[570]66[517]]/FontDescriptor 8 0 R>>";
+  const QString path = write_file(
+      QDir::current().filePath(QStringLiteral("test-artifacts/ui_pdf_import_unmapped_cjk.pdf")),
+      pdf_from_objects(
+          {"<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+           "<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Contents 4 0 R"
+           "/Resources<</Font<</F1 5 0 R/F2 6 0 R>>>>>>",
+           "<</Length " + std::to_string(content.size()) + ">>\nstream\n" + content + "\nendstream",
+           "<</Type/Font/Subtype/Type0/BaseFont/KozGoPr6N-Regular/Encoding/Identity-H/DescendantFonts[7 0 R]>>",
+           "<</Type/Font/Subtype/Type0/BaseFont/KozGoPr6N-Regular/Encoding/Identity-V/DescendantFonts[7 0 R]>>",
+           descendant,
+           "<</Type/FontDescriptor/FontName/KozGoPr6N-Regular/Flags 4/FontBBox[-100 -120 1000 880]/ItalicAngle 0"
+           "/Ascent 880/Descent -120/CapHeight 740/StemV 80>>"}));
+  QStringList notes;
+  QStringList layers;
+  BatteryDetails details;
+  const auto pages = battery_import(path, QStringLiteral("editable"), 144, notes, layers, &details);
+  CHECK(pages.size() == 1);
+  const auto text = [](const char* utf8) { return QString::fromUtf8(utf8); };
+  CHECK(details.texts.contains(text("\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E")));  // day, book, word
+  CHECK(details.texts.contains(QStringLiteral("Pa")));
+  // Hiragana no, katakana te and ki, each its own layer down the page.
+  CHECK(details.texts.count(text("\xE3\x81\xAE")) == 1);
+  CHECK(details.texts.count(text("\xE3\x83\x86")) == 1);
+  CHECK(details.texts.count(text("\xE3\x82\xAD")) == 1);
+  CHECK(details.texts.size() == 5);
+  CHECK(std::none_of(notes.cbegin(), notes.cend(),
+                     [](const QString& note) { return note.contains(QStringLiteral("no Unicode mapping")); }));
+  if (!pages.empty()) {
+    pages.front().save(QStringLiteral("test-artifacts/ui_pdf_import_unmapped_cjk.png"));
+  }
+}
+
+void ui_illustrator_local_battery_matches_references_if_available() {
+  const auto fixture_dir = patchy::test::local_fixtures_root() / "illustrator";
+  patchy::test::skip_unless_exists(fixture_dir / "basic-current.ai");
+  SettingsValueRestorer viewer_setting(QStringLiteral("imports/pdfOpenInViewer"));
+  SettingsValueRestorer mode_setting(QStringLiteral("imports/pdfMode"));
+  SettingsValueRestorer target_setting(QStringLiteral("imports/pdfPagesTarget"));
+  SettingsValueRestorer resolution_setting(QStringLiteral("imports/pdfResolution"));
+  SettingsValueRestorer trim_setting(QStringLiteral("imports/pdfTrimToContent"));
+  SettingsValueRestorer paper_setting(QStringLiteral("imports/pdfWhiteBackground"));
+  SettingsValueRestorer recent_setting(QStringLiteral("recentFiles"));
+  patchy::ui::app_settings().setValue(QStringLiteral("imports/pdfOpenInViewer"), false);
+  const QDir fixtures(patchy::ui::to_qstring(fixture_dir));
+  const QDir references(fixtures.filePath(QStringLiteral("reference")));
+  QDir().mkpath(QStringLiteral("test-artifacts/illustrator-battery"));
+  QFile report(QStringLiteral("test-artifacts/illustrator-battery/report.tsv"));
+  CHECK(report.open(QIODevice::WriteOnly | QIODevice::Truncate));
+  report.write("file\tkind\tpages\treference pages\timages\tflattened mean/far\teditable mean/far\teditable layers"
+               "\tmasks\tnotes\ttext layers\n");
+
+  const auto reference_names = references.entryList({QStringLiteral("*-ab1.png")}, QDir::Files, QDir::Name);
+  int files = 0;
+  int pdf_files = 0;
+  int unreadable_files = 0;
+  for (const auto& name : fixtures.entryList({QStringLiteral("*.ai")}, QDir::Files, QDir::Name)) {
+    ++files;
+    const QString path = fixtures.filePath(name);
+    const QString stem = QFileInfo(name).completeBaseName();
+    QByteArray bytes;
+    {
+      QFile file(path);
+      CHECK(file.open(QIODevice::ReadOnly));
+      bytes = file.readAll();
+    }
+    const auto kind = patchy::formats::classify_illustrator_file(std::vector<std::uint8_t>(bytes.cbegin(), bytes.cend()));
+    QStringList row{name};
+
+    if (kind == patchy::formats::IllustratorFileKind::PostScript ||
+        kind == patchy::formats::IllustratorFileKind::PdfWithoutContent) {
+      ++unreadable_files;
+      const bool postscript = kind == patchy::formats::IllustratorFileKind::PostScript;
+      patchy::ui::MainWindow window;
+      show_window(window);
+      const auto sessions_before = MainWindowTestAccess::session_count(window);
+      const QString message = open_failed_text(window, path);
+      CHECK(message.contains(postscript ? QStringLiteral("Illustrator 8 or older")
+                                        : QStringLiteral("saved without PDF content")));
+      CHECK(MainWindowTestAccess::session_count(window) == sessions_before);
+      CHECK(find_top_level_dialog(QStringLiteral("pdfImportDialog")) == nullptr);
+      // What the name says the file is: saved without PDF content, or by Illustrator 8 or 3.
+      const bool named_without_content = stem.contains(QStringLiteral("nopdf"));
+      const bool named_postscript = stem.endsWith(QStringLiteral("-v8")) || stem.endsWith(QStringLiteral("-v3")) ||
+                                    stem.endsWith(QStringLiteral("japanese3"));
+      CHECK(postscript ? named_postscript : named_without_content);
+      row << (postscript ? QStringLiteral("PostScript") : QStringLiteral("no PDF content")) << QStringLiteral("-")
+          << QStringLiteral("-") << QStringLiteral("-") << QStringLiteral("-") << QStringLiteral("-")
+          << QStringLiteral("-") << QStringLiteral("-") << message.section(QLatin1Char('\n'), -1) << QString();
+      report.write(row.join(QLatin1Char('\t')).toUtf8() + "\n");
+      continue;
+    }
+    CHECK(kind == patchy::formats::IllustratorFileKind::Pdf);
+    CHECK(!stem.contains(QStringLiteral("nopdf")));
+    ++pdf_files;
+
+    // The reference: the longest reference name this file's name starts with ("basic-cs6"
+    // is the "basic" document), one PNG per artboard.
+    QString reference_stem;
+    for (const auto& reference : reference_names) {
+      const QString candidate = reference.left(reference.size() - 8);  // "-ab1.png"
+      if ((stem == candidate || stem.startsWith(candidate + QLatin1Char('-'))) &&
+          candidate.size() > reference_stem.size()) {
+        reference_stem = candidate;
+      }
+    }
+    std::vector<QImage> reference_pages;
+    for (int page = 1; !reference_stem.isEmpty(); ++page) {
+      const QString file = references.filePath(QStringLiteral("%1-ab%2.png").arg(reference_stem).arg(page));
+      if (!QFileInfo::exists(file)) {
+        break;
+      }
+      reference_pages.emplace_back(file);
+    }
+
+    QPdfDocument pdf;
+    CHECK(pdf.load(path) == QPdfDocument::Error::None);
+    const int page_count = pdf.pageCount();
+    CHECK(page_count >= 1);
+    if (!reference_pages.empty()) {
+      // Every artboard is a page.
+      CHECK(page_count == static_cast<int>(reference_pages.size()));
+    }
+    // The resolution the reference was exported at.
+    int ppi = 144;
+    if (!reference_pages.empty() && page_count >= 1 && pdf.pagePointSize(0).width() > 0.0) {
+      ppi = std::clamp(
+          static_cast<int>(std::lround(72.0 * reference_pages.front().width() / pdf.pagePointSize(0).width())), 12,
+          600);
+    }
+    QString image_error;
+    const auto images = patchy::ui::list_pdf_images(path, QString(), &image_error);
+    CHECK(images.has_value());
+
+    QStringList flattened_notes;
+    QStringList flattened_layers;
+    const auto flattened = battery_import(path, QStringLiteral("flatten"), ppi, flattened_notes, flattened_layers);
+    QStringList editable_notes;
+    QStringList editable_layers;
+    BatteryDetails details;
+    // The imports with layer masks are saved as PSD too, for an open check in Photoshop.
+    const bool masked = stem == QStringLiteral("opacity-mask") || stem == QStringLiteral("fades") ||
+                        stem == QStringLiteral("gradients");
+    const auto editable = battery_import(
+        path, QStringLiteral("editable"), ppi, editable_notes, editable_layers, &details,
+        masked ? QStringLiteral("test-artifacts/illustrator-battery/%1-editable.psd").arg(stem) : QString());
+    CHECK(static_cast<int>(flattened.size()) == page_count);
+    CHECK(static_cast<int>(editable.size()) == page_count);
+
+    QStringList flattened_scores;
+    QStringList editable_scores;
+    for (std::size_t page = 0; page < flattened.size(); ++page) {
+      const QString base =
+          QStringLiteral("test-artifacts/illustrator-battery/%1-p%2").arg(stem).arg(page + 1);
+      flattened[page].save(base + QStringLiteral("-flattened.png"));
+      if (page < editable.size()) {
+        editable[page].save(base + QStringLiteral("-editable.png"));
+      }
+      if (page >= reference_pages.size()) {
+        continue;
+      }
+      const auto flat = battery_difference(reference_pages[page], flattened[page]);
+      // Illustrator's render and the page PDFium draws are the same picture: the same
+      // size, and nowhere far apart beyond the edges' anti-aliasing. (The mean leaves room
+      // for a CMYK file read through another working profile than Illustrator's.)
+      CHECK(flat.comparable);
+      CHECK(flat.mean < 6.0 && flat.far_fraction < 0.02);
+      flattened_scores << QStringLiteral("%1/%2").arg(flat.mean, 0, 'f', 2).arg(flat.far_fraction * 100.0, 0, 'f', 2);
+      if (page < editable.size()) {
+        const auto edit = battery_difference(reference_pages[page], editable[page]);
+        CHECK(edit.comparable);
+        editable_scores << QStringLiteral("%1/%2").arg(edit.mean, 0, 'f', 2).arg(edit.far_fraction * 100.0, 0, 'f', 2);
+        // The editable import is held to the same picture, with the known gaps named
+        // (docs/pdf-import-illustrator.md, "What the Illustrator battery found"): pattern fills come in
+        // flat and gradient meshes not at all, a gradient's opacity stops are a soft mask
+        // and text is drawn in whatever font the machine has for the name. The offscreen
+        // suite has no CJK font at all, so the CJK files are judged by their text below, not
+        // by the picture.
+        double far_limit = 0.02;
+        if (stem.startsWith(QStringLiteral("patterns")) || stem.startsWith(QStringLiteral("mesh")) ||
+            stem.startsWith(QStringLiteral("cjk"))) {
+          far_limit = 1.0;
+        } else if (stem.startsWith(QStringLiteral("text")) || stem == QStringLiteral("opacity-mask")) {
+          far_limit = 0.05;  // opacity-mask.ai has one line of text under a mask
+        }
+        CHECK(edit.far_fraction < far_limit);
+        if (far_limit < 0.05) {
+          CHECK(edit.mean < 6.0);
+        }
+      }
+    }
+    const QString all_text = details.texts.join(QLatin1Char('\n'));
+    const bool soft_mask_notice =
+        std::any_of(editable_notes.cbegin(), editable_notes.cend(),
+                    [](const QString& note) { return note.contains(QStringLiteral("soft mask")); });
+    const bool unmapped_notice =
+        std::any_of(editable_notes.cbegin(), editable_notes.cend(),
+                    [](const QString& note) { return note.contains(QStringLiteral("no Unicode mapping")); });
+    QString shown_text = details.texts.join(QStringLiteral(" / "));
+    if (shown_text.size() > 400) {
+      shown_text = shown_text.left(400) + QStringLiteral("...");
+    }
+    row << QStringLiteral("PDF") << QString::number(page_count) << QString::number(reference_pages.size())
+        << QString::number(images.has_value() ? images->size() : 0) << flattened_scores.join(QLatin1Char(' '))
+        << editable_scores.join(QLatin1Char(' ')) << editable_layers.join(QLatin1Char(' '))
+        << QString::number(details.masks)
+        << (QStringList() << flattened_notes << editable_notes).join(QStringLiteral(" | ")) << shown_text;
+    report.write(row.join(QLatin1Char('\t')).toUtf8() + "\n");
+    report.flush();
+    // The row is written first: a failing check below ends the test, and the report should
+    // still say what this file gave.
+    if (stem == QStringLiteral("cjk-text")) {
+      // Ten lines, five of them in Adobe's own CJK fonts, which carry no Unicode table: every
+      // line reads the same once the PDF library says what those glyphs are.
+      CHECK(all_text.count(QString::fromUtf8("\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E")) == 10);
+      CHECK(all_text.count(QStringLiteral("Patchy")) == 10);
+      CHECK(all_text.count(QString::fromUtf8("\xE4\xB8\xAD\xE6\x96\x87")) == 10);
+      CHECK(all_text.count(QString::fromUtf8("\xED\x95\x9C\xEA\xB5\xAD\xEC\x96\xB4")) == 10);
+      CHECK(!unmapped_notice);
+    } else if (stem == QStringLiteral("cjk-vertical")) {
+      // Three vertical lines, one character per text layer, and four horizontal lines.
+      CHECK(details.texts.count(QString::fromUtf8("\xE7\xB8\xA6")) == 3);
+      CHECK(details.texts.count(QString::fromUtf8("\xE5\xAD\x97")) == 3);
+      CHECK(all_text.count(QString::fromUtf8("\xE6\xA8\xAA\xE6\x9B\xB8\xE3\x81\x8D")) == 2);
+      CHECK(all_text.contains(QString::fromUtf8("\xED\x95\x9C\xEA\xB5\xAD\xEC\x96\xB4")));
+      CHECK(!unmapped_notice);
+    } else if (stem == QStringLiteral("opacity-mask")) {
+      CHECK(details.masks == 4);  // a group, a group, a text line and a rectangle
+      CHECK(!soft_mask_notice);
+    } else if (stem == QStringLiteral("fades") || stem == QStringLiteral("gradients")) {
+      CHECK(details.masks >= 1);
+      CHECK(!soft_mask_notice);
+    }
+  }
+  // The battery as it was made: the save-option matrix and the content documents.
+  CHECK(files >= 30);
+  CHECK(pdf_files >= 20);
+  CHECK(unreadable_files >= 8);
+}
+
 }  // namespace
 
 std::vector<patchy::test::TestCase> pdf_viewer_ui_tests() {
   return {
       {"ui_pdf_viewer_opens_pdf_files", ui_pdf_viewer_opens_pdf_files},
+      {"ui_illustrator_ai_opens_like_a_pdf", ui_illustrator_ai_opens_like_a_pdf},
+      {"ui_illustrator_ai_without_pdf_content_or_postscript_says_so",
+       ui_illustrator_ai_without_pdf_content_or_postscript_says_so},
+      {"ui_pdf_local_stamp_ai_imports_like_the_pdf_if_available",
+       ui_pdf_local_stamp_ai_imports_like_the_pdf_if_available},
+      {"ui_pdf_import_asks_the_pdf_library_for_text_without_a_unicode_table",
+       ui_pdf_import_asks_the_pdf_library_for_text_without_a_unicode_table},
+      {"ui_illustrator_local_battery_matches_references_if_available",
+       ui_illustrator_local_battery_matches_references_if_available},
       {"ui_pdf_viewer_opens_dropped_files", ui_pdf_viewer_opens_dropped_files},
       {"ui_pdf_viewer_open_updates_home_recent_list", ui_pdf_viewer_open_updates_home_recent_list},
       {"ui_pdf_viewer_spreads_and_page_turns", ui_pdf_viewer_spreads_and_page_turns},

@@ -4,7 +4,9 @@
 #include "formats/affine.hpp"
 #include "formats/pdf_file.hpp"
 #include "formats/pdf_fonts.hpp"
+#include "formats/pdf_unmapped_text.hpp"
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -67,7 +69,9 @@ struct StrokeStyle {
   VectorStrokeCap cap{VectorStrokeCap::Butt};
   VectorStrokeJoin join{VectorStrokeJoin::Miter};
   double miter_limit{10.0};
-  // In user-space units, as written; the sink converts to width multiples.
+  // Lengths in the same units as `width`: device pixels on a painted path (the CTM's
+  // scale applied to all three alike), so the sink's width multiples hold at any
+  // resolution.
   std::vector<double> dashes;
   double dash_offset{0.0};
 };
@@ -131,6 +135,9 @@ struct PlacedImage {
   // interpreter does not model (/SMask, /Decode, the colour space as written) or fetch
   // the stream on its own terms.
   Object source;
+  // The resource dictionary in force where the image was painted (the page's or a form's):
+  // a named colour space of the image resolves against it.
+  Object resources;
   // A stencil mask paints the current fill colour through a 1-bit mask.
   bool is_stencil{false};
   Paint stencil_fill;
@@ -139,9 +146,55 @@ struct PlacedImage {
   VectorPath clip;
 };
 
+// What a transparency group is composited with as a whole (clause 11.6.6): the blend mode
+// and the nonstroking alpha in force when its form XObject is drawn. Everything emitted
+// between on_group_begin and on_group_end is the group's content, which starts again from
+// Normal and full opacity.
+struct GroupStyle {
+  BlendMode blend{BlendMode::Normal};
+  double alpha{1.0};
+  // /I true: the group's objects blend with each other and nothing behind the group.
+  bool isolated{false};
+  // Drawn under a soft mask (the pair sits inside that mask's bracket): the mask applies to
+  // the group's result as one picture, not to each object in it.
+  bool masked{false};
+};
+
+// A soft mask set by an ExtGState's /SMask (clause 11.6.5.3): a transparency group whose
+// luminosity or alpha scales the opacity of everything painted while it is in force. An
+// Illustrator opacity mask, and a gradient with an opacity stop, are written this way.
+struct SoftMask {
+  // /S /Luminosity: the mask is the luminosity of the group composited over the backdrop
+  // colour. Otherwise /Alpha: the group's own alpha.
+  bool luminosity{true};
+  // The /G group, a form XObject.
+  Object group;
+  // The group's form space to document pixels: the CTM in force when the graphics state was
+  // set (not when something is painted under it), with the form's /Matrix applied.
+  Affine transform;
+  // Luminosity of the /BC backdrop colour through the group's colour space, 0 (black, the
+  // default) to 1. It is also what the mask is outside the group's box.
+  double backdrop{0.0};
+  // A /TR transfer function other than /Identity is present; it is not applied.
+  bool has_transfer{false};
+};
+
 class ContentSink {
 public:
   virtual ~ContentSink() = default;
+  // Brackets everything painted under one soft mask: consecutive objects, or one whole
+  // transparency group drawn under it (whose own content starts again without a mask).
+  // Pairs nest inside group pairs and around them, never across. A sink that ignores them
+  // sees the artwork without the mask. render_soft_mask (pdf_soft_mask.hpp) draws one.
+  virtual void on_soft_mask_begin(const SoftMask&) {}
+  virtual void on_soft_mask_end() {}
+  // Brackets the content of a form XObject with a transparency group drawn under a blend
+  // mode other than Normal, an alpha below one or a soft mask, or one that is isolated (its
+  // objects' own blend modes then stop at the group). Any other group drawn Normal at full
+  // opacity is not announced: its content simply follows. Pairs nest. A sink that ignores them
+  // sees the group's objects as plain page content.
+  virtual void on_group_begin(const GroupStyle&) {}
+  virtual void on_group_end() {}
   virtual void on_path(const PaintedPath& path) = 0;
   virtual void on_text(const TextRun& run) = 0;
   // A run in an invisible render mode (3 or 7): a scanned page's text layer. Nothing draws
@@ -170,18 +223,41 @@ struct ContentOptions {
   // and `rgba` stay empty. For probing what a page is made of without paying for its
   // pixels; a full-page scan is tens of megabytes decoded.
   bool decode_images{true};
+  // Asked about visible text the fonts leave unmapped; without it that text is dropped with
+  // a notice, as before.
+  UnmappedTextResolver unmapped_text;
 };
 
 // Runs one content stream. `resources` is the page's or form's resource dictionary.
 void execute_content(const File& file, std::span<const std::uint8_t> content, const Object& resources,
                      const ContentOptions& options, ContentSink& sink);
 
+// Runs a soft mask's group into `sink`: its content under the mask's transform, clipped to
+// the group's /BBox. Soft masks set inside the group are reported like any other.
+void execute_soft_mask_group(const File& file, const SoftMask& mask, ContentSink& sink);
+
 // Concatenates a page's /Contents (which may be an array of streams that only make
 // sense joined) and runs it with the transform that maps the page's crop box onto a
 // document of `pixels_per_point` scale.
-void execute_page(const File& file, const Page& page, double pixels_per_point, ContentSink& sink);
+void execute_page(const File& file, const Page& page, double pixels_per_point, ContentSink& sink,
+                  const UnmappedTextResolver& unmapped_text = {});
 // The same walk with image decoding off (ContentOptions::decode_images).
 void probe_page_content(const File& file, const Page& page, double pixels_per_point, ContentSink& sink);
+
+// One image XObject decoded on its own, outside any page: what a page painting it with the
+// default graphics state would hand its sink (decoded RGBA with the /SMask or /Mask already
+// in the alpha, or a codec's own bytes), for opening a PDF's images as documents.
+struct DecodedImage {
+  // Empty (no width) when the image could not be decoded; `notices` says why.
+  PlacedImage image;
+  // Only for an image kept in its codec's encoding (a JPEG): the alpha its /SMask or /Mask
+  // gives it, one byte per pixel at the image's width x height. Empty when it has none.
+  std::vector<std::uint8_t> alpha;
+  std::vector<std::string> notices;
+};
+// `resources` is the dictionary the image's colour space names resolve against
+// (PlacedImage::resources from a probe).
+[[nodiscard]] DecodedImage decode_image_xobject(const File& file, const Object& image, const Object& resources);
 
 // The transform from PDF user space to document pixels for a page, including the
 // y flip, the crop-box origin, and /Rotate.

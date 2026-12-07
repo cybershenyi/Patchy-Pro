@@ -1,9 +1,11 @@
 #include "formats/pdf_content.hpp"
 
+#include "color/color_management.hpp"
 #include "formats/pdf_function.hpp"
 #include "support/translate_noop.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <map>
 #include <set>
@@ -32,6 +34,9 @@ struct ColorSpace {
   // Separation/DeviceN: the tint transform into `base` (reused as the alternate
   // space). Null when the function could not be loaded; the grey fallback applies.
   std::shared_ptr<PdfFunction> tint;
+  // ICCBased with four components: the embedded profile. Null for DeviceCMYK and for a
+  // profile that could not be used, which convert through the working CMYK space.
+  std::shared_ptr<const CmykWorkingSpace> cmyk_profile;
 };
 
 RgbColor to_rgb_color(double red, double green, double blue) {
@@ -41,13 +46,14 @@ RgbColor to_rgb_color(double red, double green, double blue) {
   return RgbColor{clamp_byte(red), clamp_byte(green), clamp_byte(blue)};
 }
 
-// CMYK to sRGB by the naive ink mix. Patchy uses the same formula wherever no ICC
-// profile is available (see the PSD CMYK notes in docs/file-formats-psd.md), so PDF and
-// PSD imports agree on colours that carry no profile.
-RgbColor cmyk_to_rgb(double cyan, double magenta, double yellow, double black) {
-  return to_rgb_color((1.0 - std::clamp(cyan, 0.0, 1.0)) * (1.0 - std::clamp(black, 0.0, 1.0)),
-                      (1.0 - std::clamp(magenta, 0.0, 1.0)) * (1.0 - std::clamp(black, 0.0, 1.0)),
-                      (1.0 - std::clamp(yellow, 0.0, 1.0)) * (1.0 - std::clamp(black, 0.0, 1.0)));
+// CMYK to sRGB through a CMYK space: the profile an ICCBased space embeds, else Patchy's
+// working CMYK space (docs/cmyk.md), the profile every other untagged CMYK number in the
+// application goes through. Without a profile that space is the ink formula
+// ((1 - ink) * (1 - black)), which is what this reader always used; with one, process
+// colours come out as Illustrator and other PDF readers show them instead of neon.
+RgbColor cmyk_to_rgb(const CmykWorkingSpace& space, double cyan, double magenta, double yellow, double black) {
+  const auto percent = [](double ink) { return std::clamp(ink, 0.0, 1.0) * 100.0; };
+  return space.rgb_from_cmyk(CmykPercent{percent(cyan), percent(magenta), percent(yellow), percent(black)});
 }
 
 BlendMode blend_mode_from_name(std::string_view name) {
@@ -94,6 +100,10 @@ struct GraphicsState {
   BlendMode blend{BlendMode::Normal};
   VectorPath clip;
   bool has_clip{false};
+  // Changes whenever the clip does, so two moments can be compared without comparing paths.
+  std::uint64_t clip_id{0};
+  // The soft mask in force: 0 for none, else one past its index in the interpreter's list.
+  std::size_t soft_mask{0};
   TextState text;
 };
 
@@ -267,10 +277,35 @@ public:
       execute(token->keyword, operands, resources, form_depth);
       operands.clear();
     }
+    if (form_depth == 0) {
+      emit_open_run();
+      sync_soft_mask(0);
+    }
+  }
+
+  // The content of a soft mask's group (execute_soft_mask_group): the form's stream under
+  // this interpreter's CTM, clipped to its /BBox.
+  void run_mask_group(const Object& form) {
+    if (auto box = file_.numbers(form.get("BBox")); box.size() >= 4) {
+      PathBuilder clip_builder;
+      clip_builder.rectangle(state_.ctm, std::min(box[0], box[2]), std::min(box[1], box[3]),
+                             std::abs(box[2] - box[0]), std::abs(box[3] - box[1]));
+      pending_clip_ = PendingClip::NonZero;
+      apply_pending_clip(clip_builder.take(false));
+    }
+    const auto data = file_.stream_data(form);
+    run(data.data, file_.get(form, "Resources"), 0);
   }
 
   [[nodiscard]] GraphicsState& state() { return state_; }
   void set_state(GraphicsState state) { state_ = std::move(state); }
+
+  // One image XObject outside any content stream (decode_image_xobject): the sink gets it
+  // as a page painting it with this interpreter's state would.
+  void paint_image(const Object& image_object, const Object& resources) { emit_image(image_object, resources); }
+  [[nodiscard]] std::vector<std::uint8_t> image_mask_alpha(const Object& image_object, int width, int height) {
+    return mask_alpha(image_object, width, height);
+  }
 
 private:
   double operand(const std::vector<Object>& operands, std::size_t index_from_end, double fallback = 0.0) const {
@@ -335,12 +370,16 @@ private:
     const auto family = file_.resolve((*array)[0]).name();
 
     if (family == "ICCBased") {
-      // The profile is not applied: /N tells us the component count, and PDF
-      // requires the alternate to be the matching device space anyway.
+      // Gray and RGB profiles are not applied: /N tells us the component count, and PDF
+      // requires the alternate to be the matching device space anyway. A CMYK profile is
+      // what turns its inks into colours, so that one is used.
       const auto& stream = array->size() > 1 ? file_.resolve((*array)[1]) : null_object();
       const auto components = static_cast<int>(file_.get(stream, "N").integer(3));
       space.components = components;
       space.kind = components == 4 ? SpaceKind::Cmyk : components == 1 ? SpaceKind::Gray : SpaceKind::Rgb;
+      if (components == 4) {
+        space.cmyk_profile = embedded_cmyk_profile(stream);
+      }
       return space;
     }
     if (family == "CalRGB") {
@@ -410,6 +449,50 @@ private:
     return space;
   }
 
+  // The space a CMYK colour space's inks mean.
+  const CmykWorkingSpace& cmyk_space(const ColorSpace& space) const {
+    return space.cmyk_profile != nullptr ? *space.cmyk_profile : *working_cmyk_;
+  }
+
+  // The profile of an ICCBased CMYK space, read once per stream. Null when it is not a
+  // usable CMYK profile; the working space stands in.
+  std::shared_ptr<const CmykWorkingSpace> embedded_cmyk_profile(const Object& stream) {
+    if (stream.stream() == nullptr) {
+      return nullptr;
+    }
+    const auto found = cmyk_profiles_.find(&stream);
+    if (found != cmyk_profiles_.end()) {
+      return found->second;
+    }
+    std::shared_ptr<const CmykWorkingSpace> profile;
+    auto data = file_.stream_data(stream);
+    // A profile is a megabyte or two; anything far beyond that is not one.
+    if (data.error.empty() && data.image_codec == FilterKind::None && !data.data.empty() &&
+        data.data.size() <= 32U * 1024U * 1024U) {
+      profile = CmykWorkingSpace::from_icc_profile(std::move(data.data), RenderingIntent::RelativeColorimetric, true);
+    }
+    cmyk_profiles_.emplace(&stream, profile);
+    return profile;
+  }
+
+  // Whole rows of 8-bit CMYK samples through a profile, which one colour at a time would
+  // take seconds for on a photograph. Null for the formula (nothing to speed up) and for a
+  // profile the converter refuses.
+  const CmykToRgbTransform* cmyk_row_transform(const CmykWorkingSpace& space) {
+    if (!space.has_profile()) {
+      return nullptr;
+    }
+    const auto found = cmyk_row_transforms_.find(&space);
+    if (found != cmyk_row_transforms_.end()) {
+      return found->second.get();
+    }
+    std::shared_ptr<const CmykToRgbTransform> transform;
+    if (auto made = CmykToRgbTransform::from_icc_profile(space.profile_bytes()); made.has_value()) {
+      transform = std::make_shared<const CmykToRgbTransform>(std::move(*made));
+    }
+    return cmyk_row_transforms_.emplace(&space, std::move(transform)).first->second.get();
+  }
+
   RgbColor color_from_components(const ColorSpace& space, const std::vector<double>& values) {
     switch (space.kind) {
       case SpaceKind::Gray: {
@@ -428,7 +511,7 @@ private:
           return to_rgb_color(0.0, 0.0, 0.0);
         }
         const auto base = values.size() - 4;
-        return cmyk_to_rgb(values[base], values[base + 1], values[base + 2], values[base + 3]);
+        return cmyk_to_rgb(cmyk_space(space), values[base], values[base + 1], values[base + 2], values[base + 3]);
       }
       case SpaceKind::Lab: {
         // L* alone is a close enough neutral for the rare Lab fill; a full
@@ -475,6 +558,7 @@ private:
   void paint(bool fill, bool stroke, bool even_odd) {
     auto path = builder_.take(even_odd);
     if (!path.subpaths.empty() && (fill || stroke)) {
+      emit_open_run();
       PaintedPath painted;
       painted.path = path;
       painted.has_fill = fill;
@@ -485,11 +569,19 @@ private:
       painted.stroke_style = state_.stroke_style;
       // A stroke width is a length, so a non-uniform CTM cannot be expressed
       // exactly; the area scale is the same approximation the SVG reader makes.
-      painted.stroke_style.width *= formats::average_scale(state_.ctm);
+      // The dash lengths are lengths too: left in user units they came out half as long
+      // as the stroke was wide at 144 ppi (issue 778's Illustrator battery).
+      const double stroke_scale = formats::average_scale(state_.ctm);
+      painted.stroke_style.width *= stroke_scale;
+      for (auto& dash : painted.stroke_style.dashes) {
+        dash *= stroke_scale;
+      }
+      painted.stroke_style.dash_offset *= stroke_scale;
       painted.blend = state_.blend;
       if (state_.has_clip) {
         painted.clip = state_.clip;
       }
+      sync_soft_mask(state_.soft_mask);
       sink_.on_path(painted);
       ++primitives_;
     }
@@ -520,6 +612,7 @@ private:
           state_.clip.subpaths.push_back(subpath);
         }
       }
+      state_.clip_id = ++clip_counter_;
     }
     pending_clip_ = PendingClip::None;
   }
@@ -540,52 +633,146 @@ private:
     return fonts_.emplace(resource_name, std::move(font)).first->second;
   }
 
-  // A run being gathered from one Tj, or from the fragments of one TJ array: PDF
-  // kerns by splitting a word into strings with numbers between them, and a word is
-  // still one object to the user, so the fragments accumulate into one run whose
-  // intended width includes the kerning shifts.
+  // The run being gathered. PDF kerns by splitting a word into the strings of a TJ array
+  // with numbers between them, and some producers go further and write every letter as
+  // its own Tj with a Td between (Illustrator 9, Qt's PDF engine). A word or a line is
+  // still one object to the user, so the run stays OPEN after its operator: the next
+  // show-text operator continues it when it draws in the same style and starts where
+  // this one left the pen (continues_open_run). Everything the sink needs is copied when
+  // the run starts, because the graphics state has moved on by the time it is emitted.
   struct PendingRun {
     bool started{false};
-    std::string utf8;
+    TextRun run;
     double advance{0.0};  // text-space units (font size x Th), like TextRun::intended_width
     bool recovered_any{false};
     bool width_is_known{true};
-    Affine render_matrix{};
     const Font* font{nullptr};
+    std::uint64_t clip_id{0};
+    std::size_t soft_mask{0};  // GraphicsState::soft_mask when the run began
+    // Every glyph shown, in order, with what its font says it is (U+FFFD: nothing).
+    struct ShownGlyph {
+      std::uint32_t code{0};
+      char32_t unicode{0xFFFD};
+    };
+    std::vector<ShownGlyph> glyphs;
+    bool unmapped{false};  // some glyph above is U+FFFD
+    // Device-space points inside the first and the last glyph (the last one's in its right
+    // half), and inside the glyph shown just before the run began, if any.
+    std::array<double, 2> first_point{};
+    std::array<double, 2> last_point{};
+    bool has_anchor{false};
+    std::array<double, 2> anchor_point{};
   };
 
-  void accumulate_text(std::string_view bytes, const Object& resources, PendingRun& pending) {
+  // How far the next operator's start may sit from where the open run left the pen and
+  // still continue it, in ems along the baseline: kerning (Illustrator folds pair kerning
+  // into its Td moves) but not a word gap written as a move, a tab or a column, which are
+  // a fifth of an em and up. Across the baseline only rounding noise is allowed.
+  static constexpr double kRunJoinAlongEm = 0.15;
+  static constexpr double kRunJoinAcrossEm = 0.01;
+
+  [[nodiscard]] Affine current_render_matrix() const {
+    // Clause 9.4.4: the rendering matrix is [size*Th 0 0 size 0 rise] x Tm x CTM.
+    const Affine parameters{state_.text.font_size * state_.text.horizontal_scale,
+                            0.0,
+                            0.0,
+                            state_.text.font_size,
+                            0.0,
+                            state_.text.rise};
+    return multiply(state_.ctm, multiply(text_matrix_, parameters));
+  }
+
+  static bool same_paint(const Paint& a, const Paint& b) {
+    // A tiling pattern is identified by a dictionary this cannot compare cheaply; such
+    // text is rare enough to stay one run per operator.
+    return a.kind == b.kind && a.kind != Paint::Kind::Tiling && a.kind != Paint::Kind::Unknown &&
+           a.color.red == b.color.red && a.color.green == b.color.green && a.color.blue == b.color.blue &&
+           a.alpha == b.alpha && a.shading == b.shading;
+  }
+
+  // True when text shown now, in `font`, carries on the open run: the same font, size,
+  // spacing, paint, blend and clip, the same glyph matrix apart from its origin, and a
+  // start on the run's baseline where its advance ended. `gap` receives the distance
+  // between the two along the baseline, in the run's text-space units (kerning).
+  [[nodiscard]] bool continues_open_run(const Font& font, const Affine& matrix, double& gap) const {
+    const auto& run = open_run_.run;
+    const auto& text = state_.text;
+    if (open_run_.font != &font || !font.has_widths || !open_run_.width_is_known) {
+      return false;  // without widths nobody knows where the pen is
+    }
+    const bool invisible = text.render_mode == 3 || text.render_mode == 7;
+    if (invisible || text.render_mode != run.render_mode || text.font_size != run.font_size ||
+        text.character_spacing != run.character_spacing || text.word_spacing != run.word_spacing ||
+        text.horizontal_scale != run.horizontal_scale || text.rise != run.rise) {
+      return false;
+    }
+    if (!same_paint(state_.fill, run.fill) || !same_paint(state_.stroke, run.stroke) || state_.blend != run.blend ||
+        state_.has_clip != !run.clip.subpaths.empty() || (state_.has_clip && state_.clip_id != open_run_.clip_id)) {
+      return false;
+    }
+    const Affine& start = run.transform;
+    const double scale = std::max({std::abs(start.a), std::abs(start.b), std::abs(start.c), std::abs(start.d)});
+    const double determinant = formats::determinant(start);
+    if (!(scale > 0.0) || !(std::abs(determinant) > scale * scale * 1e-12)) {
+      return false;
+    }
+    const double linear_slack = scale * 1e-6;
+    if (std::abs(matrix.a - start.a) > linear_slack || std::abs(matrix.b - start.b) > linear_slack ||
+        std::abs(matrix.c - start.c) > linear_slack || std::abs(matrix.d - start.d) > linear_slack) {
+      return false;
+    }
+    // The new origin in the run's glyph space: x in ems along the baseline, y across it.
+    const double dx = matrix.e - start.e;
+    const double dy = matrix.f - start.f;
+    const double along = (start.d * dx - start.c * dy) / determinant;
+    const double across = (start.a * dy - start.b * dx) / determinant;
+    const double em = text.font_size * text.horizontal_scale;  // one glyph-space unit in text space
+    if (!(std::abs(em) > 0.0)) {
+      return false;
+    }
+    const double gap_em = along - open_run_.advance / em;
+    if (!(std::abs(gap_em) <= kRunJoinAlongEm) || !(std::abs(across) <= kRunJoinAcrossEm)) {
+      return false;
+    }
+    gap = gap_em * em;
+    return true;
+  }
+
+  // `same_operator` is set for the later strings of one TJ array, which belong to the
+  // run their array started whatever the join test would say. Returns whether the string
+  // put anything into the open run.
+  bool accumulate_text(std::string_view bytes, const Object& resources, bool same_operator = false) {
     if (state_.text.font_resource.empty()) {
-      return;
+      return false;
     }
     const auto& font = font_for(state_.text.font_resource, resources);
     const auto glyphs = font.decode(bytes);
     if (glyphs.empty()) {
-      return;
+      return false;
+    }
+    if (font.vertical) {
+      return accumulate_vertical_text(font, glyphs);
+    }
+    auto& pending = open_run_;
+    if (pending.started && !same_operator) {
+      double gap = 0.0;
+      if (pending.soft_mask == state_.soft_mask && continues_open_run(font, current_render_matrix(), gap)) {
+        // The move between the operators is kerning: it belongs to the run's width, as a
+        // number inside a TJ array does.
+        pending.advance += gap;
+      } else {
+        emit_open_run();
+      }
     }
     if (!pending.started) {
-      // Clause 9.4.4: the rendering matrix is [size*Th 0 0 size 0 rise] x Tm x CTM.
-      const Affine parameters{state_.text.font_size * state_.text.horizontal_scale,
-                              0.0,
-                              0.0,
-                              state_.text.font_size,
-                              0.0,
-                              state_.text.rise};
-      pending.render_matrix = multiply(state_.ctm, multiply(text_matrix_, parameters));
-      pending.font = &font;
-      pending.width_is_known = font.has_widths;
-      pending.started = true;
+      start_run(font, current_render_matrix());
     }
+    // Glyph space (ems along the baseline) to device pixels, for this string.
+    const Affine glyph_space = current_render_matrix();
     double advance = 0.0;
     for (const auto& glyph : glyphs) {
-      if (glyph.unicode != 0xFFFD) {
-        // A ToUnicode entry can name a control character for the space glyph (Qt's
-        // subset writer picks the lowest code point sharing the glyph); nothing in a
-        // run ever draws a tab or a line break, so they read as spaces.
-        const bool control = glyph.unicode == 0x09 || glyph.unicode == 0x0A || glyph.unicode == 0x0D;
-        append_utf8(pending.utf8, control ? U' ' : glyph.unicode);
-        pending.recovered_any = true;
-      }
+      const double start_em = state_.text.font_size != 0.0 ? advance / state_.text.font_size : 0.0;
+      note_glyph(glyph, multiply(glyph_space, Affine{1.0, 0.0, 0.0, 1.0, start_em, 0.0}));
       advance += glyph.width * state_.text.font_size + state_.text.character_spacing +
                  (glyph.is_word_space ? state_.text.word_spacing : 0.0);
     }
@@ -595,54 +782,325 @@ private:
     // The text position advances even for invisible text, which is how scanned
     // pages carry their OCR layer.
     text_matrix_ = multiply(text_matrix_, Affine{1.0, 0.0, 0.0, 1.0, advance, 0.0});
+    return true;
   }
 
-  void emit_pending(PendingRun& pending) {
+  // Vertical writing (a font under Identity-V or another -V CMap, clause 9.7.4.3): the pen
+  // moves down the page after each glyph, and a glyph hangs from the pen by its position
+  // vector instead of starting at it. Patchy's text layers are horizontal, so each
+  // character becomes its own run, placed where the file puts it: the line reads and looks
+  // right, as one layer per character (the same compromise as text on a path).
+  struct VerticalGlyph {
+    Glyph glyph;
+    Affine origin;  // the glyph's own origin (glyph space to document pixels)
+  };
+
+  // Appends the string's glyphs with where each lands, moving the pen down past them.
+  void place_vertical_glyphs(const std::vector<Glyph>& glyphs, std::vector<VerticalGlyph>& placed) {
+    for (const auto& glyph : glyphs) {
+      // Back from the pen by the position vector, in glyph space.
+      placed.push_back({glyph, multiply(current_render_matrix(), Affine{1.0, 0.0, 0.0, 1.0, -glyph.vertical_origin_x,
+                                                                         -glyph.vertical_origin_y})});
+      const double advance = glyph.vertical_advance * state_.text.font_size + state_.text.character_spacing +
+                             (glyph.is_word_space ? state_.text.word_spacing : 0.0);
+      text_matrix_ = multiply(text_matrix_, Affine{1.0, 0.0, 0.0, 1.0, 0.0, advance});
+    }
+  }
+
+  // Everything one show operator placed (a string, or all the strings of a TJ array), as
+  // one run per character. Where the font says nothing, one question covers the whole
+  // operator first: its answer is matched to the glyphs by their order, which holds where a
+  // point inside a lone glyph would not (vertical kerning lets neighbours overlap).
+  bool emit_vertical_glyphs(const Font& font, const std::vector<VerticalGlyph>& placed) {
+    emit_open_run();
+    const bool visible = state_.text.render_mode != 3 && state_.text.render_mode != 7;
+    if (visible && options_.unmapped_text && placed.size() >= 2) {
+      auto& learned = learned_codes_[font.base_font];
+      const bool unknown = std::any_of(placed.begin(), placed.end(), [&learned](const VerticalGlyph& item) {
+        return item.glyph.unicode == 0xFFFD && learned.find(item.glyph.code) == learned.end();
+      });
+      if (unknown) {
+        auto answer = resolved_code_points(options_.unmapped_text(UnmappedTextSpan{
+            user_space_point(glyph_points(placed.front().glyph, placed.front().origin).left),
+            user_space_point(glyph_points(placed.back().glyph, placed.back().origin).right), placed.size()}));
+        if (answer.size() != placed.size()) {
+          // A text extractor adds spaces at wide gaps; without them the count may fit.
+          std::erase_if(answer, [](char32_t code) { return code == U' ' || code == 0x3000; });
+        }
+        if (answer.size() == placed.size()) {
+          for (std::size_t index = 0; index < placed.size(); ++index) {
+            if (placed[index].glyph.unicode == 0xFFFD) {
+              learned[placed[index].glyph.code] = answer[index];
+            }
+          }
+        }
+      }
+    }
+    bool any = false;
+    for (const auto& item : placed) {
+      const auto unicode = item.glyph.unicode;
+      if (unicode == U' ' || unicode == 0x3000 || unicode == 0x09 || unicode == 0x0A || unicode == 0x0D) {
+        remember_shown_point(item.glyph, item.origin);
+        continue;
+      }
+      start_run(font, item.origin);
+      note_glyph(item.glyph, item.origin);
+      open_run_.advance = item.glyph.width * state_.text.font_size * state_.text.horizontal_scale;
+      emit_open_run();
+      any = true;
+    }
+    return any;
+  }
+
+  bool accumulate_vertical_text(const Font& font, const std::vector<Glyph>& glyphs) {
+    std::vector<VerticalGlyph> placed;
+    place_vertical_glyphs(glyphs, placed);
+    return emit_vertical_glyphs(font, placed);
+  }
+
+  // A TJ array in a vertical font: its numbers move the pen along y, and all its strings
+  // are one stretch of the line.
+  void show_vertical_text_array(const Font& font, const std::vector<Object>& entries) {
+    std::vector<VerticalGlyph> placed;
+    for (const auto& entry : entries) {
+      if (entry.is_string()) {
+        place_vertical_glyphs(font.decode(entry.string()), placed);
+      } else if (entry.is_number()) {
+        text_matrix_ = multiply(text_matrix_, Affine{1.0, 0.0, 0.0, 1.0, 0.0,
+                                                     -entry.number(0.0) / 1000.0 * state_.text.font_size});
+      }
+    }
+    emit_vertical_glyphs(font, placed);
+  }
+
+  // Two points inside a glyph whose origin `origin` maps to device space: one in its left
+  // half and one in its right half as the PAGE runs (not the baseline), because that is how
+  // the resolver's reader tells whether a span's last glyph is included.
+  struct GlyphPoints {
+    std::array<double, 2> left;
+    std::array<double, 2> right;
+  };
+  [[nodiscard]] static GlyphPoints glyph_points(const Glyph& glyph, const Affine& origin) {
+    const double width = glyph.width > 0.0 ? glyph.width : 0.5;
+    const auto center = formats::map_point(origin, width / 2.0, 0.3);
+    // Half the glyph box's extent along the page's x axis: its width and its height both
+    // count, whichever way the text is turned.
+    const double along = std::abs(origin.a) * width;
+    const double up = std::abs(origin.c) * 0.6;
+    const double reach = std::max(along, up) * 0.3;
+    return GlyphPoints{{center[0] - reach, center[1]}, {center[0] + reach, center[1]}};
+  }
+
+  void remember_shown_point(const Glyph& glyph, const Affine& origin) {
+    shown_point_ = glyph_points(glyph, origin).left;
+    has_shown_point_ = true;
+  }
+
+  // Adds one glyph to the open run: its character when the font gives one, and where it
+  // sits either way.
+  void note_glyph(const Glyph& glyph, const Affine& origin) {
+    auto& pending = open_run_;
+    const auto points = glyph_points(glyph, origin);
+    if (pending.glyphs.empty()) {
+      pending.first_point = points.left;
+    }
+    pending.last_point = points.right;
+    pending.glyphs.push_back({glyph.code, glyph.unicode});
+    if (glyph.unicode != 0xFFFD) {
+      // A ToUnicode entry can name a control character for the space glyph (Qt's
+      // subset writer picks the lowest code point sharing the glyph); nothing in a
+      // run ever draws a tab or a line break, so they read as spaces.
+      append_utf8(pending.run.utf8, readable(glyph.unicode));
+      pending.recovered_any = true;
+    } else {
+      pending.unmapped = true;
+    }
+    shown_point_ = points.left;
+    has_shown_point_ = true;
+  }
+
+  [[nodiscard]] static char32_t readable(char32_t unicode) {
+    return unicode == 0x09 || unicode == 0x0A || unicode == 0x0D ? U' ' : unicode;
+  }
+
+  // Opens a run at `matrix` (glyph space to document pixels) with the text state of now.
+  void start_run(const Font& font, const Affine& matrix) {
+    auto& pending = open_run_;
+    auto& run = pending.run;
+    run.transform = matrix;
+    run.font_size = state_.text.font_size;
+    run.family = font.family;
+    run.style = font.style;
+    run.bold = font.bold;
+    run.italic = font.italic;
+    run.fill = state_.fill;
+    run.stroke = state_.stroke;
+    run.render_mode = state_.text.render_mode;
+    run.character_spacing = state_.text.character_spacing;
+    run.word_spacing = state_.text.word_spacing;
+    run.horizontal_scale = state_.text.horizontal_scale;
+    run.rise = state_.text.rise;
+    run.blend = state_.blend;
+    if (state_.has_clip) {
+      run.clip = state_.clip;
+    }
+    pending.clip_id = state_.clip_id;
+    pending.soft_mask = state_.soft_mask;
+    pending.font = &font;
+    pending.width_is_known = font.has_widths;
+    pending.has_anchor = has_shown_point_;
+    pending.anchor_point = shown_point_;
+    pending.started = true;
+  }
+
+  // The code points of what the resolver answered, without the line ends and markers a
+  // text extractor adds.
+  [[nodiscard]] static std::vector<char32_t> resolved_code_points(const std::string& utf8) {
+    std::vector<char32_t> points;
+    for (std::size_t index = 0; index < utf8.size();) {
+      const auto lead = static_cast<unsigned char>(utf8[index]);
+      const std::size_t length = lead < 0x80 ? 1 : (lead >> 5) == 0x6 ? 2 : (lead >> 4) == 0xE ? 3 : 4;
+      if (index + length > utf8.size()) {
+        break;
+      }
+      char32_t code = length == 1 ? lead : lead & (0xFFU >> (length + 1));
+      for (std::size_t offset = 1; offset < length; ++offset) {
+        code = (code << 6) | (static_cast<unsigned char>(utf8[index + offset]) & 0x3FU);
+      }
+      index += length;
+      if (code == 0 || code == 0x0D || code == 0x0A || code == 0x02 || code == 0xFFFD || code == 0xFFFE ||
+          code == 0xFEFF) {
+        continue;
+      }
+      points.push_back(code);
+    }
+    return points;
+  }
+
+  // Document pixels back to the page's user space, which is what a resolver is asked in.
+  [[nodiscard]] std::array<double, 2> user_space_point(const std::array<double, 2>& device) const {
+    const Affine& base = options_.base_transform;
+    const double det = formats::determinant(base);
+    if (!(std::abs(det) > 1e-12)) {
+      return device;
+    }
+    const double x = device[0] - base.e;
+    const double y = device[1] - base.f;
+    return {(base.d * x - base.c * y) / det, (base.a * y - base.b * x) / det};
+  }
+
+  // Fills in the glyphs of the open run whose font gave no character: from what earlier
+  // spans of the same font taught, then by asking the resolver for the run (or, for a run
+  // of one glyph, for the stretch from the glyph shown before it, whose last character is
+  // this one). A span the resolver reads with another count than its glyphs (a ligature, a
+  // space it inserts at a wide gap) becomes the run's text as it reads it.
+  void resolve_unmapped_glyphs() {
+    auto& pending = open_run_;
+    if (!pending.unmapped || pending.font == nullptr) {
+      return;
+    }
+    auto& learned = learned_codes_[pending.font->base_font];
+    bool missing = false;
+    for (auto& glyph : pending.glyphs) {
+      if (glyph.unicode == 0xFFFD) {
+        if (const auto found = learned.find(glyph.code); found != learned.end()) {
+          glyph.unicode = found->second;
+        } else {
+          missing = true;
+        }
+      }
+    }
+    const bool visible = pending.run.render_mode != 3 && pending.run.render_mode != 7;
+    if (missing && visible && options_.unmapped_text) {
+      if (pending.glyphs.size() >= 2) {
+        const auto answer = resolved_code_points(options_.unmapped_text(UnmappedTextSpan{
+            user_space_point(pending.first_point), user_space_point(pending.last_point), pending.glyphs.size()}));
+        if (answer.size() == pending.glyphs.size()) {
+          for (std::size_t index = 0; index < answer.size(); ++index) {
+            auto& glyph = pending.glyphs[index];
+            if (glyph.unicode == 0xFFFD) {
+              glyph.unicode = answer[index];
+              learned[glyph.code] = answer[index];
+            }
+          }
+        } else if (!answer.empty() && answer.size() <= pending.glyphs.size() * 8 + 8) {
+          pending.run.utf8.clear();
+          for (const auto code : answer) {
+            append_utf8(pending.run.utf8, readable(code));
+          }
+          pending.recovered_any = true;
+          pending.unmapped = false;
+          return;
+        }
+      } else if (pending.has_anchor) {
+        auto answer = resolved_code_points(options_.unmapped_text(
+            UnmappedTextSpan{user_space_point(pending.anchor_point), user_space_point(pending.last_point), 2}));
+        // Believed only when it is exactly the two glyphs asked about (a space the reader
+        // put between them aside): a point that landed in a neighbour gives another count.
+        if (answer.size() == 3 && (answer[1] == U' ' || answer[1] == 0x3000)) {
+          answer.erase(answer.begin() + 1);
+        }
+        if (answer.size() == 2) {
+          pending.glyphs.front().unicode = answer.back();
+          learned[pending.glyphs.front().code] = answer.back();
+        }
+      }
+    }
+    pending.run.utf8.clear();
+    pending.recovered_any = false;
+    pending.unmapped = false;
+    for (const auto& glyph : pending.glyphs) {
+      if (glyph.unicode == 0xFFFD) {
+        pending.unmapped = true;
+        continue;
+      }
+      append_utf8(pending.run.utf8, readable(glyph.unicode));
+      pending.recovered_any = true;
+    }
+  }
+
+  // Hands the open run to the sink. Called before anything else is painted, so page
+  // order (which is layer order) is kept, and wherever the run's font could go away.
+  void emit_open_run() {
+    auto& pending = open_run_;
     if (!pending.started) {
       return;
     }
-    const auto& font = *pending.font;
-    const bool invisible = state_.text.render_mode == 3 || state_.text.render_mode == 7;
-    if (pending.recovered_any) {
-      TextRun run;
-      run.utf8 = std::move(pending.utf8);
-      run.transform = pending.render_matrix;
-      run.font_size = state_.text.font_size;
-      run.family = font.family;
-      run.style = font.style;
-      run.bold = font.bold;
-      run.italic = font.italic;
-      run.fill = state_.fill;
-      run.stroke = state_.stroke;
-      run.render_mode = state_.text.render_mode;
-      run.character_spacing = state_.text.character_spacing;
-      run.word_spacing = state_.text.word_spacing;
-      run.horizontal_scale = state_.text.horizontal_scale;
-      run.rise = state_.text.rise;
-      run.intended_width = pending.advance;
-      run.width_is_known = pending.width_is_known;
-      run.blend = state_.blend;
-      if (state_.has_clip) {
-        run.clip = state_.clip;
-      }
+    const bool had_unmapped = pending.unmapped;
+    resolve_unmapped_glyphs();
+    const bool invisible = pending.run.render_mode == 3 || pending.run.render_mode == 7;
+    // A glyph that turned out to be a space once someone could say so draws nothing.
+    const bool only_blank = had_unmapped && pending.run.utf8.find_first_not_of(' ') == std::string::npos;
+    if (pending.recovered_any && !only_blank) {
+      pending.run.intended_width = pending.advance;
+      pending.run.width_is_known = pending.width_is_known;
       if (invisible) {
         // Not a primitive: it paints nothing, so a page that is a scan plus its text layer
         // still counts as the scan alone.
-        sink_.on_hidden_text(run);
+        sink_.on_hidden_text(pending.run);
       } else {
-        sink_.on_text(run);
+        sync_soft_mask(pending.soft_mask);
+        sink_.on_text(pending.run);
         ++primitives_;
       }
-    } else if (state_.text.render_mode != 3) {
+    }
+    if (pending.unmapped && pending.run.render_mode != 3) {
       notice(PATCHY_TRANSLATE_NOOP("QObject", "Some PDF text used a font with no Unicode mapping and could not be recovered as text."));
     }
     pending = PendingRun{};
   }
 
+  // The end of a show-text operator. A visible run stays open for the next operator; an
+  // invisible one (a scan's text layer) is one run per operator, as its readers expect.
+  void finish_show_text() {
+    if (open_run_.started && (open_run_.run.render_mode == 3 || open_run_.run.render_mode == 7)) {
+      emit_open_run();
+    }
+  }
+
   void show_text(std::string_view bytes, const Object& resources) {
-    PendingRun pending;
-    accumulate_text(bytes, resources, pending);
-    emit_pending(pending);
+    accumulate_text(bytes, resources);
+    finish_show_text();
   }
 
   static void append_utf8(std::string& out, char32_t code_point) {
@@ -667,17 +1125,27 @@ private:
   // them widen or narrow the run's intended width (the editable layer cannot kern per
   // glyph; the width correction keeps the word the right length). A jump of a full em
   // or more is positioning, not kerning (columns, tab stops, faked word gaps), so the
-  // run ends there and the next fragment starts its own.
+  // run ends there and the next fragment starts its own. The array may itself continue
+  // the run the previous operator left open.
   void show_text_array(const Object& array_object, const Object& resources) {
     const auto* array = array_object.array();
     if (array == nullptr) {
       return;
     }
+    if (!state_.text.font_resource.empty()) {
+      if (const auto& font = font_for(state_.text.font_resource, resources); font.vertical) {
+        show_vertical_text_array(font, *array);
+        finish_show_text();
+        return;
+      }
+    }
     constexpr double kRunBreakThousandths = 1000.0;
-    PendingRun pending;
+    // Only kerning between strings of THIS array folds into the width; a number before
+    // the first string moves the pen, and the join test sees it as a gap.
+    bool in_array_run = false;
     for (const auto& entry : *array) {
       if (entry.is_string()) {
-        accumulate_text(entry.string(), resources, pending);
+        in_array_run = accumulate_text(entry.string(), resources, in_array_run) || in_array_run;
         continue;
       }
       if (!entry.is_number()) {
@@ -688,13 +1156,14 @@ private:
       const double thousandths = entry.number(0.0);
       const double shift = -thousandths / 1000.0 * state_.text.font_size * state_.text.horizontal_scale;
       if (std::abs(thousandths) >= kRunBreakThousandths) {
-        emit_pending(pending);
-      } else if (pending.started) {
-        pending.advance += shift;
+        emit_open_run();
+        in_array_run = false;
+      } else if (in_array_run) {
+        open_run_.advance += shift;
       }
       text_matrix_ = multiply(text_matrix_, Affine{1.0, 0.0, 0.0, 1.0, shift, 0.0});
     }
-    emit_pending(pending);
+    finish_show_text();
   }
 
   // --- XObjects and images -------------------------------------------------
@@ -704,6 +1173,9 @@ private:
     if (xobject.stream() == nullptr) {
       return;
     }
+    // A run never continues into or out of an XObject: an image paints over it, and a
+    // form has its own fonts.
+    emit_open_run();
     const auto subtype = file_.get(xobject, "Subtype").name();
     if (subtype == "Form") {
       const auto saved_state = state_;
@@ -719,6 +1191,35 @@ private:
         pending_clip_ = PendingClip::NonZero;
         apply_pending_clip(clip_builder.take(false));
       }
+      // A form with a transparency group is composited as ONE object (clause 11.6.6): the
+      // blend mode and nonstroking alpha in force here apply to its result, and its content
+      // starts from Normal and full opacity. Illustrator sets the mode before `Do` and
+      // Normal as the form's first operator (issue 778: taking that for the mode of every
+      // object lost the group's). A form without a group is plain content: the state
+      // carries through.
+      bool group_announced = false;
+      bool is_group = false;
+      std::size_t outer_open_mask = 0;
+      if (const auto& group = file_.get(xobject, "Group");
+          group.is_dictionary() && file_.get(group, "S").name() == "Transparency") {
+        const GroupStyle style{state_.blend, state_.fill.alpha, file_.get(group, "I").boolean(false),
+                               state_.soft_mask != 0};
+        state_.blend = BlendMode::Normal;
+        state_.fill.alpha = 1.0;
+        state_.stroke.alpha = 1.0;
+        // The soft mask in force masks the group as a whole too, and the group's content
+        // starts without one: the sink's bracket opens here and stays open around whatever
+        // the content opens and closes for itself.
+        is_group = true;
+        sync_soft_mask(state_.soft_mask);
+        outer_open_mask = open_soft_mask_;
+        open_soft_mask_ = 0;
+        state_.soft_mask = 0;
+        if (style.blend != BlendMode::Normal || style.alpha < 1.0 || style.isolated || style.masked) {
+          sink_.on_group_begin(style);
+          group_announced = true;
+        }
+      }
       const auto& form_resources = file_.get(xobject, "Resources");
       const auto data = file_.stream_data(xobject);
       // A form has its own font cache scope: the same resource name can mean a
@@ -726,6 +1227,14 @@ private:
       auto saved_fonts = std::move(fonts_);
       fonts_.clear();
       run(data.data, form_resources.is_dictionary() ? form_resources : resources, form_depth + 1);
+      emit_open_run();  // it points into the form's fonts, and belongs to its group
+      if (is_group) {
+        sync_soft_mask(0);
+        open_soft_mask_ = outer_open_mask;
+      }
+      if (group_announced) {
+        sink_.on_group_end();
+      }
       fonts_ = std::move(saved_fonts);
       state_ = saved_state;
       text_matrix_ = saved_text;
@@ -748,6 +1257,10 @@ private:
     if (state_.has_clip) {
       placed.clip = state_.clip;
     }
+    // An image with a soft-mask image of its own is masked by that alone: it overrides the
+    // soft mask of the graphics state (clause 11.6.5.2). Illustrator writes a rasterized
+    // effect with both, and they are the same mask.
+    sync_soft_mask(file_.get(image_object, "SMask").stream() != nullptr ? 0 : state_.soft_mask);
     if (placed.width <= 0 || placed.height <= 0) {
       return;
     }
@@ -758,6 +1271,7 @@ private:
     }
 
     placed.source = image_object;
+    placed.resources = resources;
     const bool stencil = file_.get_any(image_object, "ImageMask", "IM").boolean(false);
     if (!options_.decode_images) {
       // The chain names the codec without touching the bytes.
@@ -801,12 +1315,23 @@ private:
 
     const auto bits = static_cast<int>(file_.get_any(image_object, "BitsPerComponent", "BPC").integer(8));
     const auto space = resolve_color_space(file_.get_any(image_object, "ColorSpace", "CS"), resources);
-    placed.rgba = expand_samples(data.data, placed.width, placed.height, bits, space);
+    // /Mask as an array is a colour key: the samples inside its ranges are transparent
+    // (clause 8.9.6.4). A soft mask overrides it (clause 11.6.5.3).
+    std::vector<double> color_key;
+    if (file_.get(image_object, "SMask").stream() == nullptr) {
+      if (const auto& mask = file_.get(image_object, "Mask"); mask.is_array()) {
+        color_key = file_.numbers(mask);
+      }
+    }
+    placed.rgba = expand_samples(data.data, placed.width, placed.height, bits, space, color_key);
     if (placed.rgba.empty()) {
       notice(PATCHY_TRANSLATE_NOOP("QObject", "A PDF image used a colour format Patchy could not decode and was skipped."));
       return;
     }
-    apply_soft_mask(image_object, placed);
+    const auto alpha = mask_alpha(image_object, placed.width, placed.height);
+    for (std::size_t pixel = 0; pixel < alpha.size() && pixel * 4 + 3 < placed.rgba.size(); ++pixel) {
+      placed.rgba[pixel * 4 + 3] = alpha[pixel];
+    }
     sink_.on_image(placed);
     ++primitives_;
   }
@@ -834,9 +1359,12 @@ private:
     return rgba;
   }
 
+  // `color_key` is a /Mask array (a minimum and a maximum raw sample value per component):
+  // a pixel whose every component lies inside its range is transparent. Empty = no key.
   std::vector<std::uint8_t> expand_samples(const std::vector<std::uint8_t>& data, int width, int height, int bits,
-                                           const ColorSpace& space) {
+                                           const ColorSpace& space, const std::vector<double>& color_key = {}) {
     const int components = std::max(1, space.components);
+    const bool keyed = color_key.size() >= static_cast<std::size_t>(components) * 2U;
     if (bits != 1 && bits != 2 && bits != 4 && bits != 8 && bits != 16) {
       return {};
     }
@@ -848,10 +1376,36 @@ private:
     std::vector<std::uint8_t> rgba(static_cast<std::size_t>(width) * height * 4, 0);
     const double maximum = static_cast<double>((1U << std::min(bits, 16)) - 1U);
 
+    if (space.kind == SpaceKind::Cmyk && components == 4 && bits == 8) {
+      if (const auto* transform = cmyk_row_transform(cmyk_space(space)); transform != nullptr) {
+        // The converter takes Photoshop's convention, 255 = no ink; a PDF sample is ink.
+        const auto pixels = static_cast<std::size_t>(width);
+        std::vector<std::uint8_t> inverted(pixels * 4U, 255);
+        std::vector<std::uint8_t> rgb(pixels * 3U, 0);
+        for (int y = 0; y < height; ++y) {
+          const std::size_t row = static_cast<std::size_t>(y) * row_bytes;
+          for (std::size_t index = 0; index < pixels * 4U; ++index) {
+            const auto position = row + index;
+            inverted[index] = static_cast<std::uint8_t>(255 - (position < data.size() ? data[position] : 0));
+          }
+          transform->convert(inverted.data(), rgb.data(), pixels);
+          auto* out = rgba.data() + static_cast<std::size_t>(y) * pixels * 4U;
+          for (std::size_t x = 0; x < pixels; ++x) {
+            out[x * 4U + 0U] = rgb[x * 3U + 0U];
+            out[x * 4U + 1U] = rgb[x * 3U + 1U];
+            out[x * 4U + 2U] = rgb[x * 3U + 2U];
+            out[x * 4U + 3U] = 255;
+          }
+        }
+        return rgba;
+      }
+    }
+
     std::vector<double> values(static_cast<std::size_t>(components));
     for (int y = 0; y < height; ++y) {
       const std::size_t row = static_cast<std::size_t>(y) * row_bytes;
       for (int x = 0; x < width; ++x) {
+        bool inside_key = keyed;
         for (int component = 0; component < components; ++component) {
           const std::size_t sample_index = (static_cast<std::size_t>(x) * components + component);
           double raw = 0.0;
@@ -869,6 +1423,10 @@ private:
               raw = (data[position] >> shift) & ((1U << bits) - 1U);
             }
           }
+          if (keyed) {
+            const auto key = static_cast<std::size_t>(component) * 2U;
+            inside_key = inside_key && raw >= color_key[key] && raw <= color_key[key + 1U];
+          }
           // Indexed samples are palette indices, not fractions.
           values[static_cast<std::size_t>(component)] =
               space.kind == SpaceKind::Indexed ? raw : raw / maximum;
@@ -878,56 +1436,75 @@ private:
         rgba[out + 0] = color.red;
         rgba[out + 1] = color.green;
         rgba[out + 2] = color.blue;
-        rgba[out + 3] = 255;
+        rgba[out + 3] = inside_key ? 0 : 255;
       }
     }
     return rgba;
   }
 
-  // /SMask is a separate grayscale image supplying alpha (clause 11.6.5.3).
-  void apply_soft_mask(const Object& image_object, PlacedImage& placed) {
-    const auto& mask = file_.get(image_object, "SMask");
-    if (mask.stream() == nullptr) {
-      return;
+  // The alpha a separate mask image gives an image, one byte per pixel at the image's own
+  // width x height; empty when it has none or the mask cannot be read. /SMask is a grayscale
+  // image whose level is the alpha (clause 11.6.5.3); without one, a /Mask stream is a 1-bit
+  // stencil that paints where its sample is 0 (clause 8.9.6.3). A /Mask array is a colour
+  // key, which expand_samples applies.
+  std::vector<std::uint8_t> mask_alpha(const Object& image_object, int width, int height) {
+    const auto& soft_mask = file_.get(image_object, "SMask");
+    const bool soft = soft_mask.stream() != nullptr;
+    const auto& mask = soft ? soft_mask : file_.get(image_object, "Mask");
+    if (mask.stream() == nullptr || width <= 0 || height <= 0) {
+      return {};
     }
     const auto mask_width = static_cast<int>(file_.get(mask, "Width").integer(0));
     const auto mask_height = static_cast<int>(file_.get(mask, "Height").integer(0));
     if (mask_width <= 0 || mask_height <= 0) {
-      return;
+      return {};
     }
     // Same guard as the image itself: a damaged /Width must not allocate the world.
     if (static_cast<std::int64_t>(mask_width) * mask_height > 80'000'000) {
       notice(PATCHY_TRANSLATE_NOOP("QObject", "A PDF image transparency mask was too large to import; the image imported opaque."));
-      return;
+      return {};
     }
     const auto mask_data = file_.stream_data(mask);
     if (mask_data.image_codec != FilterKind::None || mask_data.data.empty()) {
       notice(PATCHY_TRANSLATE_NOOP("QObject", "A PDF image's transparency mask used a codec Patchy could not decode; the image imported opaque."));
-      return;
+      return {};
     }
-    const auto bits = static_cast<int>(file_.get(mask, "BitsPerComponent").integer(8));
-    ColorSpace gray;
-    gray.kind = SpaceKind::Gray;
-    gray.components = 1;
-    const auto mask_rgba = expand_samples(mask_data.data, mask_width, mask_height, bits, gray);
+    std::vector<std::uint8_t> mask_rgba;
+    if (soft) {
+      const auto bits = static_cast<int>(file_.get(mask, "BitsPerComponent").integer(8));
+      ColorSpace gray;
+      gray.kind = SpaceKind::Gray;
+      gray.components = 1;
+      mask_rgba = expand_samples(mask_data.data, mask_width, mask_height, bits, gray);
+      // The grey level is the alpha.
+      for (std::size_t index = 0; index + 3 < mask_rgba.size(); index += 4) {
+        mask_rgba[index + 3] = mask_rgba[index];
+      }
+    } else {
+      const auto decode = file_.numbers(file_.get(mask, "Decode"));
+      mask_rgba = expand_stencil(mask_data.data, mask_width, mask_height, !decode.empty() && decode[0] == 1.0,
+                                 RgbColor{0, 0, 0});
+    }
     if (mask_rgba.empty()) {
-      return;
+      return {};
     }
     // The mask may be a different resolution; sample it nearest-neighbour.
-    for (int y = 0; y < placed.height; ++y) {
-      const int mask_y = mask_height == placed.height ? y : y * mask_height / std::max(1, placed.height);
-      for (int x = 0; x < placed.width; ++x) {
-        const int mask_x = mask_width == placed.width ? x : x * mask_width / std::max(1, placed.width);
+    std::vector<std::uint8_t> alpha(static_cast<std::size_t>(width) * static_cast<std::size_t>(height), 255);
+    for (int y = 0; y < height; ++y) {
+      const int mask_y = mask_height == height ? y : y * mask_height / height;
+      for (int x = 0; x < width; ++x) {
+        const int mask_x = mask_width == width ? x : x * mask_width / width;
         const auto source = (static_cast<std::size_t>(mask_y) * mask_width + mask_x) * 4;
-        const auto target = (static_cast<std::size_t>(y) * placed.width + x) * 4;
-        if (source + 3 < mask_rgba.size() && target + 3 < placed.rgba.size()) {
-          placed.rgba[target + 3] = mask_rgba[source];  // grey level is the alpha
+        if (source + 3 < mask_rgba.size()) {
+          alpha[static_cast<std::size_t>(y) * width + x] = mask_rgba[source + 3];
         }
       }
     }
+    return alpha;
   }
 
   void read_inline_image(Lexer& lexer, const Object& resources) {
+    emit_open_run();
     // BI <key value pairs> ID <bytes> EI. The dictionary uses abbreviated keys.
     Dictionary dict;
     while (true) {
@@ -1055,11 +1632,76 @@ private:
       state_.blend = blend_mode_from_name(file_.resolve((*array)[0]).name());
     }
     const auto& soft_mask = file_.get(gstate, "SMask");
-    if (soft_mask.is_dictionary()) {
-      notice(PATCHY_TRANSLATE_NOOP("QObject", "A PDF soft mask was not applied; the affected artwork imported without it."));
+    if (soft_mask.is_name()) {
+      state_.soft_mask = 0;  // /None
+    } else if (soft_mask.is_dictionary()) {
+      set_soft_mask(soft_mask);
     }
     if (const auto& font = file_.get(gstate, "Font"); font.is_array()) {
       notice(PATCHY_TRANSLATE_NOOP("QObject", "A PDF graphics state set a font directly; that text may be positioned differently."));
+    }
+  }
+
+  // /SMask in an ExtGState (clause 11.6.5.3). The mask keeps the CTM of this moment: what
+  // is painted under it later may sit in another coordinate system.
+  void set_soft_mask(const Object& dictionary) {
+    const auto& group = file_.get(dictionary, "G");
+    if (group.stream() == nullptr) {
+      state_.soft_mask = 0;
+      return;
+    }
+    SoftMask mask;
+    mask.luminosity = file_.get(dictionary, "S").name() != "Alpha";
+    mask.group = group;
+    mask.transform = state_.ctm;
+    if (auto matrix = file_.numbers(group.get("Matrix")); matrix.size() >= 6) {
+      mask.transform =
+          multiply(mask.transform, Affine{matrix[0], matrix[1], matrix[2], matrix[3], matrix[4], matrix[5]});
+    }
+    if (const auto& transfer = file_.get(dictionary, "TR"); !transfer.is_null() && transfer.name() != "Identity") {
+      mask.has_transfer = true;
+    }
+    if (mask.luminosity) {
+      // The backdrop colour is in the group's colour space; black when absent.
+      const auto backdrop = file_.numbers(dictionary.get("BC"));
+      const auto& space_spec = file_.get(file_.get(group, "Group"), "CS");
+      if (!backdrop.empty() && !space_spec.is_null()) {
+        const auto space = resolve_color_space(space_spec, file_.get(group, "Resources"));
+        if (space.kind != SpaceKind::Unknown && space.kind != SpaceKind::Pattern) {
+          const auto color = color_from_components(space, backdrop);
+          mask.backdrop =
+              std::clamp((0.30 * color.red + 0.59 * color.green + 0.11 * color.blue) / 255.0, 0.0, 1.0);
+        }
+      }
+    }
+    // Illustrator sets the same graphics state before each object it masks: one mask then,
+    // not one per object.
+    if (!soft_masks_.empty()) {
+      const auto& last = soft_masks_.back();
+      if (last.group.stream() == mask.group.stream() && last.luminosity == mask.luminosity &&
+          last.backdrop == mask.backdrop && last.has_transfer == mask.has_transfer &&
+          last.transform.a == mask.transform.a && last.transform.b == mask.transform.b &&
+          last.transform.c == mask.transform.c && last.transform.d == mask.transform.d &&
+          last.transform.e == mask.transform.e && last.transform.f == mask.transform.f) {
+        state_.soft_mask = soft_masks_.size();
+        return;
+      }
+    }
+    soft_masks_.push_back(std::move(mask));
+    state_.soft_mask = soft_masks_.size();
+  }
+
+  // Tells the sink which soft mask the next object is painted under, when that changed.
+  void sync_soft_mask(std::size_t wanted) {
+    if (wanted == open_soft_mask_) {
+      return;
+    }
+    if (open_soft_mask_ != 0) {
+      sink_.on_soft_mask_end();
+    }
+    open_soft_mask_ = wanted;
+    if (wanted != 0) {
+      sink_.on_soft_mask_begin(soft_masks_[wanted - 1]);
     }
   }
 
@@ -1220,21 +1862,21 @@ private:
     // Colour
     if (op == "g" || op == "G") {
       auto& space = op == "g" ? state_.fill_space : state_.stroke_space;
-      space = ColorSpace{SpaceKind::Gray, 1, nullptr, {}, 0, {}, nullptr};
+      space = ColorSpace{SpaceKind::Gray, 1, nullptr, {}, 0, {}, nullptr, nullptr};
       set_color(op == "g", to_rgb_color(operand(operands, 0), operand(operands, 0), operand(operands, 0)));
       return;
     }
     if (op == "rg" || op == "RG") {
       auto& space = op == "rg" ? state_.fill_space : state_.stroke_space;
-      space = ColorSpace{SpaceKind::Rgb, 3, nullptr, {}, 0, {}, nullptr};
+      space = ColorSpace{SpaceKind::Rgb, 3, nullptr, {}, 0, {}, nullptr, nullptr};
       set_color(op == "rg", to_rgb_color(operand(operands, 2), operand(operands, 1), operand(operands, 0)));
       return;
     }
     if (op == "k" || op == "K") {
       auto& space = op == "k" ? state_.fill_space : state_.stroke_space;
-      space = ColorSpace{SpaceKind::Cmyk, 4, nullptr, {}, 0, {}, nullptr};
-      set_color(op == "k",
-                cmyk_to_rgb(operand(operands, 3), operand(operands, 2), operand(operands, 1), operand(operands, 0)));
+      space = ColorSpace{SpaceKind::Cmyk, 4, nullptr, {}, 0, {}, nullptr, nullptr};
+      set_color(op == "k", cmyk_to_rgb(*working_cmyk_, operand(operands, 3), operand(operands, 2),
+                                       operand(operands, 1), operand(operands, 0)));
       return;
     }
     if (op == "cs" || op == "CS") {
@@ -1248,7 +1890,7 @@ private:
       // black for the device spaces, which is what the default components give.
       auto& paint = is_fill ? state_.fill : state_.stroke;
       paint.kind = space.kind == SpaceKind::Pattern ? Paint::Kind::None : Paint::Kind::Solid;
-      paint.color = space.kind == SpaceKind::Cmyk ? cmyk_to_rgb(0, 0, 0, 1) : to_rgb_color(0, 0, 0);
+      paint.color = space.kind == SpaceKind::Cmyk ? cmyk_to_rgb(cmyk_space(space), 0, 0, 0, 1) : to_rgb_color(0, 0, 0);
       return;
     }
     if (op == "sc" || op == "SC" || op == "scn" || op == "SCN") {
@@ -1405,6 +2047,8 @@ private:
       if (!operands.empty() && operands.back().is_name()) {
         const auto& shading = file_.get(file_.get(resources, "Shading"), operands.back().name());
         if (!shading.is_null()) {
+          emit_open_run();
+          sync_soft_mask(state_.soft_mask);
           // Unlike a shading PATTERN, `sh` paints in the current user space.
           sink_.on_shading(resolve_shading(shading, resources, state_.ctm),
                            state_.has_clip ? state_.clip : VectorPath{});
@@ -1496,9 +2140,26 @@ private:
   PathBuilder builder_;
   Affine text_matrix_;
   Affine text_line_matrix_;
+  PendingRun open_run_;
+  std::uint64_t clip_counter_{0};
+  // Captured once: the working CMYK space can be replaced while a page is read.
+  std::shared_ptr<const CmykWorkingSpace> working_cmyk_{working_cmyk_space()};
+  // ICCBased CMYK profiles by their stream, and a row converter per space with a profile.
+  std::unordered_map<const Object*, std::shared_ptr<const CmykWorkingSpace>> cmyk_profiles_;
+  std::unordered_map<const CmykWorkingSpace*, std::shared_ptr<const CmykToRgbTransform>> cmyk_row_transforms_;
   std::unordered_map<std::string, Font> fonts_;
   std::set<std::string> reported_;
   std::size_t primitives_{0};
+  // What resolved spans taught about each unmapped font (by its /BaseFont, subset tag and
+  // all): the next run with the same codes needs no question.
+  std::map<std::string, std::map<std::uint32_t, char32_t>> learned_codes_;
+  // A point inside the glyph shown last on this page, in device space.
+  bool has_shown_point_{false};
+  std::array<double, 2> shown_point_{};
+  // Every soft mask a graphics state set, in order; GraphicsState::soft_mask indexes it.
+  std::vector<SoftMask> soft_masks_;
+  // The one the sink was last told is open (0: none), in the same numbering.
+  std::size_t open_soft_mask_{0};
 
   enum class PendingClip { None, NonZero, EvenOdd };
   PendingClip pending_clip_{PendingClip::None};
@@ -1536,6 +2197,30 @@ std::array<int, 2> page_pixel_size(const Page& page, double pixels_per_point) {
           std::max(1, static_cast<int>(std::lround(swapped ? width : height)))};
 }
 
+DecodedImage decode_image_xobject(const File& file, const Object& image, const Object& resources) {
+  struct OneImageSink final : ContentSink {
+    void on_path(const PaintedPath&) override {}
+    void on_text(const TextRun&) override {}
+    void on_image(const PlacedImage& placed) override { result.image = placed; }
+    void on_shading(std::shared_ptr<const ResolvedShading>, const VectorPath&) override {}
+    void on_notice(const std::string& text) override { result.notices.push_back(text); }
+    DecodedImage result;
+  };
+  OneImageSink sink;
+  if (image.stream() == nullptr) {
+    return {};
+  }
+  const ContentOptions options;
+  Interpreter interpreter(file, options, sink);
+  interpreter.paint_image(image, resources);
+  auto& placed = sink.result.image;
+  if (!placed.encoded.empty()) {
+    // Kept in its codec's encoding, so the mask could not go into pixels: hand it over.
+    sink.result.alpha = interpreter.image_mask_alpha(image, placed.width, placed.height);
+  }
+  return std::move(sink.result);
+}
+
 void execute_content(const File& file, std::span<const std::uint8_t> content, const Object& resources,
                      const ContentOptions& options, ContentSink& sink) {
   Interpreter interpreter(file, options, sink);
@@ -1543,20 +2228,34 @@ void execute_content(const File& file, std::span<const std::uint8_t> content, co
   interpreter.run(content, resources, 0);
 }
 
+void execute_soft_mask_group(const File& file, const SoftMask& mask, ContentSink& sink) {
+  if (mask.group.stream() == nullptr) {
+    return;
+  }
+  ContentOptions options;
+  options.base_transform = mask.transform;
+  Interpreter interpreter(file, options, sink);
+  interpreter.state().ctm = mask.transform;
+  interpreter.run_mask_group(mask.group);
+}
+
 namespace {
-void run_page(const File& file, const Page& page, double pixels_per_point, ContentSink& sink, bool decode_images);
+void run_page(const File& file, const Page& page, double pixels_per_point, ContentSink& sink, bool decode_images,
+              const UnmappedTextResolver& unmapped_text);
 }  // namespace
 
-void execute_page(const File& file, const Page& page, double pixels_per_point, ContentSink& sink) {
-  run_page(file, page, pixels_per_point, sink, true);
+void execute_page(const File& file, const Page& page, double pixels_per_point, ContentSink& sink,
+                  const UnmappedTextResolver& unmapped_text) {
+  run_page(file, page, pixels_per_point, sink, true, unmapped_text);
 }
 
 void probe_page_content(const File& file, const Page& page, double pixels_per_point, ContentSink& sink) {
-  run_page(file, page, pixels_per_point, sink, false);
+  run_page(file, page, pixels_per_point, sink, false, {});
 }
 
 namespace {
-void run_page(const File& file, const Page& page, double pixels_per_point, ContentSink& sink, bool decode_images) {
+void run_page(const File& file, const Page& page, double pixels_per_point, ContentSink& sink, bool decode_images,
+              const UnmappedTextResolver& unmapped_text) {
   // /Contents may be an array whose members only parse when joined: a producer is
   // free to split an operator across two streams (clause 7.7.3.3).
   std::vector<std::uint8_t> content;
@@ -1583,6 +2282,7 @@ void run_page(const File& file, const Page& page, double pixels_per_point, Conte
   ContentOptions options;
   options.base_transform = page_base_transform(page, pixels_per_point);
   options.decode_images = decode_images;
+  options.unmapped_text = unmapped_text;
   execute_content(file, content, page.resources, options, sink);
 }
 }  // namespace

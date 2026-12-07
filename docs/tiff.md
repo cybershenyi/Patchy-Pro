@@ -52,7 +52,9 @@ same either way).
 ## Reading
 
 `psd::read_layered_tiff` (src/psd/psd_tiff.cpp, Qt-free) builds a PSD stream and parses it with
-`psd::DocumentIo::read`, so a layered TIFF gets every layer feature a PSD does:
+`psd::DocumentIo::read`, so a layered TIFF gets every layer feature a PSD does. The blocks become
+that stream in `psd/psd_document_data.cpp`, which a Photoshop PDF's layer data goes through too
+([pdf-photoshop-layers.md](pdf-photoshop-layers.md)):
 
 - Header from IFD0: width, height, BitsPerSample (8, 16, or 32 with SampleFormat 3) and
   Photometric (0/1 gray, 2 RGB, 5 CMYK, 8/9 Lab; anything else is refused). Channels are the
@@ -85,8 +87,13 @@ synthetic files of both orders.
 ### App open path
 
 `load_document_from_path` (main_window_files.cpp) tries `open_layered_tiff` for `.tif`/`.tiff`
-before Qt. No 37724 header: Qt opens it as always. Header present but unreadable: Qt opens the
-composite and the import notes say why ("could not be read, so it opened as a flat image").
+before Qt. No 37724 header: Qt opens it as always. The same goes, with no note, for a header
+with no `Layr`/`Lr16`/`Lr32` block after it or only blocks whose layer count is 0 (GitHub
+issue 772: flat files carrying the 36-byte header alone, which Photoshop opens without a
+message); `tiff_has_photoshop_layers` decides, so such a file is a flat TIFF everywhere,
+the page question included. Layers present but unreadable (data after the header that does
+not walk counts as layers): Qt opens the composite and the import notes say why ("could not
+be read, so it opened as a flat image").
 A layered open shares the PSD branch's notes (`finish_photoshop_layers_import`) and takes File
 Info from the TIFF (`capture_file_info`), not from the PSD resources.
 
@@ -247,7 +254,8 @@ Core `tiff_layers_*` (tests/core/tiff_layers_tests.cpp) on synthetic files from
 `tests/layered_tiff_fixture.hpp`: one encoder writes either byte order with big-endian samples,
 so a little-endian file must yield the same PSD stream byte for byte as its big-endian twin, at
 8, 16 and 32 bits. Plus groups, masks, a Color Overlay, Unicode names, merged transparency,
-dropped-block notices, refusals, page counts, damage, Unicode paths, and the local GIMP and
+dropped-block notices, refusals, a header with no layers (issue 772), page counts, damage,
+Unicode paths, and the local GIMP and
 Photoshop fixtures; `tiff_layers_writer_*` round-trip the writer (composite decoded and
 compared with the compositor, tags, resources, depths, Unicode paths). UI
 (tests/ui/layered_tiff_tests.cpp): `ui_layered_tiff_*` and `ui_multi_page_tiff_*` drive the

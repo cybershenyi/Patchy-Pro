@@ -746,7 +746,7 @@ LiveShapeParams MainWindow::polygon_live_shape_params(QRectF box, double angle_r
 VectorShapeContent MainWindow::current_shape_appearance_content(bool line) const {
   VectorShapeContent content;
   content.fill = current_vector_fill_;
-  if (content.fill.kind != VectorFillKind::None && app_settings().value("shape/followForeground", current_vector_fill_.kind == VectorFillKind::Solid).toBool()) {
+  if (content.fill.kind != VectorFillKind::None && app_settings().value("shape/followForeground", true).toBool()) {
     const auto color = canvas_ ? canvas_->primary_color() : foreground_color_;
     content.fill.kind = VectorFillKind::Solid;
     content.fill.color = {quint8(color.red()), quint8(color.green()), quint8(color.blue())};
@@ -4450,7 +4450,7 @@ void MainWindow::show_vector_paint_menu(bool for_stroke) {
     auto* action = menu.addAction(label);
     action->setObjectName(QLatin1String(object_name));
     action->setCheckable(true);
-    action->setChecked(paint.kind == kind && (for_stroke || kind != VectorFillKind::Solid || !app_settings().value("shape/followForeground", current_vector_fill_.kind == VectorFillKind::Solid).toBool()));
+    action->setChecked(paint.kind == kind && (for_stroke || kind != VectorFillKind::Solid || !app_settings().value("shape/followForeground", true).toBool()));
     connect(action, &QAction::triggered, this, callback);
     return action;
   };
@@ -4475,7 +4475,7 @@ void MainWindow::show_vector_paint_menu(bool for_stroke) {
     action->setObjectName(for_stroke ? QStringLiteral("vectorStrokeForegroundAction")
                                      : QStringLiteral("vectorFillForegroundAction"));
     action->setCheckable(!for_stroke);
-    action->setChecked(!for_stroke && paint.kind != VectorFillKind::None && app_settings().value("shape/followForeground", current_vector_fill_.kind == VectorFillKind::Solid).toBool());
+    action->setChecked(!for_stroke && paint.kind != VectorFillKind::None && app_settings().value("shape/followForeground", true).toBool());
     connect(action, &QAction::triggered, this, [this, for_stroke] {
       if (!for_stroke) app_settings().setValue("shape/followForeground", true);
       finish_pending_shape_appearance_edit();
@@ -4569,7 +4569,7 @@ void MainWindow::apply_picked_color_to_selected_shapes(QColor color) {
 
 void MainWindow::apply_foreground_color_to_shape_paint(QColor color) {
   Q_UNUSED(color);
-  if (app_settings().value("shape/followForeground", current_vector_fill_.kind == VectorFillKind::Solid).toBool()) update_vector_swatch_icons();
+  if (app_settings().value("shape/followForeground", true).toBool()) update_vector_swatch_icons();
 }
 
 void MainWindow::apply_solid_color_to_shape_paint(QColor color, bool debounce, bool fill_layers_too) {
@@ -5665,6 +5665,7 @@ QWidget* MainWindow::build_studio_shape_properties() {
     auto* add=new QToolButton;
     add->setObjectName(isStroke ? "studioAddStroke" : "studioAddFill");
     add->setText("+"); add->setAutoRaise(true);
+    add->setFixedSize(24,22);
     header->addWidget(title); header->addStretch(); header->addWidget(add);
     form->addRow(header);
     register_retranslation([=] {
@@ -5673,7 +5674,7 @@ QWidget* MainWindow::build_studio_shape_properties() {
     });
     auto* host=new QWidget;
     auto* rows=new QVBoxLayout(host);
-    rows->setContentsMargins(0,0,0,0); rows->setSpacing(3);
+    rows->setContentsMargins(0,0,0,0); rows->setSpacing(1);
     form->addRow(host);
     const auto readPaints=[=,this](const ShapeAppearanceSettings& state) {
       return read_inspector_paints(state,isStroke,script_engine_host(),document().metadata().patterns);
@@ -5720,7 +5721,7 @@ QWidget* MainWindow::build_studio_shape_properties() {
         opacity->setAccessibleName(tr("Opacity:"));
         color->ensurePolished();
         opacity->ensurePolished();
-        const int fieldHeight = std::max(color->sizeHint().height(), opacity->sizeHint().height());
+        const int fieldHeight = std::max(color->fontMetrics().height(),opacity->fontMetrics().height()) + 6;
         color->setFixedHeight(fieldHeight);
         opacity->setFixedHeight(fieldHeight);
         auto* editor = opacity->findChild<QLineEdit*>();
@@ -5736,6 +5737,9 @@ QWidget* MainWindow::build_studio_shape_properties() {
         auto* eye=new QToolButton(row);eye->setObjectName("paintVisibility");eye->setAutoRaise(true);
         auto* remove=new QToolButton(row);remove->setText("−");remove->setAutoRaise(true);
         remove->setAccessibleName(tr("Remove"));
+        eye->setFixedSize(fieldHeight,fieldHeight);
+        remove->setFixedSize(fieldHeight,fieldHeight);
+        row->setFixedHeight(fieldHeight);
         strip->addWidget(color,1);strip->addWidget(opacity);strip->addWidget(eye);strip->addWidget(remove);
         rows->insertWidget(0,row);
         connect(color, &QPushButton::clicked, row, [=, this] {

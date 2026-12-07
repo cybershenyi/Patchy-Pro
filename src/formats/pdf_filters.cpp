@@ -101,11 +101,12 @@ std::string_view image_codec_extension(FilterKind kind) noexcept {
   }
 }
 
-DecodeResult inflate_bytes(std::span<const std::uint8_t> data) {
+DecodeResult inflate_bytes(std::span<const std::uint8_t> data, const InflateLimits& limits) {
   DecodeResult result;
   if (data.empty()) {
     return result;
   }
+  const auto maximum_bytes = limits.maximum_bytes != 0 ? limits.maximum_bytes : kMaximumDecodedBytes;
 
   // Streaming rather than tinfl_decompress_mem_to_heap so a truncated or corrupt
   // stream keeps the bytes decoded before the break. Damaged Flate streams are
@@ -130,13 +131,17 @@ DecodeResult inflate_bytes(std::span<const std::uint8_t> data) {
                                 header_flag | (in_position + in_bytes < data.size() ? TINFL_FLAG_HAS_MORE_INPUT : 0));
       in_position += in_bytes;
       if (out_bytes > 0) {
-        if (out.size() + out_bytes > kMaximumDecodedBytes) {
+        if (out.size() + out_bytes > maximum_bytes) {
           result.data = std::move(out);
           result.error = "a Flate stream decoded to more data than Patchy will hold";
           return result;
         }
         out.insert(out.end(), window.data() + window_position, window.data() + window_position + out_bytes);
         window_position = (window_position + out_bytes) & (window.size() - 1);
+        if (out.size() >= limits.stop_after) {
+          result.data = std::move(out);
+          return result;  // the caller asked for the head only
+        }
       }
       if (status == TINFL_STATUS_DONE) {
         result.data = std::move(out);
@@ -389,12 +394,33 @@ DecodeResult undo_predictor(std::vector<std::uint8_t> data, int predictor, int c
 
   const std::size_t bits_per_pixel = static_cast<std::size_t>(colors) * static_cast<std::size_t>(bits_per_component);
   const std::size_t row_bytes = (bits_per_pixel * static_cast<std::size_t>(columns) + 7) / 8;
-  // The distance back to the same component in the previous pixel, at least one byte.
-  const std::size_t pixel_bytes = std::max<std::size_t>(1, bits_per_pixel / 8);
+  // The distance back to the same component in the previous pixel: the pixel's bits
+  // rounded UP to whole bytes (RFC 2083 section 6, and what every reader does), at least
+  // one. Rounding down broke the parameters Illustrator 9 writes for 8-bit images,
+  // /Colors 3 /BitsPerComponent 4: twelve bits step back two bytes, not one.
+  const std::size_t pixel_bytes = std::max<std::size_t>(1, (bits_per_pixel + 7) / 8);
 
   if (predictor == 2) {
-    // TIFF horizontal differencing. Only the 8-bit case is representable byte-wise;
-    // sub-byte depths are rare enough that leaving them alone beats guessing.
+    // TIFF horizontal differencing. 16-bit samples are big-endian and add as whole numbers
+    // (Photoshop writes its 16-bit images this way); sub-byte depths are rare enough that
+    // leaving them alone beats guessing.
+    if (bits_per_component == 16) {
+      const std::size_t sample_count = static_cast<std::size_t>(colors) * static_cast<std::size_t>(columns);
+      for (std::size_t row = 0; row * row_bytes < data.size(); ++row) {
+        const std::size_t base = row * row_bytes;
+        const std::size_t samples = std::min(sample_count, (data.size() - base) / 2U);
+        for (std::size_t index = static_cast<std::size_t>(colors); index < samples; ++index) {
+          const std::size_t at = base + index * 2U;
+          const std::size_t before = at - static_cast<std::size_t>(colors) * 2U;
+          const auto sum = static_cast<std::uint16_t>(((data[at] << 8U) | data[at + 1U]) +
+                                                      ((data[before] << 8U) | data[before + 1U]));
+          data[at] = static_cast<std::uint8_t>(sum >> 8U);
+          data[at + 1U] = static_cast<std::uint8_t>(sum & 0xFFU);
+        }
+      }
+      result.data = std::move(data);
+      return result;
+    }
     if (bits_per_component != 8) {
       result.data = std::move(data);
       result.error = "a TIFF predictor with sub-byte samples was left undecoded";
@@ -417,9 +443,15 @@ DecodeResult undo_predictor(std::vector<std::uint8_t> data, int predictor, int c
     result.data = std::move(data);
     return result;
   }
-  const std::size_t rows = data.size() / stride;
+  // The predictor's rows are the DecodeParms' rows, which need not be the image's: the
+  // data may end partway through one (a 224 x 191 gray mask written with the parameters
+  // above is 127 rows of 336 bytes and one of 112), and those last bytes are samples too.
+  const std::size_t whole_rows = data.size() / stride;
+  const std::size_t tail = data.size() - whole_rows * stride;
+  const std::size_t tail_bytes = tail > 0 ? tail - 1 : 0;  // minus its filter-type byte
+  const std::size_t rows = whole_rows + (tail_bytes > 0 ? 1 : 0);
   std::vector<std::uint8_t> out;
-  out.resize(rows * row_bytes);
+  out.resize(whole_rows * row_bytes + tail_bytes);
   std::vector<std::uint8_t> previous(row_bytes, 0);
 
   for (std::size_t row = 0; row < rows; ++row) {
@@ -427,7 +459,8 @@ DecodeResult undo_predictor(std::vector<std::uint8_t> data, int predictor, int c
     const std::uint8_t filter = source[0];
     ++source;
     std::uint8_t* target = out.data() + row * row_bytes;
-    for (std::size_t index = 0; index < row_bytes; ++index) {
+    const std::size_t row_length = row < whole_rows ? row_bytes : tail_bytes;
+    for (std::size_t index = 0; index < row_length; ++index) {
       const int raw = source[index];
       const int left = index >= pixel_bytes ? target[index - pixel_bytes] : 0;
       const int up = previous[index];
@@ -453,7 +486,7 @@ DecodeResult undo_predictor(std::vector<std::uint8_t> data, int predictor, int c
       }
       target[index] = static_cast<std::uint8_t>(value & 0xFF);
     }
-    std::copy_n(target, row_bytes, previous.begin());
+    std::copy_n(target, row_length, previous.begin());
   }
   result.data = std::move(out);
   return result;

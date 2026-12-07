@@ -94,6 +94,7 @@
 #include "ui/tool_cursors.hpp"
 #include <qlatin1stringview.h>
 #include <QAbstractSpinBox>
+#include <QAbstractTextDocumentLayout>
 #include <QAction>
 #include <QApplication>
 #include <QBrush>
@@ -182,6 +183,7 @@
 #include <QTextDocument>
 #include <QTextEdit>
 #include <QTextFormat>
+#include <QTextLayout>
 #include <QTextOption>
 #include <QTimer>
 #include <QActionGroup>
@@ -5585,6 +5587,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
   install_menu_separator_click_guard();
   // Panel and options-bar sliders drag through the same move coalescing as the dialogs' (GitHub #601).
   ensure_slider_drag_coalescing();
+  // Every dialog's OK is as wide as its Cancel, also in a dialog shown without exec_dialog (GitHub #773).
+  ensure_dialog_button_rows_stay_even();
   document_tabs_->installEventFilter(this);
   suppress_native_tab_bar_base(*document_tabs_);
   if (auto* tab_bar = document_tabs_->findChild<QTabBar*>(); tab_bar != nullptr) {
@@ -7695,10 +7699,74 @@ void MainWindow::show_import_notes_status(const QStringList& notices) {
   if (notices.isEmpty()) {
     return;
   }
-  auto text = notices.front();
-  if (notices.size() > 1) {
-    text += tr(" (+%n more import note(s))", nullptr, static_cast<int>(notices.size()) - 1);
+  if (auto* current = active_session(); current != nullptr) {
+    set_session_import_status_note(*current, notices);
   }
+}
+
+void MainWindow::set_session_import_status_note(DocumentSession& target_session, const QStringList& notices) {
+  QString text;
+  if (!notices.isEmpty()) {
+    text = notices.front();
+    if (notices.size() > 1) {
+      text += tr(" (+%n more import note(s))", nullptr, static_cast<int>(notices.size()) - 1);
+    }
+  }
+  target_session.import_status_note = text;
+  if (!text.isEmpty() && open_batch_depth_ > 0 &&
+      std::find(open_batch_noted_sessions_.begin(), open_batch_noted_sessions_.end(), target_session.session_id) ==
+          open_batch_noted_sessions_.end()) {
+    open_batch_noted_sessions_.push_back(target_session.session_id);
+  }
+  if (&target_session == active_session()) {
+    sync_import_note_status();
+  }
+}
+
+void MainWindow::sync_import_note_status() {
+  if (zoom_status_bar_ == nullptr) {
+    return;
+  }
+  const auto* current = active_session();
+  if (current != nullptr && !current->import_status_note.isEmpty()) {
+    zoom_status_bar_->show_notice_message(current->import_status_note);
+  } else if (zoom_status_bar_->notice_message_active()) {
+    // Another tab's note, or a batch's (show_open_batch_import_note). Only import notes
+    // use the notice presentation, so every other message stays.
+    zoom_status_bar_->clearMessage();
+  }
+}
+
+void MainWindow::show_open_batch_import_note() {
+  const auto noted = std::exchange(open_batch_noted_sessions_, {});
+  const auto* current = active_session();
+  if (zoom_status_bar_ == nullptr || current == nullptr || !current->import_status_note.isEmpty() ||
+      !zoom_status_bar_->currentMessage().isEmpty()) {
+    return;  // the active tab's own note, or a message that says something else, stays
+  }
+  const DocumentSession* first = nullptr;
+  int others = 0;
+  for (const auto session_id : noted) {
+    const auto* candidate = session_with_id(session_id);
+    if (candidate == nullptr || candidate->import_status_note.isEmpty()) {
+      continue;  // closed, or saved, since it opened
+    }
+    if (first == nullptr) {
+      first = candidate;
+    } else {
+      ++others;
+    }
+  }
+  if (first == nullptr) {
+    return;
+  }
+  //: Status bar, after several files opened together: %1 is a file name, %2 that file's import note.
+  auto text = tr("%1: %2").arg(first->title.isEmpty() ? tr("Untitled") : first->title, first->import_status_note);
+  if (others > 0) {
+    //: Follows a file's import note in the status bar: how many more of the files opened with it have notes.
+    text += tr(" (+%n more file(s) with import notes)", nullptr, others);
+  }
+  // Not stored on the clean tab: the next tab switch or close clears it (sync_import_note_status).
   zoom_status_bar_->show_notice_message(text);
 }
 
@@ -13162,7 +13230,36 @@ void MainWindow::render_pending_pdf_text_layers(Document& target) {
       double width_correction = 1.0;
       const auto& t = *transform;
       if (intended_width > 0.0) {
-        const double measured_local = metrics.horizontalAdvance(inputs->settings.text);
+        // Measured on the layout the render below draws, not on a QFont of the family
+        // name: for a missing family the renderer's substitute is rarely the face QFont
+        // falls back to, and the layout also carries the style runs and tracking. A whole
+        // line in one layer (issue 778) shows every percent of that difference.
+        const auto laid_out_advance = [&]() -> std::optional<double> {
+          const auto plan = build_text_render_plan(inputs->settings, inputs->color, inputs->max_width,
+                                                   inputs->paragraph_runs, inputs->rich_text_runs, std::nullopt, 1.0,
+                                                   QTransform(), 1.0);
+          if (plan.vertical || plan.path || plan.built.document == nullptr ||
+              plan.built.document->blockCount() != 1) {
+            return std::nullopt;
+          }
+          // Asking for the size lays the document out.
+          static_cast<void>(plan.built.document->documentLayout()->documentSize());
+          const auto* layout = plan.built.document->firstBlock().layout();
+          if (layout == nullptr || layout->lineCount() != 1) {
+            return std::nullopt;
+          }
+          const auto line = layout->lineAt(0);
+          if (!line.isValid()) {
+            return std::nullopt;
+          }
+          // Start of the line to the end of its last character, trailing spaces included,
+          // which is what the PDF's advance covers.
+          const double advance =
+              std::abs(line.cursorToX(line.textStart() + line.textLength()) - line.cursorToX(line.textStart()));
+          return advance > 1e-6 ? std::optional<double>(advance) : std::nullopt;
+        }();
+        const double measured_local =
+            laid_out_advance.has_value() ? *laid_out_advance : metrics.horizontalAdvance(inputs->settings.text);
         const double glyph_units_per_local = 1.0 / layout_size;
         const double measured_document = measured_local * glyph_units_per_local * std::hypot(t[0], t[1]);
         if (measured_document > 1e-6) {

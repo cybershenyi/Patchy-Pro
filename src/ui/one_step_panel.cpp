@@ -4,6 +4,9 @@
 #include "ui/start_panel.hpp"
 #include <algorithm>
 #include <QApplication>
+#include "ui/app_settings.hpp"
+#include <QGraphicsOpacityEffect>
+#include <QScrollBar>
 #include <QMenu>
 #include <QToolButton>
 #include <QLabel>
@@ -35,6 +38,7 @@ class ProjectCard final : public QStyledItemDelegate {
  public:
   using QStyledItemDelegate::QStyledItemDelegate;
   QSize sizeHint(const QStyleOptionViewItem& opt,const QModelIndex& index) const override {
+    if (parent()->property("compact").toBool()) return {70, 47 + caption_height(opt.fontMetrics)};
     return {144, std::max(kLandscapePreviewHeight, index.data(kPreviewHeightRole).toInt()) +
                      caption_height(opt.fontMetrics) + 9 + kCaptionGap};
   }
@@ -123,6 +127,15 @@ OneStepPanel::OneStepPanel(QTabWidget* tabs) : QListWidget(tabs), tabs_(tabs), s
     const qint64 id=card ? card->data(Qt::UserRole).toLongLong() : -1;
     const bool zh=LocalizationManager::instance().current_language().startsWith("zh");
     QMenu menu(this);
+    auto* views = menu.addMenu(zh ? "缩略图布局" : "Thumbnail layout");
+    const QStringList labels = zh ? QStringList{"大图单列","小图双列","小图单列"}
+                                  : QStringList{"Large single column","Small two columns","Small single column"};
+    for (int mode=0;mode<labels.size();++mode) {
+      auto* action=views->addAction(labels[mode]);
+      action->setCheckable(true);
+      action->setChecked(property("thumbnailMode").toInt()==mode);
+      connect(action,&QAction::triggered,this,[this,mode]{ set_thumbnail_mode(mode,true); });
+    }
     auto* hide=card ? menu.addAction(zh ? QStringLiteral("从 OneStep 移除") : QStringLiteral("Remove from OneStep")) : nullptr;
     auto* restore=excluded_.isEmpty() ? nullptr : menu.addAction(zh ? QStringLiteral("显示已移除的工程") : QStringLiteral("Restore hidden projects"));
     if (menu.isEmpty()) return;
@@ -131,6 +144,7 @@ OneStepPanel::OneStepPanel(QTabWidget* tabs) : QListWidget(tabs), tabs_(tabs), s
     menu.exec(viewport()->mapToGlobal(pos));
   });
   setIconSize({118,78});
+  set_thumbnail_mode(app_settings().value("studio/oneStepThumbnailMode",1).toInt(),false);
   setTextElideMode(Qt::ElideMiddle);
   setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
@@ -171,6 +185,28 @@ OneStepPanel::OneStepPanel(QTabWidget* tabs) : QListWidget(tabs), tabs_(tabs), s
   };
   qApp->installEventFilter(new InputObserver(this));
 }
+void OneStepPanel::set_thumbnail_mode(int mode,bool user) {
+  mode=std::clamp(mode,0,2);
+  setProperty("thumbnailMode",mode);
+  setProperty("compact",mode!=0);
+  setFlow(mode==1 ? QListView::LeftToRight : QListView::TopToBottom);
+  setWrapping(mode==1);
+  setResizeMode(QListView::Adjust);
+  setVerticalScrollBarPolicy(mode==1 ? Qt::ScrollBarAlwaysOn : Qt::ScrollBarAsNeeded);
+  set_position(false);
+  setGridSize(mode==1 ? QSize(std::max(1,viewport()->width()/2),47+caption_height(fontMetrics())) : QSize());
+  doItemsLayout();
+  if (user) {
+    app_settings().setValue("studio/oneStepThumbnailMode",mode);
+    if (currentItem()) scrollToItem(currentItem());
+    auto* effect=new QGraphicsOpacityEffect(viewport());
+    viewport()->setGraphicsEffect(effect);
+    auto* fade=new QPropertyAnimation(effect,"opacity",effect);
+    fade->setStartValue(.65);fade->setEndValue(1.0);fade->setDuration(140);
+    connect(fade,&QPropertyAnimation::finished,viewport(),[this]{ viewport()->setGraphicsEffect(nullptr); });
+    fade->start();
+  }
+}
 void OneStepPanel::layoutCredit() {
   if (!credit_) return;
   const bool zh=LocalizationManager::instance().current_language().startsWith("zh");
@@ -188,6 +224,8 @@ void OneStepPanel::layoutCredit() {
 }
 void OneStepPanel::resizeEvent(QResizeEvent* e) {
   QListWidget::resizeEvent(e);
+  if (property("thumbnailMode").toInt()==1) setGridSize({std::max(1,viewport()->width()/2),47+caption_height(fontMetrics())});
+  else setGridSize({});
   layoutCredit();
 }
 void OneStepPanel::changeEvent(QEvent* e) {
@@ -281,7 +319,7 @@ void OneStepPanel::paintEvent(QPaintEvent* event) {
 void OneStepPanel::set_position(bool animate) {
   const auto* bar=tabs_->tabBar();
   const int top = bar->isHidden() ? 0 : bar->mapTo(tabs_,QPoint(0,0)).y()+std::max(bar->height(),bar->sizeHint().height());
-  resize(std::min(158,tabs_->width()), std::max(1,tabs_->height()-top));
+  resize(std::min(property("thumbnailMode").toInt()==2 ? 86 : 158,tabs_->width()), std::max(1,tabs_->height()-top));
   const QPoint end(open_ ? 0 : -width(),top);
   slide_->stop();
   if (!animate) { move(end); slide_->setStartValue(end); slide_->setEndValue(end); return; }

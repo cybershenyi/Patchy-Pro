@@ -2,6 +2,7 @@
 
 #include "core/document.hpp"
 #include "core/pdf_source_page.hpp"
+#include "formats/pdf_unmapped_text.hpp"
 
 #include <array>
 #include <cstdint>
@@ -52,6 +53,9 @@ struct VectorReadOptions {
   // Puts an opaque white "Background" pixel layer under the page's artwork, the paper a
   // PDF viewer shows (PDF itself paints no page background).
   bool white_background{false};
+  // Says what text reads as when its font does not (ContentOptions::unmapped_text). Called
+  // on the thread that reads the page.
+  UnmappedTextResolver unmapped_text;
 };
 
 struct VectorReadResult {
@@ -94,7 +98,43 @@ struct PageProbe {
   }
 };
 
+// One image XObject of the file, for the Import PDF dialog's Images list.
+struct EmbeddedImageInfo {
+  // 0-based page that paints it first.
+  int page{0};
+  int width{0};
+  int height{0};
+  // A DCT (JPEG) image: read_image hands back the JPEG file exactly as the PDF stores it.
+  bool jpeg{false};
+  // It has an /SMask or a /Mask, so it opens with transparency.
+  bool has_mask{false};
+};
+
+struct EmbeddedImageList {
+  std::vector<EmbeddedImageInfo> images;
+  // Images in a codec the reader cannot decode (JPEG 2000, CCITT, JBIG2): not in `images`.
+  int unreadable{0};
+};
+
+// One image of the list, read. Exactly one of `jpeg` and `rgba` is filled.
+struct EmbeddedImage {
+  int width{0};
+  int height{0};
+  // The JPEG file as the PDF stores it, untouched.
+  std::vector<std::uint8_t> jpeg;
+  // JPEG only: the alpha its /SMask or /Mask gives it, one byte per pixel at width x height.
+  // Empty when it has none.
+  std::vector<std::uint8_t> jpeg_alpha;
+  // Every other image: 8-bit RGBA at width x height, colours converted as a page import
+  // converts them, the mask already in the alpha.
+  std::vector<std::uint8_t> rgba;
+  // True when some pixel of `rgba` or `jpeg_alpha` is not opaque.
+  bool has_alpha{false};
+  std::vector<std::string> notices;
+};
+
 class File;
+struct EmbeddedImageIndex;
 
 // One opened PDF serving many page reads. Opening parses the cross-reference data and
 // the page tree, and read_page_as_vectors below pays that (plus a copy of the whole
@@ -116,9 +156,19 @@ public:
   // Never throws for page content it cannot follow: an unreadable page probes as empty.
   [[nodiscard]] PageProbe probe_page(int page) const;
 
+  // Every image XObject the pages paint, once each however many times or pages paint it,
+  // in page order and then paint order. A soft mask is part of its image, never an entry of
+  // its own; inline images (a few bytes inside a content stream) are not listed. The first
+  // call walks every page without decoding any image; later calls return the same list.
+  [[nodiscard]] const EmbeddedImageList& images() const;
+  // Reads images().images[index]. Throws std::out_of_range for a bad index and
+  // std::runtime_error (a translatable message) when the image cannot be decoded.
+  [[nodiscard]] EmbeddedImage read_image(std::size_t index) const;
+
 private:
   std::unique_ptr<File> file_;
   std::vector<std::string> open_notices_;
+  mutable std::unique_ptr<EmbeddedImageIndex> image_index_;
 };
 
 // Reads one page. Throws std::runtime_error when the file is not a readable PDF,

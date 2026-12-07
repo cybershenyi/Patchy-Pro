@@ -29,12 +29,13 @@
     <file alias="images/studio54-dealer-light.png">../../docs/releases/images/studio54-dealer-light.png</file>
     <file alias="images/studio54-dealer-dark.png">../../docs/releases/images/studio54-dealer-dark.png</file>
     <file alias="images/studio54-ledger.png">../../docs/releases/images/studio54-ledger.png</file>
+    <file alias="images/studio64-relay.png">../../docs/releases/images/studio64-relay.png</file>
     <file alias="images/studio63-accounts.png">../../docs/releases/images/studio63-accounts.png</file>
     <file alias="images/studio63-export.png">../../docs/releases/images/studio63-export.png</file>
     <file alias="1.47.63.md">../../docs/releases/studio-v1.47.63-zh-CN.md</file>
     <file alias="1.47.63-en.md">../../docs/releases/studio-v1.47.63-en.md</file>
-    <file alias="1.47.64.md">../../docs/releases/studio-v1.47.64-zh-CN.md</file>
-    <file alias="1.47.64-en.md">../../docs/releases/studio-v1.47.64-en.md</file>
+    <file alias="1.48.64.md">../../docs/releases/studio-v1.48.64-zh-CN.md</file>
+    <file alias="1.48.64-en.md">../../docs/releases/studio-v1.48.64-en.md</file>
     <file alias="1.47.62.md">../../docs/releases/studio-v1.47.62-zh-CN.md</file>
     <file alias="1.47.62-en.md">../../docs/releases/studio-v1.47.62-en.md</file>
     <file alias="1.47.61.md">../../docs/releases/studio-v1.47.61-zh-CN.md</file>

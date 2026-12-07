@@ -8,6 +8,8 @@
 #include "formats/pdf_content.hpp"
 #include "core/gray_conversion.hpp"
 #include "formats/pdf_png_writer.hpp"
+#include "formats/pdf_shape_content.hpp"
+#include "formats/pdf_soft_mask.hpp"
 #include "formats/stb/stb_image.h"
 #include "formats/vector_fill_rule.hpp"
 #include "psd/psd_text_runs.hpp"
@@ -19,10 +21,24 @@
 #include <locale>
 #include <memory>
 #include <optional>
+#include <set>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 
 namespace patchy::pdf {
+
+// PageReader::images(): the list, and for each entry the stream to read and the resource
+// dictionary its colour space names resolve against.
+struct EmbeddedImageIndex {
+  struct Source {
+    Object image;
+    Object resources;
+  };
+  EmbeddedImageList list;
+  std::vector<Source> sources;
+};
+
 namespace {
 
 using formats::Affine;
@@ -82,80 +98,12 @@ std::string text_layer_name(const std::string& utf8) {
   return name.empty() ? std::string("Text") : name;
 }
 
-bool paint_is_visible(const Paint& paint) {
-  return paint.kind != Paint::Kind::None && paint.alpha > 0.004;
-}
-
-VectorFill fill_from_paint(const Paint& paint) {
-  VectorFill fill;
-  fill.kind = VectorFillKind::Solid;
-  fill.color = paint.color;
-  return fill;
-}
-
-// An evaluated shading becomes a real gradient fill: stops from the sampled ramp
-// (collinear samples pruned so a plain two-colour ramp imports as two stops) and
-// geometry through the shared placement kernel against the CANVAS box, because PDF
-// pattern space is page-anchored (align_with_layer stays false).
-VectorFill gradient_fill_from_shading(const ResolvedShading& shading, Rect canvas) {
-  VectorFill fill;
-  fill.kind = VectorFillKind::Gradient;
-  auto& gradient = fill.gradient;
-  gradient.name = "PDF Gradient";
-  gradient.form = GradientDefinitionForm::Solid;
-  // Linear interpolation between stops: smoothness 0 turns the Classic
-  // catmull-rom ease off in the fill renderer, matching how the ramp was sampled.
-  gradient.smoothness = 0;
-  gradient.interpolation = GradientInterpolationMethod::Linear;
-  gradient.type = shading.radial ? LayerStyleGradientType::Radial : LayerStyleGradientType::Linear;
-  gradient.align_with_layer = false;
-
-  gradient.color_stops.clear();
-  gradient.alpha_stops = {GradientAlphaStop{0.0F, 1.0F, 0.5F}, GradientAlphaStop{1.0F, 1.0F, 0.5F}};
-  for (std::size_t index = 0; index < shading.stops.size(); ++index) {
-    const auto& [location, color] = shading.stops[index];
-    if (index > 0 && index + 1 < shading.stops.size()) {
-      // Drop a sample that sits on the line between its neighbours; the renderer
-      // interpolates linearly, so nothing changes but the stop count.
-      const auto& [previous_location, previous_color] = shading.stops[index - 1];
-      const auto& [next_location, next_color] = shading.stops[index + 1];
-      const double spread = next_location - previous_location;
-      const double fraction = spread > 1e-9 ? (location - previous_location) / spread : 0.5;
-      const auto lerp = [fraction](std::uint8_t from, std::uint8_t to) {
-        return from + fraction * (to - from);
-      };
-      const bool collinear = std::abs(lerp(previous_color.red, next_color.red) - color.red) <= 1.0 &&
-                             std::abs(lerp(previous_color.green, next_color.green) - color.green) <= 1.0 &&
-                             std::abs(lerp(previous_color.blue, next_color.blue) - color.blue) <= 1.0;
-      if (collinear) {
-        continue;
-      }
-    }
-    gradient.color_stops.push_back({static_cast<float>(location), color, 0.5F});
-  }
-  if (gradient.color_stops.size() < 2) {
-    const RgbColor only = gradient.color_stops.empty() ? RgbColor{0, 0, 0} : gradient.color_stops.front().color;
-    gradient.color_stops = {GradientColorStop{0.0F, only, 0.5F}, GradientColorStop{1.0F, only, 0.5F}};
-  }
-
-  const formats::GradientReferenceBox box{static_cast<double>(canvas.x), static_cast<double>(canvas.y),
-                                          static_cast<double>(canvas.width), static_cast<double>(canvas.height)};
-  if (shading.radial) {
-    // The outer circle carries the ramp's end; a distinct inner circle is a focal
-    // form Patchy's radial cannot express and collapses to the plain circle.
-    formats::place_radial_gradient(gradient, box, shading.x1, shading.y1, std::max(shading.r1, shading.r0));
-  } else {
-    formats::place_linear_gradient(gradient, box, shading.x0, shading.y0, shading.x1, shading.y1);
-  }
-  return fill;
-}
-
 // Builds the document and receives everything the interpreter emits, in page order,
 // which is also bottom-to-top layer order.
 class LayerSink final : public ContentSink {
 public:
-  LayerSink(Document& document, Rect canvas, const VectorReadOptions& options)
-      : document_(document), canvas_(canvas), options_(options) {}
+  LayerSink(const File& file, Document& document, Rect canvas, const VectorReadOptions& options)
+      : file_(file), document_(document), canvas_(canvas), options_(options) {}
 
   void on_path(const PaintedPath& painted) override {
     if (painted.path.subpaths.empty()) {
@@ -177,48 +125,14 @@ public:
                  : "A PDF gradient mesh was imported as a flat colour.");
     }
 
-    VectorShapeContent content;
-    content.path = painted.path;
-    // The interpreter marks the winding rule but leaves the decomposition to here,
-    // because core expresses nonzero as combine ops between shape groups.
-    if (painted.fill_even_odd) {
-      formats::apply_even_odd(content.path);
-    } else {
-      formats::decompose_nonzero(content.path);
-    }
-
-    if (fill_visible) {
-      content.fill = painted.fill.kind == Paint::Kind::Shading && painted.fill.shading != nullptr
-                         ? gradient_fill_from_shading(*painted.fill.shading, canvas_)
-                         : fill_from_paint(painted.fill);
-    } else {
-      content.fill.kind = VectorFillKind::None;
-    }
-
-    if (stroke_visible) {
-      content.stroke.enabled = true;
-      content.stroke.width = std::max(painted.stroke_style.width, 0.01);
-      content.stroke.cap = painted.stroke_style.cap;
-      content.stroke.join = painted.stroke_style.join;
-      content.stroke.miter_limit = painted.stroke_style.miter_limit;
-      // PDF strokes are always centred on the path.
-      content.stroke.alignment = VectorStrokeAlignment::Center;
-      content.stroke.content = fill_from_paint(painted.stroke);
-      content.stroke.opacity = painted.stroke.alpha;
-      // Core stores dashes as multiples of the stroke width, matching the PSD
-      // descriptor; PDF writes them in user-space units.
-      for (const auto dash : painted.stroke_style.dashes) {
-        content.stroke.dashes.push_back(dash / std::max(content.stroke.width, 0.01));
-      }
-      content.stroke.dash_offset = painted.stroke_style.dash_offset / std::max(content.stroke.width, 0.01);
-    }
+    auto content = *shape_content_from_painted_path(painted, canvas_);
 
     Layer layer(document_.allocate_layer_id(), numbered_name("Shape", ++shape_count_), LayerKind::Pixel);
     layer.metadata()[kLayerMetadataVectorShape] = "1";
     mark_layer_vector_block_dirty(layer);
     layer.set_blend_mode(painted.blend);
-    // A path's constant alpha becomes layer opacity; the stroke keeps its own.
-    layer.set_opacity(static_cast<float>(fill_visible ? painted.fill.alpha : painted.stroke.alpha));
+    // A path's constant alpha becomes layer opacity; the stroke's is relative to it.
+    layer.set_opacity(static_cast<float>(shape_layer_opacity(painted)));
     layer.set_vector_shape(std::move(content));
     attach_clip(layer, painted.clip);
     update_vector_shape_raster(layer, canvas_, &document_.metadata().patterns);
@@ -351,30 +265,7 @@ public:
       notice(PATCHY_TRANSLATE_NOOP("QObject", "A PDF gradient mesh was not imported."));
       return;
     }
-    // `sh` paints the shading across the clip region (the whole page when nothing
-    // clips), so the layer's own path IS that region and no separate mask is needed.
-    VectorShapeContent content;
-    if (!clip.subpaths.empty()) {
-      content.path = clip;
-    } else {
-      PathSubpath page;
-      for (const auto& corner :
-           {std::pair{0.0, 0.0}, std::pair{static_cast<double>(canvas_.width), 0.0},
-            std::pair{static_cast<double>(canvas_.width), static_cast<double>(canvas_.height)},
-            std::pair{0.0, static_cast<double>(canvas_.height)}}) {
-        PathAnchor anchor;
-        anchor.anchor_x = corner.first;
-        anchor.anchor_y = corner.second;
-        anchor.in_x = corner.first;
-        anchor.in_y = corner.second;
-        anchor.out_x = corner.first;
-        anchor.out_y = corner.second;
-        page.anchors.push_back(anchor);
-      }
-      page.closed = true;
-      content.path.subpaths.push_back(std::move(page));
-    }
-    content.fill = gradient_fill_from_shading(*shading, canvas_);
+    auto content = shape_content_from_shading(*shading, clip, canvas_);
 
     Layer layer(document_.allocate_layer_id(), numbered_name("Shape", ++shape_count_), LayerKind::Pixel);
     layer.metadata()[kLayerMetadataVectorShape] = "1";
@@ -385,6 +276,117 @@ public:
   }
 
   void on_notice(const std::string& text) override { notice(text); }
+
+  // A transparency group drawn under a blend mode or an alpha: its layers are whatever
+  // arrives before the matching end.
+  void on_group_begin(const GroupStyle& style) override {
+    groups_.push_back(OpenGroup{document_.layers().size(), style});
+  }
+
+  void on_group_end() override {
+    if (groups_.empty()) {
+      return;
+    }
+    const auto group = groups_.back();
+    groups_.pop_back();
+    auto& layers = document_.layers();
+    if (layers.size() <= group.first_layer) {
+      return;  // nothing in it was visible
+    }
+    const float alpha = static_cast<float>(std::clamp(group.style.alpha, 0.0, 1.0));
+    const bool plain = group.style.blend == BlendMode::Normal && alpha >= 1.0F;
+    if (plain && group.style.masked) {
+      // A group under a soft mask is one picture to the mask: several objects get a Normal
+      // folder (which composites them by themselves first) for the mask to sit on, where a
+      // Pass Through folder would fade each object separately and let the lower ones show
+      // through the upper. One object needs no folder.
+      if (layers.size() == group.first_layer + 1) {
+        return;
+      }
+    } else if (plain) {
+      // Announced only for being isolated: that matters when something inside blends in a
+      // mode of its own, which must then stop at the group instead of reaching the page
+      // behind it. A folder that is not Pass Through does exactly that. Otherwise the
+      // group's layers are ordinary layers.
+      const auto blends = [](const auto& self, const Layer& layer) -> bool {
+        if (layer.blend_mode() != BlendMode::Normal && layer.blend_mode() != BlendMode::PassThrough) {
+          return true;
+        }
+        return std::any_of(layer.children().begin(), layer.children().end(),
+                           [&self](const Layer& child) { return self(self, child); });
+      };
+      const auto first_layer = layers.begin() + static_cast<std::ptrdiff_t>(group.first_layer);
+      if (!std::any_of(first_layer, layers.end(), [&blends](const Layer& layer) { return blends(blends, layer); })) {
+        return;
+      }
+    } else if (layers.size() == group.first_layer + 1) {
+      // One object: the group's mode and alpha are that layer's own, with nothing to
+      // wrap. Opacities multiply. Only an object that already blends some other way
+      // needs the folder below to keep both modes.
+      auto& only = layers.back();
+      if (only.blend_mode() == BlendMode::Normal ||
+          (group.style.blend == BlendMode::Normal && !group.style.isolated)) {
+        if (group.style.blend != BlendMode::Normal) {
+          only.set_blend_mode(group.style.blend);
+        }
+        only.set_opacity(only.opacity() * alpha);
+        return;
+      }
+    }
+    // Several objects: a folder with the group's mode and opacity around layers that keep
+    // their own. A folder that is not Pass Through composites its layers by themselves
+    // first, which is what an isolated group does; a non-isolated group differs only when
+    // a layer inside has a blend mode of its own, and knockout is not modelled.
+    Layer folder(document_.allocate_layer_id(), numbered_name("Group", ++group_count_), LayerKind::Group);
+    folder.set_blend_mode(group.style.blend);
+    folder.set_opacity(alpha);
+    const auto first = layers.begin() + static_cast<std::ptrdiff_t>(group.first_layer);
+    for (auto it = first; it != layers.end(); ++it) {
+      folder.add_child(std::move(*it));
+    }
+    layers.erase(first, layers.end());
+    document_.add_layer(std::move(folder));
+  }
+
+  // Everything painted under one soft mask: the layers that arrive before the matching end.
+  void on_soft_mask_begin(const SoftMask& mask) override {
+    masks_.push_back(OpenMask{document_.layers().size(), mask});
+  }
+
+  // The mask becomes a layer mask, drawn at the import's resolution: on the one layer it
+  // covers, or on a folder around several (Pass Through, so the folder changes nothing but
+  // the masking). A mask that cannot be drawn faithfully leaves the artwork as it is, with
+  // the notice.
+  void on_soft_mask_end() override {
+    if (masks_.empty()) {
+      return;
+    }
+    const auto open = std::move(masks_.back());
+    masks_.pop_back();
+    auto& layers = document_.layers();
+    if (layers.size() <= open.first_layer) {
+      return;  // nothing under it was visible
+    }
+    auto rendered = render_soft_mask(file_, open.mask, canvas_, notices_);
+    if (!rendered.has_value()) {
+      unmodelled_ = true;
+      notice(PATCHY_TRANSLATE_NOOP("QObject", "A PDF soft mask was not applied; the affected artwork imported without it."));
+      return;
+    }
+    if (layers.size() == open.first_layer + 1 && !layers.back().mask().has_value()) {
+      layers.back().set_mask(std::move(rendered->mask));
+      return;
+    }
+    Layer folder(document_.allocate_layer_id(), numbered_name("Group", ++group_count_), LayerKind::Group);
+    folder.set_blend_mode(BlendMode::PassThrough);
+    const auto first = layers.begin() + static_cast<std::ptrdiff_t>(open.first_layer);
+    for (auto it = first; it != layers.end(); ++it) {
+      folder.add_child(std::move(*it));
+    }
+    layers.erase(first, layers.end());
+    folder.set_mask(std::move(rendered->mask));
+    document_.add_layer(std::move(folder));
+  }
 
   [[nodiscard]] std::vector<std::string> take_notices() { return std::move(notices_); }
   [[nodiscard]] int shape_layers() const noexcept { return shape_count_; }
@@ -455,6 +457,7 @@ private:
     }
   }
 
+  const File& file_;
   Document& document_;
   Rect canvas_;
   VectorReadOptions options_;
@@ -462,7 +465,20 @@ private:
   int shape_count_{0};
   int text_count_{0};
   int image_count_{0};
+  int group_count_{0};
   bool unmodelled_{false};
+  // Open transparency groups, innermost last: where each one's layers start.
+  struct OpenGroup {
+    std::size_t first_layer{0};
+    GroupStyle style;
+  };
+  std::vector<OpenGroup> groups_;
+  // Open soft masks, innermost last, the same way.
+  struct OpenMask {
+    std::size_t first_layer{0};
+    SoftMask mask;
+  };
+  std::vector<OpenMask> masks_;
 };
 
 // The Grayscale import mode: every primitive is copied with its colours made gray and
@@ -525,6 +541,11 @@ public:
   }
 
   void on_notice(const std::string& text) override { target_.on_notice(text); }
+  void on_group_begin(const GroupStyle& style) override { target_.on_group_begin(style); }
+  void on_group_end() override { target_.on_group_end(); }
+  // A mask is luminosity or alpha either way: the target draws it from the file as written.
+  void on_soft_mask_begin(const SoftMask& mask) override { target_.on_soft_mask_begin(mask); }
+  void on_soft_mask_end() override { target_.on_soft_mask_end(); }
 
 private:
   static void gray_color(RgbColor& color) {
@@ -637,6 +658,21 @@ public:
   void on_text(const TextRun&) override { ++probe_.text_runs; }
   void on_shading(std::shared_ptr<const ResolvedShading>, const VectorPath&) override { ++probe_.shadings; }
   void on_notice(const std::string&) override {}
+  // An image inside a group drawn under a blend mode or an alpha is not opaque, whatever
+  // its own state says: the group's style is its style.
+  void on_group_begin(const GroupStyle& style) override {
+    open_groups_.push_back(style.blend != BlendMode::Normal || style.alpha < 1.0);
+    styled_groups_ += open_groups_.back() ? 1 : 0;
+  }
+  void on_group_end() override {
+    if (!open_groups_.empty()) {
+      styled_groups_ -= open_groups_.back() ? 1 : 0;
+      open_groups_.pop_back();
+    }
+  }
+  // Nor is an image under a soft mask.
+  void on_soft_mask_begin(const SoftMask&) override { ++styled_groups_; }
+  void on_soft_mask_end() override { --styled_groups_; }
 
   void on_image(const PlacedImage& image) override {
     const bool undecodable =
@@ -684,7 +720,8 @@ private:
   }
 
   [[nodiscard]] bool is_opaque(const PlacedImage& image) const {
-    if (image.is_stencil || image.alpha < 0.999 || image.blend != BlendMode::Normal || !image.source.is_stream()) {
+    if (image.is_stencil || image.alpha < 0.999 || image.blend != BlendMode::Normal || !image.source.is_stream() ||
+        styled_groups_ > 0) {
       return false;
     }
     if (!file_.get(image.source, "SMask").is_null() || !file_.get(image.source, "Mask").is_null()) {
@@ -700,6 +737,9 @@ private:
   PageProbe probe_;
   double undecodable_area_{0.0};
   std::optional<PlacedImage> cover_;
+  // Open groups, innermost last: whether each is drawn under a mode or an alpha.
+  std::vector<bool> open_groups_;
+  int styled_groups_{0};
 };
 
 // The cover image as something an export can write back, or null when any part of it
@@ -779,6 +819,51 @@ std::shared_ptr<const PdfSourcePage> source_page_from(const File& file, const Pa
   return source;
 }
 
+// Collects each image XObject once, in the order the pages paint them.
+class ImageListSink final : public ContentSink {
+public:
+  ImageListSink(const File& file, EmbeddedImageIndex& index) : file_(file), index_(index) {}
+
+  void set_page(int page) noexcept { page_ = page; }
+
+  void on_path(const PaintedPath&) override {}
+  void on_text(const TextRun&) override {}
+  void on_shading(std::shared_ptr<const ResolvedShading>, const VectorPath&) override {}
+  void on_notice(const std::string&) override {}
+
+  void on_image(const PlacedImage& image) override {
+    const auto* stream = image.source.stream();
+    if (stream == nullptr) {
+      return;  // an inline image
+    }
+    // The same XObject painted again (a logo on every page, a tile repeated) is one image.
+    // The stream's place in the file tells two apart; the object number covers a stream
+    // parsed twice.
+    if (!seen_.insert({stream->owner_number, stream->data_offset}).second) {
+      return;
+    }
+    if (image.codec == FilterKind::Jpx || image.codec == FilterKind::CcittFax || image.codec == FilterKind::Jbig2) {
+      ++index_.list.unreadable;
+      return;
+    }
+    EmbeddedImageInfo info;
+    info.page = page_;
+    info.width = image.width;
+    info.height = image.height;
+    info.jpeg = image.codec == FilterKind::Dct;
+    info.has_mask = !image.is_stencil && (file_.get(image.source, "SMask").stream() != nullptr ||
+                                          !file_.get(image.source, "Mask").is_null());
+    index_.list.images.push_back(info);
+    index_.sources.push_back({image.source, image.resources});
+  }
+
+private:
+  const File& file_;
+  EmbeddedImageIndex& index_;
+  std::set<std::pair<std::uint32_t, std::size_t>> seen_;
+  int page_{0};
+};
+
 }  // namespace
 
 PageReader::PageReader(std::vector<std::uint8_t> bytes, std::string_view password) {
@@ -827,6 +912,64 @@ PageProbe PageReader::probe_page(int page_index) const {
   }
 }
 
+const EmbeddedImageList& PageReader::images() const {
+  if (image_index_ == nullptr) {
+    auto index = std::make_unique<EmbeddedImageIndex>();
+    ImageListSink sink(*file_, *index);
+    for (std::size_t page = 0; page < file_->pages().size(); ++page) {
+      sink.set_page(static_cast<int>(page));
+      try {
+        // Any scale would do: only which images a page paints matters here.
+        probe_page_content(*file_, file_->pages()[page], 1.0, sink);
+      } catch (const std::exception&) {
+        // A page the interpreter cannot follow lists what it painted before that.
+      }
+    }
+    image_index_ = std::move(index);
+  }
+  return image_index_->list;
+}
+
+EmbeddedImage PageReader::read_image(std::size_t index) const {
+  (void)images();
+  const auto& source = image_index_->sources.at(index);  // std::out_of_range for a bad index
+  auto decoded = decode_image_xobject(*file_, source.image, source.resources);
+  auto& placed = decoded.image;
+  EmbeddedImage result;
+  result.width = placed.width;
+  result.height = placed.height;
+  result.notices = std::move(decoded.notices);
+  const auto any_transparent = [](const std::vector<std::uint8_t>& bytes, std::size_t first, std::size_t step) {
+    for (std::size_t at = first; at < bytes.size(); at += step) {
+      if (bytes[at] != 255) {
+        return true;
+      }
+    }
+    return false;
+  };
+  if (placed.codec == FilterKind::Dct && !placed.encoded.empty()) {
+    result.jpeg = std::move(placed.encoded);
+    result.has_alpha = any_transparent(decoded.alpha, 0, 1);
+    if (result.has_alpha) {
+      result.jpeg_alpha = std::move(decoded.alpha);
+    }
+    return result;
+  }
+  const auto expected = static_cast<std::size_t>(std::max(0, placed.width)) *
+                        static_cast<std::size_t>(std::max(0, placed.height)) * 4U;
+  if (placed.codec != FilterKind::None || expected == 0U || placed.rgba.size() != expected) {
+    // The interpreter's own notice says why; a stream with no data left none.
+    throw std::runtime_error(
+        result.notices.empty()
+            ? std::string(PATCHY_TRANSLATE_NOOP(
+                  "QObject", "A PDF image used a colour format Patchy could not decode and was skipped."))
+            : result.notices.front());
+  }
+  result.rgba = std::move(placed.rgba);
+  result.has_alpha = any_transparent(result.rgba, 3, 4);
+  return result;
+}
+
 VectorReadResult PageReader::read_page(const VectorReadOptions& options) const {
   if (file_->pages().empty()) {
     throw std::runtime_error(PATCHY_TRANSLATE_NOOP("QObject", "This PDF has no pages."));
@@ -849,12 +992,12 @@ VectorReadResult PageReader::read_page(const VectorReadOptions& options) const {
   result.document.print_settings().vertical_ppi = scale * 72.0;
 
   const Rect canvas{0, 0, size[0], size[1]};
-  LayerSink sink(result.document, canvas, options);
+  LayerSink sink(*file_, result.document, canvas, options);
   if (options.grayscale) {
     GraySink gray(sink);
-    execute_page(*file_, page, scale, gray);
+    execute_page(*file_, page, scale, gray, options.unmapped_text);
   } else {
-    execute_page(*file_, page, scale, sink);
+    execute_page(*file_, page, scale, sink, options.unmapped_text);
   }
 
   result.notices = open_notices_;

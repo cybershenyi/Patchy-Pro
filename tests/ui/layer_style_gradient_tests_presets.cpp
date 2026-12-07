@@ -16,6 +16,7 @@
 #include "ui/perspective_planes_dialog.hpp"
 #include "ui/camera_raw_filter_dialog.hpp"
 #include "ui/contour_editor_dialog.hpp"
+#include "ui/convert_profile_dialog.hpp"
 #include "ui/contour_library.hpp"
 #include "ui/contour_manager_dialog.hpp"
 #include "ui/custom_shape_library.hpp"
@@ -2311,7 +2312,9 @@ void ui_custom_shape_library_names_carry_no_direction_isolates() {
 // offscreen in Dark and Light through capture_widget_artifact, whose theme guard
 // (capture_theme_mismatch) rejects an unthemed or wrong-scheme widget instead of
 // saving the picture. A new dialog joins this list; a theme regression fails here,
-// not on a shot someone has to look at.
+// not on a shot someone has to look at. The same capture runs the button-row guard
+// (dialog_button_row_problems, GitHub #773): a dialog whose OK is narrower than its
+// Cancel, in a button box or a hand-built row, fails here too.
 void ui_offscreen_dialog_sweep_is_themed_in_both_schemes() {
   ColorSchemeRestorer restore_active;
   QTemporaryDir directory;
@@ -2398,6 +2401,8 @@ void ui_offscreen_dialog_sweep_is_themed_in_both_schemes() {
       catalog.layer_buttons.push_back({QStringLiteral("new_layer"), QStringLiteral("New Layer"), QIcon()});
       (void)patchy::ui::request_tool_palette_customization(nullptr, catalog, {});
     }
+    grab_dialog(QStringLiteral("rgbProfileOpenDialog"), "rgb_profile_open");
+    (void)patchy::ui::ask_rgb_profile_on_open(nullptr, QStringLiteral("photo.jpg"), QStringLiteral("Display P3"));
     grab_dialog(QStringLiteral("patchyFillDialog"), "edit_fill");
     (void)patchy::ui::request_fill_settings(nullptr, QColor(20, 140, 230), Qt::white);
     grab_dialog(QStringLiteral("patchySmoothSelectionDialog"), "smooth_selection");
@@ -2486,7 +2491,7 @@ void ui_offscreen_dialog_sweep_is_themed_in_both_schemes() {
     hdr_controls.close();
     QApplication::processEvents();
     // The animation preview is a non-modal tool window; built here without a document.
-    patchy::ui::AnimationPreviewWindow animation_preview([]() -> patchy::Document* { return nullptr; }, {}, {}, {},
+    patchy::ui::AnimationPreviewWindow animation_preview([]() -> patchy::Document* { return nullptr; }, {}, {}, {}, {},
                                                          nullptr);
     animation_preview.show();
     QApplication::processEvents();
@@ -2495,7 +2500,7 @@ void ui_offscreen_dialog_sweep_is_themed_in_both_schemes() {
     animation_preview.close();
     QApplication::processEvents();
   }
-  CHECK(captured == 60);
+  CHECK(captured == 62);
 }
 
 void ui_style_manager_lists_renames_and_uses_styles() {

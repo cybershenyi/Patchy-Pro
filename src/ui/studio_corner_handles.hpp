@@ -35,7 +35,7 @@ protected:
       const double inset = std::min(side * .43, 12 / canvas_->zoom() + s.corner_radii[corner_] * .5);
       const double x = right() ? s.right-inset : s.left+inset;
       const double y = bottom() ? s.bottom-inset : s.top+inset;
-      move(canvas_->widget_position_f({x,y}).toPoint()-QPoint(8,8));
+      move(canvas_->widget_position_f(QPointF(x,y) + canvas_->live_shape_move_offset(target->id)).toPoint()-QPoint(8,8));
       if (isHidden()) { show(); raise(); }
     }
     return false;

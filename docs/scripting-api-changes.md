@@ -17,6 +17,24 @@ feature's doc, never "the change log, <date>", so a rollover breaks nothing.
 
 Every entry below is API 1.
 
+2026-12-07 (addition): the animated saves take `keepEarlierFrames` (boolean): each frame is drawn together
+with the frames before it, layers in their stack order, so the last frame shows them all (GitHub issue 780,
+[animation.md](animation.md#keep-earlier-frames)). `doc.exportAnimatedWebp` and `doc.exportAnimatedPng`
+default to false; `saveAs`, `exportAs` and `encodeForWeb` take it for `.gif`, `.jxl` and `.png` (it applies with
+`animate`) and, like their other keys, follow the user's saved default when it is left out. A permanent
+identifier. Pinned by `ui_script_animated_exports_keep_earlier_frames`.
+
+2026-12-07 (addition): `app.openPdfImages(path, numbers?, options?)` takes `options.transparencyAsLayerMask`
+(boolean, default false): an image with transparency opens as an opaque layer with its full colors plus a
+layer mask holding the transparency, as Import PDF's "Open image transparency as a layer mask" does
+([pdf-import.md](pdf-import.md#images)). `numbers` may be `null` for every image. A permanent identifier.
+Pinned by `ui_script_pdf_images_list_and_open`.
+
+2026-12-06 (addition): `app.pdfImages(path)` lists the images embedded in a PDF (`number`, `page`, `width`,
+`height`, `type` `"jpeg"` or `"png"`, `hasMask`) and `app.openPdfImages(path, numbers?)` opens them as untitled
+documents named `<file>-<n>` (GitHub issue 777, [pdf-import.md](pdf-import.md#images)). The property names and
+the `type` values are permanent identifiers. Pinned by `ui_script_pdf_images_list_and_open`.
+
 2026-12-05 (behavior): `app.open` of a Photoshop template (`.psdt`) returns a new untitled document:
 `doc.name` is the template's name without the extension and `doc.path` is empty, so the template is
 never saved over ([file-formats-psd.md](file-formats-psd.md#templates-psdt)). Before, the file opened by

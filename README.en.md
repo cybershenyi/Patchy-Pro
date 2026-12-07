@@ -1,10 +1,10 @@
 # Patchy Pro
 
-[中文](README.md) · [Downloads](https://github.com/ikun2027/Patchy-Pro/releases) · [Release notes](docs/releases/studio-v1.47.64-en.md)
+[中文](README.md) · [Downloads](https://github.com/ikun2027/Patchy-Pro/releases) · [Release notes](docs/releases/studio-v1.48.64-en.md)
 
 **Patchy Pro is an open-source PSD editor for macOS and Windows. I maintain it independently as a fork of Seth A. Robinson’s Patchy.**
 
-I've made **97 improvements** to the original. Some fix things that used to drive me up the wall. Others are there for the sheer pleasure of using them. A lot of the work is in the details, but a few features earned names of their own, like Poker Dealer, Big Bang, and OneStep. (Yep, a lot of the inspiration came from SmartisanOS.)
+I've made **101 improvements** to the original. Some fix things that used to drive me up the wall. Others are there for the sheer pleasure of using them. A lot of the work is in the details, but a few features earned names of their own, like Poker Dealer, Big Bang, and OneStep. (Yep, a lot of the inspiration came from SmartisanOS.)
 
 - 🃏 **Poker Dealer** — Bring your own API keys, make one selection, and write one prompt. Deal it to several AI models at once and compare their images side by side. Zoom in on a favorite, then use Deep Blend to work it back into the original, or open it as a new document.
 - 💥 **Big Bang** — Pick text right off the canvas. Click a word to copy it, turn it into an editable text layer, or save a phrase you know you'll need again.
@@ -15,6 +15,8 @@ I've made **97 improvements** to the original. Some fix things that used to driv
 That's just a handful of them. After working on tens of thousands of PSDs, I remember every button I had to click again, every window I had to switch back to, and every time I thought, “Why am I still doing this part by hand?” 😭 I hope a few of these changes fix something that's been bugging you too, and a few more make you go, “Damn, that felt good.” 😁
 
 Thanks to the open-source community. And to Luo Yonghao's underpants.
+
+Release 1.48.64 integrates upstream Patchy v1.48. Export an image directly from Export Preview.
 
 Four refreshed relay cards feature Doubao’s side-swept fringe and Grok’s crimson accents.
 
@@ -73,3 +75,154 @@ The Doubao card offers Miss Doubao (short black hair and a red scarf) and the Se
 - **Ambient sound and online music.** Open either from the bottom bar. Mix up to three ambient sounds and adjust each volume independently.
 
 See the [source license](LICENSE) and [third-party notices](NOTICE-THIRD-PARTY.md).
+
+## All 101 improvements
+
+<details>
+<summary><strong>Workspace and files</strong> · 1–15</summary>
+
+1. Record and replay editing actions and assign keyboard shortcuts.
+2. Back up and restore workspaces, shortcuts, actions and tool settings by category.
+3. Save separate workspace layouts for photography, painting and other tasks.
+4. Populate export metadata from a camera model.
+5. Choose the output color space and embed its ICC profile.
+6. Switch between Photoshop-style and Figma-style property inspectors.
+7. Resize and collapse the two right-hand dock columns independently.
+8. Visit the welcome screen and return to the active editing session.
+9. Pin folders, filter cards, switch views and browse subfolders on the welcome screen.
+10. See today’s archived PSD and PSB files on the welcome screen.
+11. Set thumbnail size and panel height independently for each browser.
+12. Monitor process CPU and memory usage in the status bar.
+13. Switch macOS appearance from the title bar.
+14. Name Mac documents from titles and keywords found in an image.
+15. Choose a disk for scratch files and recovery copies.
+
+</details>
+
+<details>
+<summary><strong>Type, selections and layers</strong> · 16–30</summary>
+
+16. Synchronize automatic width, automatic height and fixed text dimensions across panels.
+17. Search fonts from the Character panel and pick from recent families.
+18. Update duplicated text-layer names when their contents change.
+19. Sample canvas color directly into selected text.
+20. Copy a text color’s hex value from Properties.
+21. Adjust paragraph alignment, indents and spacing in the inspector.
+22. Control Chinese line-breaking rules, punctuation compression and hanging punctuation.
+23. Adjust spacing between Chinese text and Latin characters or digits relative to type size.
+24. Paint directly to add to or subtract from a selection.
+25. Copy a layer as SVG for use in another design tool.
+26. Create a JPEG-compressed copy inside a selection with an editable mask.
+27. Manage stacked shape fills, stroke styles and individual corner radii in Properties.
+28. Sample a shape’s fill or stroke color from the canvas.
+29. Combine four groups of grading controls in one clippable Color Master adjustment layer.
+30. Choose from three OneStep thumbnail layouts and restore the last layout on reopening.
+
+</details>
+
+<details>
+<summary><strong>AI image tools</strong> · 31–43</summary>
+
+31. Use a local illustration for any Dealer seat or switch a relay card to another character.
+32. Queue batches across image models, preview with Space and name PNGs using the model and prompt.
+33. Open official provider resources, including Grok and MiniMax, from the API console.
+34. Dock AI image tools in the editor sidebar.
+35. Move or pin the AI shortcut bar beside a canvas selection.
+36. Preview the bitmap selection included in an AI request.
+37. Send the selection alone or include surrounding pixels as reference.
+38. Register a local edit against shared image details to correct its scale and position.
+39. Keep alternative results in one layer and switch between them after saving.
+40. Generate images with Volcengine Ark Seedream.
+41. Connect a custom OpenAI Images-compatible service.
+42. Inspect the last job’s status, duration, model and image dimensions.
+43. View provider rates and estimated charges based on request usage.
+
+</details>
+
+<details>
+<summary><strong>Export</strong> · 44–47</summary>
+
+44. Quick-export in the source image format with F12 and number colliding filenames.
+45. Use F10 to archive the PSD by date, export the image and close the document.
+46. Share a default export metadata policy between Preview and Quick Export.
+47. Open the destination folder from the export receipt and hear completion feedback.
+
+</details>
+
+<details>
+<summary><strong>Prepress, proofing and sampling</strong> · 48–62</summary>
+
+48. Set print resolution to 300 ppi while preserving pixel dimensions.
+49. Toggle between source and output in the single-image export preview.
+50. Preview a review watermark on the canvas and apply it to exported images.
+51. Import or save reusable watermark templates.
+52. Recognize, split and copy text in a movable OCR window.
+53. Deal one input to multiple models, set counts per seat, inspect results and resubmit a seat independently.
+54. Paint the sampling area for content-aware fill and preview before applying.
+55. Inspect file size, scratch usage and available storage in the status bar.
+56. Choose separate directories for dated PSD archives and image exports.
+57. Adjust macOS interface scaling from Home, the title bar or a custom shortcut.
+58. Drag across multiple OCR word blocks and copy them together.
+59. Place a two-line teaching annotation in a chosen photo corner.
+60. Select or layer ink colors for a review watermark.
+61. Use the visible composite as temporary fill input for a selection on a non-bitmap layer.
+62. Fine-tune focused numeric fields with the wheel and hold Shift for larger steps.
+
+</details>
+
+<details>
+<summary><strong>Models, layers and shapes</strong> · 63–78</summary>
+
+63. Compare model results side by side and enlarge individual thumbnails.
+64. Drag the actual exported file from its F12 receipt.
+65. Copy layers in place to several open projects in one operation.
+66. Choose among three surrounding-context ranges for AI removal.
+67. Change font, size, color and alignment in the floating canvas text panel.
+68. Open the written image from its export receipt and zoom in to inspect it.
+69. Run selection tasks concurrently and retain each selection, prompt and result history for resubmission.
+70. Restore a task’s selection from its thumbnail or remove the task and its generated layers together.
+71. Store the Doubao service key separately in macOS Keychain.
+72. Apply four Boolean operations from Tool Options or Shape Properties.
+73. Cancel a single Dealer job or cancel all jobs.
+74. Configure the countdown before sending AI requests.
+75. Stack stroke colors on a shape and independently toggle, remove or adjust their opacity.
+76. Sample a canvas color while the HSB picker for a shape fill or stroke remains open.
+77. Choose a warp preset and move mesh intersections on a grid of specified dimensions.
+78. Expand AI edit selections, compare each model’s context and insert multiple results together.
+
+</details>
+
+<details>
+<summary><strong>AI-assisted editing and typography</strong> · 79–91</summary>
+
+79. Return AI results as Smart Objects with editable Gaussian Blur and Unsharp Mask filters.
+80. Paste the same text into multiple text layers while preserving manually assigned names.
+81. Restrict path picking to the current layer or select paths across layers.
+82. Set a shared delivery folder in Export Preview and drag the finished file after F10 closes the document.
+83. Mix solid, gradient and image fills or strokes, with six editable metallic gradients and adjustable image framing and tone.
+84. Use Ultimate Big Bang to detect editable text and recreate it as a positioned text layer.
+85. Configure independently named accounts for one image service and deal to each account.
+86. Generate from prompts and references in Image Studio, then export or insert into a document.
+87. Describe a canvas edit with text, voice or a screenshot and review the proposed changes.
+88. Ask the canvas assistant to analyze fonts and text areas.
+89. Get a photographic critique with a score, strengths and shooting suggestions.
+90. Adjust the baseline of selected characters.
+91. Find installed Chinese fonts by pinyin.
+
+</details>
+
+<details>
+<summary><strong>Project records and media</strong> · 92–101</summary>
+
+92. Track orders, editing time and hourly earnings by date on the welcome screen.
+93. Track editing time for a PSD across current and previous sessions.
+94. Mix three ambient sounds and play online audio from the status bar.
+95. Double-click a ledger cell to edit an order field in place.
+96. Assign reusable custom colors to layers.
+97. Inspect duration and seek within the Mac online music player.
+98. Set and remember an independent online music volume on Mac.
+99. Generate names for open Mac documents from their contents, edit the proposals and apply them together.
+100. Preview content-based layer naming and grouping and undo the change in one step.
+101. Resume the last online radio station, track and position on Mac.
+
+</details>

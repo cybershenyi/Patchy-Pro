@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.26)
 
 project(
   Patchy
-  VERSION 1.47.64
+  VERSION 1.48.64
   DESCRIPTION "A native, PSD-oriented image editor foundation"
   LANGUAGES CXX
 )
@@ -481,6 +481,8 @@ add_library(patchy_psd
   src/psd/psd_adjustments.cpp
   src/psd/psd_artboard.cpp
   src/psd/psd_binary.cpp
+  src/psd/psd_document_data.cpp
+  src/psd/psd_document_data.hpp
   src/psd/engine_data.cpp
   src/psd/engine_data.hpp
   src/psd/psd_channel_data.cpp
@@ -722,6 +724,7 @@ add_library(patchy_formats
   src/formats/heif_document_io.cpp
   src/formats/ico_document_io.cpp
   src/formats/image_density_probe.cpp
+  src/formats/illustrator_file.cpp
   src/formats/image_open_diagnosis.cpp
   src/formats/ilbm_document_io.cpp
   src/formats/jxl_document_io.cpp
@@ -763,7 +766,10 @@ add_library(patchy_formats
   src/formats/pdf_file.cpp
   src/formats/pdf_hidden_text_font.cpp
   src/formats/pdf_image_writer.cpp
+  src/formats/pdf_photoshop_layers.cpp
   src/formats/pdf_png_writer.cpp
+  src/formats/pdf_shape_content.cpp
+  src/formats/pdf_soft_mask.cpp
   src/formats/pdf_filters.cpp
   src/formats/pdf_fonts.cpp
   src/formats/pdf_function.cpp
@@ -1657,6 +1663,8 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       src/ui/document_recovery_coordinator.cpp
       src/ui/document_session_store.cpp
       src/ui/session_history.cpp
+      src/ui/illustrator_open.cpp
+      src/ui/illustrator_open.hpp
       src/ui/document_save_coordinator.cpp
       src/ui/document_save_coordinator.hpp
       src/ui/document_file_rename.cpp
@@ -1761,6 +1769,8 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       src/ui/network_link_trust.cpp
       src/ui/text_layer_painter.hpp
       src/ui/pdf_import.hpp
+      src/ui/pdf_image_import.hpp
+      src/ui/pdf_image_import.cpp
       src/ui/photo_pattern_presets.hpp
       src/ui/photo_pattern_presets.cpp
       src/ui/preset_library.hpp
@@ -2854,6 +2864,7 @@ if(PATCHY_BUILD_TESTS)
     tests/core/layer_style_inner_effects_soft_edge_tests.cpp
     tests/core/pdf_tests.cpp
     tests/core/pdf_hidden_text_tests.cpp
+    tests/core/pdf_images_tests.cpp
     tests/core/artboard_tests.cpp
     tests/core/svg_marker_tests.cpp
     tests/core/svg_tests.cpp
@@ -2870,6 +2881,7 @@ if(PATCHY_BUILD_TESTS)
     tests/core/gmic_tests.cpp
     tests/core/tiff_layers_tests.cpp
     tests/core/tiff_flat_tests.cpp
+    tests/core/pdf_photoshop_layers_tests.cpp
   )
   target_link_libraries(patchy_core_tests PRIVATE patchy_gmic)
   # jxl_tests.cpp builds unusual source files (PQ, gray, premultiplied) straight through libjxl.
@@ -3040,6 +3052,7 @@ if(PATCHY_BUILD_TESTS)
       tests/ui/ocr_layers_tests.cpp
       tests/ui/ocr_command_tests.cpp
       tests/ui/pdf_import_ocr_tests.cpp
+      tests/ui/pdf_image_import_tests.cpp
       tests/ui/ocr_model_engine_tests.cpp
       tests/ui/ocr_download_tests.cpp
       tests/ui/pdf_searchable_text_tests.cpp
@@ -3112,6 +3125,7 @@ if(PATCHY_BUILD_TESTS)
       tests/ui/ui_text_size_tests.cpp
       tests/ui/save_metadata_tests.cpp
       tests/ui/layered_tiff_tests.cpp
+      tests/ui/photoshop_pdf_tests.cpp
       tests/ui/perspective_planes_ui_tests.cpp
       tests/ui/appimage_menu_entry_tests.cpp
       tests/ui/open_with_registration_tests.cpp

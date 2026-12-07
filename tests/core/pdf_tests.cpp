@@ -1,7 +1,10 @@
+#include "color/color_management.hpp"
 #include "core/gray_conversion.hpp"
 #include "core/layer_metadata.hpp"
 #include "core/pdf_source_page.hpp"
 #include "core/smart_object.hpp"
+#include "formats/illustrator_file.hpp"
+#include "formats/image_open_diagnosis.hpp"
 #include "formats/pdf_content.hpp"
 #include "formats/pdf_crypt.hpp"
 #include "formats/pdf_function.hpp"
@@ -14,10 +17,15 @@
 #include "formats/pdf_text_merge.hpp"
 #include "local_psd_fixtures.hpp"
 #include "pdf_encrypted_fixture.hpp"
+#include "psd/psd_document_io.hpp"
+#include "render/compositor.hpp"
 #include "test_harness.hpp"
 #include "unicode_path_names.hpp"
 #include "formats/miniz/miniz.h"
+#include <algorithm>
 #include <array>
+#include <cctype>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
@@ -229,6 +237,162 @@ void pdf_png_predictor_undoes_row_filters() {
   CHECK(sub_result.data[5] == 35);  // 30 + 5
 }
 
+// Issue 778: Illustrator 9 writes /Colors 3 /BitsPerComponent 4 for the predictor of
+// its 8-bit images. Twelve bits per pixel step back TWO bytes (the bits rounded up to
+// whole bytes), and the rows are the parameters' rows: six bytes for four columns,
+// whatever the image's own row is, with a last row that may stop early.
+void pdf_png_predictor_rounds_sub_byte_pixels_up_and_keeps_a_partial_row() {
+  std::vector<std::uint8_t> data{
+      1, 10, 20, 1, 2, 3, 4,  // Sub: each byte adds the one two back
+      2, 1,  1,  1, 1, 1, 1,  // Up
+      1, 5,  6,  7,           // Sub again, three bytes and the data ends
+  };
+  const auto result = patchy::pdf::undo_predictor(std::move(data), 15, 3, 4, 4);
+  CHECK(result.ok());
+  const std::vector<std::uint8_t> expected{10, 20, 11, 22, 14, 26,  //
+                                           11, 21, 12, 23, 15, 27,  //
+                                           5,  6,  12};
+  CHECK(result.data == expected);
+
+  // Paeth and Average look two bytes back as well.
+  std::vector<std::uint8_t> filtered{
+      0, 10, 10, 10, 10, 10, 10,  // None
+      4, 5,  7,  1,  1,  1,  1,   // Paeth: left wins from the third byte on
+      3, 1,  1,  1,  1,  1,  1,   // Average of left and up
+  };
+  const auto mixed = patchy::pdf::undo_predictor(std::move(filtered), 15, 3, 4, 4);
+  CHECK(mixed.ok());
+  const std::vector<std::uint8_t> mixed_expected{10, 10, 10, 10, 10, 10,  //
+                                                 15, 17, 16, 18, 17, 19,  //
+                                                 8,  9,  13, 14, 16, 17};
+  CHECK(mixed.data == mixed_expected);
+
+  // A whole pixel of one bit still steps one byte.
+  std::vector<std::uint8_t> one_bit{1, 3, 4, 5};
+  const auto bits = patchy::pdf::undo_predictor(std::move(one_bit), 15, 1, 1, 24);
+  CHECK(bits.data == (std::vector<std::uint8_t>{3, 7, 12}));
+}
+
+// Illustrator's .ai (issue 778): a PDF whose page is the artwork, a PDF whose page is only
+// the note that it was saved without PDF content, or PostScript from Illustrator 8 or
+// older. The files are made up in those shapes.
+void illustrator_file_kinds_are_told_apart() {
+  using patchy::formats::IllustratorFileKind;
+  using patchy::formats::classify_illustrator_file;
+  using patchy::formats::classify_illustrator_file_head;
+  const auto one_page = [](const std::string& content, const std::string& stream_extra = {},
+                           const std::string& stream_bytes = {}) {
+    const std::string& body = stream_bytes.empty() ? content : stream_bytes;
+    return build_pdf({
+        "<</Type/Catalog/Pages 2 0 R>>",
+        "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+        "<</Type/Page/Parent 2 0 R/MediaBox[0 0 400 300]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>",
+        "<</Length " + std::to_string(body.size()) + stream_extra + ">>\nstream\n" + body + "\nendstream",
+        "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding"
+        "/FirstChar 32/LastChar 122/Widths[250]>>",
+    });
+  };
+
+  // Artwork: shapes and ordinary text.
+  CHECK(classify_illustrator_file(one_page("1 0 0 rg 10 20 30 40 re f BT /F1 12 Tf 40 250 Td (Stamp Collectors) Tj ET")) ==
+        IllustratorFileKind::Pdf);
+
+  // The note, its lines separate strings as a paragraph is written...
+  const std::string note =
+      "BT /F1 12 Tf 14 TL 40 250 Td (This is an Adobe\\256 Illustrator\\256 File that was) Tj T* "
+      "(saved without PDF Content.) Tj T* (To Place or open this file in other) Tj ET";
+  CHECK(classify_illustrator_file(one_page(note)) == IllustratorFileKind::PdfWithoutContent);
+  // ...split mid-phrase and kerned, in hex, in another letter case, or compressed.
+  CHECK(classify_illustrator_file(one_page(
+            "BT /F1 12 Tf 40 250 Td [(This file was sa) -20 (ved with) 15 (out PDF)] TJ 0 -14 Td (CONTENT) Tj ET")) ==
+        IllustratorFileKind::PdfWithoutContent);
+  CHECK(classify_illustrator_file(one_page(
+            "BT /F1 12 Tf 40 250 Td <736176656420776974686F75742050444620636F6E74656E74> Tj ET")) ==
+        IllustratorFileKind::PdfWithoutContent);
+  const auto packed = zlib_compress(note);
+  CHECK(classify_illustrator_file(one_page(note, "/Filter/FlateDecode", as_text(packed))) ==
+        IllustratorFileKind::PdfWithoutContent);
+  // Words that only resemble it are artwork.
+  CHECK(classify_illustrator_file(one_page("BT /F1 12 Tf 40 250 Td (saved with PDF content) Tj ET")) ==
+        IllustratorFileKind::Pdf);
+  // So is a page too long to be the note, whatever it says: it is not walked for it.
+  std::string long_page = note;
+  while (long_page.size() < 70000) {
+    long_page += " 0 0 1 rg 10 20 30 40 re f";
+  }
+  CHECK(classify_illustrator_file(one_page(long_page)) == IllustratorFileKind::Pdf);
+  // A PDF this cannot look into is left to the PDF reader.
+  CHECK(classify_illustrator_file(bytes_of("%PDF-1.4\nnothing that parses")) == IllustratorFileKind::Pdf);
+
+  // The page Illustrator 31 really writes (checked against its files at every compatibility
+  // level from 9 up): the note sits in a form XObject that the page tiles across itself,
+  // on a page with Illustrator's /PieceInfo entry. Recognized by that shape, so a note in
+  // another language counts, here German words in kerned pieces.
+  const auto tiled_note = [](const std::string& page_extra, const std::string& page_content,
+                             const std::string& form_content) {
+    return build_pdf({
+        "<</Type/Catalog/Pages 2 0 R>>",
+        "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+        "<</Type/Page/Parent 2 0 R/MediaBox[0 0 380 300]/Contents 4 0 R/Resources<</XObject<</Fm0 5 0 R>>>>" +
+            page_extra + ">>",
+        "<</Length " + std::to_string(page_content.size()) + ">>\nstream\n" + page_content + "\nendstream",
+        "<</Type/XObject/Subtype/Form/BBox[-103 71 103 -71]/Resources<</Font<</T1_0 6 0 R>>>>/Length " +
+            std::to_string(form_content.size()) + ">>\nstream\n" + form_content + "\nendstream",
+        "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>",
+        "<</Private<</NumBlock 1>>>>",
+    });
+  };
+  const std::string piece_info = "/PieceInfo<</Illustrator 7 0 R>>";
+  const std::string tiles =
+      "q 0 300 380 -300 re W n q 1 0 0 -1 154.66 142.64 cm 0 TL/Fm0 Do Q q 1 0 0 -1 154.66 313.81 cm 0 TL/Fm0 Do Q Q";
+  const std::string german_note =
+      "BT 0 0 0 rg /T1_0 1 Tf 0 Tc 12 0 0 -12 -103 -61 Tm [(D)7 (iese Datei wur)5 (de ohne)]TJ 0 -1.2 Td "
+      "[(PDF-I)-10 (nhalt gesicher)4 (t.)]TJ ET";
+  CHECK(classify_illustrator_file(tiled_note(piece_info, tiles, german_note)) == IllustratorFileKind::PdfWithoutContent);
+  // One tile is enough (a small artboard), and so is the note drawn without a clip.
+  CHECK(classify_illustrator_file(tiled_note(piece_info, "q 1 0 0 -1 154.66 142.64 cm /Fm0 Do Q", german_note)) ==
+        IllustratorFileKind::PdfWithoutContent);
+  // Not that shape: no Illustrator entry on the page, a form that draws something, artwork
+  // beside the form, or a layer's marked content around it, which every real artwork page has.
+  CHECK(classify_illustrator_file(tiled_note("", tiles, german_note)) == IllustratorFileKind::Pdf);
+  CHECK(classify_illustrator_file(tiled_note(piece_info, tiles, german_note + " 0 0 10 10 re f")) ==
+        IllustratorFileKind::Pdf);
+  CHECK(classify_illustrator_file(tiled_note(piece_info, tiles + " 0 0 10 10 re f", german_note)) ==
+        IllustratorFileKind::Pdf);
+  CHECK(classify_illustrator_file(tiled_note(piece_info, "/Layer /MC0 BDC q /Fm0 Do Q EMC", german_note)) ==
+        IllustratorFileKind::Pdf);
+  CHECK(classify_illustrator_file(tiled_note(piece_info, "q 0 300 380 -300 re W n Q", german_note)) ==
+        IllustratorFileKind::Pdf);
+  // The English note in that real shape is found either way.
+  const std::string english_note =
+      "BT /T1_0 1 Tf 12 0 0 -12 -103 -61 Tm [(T)7 (his is an A)11.9 (dobe\\256 I)-10 (llustr)5.1 (a)4 (t)5.9 "
+      "(or\\256 F)25.9 (ile tha)4 (t w)4 (as)]TJ 0 -1.2 Td [(sa)8 (v)10 (ed without PDF C)11 (on)4 (t)6 (en)4 (t)3 (.)]TJ ET";
+  CHECK(classify_illustrator_file(tiled_note("", tiles, english_note)) == IllustratorFileKind::PdfWithoutContent);
+
+  // PostScript: Illustrator 8 and older, with or without a byte-order mark or a printer
+  // job's Ctrl-D in front, and an EPS with a preview header.
+  CHECK(classify_illustrator_file(bytes_of("%!PS-Adobe-3.0\n%%Creator: Adobe Illustrator(R) 8.0\n")) ==
+        IllustratorFileKind::PostScript);
+  CHECK(classify_illustrator_file_head(as_bytes("\xEF\xBB\xBF%!PS-Adobe-2.0 EPSF-1.2\n")) ==
+        IllustratorFileKind::PostScript);
+  CHECK(classify_illustrator_file_head(as_bytes("\x04%!PS-Adobe-3.0\n")) == IllustratorFileKind::PostScript);
+  CHECK(classify_illustrator_file_head(as_bytes("\xC5\xD0\xD3\xC6\x1E")) == IllustratorFileKind::PostScript);
+  // A PostScript file that mentions a PDF header further in is still PostScript.
+  CHECK(classify_illustrator_file_head(as_bytes("%!PS-Adobe-3.0\n%%Title: (%PDF-1.4 notes)\n")) ==
+        IllustratorFileKind::PostScript);
+
+  // Anything else under the name, and nothing at all.
+  CHECK(classify_illustrator_file(bytes_of("\x89PNG\r\n\x1a\n")) == IllustratorFileKind::Other);
+  CHECK(classify_illustrator_file({}) == IllustratorFileKind::Other);
+  // The head of a PDF says PDF; which kind takes the page.
+  CHECK(classify_illustrator_file_head(as_bytes("%PDF-1.5\n")) == IllustratorFileKind::Pdf);
+
+  // The open path's "is the name wrong for the content" test agrees: .ai names a PDF.
+  CHECK(patchy::formats::extensions_share_format("ai", "pdf"));
+  CHECK(patchy::formats::extensions_share_format("AI", "pdf"));
+  CHECK(!patchy::formats::extensions_share_format("ai", "png"));
+}
+
 void pdf_file_reads_pages_and_inherited_attributes() {
   auto file = patchy::pdf::File::open(two_page_pdf(), nullptr);
   CHECK(file.has_value());
@@ -299,6 +463,39 @@ void pdf_file_recovers_a_wrong_stream_length() {
   }
   const auto content = file->stream_data(file->get(file->pages()[0].dict, "Contents"));
   CHECK(as_text(content.data).find("10 10 re f") != std::string::npos);
+}
+
+// A page tree that is gone sends the reader to every object that calls itself a page, and
+// an object whose cross-reference offset is stale makes that same pass rebuild the table
+// by scanning the file. Both pages must come out of it: the pass used to walk the very
+// table the rebuild replaced.
+void pdf_file_recovers_pages_when_a_stale_offset_rebuilds_the_table() {
+  const auto built = build_pdf({
+      "<</Type/Catalog/Pages 9 0 R>>",
+      "<</Type/Page/MediaBox[0 0 10 10]>>",
+      "<</Type/Page/MediaBox[0 0 20 20]>>",
+  });
+  std::string text(built.begin(), built.end());
+  const std::string_view table = "\nxref\n0 4\n";
+  const auto entries = text.find(table);
+  CHECK(entries != std::string::npos);
+  if (entries == std::string::npos) {
+    return;
+  }
+  // Twenty bytes an entry: object 2's offset becomes object 3's.
+  const auto first_entry = entries + table.size();
+  text.replace(first_entry + 2U * 20U, 10U, text.substr(first_entry + 3U * 20U, 10U));
+  std::vector<std::string> notices;
+  const auto file = patchy::pdf::File::open(bytes_of(text), &notices);
+  CHECK(file.has_value());
+  if (!file.has_value()) {
+    return;
+  }
+  CHECK(file->pages().size() == 2U);
+  if (file->pages().size() == 2U) {
+    CHECK(file->pages()[0].media_box[2] == 10.0);
+    CHECK(file->pages()[1].media_box[2] == 20.0);
+  }
 }
 
 void pdf_file_resolves_object_streams() {
@@ -666,10 +863,35 @@ struct RecordingSink final : patchy::pdf::ContentSink {
   std::vector<patchy::pdf::PlacedImage> images;
   int shadings{0};
   std::vector<std::string> notices;
+  // Announced transparency groups, and everything in arrival order: "path", "text:<words>",
+  // "image", "group+", "group-".
+  std::vector<patchy::pdf::GroupStyle> groups;
+  // Soft masks, in the order they were opened ("mask+", "mask-" in the events).
+  std::vector<patchy::pdf::SoftMask> masks;
+  std::vector<std::string> events;
 
-  void on_path(const patchy::pdf::PaintedPath& path) override { paths.push_back(path); }
-  void on_text(const patchy::pdf::TextRun& run) override { texts.push_back(run); }
-  void on_image(const patchy::pdf::PlacedImage& image) override { images.push_back(image); }
+  void on_path(const patchy::pdf::PaintedPath& path) override {
+    paths.push_back(path);
+    events.emplace_back("path");
+  }
+  void on_text(const patchy::pdf::TextRun& run) override {
+    texts.push_back(run);
+    events.push_back("text:" + run.utf8);
+  }
+  void on_image(const patchy::pdf::PlacedImage& image) override {
+    images.push_back(image);
+    events.emplace_back("image");
+  }
+  void on_group_begin(const patchy::pdf::GroupStyle& style) override {
+    groups.push_back(style);
+    events.emplace_back("group+");
+  }
+  void on_group_end() override { events.emplace_back("group-"); }
+  void on_soft_mask_begin(const patchy::pdf::SoftMask& mask) override {
+    masks.push_back(mask);
+    events.emplace_back("mask+");
+  }
+  void on_soft_mask_end() override { events.emplace_back("mask-"); }
   void on_shading(std::shared_ptr<const patchy::pdf::ResolvedShading>, const patchy::VectorPath&) override {
     ++shadings;
   }
@@ -922,7 +1144,7 @@ void pdf_interpreter_applies_kerning_and_spacing_to_text() {
       "BT /F1 10 Tf 1 0 0 1 0 90 Tm [(A) -1000 (B)] TJ ET\n"
       "BT /F1 10 Tf 2 Tc 1 0 0 1 0 50 Tm (AB) Tj ET\n"
       "BT /F1 10 Tf 200 Tz 1 0 0 1 0 20 Tm (AB) Tj ET\n"
-      "BT /F1 10 Tf 0 Tc 100 Tz 1 0 0 1 0 5 Tm [(A) -50 (B) 120 (A)] TJ (B) Tj ET\n",
+      "BT /F1 10 Tf 0 Tc 100 Tz 1 0 0 1 0 5 Tm [(A) -50 (B) 120 (A)] TJ 1 0 0 rg (B) Tj ET\n",
       "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding"
       "/FirstChar 65/LastChar 66/Widths[500 500]>>",
       "/Resources<</Font<</F1 5 0 R>>>>");
@@ -940,8 +1162,8 @@ void pdf_interpreter_applies_kerning_and_spacing_to_text() {
   // 'A' advances 0.5 em = 5 units, plus the 1000/1000 em = 10 unit kern.
   CHECK(std::abs(gap - 15.0) < 1e-6);
   // Ordinary kerning keeps the word together: one run "ABA" whose intended width
-  // folds the shifts in (5 + 0.5 + 5 - 1.2 + 5), and the following Tj starts where the
-  // array left the pen.
+  // folds the shifts in (5 + 0.5 + 5 - 1.2 + 5), and the following Tj (its own run,
+  // being another colour) starts where the array left the pen.
   CHECK(sink.texts[4].utf8 == "ABA");
   CHECK(std::abs(sink.texts[4].intended_width - 14.3) < 1e-6);
   CHECK(sink.texts[5].utf8 == "B");
@@ -956,6 +1178,202 @@ void pdf_interpreter_applies_kerning_and_spacing_to_text() {
   // width here is 2 x (5 + 2) x 2, not 2 x 5 x 2.
   CHECK(std::abs(sink.texts[3].intended_width - 28.0) < 1e-6);
   CHECK(std::abs(sink.texts[3].transform.a - 20.0) < 1e-6);
+}
+
+// The font of the join tests: A, B and the space are 600, 500 and 250 wide.
+const char* const kJoinFont =
+    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding"
+    "/FirstChar 32/LastChar 66/Widths[250 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 600 500]>>";
+const char* const kJoinResources = "/Resources<</Font<</F1 5 0 R>>>>";
+
+// Issue 778: Illustrator 9 (and Qt's PDF engine) write every letter as its own Tj with a
+// Td between. Operators that draw in one style and each start where the last left the
+// pen are one run, so a line is one text layer.
+void pdf_interpreter_joins_letter_by_letter_text_into_one_run() {
+  // Illustrator's form: a unit font scaled by Tm, Td moves in ems. The move after the
+  // first A is 0.588 where its advance is 0.6: pair kerning, folded into the width.
+  const auto sink = interpret(
+      "BT /F1 1 Tf 10 0 0 10 20 80 Tm (A)Tj 0.588 0 Td (B)Tj 0.5 0 Td ( )Tj 0.25 0 Td (A)Tj 0.6 0 Td (B)Tj ET\n"
+      // The next line, in its own text object: a new run.
+      "BT 10 0 0 10 20 68 Tm (B)Tj 0.5 0 Td (A)Tj ET\n",
+      kJoinFont, kJoinResources);
+  CHECK(sink.texts.size() == 2);
+  if (sink.texts.size() != 2) {
+    return;
+  }
+  const auto& line = sink.texts[0];
+  CHECK(line.utf8 == "AB AB");
+  // Placed by the first letter: Tm's origin, the unit font scaled to 10.
+  CHECK(std::abs(line.transform.e - 20.0) < 1e-9);
+  CHECK(std::abs(line.transform.f - 20.0) < 1e-9);
+  CHECK(std::abs(line.transform.a - 10.0) < 1e-9);
+  CHECK(std::abs(line.font_size - 1.0) < 1e-9);
+  // From the first letter's origin to the end of the last: the four moves and B's advance.
+  CHECK(line.width_is_known);
+  CHECK(std::abs(line.intended_width - (0.588 + 0.5 + 0.25 + 0.6 + 0.5)) < 1e-9);
+  CHECK(sink.texts[1].utf8 == "BA");
+  CHECK(std::abs(sink.texts[1].transform.f - 32.0) < 1e-9);
+  CHECK(std::abs(sink.texts[1].intended_width - 1.1) < 1e-9);
+
+  // The same through a rotated text matrix, absolute Tm per letter, and a TJ array that
+  // carries on from a Tj: where the pen is decides, not which operator moved it.
+  const auto turned = interpret(
+      "BT /F1 10 Tf 0 1 -1 0 50 10 Tm (A)Tj 0 1 -1 0 50 16 Tm [(B) -100 (A)]TJ (B)Tj ET\n", kJoinFont,
+      kJoinResources);
+  CHECK(turned.texts.size() == 1);
+  if (!turned.texts.empty()) {
+    CHECK(turned.texts[0].utf8 == "ABAB");
+    CHECK(std::abs(turned.texts[0].intended_width - (6.0 + 5.0 + 1.0 + 6.0 + 5.0)) < 1e-9);
+  }
+
+  // The document reader builds one layer for the line, named by its words, and hands
+  // the Qt pass the run's whole width (document pixels at 2 px per point).
+  const std::string content =
+      "BT /F1 1 Tf 10 0 0 10 20 80 Tm (A)Tj 0.588 0 Td (B)Tj 0.5 0 Td ( )Tj 0.25 0 Td (A)Tj 0.6 0 Td (B)Tj ET\n";
+  patchy::pdf::VectorReadOptions options;
+  options.pixels_per_point = 2.0;
+  const auto result = patchy::pdf::read_page_as_vectors(
+      build_pdf({
+          "<</Type/Catalog/Pages 2 0 R>>",
+          "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+          std::string("<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]/Contents 4 0 R") + kJoinResources + ">>",
+          "<</Length " + std::to_string(content.size()) + ">>\nstream\n" + content + "\nendstream",
+          kJoinFont,
+      }),
+      options);
+  CHECK(result.text_layers == 1);
+  CHECK(result.document.layers().size() == 1);
+  if (result.document.layers().size() == 1) {
+    const auto& layer = result.document.layers()[0];
+    CHECK(layer.name() == "AB AB");
+    CHECK(layer.metadata().at(patchy::kLayerMetadataText) == "AB AB");
+    CHECK(std::abs(std::stod(layer.metadata().at(patchy::kLayerMetadataPdfTextIntendedWidth)) - 2.438 * 10.0 * 2.0) <
+          1e-6);
+  }
+}
+
+// What still ends a run: a real gap along the line (a word gap written as a move, a tab,
+// a column), another baseline, a step backwards, and any change of style.
+void pdf_interpreter_splits_text_runs_at_gaps_and_style_changes() {
+  const auto texts_of = [](const std::string& content) {
+    std::vector<std::string> texts;
+    for (const auto& run : interpret(content, kJoinFont, kJoinResources).texts) {
+      texts.push_back(run.utf8);
+    }
+    return texts;
+  };
+  using Texts = std::vector<std::string>;
+  // A is 6 units wide at size 10. One unit of kerning either way joins...
+  CHECK(texts_of("BT /F1 10 Tf 20 80 Td (A)Tj 7 0 Td (B)Tj ET\n") == Texts{"AB"});
+  CHECK(texts_of("BT /F1 10 Tf 20 80 Td (A)Tj 5 0 Td (B)Tj ET\n") == Texts{"AB"});
+  // ...a quarter of an em (a space's worth, with no space written) does not, nor does a column.
+  CHECK(texts_of("BT /F1 10 Tf 20 80 Td (A)Tj 8.5 0 Td (B)Tj ET\n") == (Texts{"A", "B"}));
+  CHECK(texts_of("BT /F1 10 Tf 20 80 Td (A)Tj 60 0 Td (B)Tj ET\n") == (Texts{"A", "B"}));
+  // Drawn again from the line start (a faked bold), or below, or as a superscript.
+  CHECK(texts_of("BT /F1 10 Tf 20 80 Td (A)Tj 0.3 0 Td (A)Tj ET\n") == (Texts{"A", "A"}));
+  CHECK(texts_of("BT /F1 10 Tf 20 80 Td (A)Tj 6 -12 Td (B)Tj ET\n") == (Texts{"A", "B"}));
+  CHECK(texts_of("BT /F1 10 Tf 20 80 Td (A)Tj 6 0 Td 4 Ts (B)Tj ET\n") == (Texts{"A", "B"}));
+  // Colour, size, spacing, stretch, render mode, blend mode and clip each start a run.
+  CHECK(texts_of("BT /F1 10 Tf 20 80 Td (A)Tj 6 0 Td 1 0 0 rg (B)Tj ET\n") == (Texts{"A", "B"}));
+  CHECK(texts_of("BT /F1 10 Tf 20 80 Td (A)Tj 6 0 Td /F1 12 Tf (B)Tj ET\n") == (Texts{"A", "B"}));
+  CHECK(texts_of("BT /F1 10 Tf 20 80 Td (A)Tj 6 0 Td 1 Tc (B)Tj ET\n") == (Texts{"A", "B"}));
+  CHECK(texts_of("BT /F1 10 Tf 20 80 Td (A)Tj 6 0 Td 150 Tz (B)Tj ET\n") == (Texts{"A", "B"}));
+  CHECK(texts_of("BT /F1 10 Tf 20 80 Td (A)Tj 6 0 Td 1 Tr (B)Tj ET\n") == (Texts{"A", "B"}));
+  CHECK(texts_of("BT /F1 10 Tf 20 80 Td (A)Tj ET q 0 0 100 100 re W n BT 26 80 Td (B)Tj ET Q\n") ==
+        (Texts{"A", "B"}));
+  // The same two letters with nothing between them, for contrast, across text objects.
+  CHECK(texts_of("BT /F1 10 Tf 20 80 Td (A)Tj ET BT 26 80 Td (B)Tj ET\n") == Texts{"AB"});
+
+  // Something painted between two letters keeps its place in the stacking order: the
+  // run ends before it.
+  const auto stacked = interpret("BT /F1 10 Tf 20 80 Td (A)Tj ET 0 0 5 5 re f BT 26 80 Td (B)Tj ET\n", kJoinFont,
+                                 kJoinResources);
+  CHECK(stacked.texts.size() == 2);
+  CHECK(stacked.paths.size() == 1);
+
+  // A font that declares no widths gives no pen position to compare, so its operators
+  // stay separate runs; one TJ array is still one run.
+  const auto unmeasured = interpret(
+      "BT /F1 10 Tf 20 80 Td (A)Tj 6 0 Td (B)Tj 20 0 Td [(A) -50 (B)]TJ ET\n",
+      "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>", kJoinResources);
+  CHECK(unmeasured.texts.size() == 3);
+  if (unmeasured.texts.size() == 3) {
+    CHECK(unmeasured.texts[2].utf8 == "AB");
+  }
+}
+
+// Issue 778's follow-up: a form XObject with a transparency group is one object. The blend
+// mode and alpha set before its Do belong to the group as a whole, and its content starts
+// from Normal and full opacity, whatever the page set. A form without a group is plain
+// content and keeps carrying the page's state.
+void pdf_interpreter_announces_transparency_groups() {
+  using Events = std::vector<std::string>;
+  const std::string states =
+      "/ExtGState<</GM<</BM/Multiply/ca 0.5/CA 0.5>>/GN<</BM/Normal/ca 1/CA 1>>/GS<</BM/Screen>>>>";
+  const auto form = [](const std::string& extra, const std::string& content) {
+    return "<</Type/XObject/Subtype/Form/BBox[0 0 200 100]" + extra + "/Length " + std::to_string(content.size()) +
+           ">>\nstream\n" + content + "\nendstream";
+  };
+  const std::string group = "/Group<</S/Transparency/I false/K false>>";
+
+  // Illustrator's form: the group's mode before Do, Normal as the form's first operator.
+  const auto illustrator = interpret(
+      "q /GM gs /Fm0 Do Q\n0 0 5 5 re f\n", form(group, "/GN gs 1 0 0 rg 0 0 20 20 re f"),
+      "/Resources<</XObject<</Fm0 5 0 R>>" + states + ">>");
+  CHECK(illustrator.events == (Events{"group+", "path", "group-", "path"}));
+  CHECK(illustrator.groups.size() == 1);
+  if (illustrator.groups.size() == 1 && illustrator.paths.size() == 2) {
+    CHECK(illustrator.groups[0].blend == patchy::BlendMode::Multiply);
+    CHECK(std::abs(illustrator.groups[0].alpha - 0.5) < 1e-9);
+    CHECK(illustrator.paths[0].blend == patchy::BlendMode::Normal);
+    CHECK(std::abs(illustrator.paths[0].fill.alpha - 1.0) < 1e-9);
+    // Q put the page's own state back.
+    CHECK(illustrator.paths[1].blend == patchy::BlendMode::Normal);
+  }
+
+  // A form that sets nothing itself still starts from Normal and full opacity, strokes
+  // included, and an object's own mode inside the group stays that object's.
+  const auto plain = interpret(
+      "/GM gs /Fm0 Do\n0 0 5 5 re f\n", form(group, "0 0 20 20 re B /GS gs 30 0 20 20 re f"),
+      "/Resources<</XObject<</Fm0 5 0 R>>" + states + ">>");
+  CHECK(plain.events == (Events{"group+", "path", "path", "group-", "path"}));
+  if (plain.paths.size() == 3) {
+    CHECK(plain.paths[0].blend == patchy::BlendMode::Normal);
+    CHECK(std::abs(plain.paths[0].fill.alpha - 1.0) < 1e-9);
+    CHECK(std::abs(plain.paths[0].stroke.alpha - 1.0) < 1e-9);
+    CHECK(plain.paths[1].blend == patchy::BlendMode::Screen);
+    // After the form the page is back under its own state: this one is drawn Multiply.
+    CHECK(plain.paths[2].blend == patchy::BlendMode::Multiply);
+    CHECK(std::abs(plain.paths[2].fill.alpha - 0.5) < 1e-9);
+  }
+
+  // No /Group: nothing is announced and the page's mode reaches the form's objects.
+  const auto no_group = interpret("/GM gs /Fm0 Do\n", form("", "0 0 20 20 re f"),
+                                  "/Resources<</XObject<</Fm0 5 0 R>>" + states + ">>");
+  CHECK(no_group.events == Events{"path"});
+  if (no_group.paths.size() == 1) {
+    CHECK(no_group.paths[0].blend == patchy::BlendMode::Multiply);
+    CHECK(std::abs(no_group.paths[0].fill.alpha - 0.5) < 1e-9);
+  }
+
+  // A group drawn Normal at full opacity is plain content too.
+  const auto normal = interpret("/GN gs /Fm0 Do\n", form(group, "0 0 20 20 re f"),
+                                "/Resources<</XObject<</Fm0 5 0 R>>" + states + ">>");
+  CHECK(normal.events == Events{"path"});
+
+  // Groups nest, and a line of text never runs across a group's edge: the letter before
+  // the form is emitted before the group opens, the form's letter inside it.
+  const auto nested = interpret(
+      "BT /F1 10 Tf 20 80 Td (A)Tj ET /GM gs /Fm0 Do BT /F1 10 Tf 32 80 Td (A)Tj ET\n",
+      form(group, "BT /F1 10 Tf 26 80 Td (B)Tj ET /GS gs /Fm1 Do") + "\f" + form(group, "0 0 20 20 re f") + "\f" +
+          kJoinFont,
+      "/Resources<</XObject<</Fm0 5 0 R/Fm1 6 0 R>>/Font<</F1 7 0 R>>" + states + ">>");
+  CHECK(nested.events == (Events{"text:A", "group+", "text:B", "group+", "path", "group-", "group-", "text:A"}));
+  if (nested.groups.size() == 2) {
+    CHECK(nested.groups[0].blend == patchy::BlendMode::Multiply);
+    CHECK(nested.groups[1].blend == patchy::BlendMode::Screen);
+    CHECK(std::abs(nested.groups[1].alpha - 1.0) < 1e-9);
+  }
 }
 
 void pdf_interpreter_recurses_into_form_xobjects() {
@@ -1266,6 +1684,943 @@ void pdf_vector_import_applies_nonzero_holes() {
   }
 }
 
+// Issue 778: Illustrator outlines type with some counters written BEFORE the outline
+// around them, and leaves subpaths unclosed where the last segment returns to the start.
+// Such a glyph used to import as a page-sized layer (a shape that starts with a Subtract
+// group covers the canvas), hiding everything under it.
+void pdf_vector_import_fills_outlines_written_counter_first() {
+  const auto read = [](const std::string& content) {
+    return read_vectors(build_pdf({
+        "<</Type/Catalog/Pages 2 0 R>>",
+        "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+        "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Contents 4 0 R>>",
+        "<</Length " + std::to_string(content.size()) + ">>\nstream\n" + content + "\nendstream",
+    }));
+  };
+  const auto alpha_at = [](const patchy::Layer& layer, std::int32_t x, std::int32_t y) -> int {
+    const auto bounds = layer.bounds();
+    if (x < bounds.x || y < bounds.y || x >= bounds.x + bounds.width || y >= bounds.y + bounds.height) {
+      return 0;
+    }
+    return layer.pixels().pixel(x - bounds.x, y - bounds.y)[3];
+  };
+
+  // An "o" the way Illustrator writes it: the counter (clockwise), ending on its start
+  // point with no h, then the outline, a white letter on a black box.
+  const auto result = read(
+      "0 g 0 0 200 200 re f\n"
+      "1 g 40 160 m 160 160 l 160 40 l 40 40 l 40 160 l 20 20 m 180 20 l 180 180 l 20 180 l 20 20 l h f\n");
+  CHECK(result.shape_layers == 2);
+  if (result.document.layers().size() != 2) {
+    return;
+  }
+  const auto& letter = std::as_const(result.document).layers()[1];
+  const auto* shape = letter.vector_shape();
+  CHECK(shape != nullptr);
+  if (shape == nullptr) {
+    return;
+  }
+  CHECK(shape->path.subpaths.size() == 2);
+  if (shape->path.subpaths.size() == 2) {
+    // The outline leads and the counter cuts it.
+    CHECK(shape->path.subpaths[0].op == patchy::PathCombineOp::Add);
+    CHECK(std::abs(shape->path.subpaths[0].anchors[0].anchor_x - 20.0) < 1e-9);
+    CHECK(shape->path.subpaths[1].op == patchy::PathCombineOp::Subtract);
+  }
+  // The layer is the letter, not the page...
+  CHECK(letter.bounds().x == 20 && letter.bounds().y == 20);
+  CHECK(letter.bounds().width == 160 && letter.bounds().height == 160);
+  // ...so the box shows around it and through its counter.
+  CHECK(alpha_at(letter, 30, 100) == 255);
+  CHECK(alpha_at(letter, 100, 100) == 0);
+  CHECK(alpha_at(letter, 10, 10) == 0);
+
+  // A registered mark: ring, hole, the R inside the hole and the R's counter, innermost
+  // first. The R is filled again; it is not a second hole.
+  const auto mark = read(
+      "0 g 80 120 m 120 120 l 120 80 l 80 80 l h 60 60 80 80 re 40 160 m 160 160 l 160 40 l 40 40 l h "
+      "20 20 160 160 re f\n");
+  CHECK(mark.shape_layers == 1);
+  if (mark.document.layers().size() == 1) {
+    const auto& layer = std::as_const(mark.document).layers()[0];
+    CHECK(alpha_at(layer, 30, 100) == 255);
+    CHECK(alpha_at(layer, 50, 100) == 0);
+    CHECK(alpha_at(layer, 70, 100) == 255);
+    CHECK(alpha_at(layer, 100, 100) == 0);
+  }
+}
+
+// The same in layers: a group of one object gives that layer the group's mode and its
+// opacity times the layer's own; a group of several becomes a folder with the mode and
+// opacity around layers that keep theirs.
+void pdf_vector_import_puts_group_blend_modes_on_layers_and_folders() {
+  const auto form = [](bool group, const std::string& content) {
+    return std::string("<</Type/XObject/Subtype/Form/BBox[0 0 200 100]") +
+           (group ? "/Group<</S/Transparency>>" : "") + "/Length " + std::to_string(content.size()) +
+           ">>\nstream\n" + content + "\nendstream";
+  };
+  const std::string content =
+      "/GM gs /FmA Do\n"   // Multiply over one shape
+      "/GO gs /FmB Do\n"   // Overlay at 60% over two shapes
+      "/GM gs /FmC Do\n"   // Multiply over one shape that is Screen itself
+      "/GM gs /FmD Do\n"   // no group: two shapes, each Multiply
+      "/GH gs /FmE Do\n"   // 50% over one shape that is 50% itself
+      "/GN gs 0 0 5 5 re f\n";
+  const auto result = read_vectors(build_pdf({
+      "<</Type/Catalog/Pages 2 0 R>>",
+      "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+      "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]/Contents 4 0 R/Resources<<"
+      "/XObject<</FmA 5 0 R/FmB 6 0 R/FmC 7 0 R/FmD 8 0 R/FmE 9 0 R>>"
+      "/ExtGState<</GM<</BM/Multiply/ca 1>>/GO<</BM/Overlay/ca 0.6>>/GS<</BM/Screen>>/GH<</BM/Normal/ca 0.5>>"
+      "/GN<</BM/Normal/ca 1/CA 1>>>>>>>>",
+      "<</Length " + std::to_string(content.size()) + ">>\nstream\n" + content + "\nendstream",
+      form(true, "/GN gs 1 0 0 rg 0 0 20 20 re f"),
+      form(true, "/GN gs 0 1 0 rg 30 0 20 20 re f /GH gs 40 10 20 20 re f"),
+      form(true, "/GS gs 0 0 1 rg 60 0 20 20 re f"),
+      form(false, "90 0 20 20 re f 100 10 20 20 re f"),
+      form(true, "/GH gs 130 0 20 20 re f"),
+  }));
+  const auto& layers = std::as_const(result.document).layers();
+  CHECK(result.shape_layers == 8);
+  CHECK(layers.size() == 7);
+  if (layers.size() != 7) {
+    return;
+  }
+  const auto is_near = [](float value, double expected) { return std::abs(static_cast<double>(value) - expected) < 1e-6; };
+
+  // A: the one shape IS the group.
+  CHECK(patchy::layer_is_vector_shape(layers[0]));
+  CHECK(layers[0].blend_mode() == patchy::BlendMode::Multiply);
+  CHECK(is_near(layers[0].opacity(), 1.0));
+
+  // B: a folder, Overlay at 60%, over two plain layers that keep their own opacity.
+  CHECK(layers[1].kind() == patchy::LayerKind::Group);
+  CHECK(layers[1].blend_mode() == patchy::BlendMode::Overlay);
+  CHECK(is_near(layers[1].opacity(), 0.6));
+  CHECK(layers[1].children().size() == 2);
+  if (layers[1].children().size() == 2) {
+    const auto& children = layers[1].children();
+    // Page order is bottom to top, inside the folder as outside it.
+    CHECK(children[0].vector_shape() != nullptr && children[0].vector_shape()->fill.color.green == 255);
+    CHECK(children[0].blend_mode() == patchy::BlendMode::Normal && is_near(children[0].opacity(), 1.0));
+    CHECK(children[1].blend_mode() == patchy::BlendMode::Normal && is_near(children[1].opacity(), 0.5));
+    CHECK(patchy::layer_is_vector_shape(children[0]) && !children[0].pixels().empty());
+  }
+
+  // C: both modes are kept, the object's on the layer and the group's on a folder.
+  CHECK(layers[2].kind() == patchy::LayerKind::Group);
+  CHECK(layers[2].blend_mode() == patchy::BlendMode::Multiply);
+  CHECK(layers[2].children().size() == 1);
+  if (layers[2].children().size() == 1) {
+    CHECK(layers[2].children()[0].blend_mode() == patchy::BlendMode::Screen);
+  }
+
+  // D: a form without a group is plain content.
+  CHECK(patchy::layer_is_vector_shape(layers[3]) && layers[3].blend_mode() == patchy::BlendMode::Multiply);
+  CHECK(patchy::layer_is_vector_shape(layers[4]) && layers[4].blend_mode() == patchy::BlendMode::Multiply);
+
+  // E: opacities multiply.
+  CHECK(patchy::layer_is_vector_shape(layers[5]));
+  CHECK(layers[5].blend_mode() == patchy::BlendMode::Normal);
+  CHECK(is_near(layers[5].opacity(), 0.25));
+
+  // The page after the groups is untouched.
+  CHECK(layers[6].blend_mode() == patchy::BlendMode::Normal && is_near(layers[6].opacity(), 1.0));
+}
+
+// What the Illustrator battery found in the editable import (issue 778), each in a made-up
+// file of the same shape.
+
+// A dash pattern is lengths, like the stroke width, so it scales with the page: the layer
+// stores dashes as multiples of the width, and those must not depend on the import
+// resolution. At 144 ppi the dashes used to come out half as long.
+void pdf_vector_import_scales_dashes_with_the_page() {
+  const std::string content = "0 0 1 RG 4 w [10 5] 3 d 10 50 m 190 50 l S\n";
+  const auto bytes = build_pdf({
+      "<</Type/Catalog/Pages 2 0 R>>",
+      "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+      "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]/Contents 4 0 R>>",
+      "<</Length " + std::to_string(content.size()) + ">>\nstream\n" + content + "\nendstream",
+  });
+  for (const double scale : {1.0, 2.0, 0.5}) {
+    const auto result = read_vectors(bytes, 0, scale);
+    CHECK(result.document.layers().size() == 1);
+    if (result.document.layers().size() != 1) {
+      continue;
+    }
+    const auto* shape = std::as_const(result.document).layers()[0].vector_shape();
+    CHECK(shape != nullptr);
+    if (shape == nullptr) {
+      continue;
+    }
+    CHECK(std::abs(shape->stroke.width - 4.0 * scale) < 1e-9);
+    CHECK(shape->stroke.dashes.size() == 2);
+    if (shape->stroke.dashes.size() == 2) {
+      CHECK(std::abs(shape->stroke.dashes[0] - 2.5) < 1e-9);   // 10 / 4
+      CHECK(std::abs(shape->stroke.dashes[1] - 1.25) < 1e-9);  // 5 / 4
+    }
+    CHECK(std::abs(shape->stroke.dash_offset - 0.75) < 1e-9);  // 3 / 4
+  }
+}
+
+// A shading blends its colours as they are written (halfway from red to blue is purple,
+// not the bright magenta of a linear-light blend), and a radial shading keeps its radius
+// on a page wider than tall.
+void pdf_vector_import_gradients_blend_as_written_and_radials_keep_their_size() {
+  const std::string content = "q 0 0 200 100 re W n q 40 0 0 40 100 50 cm /Sh0 sh Q Q\n";
+  const auto result = read_vectors(build_pdf({
+      "<</Type/Catalog/Pages 2 0 R>>",
+      "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+      "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]/Contents 4 0 R/Resources<</Shading<</Sh0 5 0 R>>>>>>",
+      "<</Length " + std::to_string(content.size()) + ">>\nstream\n" + content + "\nendstream",
+      "<</ShadingType 3/ColorSpace/DeviceRGB/Coords[0 0 0 0 0 1]/Domain[0 1]/Extend[true true]/Function 6 0 R>>",
+      "<</FunctionType 2/Domain[0 1]/C0[1 0 0]/C1[0 0 1]/N 1>>",
+  }));
+  CHECK(result.document.layers().size() == 1);
+  if (result.document.layers().size() != 1) {
+    return;
+  }
+  const auto& layer = std::as_const(result.document).layers()[0];
+  const auto* shape = layer.vector_shape();
+  CHECK(shape != nullptr && shape->fill.kind == patchy::VectorFillKind::Gradient);
+  if (shape == nullptr) {
+    return;
+  }
+  const auto& gradient = shape->fill.gradient;
+  CHECK(gradient.type == patchy::LayerStyleGradientType::Radial);
+  CHECK(gradient.interpolation == patchy::GradientInterpolationMethod::Classic);
+  CHECK(gradient.smoothness == 0);
+  // A radius of 40 on a page 100 high: 80 percent of half the span at the default angle.
+  CHECK(std::abs(gradient.scale - 0.8F) < 1e-4F);
+  const auto bounds = layer.bounds();
+  const auto pixel = [&](std::int32_t x, std::int32_t y) { return layer.pixels().pixel(x - bounds.x, y - bounds.y); };
+  // The centre is red, 20 out is halfway (purple), and from 40 out it is blue.
+  CHECK(pixel(100, 50)[0] > 240 && pixel(100, 50)[2] < 16);
+  CHECK(std::abs(pixel(120, 50)[0] - 128) <= 10 && std::abs(pixel(120, 50)[2] - 128) <= 10);
+  CHECK(pixel(120, 50)[1] < 8);
+  CHECK(std::abs(pixel(100, 70)[0] - 128) <= 10 && std::abs(pixel(100, 70)[2] - 128) <= 10);
+  CHECK(pixel(138, 50)[2] > 225 && pixel(138, 50)[0] < 30);
+  CHECK(pixel(145, 50)[0] < 4 && pixel(145, 50)[2] > 251);
+  CHECK(pixel(100, 95)[0] < 4 && pixel(100, 95)[2] > 251);
+}
+
+// CMYK numbers go through a profile where there is one: the profile an ICCBased space
+// embeds, else Patchy's working CMYK space. Without a profile the working space is the ink
+// formula, the conversion this reader always had.
+void pdf_interpreter_converts_cmyk_through_profiles() {
+  std::ifstream stream(PATCHY_SOURCE_DIR "/third_party/icc/basiccolor/ISOcoated_v2_bas.ICC", std::ios::binary);
+  CHECK(stream.good());
+  const std::vector<std::uint8_t> profile_bytes((std::istreambuf_iterator<char>(stream)),
+                                                std::istreambuf_iterator<char>());
+  const auto profile = patchy::CmykWorkingSpace::from_icc_profile(
+      profile_bytes, patchy::RenderingIntent::RelativeColorimetric, true);
+  CHECK(profile != nullptr);
+  if (profile == nullptr) {
+    return;
+  }
+  const auto cyan = profile->rgb_from_cmyk(patchy::CmykPercent{100.0, 0.0, 0.0, 0.0});
+  // Printed cyan is nowhere near the screen's (0, 255, 255).
+  CHECK(cyan.red < 60 && cyan.green > 120 && cyan.green < 215 && cyan.blue > 200);
+  const auto same = [](patchy::RgbColor a, patchy::RgbColor b, int slack) {
+    return std::abs(a.red - b.red) <= slack && std::abs(a.green - b.green) <= slack &&
+           std::abs(a.blue - b.blue) <= slack;
+  };
+
+  // The formula while no profile is installed, as before.
+  CHECK(!patchy::working_cmyk_space()->has_profile());
+  const auto plain = interpret("1 0 0 0 k 0 0 5 5 re f\n");
+  CHECK(plain.paths.size() == 1);
+  if (plain.paths.size() == 1) {
+    CHECK(same(plain.paths[0].fill.color, patchy::RgbColor{0, 255, 255}, 0));
+  }
+
+  // An ICCBased space with four components converts through its own profile. (Built
+  // here rather than through interpret(), which splits its extra objects at form feeds: a
+  // profile is full of them.)
+  const std::string profile_object =
+      "<</N 4/Length " + std::to_string(profile_bytes.size()) + ">>\nstream\n" +
+      std::string(reinterpret_cast<const char*>(profile_bytes.data()), profile_bytes.size()) + "\nendstream";
+  const std::string embedded_content = "/CS0 cs 1 0 0 0 sc 0 0 5 5 re f /CS0 CS 0 0 0 1 SC 4 w 0 0 m 9 9 l S\n";
+  RecordingSink embedded;
+  {
+    auto file = patchy::pdf::File::open(
+        build_pdf({
+            "<</Type/Catalog/Pages 2 0 R>>",
+            "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+            "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]/Contents 4 0 R"
+            "/Resources<</ColorSpace<</CS0[/ICCBased 5 0 R]>>>>>>",
+            "<</Length " + std::to_string(embedded_content.size()) + ">>\nstream\n" + embedded_content + "\nendstream",
+            profile_object,
+        }),
+        nullptr);
+    CHECK(file.has_value());
+    if (file.has_value() && !file->pages().empty()) {
+      patchy::pdf::execute_page(*file, file->pages().front(), 1.0, embedded);
+    }
+  }
+  CHECK(embedded.paths.size() == 2);
+  if (embedded.paths.size() == 2) {
+    CHECK(same(embedded.paths[0].fill.color, cyan, 0));
+    CHECK(same(embedded.paths[1].stroke.color, profile->rgb_from_cmyk(patchy::CmykPercent{0.0, 0.0, 0.0, 100.0}), 0));
+  }
+  // Bytes that are no profile leave the space on the working one.
+  const auto broken = interpret("/CS0 cs 1 0 0 0 sc 0 0 5 5 re f\n", "<</N 4/Length 9>>\nstream\nnot a icc\nendstream",
+                                "/Resources<</ColorSpace<</CS0[/ICCBased 5 0 R]>>>>");
+  CHECK(broken.paths.size() == 1);
+  if (broken.paths.size() == 1) {
+    CHECK(same(broken.paths[0].fill.color, patchy::RgbColor{0, 255, 255}, 0));
+  }
+
+  // With a working profile installed, DeviceCMYK paints and image samples use it.
+  const auto previous = patchy::working_cmyk_space();
+  patchy::set_working_cmyk_space(profile);
+  const std::string samples({'\xFF', '\x00', '\x00', '\x00', '\x00', '\x00', '\x00', '\xFF'});
+  const auto working = interpret(
+      "1 0 0 0 k 0 0 5 5 re f q 40 0 0 20 10 30 cm /Im0 Do Q\n",
+      "<</Type/XObject/Subtype/Image/Width 2/Height 1/ColorSpace/DeviceCMYK/BitsPerComponent 8/Length 8>>\nstream\n" +
+          samples + "\nendstream",
+      "/Resources<</XObject<</Im0 5 0 R>>>>");
+  patchy::set_working_cmyk_space(previous);
+  CHECK(working.paths.size() == 1 && working.images.size() == 1);
+  if (working.paths.size() == 1 && working.images.size() == 1) {
+    CHECK(same(working.paths[0].fill.color, cyan, 0));
+    const auto& rgba = working.images[0].rgba;
+    CHECK(rgba.size() == 8);
+    if (rgba.size() == 8) {
+      // The row converter and the single-colour one agree to rounding.
+      CHECK(same(patchy::RgbColor{rgba[0], rgba[1], rgba[2]}, cyan, 3));
+      CHECK(same(patchy::RgbColor{rgba[4], rgba[5], rgba[6]},
+                 profile->rgb_from_cmyk(patchy::CmykPercent{0.0, 0.0, 0.0, 100.0}), 3));
+      CHECK(rgba[3] == 255 && rgba[7] == 255);
+    }
+  }
+  CHECK(!patchy::working_cmyk_space()->has_profile());
+}
+
+// An isolated group (/I true) keeps its objects' blend modes to itself: a Difference shape
+// inside one must not act on the page behind the group. It gets a folder even when the
+// group itself is drawn Normal at full opacity; with nothing blending inside, no folder.
+void pdf_vector_import_keeps_blend_modes_inside_isolated_groups() {
+  const auto form = [](const std::string& group, const std::string& content) {
+    return "<</Type/XObject/Subtype/Form/BBox[0 0 200 100]" + group + "/Length " + std::to_string(content.size()) +
+           ">>\nstream\n" + content + "\nendstream";
+  };
+  const std::string content =
+      "0.9 0.9 0.8 rg 0 0 200 100 re f\n"
+      "/GN gs /FmA Do\n"   // isolated, a Difference shape inside
+      "/GN gs /FmB Do\n"   // isolated, nothing blending inside
+      "/GN gs /FmC Do\n"   // not isolated, a Difference shape inside
+      "/GM gs /FmD Do\n";  // isolated and Multiply, one Difference shape inside
+  const auto result = read_vectors(build_pdf({
+      "<</Type/Catalog/Pages 2 0 R>>",
+      "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+      "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]/Contents 4 0 R/Resources<<"
+      "/XObject<</FmA 5 0 R/FmB 6 0 R/FmC 7 0 R/FmD 8 0 R>>"
+      "/ExtGState<</GN<</BM/Normal/ca 1/CA 1>>/GD<</BM/Difference>>/GM<</BM/Multiply/ca 1>>>>>>>>",
+      "<</Length " + std::to_string(content.size()) + ">>\nstream\n" + content + "\nendstream",
+      form("/Group<</S/Transparency/I true/K false>>", "/GD gs 0 0.8 0.8 rg 0 0 40 40 re f"),
+      form("/Group<</S/Transparency/I true/K false>>", "1 0 0 rg 50 0 40 40 re f 0 1 0 rg 60 10 40 40 re f"),
+      form("/Group<</S/Transparency/I false/K false>>", "/GD gs 0 0.8 0.8 rg 100 0 40 40 re f"),
+      form("/Group<</S/Transparency/I true>>", "/GD gs 0 0.8 0.8 rg 150 0 40 40 re f"),
+  }));
+  const auto& layers = std::as_const(result.document).layers();
+  CHECK(layers.size() == 6);
+  if (layers.size() != 6) {
+    return;
+  }
+  // A: a Normal folder around the Difference shape.
+  CHECK(layers[1].kind() == patchy::LayerKind::Group);
+  CHECK(layers[1].blend_mode() == patchy::BlendMode::Normal);
+  CHECK(std::abs(layers[1].opacity() - 1.0F) < 1e-6F);
+  CHECK(layers[1].children().size() == 1);
+  if (layers[1].children().size() == 1) {
+    CHECK(layers[1].children()[0].blend_mode() == patchy::BlendMode::Difference);
+  }
+  // B: two ordinary layers.
+  CHECK(patchy::layer_is_vector_shape(layers[2]) && patchy::layer_is_vector_shape(layers[3]));
+  // C: not isolated, so the shape blends with the page as PDF says.
+  CHECK(patchy::layer_is_vector_shape(layers[4]) && layers[4].blend_mode() == patchy::BlendMode::Difference);
+  // D: both the group's mode and the shape's are kept.
+  CHECK(layers[5].kind() == patchy::LayerKind::Group && layers[5].blend_mode() == patchy::BlendMode::Multiply);
+  CHECK(layers[5].children().size() == 1);
+
+  // The interpreter says which groups are isolated.
+  const auto sink = interpret("/GN gs /Fm0 Do\n",
+                              form("/Group<</S/Transparency/I true>>", "0 0 20 20 re f"),
+                              "/Resources<</XObject<</Fm0 5 0 R>>/ExtGState<</GN<</BM/Normal/ca 1>>>>>>");
+  CHECK(sink.groups.size() == 1);
+  if (sink.groups.size() == 1) {
+    CHECK(sink.groups[0].isolated && sink.groups[0].blend == patchy::BlendMode::Normal);
+  }
+}
+
+// Illustrator's own libraries and templates (brushes, swatches, symbols, graphic styles: 161
+// files saved by a dozen versions from CS2 to 2026 on both platforms), copied from an
+// installed Illustrator into local-test-fixtures/illustrator/presets and never committed.
+// Real files of every age: each is told apart without a throw, and each PDF page reads as
+// layers or is refused with a reason. Adobe saves its libraries without PDF content, so
+// most of them (146 of the 161 in Illustrator 2027, the same 146 a byte search for the
+// note's words finds) are the real thing the "saved without PDF content" check is for.
+// Text whose font says nothing about its characters (a composite font of an Adobe character
+// collection with no /ToUnicode, which is how Illustrator writes Kozuka Gothic and Adobe
+// Song): the reader asks whoever can say, span by span, and learns from the answers.
+void pdf_interpreter_asks_a_resolver_about_unmapped_text() {
+  const auto font_objects = [](const std::string& encoding, const std::string& extra) {
+    return std::vector<std::string>{
+        "<</Type/Font/Subtype/Type0/BaseFont/ABCDEF+KozGoPr6N-Regular/Encoding/" + encoding +
+            "/DescendantFonts[6 0 R]" + extra + ">>",
+        "<</Type/Font/Subtype/CIDFontType0/BaseFont/ABCDEF+KozGoPr6N-Regular"
+        "/CIDSystemInfo<</Registry(Adobe)/Ordering(Japan1)/Supplement 7>>/DW 1000/DW2[880 -1000]/W[34[600]]>>",
+    };
+  };
+  struct Asked {
+    std::vector<patchy::pdf::UnmappedTextSpan> spans;
+    std::vector<std::string> answers;  // one per question, in order; empty past the end
+  };
+  const auto run = [&](const std::string& content, const std::vector<std::string>& fonts, Asked* asked) {
+    std::vector<std::string> objects = {
+        "<</Type/Catalog/Pages 2 0 R>>",
+        "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+        "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>",
+        "<</Length " + std::to_string(content.size()) + ">>\nstream\n" + content + "\nendstream",
+    };
+    objects.insert(objects.end(), fonts.begin(), fonts.end());
+    RecordingSink sink;
+    auto file = patchy::pdf::File::open(build_pdf(objects), nullptr);
+    CHECK(file.has_value());
+    if (!file.has_value() || file->pages().empty()) {
+      return sink;
+    }
+    patchy::pdf::UnmappedTextResolver resolver;
+    if (asked != nullptr) {
+      resolver = [asked](const patchy::pdf::UnmappedTextSpan& span) {
+        asked->spans.push_back(span);
+        return asked->spans.size() <= asked->answers.size() ? asked->answers[asked->spans.size() - 1] : std::string();
+      };
+    }
+    patchy::pdf::execute_page(*file, file->pages().front(), 1.0, sink, resolver);
+    return sink;
+  };
+  const std::string day = "\xE6\x97\xA5";
+  const std::string book = "\xE6\x9C\xAC";
+  const std::string word = "\xE8\xAA\x9E";
+  const auto near = [](double value, double expected) { return std::abs(value - expected) < 1e-6; };
+
+  // Nobody to ask: the text is dropped and said so, as before.
+  {
+    const auto sink = run("BT /F1 10 Tf 1 0 0 1 20 50 Tm <0CD40E8A07A0> Tj ET", font_objects("Identity-H", ""), nullptr);
+    CHECK(sink.texts.empty());
+    CHECK(sink.notices.size() == 1);
+  }
+  // One question for the run, between a point in its first glyph and one in the right half
+  // of its last, in the page's own units. The same codes later need no question.
+  {
+    Asked asked;
+    asked.answers = {day + book + word + "\r\n"};
+    const auto sink = run("BT /F1 10 Tf 1 0 0 1 20 50 Tm <0CD40E8A07A0> Tj 1 0 0 1 20 20 Tm <07A00CD4> Tj ET",
+                          font_objects("Identity-H", ""), &asked);
+    CHECK(sink.notices.empty());
+    CHECK(asked.spans.size() == 1);
+    if (asked.spans.size() == 1) {
+      CHECK(asked.spans[0].glyphs == 3);
+      CHECK(near(asked.spans[0].first[0], 22.0) && near(asked.spans[0].first[1], 53.0));
+      CHECK(near(asked.spans[0].last[0], 48.0) && near(asked.spans[0].last[1], 53.0));
+    }
+    CHECK(sink.texts.size() == 2);
+    if (sink.texts.size() == 2) {
+      CHECK(sink.texts[0].utf8 == day + book + word);
+      CHECK(sink.texts[1].utf8 == word + day);
+      CHECK(sink.texts[0].family == "KozGoPr6N");
+      CHECK(near(sink.texts[0].intended_width, 30.0));
+    }
+  }
+  // A lone glyph is asked about together with the glyph shown before it: the answer's last
+  // character is the lone one.
+  {
+    Asked asked;
+    asked.answers = {day + book, book + " " + word};
+    const auto sink = run("BT /F1 10 Tf 1 0 0 1 20 50 Tm <0CD40E8A> Tj 1 0 0 1 100 20 Tm <07A0> Tj ET",
+                          font_objects("Identity-H", ""), &asked);
+    CHECK(asked.spans.size() == 2);
+    if (asked.spans.size() == 2) {
+      CHECK(asked.spans[1].glyphs == 2);
+      // From the second glyph of the first run to the right half of the lone one.
+      CHECK(near(asked.spans[1].first[0], 32.0) && near(asked.spans[1].first[1], 53.0));
+      CHECK(near(asked.spans[1].last[0], 108.0) && near(asked.spans[1].last[1], 23.0));
+    }
+    CHECK(sink.texts.size() == 2);
+    if (sink.texts.size() == 2) {
+      CHECK(sink.texts[1].utf8 == word);
+    }
+  }
+  // An answer with another count than the glyphs (a ligature, a space the reader inserted)
+  // is the run's text as it stands, and teaches nothing.
+  {
+    Asked asked;
+    asked.answers = {"sec " + day, "x" + book};
+    const auto sink = run("BT /F1 10 Tf 1 0 0 1 20 50 Tm <1FFD0CD4> Tj 1 0 0 1 100 20 Tm <0CD40E8A> Tj ET",
+                          font_objects("Identity-H", ""), &asked);
+    CHECK(asked.spans.size() == 2);
+    CHECK(sink.texts.size() == 2);
+    if (sink.texts.size() == 2) {
+      CHECK(sink.texts[0].utf8 == "sec " + day);
+      CHECK(sink.texts[1].utf8 == "x" + book);
+    }
+  }
+  // No answer: dropped, with the notice. Invisible text (a scan's text layer) is not asked.
+  {
+    Asked asked;
+    const auto sink = run("BT /F1 10 Tf 1 0 0 1 20 50 Tm <0CD40E8A> Tj 3 Tr 1 0 0 1 20 20 Tm <07A00CD4> Tj ET",
+                          font_objects("Identity-H", ""), &asked);
+    CHECK(asked.spans.size() == 1);
+    CHECK(sink.texts.empty());
+    CHECK(sink.notices.size() == 1);
+  }
+  // /ToUnicode still decides where it speaks, and a predefined Unicode CMap needs nobody:
+  // each two-byte code is the character.
+  {
+    Asked asked;
+    asked.answers = {"X" + book};
+    const std::string cmap = "1 beginbfchar\n<0CD4> <0058>\nendbfchar\n";
+    auto fonts = font_objects("Identity-H", "/ToUnicode 7 0 R");
+    fonts.push_back("<</Length " + std::to_string(cmap.size()) + ">>\nstream\n" + cmap + "\nendstream");
+    const auto sink = run("BT /F1 10 Tf 1 0 0 1 20 50 Tm <0CD40E8A> Tj ET", fonts, &asked);
+    CHECK(sink.texts.size() == 1);
+    if (sink.texts.size() == 1) {
+      CHECK(sink.texts[0].utf8 == "X" + book);
+    }
+    const auto unicode = run("BT /F1 10 Tf 1 0 0 1 20 50 Tm <65E5672C0041> Tj ET", font_objects("UniJIS-UCS2-H", ""),
+                             nullptr);
+    CHECK(unicode.texts.size() == 1);
+    if (unicode.texts.size() == 1) {
+      CHECK(unicode.texts[0].utf8 == day + book + "A");
+    }
+  }
+  // Vertical writing asks once for the string, then places each character by itself.
+  {
+    Asked asked;
+    asked.answers = {day + book + word};
+    const auto sink = run("BT /F1 10 Tf 1 0 0 1 50 90 Tm <0CD40E8A07A0> Tj ET", font_objects("Identity-V", ""), &asked);
+    CHECK(asked.spans.size() == 1);
+    if (asked.spans.size() == 1) {
+      CHECK(asked.spans[0].glyphs == 3);
+      // The first glyph hangs from (50, 90): its box is 45..55 across, and the point sits
+      // 0.3 em above its baseline at 81.2. The last one starts two em lower.
+      CHECK(near(asked.spans[0].first[0], 47.0) && near(asked.spans[0].first[1], 84.2));
+      CHECK(near(asked.spans[0].last[0], 53.0) && near(asked.spans[0].last[1], 64.2));
+    }
+    CHECK(sink.texts.size() == 3);
+    if (sink.texts.size() == 3) {
+      CHECK(sink.texts[0].utf8 == day && sink.texts[1].utf8 == book && sink.texts[2].utf8 == word);
+    }
+  }
+}
+
+// Vertical writing (Identity-V): the pen moves down after each glyph and the glyph hangs
+// from it by its position vector, so each character is its own run, placed as written.
+void pdf_interpreter_places_vertical_text_glyph_by_glyph() {
+  const std::string cmap = "5 beginbfchar\n<0001> <0020>\n<0022> <0041>\n<0CD4> <65E5>\n<0E8A> <672C>\n"
+                           "<07A0> <8A9E>\nendbfchar\n";
+  const std::string fonts =
+      "<</Type/Font/Subtype/Type0/BaseFont/ABCDEF+KozGoPr6N-Regular/Encoding/Identity-V/DescendantFonts[6 0 R]"
+      "/ToUnicode 7 0 R>>"
+      "\f<</Type/Font/Subtype/CIDFontType0/BaseFont/ABCDEF+KozGoPr6N-Regular"
+      "/CIDSystemInfo<</Registry(Adobe)/Ordering(Japan1)/Supplement 7>>/DW 1000/DW2[880 -1000]"
+      "/W[34[600]]/W2[34[-700 300 800]]>>"
+      "\f<</Length " + std::to_string(cmap.size()) + ">>\nstream\n" + cmap + "\nendstream";
+  const std::string resources = "/Resources<</Font<</F1 5 0 R>>>>";
+  // Day, a space, book; then a number inside TJ, which moves the pen along y here.
+  const auto sink = interpret("BT /F1 10 Tf 1 0 0 1 50 90 Tm <0CD400010E8A> Tj [500 <0022> <07A0>] TJ ET", fonts,
+                              resources);
+  CHECK(sink.texts.size() == 4);
+  if (sink.texts.size() != 4) {
+    return;
+  }
+  CHECK(sink.texts[0].utf8 == "\xE6\x97\xA5");
+  CHECK(sink.texts[1].utf8 == "\xE6\x9C\xAC");
+  CHECK(sink.texts[2].utf8 == "A");
+  CHECK(sink.texts[3].utf8 == "\xE8\xAA\x9E");
+  // The page is 100 pt tall at one pixel per point. A full-width glyph hangs half its width
+  // to the left of the pen and 0.88 em below it: pen (50, 90) puts its origin at (45, 81.2),
+  // which is 18.8 from the top.
+  const auto near = [](double value, double expected) { return std::abs(value - expected) < 1e-6; };
+  CHECK(near(sink.texts[0].transform.e, 45.0) && near(sink.texts[0].transform.f, 18.8));
+  // The space moved the pen too: two em down by the next character.
+  CHECK(near(sink.texts[1].transform.e, 45.0) && near(sink.texts[1].transform.f, 38.8));
+  // 500 thousandths more, then "A" with its own /W2 entry: origin 0.3 em left, 0.8 em down.
+  CHECK(near(sink.texts[2].transform.e, 47.0) && near(sink.texts[2].transform.f, 53.0));
+  // "A" advances 0.7 em.
+  CHECK(near(sink.texts[3].transform.e, 45.0) && near(sink.texts[3].transform.f, 60.8));
+  CHECK(near(sink.texts[0].intended_width, 10.0) && near(sink.texts[2].intended_width, 6.0));
+}
+
+// Soft masks (/SMask in an ExtGState): the interpreter brackets what each one covers and
+// hands over the group, its type, its backdrop and where it sits.
+void pdf_interpreter_brackets_soft_masks() {
+  const auto form = [](const std::string& extra, const std::string& content) {
+    return "<</Type/XObject/Subtype/Form/BBox[0 0 100 100]" + extra + "/Length " + std::to_string(content.size()) +
+           ">>\nstream\n" + content + "\nendstream";
+  };
+  const std::string objects =
+      form("/Group<</S/Transparency/CS/DeviceGray>>", "1 g 0 0 50 100 re f") + "\f" +
+      form("/Group<</S/Transparency>>", "0 0 20 20 re f 30 0 20 20 re f");
+  const std::string resources =
+      "/Resources<</XObject<</Fm0 6 0 R>>/ExtGState<<"
+      "/GM<</SMask<</Type/Mask/S/Luminosity/G 5 0 R/BC[0.5]>>>>"
+      "/GA<</SMask<</Type/Mask/S/Alpha/G 5 0 R/TR 7 0 R>>>>"
+      "/GN<</SMask/None>>>>>>";
+  const auto sink = interpret("2 0 0 2 10 0 cm /GM gs 0.5 0 0 0.5 0 0 cm\n"
+                              "0 0 20 20 re f 30 0 20 20 re f\n"  // two objects, one mask
+                              "/GN gs 60 0 20 20 re f\n"          // none
+                              "/GM gs /Fm0 Do\n"                  // a whole group
+                              "/GA gs 0 0 5 5 re f\n",            // another mask right after
+                              objects + "\f<</FunctionType 2/Domain[0 1]/N 2>>", resources);
+  // The group under a mask is announced, so a sink can composite it as one picture.
+  const std::vector<std::string> expected = {"mask+", "path",   "path",  "mask-", "path",  "mask+", "group+",
+                                             "path",  "path",   "group-", "mask-", "mask+", "path",  "mask-"};
+  CHECK(sink.events == expected);
+  CHECK(sink.masks.size() == 3);
+  if (sink.masks.size() != 3) {
+    return;
+  }
+  CHECK(sink.masks[0].luminosity && !sink.masks[0].has_transfer);
+  CHECK(std::abs(sink.masks[0].backdrop - 0.5) < 0.01);
+  // Where the mask sits is fixed when the graphics state is set: twice the page scale and
+  // 10 px in, whatever the CTM became afterwards. The page is 100 px tall, y down.
+  CHECK(std::abs(sink.masks[0].transform.a - 2.0) < 1e-9 && std::abs(sink.masks[0].transform.d + 2.0) < 1e-9);
+  CHECK(std::abs(sink.masks[0].transform.e - 10.0) < 1e-9 && std::abs(sink.masks[0].transform.f - 100.0) < 1e-9);
+  // The second use is set under another CTM, so it is another mask.
+  CHECK(std::abs(sink.masks[1].transform.a - 1.0) < 1e-9);
+  CHECK(!sink.masks[2].luminosity && sink.masks[2].has_transfer);
+}
+
+// The editable import draws each soft mask as a layer mask: on the layer it covers, or on a
+// folder around several.
+void pdf_vector_import_turns_soft_masks_into_layer_masks() {
+  const auto form = [](const std::string& extra, const std::string& content) {
+    return "<</Type/XObject/Subtype/Form/BBox[0 0 100 100]" + extra + "/Length " + std::to_string(content.size()) +
+           ">>\nstream\n" + content + "\nendstream";
+  };
+  const auto document_with = [&](const std::string& content, const std::string& gstates,
+                                 const std::vector<std::string>& more, const std::string& xobjects = {}) {
+    std::vector<std::string> objects = {
+        "<</Type/Catalog/Pages 2 0 R>>",
+        "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+        "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]/Contents 4 0 R/Resources<</ExtGState<<" + gstates +
+            "/GN<</SMask/None>>>>/XObject<<" + xobjects + ">>>>>>",
+        "<</Length " + std::to_string(content.size()) + ">>\nstream\n" + content + "\nendstream",
+    };
+    objects.insert(objects.end(), more.begin(), more.end());
+    return read_vectors(build_pdf(objects));
+  };
+  // The mask's value at a document pixel.
+  const auto mask_at = [](const patchy::Layer& layer, int x, int y) -> int {
+    const auto& mask = layer.mask();
+    if (!mask.has_value()) {
+      return -1;
+    }
+    if (!mask->bounds.contains(x, y)) {
+      return mask->default_color;
+    }
+    return mask->pixels.pixel(x - mask->bounds.x, y - mask->bounds.y)[0];
+  };
+  const auto no_mask_notice = [](const patchy::pdf::VectorReadResult& result) {
+    return std::none_of(result.notices.begin(), result.notices.end(),
+                        [](const std::string& text) { return text.find("soft mask") != std::string::npos; });
+  };
+  const std::string luminosity_group = "/Group<</S/Transparency/CS/DeviceGray>>";
+  const std::string two_tone = "1 g 0 0 50 100 re f 0.5 g 50 0 50 100 re f";
+
+  // Luminosity, one object: white shows it, mid gray shows half, outside the group nothing.
+  {
+    const auto result = document_with("0.9 g 0 0 200 100 re f /GM gs 1 0 0 rg 0 0 200 50 re f /GN gs "
+                                      "0 0 1 rg 150 60 50 40 re f",
+                                      "/GM<</SMask<</Type/Mask/S/Luminosity/G 5 0 R>>>>",
+                                      {form(luminosity_group, two_tone)});
+    const auto& layers = std::as_const(result.document).layers();
+    CHECK(layers.size() == 3);
+    CHECK(no_mask_notice(result));
+    if (layers.size() == 3) {
+      CHECK(patchy::layer_is_vector_shape(layers[1]));
+      CHECK(mask_at(layers[1], 10, 80) == 255);
+      CHECK(std::abs(mask_at(layers[1], 70, 80) - 128) <= 1);
+      CHECK(mask_at(layers[1], 150, 80) == 0);
+      const auto& mask = layers[1].mask();
+      CHECK(mask.has_value() && mask->default_color == 0);
+      if (mask.has_value()) {
+        CHECK((mask->bounds == patchy::Rect{0, 0, 100, 100}));
+      }
+      CHECK(!layers[0].mask().has_value() && !layers[2].mask().has_value());
+
+      // The picture: full red, red at half over the 0.9 gray page, the page alone.
+      const patchy::Compositor compositor;
+      const auto flat = compositor.flatten_rgb8(result.document);
+      const auto pixel = [&](int x, int y, int channel) {
+        return static_cast<int>(flat.pixel(x, y)[channel]);
+      };
+      CHECK(pixel(10, 80, 0) == 255 && pixel(10, 80, 1) == 0);
+      CHECK(std::abs(pixel(70, 80, 1) - 115) <= 3);
+      CHECK(std::abs(pixel(120, 80, 1) - 230) <= 1);
+
+      // A layer mask is plain PSD: it is there again after a save and an open.
+      const auto reread = patchy::psd::DocumentIo::read(patchy::psd::DocumentIo::write_layered_rgb8(result.document));
+      const auto& again = std::as_const(reread).layers();
+      CHECK(again.size() == 3);
+      if (again.size() == 3) {
+        CHECK(mask_at(again[1], 10, 80) == 255);
+        CHECK(std::abs(mask_at(again[1], 70, 80) - 128) <= 1);
+        CHECK(mask_at(again[1], 150, 80) == 0);
+      }
+    }
+  }
+  // Alpha: the group's coverage counts, whatever its colour.
+  {
+    const auto result = document_with("/GM gs 1 0 0 rg 0 0 200 100 re f",
+                                      "/GM<</SMask<</Type/Mask/S/Alpha/G 5 0 R>>>>",
+                                      {form("/Group<</S/Transparency>>/Resources<</ExtGState<</H<</ca 0.5>>>>>>",
+                                            "/H gs 0 g 0 0 50 100 re f")});
+    const auto& layers = std::as_const(result.document).layers();
+    CHECK(layers.size() == 1);
+    if (layers.size() == 1) {
+      CHECK(std::abs(mask_at(layers[0], 10, 50) - 128) <= 1);
+      CHECK(mask_at(layers[0], 70, 50) == 0);
+    }
+  }
+  // Two objects under one mask: a Pass Through folder carries it.
+  {
+    const auto result = document_with("/GM gs 1 0 0 rg 0 0 40 40 re f 0 1 0 rg 20 20 40 40 re f /GN gs",
+                                      "/GM<</SMask<</Type/Mask/S/Luminosity/G 5 0 R>>>>",
+                                      {form(luminosity_group, two_tone)});
+    const auto& layers = std::as_const(result.document).layers();
+    CHECK(layers.size() == 1);
+    if (layers.size() == 1) {
+      CHECK(layers[0].kind() == patchy::LayerKind::Group);
+      CHECK(layers[0].blend_mode() == patchy::BlendMode::PassThrough);
+      CHECK(layers[0].children().size() == 2);
+      CHECK(mask_at(layers[0], 10, 80) == 255);
+      for (const auto& child : layers[0].children()) {
+        CHECK(!child.mask().has_value());
+      }
+    }
+  }
+  // A whole group under a mask and a blend mode: the group's folder takes both.
+  {
+    const auto result = document_with(
+        "0.9 g 0 0 200 100 re f /GM gs /Fm0 Do",
+        "/GM<</BM/Multiply/SMask<</Type/Mask/S/Luminosity/G 5 0 R>>>>",
+        {form(luminosity_group, two_tone),
+         form("/Group<</S/Transparency>>", "1 0 0 rg 0 0 40 40 re f 0 1 0 rg 20 20 40 40 re f")},
+        "/Fm0 6 0 R");
+    const auto& layers = std::as_const(result.document).layers();
+    CHECK(layers.size() == 2);
+    if (layers.size() == 2) {
+      CHECK(layers[1].kind() == patchy::LayerKind::Group);
+      CHECK(layers[1].blend_mode() == patchy::BlendMode::Multiply);
+      CHECK(layers[1].children().size() == 2);
+      CHECK(mask_at(layers[1], 10, 80) == 255);
+    }
+  }
+  // A plain group under a mask: a Normal folder, so its objects are one picture to the mask
+  // (a Pass Through folder would fade each one separately).
+  {
+    const auto result = document_with(
+        "0.9 g 0 0 200 100 re f /GM gs /Fm0 Do", "/GM<</SMask<</Type/Mask/S/Luminosity/G 5 0 R>>>>",
+        {form(luminosity_group, "0.5 g 0 0 100 100 re f"),
+         form("/Group<</S/Transparency>>", "1 0 0 rg 0 0 60 60 re f 0 0 1 rg 20 20 60 60 re f")},
+        "/Fm0 6 0 R");
+    const auto& layers = std::as_const(result.document).layers();
+    CHECK(layers.size() == 2);
+    if (layers.size() == 2) {
+      CHECK(layers[1].kind() == patchy::LayerKind::Group);
+      CHECK(layers[1].blend_mode() == patchy::BlendMode::Normal);
+      CHECK(layers[1].children().size() == 2);
+      CHECK(std::abs(mask_at(layers[1], 40, 60) - 128) <= 1);
+      // Where blue covers red, half of blue over the page: no red shows through.
+      const patchy::Compositor compositor;
+      const auto flat = compositor.flatten_rgb8(result.document);
+      CHECK(std::abs(static_cast<int>(flat.pixel(40, 60)[0]) - 115) <= 3);
+      CHECK(std::abs(static_cast<int>(flat.pixel(40, 60)[2]) - 242) <= 3);
+    }
+  }
+  // The backdrop colour is the mask outside what the group paints.
+  {
+    const auto result = document_with("/GM gs 1 0 0 rg 0 0 200 100 re f",
+                                      "/GM<</SMask<</Type/Mask/S/Luminosity/G 5 0 R/BC[1]>>>>",
+                                      {form(luminosity_group, "0 g 0 0 10 10 re f")});
+    const auto& layers = std::as_const(result.document).layers();
+    CHECK(layers.size() == 1);
+    if (layers.size() == 1) {
+      CHECK(mask_at(layers[0], 5, 95) == 0);
+      CHECK(mask_at(layers[0], 50, 50) == 255);
+      CHECK(mask_at(layers[0], 150, 50) == 255);
+    }
+  }
+  // A gradient painted by `sh`: how Illustrator writes an opacity stop and a gradient mask.
+  {
+    const auto result = document_with(
+        "/GM gs 1 0 0 rg 0 0 200 100 re f", "/GM<</SMask<</Type/Mask/S/Luminosity/G 5 0 R>>>>",
+        {form(luminosity_group + "/Resources<</Shading<</Sh0<</ShadingType 2/ColorSpace/DeviceGray/Coords[0 0 100 0]"
+                                 "/Function<</FunctionType 2/Domain[0 1]/C0[0]/C1[1]/N 1>>/Extend[true true]>>>>>>",
+              "/Sh0 sh")});
+    const auto& layers = std::as_const(result.document).layers();
+    CHECK(layers.size() == 1);
+    CHECK(no_mask_notice(result));
+    if (layers.size() == 1) {
+      CHECK(std::abs(mask_at(layers[0], 25, 50) - 64) <= 6);
+      CHECK(std::abs(mask_at(layers[0], 50, 50) - 128) <= 6);
+      CHECK(std::abs(mask_at(layers[0], 75, 50) - 191) <= 6);
+    }
+  }
+  // An image in the mask group (a rasterized effect's mask): sampled under its transform.
+  {
+    const std::string image = "<</Type/XObject/Subtype/Image/Width 2/Height 1/BitsPerComponent 8"
+                              "/ColorSpace/DeviceGray/Length 2>>\nstream\n" +
+                              std::string("\xFF\x00", 2) + "\nendstream";
+    const auto result = document_with(
+        "/GM gs 1 0 0 rg 0 0 200 100 re f", "/GM<</SMask<</Type/Mask/S/Luminosity/G 5 0 R>>>>",
+        {form(luminosity_group + "/Resources<</XObject<</Im0 6 0 R>>>>", "100 0 0 100 0 0 cm /Im0 Do"), image});
+    const auto& layers = std::as_const(result.document).layers();
+    CHECK(layers.size() == 1);
+    if (layers.size() == 1) {
+      CHECK(mask_at(layers[0], 10, 50) == 255);
+      CHECK(mask_at(layers[0], 90, 50) == 0);
+      CHECK(std::abs(mask_at(layers[0], 50, 50) - 128) <= 4);
+    }
+  }
+  // An image with a soft-mask image of its own is masked by that alone (clause 11.6.5.2):
+  // the graphics state's mask does not apply to it.
+  {
+    const auto image = [](const std::string& extra, char sample) {
+      return "<</Type/XObject/Subtype/Image/Width 1/Height 1/BitsPerComponent 8/ColorSpace/DeviceGray" + extra +
+             "/Length 1>>\nstream\n" + std::string(1, sample) + "\nendstream";
+    };
+    const auto result = document_with("/GM gs 100 0 0 100 0 0 cm /Im0 Do",
+                                      "/GM<</SMask<</Type/Mask/S/Luminosity/G 5 0 R>>>>",
+                                      {form(luminosity_group, two_tone), image("/SMask 7 0 R", '\x40'),
+                                       image("", '\x7F')},
+                                      "/Im0 6 0 R");
+    const auto& layers = std::as_const(result.document).layers();
+    CHECK(layers.size() == 1);
+    if (layers.size() == 1) {
+      CHECK(!layers[0].mask().has_value());
+    }
+    CHECK(no_mask_notice(result));
+  }
+  // The mask keeps the place it had when the graphics state was set.
+  {
+    const auto result = document_with("0.5 0 0 0.5 0 0 cm /GM gs 2 0 0 2 0 0 cm 1 0 0 rg 0 0 200 100 re f",
+                                      "/GM<</SMask<</Type/Mask/S/Luminosity/G 5 0 R>>>>",
+                                      {form(luminosity_group, two_tone)});
+    const auto& layers = std::as_const(result.document).layers();
+    CHECK(layers.size() == 1);
+    if (layers.size() == 1) {
+      CHECK(mask_at(layers[0], 10, 90) == 255);
+      CHECK(std::abs(mask_at(layers[0], 35, 90) - 128) <= 1);
+      CHECK(mask_at(layers[0], 60, 90) == 0);
+    }
+  }
+  // What cannot be drawn faithfully is left alone, with the notice: text in the mask, and a
+  // transfer function.
+  {
+    const auto with_text = document_with(
+        "/GM gs 1 0 0 rg 0 0 200 100 re f", "/GM<</SMask<</Type/Mask/S/Luminosity/G 5 0 R>>>>",
+        {form(luminosity_group + "/Resources<</Font<</F1 6 0 R>>>>", "BT /F1 40 Tf 10 30 Td (Hi) Tj ET"),
+         "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"});
+    CHECK(std::as_const(with_text.document).layers().size() == 1);
+    if (std::as_const(with_text.document).layers().size() == 1) {
+      CHECK(!std::as_const(with_text.document).layers()[0].mask().has_value());
+    }
+    CHECK(!no_mask_notice(with_text));
+    CHECK(with_text.has_unmodelled_content);
+
+    const auto with_transfer = document_with(
+        "/GM gs 1 0 0 rg 0 0 200 100 re f", "/GM<</SMask<</Type/Mask/S/Luminosity/G 5 0 R/TR 6 0 R>>>>",
+        {form(luminosity_group, two_tone), "<</FunctionType 2/Domain[0 1]/N 2>>"});
+    CHECK(!no_mask_notice(with_transfer));
+  }
+}
+
+// A stroke's own alpha counts once: the layer carries the object's opacity and the stroke's
+// is relative to it (a 50% stroke used to come in at 25%).
+void pdf_vector_import_applies_stroke_opacity_once() {
+  const std::string content = "/S5 gs 0 0 1 RG 4 w 10 10 40 40 re S\n"              // stroke only, 50%
+                              "/B5 gs 1 0 0 rg 0 0 1 RG 70 10 40 40 re B\n"          // fill and stroke, both 50%
+                              "/M gs 1 0 0 rg 0 0 1 RG 130 10 40 40 re B\n";         // fill 100%, stroke 40%
+  const auto result = read_vectors(build_pdf({
+      "<</Type/Catalog/Pages 2 0 R>>",
+      "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+      "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]/Contents 4 0 R/Resources<</ExtGState<<"
+      "/S5<</CA 0.5/ca 1>>/B5<</CA 0.5/ca 0.5>>/M<</CA 0.4/ca 1>>>>>>>>",
+      "<</Length " + std::to_string(content.size()) + ">>\nstream\n" + content + "\nendstream",
+  }));
+  const auto& layers = std::as_const(result.document).layers();
+  CHECK(layers.size() == 3);
+  if (layers.size() != 3) {
+    return;
+  }
+  const auto stroke_opacity = [](const patchy::Layer& layer) {
+    return layer.vector_shape() != nullptr ? layer.vector_shape()->stroke.opacity : -1.0;
+  };
+  CHECK(std::abs(layers[0].opacity() - 0.5F) < 1e-6F && std::abs(stroke_opacity(layers[0]) - 1.0) < 1e-9);
+  CHECK(std::abs(layers[1].opacity() - 0.5F) < 1e-6F && std::abs(stroke_opacity(layers[1]) - 1.0) < 1e-9);
+  CHECK(std::abs(layers[2].opacity() - 1.0F) < 1e-6F && std::abs(stroke_opacity(layers[2]) - 0.4) < 1e-9);
+}
+
+void illustrator_local_presets_classify_and_read_if_available() {
+  using patchy::formats::IllustratorFileKind;
+  const auto dir = patchy::test::local_fixtures_root() / "illustrator" / "presets";
+  patchy::test::skip_unless_exists(dir);
+  std::filesystem::create_directories("test-artifacts");
+  std::ofstream report("test-artifacts/illustrator-presets.tsv", std::ios::binary | std::ios::trunc);
+  report << "file\tkind\tlayers (shape/text/image)\tnotices or refusal\n";
+  int total = 0;
+  int read = 0;
+  int refused = 0;
+  int without_content = 0;
+  for (const auto& entry : std::filesystem::recursive_directory_iterator(dir)) {
+    auto extension = entry.path().extension().string();
+    std::transform(extension.begin(), extension.end(), extension.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (!entry.is_regular_file() || extension != ".ai") {
+      continue;
+    }
+    ++total;
+    std::ifstream stream(entry.path(), std::ios::binary);
+    CHECK(stream.good());
+    const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+    const auto kind = patchy::formats::classify_illustrator_file(bytes);
+    // Every one of these is a PDF: Illustrator 9 was a long time ago.
+    CHECK(kind == IllustratorFileKind::Pdf || kind == IllustratorFileKind::PdfWithoutContent);
+    report << entry.path().filename().string() << '\t';
+    if (kind == IllustratorFileKind::PdfWithoutContent) {
+      ++without_content;
+      report << "no PDF content\t-\t-\n";
+      continue;
+    }
+    try {
+      const auto result = read_vectors(bytes);
+      ++read;
+      CHECK(!result.document.layers().empty());
+      report << "PDF\t" << result.shape_layers << '/' << result.text_layers << '/' << result.image_layers << '\t';
+      for (const auto& notice : result.notices) {
+        report << notice << " | ";
+      }
+      report << '\n';
+    } catch (const std::exception& error) {
+      // A page with nothing the editable reader can turn into layers: the import then
+      // falls back to the flattened page.
+      ++refused;
+      report << "PDF\trefused\t" << error.what() << '\n';
+    }
+  }
+  report << "total " << total << ", read " << read << ", refused " << refused << ", no PDF content " << without_content
+         << '\n';
+  CHECK(total >= 100);
+  CHECK(read + refused + without_content == total);
+  CHECK(without_content >= 100);
+  CHECK(read >= 1);
+}
+
 void pdf_vector_import_builds_editable_text_layers() {
   const std::string content = "BT /F1 18 Tf 1 0 0 1 20 60 Tm 0 0 1 rg (Hello PDF) Tj ET\n";
   const auto bytes = build_pdf({
@@ -1390,8 +2745,11 @@ void pdf_text_merge_folds_qt_glyph_runs_into_tj() {
   }
   CHECK(as_text(merged).find("<0004> <0004> <0009>") == std::string::npos);
   CHECK(as_text(merged).find("<0004> <0004> <0020>") != std::string::npos);
+  // Unfolded, the reader's own join (issue 778) already gathers the letters that touch:
+  // "a" with the space glyph and "ca" become runs. The tracked gap after the space is
+  // too wide for it, which is what the pass's exact kerning number is for.
   const auto before = read_vectors(bytes);
-  CHECK(before.text_layers == 6);
+  CHECK(before.text_layers == 4);
 
   // A second pass finds nothing left to fold and leaves the bytes alone.
   auto again = merged;
@@ -2602,17 +3960,25 @@ void pdf_pixel_hash_tells_changed_bytes_apart() {
 // Invisible text in the image writer (pdf_hidden_text_tests.cpp), gathered here so the
 // suite's group list needs no new entry.
 std::vector<patchy::test::TestCase> pdf_hidden_text_tests();
+// A PDF's embedded images read on their own (pdf_images_tests.cpp), gathered the same way.
+std::vector<patchy::test::TestCase> pdf_images_tests();
 
 std::vector<patchy::test::TestCase> pdf_tests() {
   auto hidden_text = pdf_hidden_text_tests();
+  auto images = pdf_images_tests();
   std::vector<patchy::test::TestCase> tests{
       {"pdf_lexer_reads_every_object_type", pdf_lexer_reads_every_object_type},
       {"pdf_lexer_survives_damaged_input", pdf_lexer_survives_damaged_input},
       {"pdf_filters_decode_every_supported_codec", pdf_filters_decode_every_supported_codec},
       {"pdf_png_predictor_undoes_row_filters", pdf_png_predictor_undoes_row_filters},
+      {"pdf_png_predictor_rounds_sub_byte_pixels_up_and_keeps_a_partial_row",
+       pdf_png_predictor_rounds_sub_byte_pixels_up_and_keeps_a_partial_row},
+      {"illustrator_file_kinds_are_told_apart", illustrator_file_kinds_are_told_apart},
       {"pdf_file_reads_pages_and_inherited_attributes", pdf_file_reads_pages_and_inherited_attributes},
       {"pdf_file_rebuilds_a_damaged_cross_reference_table", pdf_file_rebuilds_a_damaged_cross_reference_table},
       {"pdf_file_recovers_a_wrong_stream_length", pdf_file_recovers_a_wrong_stream_length},
+      {"pdf_file_recovers_pages_when_a_stale_offset_rebuilds_the_table",
+       pdf_file_recovers_pages_when_a_stale_offset_rebuilds_the_table},
       {"pdf_file_resolves_object_streams", pdf_file_resolves_object_streams},
       {"pdf_font_names_split_subset_tags_and_styles", pdf_font_names_split_subset_tags_and_styles},
       {"pdf_glyph_names_map_to_unicode", pdf_glyph_names_map_to_unicode},
@@ -2627,6 +3993,11 @@ std::vector<patchy::test::TestCase> pdf_tests() {
       {"pdf_interpreter_converts_color_spaces", pdf_interpreter_converts_color_spaces},
       {"pdf_interpreter_extracts_text_runs_with_position", pdf_interpreter_extracts_text_runs_with_position},
       {"pdf_interpreter_applies_kerning_and_spacing_to_text", pdf_interpreter_applies_kerning_and_spacing_to_text},
+      {"pdf_interpreter_joins_letter_by_letter_text_into_one_run",
+       pdf_interpreter_joins_letter_by_letter_text_into_one_run},
+      {"pdf_interpreter_splits_text_runs_at_gaps_and_style_changes",
+       pdf_interpreter_splits_text_runs_at_gaps_and_style_changes},
+      {"pdf_interpreter_announces_transparency_groups", pdf_interpreter_announces_transparency_groups},
       {"pdf_interpreter_recurses_into_form_xobjects", pdf_interpreter_recurses_into_form_xobjects},
       {"pdf_interpreter_reads_images_and_ext_gstate", pdf_interpreter_reads_images_and_ext_gstate},
       {"pdf_interpreter_survives_damaged_content", pdf_interpreter_survives_damaged_content},
@@ -2634,6 +4005,23 @@ std::vector<patchy::test::TestCase> pdf_tests() {
       {"pdf_vector_import_grayscale_and_white_background", pdf_vector_import_grayscale_and_white_background},
       {"pdf_vector_import_builds_shape_layers", pdf_vector_import_builds_shape_layers},
       {"pdf_vector_import_applies_nonzero_holes", pdf_vector_import_applies_nonzero_holes},
+      {"pdf_vector_import_fills_outlines_written_counter_first",
+       pdf_vector_import_fills_outlines_written_counter_first},
+      {"pdf_vector_import_puts_group_blend_modes_on_layers_and_folders",
+       pdf_vector_import_puts_group_blend_modes_on_layers_and_folders},
+      {"pdf_vector_import_scales_dashes_with_the_page", pdf_vector_import_scales_dashes_with_the_page},
+      {"pdf_vector_import_gradients_blend_as_written_and_radials_keep_their_size",
+       pdf_vector_import_gradients_blend_as_written_and_radials_keep_their_size},
+      {"pdf_interpreter_converts_cmyk_through_profiles", pdf_interpreter_converts_cmyk_through_profiles},
+      {"pdf_vector_import_keeps_blend_modes_inside_isolated_groups",
+       pdf_vector_import_keeps_blend_modes_inside_isolated_groups},
+      {"pdf_interpreter_asks_a_resolver_about_unmapped_text", pdf_interpreter_asks_a_resolver_about_unmapped_text},
+      {"pdf_interpreter_places_vertical_text_glyph_by_glyph", pdf_interpreter_places_vertical_text_glyph_by_glyph},
+      {"pdf_interpreter_brackets_soft_masks", pdf_interpreter_brackets_soft_masks},
+      {"pdf_vector_import_turns_soft_masks_into_layer_masks", pdf_vector_import_turns_soft_masks_into_layer_masks},
+      {"pdf_vector_import_applies_stroke_opacity_once", pdf_vector_import_applies_stroke_opacity_once},
+      {"illustrator_local_presets_classify_and_read_if_available",
+       illustrator_local_presets_classify_and_read_if_available},
       {"pdf_vector_import_builds_editable_text_layers", pdf_vector_import_builds_editable_text_layers},
       {"pdf_text_merge_folds_qt_glyph_runs_into_tj", pdf_text_merge_folds_qt_glyph_runs_into_tj},
       {"pdf_vector_import_places_images_as_smart_objects", pdf_vector_import_places_images_as_smart_objects},
@@ -2663,5 +4051,6 @@ std::vector<patchy::test::TestCase> pdf_tests() {
       {"pdf_pixel_hash_tells_changed_bytes_apart", pdf_pixel_hash_tells_changed_bytes_apart},
   };
   tests.insert(tests.end(), std::make_move_iterator(hidden_text.begin()), std::make_move_iterator(hidden_text.end()));
+  tests.insert(tests.end(), std::make_move_iterator(images.begin()), std::make_move_iterator(images.end()));
   return tests;
 }

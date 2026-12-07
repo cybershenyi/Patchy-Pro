@@ -3,6 +3,7 @@
 #include "core/document.hpp"
 
 #include "core/artboard.hpp"
+#include "ui/pdf_image_import.hpp"
 #include "ui/recognize_text_dialog.hpp"
 
 #include <QSize>
@@ -107,6 +108,10 @@ struct PdfImportResult {
   // (recognize_imported_pdf_pages).
   // Never set by the non-interactive load: nothing recognizes without the user asking.
   std::optional<RecognizeTextChoice> ocr;
+  // The dialog's Images choice (docs/pdf-import.md, "Images"): every picked image as its
+  // own untitled document, in list order. When this is not empty nothing else above is
+  // set but `notices` and `import_ms`: no page was imported.
+  std::vector<PdfImportedImage> images;
 };
 
 // The artboard grid "Artboards in one document" lays `pages` pages out on (columns x rows):
@@ -143,6 +148,19 @@ inline constexpr std::string_view kPdfDesktopOnlyMarker = "[pdf-desktop-only]";
   return extension.compare(QStringLiteral("pdf"), Qt::CaseInsensitive) == 0;
 }
 
+// Illustrator's .ai: a PDF file since Illustrator 9 (docs/pdf-import-illustrator.md,
+// "Illustrator .ai files"). Patchy reads the PDF and never writes the name.
+[[nodiscard]] inline bool is_illustrator_extension(const QString& extension) {
+  return extension.compare(QStringLiteral("ai"), Qt::CaseInsensitive) == 0;
+}
+
+// The names a file that OPENS as a PDF goes by: every open route asks this (the viewer,
+// Import PDF, drops, folders, Reopen, thumbnails), so an .ai gets what a .pdf gets.
+// Writing asks is_pdf_extension: Save, Save As and Export know only .pdf.
+[[nodiscard]] inline bool opens_as_pdf_extension(const QString& extension) {
+  return is_pdf_extension(extension) || is_illustrator_extension(extension);
+}
+
 // %PDF- magic. The spec allows the header to sit up to 1024 bytes into the file, and real
 // files do carry leading junk, so scan that window instead of testing offset 0.
 [[nodiscard]] inline bool bytes_look_like_pdf(std::span<const std::uint8_t> bytes) {
@@ -166,6 +184,13 @@ struct PdfImportDialogStart {
   QString password;
   // The Type tool's font, for the Font row of the text recognition options.
   QString type_tool_family;
+  // Reopen replaces one tab with a page of the file, so it offers pages only: the
+  // Pages / Images choice is left out.
+  bool pages_only{false};
+  // The caller asked for the Import PDF dialog itself (the viewer's Edit...): a PDF that
+  // carries Photoshop's layers imports its page like any other, where a plain open gives
+  // the layered document (docs/pdf-photoshop-layers.md).
+  bool import_pages{false};
 };
 
 // The Import PDF dialog: page thumbnails with multi-select, target resolution, annotation

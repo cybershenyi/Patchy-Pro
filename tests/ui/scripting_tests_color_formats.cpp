@@ -28,6 +28,7 @@
 #include "test_harness.hpp"
 #include "ui/ui_test_access.hpp"
 #include "ui_test_support.hpp"
+#include "app_shell_test_support.hpp"
 #include <QAction>
 #include <QFontDatabase>
 #include <QApplication>
@@ -48,6 +49,7 @@
 #endif
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
@@ -62,6 +64,7 @@
 #include <filesystem>
 #include <functional>
 #include <iostream>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -70,6 +73,7 @@
 namespace {
 using namespace patchy::test::ui;
 using namespace patchy::test::ui::scripting_support;
+using patchy::test::ui::app_shell_support::run_preferences_dialog;
 
 // Reads the fields of a DDS header this test cares about (docs/dds.md "Wire layout").
 struct DdsHeaderProbe {
@@ -981,9 +985,8 @@ void ui_cmyk_files_open_in_cmyk_proof() {
 // A flat 8-bit CMYK PSD as Photoshop saves a one-layer document (no layer records, the
 // merged image only), every pixel 75/20/0/0 ink (the separation of #00a0e0), with
 // `profile` as its ICC resource (GitHub issue 220).
-void write_flat_cmyk_psd(const QString& path, std::span<const std::uint8_t> profile) {
-  constexpr std::uint32_t width = 8;
-  constexpr std::uint32_t height = 6;
+void write_flat_cmyk_psd(const QString& path, std::span<const std::uint8_t> profile, std::uint32_t width = 8,
+                         std::uint32_t height = 6) {
   patchy::psd::BigEndianWriter resources;
   for (const char letter : {'8', 'B', 'I', 'M'}) resources.write_u8(static_cast<std::uint8_t>(letter));
   resources.write_u16(1039);
@@ -1206,64 +1209,197 @@ void ui_cmyk_proof_saves_layered_psd_in_cmyk() {
   CHECK(!window.statusBar()->currentMessage().contains(QStringLiteral("in CMYK")));
 }
 
-// Opening a CMYK file into CMYK Proof says once, in a dialog, that the mode is an emulation
-// (Patchy edits in RGB), until "Don't show this again"; the import note says it every time.
-// Scripted opens never show the dialog.
+// The working space these tests proof against. Set it after the window exists: MainWindow's
+// constructor installs the stored choice, which is Adobe's profile on a machine that has it.
+void use_bundled_working_cmyk_space() {
+  patchy::set_working_cmyk_space(patchy::CmykWorkingSpace::from_icc_profile(
+      patchy::ui::bundled_cmyk_profile(), patchy::RenderingIntent::RelativeColorimetric, true));
+}
+
+// The bundled CMYK profile under another description, so a file's profile differs from the
+// working profile on every machine. Only the name changes, in place and at the same length.
+std::vector<std::uint8_t> renamed_bundled_cmyk_profile() {
+  const auto& bundled = patchy::ui::bundled_cmyk_profile();
+  std::vector<std::uint8_t> profile(bundled.begin(), bundled.end());
+  const std::string_view from = "ISO Coated v2 (basICColor)";
+  const std::string_view to = "ISO Coated v2 altered test";
+  CHECK(from.size() == to.size());
+  const auto at = std::search(profile.begin(), profile.end(), from.begin(), from.end());
+  CHECK(at != profile.end());
+  if (at != profile.end()) {
+    std::copy(to.begin(), to.end(), at);
+  }
+  const auto transform = patchy::CmykToRgbTransform::from_icc_profile(profile);
+  CHECK(transform.has_value() && transform->profile_description() == to);
+  return profile;
+}
+
+QString cmyk_open_notice_artifact_dir() {
+  const auto dir = QFileInfo(QStringLiteral("test-artifacts/cmyk-open-notice")).absoluteFilePath();
+  QDir().mkpath(dir);
+  return dir;
+}
+
+// Runs `open` (an interactive open) and answers every dialog it shows with OK. Returns their
+// object names in order; `texts` receives each dialog's text and `capture_prefix`, when not
+// empty, saves each one under test-artifacts/cmyk-open-notice. `dont_show_again` ticks the
+// CMYK Proof notice's check box first.
+QStringList answering_open_dialogs(const std::function<void()>& open, QStringList* texts = nullptr,
+                                   const QString& capture_prefix = QString(), bool dont_show_again = false) {
+  QStringList shown;
+  QTimer poll;
+  poll.setInterval(20);
+  QObject::connect(&poll, &QTimer::timeout, guarded([&shown, texts, capture_prefix, dont_show_again] {
+    for (const auto* name : {"patchyCompatibilityReportDialog", "importNoticesMessageBox",
+                             "cmykProofOpenNoticeDialog"}) {
+      auto* dialog = find_top_level_dialog(QString::fromLatin1(name));
+      if (dialog == nullptr || !dialog->isVisible()) {
+        continue;
+      }
+      QString text;
+      if (auto* box = qobject_cast<QMessageBox*>(dialog)) {
+        text = box->text();
+      } else {
+        for (const auto* label : dialog->findChildren<QLabel*>()) {
+          text += label->text() + QLatin1Char('\n');
+          // Named fields again as "objectName=text", so a test can tell which value is which.
+          if (!label->objectName().isEmpty()) {
+            text += label->objectName() + QLatin1Char('=') + label->text() + QLatin1Char('\n');
+          }
+        }
+        for (const auto* edit : dialog->findChildren<QPlainTextEdit*>()) text += edit->toPlainText() + QLatin1Char('\n');
+        for (const auto* check : dialog->findChildren<QCheckBox*>()) text += check->text() + QLatin1Char('\n');
+      }
+      if (texts != nullptr) {
+        texts->push_back(text);
+      }
+      if (!capture_prefix.isEmpty()) {
+        (void)cmyk_open_notice_artifact_dir();
+        save_widget_artifact("cmyk-open-notice/" + capture_prefix.toStdString() + name, *dialog);
+      }
+      if (auto* check = dialog->findChild<QCheckBox*>(QStringLiteral("cmykProofOpenNoticeDontShowCheck"));
+          check != nullptr && dont_show_again) {
+        check->setChecked(true);
+      }
+      shown.push_back(QString::fromLatin1(name));
+      dialog->accept();
+      return;
+    }
+  }));
+  poll.start();
+  open();
+  QElapsedTimer settle;
+  settle.start();
+  while (settle.elapsed() < 300) {
+    QApplication::processEvents(QEventLoop::AllEvents, 20);
+  }
+  poll.stop();
+  return shown;
+}
+
+// The same for one file opened in `window`.
+QStringList open_answering_dialogs(patchy::ui::MainWindow& window, const QString& path, QStringList* texts = nullptr,
+                                   const QString& capture_prefix = QString(), bool dont_show_again = false) {
+  return answering_open_dialogs(
+      [&window, &path] {
+        window.statusBar()->clearMessage();
+        patchy::ui::MainWindowTestAccess::open_document_path(window, path);
+      },
+      texts, capture_prefix, dont_show_again);
+}
+
+// Opening a CMYK file into CMYK Proof shows one notice that carries every CMYK line (GitHub
+// issue 771) in four parts: the emulation (Patchy edits in RGB), what opening does, what each
+// save writes, and a block naming the file, its CMYK profile and the working CMYK profile.
+// Import Notes repeats none of it while the notice is on; with the notice off only the
+// differing-profile note stays. A script's open never shows the dialog and keeps every line.
 void ui_cmyk_open_explains_cmyk_proof_emulation() {
   const auto previous = patchy::working_cmyk_space();
   const auto key = QStringLiteral("imports/cmykProofOpenNotice");
+  const auto popup_key = QStringLiteral("imports/showPsdWarningsAndInfo");
+  SettingsValueRestorer popup(popup_key);
+  patchy::ui::app_settings().remove(popup_key);
   const auto restore = qScopeGuard([&previous, &key] {
     patchy::set_working_cmyk_space(previous);
     patchy::ui::app_settings().setValue(key, false);  // the suite default (tests/ui/main.cpp)
   });
-  patchy::set_working_cmyk_space(patchy::CmykWorkingSpace::from_icc_profile(
-      patchy::ui::bundled_cmyk_profile(), patchy::RenderingIntent::RelativeColorimetric, true));
   patchy::ui::app_settings().setValue(key, true);
   patchy::ui::MainWindow window;
   show_window(window);
+  use_bundled_working_cmyk_space();
   QTemporaryDir directory;
   CHECK(directory.isValid());
-  const auto source = directory.filePath(QStringLiteral("print.psd"));
-  write_flat_cmyk_psd(source, patchy::ui::bundled_cmyk_profile());
-  // Opens interactively; true when the notice came up. `dont_show` ticks its check box.
-  const auto open_sees_notice = [&window](const QString& path, bool dont_show, QString* text = nullptr) {
-    bool seen = false;
-    // Polled for the whole open: the open pumps events itself before the notice comes up.
-    QTimer poll;
-    poll.setInterval(20);
-    QObject::connect(&poll, &QTimer::timeout, [&poll, &seen, dont_show, text] {
-      auto* dialog = qobject_cast<QDialog*>(find_top_level_dialog(QStringLiteral("cmykProofOpenNoticeDialog")));
-      if (dialog == nullptr) return;
-      poll.stop();
-      seen = true;
-      if (text != nullptr) {
-        for (const auto* label : dialog->findChildren<QLabel*>()) *text += label->text() + QLatin1Char('\n');
-      }
-      auto* check = dialog->findChild<QCheckBox*>(QStringLiteral("cmykProofOpenNoticeDontShowCheck"));
-      CHECK(check != nullptr);
-      check->setChecked(dont_show);
-      dialog->accept();
-    });
-    poll.start();
-    patchy::ui::MainWindowTestAccess::open_document_path(window, path);
-    QApplication::processEvents();
-    poll.stop();
-    return seen;
-  };
-  QString text;
-  CHECK(open_sees_notice(source, false, &text));
+  const auto same = directory.filePath(QStringLiteral("print.psd"));
+  write_flat_cmyk_psd(same, patchy::ui::bundled_cmyk_profile());
+  const auto other = directory.filePath(QStringLiteral("other-profile.psd"));
+  write_flat_cmyk_psd(other, renamed_bundled_cmyk_profile());
+  const auto notice_name = QStringLiteral("cmykProofOpenNoticeDialog");
+  const auto notes = [&window] { return patchy::ui::MainWindowTestAccess::active_session_import_notes(window); };
+
+  // The file's own profile is not the working one: the block at the end names both.
+  QStringList texts;
+  auto shown = open_answering_dialogs(window, other, &texts);
+  CHECK(shown == QStringList{notice_name});
+  const auto text = texts.value(0);
   CHECK(text.contains(QStringLiteral("emulation")));
   CHECK(text.contains(QStringLiteral("edits in RGB")));
+  CHECK(text.contains(QStringLiteral("through the file's own CMYK profile, or through an assumed profile")));
+  CHECK(text.contains(QStringLiteral("Saved as PSD, a CMYK PSD keeps its own CMYK profile")));
+  CHECK(text.contains(QStringLiteral("layers you have not changed keep their original inks")));
+  CHECK(text.contains(QStringLiteral("Saving as JPEG, TIFF or PDF converts to CMYK through the working CMYK profile")));
+  CHECK(text.contains(QStringLiteral("Other formats are saved in RGB.")));
+  CHECK(text.contains(QStringLiteral("File:")));
+  CHECK(text.contains(QStringLiteral("File's CMYK profile:")));
+  CHECK(text.contains(QStringLiteral("Working CMYK profile:")));
+  CHECK(text.contains(QStringLiteral("cmykProofOpenNoticeFileName=other-profile.psd\n")));
+  CHECK(text.contains(QStringLiteral("cmykProofOpenNoticeFileProfile=ISO Coated v2 altered test\n")));
+  CHECK(text.contains(QStringLiteral("cmykProofOpenNoticeWorkingProfile=ISO Coated v2 (basICColor)\n")));
+  // Saving is said once, and the names stay out of the sentences.
+  CHECK(text.count(QStringLiteral("converts to CMYK")) == 2);  // the paragraph, and its named copy
+  CHECK(text.count(QStringLiteral("ISO Coated v2 altered test")) == 2);  // the field, and its named copy
+  CHECK(text.contains(QStringLiteral("Preferences > Application > CMYK")));
   auto* cmyk_action = window.findChild<QAction*>(QStringLiteral("imageModeCmykProofAction"));
   CHECK(cmyk_action != nullptr && cmyk_action->isChecked());
-  // The short note rides the status bar after the CMYK Proof one.
-  CHECK(window.statusBar()->currentMessage().contains(QStringLiteral("more import note")));
+  // Import Notes and the status bar repeat none of it.
+  CHECK(notes().isEmpty());
+  CHECK(!window.statusBar()->currentMessage().contains(QStringLiteral("CMYK")));
   CHECK(patchy::ui::app_settings().value(key, true).toBool());
-  // Shown again until it is turned off; then never.
-  CHECK(open_sees_notice(source, true));
+
+  // A file in the working profile shows both lines too, with the same name.
+  texts.clear();
+  shown = open_answering_dialogs(window, same, &texts);
+  CHECK(shown == QStringList{notice_name});
+  CHECK(texts.value(0).contains(QStringLiteral("cmykProofOpenNoticeFileProfile=ISO Coated v2 (basICColor)\n")));
+  CHECK(texts.value(0).contains(QStringLiteral("cmykProofOpenNoticeWorkingProfile=ISO Coated v2 (basICColor)\n")));
+  CHECK(notes().isEmpty());
+
+  // With the Import Notes popup on too, it has nothing to add.
+  patchy::ui::app_settings().setValue(popup_key, true);
+  shown = open_answering_dialogs(window, other);
+  CHECK(shown == QStringList{notice_name});
+
+  // "Don't show this again" turns the notice off. Then the differing-profile note is the one
+  // CMYK line left, since it still affects saves; a file in the working profile says nothing.
+  shown = open_answering_dialogs(window, same, nullptr, QString(), /*dont_show_again=*/true);
+  CHECK(shown == QStringList{notice_name});
   CHECK(!patchy::ui::app_settings().value(key, true).toBool());
-  CHECK(!open_sees_notice(source, false));
-  // A script's open never shows it, even with the notice on.
+  texts.clear();
+  shown = open_answering_dialogs(window, other, &texts);
+  CHECK(shown == QStringList{QStringLiteral("importNoticesMessageBox")});
+  CHECK(texts.value(0).contains(QStringLiteral("differs from the working CMYK profile")));
+  CHECK(!texts.value(0).contains(QStringLiteral("emulation")));
+  CHECK(!texts.value(0).contains(QStringLiteral("Converted CMYK colors")));
+  CHECK(notes().size() == 1);
+  CHECK(notes().value(0).contains(QStringLiteral(
+      "ISO Coated v2 altered test differs from the working CMYK profile ISO Coated v2 (basICColor)")));
+  CHECK(window.statusBar()->currentMessage().contains(QStringLiteral("differs from the working CMYK profile")));
+  CHECK(cmyk_action->isChecked());
+  shown = open_answering_dialogs(window, same);
+  CHECK(shown.isEmpty());
+  CHECK(notes().isEmpty());
+  patchy::ui::app_settings().remove(popup_key);
+
+  // A script's open never shows the notice, even with it on, so its notes keep every line.
   patchy::ui::app_settings().setValue(key, true);
   bool scripted_seen = false;
   QTimer scripted_poll;
@@ -1278,7 +1414,7 @@ void ui_cmyk_open_explains_cmyk_proof_emulation() {
   auto& host = window.script_engine_host();
   patchy::ui::ScriptEngineHost::RunOptions options;
   options.name = QStringLiteral("cmyk-open-notice");
-  options.args = QStringList{QStringLiteral("path=") + source};
+  options.args = QStringList{QStringLiteral("path=") + other};
   CHECK(host.run_source(QStringLiteral("console.log('opened proof=' + app.open(patchy.args.path).cmykProof);"),
                         options));
   QElapsedTimer timer;
@@ -1290,6 +1426,266 @@ void ui_cmyk_open_explains_cmyk_proof_emulation() {
   CHECK(!host.last_run_had_error());
   CHECK(backlog_contains(window, QStringLiteral("opened proof=true")));
   CHECK(!scripted_seen);
+  const auto scripted_notes = notes().join(QLatin1Char('\n'));
+  CHECK(scripted_notes.contains(QStringLiteral("Converted CMYK colors to RGB using the document's embedded color "
+                                               "profile 'ISO Coated v2 altered test'")));
+  CHECK(scripted_notes.contains(QStringLiteral("differs from the working CMYK profile")));
+}
+
+// A CMYK TIFF gets the same notice with the wording for flat images (GitHub issue 771): its
+// saves all use the working profile, so there is no PSD exception to name.
+void ui_cmyk_image_open_notice_names_the_working_profile() {
+  const auto previous = patchy::working_cmyk_space();
+  const auto key = QStringLiteral("imports/cmykProofOpenNotice");
+  const auto popup_key = QStringLiteral("imports/showPsdWarningsAndInfo");
+  SettingsValueRestorer popup(popup_key);
+  patchy::ui::app_settings().remove(popup_key);
+  const auto restore = qScopeGuard([&previous, &key] {
+    patchy::set_working_cmyk_space(previous);
+    patchy::ui::app_settings().setValue(key, false);  // the suite default (tests/ui/main.cpp)
+  });
+  patchy::ui::app_settings().setValue(key, true);
+  patchy::ui::MainWindow window;
+  show_window(window);
+  use_bundled_working_cmyk_space();
+  QTemporaryDir directory;
+  CHECK(directory.isValid());
+  auto& host = window.script_engine_host();
+  patchy::ui::ScriptEngineHost::RunOptions options;
+  options.name = QStringLiteral("cmyk-tiff-for-notice");
+  options.args = QStringList{QStringLiteral("base=") + directory.path() + QStringLiteral("/print")};
+  options.unattended = true;
+  CHECK(host.run_source(QStringLiteral(R"JS(
+    var d = app.newDocument(24, 16);
+    d.activeLayer.fill('#00a0e0');
+    if (!d.exportAs(patchy.args.base + '.tif', {colorMode: 'cmyk'})) throw Error('tif');
+  )JS"), options));
+  QElapsedTimer timer;
+  timer.start();
+  while (host.run_active() && timer.elapsed() < 60000) {
+    QApplication::processEvents(QEventLoop::AllEvents, 20);
+  }
+  QApplication::processEvents();
+  CHECK(!host.last_run_had_error());
+  const auto tiff = directory.path() + QStringLiteral("/print.tif");
+  CHECK(QFileInfo::exists(tiff));
+
+  // The file carries the bundled profile; the working profile is now another one.
+  patchy::set_working_cmyk_space(patchy::CmykWorkingSpace::from_icc_profile(
+      renamed_bundled_cmyk_profile(), patchy::RenderingIntent::RelativeColorimetric, true));
+  QStringList texts;
+  auto shown = open_answering_dialogs(window, tiff, &texts);
+  CHECK(shown == QStringList{QStringLiteral("cmykProofOpenNoticeDialog")});
+  const auto text = texts.value(0);
+  CHECK(text.contains(QStringLiteral("cmykProofOpenNoticeFileName=print.tif\n")));
+  CHECK(text.contains(QStringLiteral("cmykProofOpenNoticeFileProfile=ISO Coated v2 (basICColor)\n")));
+  CHECK(text.contains(QStringLiteral("cmykProofOpenNoticeWorkingProfile=ISO Coated v2 altered test\n")));
+  CHECK(!text.contains(QStringLiteral("keeps its own CMYK profile")));
+  CHECK(text.contains(
+      QStringLiteral("Saving as PSD, JPEG, TIFF or PDF converts to CMYK through the working CMYK profile")));
+  CHECK(patchy::ui::MainWindowTestAccess::active_session_import_notes(window).isEmpty());
+
+  // A CMYK TIFF with no profile of its own converts through the working profile, and the
+  // block says the file has none.
+  const auto untagged_path = directory.path() + QStringLiteral("/untagged.tif");
+  {
+    QImage untagged(24, 16, QImage::Format_CMYK8888);
+    untagged.fill(0x00403020U);
+    CHECK(untagged.save(untagged_path, "TIFF"));
+  }
+  texts.clear();
+  shown = open_answering_dialogs(window, untagged_path, &texts);
+  CHECK(shown == QStringList{QStringLiteral("cmykProofOpenNoticeDialog")});
+  CHECK(texts.value(0).contains(QStringLiteral("cmykProofOpenNoticeFileName=untagged.tif\n")));
+  CHECK(texts.value(0).contains(
+      QStringLiteral("cmykProofOpenNoticeFileProfile=None (converted through 'ISO Coated v2 altered test')\n")));
+  CHECK(texts.value(0).contains(QStringLiteral("cmykProofOpenNoticeWorkingProfile=ISO Coated v2 altered test\n")));
+  CHECK(patchy::ui::MainWindowTestAccess::active_session_import_notes(window).isEmpty());
+
+  // Notice off: the differing-profile note alone.
+  patchy::ui::app_settings().setValue(key, false);
+  shown = open_answering_dialogs(window, tiff);
+  CHECK(shown.isEmpty());
+  const auto notes = patchy::ui::MainWindowTestAccess::active_session_import_notes(window);
+  CHECK(notes.size() == 1);
+  CHECK(notes.value(0).contains(QStringLiteral("which CMYK saves use")));
+}
+
+// Open Folder (GitHub issue 771): the first file gets its own notice, which names it, and the
+// later files share one that counts them. That one names no file profile, so a later file
+// whose profile differs from the working one keeps that note in its import notes.
+void ui_cmyk_folder_open_counts_the_later_files_in_one_notice() {
+  const auto previous = patchy::working_cmyk_space();
+  const auto key = QStringLiteral("imports/cmykProofOpenNotice");
+  const auto popup_key = QStringLiteral("imports/showPsdWarningsAndInfo");
+  SettingsValueRestorer popup(popup_key);
+  patchy::ui::app_settings().remove(popup_key);
+  const auto restore = qScopeGuard([&previous, &key] {
+    patchy::set_working_cmyk_space(previous);
+    patchy::ui::app_settings().setValue(key, false);  // the suite default (tests/ui/main.cpp)
+  });
+  patchy::ui::app_settings().setValue(key, true);
+  patchy::ui::MainWindow window;
+  show_window(window);
+  use_bundled_working_cmyk_space();
+  QTemporaryDir directory;
+  CHECK(directory.isValid());
+  write_flat_cmyk_psd(directory.filePath(QStringLiteral("a-first.psd")), renamed_bundled_cmyk_profile());
+  write_flat_cmyk_psd(directory.filePath(QStringLiteral("b-second.psd")), renamed_bundled_cmyk_profile());
+  write_flat_cmyk_psd(directory.filePath(QStringLiteral("c-third.psd")), patchy::ui::bundled_cmyk_profile());
+  QStringList texts;
+  int opened = 0;
+  const auto shown = answering_open_dialogs(
+      [&window, &directory, &opened] {
+        opened = patchy::ui::MainWindowTestAccess::open_folder_path(window, directory.path());
+      },
+      &texts);
+  CHECK(opened == 3);
+  const auto notice_name = QStringLiteral("cmykProofOpenNoticeDialog");
+  CHECK((shown == QStringList{notice_name, notice_name}));
+  const auto all = texts.join(QLatin1Char('\n'));
+  // English has no plural catalog, so the source text shows as written.
+  CHECK(all.contains(QStringLiteral("2 CMYK file(s) from this folder opened in Image > Mode > CMYK Proof.")));
+  CHECK(all.contains(QStringLiteral("cmykProofOpenNoticeFileName=a-first.psd\n")));
+  for (const auto& text : texts) {
+    // Only the first file's own notice names the file and its profile; both name the working one.
+    CHECK(text.contains(QStringLiteral("a-first.psd")) ==
+          text.contains(QStringLiteral("cmykProofOpenNoticeFileProfile=ISO Coated v2 altered test\n")));
+    CHECK(text.contains(QStringLiteral("a-first.psd")) != text.contains(QStringLiteral("CMYK file(s) from this folder")));
+    CHECK(text.contains(QStringLiteral("cmykProofOpenNoticeWorkingProfile=ISO Coated v2 (basICColor)\n")));
+    CHECK(text.contains(QStringLiteral("Saved as PSD, a CMYK PSD keeps its own CMYK profile")));
+  }
+  // The notes each file kept, by its title.
+  const auto notes_of = [&window](const QString& title) -> std::optional<QStringList> {
+    for (std::size_t index = 0; index < patchy::ui::MainWindowTestAccess::session_count(window); ++index) {
+      if (patchy::ui::MainWindowTestAccess::session_title(window, index) == title) {
+        patchy::ui::MainWindowTestAccess::activate_session(window, index);
+        QApplication::processEvents();
+        CHECK(patchy::ui::MainWindowTestAccess::session_cmyk_proof(window, index));
+        return patchy::ui::MainWindowTestAccess::active_session_import_notes(window);
+      }
+    }
+    return std::nullopt;
+  };
+  const auto first = notes_of(QStringLiteral("a-first.psd"));
+  CHECK(first.has_value() && first->isEmpty());
+  const auto second = notes_of(QStringLiteral("b-second.psd"));
+  CHECK(second.has_value() && second->size() == 1);
+  CHECK(second.has_value() && second->value(0).contains(QStringLiteral("differs from the working CMYK profile")));
+  const auto third = notes_of(QStringLiteral("c-third.psd"));
+  CHECK(third.has_value() && third->isEmpty());
+}
+
+// Preferences > Application > CMYK has the box for the open notice, on the key the notice's
+// own "Don't show this again" clears (GitHub issue 771).
+void ui_preferences_cmyk_open_notice_checkbox() {
+  const auto key = QStringLiteral("imports/cmykProofOpenNotice");
+  const auto restore = qScopeGuard([&key] {
+    patchy::ui::app_settings().setValue(key, false);  // the suite default (tests/ui/main.cpp)
+  });
+  patchy::ui::MainWindow window;
+  show_window(window);
+  const auto run = [&window](bool expected, bool set_to) {
+    run_preferences_dialog(window, /*accept=*/true, [expected, set_to](QDialog& dialog) {
+      auto* check = dialog.findChild<QCheckBox*>(QStringLiteral("preferencesCmykOpenNoticeCheck"));
+      CHECK(check != nullptr);
+      if (check == nullptr) {
+        return;
+      }
+      CHECK(check->isChecked() == expected);
+      CHECK(check->text().contains(QStringLiteral("CMYK Proof notice")));
+      auto* group = dialog.findChild<QWidget*>(QStringLiteral("preferencesCmykGroup"));
+      CHECK(group != nullptr && group->isAncestorOf(check));
+      check->setChecked(set_to);
+    });
+  };
+  // On unless it was turned off; the box turns it off and back on.
+  patchy::ui::app_settings().remove(key);
+  run(true, true);
+  CHECK(patchy::ui::app_settings().value(key, true).toBool());
+  run(true, false);
+  CHECK(!patchy::ui::app_settings().value(key, true).toBool());
+  run(false, true);
+  CHECK(patchy::ui::app_settings().value(key, false).toBool());
+}
+
+// Captures for the review card (GitHub issue 771): a CMYK PSD whose own profile is not the
+// working one, opened with the Import Notes popup on. Every dialog the open shows is saved
+// under test-artifacts/cmyk-open-notice (with the notice on, then off), with the test file
+// and the Preferences box.
+void ui_cmyk_open_notice_captures() {
+  const auto previous = patchy::working_cmyk_space();
+  const auto key = QStringLiteral("imports/cmykProofOpenNotice");
+  SettingsValueRestorer popup(QStringLiteral("imports/showPsdWarningsAndInfo"));
+  const auto restore = qScopeGuard([&previous, &key] {
+    patchy::set_working_cmyk_space(previous);
+    patchy::ui::app_settings().setValue(key, false);  // the suite default (tests/ui/main.cpp)
+  });
+  patchy::ui::app_settings().setValue(key, true);
+  patchy::ui::app_settings().setValue(QStringLiteral("imports/showPsdWarningsAndInfo"), true);
+  // An earlier run's captures go first: a dialog that no longer shows must not leave its old picture.
+  for (const auto& stale : QDir(cmyk_open_notice_artifact_dir()).entryList({QStringLiteral("*.png")}, QDir::Files)) {
+    QFile::remove(cmyk_open_notice_artifact_dir() + QLatin1Char('/') + stale);
+  }
+  const auto source = cmyk_open_notice_artifact_dir() + QStringLiteral("/CMYK other profile.psd");
+  QFile::remove(source);
+  write_flat_cmyk_psd(source, renamed_bundled_cmyk_profile(), 320, 200);
+  patchy::ui::MainWindow window;
+  show_window(window);
+  use_bundled_working_cmyk_space();
+  auto shown = open_answering_dialogs(window, source, nullptr, QStringLiteral("open-"));
+  CHECK(shown.contains(QStringLiteral("cmykProofOpenNoticeDialog")));
+  patchy::ui::app_settings().setValue(key, false);
+  shown = open_answering_dialogs(window, source, nullptr, QStringLiteral("notice-off-"));
+  CHECK(!shown.contains(QStringLiteral("cmykProofOpenNoticeDialog")));
+  patchy::ui::app_settings().setValue(key, true);
+  // A CMYK TIFF in the same altered profile, for the wording a flat image gets: exported while
+  // that profile is the working one, opened under the bundled one.
+  const auto tiff = cmyk_open_notice_artifact_dir() + QStringLiteral("/CMYK other profile.tif");
+  QFile::remove(tiff);
+  patchy::set_working_cmyk_space(patchy::CmykWorkingSpace::from_icc_profile(
+      renamed_bundled_cmyk_profile(), patchy::RenderingIntent::RelativeColorimetric, true));
+  auto& host = window.script_engine_host();
+  patchy::ui::ScriptEngineHost::RunOptions options;
+  options.name = QStringLiteral("cmyk-tiff-capture");
+  options.args = QStringList{QStringLiteral("path=") + tiff};
+  options.unattended = true;
+  CHECK(host.run_source(QStringLiteral(R"JS(
+    var d = app.newDocument(320, 200);
+    d.activeLayer.fill('#00a0e0');
+    if (!d.exportAs(patchy.args.path, {colorMode: 'cmyk'})) throw Error('tif');
+  )JS"), options));
+  QElapsedTimer timer;
+  timer.start();
+  while (host.run_active() && timer.elapsed() < 60000) {
+    QApplication::processEvents(QEventLoop::AllEvents, 20);
+  }
+  QApplication::processEvents();
+  CHECK(!host.last_run_had_error());
+  use_bundled_working_cmyk_space();
+  QStringList tiff_texts;
+  shown = open_answering_dialogs(window, tiff, &tiff_texts, QStringLiteral("tiff-"));
+  CHECK(shown.contains(QStringLiteral("cmykProofOpenNoticeDialog")));
+  CHECK(tiff_texts.join(QLatin1Char('\n'))
+            .contains(QStringLiteral("cmykProofOpenNoticeFileProfile=ISO Coated v2 altered test\n")));
+  run_preferences_dialog(window, /*accept=*/false, [](QDialog& dialog) {
+    auto* check = dialog.findChild<QCheckBox*>(QStringLiteral("preferencesCmykOpenNoticeCheck"));
+    CHECK(check != nullptr);
+    if (check == nullptr) {
+      return;
+    }
+    CHECK(select_preferences_page(dialog, QStringLiteral("Application")));
+    dialog.resize(std::max(dialog.width(), 900), std::max(dialog.height(), 560));
+    for (auto* parent = check->parentWidget(); parent != nullptr; parent = parent->parentWidget()) {
+      if (auto* scroll = qobject_cast<QScrollArea*>(parent)) {
+        scroll->ensureWidgetVisible(check, 50, 30);
+        break;
+      }
+    }
+    QApplication::processEvents();
+    (void)cmyk_open_notice_artifact_dir();
+    save_widget_artifact("cmyk-open-notice/preferences-cmyk-notice", dialog);
+  });
 }
 
 // The reporter's Photoshop file from GitHub issue 220: a flat 8-bit CMYK PSD. It opens in
@@ -2793,6 +3189,11 @@ std::vector<patchy::test::TestCase> scripting_tests_part2() {
       {"ui_cmyk_psd_opens_in_cmyk_proof", ui_cmyk_psd_opens_in_cmyk_proof},
       {"ui_cmyk_proof_saves_layered_psd_in_cmyk", ui_cmyk_proof_saves_layered_psd_in_cmyk},
       {"ui_cmyk_open_explains_cmyk_proof_emulation", ui_cmyk_open_explains_cmyk_proof_emulation},
+      {"ui_cmyk_image_open_notice_names_the_working_profile", ui_cmyk_image_open_notice_names_the_working_profile},
+      {"ui_cmyk_folder_open_counts_the_later_files_in_one_notice",
+       ui_cmyk_folder_open_counts_the_later_files_in_one_notice},
+      {"ui_preferences_cmyk_open_notice_checkbox", ui_preferences_cmyk_open_notice_checkbox},
+      {"ui_cmyk_open_notice_captures", ui_cmyk_open_notice_captures},
       {"ui_issue_220_photoshop_cmyk_psd_opens_in_cmyk_proof_if_available",
        ui_issue_220_photoshop_cmyk_psd_opens_in_cmyk_proof_if_available},
       {"ui_script_export_cmyk_writes_jpeg_tiff_and_pdf", ui_script_export_cmyk_writes_jpeg_tiff_and_pdf},

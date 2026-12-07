@@ -1374,6 +1374,29 @@ std::vector<Layer> read_layer_info_records(BigEndianReader& layer_reader, std::i
           content.feather = feather;
         }
         if (record.mask->from_rendering) {
+          // Photoshop CS and ImageReady 8 store the fill over the whole layer and leave the
+          // shape to this plane (GitHub #783): such pixels are cut by it here, before they
+          // can stand in as Photoshop's render. A stroke block (CS6 and later) means the
+          // pixels are the finished shape, stroke included, and a plane with mask parameters
+          // or a painted mask beside it is not plain path coverage, so those stay as read.
+          const bool plain_coverage_plane =
+              !record.mask->real_user_mask.has_value() && !record.mask->vector_density.has_value() &&
+              !record.mask->vector_feather.has_value() && !record.mask->user_density.has_value() &&
+              !record.mask->user_feather.has_value() && !record.mask->disabled;
+          if (plain_coverage_plane && !vector_stroke.has_value() && vector_mask_block.has_value() &&
+              !vector_mask_block->disabled) {
+            const auto solid_fill = content.fill.kind == VectorFillKind::Solid
+                                        ? std::optional<RgbColor>(content.fill.color)
+                                        : std::nullopt;
+            if (decoded_mask.has_value()) {
+              cut_uncut_shape_pixels_to_baked_plane(layer, *decoded_mask, solid_fill);
+            } else if (record.mask->bounds.empty()) {
+              // A zero-area plane: its default color is the coverage everywhere.
+              cut_uncut_shape_pixels_to_baked_plane(
+                  layer, LayerMask{record.mask->bounds, PixelBuffer(), record.mask->default_color, false},
+                  solid_fill);
+            }
+          }
           decoded_mask.reset();
         }
       }
@@ -1774,9 +1797,8 @@ Document read_document(std::span<const std::uint8_t> bytes, ReadOptions options)
       if (options.notices != nullptr) {
         if (cmyk_icc_transform.has_value()) {
           const auto& description = cmyk_icc_transform->profile_description();
-          options.notices->push_back(
-              "Converted CMYK colors to RGB using the document's embedded color profile" +
-              (description.empty() ? std::string(".") : " '" + description + "'."));
+          options.notices->push_back(std::string(kCmykEmbeddedProfileNoticePrefix) +
+                                     (description.empty() ? std::string(".") : " '" + description + "'."));
         } else {
           options.notices->push_back(
               "The document's embedded CMYK color profile could not be used; colors were "
@@ -2270,7 +2292,9 @@ Document read_document(std::span<const std::uint8_t> bytes, ReadOptions options)
     convert_document_depth(document, kept_depth);
   }
   if (retain_source_color) {
-    if (options.notices != nullptr) {
+    // Not for CMYK: the file opens in CMYK Proof, whose own notes say which saves write CMYK
+    // (docs/cmyk.md, "Opening").
+    if (options.notices != nullptr && !is_cmyk_color_mode(header.color_mode)) {
       options.notices->push_back(PATCHY_TRANSLATE_NOOP(
           "QObject", "Patchy edits this file in RGB. Unchanged supported layers can be saved in the original "
           "color mode. Content edits or unsupported layers require RGB saving, which can change gradients and adjustments."));

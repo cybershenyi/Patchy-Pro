@@ -321,6 +321,11 @@ const ShapePixelStyle& CanvasWidget::shape_pixel_style() const noexcept {
   return shape_pixel_style_;
 }
 
+QPoint CanvasWidget::live_shape_move_offset(LayerId id) const {
+  if (moving_layer_) for (const auto& layer : moving_layers_) if (layer.id==id) return move_preview_delta_;
+  return {};
+}
+
 void CanvasWidget::set_shape_corner_radius(int radius) noexcept {
   shape_corner_radius_ = std::max(0, radius);
   if (drawing_shape_ && tool_ == CanvasTool::Rectangle) {

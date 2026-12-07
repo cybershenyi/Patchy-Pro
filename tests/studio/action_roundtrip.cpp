@@ -957,11 +957,11 @@ public:
                     .toString()),
             "component identity survives PSD");
     w.open_text_character_dialog();
-    for (int i = 0; i < 6; ++i) {
+    for (int i = 0; i < 7; ++i) {
       auto *b =
           w.findChild<QToolButton *>(QString("characterLayerAlign%1").arg(i));
-      require(b && (i < 3 || b->defaultAction() == w.layer_align_actions_[i]),
-              "six character alignment actions");
+      require(b && b->property("alignment").isValid(),
+              "seven paragraph alignment controls");
     }
     QTimer::singleShot(100, &w, [&] {
       auto *popup = w.findChild<QDialog *>("statusHotkeysPopup");
@@ -1390,9 +1390,9 @@ public:
       });
       strip->customContextMenuRequested(strip->visualItemRect(strip->item(1)).center());
     };
-    use_menu(0);
-    require(strip->count()==2 && w.sessions_.size()==3 && w.active_session()==dst,"remove only from OneStep");
     use_menu(1);
+    require(strip->count()==2 && w.sessions_.size()==3 && w.active_session()==dst,"remove only from OneStep");
+    use_menu(2);
     require(strip->count()==3 && strip->item(1)->data(Qt::UserRole)==first_id,"restore hidden cards in order");
     app_settings().setValue("studio/archiveRoot", dir + "/archive");
     const QDir daily(studio_today_psd_directory());
@@ -3545,8 +3545,28 @@ public:
         auto* credit=list->findChild<QLabel*>("oneStepCredit");
         require(credit && credit->isVisible() && credit->y()>list->viewport()->geometry().bottom(),
                 "OneStep credit stays below scrolling projects");
-        require(list->count()==2 && list->visualItemRect(list->item(1)).height() >
-            list->visualItemRect(list->item(0)).height(), "OneStep uses a taller portrait preview");
+        require(list->count()==2, "two projects for thumbnail layout switching");
+        const int regularWidth=list->width();
+        for (int mode : {0,2,1,2,0,1,2}) {
+          bool chosen=false;
+          QTimer::singleShot(0,list,[&] {
+            auto* popup=qobject_cast<QMenu*>(QApplication::activePopupWidget());
+            if (!popup) return;
+            auto* layouts=popup->actions().front()->menu();
+            if (layouts && layouts->actions().size()==3) {
+              layouts->actions()[mode]->trigger();
+              chosen=true;
+            }
+            popup->close();
+          });
+          list->customContextMenuRequested(QPoint(5,5));
+          QApplication::processEvents();
+          require(chosen && list->property("thumbnailMode").toInt()==mode &&
+                  app_settings().value("studio/oneStepThumbnailMode").toInt()==mode,
+                  "thumbnail right-click selection and saved mode agree");
+          require((mode==2)==(list->width()<regularWidth), "small single column is narrow");
+          require((mode==1)==list->isWrapping(), "only the two-column mode wraps");
+        }
         std::unique_ptr<QMenu> panelMenu(w.createPopupMenu());
         require(panelMenu->actions().front()->text() == QStringLiteral("Show icons only") &&
                 panelMenu->actions().front()->isCheckable(), "icons-only toggle comes first");
@@ -5108,6 +5128,17 @@ public:
     require(boxInkX() > left + 100, "right-align moves the glyphs across a wide text frame");
     w.findChild<QToolButton*>("characterLayerAlign0")->click();
     require(std::abs(boxInkX() - left) <= 1, "left-align restores glyphs inside the same frame");
+    w.edit_text_layer(boxId);
+    editor=w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    const QRect frame=editor->geometry();
+    const QStringList modes{"left","center","right","justify","justifyCenter","justifyRight","justifyAll"};
+    for (int repeat=0;repeat<3;++repeat) for (int i : {4,1,5,2,6,3,0}) {
+      auto* button=w.findChild<QToolButton*>(QString("characterLayerAlign%1").arg(i));
+      require(button && button->isEnabled(),"box supports all seven modes");
+      button->click(); QApplication::processEvents();
+      require(editor->geometry()==frame && w.current_text_alignment_name()==modes[i],"seven modes keep frame fixed");
+    }
+    w.commit_active_text_editor();
     std::cout<<"PASS 30 character panel alignment changes at invariant ink origin "<<anchor.x()<<","<<anchor.y()<<std::endl;
   }
   static void check_template_archive(const QString& dir) {

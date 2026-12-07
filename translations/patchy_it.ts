@@ -17145,6 +17145,154 @@ Spazio disponibile: %5</translation>
         <source>Photoshop Template</source>
         <translation>Modello Photoshop</translation>
     </message>
+    <message>
+        <source>Color Profile</source>
+        <translation>Profilo colore</translation>
+    </message>
+    <message>
+        <source>Don&apos;t ask again (change this in Preferences &gt; Application)</source>
+        <translation>Non chiedere più (puoi cambiarlo in Preferenze &gt; Applicazione)</translation>
+    </message>
+    <message>
+        <source>Open files in another RGB profile this way from now on.</source>
+        <translation>Apri d&apos;ora in poi in questo modo i file con un altro profilo RGB.</translation>
+    </message>
+    <message>
+        <source>Convert to sRGB</source>
+        <translation>Converti in sRGB</translation>
+    </message>
+    <message>
+        <source>Keep Profile</source>
+        <translation>Mantieni profilo</translation>
+    </message>
+    <message>
+        <source>Image %1 could not be read (%2).</source>
+        <translation>Impossibile leggere l&apos;immagine %1 (%2).</translation>
+    </message>
+    <message>
+        <source>The PDF has no image %1.</source>
+        <translation>Il PDF non contiene alcuna immagine %1.</translation>
+    </message>
+    <message>
+        <source>This PDF has no images Patchy can open.</source>
+        <translation>Questo PDF non contiene immagini che Patchy possa aprire.</translation>
+    </message>
+    <message>
+        <source>Select at least one image.</source>
+        <translation>Seleziona almeno un&apos;immagine.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n document(s), each at its image&apos;s own size.</source>
+        <translation>
+            <numerusform>%n documento, con le dimensioni della sua immagine.</numerusform>
+            <numerusform>%n documenti, ciascuno con le dimensioni della propria immagine.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n image(s) in a format Patchy cannot read (JPEG 2000, CCITT or JBIG2) are not listed.</source>
+        <translation>
+            <numerusform>%n immagine in un formato che Patchy non può leggere (JPEG 2000, CCITT o JBIG2) non è elencata.</numerusform>
+            <numerusform>%n immagini in un formato che Patchy non può leggere (JPEG 2000, CCITT o JBIG2) non sono elencate.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Select All Images</source>
+        <translation>Seleziona tutte le immagini</translation>
+    </message>
+    <message>
+        <source>Opening image %1 of %2...</source>
+        <translation>Apertura dell&apos;immagine %1 di %2...</translation>
+    </message>
+    <message>
+        <source>Import stopped after %1 of %2 images.</source>
+        <translation>Importazione interrotta dopo %1 immagini su %2.</translation>
+    </message>
+    <message>
+        <source>The PDF&apos;s Photoshop layer data mixes byte orders</source>
+        <translation>I dati dei livelli Photoshop del PDF mescolano ordini di byte diversi</translation>
+    </message>
+    <message>
+        <source>The PDF&apos;s Photoshop layer data is cut short</source>
+        <translation>I dati dei livelli Photoshop del PDF sono troncati</translation>
+    </message>
+    <message>
+        <source>The PDF&apos;s Photoshop layer data holds no layers</source>
+        <translation>I dati dei livelli Photoshop del PDF non contengono livelli</translation>
+    </message>
+    <message>
+        <source>The PDF&apos;s Photoshop layer data is too large</source>
+        <translation>I dati dei livelli Photoshop del PDF sono troppo grandi</translation>
+    </message>
+    <message>
+        <source>This PDF&apos;s saved channels are stored in a form Patchy cannot read, so they were left out. The layers are complete.</source>
+        <translation>I canali salvati di questo PDF sono memorizzati in una forma che Patchy non sa leggere, quindi sono stati esclusi. I livelli sono completi.</translation>
+    </message>
+    <message>
+        <source>The PDF&apos;s Photoshop data does not say how large the document is</source>
+        <translation>I dati Photoshop del PDF non indicano le dimensioni del documento</translation>
+    </message>
+    <message>
+        <source>Patchy reads a PDF&apos;s Photoshop layers only at 8 or 16 bits</source>
+        <translation>Patchy legge i livelli Photoshop di un PDF solo a 8 o 16 bit</translation>
+    </message>
+    <message>
+        <source>Patchy reads a PDF&apos;s Photoshop layers only in RGB, CMYK, grayscale and Lab documents</source>
+        <translation>Patchy legge i livelli Photoshop di un PDF solo nei documenti RGB, CMYK, in scala di grigi e Lab</translation>
+    </message>
+    <message>
+        <source>Not a PDF file Patchy reads Photoshop layers from</source>
+        <translation>Non è un file PDF da cui Patchy legge i livelli Photoshop</translation>
+    </message>
+    <message>
+        <source>The PDF has no Photoshop layer data</source>
+        <translation>Il PDF non contiene dati dei livelli Photoshop</translation>
+    </message>
+    <message>
+        <source>This PDF was changed after Photoshop saved it. Patchy opened the layers from Photoshop&apos;s last save, which may differ from what the PDF shows now.</source>
+        <translation>Questo PDF è stato modificato dopo il salvataggio da Photoshop. Patchy ha aperto i livelli dell&apos;ultimo salvataggio di Photoshop, che possono differire da ciò che il PDF mostra ora.</translation>
+    </message>
+    <message>
+        <source>The Photoshop layers in this PDF could not be read, so its page was imported as a picture: %1</source>
+        <translation>Non è stato possibile leggere i livelli Photoshop di questo PDF, quindi la sua pagina è stata importata come immagine: %1</translation>
+    </message>
+    <message>
+        <source>Open image transparency as a layer mask</source>
+        <translation>Apri la trasparenza dell&apos;immagine come maschera di livello</translation>
+    </message>
+    <message>
+        <source>An image with transparency opens with its full colors and an editable layer mask that holds the transparency. Saving it as PNG writes the mask back as transparency.</source>
+        <translation>Un&apos;immagine con trasparenza si apre con tutti i suoi colori e una maschera di livello modificabile che contiene la trasparenza. Salvandola come PNG, la maschera viene riscritta come trasparenza.</translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; uses the color profile &apos;%2&apos;. Patchy shows and edits RGB colors as sRGB.</source>
+        <extracomment>%1 is a file name, %2 the name of its color profile, such as Adobe RGB (1998). Keep both in quotes.</extracomment>
+        <translation>&apos;%1&apos; usa il profilo colore &apos;%2&apos;. Patchy mostra e modifica i colori RGB come sRGB.</translation>
+    </message>
+    <message>
+        <source>Click &apos;%1&apos; to make the colors look right here; saves then write sRGB. Click &apos;%2&apos; to leave the file&apos;s color values and profile as they are; the colors can then look dull or shifted in Patchy.</source>
+        <extracomment>%1 and %2 are the names of the dialog&apos;s two buttons (Convert to sRGB, Keep Profile). Keep both in quotes.</extracomment>
+        <translation>Fai clic su &apos;%1&apos; per far apparire corretti i colori qui; i salvataggi scrivono poi in sRGB. Fai clic su &apos;%2&apos; per lasciare invariati i valori di colore e il profilo del file; i colori possono allora apparire spenti o alterati in Patchy.</translation>
+    </message>
+    <message>
+        <source>This Illustrator file was saved without PDF content, so it holds nothing Patchy can read. Open it in Illustrator and save it again with &quot;Create PDF Compatible File&quot; turned on.</source>
+        <translation>Questo file di Illustrator è stato salvato senza contenuto PDF, quindi non contiene nulla che Patchy possa leggere. Aprilo in Illustrator e salvalo di nuovo con l&apos;opzione &quot;Crea file compatibile con PDF&quot; (Create PDF Compatible File) attivata.</translation>
+    </message>
+    <message>
+        <source>This file was saved by Illustrator 8 or older, in a PostScript format that Patchy does not open. Save it again from Illustrator 9 or later, or as a PDF.</source>
+        <translation>Questo file è stato salvato con Illustrator 8 o precedente, in un formato PostScript che Patchy non apre. Salvalo di nuovo da Illustrator 9 o successivo, oppure come PDF.</translation>
+    </message>
+    <message>
+        <source>Illustrator Document</source>
+        <translation>Documento Illustrator</translation>
+    </message>
+    <message>
+        <source>Keep earlier frames</source>
+        <translation>Mantieni i fotogrammi precedenti</translation>
+    </message>
+    <message>
+        <source>Each frame is drawn together with the frames before it, so the last frame shows them all. The layers keep their order in the stack.</source>
+        <translation>Ogni fotogramma viene disegnato insieme a quelli che lo precedono, così l&apos;ultimo li mostra tutti. I livelli mantengono il loro ordine nella pila.</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -18017,6 +18165,18 @@ Spazio disponibile: %5</translation>
     <message>
         <source>Show note</source>
         <translation>Mostra nota</translation>
+    </message>
+    <message>
+        <source>Play selected layers only</source>
+        <translation>Riproduci solo i livelli selezionati</translation>
+    </message>
+    <message>
+        <source>Plays only the layers selected in the Layers panel, hidden ones too, and leaves the other layers as they are. Selecting a group named &quot;all&quot; plays the frames inside it. With fewer than two frames selected, every frame plays. Preview only: export still uses the visible layers.</source>
+        <translation>Riproduce solo i livelli selezionati nel pannello Livelli, anche quelli nascosti, e lascia gli altri livelli come sono. Selezionando un gruppo chiamato &quot;all&quot; vengono riprodotti i fotogrammi al suo interno. Con meno di due fotogrammi selezionati vengono riprodotti tutti. Solo anteprima: l&apos;esportazione usa ancora i livelli visibili.</translation>
+    </message>
+    <message>
+        <source>Each frame stays on screen while the later ones play, so the last frame shows them all. The layers keep their order in the stack. Animated GIF, WebP and PNG export have the same option and share this setting.</source>
+        <translation>Ogni fotogramma resta sullo schermo mentre vengono riprodotti i successivi, così l&apos;ultimo li mostra tutti. I livelli mantengono il loro ordine nella pila. L&apos;esportazione GIF, WebP e PNG animati ha la stessa opzione e condivide questa impostazione.</translation>
     </message>
 </context>
 <context>
@@ -33877,14 +34037,6 @@ Patchy può scaricare l&apos;aggiornamento, sostituire questo AppImage e riavvia
         <translation>Prova CMYK</translation>
     </message>
     <message>
-        <source>This CMYK file is open in Image &gt; Mode &gt; CMYK Proof.</source>
-        <translation>Questo file CMYK è aperto in Immagine &gt; Metodo &gt; Prova CMYK.</translation>
-    </message>
-    <message>
-        <source>CMYK Proof is an emulation. Patchy edits in RGB: it converts the file&apos;s inks to RGB when it opens it, shows the print through the CMYK color profile, and converts back to CMYK when it saves. Colors and ink numbers can therefore differ slightly from a true CMYK editor such as Photoshop. Layers of a CMYK PSD that you do not change keep their original inks.</source>
-        <translation>Prova CMYK è un&apos;emulazione. Patchy lavora in RGB: converte gli inchiostri del file in RGB all&apos;apertura, mostra la stampa tramite il profilo colore CMYK e riconverte in CMYK al salvataggio. Colori e valori degli inchiostri possono quindi differire leggermente da un vero editor CMYK come Photoshop. I livelli di un PSD CMYK che non modifichi mantengono gli inchiostri originali.</translation>
-    </message>
-    <message>
         <source>This document is in CMYK Proof mode, but a TIFF with layers is saved in RGB. Save it in RGB?</source>
         <translation>Questo documento è in modalità Prova CMYK, ma un TIFF con livelli viene salvato in RGB. Salvarlo in RGB?</translation>
     </message>
@@ -34863,14 +35015,6 @@ Patchy può scaricare l&apos;aggiornamento, sostituire questo AppImage e riavvia
     <message>
         <source>Converted from %1 to %2</source>
         <translation>Convertito da %1 a %2</translation>
-    </message>
-    <message>
-        <source>Convert files with other RGB profiles to sRGB when opening</source>
-        <translation>Converti in sRGB all&apos;apertura i file con altri profili RGB</translation>
-    </message>
-    <message>
-        <source>Patchy shows and edits RGB colors as sRGB. Files in Display P3, Adobe RGB or another RGB profile look right only after converting. When disabled, they open with their own values and keep their profile.</source>
-        <translation>Patchy mostra e modifica i colori RGB come sRGB. I file in Display P3, Adobe RGB o un altro profilo RGB appaiono corretti solo dopo la conversione. Se disattivato, si aprono con i propri valori e mantengono il loro profilo.</translation>
     </message>
     <message>
         <source>Convert to Color Pro&amp;file...</source>
@@ -38870,6 +39014,94 @@ L&apos;operazione non può essere annullata. I file stessi non vengono eliminati
         <source>Add Custom Color…</source>
         <translation>Aggiungi colore personalizzato…</translation>
     </message>
+    <message numerus="yes">
+        <source>%n CMYK file(s) from this folder opened in Image &gt; Mode &gt; CMYK Proof.</source>
+        <translation>
+            <numerusform>%n file CMYK di questa cartella è stato aperto in Immagine &gt; Metodo &gt; Prova CMYK.</numerusform>
+            <numerusform>%n file CMYK di questa cartella sono stati aperti in Immagine &gt; Metodo &gt; Prova CMYK.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Don&apos;t show this again (turn it back on in Preferences &gt; Application &gt; CMYK)</source>
+        <translation>Non mostrare più (puoi riattivarlo in Preferenze &gt; Applicazione &gt; CMYK)</translation>
+    </message>
+    <message>
+        <source>Convert to sRGB</source>
+        <translation>Converti in sRGB</translation>
+    </message>
+    <message>
+        <source>Keep the file&apos;s profile</source>
+        <translation>Mantieni il profilo del file</translation>
+    </message>
+    <message>
+        <source>Patchy shows and edits RGB colors as sRGB. Files in Display P3, Adobe RGB or another RGB profile look right only after converting. Keeping opens them with their own values and their profile. Ask every time offers both for each file.</source>
+        <translation>Patchy mostra e modifica i colori RGB come sRGB. I file in Display P3, Adobe RGB o in un altro profilo RGB appaiono corretti solo dopo la conversione. Mantenendo il profilo vengono aperti con i propri valori e il proprio profilo. Chiedi ogni volta offre entrambe le scelte per ogni file.</translation>
+    </message>
+    <message>
+        <source>Opening files in another RGB profile:</source>
+        <translation>Apertura di file con un altro profilo RGB:</translation>
+    </message>
+    <message>
+        <source>Show the CMYK Proof notice when opening a CMYK file</source>
+        <translation>Mostra l&apos;avviso di Prova CMYK all&apos;apertura di un file CMYK</translation>
+    </message>
+    <message>
+        <source>The notice names the profile the file was converted through, says which saves write CMYK, and explains that CMYK Proof is an emulation. When disabled, only a file whose profile differs from the working profile says so, in its import notes.</source>
+        <translation>L&apos;avviso indica il profilo con cui il file è stato convertito, dice quali salvataggi scrivono in CMYK e spiega che Prova CMYK è un&apos;emulazione. Se disattivata, lo segnala solo un file il cui profilo è diverso dal profilo di lavoro, nelle sue note di importazione.</translation>
+    </message>
+    <message>
+        <source>Patchy edits in RGB, so it opens a CMYK file in an emulation of a CMYK mode: Image &gt; Mode &gt; CMYK Proof. Colors and ink numbers can differ slightly from a true CMYK editor such as Photoshop.</source>
+        <translation>Patchy lavora in RGB, quindi apre un file CMYK in un&apos;emulazione di un metodo CMYK: Immagine &gt; Metodo &gt; Prova CMYK. Colori e valori degli inchiostri possono differire leggermente da un vero editor CMYK come Photoshop.</translation>
+    </message>
+    <message>
+        <source>Opening converts the file&apos;s inks to RGB through the file&apos;s own CMYK profile, or through an assumed profile when the file has none. The canvas then shows the colors through the working CMYK profile.</source>
+        <translation>L&apos;apertura converte gli inchiostri del file in RGB tramite il profilo CMYK del file stesso, oppure tramite un profilo presunto quando il file non ne ha uno. Il quadro mostra poi i colori tramite il profilo CMYK di lavoro.</translation>
+    </message>
+    <message>
+        <source>Saving as JPEG, TIFF or PDF converts to CMYK through the working CMYK profile. Other formats are saved in RGB.</source>
+        <translation>Il salvataggio in JPEG, TIFF o PDF converte in CMYK tramite il profilo CMYK di lavoro. Gli altri formati vengono salvati in RGB.</translation>
+    </message>
+    <message>
+        <source>Saving as JPEG, TIFF or PDF converts to CMYK through the working CMYK profile. Other formats are saved in RGB, and so is a PSD of this file. %1</source>
+        <translation>Il salvataggio in JPEG, TIFF o PDF converte in CMYK tramite il profilo CMYK di lavoro. Gli altri formati vengono salvati in RGB, e così anche un PSD di questo file. %1</translation>
+    </message>
+    <message>
+        <source>Saved as PSD, a CMYK PSD keeps its own CMYK profile, and the layers you have not changed keep their original inks. Saving as JPEG, TIFF or PDF converts to CMYK through the working CMYK profile. Other formats are saved in RGB.</source>
+        <translation>Salvato in PSD, un PSD CMYK mantiene il proprio profilo CMYK, e i livelli che non hai modificato mantengono gli inchiostri originali. Il salvataggio in JPEG, TIFF o PDF converte in CMYK tramite il profilo CMYK di lavoro. Gli altri formati vengono salvati in RGB.</translation>
+    </message>
+    <message>
+        <source>Saving as PSD, JPEG, TIFF or PDF converts to CMYK through the working CMYK profile. Other formats are saved in RGB.</source>
+        <translation>Il salvataggio in PSD, JPEG, TIFF o PDF converte in CMYK tramite il profilo CMYK di lavoro. Gli altri formati vengono salvati in RGB.</translation>
+    </message>
+    <message>
+        <source>File:</source>
+        <translation>File:</translation>
+    </message>
+    <message>
+        <source>File&apos;s CMYK profile:</source>
+        <translation>Profilo CMYK del file:</translation>
+    </message>
+    <message>
+        <source>None (converted through &apos;%1&apos;)</source>
+        <translation>Nessuno (convertito tramite &apos;%1&apos;)</translation>
+    </message>
+    <message>
+        <source>Working CMYK profile:</source>
+        <translation>Profilo CMYK di lavoro:</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <extracomment>Status bar, after several files opened together: %1 is a file name, %2 that file&apos;s import note.</extracomment>
+        <translation>%1: %2</translation>
+    </message>
+    <message numerus="yes">
+        <source> (+%n more file(s) with import notes)</source>
+        <extracomment>Follows a file&apos;s import note in the status bar: how many more of the files opened with it have notes.</extracomment>
+        <translation>
+            <numerusform> (+%n altro file con note di importazione)</numerusform>
+            <numerusform> (+%n altri file con note di importazione)</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -42620,6 +42852,10 @@ L&apos;operazione non può essere annullata. I file stessi non vengono eliminati
     <message>
         <source>buildBookPdf cannot make the PDF searchable: %1</source>
         <translation>buildBookPdf non può rendere il PDF ricercabile: %1</translation>
+    </message>
+    <message>
+        <source>openPdfImages numbers must be whole numbers from 1.</source>
+        <translation>I numeri di openPdfImages devono essere interi a partire da 1.</translation>
     </message>
 </context>
 <context>

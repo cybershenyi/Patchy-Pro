@@ -1025,6 +1025,7 @@ public:
   void cancel_pending_pixel_shape();
   // Called when a pending shape appears, changes its box or goes away.
   void set_pending_pixel_shape_changed_callback(std::function<void()> callback);
+  [[nodiscard]] QPoint live_shape_move_offset(LayerId id) const;
   void set_shape_corner_radius(int radius) noexcept;
   [[nodiscard]] int shape_corner_radius() const noexcept;
   void set_fill_opacity(int opacity) noexcept;

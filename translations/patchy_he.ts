@@ -17145,6 +17145,154 @@ Disk space available: %5</translation>
         <source>Photoshop Template</source>
         <translation>תבנית Photoshop</translation>
     </message>
+    <message>
+        <source>Color Profile</source>
+        <translation>פרופיל צבע</translation>
+    </message>
+    <message>
+        <source>Don&apos;t ask again (change this in Preferences &gt; Application)</source>
+        <translation>לא לשאול שוב (ניתן לשנות זאת דרך העדפות &gt; יישום)</translation>
+    </message>
+    <message>
+        <source>Open files in another RGB profile this way from now on.</source>
+        <translation>מעתה קבצים בפרופיל RGB אחר ייפתחו כך.</translation>
+    </message>
+    <message>
+        <source>Convert to sRGB</source>
+        <translation>המרה ל-sRGB</translation>
+    </message>
+    <message>
+        <source>Keep Profile</source>
+        <translation>השארת הפרופיל</translation>
+    </message>
+    <message>
+        <source>Image %1 could not be read (%2).</source>
+        <translation>לא ניתן היה לקרוא את תמונה %1 (%2).</translation>
+    </message>
+    <message>
+        <source>The PDF has no image %1.</source>
+        <translation>ב-PDF אין תמונה %1.</translation>
+    </message>
+    <message>
+        <source>This PDF has no images Patchy can open.</source>
+        <translation>ב-PDF הזה אין תמונות ש-Patchy יכול לפתוח.</translation>
+    </message>
+    <message>
+        <source>Select at least one image.</source>
+        <translation>יש לבחור תמונה אחת לפחות.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n document(s), each at its image&apos;s own size.</source>
+        <translation>
+            <numerusform>מסמך אחד, בגודל המקורי של התמונה.</numerusform>
+            <numerusform>%n מסמכים, כל אחד בגודל המקורי של התמונה שלו.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n image(s) in a format Patchy cannot read (JPEG 2000, CCITT or JBIG2) are not listed.</source>
+        <translation>
+            <numerusform>תמונה אחת בפורמט ש-Patchy אינו יכול לקרוא (JPEG 2000, CCITT או JBIG2) אינה מופיעה ברשימה.</numerusform>
+            <numerusform>%n תמונות בפורמט ש-Patchy אינו יכול לקרוא (JPEG 2000, CCITT או JBIG2) אינן מופיעות ברשימה.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Select All Images</source>
+        <translation>בחירת כל התמונות</translation>
+    </message>
+    <message>
+        <source>Opening image %1 of %2...</source>
+        <translation>פתיחת תמונה %1 מתוך %2...</translation>
+    </message>
+    <message>
+        <source>Import stopped after %1 of %2 images.</source>
+        <translation>הייבוא נעצר אחרי %1 מתוך %2 תמונות.</translation>
+    </message>
+    <message>
+        <source>The PDF&apos;s Photoshop layer data mixes byte orders</source>
+        <translation>נתוני השכבות של Photoshop בקובץ ה-PDF מערבבים סדרי בייטים</translation>
+    </message>
+    <message>
+        <source>The PDF&apos;s Photoshop layer data is cut short</source>
+        <translation>נתוני השכבות של Photoshop בקובץ ה-PDF קטועים</translation>
+    </message>
+    <message>
+        <source>The PDF&apos;s Photoshop layer data holds no layers</source>
+        <translation>נתוני השכבות של Photoshop בקובץ ה-PDF אינם מכילים שכבות</translation>
+    </message>
+    <message>
+        <source>The PDF&apos;s Photoshop layer data is too large</source>
+        <translation>נתוני השכבות של Photoshop בקובץ ה-PDF גדולים מדי</translation>
+    </message>
+    <message>
+        <source>This PDF&apos;s saved channels are stored in a form Patchy cannot read, so they were left out. The layers are complete.</source>
+        <translation>הערוצים השמורים בקובץ PDF זה מאוחסנים בצורה ש-Patchy אינו יכול לקרוא, ולכן הושמטו. השכבות שלמות.</translation>
+    </message>
+    <message>
+        <source>The PDF&apos;s Photoshop data does not say how large the document is</source>
+        <translation>נתוני ה-Photoshop בקובץ ה-PDF אינם מציינים את גודל המסמך</translation>
+    </message>
+    <message>
+        <source>Patchy reads a PDF&apos;s Photoshop layers only at 8 or 16 bits</source>
+        <translation>Patchy קורא שכבות Photoshop מקובץ PDF רק ב-8 או ב-16 סיביות</translation>
+    </message>
+    <message>
+        <source>Patchy reads a PDF&apos;s Photoshop layers only in RGB, CMYK, grayscale and Lab documents</source>
+        <translation>Patchy קורא שכבות Photoshop מקובץ PDF רק במסמכי RGB, CMYK, גווני אפור ו-Lab</translation>
+    </message>
+    <message>
+        <source>Not a PDF file Patchy reads Photoshop layers from</source>
+        <translation>הקובץ אינו קובץ PDF ש-Patchy קורא ממנו שכבות Photoshop</translation>
+    </message>
+    <message>
+        <source>The PDF has no Photoshop layer data</source>
+        <translation>בקובץ ה-PDF אין נתוני שכבות של Photoshop</translation>
+    </message>
+    <message>
+        <source>This PDF was changed after Photoshop saved it. Patchy opened the layers from Photoshop&apos;s last save, which may differ from what the PDF shows now.</source>
+        <translation>קובץ PDF זה שונה לאחר ש-Photoshop שמר אותו. Patchy פתח את השכבות מהשמירה האחרונה של Photoshop, והן עשויות להיות שונות ממה שקובץ ה-PDF מציג כעת.</translation>
+    </message>
+    <message>
+        <source>The Photoshop layers in this PDF could not be read, so its page was imported as a picture: %1</source>
+        <translation>לא ניתן היה לקרוא את שכבות ה-Photoshop בקובץ PDF זה, ולכן העמוד שלו יובא כתמונה: %1</translation>
+    </message>
+    <message>
+        <source>Open image transparency as a layer mask</source>
+        <translation>פתיחת שקיפות התמונה כמסכת שכבה</translation>
+    </message>
+    <message>
+        <source>An image with transparency opens with its full colors and an editable layer mask that holds the transparency. Saving it as PNG writes the mask back as transparency.</source>
+        <translation>תמונה עם שקיפות נפתחת עם מלוא הצבעים שלה ועם מסכת שכבה ניתנת לעריכה שמחזיקה את השקיפות. שמירה כ-PNG כותבת את המסכה בחזרה כשקיפות.</translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; uses the color profile &apos;%2&apos;. Patchy shows and edits RGB colors as sRGB.</source>
+        <extracomment>%1 is a file name, %2 the name of its color profile, such as Adobe RGB (1998). Keep both in quotes.</extracomment>
+        <translation>הקובץ &quot;%1&quot; משתמש בפרופיל הצבע &quot;%2&quot;. Patchy מציג ועורך צבעי RGB כ-sRGB.</translation>
+    </message>
+    <message>
+        <source>Click &apos;%1&apos; to make the colors look right here; saves then write sRGB. Click &apos;%2&apos; to leave the file&apos;s color values and profile as they are; the colors can then look dull or shifted in Patchy.</source>
+        <extracomment>%1 and %2 are the names of the dialog&apos;s two buttons (Convert to sRGB, Keep Profile). Keep both in quotes.</extracomment>
+        <translation>יש ללחוץ על &quot;%1&quot; כדי שהצבעים ייראו נכון כאן; השמירות יכתבו אז sRGB. יש ללחוץ על &quot;%2&quot; כדי להשאיר את ערכי הצבע ואת הפרופיל של הקובץ כפי שהם; הצבעים עשויים אז להיראות דהויים או מוסטים ב-Patchy.</translation>
+    </message>
+    <message>
+        <source>This Illustrator file was saved without PDF content, so it holds nothing Patchy can read. Open it in Illustrator and save it again with &quot;Create PDF Compatible File&quot; turned on.</source>
+        <translation>קובץ Illustrator זה נשמר ללא תוכן PDF, ולכן אין בו דבר ש-Patchy יכול לקרוא. פתחו אותו ב-Illustrator ושמרו אותו שוב כשהאפשרות &quot;Create PDF Compatible File&quot; (יצירת קובץ תואם PDF) מופעלת.</translation>
+    </message>
+    <message>
+        <source>This file was saved by Illustrator 8 or older, in a PostScript format that Patchy does not open. Save it again from Illustrator 9 or later, or as a PDF.</source>
+        <translation>קובץ זה נשמר ב-Illustrator 8 או בגרסה ישנה יותר, בתבנית PostScript ש-Patchy אינו פותח. שמרו אותו שוב מ-Illustrator 9 ואילך, או כ-PDF.</translation>
+    </message>
+    <message>
+        <source>Illustrator Document</source>
+        <translation>מסמך Illustrator</translation>
+    </message>
+    <message>
+        <source>Keep earlier frames</source>
+        <translation>שמירת המסגרות הקודמות</translation>
+    </message>
+    <message>
+        <source>Each frame is drawn together with the frames before it, so the last frame shows them all. The layers keep their order in the stack.</source>
+        <translation>כל מסגרת מצוירת יחד עם המסגרות שלפניה, כך שהמסגרת האחרונה מציגה את כולן. השכבות שומרות על הסדר שלהן בערימת השכבות.</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -18017,6 +18165,18 @@ Disk space available: %5</translation>
     <message>
         <source>Stop</source>
         <translation>עצירה</translation>
+    </message>
+    <message>
+        <source>Play selected layers only</source>
+        <translation>ניגון השכבות שנבחרו בלבד</translation>
+    </message>
+    <message>
+        <source>Plays only the layers selected in the Layers panel, hidden ones too, and leaves the other layers as they are. Selecting a group named &quot;all&quot; plays the frames inside it. With fewer than two frames selected, every frame plays. Preview only: export still uses the visible layers.</source>
+        <translation>מנגן רק את השכבות שנבחרו בחלונית השכבות, גם מוסתרות, ומשאיר את שאר השכבות כפי שהן. בחירה בקבוצה בשם &quot;all&quot; מנגנת את המסגרות שבתוכה. כשנבחרו פחות משתי מסגרות, כל המסגרות מנוגנות. בתצוגה המקדימה בלבד: הייצוא ממשיך להשתמש בשכבות הנראות.</translation>
+    </message>
+    <message>
+        <source>Each frame stays on screen while the later ones play, so the last frame shows them all. The layers keep their order in the stack. Animated GIF, WebP and PNG export have the same option and share this setting.</source>
+        <translation>כל מסגרת נשארת על המסך בזמן שהמסגרות הבאות מנוגנות, כך שהמסגרת האחרונה מציגה את כולן. השכבות שומרות על הסדר שלהן בערימת השכבות. לייצוא של GIF, WebP ו-PNG מונפשים יש אותה אפשרות, והם חולקים את ההגדרה הזו.</translation>
     </message>
 </context>
 <context>
@@ -31633,14 +31793,6 @@ Baked into images: %1.</source>
         <translation>הגהת CMYK</translation>
     </message>
     <message>
-        <source>This CMYK file is open in Image &gt; Mode &gt; CMYK Proof.</source>
-        <translation>קובץ ה-CMYK הזה פתוח במצב תמונה &gt; מצב &gt; הגהת CMYK.</translation>
-    </message>
-    <message>
-        <source>CMYK Proof is an emulation. Patchy edits in RGB: it converts the file&apos;s inks to RGB when it opens it, shows the print through the CMYK color profile, and converts back to CMYK when it saves. Colors and ink numbers can therefore differ slightly from a true CMYK editor such as Photoshop. Layers of a CMYK PSD that you do not change keep their original inks.</source>
-        <translation>הגהת CMYK היא אמולציה. Patchy עורך ב-RGB: הוא ממיר את צבעי הדיו של הקובץ ל-RGB בעת הפתיחה, מציג את ההדפסה דרך פרופיל הצבע של CMYK, וממיר בחזרה ל-CMYK בעת השמירה. לכן הצבעים וערכי הדיו עשויים להיות שונים במעט מאלה של עורך CMYK אמיתי כגון Photoshop. שכבות של PSD ב-CMYK שלא שונו שומרות על צבעי הדיו המקוריים שלהן.</translation>
-    </message>
-    <message>
         <source>Export Multi-Page PDF</source>
         <translation>ייצוא PDF מרובה עמודים</translation>
     </message>
@@ -35819,14 +35971,6 @@ Y: %2
         <translation>כשהאפשרות מושבתת, פתיחת PDF מציגה את תיבת הדו-שיח ייבוא PDF כדי לערוך את העמודים שלו מיד.</translation>
     </message>
     <message>
-        <source>Convert files with other RGB profiles to sRGB when opening</source>
-        <translation>המרת קבצים עם פרופילי RGB אחרים ל-sRGB בעת פתיחה</translation>
-    </message>
-    <message>
-        <source>Patchy shows and edits RGB colors as sRGB. Files in Display P3, Adobe RGB or another RGB profile look right only after converting. When disabled, they open with their own values and keep their profile.</source>
-        <translation>Patchy מציג ועורך צבעי RGB כ-sRGB. קבצים ב-Display P3, ב-Adobe RGB או בפרופיל RGB אחר נראים נכון רק לאחר המרה. כשהאפשרות מושבתת, הם נפתחים עם הערכים שלהם ושומרים על הפרופיל שלהם.</translation>
-    </message>
-    <message>
         <source>Open image transparency as a layer mask</source>
         <translation>פתיחת שקיפות התמונה כמסכת שכבה</translation>
     </message>
@@ -38869,6 +39013,94 @@ Y: %2
     <message>
         <source>Add Custom Color…</source>
         <translation>הוסף צבע מותאם אישית…</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n CMYK file(s) from this folder opened in Image &gt; Mode &gt; CMYK Proof.</source>
+        <translation>
+            <numerusform>נפתח %n קובץ CMYK מתיקייה זו במצב תמונה &gt; מצב &gt; הגהת CMYK.</numerusform>
+            <numerusform>נפתחו %n קובצי CMYK מתיקייה זו במצב תמונה &gt; מצב &gt; הגהת CMYK.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Don&apos;t show this again (turn it back on in Preferences &gt; Application &gt; CMYK)</source>
+        <translation>לא להציג שוב (ניתן להפעיל שוב דרך העדפות &gt; יישום &gt; CMYK)</translation>
+    </message>
+    <message>
+        <source>Convert to sRGB</source>
+        <translation>המרה ל-sRGB</translation>
+    </message>
+    <message>
+        <source>Keep the file&apos;s profile</source>
+        <translation>השארת הפרופיל של הקובץ</translation>
+    </message>
+    <message>
+        <source>Patchy shows and edits RGB colors as sRGB. Files in Display P3, Adobe RGB or another RGB profile look right only after converting. Keeping opens them with their own values and their profile. Ask every time offers both for each file.</source>
+        <translation>Patchy מציג ועורך צבעי RGB כ-sRGB. קבצים ב-Display P3, ב-Adobe RGB או בפרופיל RGB אחר נראים נכון רק לאחר המרה. השארת הפרופיל פותחת אותם עם הערכים שלהם ועם הפרופיל שלהם. &quot;לשאול בכל פעם&quot; מציע את שתי האפשרויות לכל קובץ.</translation>
+    </message>
+    <message>
+        <source>Opening files in another RGB profile:</source>
+        <translation>פתיחת קבצים בפרופיל RGB אחר:</translation>
+    </message>
+    <message>
+        <source>Show the CMYK Proof notice when opening a CMYK file</source>
+        <translation>הצגת ההודעה על הגהת CMYK בעת פתיחת קובץ CMYK</translation>
+    </message>
+    <message>
+        <source>The notice names the profile the file was converted through, says which saves write CMYK, and explains that CMYK Proof is an emulation. When disabled, only a file whose profile differs from the working profile says so, in its import notes.</source>
+        <translation>ההודעה מציינת את הפרופיל שדרכו הומר הקובץ, מפרטת אילו שמירות כותבות CMYK, ומסבירה שהגהת CMYK היא אמולציה. כשהאפשרות מושבתת, רק קובץ שהפרופיל שלו שונה מפרופיל העבודה מציין זאת, בהערות הייבוא שלו.</translation>
+    </message>
+    <message>
+        <source>Patchy edits in RGB, so it opens a CMYK file in an emulation of a CMYK mode: Image &gt; Mode &gt; CMYK Proof. Colors and ink numbers can differ slightly from a true CMYK editor such as Photoshop.</source>
+        <translation>Patchy עורך ב-RGB, ולכן הוא פותח קובץ CMYK באמולציה של מצב CMYK: תמונה &gt; מצב &gt; הגהת CMYK. הצבעים וערכי הדיו עשויים להיות שונים במעט מאלה של עורך CMYK אמיתי כגון Photoshop.</translation>
+    </message>
+    <message>
+        <source>Opening converts the file&apos;s inks to RGB through the file&apos;s own CMYK profile, or through an assumed profile when the file has none. The canvas then shows the colors through the working CMYK profile.</source>
+        <translation>בעת הפתיחה, צבעי הדיו של הקובץ מומרים ל-RGB דרך פרופיל ה-CMYK של הקובץ עצמו, או דרך פרופיל משוער כשלקובץ אין פרופיל. לאחר מכן הקנבס מציג את הצבעים דרך פרופיל העבודה של CMYK.</translation>
+    </message>
+    <message>
+        <source>Saving as JPEG, TIFF or PDF converts to CMYK through the working CMYK profile. Other formats are saved in RGB.</source>
+        <translation>שמירה כ-JPEG, TIFF או PDF ממירה ל-CMYK דרך פרופיל העבודה של CMYK. פורמטים אחרים נשמרים ב-RGB.</translation>
+    </message>
+    <message>
+        <source>Saving as JPEG, TIFF or PDF converts to CMYK through the working CMYK profile. Other formats are saved in RGB, and so is a PSD of this file. %1</source>
+        <translation>שמירה כ-JPEG, TIFF או PDF ממירה ל-CMYK דרך פרופיל העבודה של CMYK. פורמטים אחרים נשמרים ב-RGB, וכך גם PSD של קובץ זה. %1</translation>
+    </message>
+    <message>
+        <source>Saved as PSD, a CMYK PSD keeps its own CMYK profile, and the layers you have not changed keep their original inks. Saving as JPEG, TIFF or PDF converts to CMYK through the working CMYK profile. Other formats are saved in RGB.</source>
+        <translation>PSD ב-CMYK שנשמר כ-PSD שומר על פרופיל ה-CMYK שלו, ושכבות שלא שונו שומרות על צבעי הדיו המקוריים שלהן. שמירה כ-JPEG, TIFF או PDF ממירה ל-CMYK דרך פרופיל העבודה של CMYK. פורמטים אחרים נשמרים ב-RGB.</translation>
+    </message>
+    <message>
+        <source>Saving as PSD, JPEG, TIFF or PDF converts to CMYK through the working CMYK profile. Other formats are saved in RGB.</source>
+        <translation>שמירה כ-PSD, JPEG, TIFF או PDF ממירה ל-CMYK דרך פרופיל העבודה של CMYK. פורמטים אחרים נשמרים ב-RGB.</translation>
+    </message>
+    <message>
+        <source>File:</source>
+        <translation>קובץ:</translation>
+    </message>
+    <message>
+        <source>File&apos;s CMYK profile:</source>
+        <translation>פרופיל ה-CMYK של הקובץ:</translation>
+    </message>
+    <message>
+        <source>None (converted through &apos;%1&apos;)</source>
+        <translation>ללא (הומר דרך &quot;%1&quot;)</translation>
+    </message>
+    <message>
+        <source>Working CMYK profile:</source>
+        <translation>פרופיל העבודה של CMYK:</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <extracomment>Status bar, after several files opened together: %1 is a file name, %2 that file&apos;s import note.</extracomment>
+        <translation>%1: %2</translation>
+    </message>
+    <message numerus="yes">
+        <source> (+%n more file(s) with import notes)</source>
+        <extracomment>Follows a file&apos;s import note in the status bar: how many more of the files opened with it have notes.</extracomment>
+        <translation>
+            <numerusform> (ועוד קובץ אחד עם הערות ייבוא)</numerusform>
+            <numerusform> (ועוד %n קבצים עם הערות ייבוא)</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -42620,6 +42852,10 @@ Y: %2
     <message>
         <source>Put shape layers in a group and apply the vector mask to that group.</source>
         <translation>יש להכניס את שכבות הצורה לקבוצה ולהחיל את המסכה הווקטורית על הקבוצה הזו.</translation>
+    </message>
+    <message>
+        <source>openPdfImages numbers must be whole numbers from 1.</source>
+        <translation>המספרים של openPdfImages חייבים להיות מספרים שלמים החל מ-1.</translation>
     </message>
 </context>
 <context>

@@ -17087,6 +17087,152 @@ Patchy 暫存與復原檔案 %4
         <source>Photoshop Template</source>
         <translation>Photoshop 範本</translation>
     </message>
+    <message>
+        <source>Color Profile</source>
+        <translation>色彩描述檔</translation>
+    </message>
+    <message>
+        <source>Don&apos;t ask again (change this in Preferences &gt; Application)</source>
+        <translation>不再詢問(可在 偏好設定 &gt; 應用程式 中變更)</translation>
+    </message>
+    <message>
+        <source>Open files in another RGB profile this way from now on.</source>
+        <translation>今後都以這種方式開啟使用其他 RGB 描述檔的檔案。</translation>
+    </message>
+    <message>
+        <source>Convert to sRGB</source>
+        <translation>轉換為 sRGB</translation>
+    </message>
+    <message>
+        <source>Keep Profile</source>
+        <translation>保留描述檔</translation>
+    </message>
+    <message>
+        <source>Image %1 could not be read (%2).</source>
+        <translation>無法讀取影像 %1（%2）。</translation>
+    </message>
+    <message>
+        <source>The PDF has no image %1.</source>
+        <translation>此 PDF 沒有影像 %1。</translation>
+    </message>
+    <message>
+        <source>This PDF has no images Patchy can open.</source>
+        <translation>此 PDF 沒有 Patchy 可以開啟的影像。</translation>
+    </message>
+    <message>
+        <source>Select at least one image.</source>
+        <translation>請至少選取一個影像。</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n document(s), each at its image&apos;s own size.</source>
+        <translation>
+            <numerusform>%n 個文件，每個文件採用其影像的原始尺寸。</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n image(s) in a format Patchy cannot read (JPEG 2000, CCITT or JBIG2) are not listed.</source>
+        <translation>
+            <numerusform>有 %n 個影像使用 Patchy 無法讀取的格式（JPEG 2000、CCITT 或 JBIG2），未列出。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Select All Images</source>
+        <translation>選取所有影像</translation>
+    </message>
+    <message>
+        <source>Opening image %1 of %2...</source>
+        <translation>正在開啟第 %1 個影像,共 %2 個...</translation>
+    </message>
+    <message>
+        <source>Import stopped after %1 of %2 images.</source>
+        <translation>匯入在第 %1 個影像（共 %2 個）後停止。</translation>
+    </message>
+    <message>
+        <source>The PDF&apos;s Photoshop layer data mixes byte orders</source>
+        <translation>PDF 中的 Photoshop 圖層資料混用了位元組順序</translation>
+    </message>
+    <message>
+        <source>The PDF&apos;s Photoshop layer data is cut short</source>
+        <translation>PDF 中的 Photoshop 圖層資料不完整</translation>
+    </message>
+    <message>
+        <source>The PDF&apos;s Photoshop layer data holds no layers</source>
+        <translation>PDF 中的 Photoshop 圖層資料不含任何圖層</translation>
+    </message>
+    <message>
+        <source>The PDF&apos;s Photoshop layer data is too large</source>
+        <translation>PDF 中的 Photoshop 圖層資料過大</translation>
+    </message>
+    <message>
+        <source>This PDF&apos;s saved channels are stored in a form Patchy cannot read, so they were left out. The layers are complete.</source>
+        <translation>此 PDF 中儲存的色版採用了 Patchy 無法讀取的形式，因此已略過。圖層完整無缺。</translation>
+    </message>
+    <message>
+        <source>The PDF&apos;s Photoshop data does not say how large the document is</source>
+        <translation>PDF 中的 Photoshop 資料未說明文件的大小</translation>
+    </message>
+    <message>
+        <source>Patchy reads a PDF&apos;s Photoshop layers only at 8 or 16 bits</source>
+        <translation>Patchy 只能讀取 8 位元或 16 位元 PDF 中的 Photoshop 圖層</translation>
+    </message>
+    <message>
+        <source>Patchy reads a PDF&apos;s Photoshop layers only in RGB, CMYK, grayscale and Lab documents</source>
+        <translation>Patchy 只能讀取 RGB、CMYK、灰階和 Lab 文件的 PDF 中的 Photoshop 圖層</translation>
+    </message>
+    <message>
+        <source>Not a PDF file Patchy reads Photoshop layers from</source>
+        <translation>不是 Patchy 可讀取 Photoshop 圖層的 PDF 檔案</translation>
+    </message>
+    <message>
+        <source>The PDF has no Photoshop layer data</source>
+        <translation>PDF 中沒有 Photoshop 圖層資料</translation>
+    </message>
+    <message>
+        <source>This PDF was changed after Photoshop saved it. Patchy opened the layers from Photoshop&apos;s last save, which may differ from what the PDF shows now.</source>
+        <translation>此 PDF 在 Photoshop 儲存之後被修改過。Patchy 開啟的是 Photoshop 上次儲存的圖層，可能與 PDF 現在顯示的內容不同。</translation>
+    </message>
+    <message>
+        <source>The Photoshop layers in this PDF could not be read, so its page was imported as a picture: %1</source>
+        <translation>無法讀取此 PDF 中的 Photoshop 圖層，因此已將其頁面作為影像讀入：%1</translation>
+    </message>
+    <message>
+        <source>Open image transparency as a layer mask</source>
+        <translation>將影像透明度開啟為圖層遮色片</translation>
+    </message>
+    <message>
+        <source>An image with transparency opens with its full colors and an editable layer mask that holds the transparency. Saving it as PNG writes the mask back as transparency.</source>
+        <translation>含透明度的影像會以完整色彩開啟，並帶有一個保存透明度的可編輯圖層遮色片。儲存為 PNG 時，遮色片會重新寫為透明度。</translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; uses the color profile &apos;%2&apos;. Patchy shows and edits RGB colors as sRGB.</source>
+        <extracomment>%1 is a file name, %2 the name of its color profile, such as Adobe RGB (1998). Keep both in quotes.</extracomment>
+        <translation>「%1」使用色彩描述檔「%2」。Patchy 會將 RGB 色彩以 sRGB 顯示和編輯。</translation>
+    </message>
+    <message>
+        <source>Click &apos;%1&apos; to make the colors look right here; saves then write sRGB. Click &apos;%2&apos; to leave the file&apos;s color values and profile as they are; the colors can then look dull or shifted in Patchy.</source>
+        <extracomment>%1 and %2 are the names of the dialog&apos;s two buttons (Convert to sRGB, Keep Profile). Keep both in quotes.</extracomment>
+        <translation>按一下「%1」可讓顏色在這裡正確顯示，之後儲存時會寫入 sRGB。按一下「%2」可讓檔案的顏色值和描述檔保持原樣，但顏色在 Patchy 中可能顯得暗淡或有偏差。</translation>
+    </message>
+    <message>
+        <source>This Illustrator file was saved without PDF content, so it holds nothing Patchy can read. Open it in Illustrator and save it again with &quot;Create PDF Compatible File&quot; turned on.</source>
+        <translation>此 Illustrator 檔案儲存時未包含 PDF 內容，因此其中沒有 Patchy 可以讀取的內容。請在 Illustrator 中開啟它，並在啟用「建立 PDF 相容檔案」(Create PDF Compatible File) 的情況下重新儲存。</translation>
+    </message>
+    <message>
+        <source>This file was saved by Illustrator 8 or older, in a PostScript format that Patchy does not open. Save it again from Illustrator 9 or later, or as a PDF.</source>
+        <translation>此檔案由 Illustrator 8 或更早版本儲存，採用 Patchy 無法開啟的 PostScript 格式。請使用 Illustrator 9 或更新版本重新儲存，或將其儲存為 PDF。</translation>
+    </message>
+    <message>
+        <source>Illustrator Document</source>
+        <translation>Illustrator 文件</translation>
+    </message>
+    <message>
+        <source>Keep earlier frames</source>
+        <translation>保留先前的影格</translation>
+    </message>
+    <message>
+        <source>Each frame is drawn together with the frames before it, so the last frame shows them all. The layers keep their order in the stack.</source>
+        <translation>每個影格都會與它之前的影格一起繪製，因此最後一個影格會顯示所有影格。圖層維持其堆疊順序。</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -17959,6 +18105,18 @@ Patchy 暫存與復原檔案 %4
     <message>
         <source>Show note</source>
         <translation>顯示說明</translation>
+    </message>
+    <message>
+        <source>Play selected layers only</source>
+        <translation>僅播放選取的圖層</translation>
+    </message>
+    <message>
+        <source>Plays only the layers selected in the Layers panel, hidden ones too, and leaves the other layers as they are. Selecting a group named &quot;all&quot; plays the frames inside it. With fewer than two frames selected, every frame plays. Preview only: export still uses the visible layers.</source>
+        <translation>僅播放在圖層面板中選取的圖層（包括隱藏的圖層），其他圖層維持原樣。選取名為 &quot;all&quot; 的群組時，會播放其中的各影格。選取的影格少於兩個時，會播放所有影格。僅限預視：匯出仍只使用可見的圖層。</translation>
+    </message>
+    <message>
+        <source>Each frame stays on screen while the later ones play, so the last frame shows them all. The layers keep their order in the stack. Animated GIF, WebP and PNG export have the same option and share this setting.</source>
+        <translation>每個影格在後面的影格播放時仍保留在畫面上，因此最後一個影格會顯示所有影格。圖層維持其堆疊順序。動畫 GIF、WebP 和 PNG 匯出也有相同的選項，並共用此設定。</translation>
     </message>
 </context>
 <context>
@@ -33759,14 +33917,6 @@ Patchy 可以下載更新、取代這個 AppImage 並重新啟動。在此之前
         <translation>CMYK 校樣</translation>
     </message>
     <message>
-        <source>This CMYK file is open in Image &gt; Mode &gt; CMYK Proof.</source>
-        <translation>此 CMYK 檔案已在影像 &gt; 模式 &gt; CMYK 校樣中開啟。</translation>
-    </message>
-    <message>
-        <source>CMYK Proof is an emulation. Patchy edits in RGB: it converts the file&apos;s inks to RGB when it opens it, shows the print through the CMYK color profile, and converts back to CMYK when it saves. Colors and ink numbers can therefore differ slightly from a true CMYK editor such as Photoshop. Layers of a CMYK PSD that you do not change keep their original inks.</source>
-        <translation>CMYK 校樣是一種模擬。Patchy 在 RGB 中編輯：開啟時將檔案的油墨轉換為 RGB，透過 CMYK 色彩描述檔顯示印刷效果，儲存時再轉換回 CMYK。因此顏色和油墨數值可能與 Photoshop 等真正的 CMYK 編輯器略有不同。CMYK PSD 中未變更的圖層會保留原始油墨。</translation>
-    </message>
-    <message>
         <source>This document is in CMYK Proof mode, but a TIFF with layers is saved in RGB. Save it in RGB?</source>
         <translation>這份文件處於 CMYK 校樣模式，但含圖層的 TIFF 會以 RGB 儲存。要以 RGB 儲存嗎？</translation>
     </message>
@@ -34744,14 +34894,6 @@ Patchy 可以下載更新、取代這個 AppImage 並重新啟動。在此之前
     <message>
         <source>Converted from %1 to %2</source>
         <translation>已從 %1 轉換為 %2</translation>
-    </message>
-    <message>
-        <source>Convert files with other RGB profiles to sRGB when opening</source>
-        <translation>開啟檔案時將其他 RGB 描述檔轉換為 sRGB</translation>
-    </message>
-    <message>
-        <source>Patchy shows and edits RGB colors as sRGB. Files in Display P3, Adobe RGB or another RGB profile look right only after converting. When disabled, they open with their own values and keep their profile.</source>
-        <translation>Patchy 以 sRGB 顯示及編輯 RGB 色彩。Display P3、Adobe RGB 或其他 RGB 描述檔的檔案只有轉換後才會正確顯示。關閉時，檔案會以原本的數值開啟並保留其描述檔。</translation>
     </message>
     <message>
         <source>Convert to Color Pro&amp;file...</source>
@@ -38732,6 +38874,92 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>Add Custom Color…</source>
         <translation>新增自訂顏色…</translation>
     </message>
+    <message numerus="yes">
+        <source>%n CMYK file(s) from this folder opened in Image &gt; Mode &gt; CMYK Proof.</source>
+        <translation>
+            <numerusform>此資料夾中的 %n 個 CMYK 檔案已以影像 &gt; 模式 &gt; CMYK 校樣開啟。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Don&apos;t show this again (turn it back on in Preferences &gt; Application &gt; CMYK)</source>
+        <translation>不再顯示(可在 偏好設定 &gt; 應用程式 &gt; CMYK 中重新開啟)</translation>
+    </message>
+    <message>
+        <source>Convert to sRGB</source>
+        <translation>轉換為 sRGB</translation>
+    </message>
+    <message>
+        <source>Keep the file&apos;s profile</source>
+        <translation>保留檔案的描述檔</translation>
+    </message>
+    <message>
+        <source>Patchy shows and edits RGB colors as sRGB. Files in Display P3, Adobe RGB or another RGB profile look right only after converting. Keeping opens them with their own values and their profile. Ask every time offers both for each file.</source>
+        <translation>Patchy 會將 RGB 色彩以 sRGB 顯示和編輯。使用 Display P3、Adobe RGB 或其他 RGB 描述檔的檔案只有在轉換後才能正確顯示。選擇保留時，會以檔案原有的數值和描述檔開啟。「每次詢問」會讓你為每個檔案選擇。</translation>
+    </message>
+    <message>
+        <source>Opening files in another RGB profile:</source>
+        <translation>開啟使用其他 RGB 描述檔的檔案時:</translation>
+    </message>
+    <message>
+        <source>Show the CMYK Proof notice when opening a CMYK file</source>
+        <translation>開啟 CMYK 檔案時顯示 CMYK 校樣提示</translation>
+    </message>
+    <message>
+        <source>The notice names the profile the file was converted through, says which saves write CMYK, and explains that CMYK Proof is an emulation. When disabled, only a file whose profile differs from the working profile says so, in its import notes.</source>
+        <translation>此提示會說明檔案轉換所用的描述檔、哪些儲存會寫入 CMYK，並說明 CMYK 校樣是一種模擬。停用時，只有描述檔與工作描述檔不同的檔案才會在其匯入備註中註明這一點。</translation>
+    </message>
+    <message>
+        <source>Patchy edits in RGB, so it opens a CMYK file in an emulation of a CMYK mode: Image &gt; Mode &gt; CMYK Proof. Colors and ink numbers can differ slightly from a true CMYK editor such as Photoshop.</source>
+        <translation>Patchy 在 RGB 中編輯，因此會以一種模擬的 CMYK 模式開啟 CMYK 檔案：影像 &gt; 模式 &gt; CMYK 校樣。顏色和油墨數值可能與 Photoshop 等真正的 CMYK 編輯器略有不同。</translation>
+    </message>
+    <message>
+        <source>Opening converts the file&apos;s inks to RGB through the file&apos;s own CMYK profile, or through an assumed profile when the file has none. The canvas then shows the colors through the working CMYK profile.</source>
+        <translation>開啟時，檔案的油墨會透過檔案本身的 CMYK 描述檔轉換為 RGB；檔案沒有描述檔時，則透過假設的描述檔轉換。之後畫布會透過工作 CMYK 描述檔顯示顏色。</translation>
+    </message>
+    <message>
+        <source>Saving as JPEG, TIFF or PDF converts to CMYK through the working CMYK profile. Other formats are saved in RGB.</source>
+        <translation>儲存為 JPEG、TIFF 或 PDF 時會透過工作 CMYK 描述檔轉換為 CMYK。其他格式會以 RGB 儲存。</translation>
+    </message>
+    <message>
+        <source>Saving as JPEG, TIFF or PDF converts to CMYK through the working CMYK profile. Other formats are saved in RGB, and so is a PSD of this file. %1</source>
+        <translation>儲存為 JPEG、TIFF 或 PDF 時會透過工作 CMYK 描述檔轉換為 CMYK。其他格式會以 RGB 儲存，此檔案的 PSD 也是如此。%1</translation>
+    </message>
+    <message>
+        <source>Saved as PSD, a CMYK PSD keeps its own CMYK profile, and the layers you have not changed keep their original inks. Saving as JPEG, TIFF or PDF converts to CMYK through the working CMYK profile. Other formats are saved in RGB.</source>
+        <translation>CMYK PSD 儲存為 PSD 時會保留檔案本身的 CMYK 描述檔，未變更的圖層會保留原始油墨。儲存為 JPEG、TIFF 或 PDF 時會透過工作 CMYK 描述檔轉換為 CMYK。其他格式會以 RGB 儲存。</translation>
+    </message>
+    <message>
+        <source>Saving as PSD, JPEG, TIFF or PDF converts to CMYK through the working CMYK profile. Other formats are saved in RGB.</source>
+        <translation>儲存為 PSD、JPEG、TIFF 或 PDF 時會透過工作 CMYK 描述檔轉換為 CMYK。其他格式會以 RGB 儲存。</translation>
+    </message>
+    <message>
+        <source>File:</source>
+        <translation>檔案:</translation>
+    </message>
+    <message>
+        <source>File&apos;s CMYK profile:</source>
+        <translation>檔案的 CMYK 描述檔:</translation>
+    </message>
+    <message>
+        <source>None (converted through &apos;%1&apos;)</source>
+        <translation>無（透過「%1」轉換）</translation>
+    </message>
+    <message>
+        <source>Working CMYK profile:</source>
+        <translation>工作 CMYK 描述檔:</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <extracomment>Status bar, after several files opened together: %1 is a file name, %2 that file&apos;s import note.</extracomment>
+        <translation>%1：%2</translation>
+    </message>
+    <message numerus="yes">
+        <source> (+%n more file(s) with import notes)</source>
+        <extracomment>Follows a file&apos;s import note in the status bar: how many more of the files opened with it have notes.</extracomment>
+        <translation>
+            <numerusform> (另有 %n 個檔案有匯入備註)</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -42477,6 +42705,10 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>buildBookPdf cannot make the PDF searchable: %1</source>
         <translation>buildBookPdf 無法讓 PDF 可搜尋：%1</translation>
+    </message>
+    <message>
+        <source>openPdfImages numbers must be whole numbers from 1.</source>
+        <translation>openPdfImages 的編號必須是從 1 開始的整數。</translation>
     </message>
 </context>
 <context>

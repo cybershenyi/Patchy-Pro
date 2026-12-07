@@ -52,6 +52,7 @@ private:
   QToolButton* close_button_{};
   QLabel* credit_{};
   void layoutCredit();
+  void set_thumbnail_mode(int mode,bool user);
   QTabWidget* tabs_;
   QPropertyAnimation* slide_;
   QList<qint64> order_;

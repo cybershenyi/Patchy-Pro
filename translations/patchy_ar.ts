@@ -17377,6 +17377,162 @@ Disk space available: %5</translation>
         <source>Photoshop Template</source>
         <translation>قالب Photoshop</translation>
     </message>
+    <message>
+        <source>Color Profile</source>
+        <translation>ملف تعريف الألوان</translation>
+    </message>
+    <message>
+        <source>Don&apos;t ask again (change this in Preferences &gt; Application)</source>
+        <translation>عدم السؤال مرة أخرى (يمكن تغيير ذلك من التفضيلات &gt; التطبيق)</translation>
+    </message>
+    <message>
+        <source>Open files in another RGB profile this way from now on.</source>
+        <translation>فتح الملفات ذات ملف تعريف RGB آخر بهذه الطريقة من الآن فصاعدا.</translation>
+    </message>
+    <message>
+        <source>Convert to sRGB</source>
+        <translation>تحويل إلى sRGB</translation>
+    </message>
+    <message>
+        <source>Keep Profile</source>
+        <translation>الإبقاء على ملف التعريف</translation>
+    </message>
+    <message>
+        <source>Image %1 could not be read (%2).</source>
+        <translation>تعذرت قراءة الصورة %1 (%2).</translation>
+    </message>
+    <message>
+        <source>The PDF has no image %1.</source>
+        <translation>لا يحتوي ملف PDF على الصورة %1.</translation>
+    </message>
+    <message>
+        <source>This PDF has no images Patchy can open.</source>
+        <translation>لا يحتوي ملف PDF هذا على صور يستطيع Patchy فتحها.</translation>
+    </message>
+    <message>
+        <source>Select at least one image.</source>
+        <translation>حدد صورة واحدة على الأقل.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n document(s), each at its image&apos;s own size.</source>
+        <translation>
+            <numerusform>لا توجد مستندات.</numerusform>
+            <numerusform>مستند واحد بحجم صورته الأصلي.</numerusform>
+            <numerusform>مستندان، كل منهما بحجم صورته الأصلي.</numerusform>
+            <numerusform>%n مستندات، كل منها بحجم صورته الأصلي.</numerusform>
+            <numerusform>%n مستندا، كل منها بحجم صورته الأصلي.</numerusform>
+            <numerusform>%n مستند، كل منها بحجم صورته الأصلي.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n image(s) in a format Patchy cannot read (JPEG 2000, CCITT or JBIG2) are not listed.</source>
+        <translation>
+            <numerusform>لا توجد صور غير مدرجة.</numerusform>
+            <numerusform>صورة واحدة بتنسيق لا يستطيع Patchy قراءته (JPEG 2000 أو CCITT أو JBIG2) غير مدرجة.</numerusform>
+            <numerusform>صورتان بتنسيق لا يستطيع Patchy قراءته (JPEG 2000 أو CCITT أو JBIG2) غير مدرجتين.</numerusform>
+            <numerusform>%n صور بتنسيق لا يستطيع Patchy قراءته (JPEG 2000 أو CCITT أو JBIG2) غير مدرجة.</numerusform>
+            <numerusform>%n صورة بتنسيق لا يستطيع Patchy قراءته (JPEG 2000 أو CCITT أو JBIG2) غير مدرجة.</numerusform>
+            <numerusform>%n صورة بتنسيق لا يستطيع Patchy قراءته (JPEG 2000 أو CCITT أو JBIG2) غير مدرجة.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Select All Images</source>
+        <translation>تحديد كل الصور</translation>
+    </message>
+    <message>
+        <source>Opening image %1 of %2...</source>
+        <translation>جارٍ فتح الصورة %1 من %2...</translation>
+    </message>
+    <message>
+        <source>Import stopped after %1 of %2 images.</source>
+        <translation>توقف الاستيراد؛ الصور المستوردة: %1 من %2.</translation>
+    </message>
+    <message>
+        <source>The PDF&apos;s Photoshop layer data mixes byte orders</source>
+        <translation>بيانات طبقات Photoshop في ملف PDF تخلط بين ترتيبين للبايتات</translation>
+    </message>
+    <message>
+        <source>The PDF&apos;s Photoshop layer data is cut short</source>
+        <translation>بيانات طبقات Photoshop في ملف PDF مبتورة</translation>
+    </message>
+    <message>
+        <source>The PDF&apos;s Photoshop layer data holds no layers</source>
+        <translation>بيانات طبقات Photoshop في ملف PDF لا تحتوي على أي طبقة</translation>
+    </message>
+    <message>
+        <source>The PDF&apos;s Photoshop layer data is too large</source>
+        <translation>بيانات طبقات Photoshop في ملف PDF كبيرة جدا</translation>
+    </message>
+    <message>
+        <source>This PDF&apos;s saved channels are stored in a form Patchy cannot read, so they were left out. The layers are complete.</source>
+        <translation>القنوات المحفوظة في ملف PDF هذا مخزنة بشكل لا يستطيع Patchy قراءته، فتم استبعادها. الطبقات كاملة.</translation>
+    </message>
+    <message>
+        <source>The PDF&apos;s Photoshop data does not say how large the document is</source>
+        <translation>بيانات Photoshop في ملف PDF لا تذكر حجم المستند</translation>
+    </message>
+    <message>
+        <source>Patchy reads a PDF&apos;s Photoshop layers only at 8 or 16 bits</source>
+        <translation>يقرأ Patchy طبقات Photoshop في ملف PDF بعمق 8 بت أو 16 بت فقط</translation>
+    </message>
+    <message>
+        <source>Patchy reads a PDF&apos;s Photoshop layers only in RGB, CMYK, grayscale and Lab documents</source>
+        <translation>يقرأ Patchy طبقات Photoshop في ملف PDF في مستندات RGB و CMYK وتدرج الرمادي و Lab فقط</translation>
+    </message>
+    <message>
+        <source>Not a PDF file Patchy reads Photoshop layers from</source>
+        <translation>ليس ملف PDF يقرأ Patchy طبقات Photoshop منه</translation>
+    </message>
+    <message>
+        <source>The PDF has no Photoshop layer data</source>
+        <translation>ملف PDF لا يحتوي على بيانات طبقات Photoshop</translation>
+    </message>
+    <message>
+        <source>This PDF was changed after Photoshop saved it. Patchy opened the layers from Photoshop&apos;s last save, which may differ from what the PDF shows now.</source>
+        <translation>تم تغيير ملف PDF هذا بعد أن حفظه Photoshop. فتح Patchy الطبقات من آخر حفظ قام به Photoshop، وقد تختلف عما يعرضه ملف PDF الآن.</translation>
+    </message>
+    <message>
+        <source>The Photoshop layers in this PDF could not be read, so its page was imported as a picture: %1</source>
+        <translation>تعذرت قراءة طبقات Photoshop في ملف PDF هذا، فتم استيراد صفحته كصورة: %1</translation>
+    </message>
+    <message>
+        <source>Open image transparency as a layer mask</source>
+        <translation>فتح شفافية الصورة كقناع طبقة</translation>
+    </message>
+    <message>
+        <source>An image with transparency opens with its full colors and an editable layer mask that holds the transparency. Saving it as PNG writes the mask back as transparency.</source>
+        <translation>تفتح الصورة ذات الشفافية بألوانها الكاملة مع قناع طبقة قابل للتحرير يحمل الشفافية. عند حفظها بتنسيق PNG يكتب القناع من جديد كشفافية.</translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; uses the color profile &apos;%2&apos;. Patchy shows and edits RGB colors as sRGB.</source>
+        <extracomment>%1 is a file name, %2 the name of its color profile, such as Adobe RGB (1998). Keep both in quotes.</extracomment>
+        <translation>يستخدم &quot;%1&quot; ملف تعريف الألوان &quot;%2&quot;. يعرض Patchy ألوان RGB ويحررها على أنها sRGB.</translation>
+    </message>
+    <message>
+        <source>Click &apos;%1&apos; to make the colors look right here; saves then write sRGB. Click &apos;%2&apos; to leave the file&apos;s color values and profile as they are; the colors can then look dull or shifted in Patchy.</source>
+        <extracomment>%1 and %2 are the names of the dialog&apos;s two buttons (Convert to sRGB, Keep Profile). Keep both in quotes.</extracomment>
+        <translation>انقر على &quot;%1&quot; لتبدو الألوان صحيحة هنا؛ وتكتب عمليات الحفظ بعد ذلك sRGB. انقر على &quot;%2&quot; لترك قيم ألوان الملف وملف تعريفه كما هي؛ وعندئذ قد تبدو الألوان باهتة أو منزاحة في Patchy.</translation>
+    </message>
+    <message>
+        <source>This Illustrator file was saved without PDF content, so it holds nothing Patchy can read. Open it in Illustrator and save it again with &quot;Create PDF Compatible File&quot; turned on.</source>
+        <translation>تم حفظ ملف Illustrator هذا بدون محتوى PDF، لذا لا يحتوي على شيء يستطيع Patchy قراءته. افتحه في Illustrator واحفظه مرة أخرى مع تفعيل خيار &quot;Create PDF Compatible File&quot; (إنشاء ملف متوافق مع PDF).</translation>
+    </message>
+    <message>
+        <source>This file was saved by Illustrator 8 or older, in a PostScript format that Patchy does not open. Save it again from Illustrator 9 or later, or as a PDF.</source>
+        <translation>تم حفظ هذا الملف بواسطة Illustrator 8 أو إصدار أقدم، بتنسيق PostScript الذي لا يفتحه Patchy. احفظه مرة أخرى من Illustrator 9 أو إصدار أحدث، أو بتنسيق PDF.</translation>
+    </message>
+    <message>
+        <source>Illustrator Document</source>
+        <translation>مستند Illustrator</translation>
+    </message>
+    <message>
+        <source>Keep earlier frames</source>
+        <translation>إبقاء الإطارات السابقة</translation>
+    </message>
+    <message>
+        <source>Each frame is drawn together with the frames before it, so the last frame shows them all. The layers keep their order in the stack.</source>
+        <translation>يرسم كل إطار مع الإطارات التي تسبقه، فيعرض الإطار الأخير جميع الإطارات. تحتفظ الطبقات بترتيبها في تراص الطبقات.</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -18249,6 +18405,18 @@ Disk space available: %5</translation>
     <message>
         <source>Stop</source>
         <translation>إيقاف</translation>
+    </message>
+    <message>
+        <source>Play selected layers only</source>
+        <translation>تشغيل الطبقات المحددة فقط</translation>
+    </message>
+    <message>
+        <source>Plays only the layers selected in the Layers panel, hidden ones too, and leaves the other layers as they are. Selecting a group named &quot;all&quot; plays the frames inside it. With fewer than two frames selected, every frame plays. Preview only: export still uses the visible layers.</source>
+        <translation>يشغل فقط الطبقات المحددة في لوحة الطبقات، حتى المخفية منها، ويترك الطبقات الأخرى كما هي. تحديد مجموعة مسماة &quot;all&quot; يشغل الإطارات التي بداخلها. عند تحديد أقل من إطارين تشغل كل الإطارات. للمعاينة فقط: التصدير يظل يستخدم الطبقات المرئية.</translation>
+    </message>
+    <message>
+        <source>Each frame stays on screen while the later ones play, so the last frame shows them all. The layers keep their order in the stack. Animated GIF, WebP and PNG export have the same option and share this setting.</source>
+        <translation>يبقى كل إطار على الشاشة أثناء تشغيل الإطارات التالية، فيعرض الإطار الأخير جميع الإطارات. تحتفظ الطبقات بترتيبها في تراص الطبقات. لتصدير GIF و WebP و PNG المتحركة الخيار نفسه، ويشترك معها في هذا الإعداد.</translation>
     </message>
 </context>
 <context>
@@ -32021,14 +32189,6 @@ Baked into images: %1.</source>
         <translation>تجربة CMYK</translation>
     </message>
     <message>
-        <source>This CMYK file is open in Image &gt; Mode &gt; CMYK Proof.</source>
-        <translation>ملف CMYK هذا مفتوح في صورة &gt; الوضع &gt; تجربة CMYK.</translation>
-    </message>
-    <message>
-        <source>CMYK Proof is an emulation. Patchy edits in RGB: it converts the file&apos;s inks to RGB when it opens it, shows the print through the CMYK color profile, and converts back to CMYK when it saves. Colors and ink numbers can therefore differ slightly from a true CMYK editor such as Photoshop. Layers of a CMYK PSD that you do not change keep their original inks.</source>
-        <translation>تجربة CMYK محاكاة. يحرر Patchy بألوان RGB: يحوّل أحبار الملف إلى RGB عند فتحه، ويعرض الطباعة عبر ملف تعريف ألوان CMYK، ثم يحوّل إلى CMYK مجددا عند الحفظ. لذا قد تختلف الألوان وأرقام الأحبار قليلا عن محرر CMYK حقيقي مثل Photoshop. طبقات ملف PSD بألوان CMYK التي لا تغيّرها تحتفظ بأحبارها الأصلية.</translation>
-    </message>
-    <message>
         <source>Export Multi-Page PDF</source>
         <translation>تصدير PDF متعدد الصفحات</translation>
     </message>
@@ -36331,14 +36491,6 @@ Y: %2
         <translation>عند التعطيل، يعرض فتح ملف PDF مربع حوار &quot;استيراد PDF&quot; لتحرير صفحاته مباشرة.</translation>
     </message>
     <message>
-        <source>Convert files with other RGB profiles to sRGB when opening</source>
-        <translation>تحويل الملفات ذات ملفات تعريف RGB الأخرى إلى sRGB عند الفتح</translation>
-    </message>
-    <message>
-        <source>Patchy shows and edits RGB colors as sRGB. Files in Display P3, Adobe RGB or another RGB profile look right only after converting. When disabled, they open with their own values and keep their profile.</source>
-        <translation>يعرض Patchy ألوان RGB ويحررها على أنها sRGB. الملفات بملف تعريف Display P3 أو Adobe RGB أو أي ملف تعريف RGB آخر لا تظهر صحيحة إلا بعد التحويل. عند التعطيل، تُفتح بقيمها الأصلية وتحتفظ بملف تعريفها.</translation>
-    </message>
-    <message>
         <source>Open image transparency as a layer mask</source>
         <translation>فتح شفافية الصورة كقناع طبقة</translation>
     </message>
@@ -39421,6 +39573,102 @@ Y: %2
     <message>
         <source>Add Custom Color…</source>
         <translation>إضافة لون مخصص…</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n CMYK file(s) from this folder opened in Image &gt; Mode &gt; CMYK Proof.</source>
+        <translation>
+            <numerusform>تم فتح %n ملف CMYK من هذا المجلد في صورة &gt; الوضع &gt; تجربة CMYK.</numerusform>
+            <numerusform>تم فتح %n ملف CMYK من هذا المجلد في صورة &gt; الوضع &gt; تجربة CMYK.</numerusform>
+            <numerusform>تم فتح %n من ملفات CMYK من هذا المجلد في صورة &gt; الوضع &gt; تجربة CMYK.</numerusform>
+            <numerusform>تم فتح %n ملفات CMYK من هذا المجلد في صورة &gt; الوضع &gt; تجربة CMYK.</numerusform>
+            <numerusform>تم فتح %n ملف CMYK من هذا المجلد في صورة &gt; الوضع &gt; تجربة CMYK.</numerusform>
+            <numerusform>تم فتح %n ملف CMYK من هذا المجلد في صورة &gt; الوضع &gt; تجربة CMYK.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Don&apos;t show this again (turn it back on in Preferences &gt; Application &gt; CMYK)</source>
+        <translation>عدم الإظهار مرة أخرى (يمكن إعادة تفعيله من التفضيلات &gt; التطبيق &gt; CMYK)</translation>
+    </message>
+    <message>
+        <source>Convert to sRGB</source>
+        <translation>تحويل إلى sRGB</translation>
+    </message>
+    <message>
+        <source>Keep the file&apos;s profile</source>
+        <translation>الإبقاء على ملف تعريف الملف</translation>
+    </message>
+    <message>
+        <source>Patchy shows and edits RGB colors as sRGB. Files in Display P3, Adobe RGB or another RGB profile look right only after converting. Keeping opens them with their own values and their profile. Ask every time offers both for each file.</source>
+        <translation>يعرض Patchy ألوان RGB ويحررها على أنها sRGB. الملفات ذات ملف تعريف Display P3 أو Adobe RGB أو أي ملف تعريف RGB آخر لا تبدو صحيحة إلا بعد التحويل. الإبقاء على ملف تعريف الملف يفتحها بقيمها وملف تعريفها كما هي. خيار &quot;السؤال في كل مرة&quot; يعرض الخيارين لكل ملف.</translation>
+    </message>
+    <message>
+        <source>Opening files in another RGB profile:</source>
+        <translation>فتح الملفات ذات ملف تعريف RGB آخر:</translation>
+    </message>
+    <message>
+        <source>Show the CMYK Proof notice when opening a CMYK file</source>
+        <translation>إظهار إشعار تجربة CMYK عند فتح ملف CMYK</translation>
+    </message>
+    <message>
+        <source>The notice names the profile the file was converted through, says which saves write CMYK, and explains that CMYK Proof is an emulation. When disabled, only a file whose profile differs from the working profile says so, in its import notes.</source>
+        <translation>يذكر الإشعار ملف التعريف الذي تم تحويل الملف عبره، ويبيّن عمليات الحفظ التي تكتب CMYK، ويوضح أن تجربة CMYK محاكاة. عند التعطيل، لا يُذكر ذلك إلا للملف الذي يختلف ملف تعريفه عن ملف تعريف العمل، ضمن ملاحظات الاستيراد.</translation>
+    </message>
+    <message>
+        <source>Patchy edits in RGB, so it opens a CMYK file in an emulation of a CMYK mode: Image &gt; Mode &gt; CMYK Proof. Colors and ink numbers can differ slightly from a true CMYK editor such as Photoshop.</source>
+        <translation>يحرر Patchy بألوان RGB، لذا يفتح ملف CMYK في محاكاة لوضع CMYK: صورة &gt; الوضع &gt; تجربة CMYK. قد تختلف الألوان وأرقام الأحبار قليلا عن محرر CMYK حقيقي مثل Photoshop.</translation>
+    </message>
+    <message>
+        <source>Opening converts the file&apos;s inks to RGB through the file&apos;s own CMYK profile, or through an assumed profile when the file has none. The canvas then shows the colors through the working CMYK profile.</source>
+        <translation>عند الفتح تُحوَّل أحبار الملف إلى RGB عبر ملف تعريف CMYK الخاص بالملف، أو عبر ملف تعريف مفترض إذا لم يكن للملف ملف تعريف. بعد ذلك تعرض لوحة الرسم الألوان عبر ملف تعريف CMYK للعمل.</translation>
+    </message>
+    <message>
+        <source>Saving as JPEG, TIFF or PDF converts to CMYK through the working CMYK profile. Other formats are saved in RGB.</source>
+        <translation>الحفظ بتنسيق JPEG أو TIFF أو PDF يحوّل إلى CMYK عبر ملف تعريف CMYK للعمل. تُحفظ التنسيقات الأخرى بنظام RGB.</translation>
+    </message>
+    <message>
+        <source>Saving as JPEG, TIFF or PDF converts to CMYK through the working CMYK profile. Other formats are saved in RGB, and so is a PSD of this file. %1</source>
+        <translation>الحفظ بتنسيق JPEG أو TIFF أو PDF يحوّل إلى CMYK عبر ملف تعريف CMYK للعمل. تُحفظ التنسيقات الأخرى بنظام RGB، وكذلك ملف PSD لهذا الملف. %1</translation>
+    </message>
+    <message>
+        <source>Saved as PSD, a CMYK PSD keeps its own CMYK profile, and the layers you have not changed keep their original inks. Saving as JPEG, TIFF or PDF converts to CMYK through the working CMYK profile. Other formats are saved in RGB.</source>
+        <translation>عند الحفظ بتنسيق PSD، يُبقي ملف PSD بألوان CMYK على ملف تعريف CMYK الخاص به، وتحتفظ الطبقات التي لم تغيّرها بأحبارها الأصلية. الحفظ بتنسيق JPEG أو TIFF أو PDF يحوّل إلى CMYK عبر ملف تعريف CMYK للعمل. تُحفظ التنسيقات الأخرى بنظام RGB.</translation>
+    </message>
+    <message>
+        <source>Saving as PSD, JPEG, TIFF or PDF converts to CMYK through the working CMYK profile. Other formats are saved in RGB.</source>
+        <translation>الحفظ بتنسيق PSD أو JPEG أو TIFF أو PDF يحوّل إلى CMYK عبر ملف تعريف CMYK للعمل. تُحفظ التنسيقات الأخرى بنظام RGB.</translation>
+    </message>
+    <message>
+        <source>File:</source>
+        <translation>الملف:</translation>
+    </message>
+    <message>
+        <source>File&apos;s CMYK profile:</source>
+        <translation>ملف تعريف CMYK الخاص بالملف:</translation>
+    </message>
+    <message>
+        <source>None (converted through &apos;%1&apos;)</source>
+        <translation>بلا (تم التحويل عبر &quot;%1&quot;)</translation>
+    </message>
+    <message>
+        <source>Working CMYK profile:</source>
+        <translation>ملف تعريف CMYK للعمل:</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <extracomment>Status bar, after several files opened together: %1 is a file name, %2 that file&apos;s import note.</extracomment>
+        <translation>%1: %2</translation>
+    </message>
+    <message numerus="yes">
+        <source> (+%n more file(s) with import notes)</source>
+        <extracomment>Follows a file&apos;s import note in the status bar: how many more of the files opened with it have notes.</extracomment>
+        <translation>
+            <numerusform> (لا ملفات أخرى بها ملاحظات استيراد)</numerusform>
+            <numerusform> (+ملف واحد آخر به ملاحظات استيراد)</numerusform>
+            <numerusform> (+ملفان آخران بهما ملاحظات استيراد)</numerusform>
+            <numerusform> (+%n ملفات أخرى بها ملاحظات استيراد)</numerusform>
+            <numerusform> (+%n ملفًا آخر به ملاحظات استيراد)</numerusform>
+            <numerusform> (+%n ملف آخر به ملاحظات استيراد)</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -43192,6 +43440,10 @@ Y: %2
     <message>
         <source>Put shape layers in a group and apply the vector mask to that group.</source>
         <translation>ضع طبقات الشكل في مجموعة وطبّق القناع المتجه على تلك المجموعة.</translation>
+    </message>
+    <message>
+        <source>openPdfImages numbers must be whole numbers from 1.</source>
+        <translation>يجب أن تكون أرقام openPdfImages أعدادا صحيحة تبدأ من 1.</translation>
     </message>
 </context>
 <context>

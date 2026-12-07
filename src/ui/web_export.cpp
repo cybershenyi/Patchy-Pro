@@ -466,6 +466,8 @@ WebExportSettings load_web_export_settings() {
                        : legacy_delay)
           .toInt(),
       0, static_cast<int>(animation::kMaxFrameDelayMs));
+  settings.animation_keep_earlier_frames =
+      stored.value(QStringLiteral("saveOptions/animationKeepEarlierFrames"), false).toBool();
   settings.fill_transparent = stored.value(QLatin1String(kFillTransparentKey), false).toBool();
   settings.metadata = metadata_policy_from_key(stored.value(QLatin1String(kMetadataKey)).toString())
                           .value_or(metadata::MetadataPolicy::None);
@@ -514,6 +516,7 @@ void save_web_export_settings(const WebExportSettings& settings) {
   stored.setValue(QStringLiteral("saveOptions/animationFrameDelayMs"), settings.animation_frame_delay_ms);
   stored.setValue(QStringLiteral("saveOptions/gifFrameDelayCs"),
                   std::clamp((settings.animation_frame_delay_ms + 5) / 10, 0, 0xffff));
+  stored.setValue(QStringLiteral("saveOptions/animationKeepEarlierFrames"), settings.animation_keep_earlier_frames);
   stored.setValue(QLatin1String(kFillTransparentKey), settings.fill_transparent);
   stored.setValue(QLatin1String(kMetadataKey), metadata_policy_key(settings.metadata));
   stored.setValue(QLatin1String(kThumbnailKey), settings.thumbnail);
@@ -577,6 +580,8 @@ ImageSaveOptions web_export_image_options(const WebExportSettings& settings, Web
   options.export_background_color = settings.jpeg_background;
   const auto delay_ms = std::clamp(settings.animation_frame_delay_ms, 0, static_cast<int>(animation::kMaxFrameDelayMs));
   options.export_reveal_in_file_explorer = settings.reveal_when_done;
+  // Read only by the animated writers.
+  options.animation_keep_earlier_frames = settings.animation_keep_earlier_frames;
   switch (format) {
     case WebExportFormat::Jpeg:
       options.jpeg_quality = std::clamp(settings.jpeg_quality, 1, 100);
@@ -698,11 +703,12 @@ WebExportJob web_export_job(const WebExportSettings& settings, WebExportFormat f
                                                                 : QString());
   if (job.proof.enabled) signature += QString::fromUtf8(QJsonDocument(job.proof.json()).toJson(QJsonDocument::Compact));
   if (job.animate) {
-    signature += QStringLiteral("|d%1l%2.%3.%4")
+    signature += QStringLiteral("|d%1l%2.%3.%4k%5")
                      .arg(job.options.animation_frame_delay_ms)
                      .arg(job.options.webp_loop_count)
                      .arg(job.options.jxl_loop_count)
-                     .arg(job.options.apng_loop_count);
+                     .arg(job.options.apng_loop_count)
+                     .arg(job.options.animation_keep_earlier_frames ? 1 : 0);
   }
   switch (format) {
     case WebExportFormat::Jpeg:
@@ -838,7 +844,7 @@ namespace {
 }
 
 // One preset as stored in exportForWeb/presets. The keys are the exportForWeb/* key names
-// (plus name, scale and frameDelayMs) and are persisted identifiers: never rename.
+// (plus name, scale, frameDelayMs and keepEarlierFrames) and are persisted identifiers: never rename.
 [[nodiscard]] QJsonObject web_export_preset_json(const WebExportPreset& preset) {
   const auto& values = preset.settings;
   QJsonObject json;
@@ -884,6 +890,7 @@ namespace {
   }
   if (web_export_format_animates(values.format)) {
     json.insert(QStringLiteral("frameDelayMs"), values.animation_frame_delay_ms);
+    json.insert(QStringLiteral("keepEarlierFrames"), values.animation_keep_earlier_frames);
   }
   json.insert(QStringLiteral("fillTransparent"), values.fill_transparent);
   json.insert(QStringLiteral("jpegBackground"), values.jpeg_background.name(QColor::HexRgb));
@@ -935,6 +942,7 @@ namespace {
   values.gif_animate = flag("gifAnimate", values.gif_animate);
   values.animation_frame_delay_ms =
       number("frameDelayMs", values.animation_frame_delay_ms, 0, static_cast<int>(animation::kMaxFrameDelayMs));
+  values.animation_keep_earlier_frames = flag("keepEarlierFrames", values.animation_keep_earlier_frames);
   values.fill_transparent = flag("fillTransparent", values.fill_transparent);
   const QColor background(json.value(QStringLiteral("jpegBackground")).toString());
   values.jpeg_background = background.isValid() ? background : QColor(Qt::white);
@@ -1066,6 +1074,7 @@ WebExportSettings apply_web_export_preset(const WebExportPreset& preset, WebExpo
   }
   if (web_export_format_animates(from.format)) {
     current.animation_frame_delay_ms = from.animation_frame_delay_ms;
+    current.animation_keep_earlier_frames = from.animation_keep_earlier_frames;
   }
   current.fill_transparent = from.fill_transparent;
   current.jpeg_background = from.jpeg_background;
@@ -2146,7 +2155,8 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
                                     "each layer inside a group named \"all\" is its own frame."));
     animation_layout->addWidget(animate);
     auto timing = create_animation_timing_controls(animation_group, kind, QLatin1String(timing_prefix),
-                                                   settings.animation_frame_delay_ms, loop_count);
+                                                   settings.animation_frame_delay_ms, loop_count,
+                                                   settings.animation_keep_earlier_frames);
     timing.form->setRowWrapPolicy(QFormLayout::WrapLongRows);
     animation_layout->addWidget(timing.controls);
     animation_layout->addWidget(timing.explanation);
@@ -2596,6 +2606,7 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
     read.fill_transparent = transparency_choice_fills(transparency);
     if (const auto* timing = timing_for(read.format)) {
       read.animation_frame_delay_ms = animation_timing_delay_ms(*timing);
+      read.animation_keep_earlier_frames = timing->keep_earlier_check->isChecked();
     }
     if (const auto* timing = timing_for(WebExportFormat::Webp)) {
       read.webp_loop_count = animation_timing_loop_count(*timing);
@@ -3153,6 +3164,7 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
     set_transparency_choice_fills(transparency, values.fill_transparent);
     for (const auto& row : animation_rows) {
       set_animation_timing_delay_ms(row.timing, values.animation_frame_delay_ms);
+      row.timing.keep_earlier_check->setChecked(values.animation_keep_earlier_frames);
     }
     if (const auto* timing = timing_for(WebExportFormat::Webp)) {
       set_animation_timing_loop_count(*timing, values.webp_loop_count);
@@ -3451,6 +3463,21 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
       syncing_delay = false;
       on_changed();
     });
+    // "Keep earlier frames" is one value too.
+    auto* keep_earlier = row.timing.keep_earlier_check;
+    QObject::connect(keep_earlier, &QCheckBox::toggled, &dialog, [&, keep_earlier](bool checked) {
+      if (syncing_delay) {
+        return;
+      }
+      syncing_delay = true;
+      for (const auto& other : animation_rows) {
+        if (other.timing.keep_earlier_check != keep_earlier) {
+          other.timing.keep_earlier_check->setChecked(checked);
+        }
+      }
+      syncing_delay = false;
+      on_changed();
+    });
     if (row.timing.forever_check != nullptr) {
       QObject::connect(row.timing.forever_check, &QCheckBox::toggled, &dialog, [&](bool) { on_changed(); });
       QObject::connect(row.timing.plays, &QSpinBox::valueChanged, &dialog, [&](int) { on_changed(); });
@@ -3617,6 +3644,9 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
   });
   request_encodes();
 
+  // Reset, Save and Cancel are a hand-built row: one width, like every button box's (GitHub
+  // #773). Measured here, with the dialog's styles in place.
+  equalize_button_widths({reset_button, save_button, cancel_button});
   const auto code = exec_dialog(dialog);
   playback_timer->stop();
   engine.close();

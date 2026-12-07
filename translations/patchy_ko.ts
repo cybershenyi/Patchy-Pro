@@ -17087,6 +17087,152 @@ Disk space available: %5</source>
         <source>Photoshop Template</source>
         <translation>Photoshop 템플릿</translation>
     </message>
+    <message>
+        <source>Color Profile</source>
+        <translation>색상 프로파일</translation>
+    </message>
+    <message>
+        <source>Don&apos;t ask again (change this in Preferences &gt; Application)</source>
+        <translation>다시 묻지 않음(환경설정 &gt; 애플리케이션에서 변경)</translation>
+    </message>
+    <message>
+        <source>Open files in another RGB profile this way from now on.</source>
+        <translation>이제부터 다른 RGB 프로파일의 파일을 이 방식으로 엽니다.</translation>
+    </message>
+    <message>
+        <source>Convert to sRGB</source>
+        <translation>sRGB로 변환</translation>
+    </message>
+    <message>
+        <source>Keep Profile</source>
+        <translation>프로파일 유지</translation>
+    </message>
+    <message>
+        <source>Image %1 could not be read (%2).</source>
+        <translation>이미지 %1을(를) 읽을 수 없습니다(%2).</translation>
+    </message>
+    <message>
+        <source>The PDF has no image %1.</source>
+        <translation>PDF에 이미지 %1이(가) 없습니다.</translation>
+    </message>
+    <message>
+        <source>This PDF has no images Patchy can open.</source>
+        <translation>이 PDF에는 Patchy가 열 수 있는 이미지가 없습니다.</translation>
+    </message>
+    <message>
+        <source>Select at least one image.</source>
+        <translation>이미지를 하나 이상 선택하세요.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n document(s), each at its image&apos;s own size.</source>
+        <translation>
+            <numerusform>문서 %n개, 각각 이미지의 원래 크기입니다.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n image(s) in a format Patchy cannot read (JPEG 2000, CCITT or JBIG2) are not listed.</source>
+        <translation>
+            <numerusform>Patchy가 읽을 수 없는 형식(JPEG 2000, CCITT 또는 JBIG2)의 이미지 %n개는 목록에 표시되지 않습니다.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Select All Images</source>
+        <translation>모든 이미지 선택</translation>
+    </message>
+    <message>
+        <source>Opening image %1 of %2...</source>
+        <translation>%2의 %1 이미지 열기...</translation>
+    </message>
+    <message>
+        <source>Import stopped after %1 of %2 images.</source>
+        <translation>이미지 %2개 중 %1개 이후 가져오기가 중지되었습니다.</translation>
+    </message>
+    <message>
+        <source>The PDF&apos;s Photoshop layer data mixes byte orders</source>
+        <translation>PDF의 Photoshop 레이어 데이터에 바이트 순서가 섞여 있습니다</translation>
+    </message>
+    <message>
+        <source>The PDF&apos;s Photoshop layer data is cut short</source>
+        <translation>PDF의 Photoshop 레이어 데이터가 중간에 잘려 있습니다</translation>
+    </message>
+    <message>
+        <source>The PDF&apos;s Photoshop layer data holds no layers</source>
+        <translation>PDF의 Photoshop 레이어 데이터에 레이어가 없습니다</translation>
+    </message>
+    <message>
+        <source>The PDF&apos;s Photoshop layer data is too large</source>
+        <translation>PDF의 Photoshop 레이어 데이터가 너무 큽니다</translation>
+    </message>
+    <message>
+        <source>This PDF&apos;s saved channels are stored in a form Patchy cannot read, so they were left out. The layers are complete.</source>
+        <translation>이 PDF의 저장된 채널은 Patchy가 읽을 수 없는 형식으로 저장되어 있어 제외했습니다. 레이어는 모두 열렸습니다.</translation>
+    </message>
+    <message>
+        <source>The PDF&apos;s Photoshop data does not say how large the document is</source>
+        <translation>PDF의 Photoshop 데이터에 문서 크기가 없습니다</translation>
+    </message>
+    <message>
+        <source>Patchy reads a PDF&apos;s Photoshop layers only at 8 or 16 bits</source>
+        <translation>Patchy는 8비트 또는 16비트 PDF의 Photoshop 레이어만 읽습니다</translation>
+    </message>
+    <message>
+        <source>Patchy reads a PDF&apos;s Photoshop layers only in RGB, CMYK, grayscale and Lab documents</source>
+        <translation>Patchy는 RGB, CMYK, 회색조, Lab 문서에서만 PDF의 Photoshop 레이어를 읽습니다</translation>
+    </message>
+    <message>
+        <source>Not a PDF file Patchy reads Photoshop layers from</source>
+        <translation>Patchy가 Photoshop 레이어를 읽을 수 있는 PDF 파일이 아닙니다</translation>
+    </message>
+    <message>
+        <source>The PDF has no Photoshop layer data</source>
+        <translation>PDF에 Photoshop 레이어 데이터가 없습니다</translation>
+    </message>
+    <message>
+        <source>This PDF was changed after Photoshop saved it. Patchy opened the layers from Photoshop&apos;s last save, which may differ from what the PDF shows now.</source>
+        <translation>이 PDF는 Photoshop에서 저장한 뒤에 변경되었습니다. Patchy는 Photoshop이 마지막으로 저장한 레이어를 열었으며, PDF가 지금 보여 주는 내용과 다를 수 있습니다.</translation>
+    </message>
+    <message>
+        <source>The Photoshop layers in this PDF could not be read, so its page was imported as a picture: %1</source>
+        <translation>이 PDF의 Photoshop 레이어를 읽을 수 없어 페이지를 이미지로 가져왔습니다: %1</translation>
+    </message>
+    <message>
+        <source>Open image transparency as a layer mask</source>
+        <translation>이미지 투명도를 레이어 마스크로 열기</translation>
+    </message>
+    <message>
+        <source>An image with transparency opens with its full colors and an editable layer mask that holds the transparency. Saving it as PNG writes the mask back as transparency.</source>
+        <translation>투명도가 있는 이미지는 전체 색상과 투명도를 담은 편집 가능한 레이어 마스크로 열립니다. PNG로 저장하면 마스크가 다시 투명도로 기록됩니다.</translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; uses the color profile &apos;%2&apos;. Patchy shows and edits RGB colors as sRGB.</source>
+        <extracomment>%1 is a file name, %2 the name of its color profile, such as Adobe RGB (1998). Keep both in quotes.</extracomment>
+        <translation>&apos;%1&apos;은(는) 색상 프로파일 &apos;%2&apos;을(를) 사용합니다. Patchy는 RGB 색상을 sRGB로 표시하고 편집합니다.</translation>
+    </message>
+    <message>
+        <source>Click &apos;%1&apos; to make the colors look right here; saves then write sRGB. Click &apos;%2&apos; to leave the file&apos;s color values and profile as they are; the colors can then look dull or shifted in Patchy.</source>
+        <extracomment>%1 and %2 are the names of the dialog&apos;s two buttons (Convert to sRGB, Keep Profile). Keep both in quotes.</extracomment>
+        <translation>&apos;%1&apos;을(를) 클릭하면 여기에서 색상이 올바르게 보이고, 이후 저장할 때 sRGB로 기록됩니다. &apos;%2&apos;을(를) 클릭하면 파일의 색상 값과 프로파일이 그대로 유지되지만, Patchy에서 색상이 탁하거나 다르게 보일 수 있습니다.</translation>
+    </message>
+    <message>
+        <source>This Illustrator file was saved without PDF content, so it holds nothing Patchy can read. Open it in Illustrator and save it again with &quot;Create PDF Compatible File&quot; turned on.</source>
+        <translation>이 Illustrator 파일은 PDF 콘텐츠 없이 저장되어 Patchy가 읽을 수 있는 내용이 없습니다. Illustrator에서 열어 &quot;PDF 호환 파일 만들기&quot;(Create PDF Compatible File)를 켠 상태로 다시 저장하세요.</translation>
+    </message>
+    <message>
+        <source>This file was saved by Illustrator 8 or older, in a PostScript format that Patchy does not open. Save it again from Illustrator 9 or later, or as a PDF.</source>
+        <translation>이 파일은 Illustrator 8 이하에서 저장되었으며 Patchy가 열지 않는 PostScript 형식입니다. Illustrator 9 이상에서 다시 저장하거나 PDF로 저장하세요.</translation>
+    </message>
+    <message>
+        <source>Illustrator Document</source>
+        <translation>Illustrator 문서</translation>
+    </message>
+    <message>
+        <source>Keep earlier frames</source>
+        <translation>이전 프레임 유지</translation>
+    </message>
+    <message>
+        <source>Each frame is drawn together with the frames before it, so the last frame shows them all. The layers keep their order in the stack.</source>
+        <translation>각 프레임을 그 앞의 프레임들과 함께 그리므로 마지막 프레임에는 모든 프레임이 표시됩니다. 레이어 순서는 그대로 유지됩니다.</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -17959,6 +18105,18 @@ Disk space available: %5</source>
     <message>
         <source>Show note</source>
         <translation>안내 표시</translation>
+    </message>
+    <message>
+        <source>Play selected layers only</source>
+        <translation>선택한 레이어만 재생</translation>
+    </message>
+    <message>
+        <source>Plays only the layers selected in the Layers panel, hidden ones too, and leaves the other layers as they are. Selecting a group named &quot;all&quot; plays the frames inside it. With fewer than two frames selected, every frame plays. Preview only: export still uses the visible layers.</source>
+        <translation>레이어 패널에서 선택한 레이어만 숨긴 레이어까지 포함해 재생하고, 나머지 레이어는 그대로 둡니다. 이름이 &quot;all&quot;인 그룹을 선택하면 그 안의 프레임을 재생합니다. 선택한 프레임이 두 개 미만이면 모든 프레임을 재생합니다. 미리 보기 전용: 내보내기는 계속 보이는 레이어를 사용합니다.</translation>
+    </message>
+    <message>
+        <source>Each frame stays on screen while the later ones play, so the last frame shows them all. The layers keep their order in the stack. Animated GIF, WebP and PNG export have the same option and share this setting.</source>
+        <translation>각 프레임은 뒤의 프레임이 재생되는 동안에도 화면에 남으므로 마지막 프레임에는 모든 프레임이 표시됩니다. 레이어 순서는 그대로 유지됩니다. 애니메이션 GIF, WebP, PNG 내보내기에도 같은 옵션이 있으며 이 설정을 함께 사용합니다.</translation>
     </message>
 </context>
 <context>
@@ -33759,14 +33917,6 @@ Patchy가 업데이트를 다운로드하고 이 AppImage를 교체한 다음 �
         <translation>CMYK 교정</translation>
     </message>
     <message>
-        <source>This CMYK file is open in Image &gt; Mode &gt; CMYK Proof.</source>
-        <translation>이 CMYK 파일은 이미지 &gt; 모드 &gt; CMYK 교정으로 열려 있습니다.</translation>
-    </message>
-    <message>
-        <source>CMYK Proof is an emulation. Patchy edits in RGB: it converts the file&apos;s inks to RGB when it opens it, shows the print through the CMYK color profile, and converts back to CMYK when it saves. Colors and ink numbers can therefore differ slightly from a true CMYK editor such as Photoshop. Layers of a CMYK PSD that you do not change keep their original inks.</source>
-        <translation>CMYK 교정은 에뮬레이션입니다. Patchy는 RGB로 편집합니다. 파일을 열 때 잉크를 RGB로 변환하고, CMYK 색상 프로필을 거쳐 인쇄 결과를 보여 주며, 저장할 때 다시 CMYK로 변환합니다. 따라서 색상과 잉크 값이 Photoshop 같은 실제 CMYK 편집기와 조금 다를 수 있습니다. CMYK PSD에서 변경하지 않은 레이어는 원래 잉크를 유지합니다.</translation>
-    </message>
-    <message>
         <source>This document is in CMYK Proof mode, but a TIFF with layers is saved in RGB. Save it in RGB?</source>
         <translation>이 문서는 CMYK 교정 모드이지만 레이어가 있는 TIFF는 RGB로 저장됩니다. RGB로 저장하시겠습니까?</translation>
     </message>
@@ -34744,14 +34894,6 @@ Patchy가 업데이트를 다운로드하고 이 AppImage를 교체한 다음 �
     <message>
         <source>Converted from %1 to %2</source>
         <translation>%1에서 %2(으)로 변환했습니다</translation>
-    </message>
-    <message>
-        <source>Convert files with other RGB profiles to sRGB when opening</source>
-        <translation>다른 RGB 프로파일이 있는 파일을 열 때 sRGB로 변환</translation>
-    </message>
-    <message>
-        <source>Patchy shows and edits RGB colors as sRGB. Files in Display P3, Adobe RGB or another RGB profile look right only after converting. When disabled, they open with their own values and keep their profile.</source>
-        <translation>Patchy는 RGB 색상을 sRGB로 표시하고 편집합니다. Display P3, Adobe RGB 또는 다른 RGB 프로파일의 파일은 변환해야 올바르게 보입니다. 끄면 파일이 원래 값으로 열리고 프로파일도 유지됩니다.</translation>
     </message>
     <message>
         <source>Convert to Color Pro&amp;file...</source>
@@ -38732,6 +38874,92 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>Add Custom Color…</source>
         <translation>사용자 지정 색상 추가…</translation>
     </message>
+    <message numerus="yes">
+        <source>%n CMYK file(s) from this folder opened in Image &gt; Mode &gt; CMYK Proof.</source>
+        <translation>
+            <numerusform>이 폴더의 CMYK 파일 %n개를 이미지 &gt; 모드 &gt; CMYK 교정으로 열었습니다.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Don&apos;t show this again (turn it back on in Preferences &gt; Application &gt; CMYK)</source>
+        <translation>다시 표시하지 않음(환경설정 &gt; 애플리케이션 &gt; CMYK에서 다시 켤 수 있음)</translation>
+    </message>
+    <message>
+        <source>Convert to sRGB</source>
+        <translation>sRGB로 변환</translation>
+    </message>
+    <message>
+        <source>Keep the file&apos;s profile</source>
+        <translation>파일의 프로파일 유지</translation>
+    </message>
+    <message>
+        <source>Patchy shows and edits RGB colors as sRGB. Files in Display P3, Adobe RGB or another RGB profile look right only after converting. Keeping opens them with their own values and their profile. Ask every time offers both for each file.</source>
+        <translation>Patchy는 RGB 색상을 sRGB로 표시하고 편집합니다. Display P3, Adobe RGB 또는 다른 RGB 프로파일의 파일은 변환해야만 올바르게 보입니다. 유지를 선택하면 원래 값과 프로파일 그대로 엽니다. &apos;매번 물어보세요&apos;는 파일마다 둘 중 하나를 묻습니다.</translation>
+    </message>
+    <message>
+        <source>Opening files in another RGB profile:</source>
+        <translation>다른 RGB 프로파일의 파일을 열 때:</translation>
+    </message>
+    <message>
+        <source>Show the CMYK Proof notice when opening a CMYK file</source>
+        <translation>CMYK 파일을 열 때 CMYK 교정 알림 표시</translation>
+    </message>
+    <message>
+        <source>The notice names the profile the file was converted through, says which saves write CMYK, and explains that CMYK Proof is an emulation. When disabled, only a file whose profile differs from the working profile says so, in its import notes.</source>
+        <translation>이 알림은 파일 변환에 사용된 프로파일과 CMYK로 기록되는 저장 형식을 알려 주고, CMYK 교정이 에뮬레이션임을 설명합니다. 비활성화되면 프로파일이 작업 프로파일과 다른 파일만 가져오기 메모에 그 사실이 표시됩니다.</translation>
+    </message>
+    <message>
+        <source>Patchy edits in RGB, so it opens a CMYK file in an emulation of a CMYK mode: Image &gt; Mode &gt; CMYK Proof. Colors and ink numbers can differ slightly from a true CMYK editor such as Photoshop.</source>
+        <translation>Patchy는 RGB로 편집하므로 CMYK 파일을 CMYK 모드의 에뮬레이션인 이미지 &gt; 모드 &gt; CMYK 교정으로 엽니다. 색상과 잉크 값이 Photoshop 같은 실제 CMYK 편집기와 조금 다를 수 있습니다.</translation>
+    </message>
+    <message>
+        <source>Opening converts the file&apos;s inks to RGB through the file&apos;s own CMYK profile, or through an assumed profile when the file has none. The canvas then shows the colors through the working CMYK profile.</source>
+        <translation>파일을 열 때 파일의 잉크는 파일 자체의 CMYK 프로파일을 거쳐 RGB로 변환되며, 파일에 프로파일이 없으면 가정한 프로파일을 거쳐 변환됩니다. 그런 다음 캔버스에 작업 CMYK 프로파일을 거친 색상이 표시됩니다.</translation>
+    </message>
+    <message>
+        <source>Saving as JPEG, TIFF or PDF converts to CMYK through the working CMYK profile. Other formats are saved in RGB.</source>
+        <translation>JPEG, TIFF 또는 PDF로 저장하면 작업 CMYK 프로파일을 거쳐 CMYK로 변환됩니다. 다른 형식은 RGB로 저장됩니다.</translation>
+    </message>
+    <message>
+        <source>Saving as JPEG, TIFF or PDF converts to CMYK through the working CMYK profile. Other formats are saved in RGB, and so is a PSD of this file. %1</source>
+        <translation>JPEG, TIFF 또는 PDF로 저장하면 작업 CMYK 프로파일을 거쳐 CMYK로 변환됩니다. 다른 형식은 RGB로 저장되며, 이 파일의 PSD도 마찬가지입니다. %1</translation>
+    </message>
+    <message>
+        <source>Saved as PSD, a CMYK PSD keeps its own CMYK profile, and the layers you have not changed keep their original inks. Saving as JPEG, TIFF or PDF converts to CMYK through the working CMYK profile. Other formats are saved in RGB.</source>
+        <translation>CMYK PSD를 PSD로 저장하면 파일 자체의 CMYK 프로파일이 유지되고, 변경하지 않은 레이어는 원래 잉크를 유지합니다. JPEG, TIFF 또는 PDF로 저장하면 작업 CMYK 프로파일을 거쳐 CMYK로 변환됩니다. 다른 형식은 RGB로 저장됩니다.</translation>
+    </message>
+    <message>
+        <source>Saving as PSD, JPEG, TIFF or PDF converts to CMYK through the working CMYK profile. Other formats are saved in RGB.</source>
+        <translation>PSD, JPEG, TIFF 또는 PDF로 저장하면 작업 CMYK 프로파일을 거쳐 CMYK로 변환됩니다. 다른 형식은 RGB로 저장됩니다.</translation>
+    </message>
+    <message>
+        <source>File:</source>
+        <translation>파일:</translation>
+    </message>
+    <message>
+        <source>File&apos;s CMYK profile:</source>
+        <translation>파일의 CMYK 프로파일:</translation>
+    </message>
+    <message>
+        <source>None (converted through &apos;%1&apos;)</source>
+        <translation>없음 (&apos;%1&apos;을(를) 거쳐 변환됨)</translation>
+    </message>
+    <message>
+        <source>Working CMYK profile:</source>
+        <translation>작업 CMYK 프로파일:</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <extracomment>Status bar, after several files opened together: %1 is a file name, %2 that file&apos;s import note.</extracomment>
+        <translation>%1: %2</translation>
+    </message>
+    <message numerus="yes">
+        <source> (+%n more file(s) with import notes)</source>
+        <extracomment>Follows a file&apos;s import note in the status bar: how many more of the files opened with it have notes.</extracomment>
+        <translation>
+            <numerusform> (가져오기 참고 사항이 있는 파일 %n개 더)</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -42477,6 +42705,10 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>buildBookPdf cannot make the PDF searchable: %1</source>
         <translation>buildBookPdf가 PDF를 검색 가능하게 만들 수 없습니다: %1</translation>
+    </message>
+    <message>
+        <source>openPdfImages numbers must be whole numbers from 1.</source>
+        <translation>openPdfImages의 번호는 1 이상의 정수여야 합니다.</translation>
     </message>
 </context>
 <context>

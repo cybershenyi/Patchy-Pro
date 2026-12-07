@@ -79,8 +79,13 @@ row, the svg branches in `DocumentSaveCoordinator::write_prepared` (Save) and
   the exact path remains. Full d= grammar (relative forms, implicit repeats,
   run-together arc flags, quadratics elevated, arcs -> <=90-degree cubics).
 - **Fill rules**: evenodd -> one shape group (Patchy's exact within-group
-  rule). nonzero (the SVG default) -> winding decomposition: each subpath its
-  own Add group, opposite-winding contained subpaths become Subtract groups
+  rule). nonzero (the SVG default) -> winding decomposition
+  (`formats/vector_fill_rule`, shared with the PDF reader): each subpath its
+  own Add group; a subpath whose inside has winding number zero within a
+  filled region is a Subtract group, and one inside a hole is an Add group
+  again. Groups combine in order and a leading Subtract group means "the
+  canvas minus this", so a subpath written before one that contains it moves
+  to just after its containers; a file already outside-in keeps its order
   (holes and unions both correct; a self-intersecting single subpath keeps
   even-odd semantics, the one approximation).
 - **Opacity**: layer opacity = element opacity x fill-opacity x solid-fill
@@ -92,7 +97,10 @@ row, the svg branches in `DocumentSaveCoordinator::write_prepared` (Save) and
   and userSpaceOnUse units, gradientTransform, stop-opacity. Geometry maps
   onto the calibrated GdFl model (span = center chord;
   [vector-psd-encodings.md](vector-psd-encodings.md#gdfl-gradient-fill-geometry-probe5c5d5e));
-  smoothness = 0 so stops interpolate linearly, matching SVG.
+  the Classic method with smoothness = 0 so stops interpolate linearly in
+  sRGB, matching SVG (never the Linear method, which blends in linear light).
+  A radial ramp is sized along the same chord, at the gradient's angle
+  (`place_radial_gradient`; `gradient_export_geometry` is its inverse).
   Coordinates are read in gradient space and carried to the document by one
   matrix: element transform x gradientTransform for userSpaceOnUse, element
   transform x (unit square -> the element's own pre-transform box) x

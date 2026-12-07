@@ -1481,31 +1481,50 @@ void OpenAiImagesDialog::build_ui() {
   auto* compatible_model_form = new QFormLayout;
   compatible_model_form->setRowWrapPolicy(QFormLayout::WrapAllRows);
   compatible_model_form->addRow(tr("Model:"),service_model_);
-  auto* extraModels = new QPushButton;
-  bindText([extraModels] { extraModels->setText(panel_text("Manage model IDs…","管理模型 ID…")); });
+  auto* extraModels = new QWidget;
+  auto* modelRows = new QVBoxLayout(extraModels);
+  modelRows->setContentsMargins(0,0,0,0);
+  modelRows->setSpacing(3);
   compatible_model_form->addRow(extraModels);
   extraModels->hide();
-  connect(extraModels,&QPushButton::clicked,this,[this] {
-    auto settings = app_settings();
-    const auto key = account_path(active_account_)+"extraModels";
-    QStringList models{service_model_->text().trimmed()};
-    models << settings.value(key).toStringList();
-    bool ok=false;
-    const auto text=QInputDialog::getMultiLineText(this,panel_text("Model IDs","模型 ID"),
-        panel_text("One ID per line. The first is the default.","每行填写一个完整模型 ID，第一行为默认模型。"),models.join(u'\n'),&ok);
-    if (!ok) return;
-    models.clear();
-    for (const auto& line : text.split(u'\n')) {
-      auto id=line.trimmed();
-      if (!id.isEmpty() && !models.contains(id)) models << id;
+  auto* modelList = new QListWidget(extraModels);
+  modelList->setSelectionMode(QAbstractItemView::NoSelection);
+  modelList->setFocusPolicy(Qt::NoFocus);
+  modelList->setFrameShape(QFrame::NoFrame);
+  modelRows->addWidget(modelList);
+  auto appendModel = [this,modelList](const QString& text) {
+    auto* row = new QListWidgetItem(modelList);
+    auto* field = new QLineEdit(text,modelList);
+    field->setPlaceholderText(panel_text("Add another model ID","添加另一个模型 ID"));
+    row->setSizeHint(field->sizeHint());
+    modelList->setItemWidget(row,field);
+    modelList->setFixedHeight(std::min(4,modelList->count())*(field->sizeHint().height()+1));
+    return field;
+  };
+  const auto populateModels = [this,modelList,appendModel](int index) {
+    modelList->clear();
+    for (const auto& id : app_settings().value(account_path(index)+"extraModels").toStringList()) appendModel(id);
+    appendModel({});
+  };
+  connect(modelList->model(),&QAbstractItemModel::rowsInserted,this,[this,modelList,appendModel](const QModelIndex&,int first,int last) {
+    for (int i=first;i<=last;++i) {
+      const QPersistentModelIndex index(modelList->model()->index(i,0));
+      QTimer::singleShot(0,modelList,[this,modelList,index,appendModel]{
+        if (!index.isValid()) return;
+        auto* edit=qobject_cast<QLineEdit*>(modelList->indexWidget(index));
+        if (!edit) return;
+        connect(edit,&QLineEdit::textEdited,this,[this,modelList,index,appendModel](const QString& value) {
+          if (index.row()==modelList->count()-1 && !value.trimmed().isEmpty()) appendModel({});
+          QStringList ids;
+          for (int j=0;j<modelList->count();++j) {
+            auto* field=qobject_cast<QLineEdit*>(modelList->itemWidget(modelList->item(j)));
+            if (field && !field->text().trimmed().isEmpty() && !ids.contains(field->text().trimmed())) ids.append(field->text().trimmed());
+          }
+          app_settings().setValue(account_path(active_account_)+"extraModels",ids);
+        });
+      });
     }
-    if (models.isEmpty()) return;
-    const auto first=models.takeFirst();
-    settings.setValue(key,models);
-    service_model_->setText(first);
-    emit service_model_->textEdited(first);
   });
-
   service_form->setRowVisible(endpoint_edit_, false);
   compatible_model_form->setRowVisible(service_model_,false);
   auto* key_row = new QVBoxLayout();
@@ -2913,6 +2932,7 @@ void OpenAiImagesDialog::build_ui() {
     endpoint_edit_->setReadOnly(ark || original);
     compatible_model_form->setRowVisible(service_model_, !original);
     extraModels->setVisible(!original);
+    if (!original) populateModels(index);
     config_options->setRowVisible(model_row, original);
     if (auto* hint=findChild<QLabel*>("openAiImagesConfigHint")) hint->setVisible(original && !account_workbench_visible_);
     for (auto* field : {static_cast<QWidget*>(remember_check_), static_cast<QWidget*>(storage_info),

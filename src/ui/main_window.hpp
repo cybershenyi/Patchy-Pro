@@ -112,6 +112,7 @@ struct GifFrame;  // openai_images.hpp: a decoded animation frame and its delay
 
 namespace patchy::ui {
 struct PdfImportDialogStart;  // pdf_import.hpp
+struct CmykProofOpenNotice;   // main_window_files.cpp: what the CMYK Proof open notice says
 
 class SaveProgress;
 class DocumentPathLabel;
@@ -180,6 +181,7 @@ class InferenceCancel;
 namespace patchy::ui {
 
 struct PdfImportedDocument;
+struct PdfImportedImage;  // pdf_image_import.hpp
 enum class PdfImportColorMode;
 enum class PdfPagesMerge;
 struct ScriptScan;
@@ -1533,6 +1535,12 @@ private:
   void open_extra_imported_page_sessions(const QString& file_name, std::vector<PdfImportedDocument> pages,
                                          PdfImportColorMode mode, std::optional<BitDepth> depth,
                                          QStringList& notices);
+  // Import PDF's Images choice (GitHub issue 777): every image as its own untitled document,
+  // the first one active and the rest behind it. Each is marked modified (it exists in no
+  // file of its own, so closing asks) and suggests its type in Save As
+  // (DocumentSession::save_as_extension). `path` is the PDF, for Recent Files.
+  void open_imported_pdf_images(const QString& path, std::vector<PdfImportedImage> images,
+                                const QStringList& notices);
   // The Layers and Artboards targets of a multi-page PDF import (GitHub issues 154 and 19):
   // renders every page's pending text and images (one image pass over all the pages), then
   // folds every page into `first` as a "Page N" folder (Layers, only the first visible; a
@@ -1775,11 +1783,14 @@ private:
   // A CMYK JPEG or TIFF opens in CMYK Proof when the working space has a profile, so a
   // save writes CMYK again. True when the mode came on.
   bool open_cmyk_source_in_proof_mode(DocumentSession& session);
-  // After an interactive open put a CMYK file in CMYK Proof: says once that Patchy edits in
-  // RGB and converts to CMYK, so colors and ink numbers can differ slightly from a true CMYK
-  // editor, until "Don't show this again" (imports/cmykProofOpenNotice). Never for scripted
-  // or unattended opens.
-  void show_cmyk_proof_open_notice();
+  // After an interactive open put a CMYK file in CMYK Proof: the one place that says which
+  // profile converted it, whether that differs from the working profile, which saves write
+  // CMYK, and that Patchy edits in RGB so colors and ink numbers can differ slightly from a
+  // true CMYK editor. Shown until "Don't show this again" (imports/cmykProofOpenNotice, also
+  // in Preferences). Never for scripted or unattended opens. False when it did not show.
+  bool show_cmyk_proof_open_notice(const CmykProofOpenNotice& notice);
+  // Whether an open is scripted or unattended, so the notice above cannot show.
+  [[nodiscard]] bool cmyk_open_notice_is_automated() const;
   void apply_pen_input_settings(CanvasWidget* canvas) const;
   void load_pen_input_settings();
   void save_pen_input_settings() const;
@@ -3472,7 +3483,17 @@ private:
   void show_status_error(const QString& text);
   // A file's import notes after an open or reopen: the first note plus
   // "(+N more import notes)", flashed in the yellow notice colors (GitHub issue 487).
+  // The note belongs to the active session (set_session_import_status_note).
   void show_import_notes_status(const QStringList& notices);
+  // Stores a session's status bar note (GitHub issue 781: the note follows its tab) and
+  // shows it when that session is the active one; empty notices drop the note.
+  void set_session_import_status_note(DocumentSession& target_session, const QStringList& notices);
+  // The status bar shows the active session's import note, and loses a note that belongs
+  // to another one. Other messages are left alone.
+  void sync_import_note_status();
+  // The end of an open batch: when the tab left active is clean and the status bar is
+  // empty, names the first file of the batch that has a note.
+  void show_open_batch_import_note();
   void update_canvas_info(CanvasInfoState info);
   void choose_primary_color();
   void choose_secondary_color();
@@ -5413,6 +5434,8 @@ private:
   // Open batch nesting and the prompts held for its end (GitHub issue 624).
   int open_batch_depth_{0};
   std::vector<std::pair<std::int64_t, std::function<void()>>> held_open_prompts_;
+  // The sessions that got an import note during the open batch, in open order (issue 781).
+  std::vector<std::int64_t> open_batch_noted_sessions_;
   // CLI automation (run_cli_export): suppress interactive prompts on the open/edit/save
   // paths so an unattended run can never block on a dialog.
   bool cli_automation_mode_{false};

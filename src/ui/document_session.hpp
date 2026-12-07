@@ -86,12 +86,20 @@ struct DocumentSession {
   // with that extension suggested, so a mislabeled file never gets bytes its name hides;
   // cleared once a save gives the document a file of its own.
   QString content_extension;
+  // A document without a file that came from an image of a known type (an image taken out
+  // of a PDF, docs/pdf-import.md "Images"): the extension Save As suggests after the title,
+  // "jpg" or "png". The title carries no extension of its own. Cleared by the first save.
+  QString save_as_extension;
   // One page/frame or a set of pages imported as layers. Reopen still knows the
   // source, but ordinary Save must choose a new file for this representation.
   bool import_requires_save_as{false};
   // The notes the reader left when this session's file opened (dropped or approximated
   // features, the import notes the status bar shows); scripts read them as doc.importNotes.
   QStringList import_notes;
+  // The import note the status bar shows while this session is the active one (GitHub issue
+  // 781): the first note plus "(+N more import notes)", empty for a clean open. Set when the
+  // file opens or reopens, dropped by a save. docs/file-formats.md, "Import notices".
+  QString import_status_note;
   // Added in the background (SessionActivation::Background): its canvas has never been
   // shown, so it has no real size to fit to yet. The first activation fits it.
   bool fit_view_on_first_activation{false};

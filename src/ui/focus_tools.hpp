@@ -592,7 +592,7 @@ class FocusTools final : public QWidget {
       updateRadioButton();
       control_focus_radio(*window, command);
     };
-    tracks->setToolTip(label("双击曲目开始播放", "Double-click a track to play"));
+    tracks->setToolTip(label("点击曲目开始播放", "Click a track to play"));
     auto* empty = new QListWidgetItem(loading, tracks);
     const int rowHeight = std::max(tracks->sizeHintForRow(0), tracks->fontMetrics().lineSpacing() + 12);
     tracks->setFixedHeight(std::min(std::max(rowHeight, window->height()/2-12), 2*rowHeight + 2*tracks->frameWidth()));
@@ -635,16 +635,17 @@ class FocusTools final : public QWidget {
     connect(trackProbe, &QTimer::timeout, tracks, loadTracks);
     trackTimeout->setSingleShot(true);
     connect(trackTimeout, &QTimer::timeout, tracks, [tracks, trackProbe, unavailable] {
-      trackProbe->stop();
-      if (tracks->count() == 1 && tracks->item(0)->flags() == Qt::NoItemFlags)
+      if (tracks->count() == 1 && tracks->item(0)->flags() == Qt::NoItemFlags) {
+        trackProbe->stop();
         tracks->item(0)->setText(unavailable);
+      }
     });
     connect(detail, &QMenu::aboutToHide, trackProbe, &QTimer::stop);
     connect(detail, &QMenu::aboutToHide, trackTimeout, &QTimer::stop);
     trackProbe->start(900);
     trackTimeout->start(12000);
     loadTracks();
-    connect(tracks, &QListWidget::itemActivated, tracks, [this, window, tracks, command](QListWidgetItem* item) {
+    const auto selectTrack = [this, window, tracks, command](QListWidgetItem* item) {
       if (item && item->flags().testFlag(Qt::ItemIsEnabled))
         read_focus_radio_tracks(*window, [guard=QPointer(tracks), owner=QPointer(this), command,
                                        row=tracks->row(item), name=item->text()](const QStringList& live, int) {
@@ -653,7 +654,9 @@ class FocusTools final : public QWidget {
           if (index>=0) command(QStringLiteral("track:%1").arg(index));
           else owner->status_->showMessage(label("该曲目暂不可播放","Track currently unavailable"),3000);
         });
-    });
+    };
+    connect(tracks, &QListWidget::itemClicked, tracks, selectTrack);
+    connect(tracks, &QListWidget::itemActivated, tracks, selectTrack);
     connect(detail, &QMenu::aboutToHide, detail, &QObject::deleteLater);
     detail->popup(QPoint(parent->frameGeometry().right()+1, anchor->mapToGlobal(QPoint()).y()));
   }
@@ -760,6 +763,18 @@ class FocusTools final : public QWidget {
       read_focus_radio_playback(*window, [=](FocusRadioPlayback state) {
         if (!owner || !guard) return;
         if (state.track >= 0 || state.duration > 0) owner->radioPlaying_ = state.playing;
+        if (state.track >= 0 && (!guard->property("trackIndex").isValid() ||
+                                 guard->property("trackIndex").toInt() != state.track)) {
+          guard->setProperty("trackIndex", state.track);
+          read_focus_radio_tracks(*window, [guard](const QStringList& titles, int current) {
+            if (!guard) return;
+            if (current >= 0 && current < titles.size()) {
+              guard->findChild<QLabel*>("studioOnlineMusicTitle")->setText(titles[current]);
+            } else {
+              guard->setProperty("trackIndex", QVariant{});
+            }
+          });
+        }
         owner->updateRadioButton();
         play->setIcon(owner->playbackIcon(owner->radioPlaying_));
         play->setAccessibleName(owner->radioPlayButton_->accessibleName());
@@ -809,11 +824,12 @@ class FocusTools final : public QWidget {
 
   void updateRadioMenu(QMenu* menu, bool ambience = false) {
     menu->clear();
-    const auto addSource = [this,menu](const QUrl& url, const QString& title) {
+    const auto addSource = [this,menu,ambience](const QUrl& url, const QString& title) {
 #if defined(Q_OS_MACOS) || defined(PATCHY_WINDOWS_RADIO)
       auto* source = new QWidgetAction(menu);
-      source->setText(title);
-      auto* button = new QPushButton(title, menu);
+      const auto caption = ambience ? label("曲目列表", "Track list") : title;
+      source->setText(caption);
+      auto* button = new QPushButton(caption, menu);
       set_themed_style(*button, QStringLiteral("QPushButton{text-align:left;padding:5px 12px;background:transparent;border:0;} QPushButton:hover,QPushButton:focus{background:@button_hover_bg;}"));
       source->setDefaultWidget(button);
       menu->addAction(source);

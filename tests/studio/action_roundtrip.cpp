@@ -3903,6 +3903,19 @@ public:
         auto* check = card->findChild<QCheckBox*>();
         auto* back = card->findChild<QWidget*>("dealerCardBack");
         if (!card->isVisible() || !back || !back->isVisible() || check->isEnabled()) continue;
+        const auto selectStyle = [&](const QString& series) {
+          auto* button = board->findChild<QPushButton*>("dealerStyle_" + series);
+          require(button && button->isVisible(), "deck style is visible on toolbar");
+          button->click();
+          require(button->isChecked(), "active deck style is selected");
+        };
+        selectStyle("C");
+        const auto previousBack = back->grab().toImage();
+        selectStyle("junior");
+        require(app_settings().value("imageServices/deckSeries").toString() == "junior",
+                "global junior style is remembered");
+        require(back->isVisible() && back->grab().toImage() != previousBack,
+                "choosing junior replaces the illustrated back on the board");
         for (bool front : {true, false}) {
           const QPoint point(card->width()/2, card->height()/16);
           auto* target = card->childAt(point);
@@ -3949,6 +3962,7 @@ public:
     tool.findChild<QPlainTextEdit*>("openAiImagesPromptEdit")->setPlainText("fixture prompt");
     auto* dealer = tool.findChild<QPushButton*>("imageDispatchModels");
     bool verifiedDesign = false;
+    bool submittedAgain = false;
     app_settings().setValue("studio/popupPosition","anchor");
     app_settings().setValue("imageServices/dealerSeatOrder",QStringList{"imageAccounts/0/gpt-image-2.6-sunburst","imageAccounts/0/gpt-image-2.6-flare"});
     app_settings().setValue("imageServices/dealerSeatCount",2);
@@ -4012,9 +4026,10 @@ public:
       require(tool.busy() && cancel[0]->isHidden() && !cancel[1]->isHidden(),"cancel one preserves the other model");
       all->click();
       require(!tool.busy() && all->isHidden() && submit->isEnabled(),"cancel all enables resubmission");
-      QTimer::singleShot(3300,dialog,[submit] {
+      QTimer::singleShot(3300,dialog,[submit, &submittedAgain] {
         app_settings().setValue("imageServices/delaySeconds",2);
         submit->click();
+        submittedAgain = true;
       });
     });
     tool.show();
@@ -4025,7 +4040,7 @@ public:
     require(verifiedDesign, "dealer popover is anchored to the AI control and credits its inspiration");
     QElapsedTimer timer;
     timer.start();
-    while (tool.busy() && timer.elapsed() < 15000)
+    while ((!submittedAgain || tool.busy()) && timer.elapsed() < 15000)
       QApplication::processEvents(QEventLoop::AllEvents, 50);
     require(!tool.busy() && std::as_const(window.document()).layers().size() == before+2,
             "separate result layer per model");
@@ -4089,6 +4104,13 @@ public:
     QImage coverage(80,80,QImage::Format_Grayscale8);
     coverage.fill(255);
     const auto owner=w.openai_target_session_id();
+    LayerId generated{};
+    require(w.add_openai_generated_layers(owner, {image}, "移除\n信号塔", false, &generated, "gpt-image-2") == 1,
+            "insert a named result");
+    require(w.convert_layers_to_smart_object({generated}), "convert the result to a smart object");
+    const auto* result = std::as_const(w).document().find_layer(generated);
+    require(result && result->name() == "gpt-移除 信号塔" &&
+            result->metadata().at(kLayerMetadataCustomLabel) == "#ffc4fc", "smart result retains name and color");
     QPoint origin(0,0);
     for(auto id:{source,target})
       w.remember_ai_blend(owner,id,{coverage,QRect(origin,coverage.size()),4,true,false,*w.openai_layer_revision(owner,id)});

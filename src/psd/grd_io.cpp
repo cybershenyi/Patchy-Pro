@@ -422,7 +422,7 @@ std::optional<GrdReadResult> read_grd(std::span<const std::uint8_t> bytes,
                                       std::string &error) {
   error.clear();
   if (bytes.size() > kMaxGrdBytes) {
-    error = "GRD file exceeds the 32 MiB import limit";
+    error = "GRD file exceeds the 33.55 MB import limit";
     return std::nullopt;
   }
   GrdReadResult result;

@@ -37218,14 +37218,6 @@ Locked: %1</source>
         <translation>最後のプリセット</translation>
     </message>
     <message>
-        <source>OpenAI %1: %2</source>
-        <translation>OpenAI %1: %2</translation>
-    </message>
-    <message>
-        <source>OpenAI: %1</source>
-        <translation>OpenAI: %1</translation>
-    </message>
-    <message>
         <source>Open a document first.</source>
         <translation>先にドキュメントを開いてください。</translation>
     </message>
@@ -39180,10 +39172,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation>先にドキュメントを開いてください。</translation>
     </message>
     <message>
-        <source>OpenAI Remove</source>
-        <translation>OpenAI 削除</translation>
-    </message>
-    <message>
         <source>Removing...</source>
         <translation>削除しています...</translation>
     </message>
@@ -39230,10 +39218,6 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>The new canvas would be larger than %1 px on a side.</source>
         <translation>新しいカンバスの辺が %1 px を超えてしまいます。</translation>
-    </message>
-    <message>
-        <source>OpenAI Expand</source>
-        <translation>OpenAI 拡張</translation>
     </message>
     <message>
         <source>Expanding...</source>
@@ -39468,14 +39452,6 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Edge blend:</source>
         <translation>境界のなじみ:</translation>
-    </message>
-    <message>
-        <source>OpenAI Edit</source>
-        <translation>OpenAI 編集</translation>
-    </message>
-    <message>
-        <source>OpenAI Edit: %1</source>
-        <translation>OpenAI 編集: %1</translation>
     </message>
     <message>
         <source>Editing...</source>

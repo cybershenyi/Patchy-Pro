@@ -34798,14 +34798,6 @@ Y: %2
         <translation>זיהוי הטקסט נכשל בעמוד %1 מתוך %2: %3</translation>
     </message>
     <message>
-        <source>OpenAI %1: %2</source>
-        <translation>OpenAI %1: %2</translation>
-    </message>
-    <message>
-        <source>OpenAI: %1</source>
-        <translation>OpenAI: %1</translation>
-    </message>
-    <message>
         <source>Open a document first.</source>
         <translation>יש לפתוח מסמך תחילה.</translation>
     </message>
@@ -39578,10 +39570,6 @@ Y: %2
         <translation>הקנבס החדש יהיה גדול מ-%1 px באחד הצדדים.</translation>
     </message>
     <message>
-        <source>OpenAI Expand</source>
-        <translation>הרחבה באמצעות OpenAI</translation>
-    </message>
-    <message>
         <source>Expanding...</source>
         <translation>מרחיב...</translation>
     </message>
@@ -39635,18 +39623,6 @@ Y: %2
     <message>
         <source>Describe the change first; with nothing selected, the whole picture is edited.</source>
         <translation>יש לתאר תחילה את השינוי; כששום דבר לא נבחר, התמונה כולה נערכת.</translation>
-    </message>
-    <message>
-        <source>OpenAI Remove</source>
-        <translation>הסרה באמצעות OpenAI</translation>
-    </message>
-    <message>
-        <source>OpenAI Edit</source>
-        <translation>עריכה באמצעות OpenAI</translation>
-    </message>
-    <message>
-        <source>OpenAI Edit: %1</source>
-        <translation>עריכה באמצעות OpenAI: %1</translation>
     </message>
     <message>
         <source>Removing...</source>

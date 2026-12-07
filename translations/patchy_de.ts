@@ -37339,14 +37339,6 @@ Fixiert: %1</translation>
         <translation>Letzte Vorgabe</translation>
     </message>
     <message>
-        <source>OpenAI %1: %2</source>
-        <translation>OpenAI %1: %2</translation>
-    </message>
-    <message>
-        <source>OpenAI: %1</source>
-        <translation>OpenAI: %1</translation>
-    </message>
-    <message>
         <source>Open a document first.</source>
         <translation>Öffnen Sie zuerst ein Dokument.</translation>
     </message>
@@ -39320,10 +39312,6 @@ Dies kann nicht rückgängig gemacht werden. Die Dateien selbst werden nicht gel
         <translation>Öffnen Sie zuerst ein Dokument.</translation>
     </message>
     <message>
-        <source>OpenAI Remove</source>
-        <translation>OpenAI Entfernen</translation>
-    </message>
-    <message>
         <source>Removing...</source>
         <translation>Wird entfernt...</translation>
     </message>
@@ -39370,10 +39358,6 @@ Dies kann nicht rückgängig gemacht werden. Die Dateien selbst werden nicht gel
     <message>
         <source>The new canvas would be larger than %1 px on a side.</source>
         <translation>Die neue Arbeitsfläche wäre auf einer Seite größer als %1 px.</translation>
-    </message>
-    <message>
-        <source>OpenAI Expand</source>
-        <translation>OpenAI Erweitern</translation>
     </message>
     <message>
         <source>Expanding...</source>
@@ -39609,14 +39593,6 @@ Dies kann nicht rückgängig gemacht werden. Die Dateien selbst werden nicht gel
     <message>
         <source>Edge blend:</source>
         <translation>Kantenübergang:</translation>
-    </message>
-    <message>
-        <source>OpenAI Edit</source>
-        <translation>OpenAI Bearbeiten</translation>
-    </message>
-    <message>
-        <source>OpenAI Edit: %1</source>
-        <translation>OpenAI Bearbeiten: %1</translation>
     </message>
     <message>
         <source>Editing...</source>

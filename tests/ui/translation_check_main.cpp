@@ -3,6 +3,7 @@
 #include "test_fonts.hpp"
 #include "ui/app_settings.hpp"
 #include "ui/localization.hpp"
+#include "ui/openai_images.hpp"
 #include <QApplication>
 #include <QDir>
 #include <QSettings>
@@ -21,6 +22,7 @@ int main(int argc, char** argv) {
   QTemporaryDir settings(QDir::current().filePath(QStringLiteral("translation-settings-XXXXXX")));
   if (!settings.isValid()) return 1;
   patchy::ui::set_app_settings_root(settings.path());
+  patchy::ui::openai::isolate_key_stores_for_testing(settings.filePath("test-credentials"));
   qputenv("PATCHY_BRUSH_SETTINGS_FILE", settings.filePath(QStringLiteral("brushes.ini")).toUtf8());
   qputenv("PATCHY_RECENT_SETTINGS_FILE", settings.filePath(QStringLiteral("recent.ini")).toUtf8());
   app.setFont(patchy::test::visual_test_font());

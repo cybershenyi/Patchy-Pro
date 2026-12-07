@@ -625,7 +625,7 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
     if (!known) { spaceLabel->setText(label); return; }
     const QLocale locale;
     spaceLabel->setText(label + "\n" + (zh ? QStringLiteral("%1 可用，共 %2") : QStringLiteral("%1 free of %2"))
-        .arg(locale.formattedDataSize(free), locale.formattedDataSize(total)));
+        .arg(locale.formattedDataSize(free, 2, QLocale::DataSizeSIFormat), locale.formattedDataSize(total, 2, QLocale::DataSizeSIFormat)));
     usage->setValue(qRound(100.0 * (total - free) / total));
   };
   refreshSpace();

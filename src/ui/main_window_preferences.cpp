@@ -1369,8 +1369,8 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
     disks->setItem(row,1,new QTableWidgetItem(name));
     disks->item(row,1)->setToolTip(path);
     const bool available=scratch_location_available(path);
-    disks->setItem(row,2,new QTableWidgetItem(available?QLocale().formattedDataSize(volume.bytesAvailable()):QStringLiteral("—")));
-    disks->item(row,2)->setToolTip(tr("Available space: %1").arg(QLocale().formattedDataSize(volume.bytesAvailable())));
+    disks->setItem(row,2,new QTableWidgetItem(available?QLocale().formattedDataSize(volume.bytesAvailable(), 2, QLocale::DataSizeSIFormat):QStringLiteral("—")));
+    disks->item(row,2)->setToolTip(tr("Available space: %1").arg(QLocale().formattedDataSize(volume.bytesAvailable(), 2, QLocale::DataSizeSIFormat)));
     disks->setItem(row,3,new QTableWidgetItem(!available?diskLabel("不可用","Unavailable"):startup?diskLabel("启动","Startup"):QString()));
   };
   auto enabled=settings.value(kScratchOrder).toStringList();

@@ -35286,14 +35286,6 @@ Y: %2
         <translation>فشل التعرف على النص في الصفحة %1 من %2: %3</translation>
     </message>
     <message>
-        <source>OpenAI %1: %2</source>
-        <translation>OpenAI %1: %2</translation>
-    </message>
-    <message>
-        <source>OpenAI: %1</source>
-        <translation>OpenAI: %1</translation>
-    </message>
-    <message>
         <source>Open a document first.</source>
         <translation>افتح مستندا أولا.</translation>
     </message>
@@ -40130,10 +40122,6 @@ Y: %2
         <translation>ستتجاوز لوحة الرسم الجديدة %1 px في أحد الجوانب.</translation>
     </message>
     <message>
-        <source>OpenAI Expand</source>
-        <translation>توسيع بـ OpenAI</translation>
-    </message>
-    <message>
         <source>Expanding...</source>
         <translation>جارٍ التوسيع...</translation>
     </message>
@@ -40191,18 +40179,6 @@ Y: %2
     <message>
         <source>Describe the change first; with nothing selected, the whole picture is edited.</source>
         <translation>صف التغيير أولا؛ وإن لم يكن هناك تحديد تُحرَّر الصورة كلها.</translation>
-    </message>
-    <message>
-        <source>OpenAI Remove</source>
-        <translation>إزالة بـ OpenAI</translation>
-    </message>
-    <message>
-        <source>OpenAI Edit</source>
-        <translation>تحرير بـ OpenAI</translation>
-    </message>
-    <message>
-        <source>OpenAI Edit: %1</source>
-        <translation>تحرير بـ OpenAI: %1</translation>
     </message>
     <message>
         <source>Removing...</source>

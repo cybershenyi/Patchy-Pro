@@ -37218,14 +37218,6 @@ Locked: %1</source>
         <translation>마지막 사전 설정</translation>
     </message>
     <message>
-        <source>OpenAI %1: %2</source>
-        <translation>OpenAI %1: %2</translation>
-    </message>
-    <message>
-        <source>OpenAI: %1</source>
-        <translation>OpenAI: %1</translation>
-    </message>
-    <message>
         <source>Open a document first.</source>
         <translation>먼저 문서를 여세요.</translation>
     </message>
@@ -39180,10 +39172,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation>먼저 문서를 여세요.</translation>
     </message>
     <message>
-        <source>OpenAI Remove</source>
-        <translation>OpenAI 제거</translation>
-    </message>
-    <message>
         <source>Removing...</source>
         <translation>제거 중...</translation>
     </message>
@@ -39230,10 +39218,6 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>The new canvas would be larger than %1 px on a side.</source>
         <translation>새 캔버스의 한 변이 %1 px를 넘게 됩니다.</translation>
-    </message>
-    <message>
-        <source>OpenAI Expand</source>
-        <translation>OpenAI 확장</translation>
     </message>
     <message>
         <source>Expanding...</source>
@@ -39468,14 +39452,6 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Edge blend:</source>
         <translation>가장자리 혼합:</translation>
-    </message>
-    <message>
-        <source>OpenAI Edit</source>
-        <translation>OpenAI 편집</translation>
-    </message>
-    <message>
-        <source>OpenAI Edit: %1</source>
-        <translation>OpenAI 편집: %1</translation>
     </message>
     <message>
         <source>Editing...</source>

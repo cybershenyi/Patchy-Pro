@@ -37339,14 +37339,6 @@ Bloqueado: %1</translation>
         <translation>Última predefinição</translation>
     </message>
     <message>
-        <source>OpenAI %1: %2</source>
-        <translation>OpenAI %1: %2</translation>
-    </message>
-    <message>
-        <source>OpenAI: %1</source>
-        <translation>OpenAI: %1</translation>
-    </message>
-    <message>
         <source>Open a document first.</source>
         <translation>Abra primeiro um documento.</translation>
     </message>
@@ -39320,10 +39312,6 @@ Esta ação não pode ser desfeita. Os arquivos em si não são excluídos.</tra
         <translation>Abra primeiro um documento.</translation>
     </message>
     <message>
-        <source>OpenAI Remove</source>
-        <translation>OpenAI Remover</translation>
-    </message>
-    <message>
         <source>Removing...</source>
         <translation>Removendo...</translation>
     </message>
@@ -39370,10 +39358,6 @@ Esta ação não pode ser desfeita. Os arquivos em si não são excluídos.</tra
     <message>
         <source>The new canvas would be larger than %1 px on a side.</source>
         <translation>A nova tela teria mais de %1 px em um lado.</translation>
-    </message>
-    <message>
-        <source>OpenAI Expand</source>
-        <translation>OpenAI Expandir</translation>
     </message>
     <message>
         <source>Expanding...</source>
@@ -39609,14 +39593,6 @@ Esta ação não pode ser desfeita. Os arquivos em si não são excluídos.</tra
     <message>
         <source>Edge blend:</source>
         <translation>Mesclagem de borda:</translation>
-    </message>
-    <message>
-        <source>OpenAI Edit</source>
-        <translation>OpenAI Editar</translation>
-    </message>
-    <message>
-        <source>OpenAI Edit: %1</source>
-        <translation>OpenAI Editar: %1</translation>
     </message>
     <message>
         <source>Editing...</source>

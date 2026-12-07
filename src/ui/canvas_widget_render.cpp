@@ -973,7 +973,13 @@ void CanvasWidget::document_changed_impl(QRegion document_region, bool includes_
                                     silhouette, brush_gradient_bounds_, group_damage);
     }
     if (!includes_effect_bounds && !painted) {
-      document_region = outset_region(document_region, document_effect_padding(*document_));
+      auto padding = document_effect_padding(*document_);
+      if (layer_edit_target_ == LayerEditTarget::Mask && active_mask_is_feathered()) {
+        const auto* layer = std::as_const(*document_).find_layer(*document_->active_layer_id());
+        const auto radii = mask_feather_box_radii(layer->mask()->feather);
+        padding += radii[0] + radii[1] + radii[2];
+      }
+      document_region = outset_region(document_region, padding);
     }
     const QRect canvas_rect(0, 0, document_->width(), document_->height());
     document_region = document_region.intersected(canvas_rect);

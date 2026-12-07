@@ -268,7 +268,12 @@ bool expand_mask_to_include_rect(LayerMask& mask, QRect document_rect, QSize can
     return true;
   }
 
-  const auto expanded = (mask.pixels.empty() ? document_rect : current.united(document_rect))
+  // Grow in blocks when painting beyond a mask edge so consecutive dabs can reuse the allocation.
+  constexpr int block = 64;
+  const QRect growth(QPoint(document_rect.left() / block * block, document_rect.top() / block * block),
+                     QPoint((document_rect.right() / block + 1) * block - 1,
+                            (document_rect.bottom() / block + 1) * block - 1));
+  const auto expanded = (mask.pixels.empty() ? growth : current.united(growth))
                             .intersected(QRect(QPoint(), canvas_size));
   if (expanded.isEmpty()) {
     return false;
@@ -2111,7 +2116,7 @@ LayerMask* CanvasWidget::active_layer_mask() const noexcept {
   }
 
   auto* layer = document_->find_layer(*document_->active_layer_id());
-  if (layer == nullptr || !layer->mask().has_value()) {
+  if (layer == nullptr || !std::as_const(*layer).mask().has_value()) {
     return nullptr;
   }
   return &*layer->mask();

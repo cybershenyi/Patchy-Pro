@@ -1,4 +1,5 @@
 #include "core/brush_tip.hpp"
+#include "core/smart_object.hpp"
 #include "core/layer_metadata.hpp"
 #include "core/pixel_tools.hpp"
 #include "core/layer_render_utils.hpp"
@@ -28,6 +29,7 @@
 #include "ui/layer_list_widget.hpp"
 #include "ui/liquify_dialog.hpp"
 #include "ui/main_window.hpp"
+#include "ui/openai_images.hpp"
 #include "ui/main_window_shared.hpp"
 #include "ui/pattern_library.hpp"
 #include "ui/pdf_export.hpp"
@@ -130,6 +132,13 @@ class MainWindowTestAccess {
   static bool has_document(MainWindow& window) { return window.active_session() != nullptr; }
   static CanvasWidget* canvas(MainWindow& window) { return window.canvas_; }
   static Document& document(MainWindow& window) { return window.document(); }
+  static void configure_benchmark_smart_filter(MainWindow& window, bool enabled) {
+    const auto id = *window.document().active_layer_id();
+    openai::ResultTreatment treatment;
+    treatment.blur = true;
+    CHECK(window.apply_openai_result_filters(window.openai_target_session_id(), id, treatment));
+    if (enabled) window.set_smart_filter_enabled(id, 0, true);
+  }
   static void toggle_layer_folder_expanded(MainWindow& window, patchy::LayerId id) {
     window.toggle_layer_folder_expanded(id);
   }
@@ -3413,6 +3422,7 @@ int perf_pdf_page_cap() {
 void isolate_perf_settings() {
   ensure_artifact_dir();
   patchy::ui::set_app_settings_root(QStringLiteral("test-artifacts/perf-settings"));
+  patchy::ui::openai::isolate_key_stores_for_testing(QStringLiteral("test-artifacts/perf-settings/test-credentials"));
 }
 
 void drive_perf_dialog(const std::shared_ptr<std::function<bool()>>& step, int attempts = 200000) {
@@ -5811,15 +5821,17 @@ void mask_stroke_perf() {
       canvas_sizes.emplace_back(width, sides.size() > 1 ? std::clamp(sides.value(1).toInt(), 64, 20000) : width);
     }
   }
+  const auto psd = qEnvironmentVariable("PATCHY_PERF_MASK_PSD");
+  if (!psd.isEmpty()) canvas_sizes = {QSize(1, 1)};
   const auto brush_sizes = int_list("PATCHY_PERF_MASK_BRUSHES", {50, 300, 1024});
   const auto softness_values = int_list("PATCHY_PERF_MASK_SOFT", {0, 15, 100});
   // Median mask move at 100% per (softness, brush size), by canvas in run order.
   std::map<std::pair<int, int>, std::vector<double>> mask_move_medians;
   for (const auto canvas_size : canvas_sizes) {
-    const auto canvas_width = canvas_size.width();
-    const auto canvas_height = canvas_size.height();
+    auto canvas_width = canvas_size.width();
+    auto canvas_height = canvas_size.height();
     patchy::Document document(canvas_width, canvas_height, patchy::PixelFormat::rgb8());
-    {
+    if (psd.isEmpty()) {
       patchy::PixelBuffer background(canvas_width, canvas_height, patchy::PixelFormat::rgb8());
       auto bytes = background.data();
       std::fill(bytes.begin(), bytes.end(), std::uint8_t{255});
@@ -5844,7 +5856,11 @@ void mask_stroke_perf() {
       window.show();
     }
     QApplication::processEvents();
-    window.add_document_session(std::move(document), QStringLiteral("Mask stroke"));
+    if (psd.isEmpty()) {
+      window.add_document_session(std::move(document), QStringLiteral("Mask stroke"));
+    } else {
+      patchy::ui::MainWindowTestAccess::open_document_path(window, psd);
+    }
     QApplication::processEvents();
     auto* canvas = active_canvas(window);
     CHECK(canvas != nullptr);
@@ -5882,19 +5898,68 @@ void mask_stroke_perf() {
       double step;
       int burst;
     };
+    QPoint psd_start;
     for (const char* target : {"pixels", "mask", "masked_pixels"}) {
+      if ((!psd.isEmpty() || qEnvironmentVariableIsSet("PATCHY_PERF_SMART_MASK")) && std::string_view(target) != "mask") continue;
       if (std::string_view(target) == "masked_pixels") {
         canvas->set_layer_edit_target(patchy::ui::CanvasWidget::LayerEditTarget::Content);
         canvas->set_mask_display_mode(patchy::ui::CanvasWidget::MaskDisplayMode::None);
         settle();
       }
-      if (std::string_view(target) == "mask") {
+      if (!psd.isEmpty()) {
+        auto& doc = patchy::ui::MainWindowTestAccess::document(window);
+        canvas_width = doc.width();
+        canvas_height = doc.height();
+        bool found = false;
+        for (const auto& layer : std::as_const(doc).layers()) {
+          if (layer.visible() && layer.mask() && patchy::layer_is_smart_object(layer)) {
+            doc.set_active_layer(layer.id());
+            canvas->set_selected_layer_ids({layer.id()});
+            canvas->set_layer_edit_target(patchy::ui::CanvasWidget::LayerEditTarget::Mask);
+            std::cout << "[PSD mask] " << layer.name() << " feather=" << layer.mask()->feather << std::endl;
+            // Paint through the visible part of the saved mask, not its black margins.
+            const auto& mask = *layer.mask();
+            CHECK(mask.pixels.format() == patchy::PixelFormat::gray8());
+            if (mask.pixels.format() != patchy::PixelFormat::gray8()) return;
+            int longest = 0;
+            for (int y = std::max(0, -mask.bounds.y); y < std::min(mask.pixels.height(), canvas_height - mask.bounds.y); ++y) {
+              const auto row = mask.pixels.row(y);
+              int run = 0;
+              for (int x = std::max(0, -mask.bounds.x); x < std::min(mask.pixels.width(), canvas_width - mask.bounds.x); ++x) {
+                run = row[x] > 127 ? run + 1 : 0;
+                if (run > longest) {
+                  longest = run;
+                  psd_start = QPoint(mask.bounds.x + x - run + 1 + std::max(0, (run - 720) / 2),
+                                     mask.bounds.y + y);
+                }
+              }
+            }
+            std::cout << "[PSD path] " << psd_start.x() << "," << psd_start.y() << std::endl;
+            found = true;
+            break;
+          }
+        }
+        CHECK(found);
+        if (!found) return;
+        settle();
+      } else if (std::string_view(target) == "mask") {
+        if (qEnvironmentVariableIsSet("PATCHY_PERF_SMART_MASK")) {
+          auto* convert = window.findChild<QAction*>(QStringLiteral("layerConvertSmartObjectAction"));
+          CHECK(convert && convert->isEnabled());
+          if (convert) convert->trigger();
+          patchy::ui::MainWindowTestAccess::configure_benchmark_smart_filter(
+              window, qEnvironmentVariable("PATCHY_PERF_SMART_MASK") == "on");
+        }
         auto* add_mask = window.findChild<QAction*>(QStringLiteral("layerAddMaskAction"));
         CHECK(add_mask != nullptr);
         if (add_mask == nullptr) {
           return;
         }
         add_mask->trigger();
+        if (qEnvironmentVariableIsSet("PATCHY_PERF_SMART_MASK")) {
+          auto& doc = patchy::ui::MainWindowTestAccess::document(window);
+          doc.find_layer(*doc.active_layer_id())->mask()->feather = 4.0;
+        }
         QApplication::processEvents();
         CHECK(canvas->layer_edit_target() == patchy::ui::CanvasWidget::LayerEditTarget::Mask);
         if (qEnvironmentVariableIsSet("PATCHY_PERF_MASK_OVERLAY")) {
@@ -5905,6 +5970,7 @@ void mask_stroke_perf() {
       for (const auto& pass : {Pass{"fit", 0.0, 12.0, 0}, Pass{"100%", 1.0, 12.0, 0}, Pass{"100%_slow", 1.0, 3.0, 0},
                                Pass{"fit_burst", 0.0, 12.0, 8}}) {
         const std::string label = pass.label;
+        if (!psd.isEmpty() && label != "100%") continue;
         for (const int softness : softness_values) {
           for (const int brush_size : brush_sizes) {
             if (pass.zoom == 0.0) {
@@ -5912,10 +5978,12 @@ void mask_stroke_perf() {
             } else {
               canvas->set_zoom_centered(pass.zoom);
             }
+            if (!psd.isEmpty()) canvas->center_view_on_document_point(psd_start + QPoint(360, 0), pass.zoom);
             canvas->set_brush_size(brush_size);
             canvas->set_brush_softness(softness);
             settle();
-            const auto start = QPointF(canvas->width() * 0.2, canvas->height() * 0.5);
+            const auto start = psd.isEmpty() ? QPointF(canvas->width() * 0.2, canvas->height() * 0.5)
+                                             : QPointF(canvas->widget_position_for_document_point(psd_start));
             const auto at = [&](double index) {
               return start + QPointF(pass.step * index, pass.step * 3.0 * std::sin(index * 0.15));
             };
@@ -5929,6 +5997,12 @@ void mask_stroke_perf() {
                 return positions;
               });
             }
+            const auto mask_sum = [&]() -> std::uint64_t {
+              const auto& doc = std::as_const(patchy::ui::MainWindowTestAccess::document(window));
+              const auto bytes = doc.find_layer(*doc.active_layer_id())->mask()->pixels.data();
+              return std::accumulate(bytes.begin(), bytes.end(), std::uint64_t{0});
+            };
+            const auto before_sum = psd.isEmpty() ? 0 : mask_sum();
             send(QEvent::MouseButtonPress, at(0), Qt::LeftButton, Qt::LeftButton);
             canvas->repaint();
             std::vector<double> move_ms;
@@ -5983,8 +6057,13 @@ void mask_stroke_perf() {
               std::sort(move_ms.begin(), move_ms.end());
               mask_move_medians[{softness, brush_size}].push_back(move_ms[move_ms.size() / 2]);
             }
+            if (!psd.isEmpty()) {
+              std::cout << "[PSD mask change] " << before_sum << " -> " << mask_sum() << std::endl;
+              CHECK(mask_sum() != before_sum);
+            }
             patchy::ui::MainWindowTestAccess::undo(window);
             settle();
+            if (!psd.isEmpty()) CHECK(mask_sum() == before_sum);
           }
         }
       }

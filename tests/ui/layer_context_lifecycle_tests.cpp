@@ -625,6 +625,8 @@ void ui_brush_context_menu_rows_follow_options_bar() {
                                          QStringLiteral("canvasBrushRoundnessSpin"),
                                          QStringLiteral("canvasBrushAngleSpin"),
                                          QStringLiteral("canvasBrushSmoothingSpin")}));
+  auto* presets = menu->findChild<QListWidget*>(QStringLiteral("contextBrushPresets"));
+  CHECK(presets && presets->viewport()->height() >= 10 * presets->gridSize().height());
   auto* size = menu->findChild<QSpinBox*>(QStringLiteral("canvasBrushSizeSpin"));
   auto* soft = menu->findChild<QSpinBox*>(QStringLiteral("canvasBrushSoftnessSpin"));
   auto* roundness = menu->findChild<QSpinBox*>(QStringLiteral("canvasBrushRoundnessSpin"));

@@ -6224,7 +6224,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
                 return usage;
               });
             }
-            const auto format = [](qint64 value) { return QLocale().formattedDataSize(value, 1); };
+            const auto format = [](qint64 value) { return QLocale().formattedDataSize(value, 1, QLocale::DataSizeSIFormat); };
             const QString path = has_active_document() ? session().path : QString();
             QFileInfo file(path);
             const auto size = path.isEmpty() ? (has_active_document() ? QObject::tr("Unsaved") : QStringLiteral("—"))
@@ -6238,7 +6238,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
   resources->details = [this,disk] {
     const QString path=has_active_document()?session().path:QString();
     const QString size=has_active_document()?QObject::tr("Unsaved"):QStringLiteral("—");
-    const auto format=[](qint64 n){return QLocale().formattedDataSize(n,1);};
+    const auto format=[](qint64 n){return QLocale().formattedDataSize(n,1, QLocale::DataSizeSIFormat);};
     const auto scratch=disk->latest.path.isEmpty()?QStringLiteral("…"):QLocale().toString(disk->latest.used / 1e6, 'f', 1) + QStringLiteral(" MB");
             return QObject::tr("File: %1\nScratch folder: %2\nRecovery folder: %3\nPatchy temporary and recovery files: %4\nDisk space available: %5")
               .arg(path.isEmpty()?size:path,disk->latest.path,disk->latest.recovery,scratch,
@@ -15551,6 +15551,15 @@ void MainWindow::update_text_editor_preview(QTextEdit* editor) {
     }
     if (!updated_transform) {
       update_text_editor_transform_from_source_anchor(*editor, rendered);
+      if (!source || !source->metadata().contains(kLayerMetadataPsdTextTransform)) {
+        if (const auto ink = visible_alpha_local_bounds(rendered.pixels)) {
+          set_text_editor_visible_local_rect(*editor, Rect{
+              ink->x + static_cast<int>(std::floor(rendered.local_rect.left())),
+              ink->y + static_cast<int>(std::floor(rendered.local_rect.top())), ink->width, ink->height});
+        } else {
+          clear_text_editor_visible_local_rect(*editor);
+        }
+      }
     }
   }
 

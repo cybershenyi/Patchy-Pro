@@ -1147,7 +1147,12 @@ void MainWindow::add_brush_context_rows(QMenu& menu, CanvasTool tool) {
     tips->setObjectName("contextBrushPresets");
     tips->setGridSize(QSize(180, 32));
     tips->setIconSize(QSize(28, 28));
-    tips->setFixedHeight(104);
+    tips->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    const int rows_height = 10 * tips->gridSize().height();
+    // A QWidgetAction reparents its panel when shown, reapplying the global
+    // list stylesheet. Keep the ten-row viewport during that second polish.
+    tips->setStyleSheet(QStringLiteral("QListWidget#contextBrushPresets {min-height:%1px; max-height:%1px;}")
+                            .arg(rows_height));
     auto populate = [this,tips](const QString& filter) {
       brush_tip_picker_->fill_tip_list(tips, {}, filter);
     };

@@ -37460,14 +37460,6 @@ Locked: %1</source>
         <translation>Последняя предустановка</translation>
     </message>
     <message>
-        <source>OpenAI %1: %2</source>
-        <translation>OpenAI %1: %2</translation>
-    </message>
-    <message>
-        <source>OpenAI: %1</source>
-        <translation>OpenAI: %1</translation>
-    </message>
-    <message>
         <source>Open a document first.</source>
         <translation>Сначала откройте документ.</translation>
     </message>
@@ -39460,10 +39452,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation>Сначала откройте документ.</translation>
     </message>
     <message>
-        <source>OpenAI Remove</source>
-        <translation>OpenAI Удаление</translation>
-    </message>
-    <message>
         <source>Removing...</source>
         <translation>Удаление...</translation>
     </message>
@@ -39510,10 +39498,6 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>The new canvas would be larger than %1 px on a side.</source>
         <translation>Новый холст был бы больше %1 пикс. по одной из сторон.</translation>
-    </message>
-    <message>
-        <source>OpenAI Expand</source>
-        <translation>OpenAI Расширение</translation>
     </message>
     <message>
         <source>Expanding...</source>
@@ -39750,14 +39734,6 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Edge blend:</source>
         <translation>Смешивание краёв:</translation>
-    </message>
-    <message>
-        <source>OpenAI Edit</source>
-        <translation>OpenAI Изменение</translation>
-    </message>
-    <message>
-        <source>OpenAI Edit: %1</source>
-        <translation>OpenAI Изменение: %1</translation>
     </message>
     <message>
         <source>Editing...</source>

@@ -37253,14 +37253,6 @@ Locked: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>OpenAI %1: %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>OpenAI: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Open a document first.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -39230,10 +39222,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>OpenAI Remove</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Removing...</source>
         <translation type="unfinished"></translation>
     </message>
@@ -39279,10 +39267,6 @@ This cannot be undone. The files themselves are not deleted.</source>
     </message>
     <message>
         <source>The new canvas would be larger than %1 px on a side.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>OpenAI Expand</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -39518,14 +39502,6 @@ This cannot be undone. The files themselves are not deleted.</source>
     </message>
     <message>
         <source>Edge blend:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>OpenAI Edit</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>OpenAI Edit: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

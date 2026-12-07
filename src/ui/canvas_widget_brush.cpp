@@ -3800,12 +3800,11 @@ QRect CanvasWidget::draw_mask_brush_segment(QPointF from, QPointF to, bool erase
         if (selection_clips && !selection_allows(document_point)) {
           continue;
         }
-        const auto along =
-            segment_length_squared <= std::numeric_limits<double>::epsilon()
-                ? 0.0
-                : std::clamp(((static_cast<double>(x) - from.x()) * dx + (static_cast<double>(y) - from.y()) * dy) /
-                                  segment_length_squared,
-                             0.0, 1.0);
+        const auto projection = (x - from.x()) * dx + (y - from.y()) * dy;
+        // Behind the shared endpoint the capped round footprint cannot grow.
+        if (continues && projection < -1e-8) continue;
+        const auto along = segment_length_squared <= std::numeric_limits<double>::epsilon()
+                               ? 0.0 : std::clamp(projection / segment_length_squared, 0.0, 1.0);
         const auto closest_x = from.x() + dx * along;
         const auto closest_y = from.y() + dy * along;
         const auto distance_x = static_cast<double>(x) - closest_x;
@@ -3826,8 +3825,14 @@ QRect CanvasWidget::draw_mask_brush_segment(QPointF from, QPointF to, bool erase
         }
         coverage *= opacity;
 
-        blend_mask_at(format, row_bytes + static_cast<std::size_t>(x - bounds.x()) * pixel_bytes, paint_value,
-                      coverage);
+        auto* sample = row_bytes + static_cast<std::size_t>(x - bounds.x()) * pixel_bytes;
+        if (format.bit_depth == BitDepth::UInt8) {
+          const auto blended = blend_mask_value(*sample, paint_value, coverage);
+          if (blended == *sample) continue;
+          *sample = blended;
+        } else {
+          blend_mask_at(format, sample, paint_value, coverage);
+        }
         run_left = std::min(run_left, x);
         run_right = x;
       }

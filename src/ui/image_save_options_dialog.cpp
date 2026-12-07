@@ -177,7 +177,7 @@ void show_dds_mipmap_preview(QDialog& owner, const Document& document, dds::Comp
   auto* summary = new QLabel(&dialog);
   summary->setObjectName(QStringLiteral("ddsMipmapPreviewSummary"));
   summary->setWordWrap(true);
-  const auto total_text = locale.formattedDataSize(static_cast<qint64>(total_bytes));
+  const auto total_text = locale.formattedDataSize(static_cast<qint64>(total_bytes), 2, QLocale::DataSizeSIFormat);
   QString summary_text =
       level_count == 1
           ? QObject::tr("%1: one level, %2 x %3, %4 of texture data.")
@@ -260,7 +260,7 @@ void show_dds_mipmap_preview(QDialog& owner, const Document& document, dds::Comp
                          .arg(index)
                          .arg(level.rgba8.width())
                          .arg(level.rgba8.height())
-                         .arg(locale.formattedDataSize(static_cast<qint64>(level.byte_size)));
+                         .arg(locale.formattedDataSize(static_cast<qint64>(level.byte_size), 2, QLocale::DataSizeSIFormat));
       if (factor != wanted) {
         caption += QLatin1Char(' ') + QObject::tr("(shown at %1%)").arg(factor * 100);
       }

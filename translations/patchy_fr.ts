@@ -37339,14 +37339,6 @@ Verrouillé : %1</translation>
         <translation>Dernier préréglage</translation>
     </message>
     <message>
-        <source>OpenAI %1: %2</source>
-        <translation>OpenAI %1 : %2</translation>
-    </message>
-    <message>
-        <source>OpenAI: %1</source>
-        <translation>OpenAI : %1</translation>
-    </message>
-    <message>
         <source>Open a document first.</source>
         <translation>Ouvrez d&apos;abord un document.</translation>
     </message>
@@ -39320,10 +39312,6 @@ Cette action est irréversible. Les fichiers eux-mêmes ne sont pas supprimés.<
         <translation>Ouvrez d&apos;abord un document.</translation>
     </message>
     <message>
-        <source>OpenAI Remove</source>
-        <translation>OpenAI Retirer</translation>
-    </message>
-    <message>
         <source>Removing...</source>
         <translation>Retrait en cours...</translation>
     </message>
@@ -39370,10 +39358,6 @@ Cette action est irréversible. Les fichiers eux-mêmes ne sont pas supprimés.<
     <message>
         <source>The new canvas would be larger than %1 px on a side.</source>
         <translation>La nouvelle zone de travail dépasserait %1 px sur un côté.</translation>
-    </message>
-    <message>
-        <source>OpenAI Expand</source>
-        <translation>OpenAI Étendre</translation>
     </message>
     <message>
         <source>Expanding...</source>
@@ -39609,14 +39593,6 @@ Cette action est irréversible. Les fichiers eux-mêmes ne sont pas supprimés.<
     <message>
         <source>Edge blend:</source>
         <translation>Fondu des bords :</translation>
-    </message>
-    <message>
-        <source>OpenAI Edit</source>
-        <translation>OpenAI Modifier</translation>
-    </message>
-    <message>
-        <source>OpenAI Edit: %1</source>
-        <translation>OpenAI Modifier : %1</translation>
     </message>
     <message>
         <source>Editing...</source>

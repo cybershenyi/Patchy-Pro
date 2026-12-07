@@ -258,9 +258,10 @@ class DealerDeckScroll final : public QScrollArea {
 };
 
 QString dealer_style_name(const QString& series) {
-  if (series == "A") return panel_text("A · Heterochromia Tarot", "A · 异色瞳塔罗");
-  if (series == "C") return panel_text("C · Velvet Silhouette", "C · 绒布剪影");
-  return panel_text("D · Iridescent Foil", "D · 虹膜幻闪");
+  if (series == "junior") return panel_text("Junior Chibi", "幼年 Q 版");
+  if (series == "A") return panel_text("Heterochromia Tarot", "异色瞳塔罗");
+  if (series == "C") return panel_text("Velvet Silhouette", "绒布剪影");
+  return panel_text("Iridescent Foil", "虹膜幻闪");
 }
 
 class DealerCheckBox final : public QCheckBox {
@@ -510,7 +511,7 @@ class DealerModelCard final : public QFrame {
       series = id == "darkest" || id == "medium-gray" ? "D" :
           !id.isEmpty() || active_color_scheme()!=ColorScheme::Light ? "C" : "A";
     }
-    if (artworkId_ == "mimo") return QStringLiteral("mimo-C");
+    if (artworkId_ == "mimo" && series != "junior") return QStringLiteral("mimo-C");
     return artworkId_ + '-' + series;
   }
   void selectArtwork(const QString& name) {
@@ -3691,7 +3692,7 @@ void OpenAiImagesDialog::generate_expand() {
   const auto typed = expand_prompt_edit_->toPlainText().trimmed();
   request.prompt = typed.isEmpty() ? QString::fromLatin1(openai::kExpandPromptWhenEmpty)
                                    : typed + QStringLiteral("\n\n") + QString::fromLatin1(openai::kExpandKeepInstructions);
-  const auto name = client_->provider() == openai::Provider::OpenAI ? tr("OpenAI Expand") : service_model_->text() + " · " + tr("Expand");
+  const auto name = result_layer_name(request.model, typed, tr("Expand"));
   set_busy(true, tr("Expanding..."), tr("Expanding..."));
   remember_request(request);
   client_->generate(
@@ -4015,10 +4016,7 @@ void OpenAiImagesDialog::generate_masked(bool remove, DispatchLane* lane) {
   if (!request.references.empty()) {
     request.prompt += QStringLiteral("\n\n") + QString::fromLatin1(openai::kEditReferencesNote);
   }
-  auto words = typed.simplified();
-  if (words.size() > 48) {
-    words = words.left(48).trimmed() + QStringLiteral("...");
-  }
+  const auto words = remove && !lane ? QString() : typed.simplified();
   const bool independent = docked_ && !lane;
   const auto model = request.model;
   const auto provider = outgoing->provider();
@@ -4026,14 +4024,11 @@ void OpenAiImagesDialog::generate_masked(bool remove, DispatchLane* lane) {
   const int submitted_deep_blend = deep_blend_slider_->value();
   auto group = independent ? std::make_unique<SelectionGroup>() : nullptr;
   auto apply = [this, owner=group.get(), session_id, context, coverage, ring, band, keep, layer_region, sent, into_active, whole,
-                active_session, active_layer, active_revision, original, selection_only, remove, model, provider,
-                independent, lane, dispatched = lane != nullptr, submitted_blend, submitted_deep_blend,
+                active_session, active_layer, active_revision, original, selection_only, remove, model,
+                independent, lane, submitted_blend, submitted_deep_blend,
                 treatment=result_treatment()](openai::GenerateResult result,
                 const QString& words, bool retry) {
-        const auto name = dispatched || provider != openai::Provider::OpenAI
-            ? model + QStringLiteral(" · ") + (remove ? tr("Remove") : tr("Edit"))
-              + (dispatched || remove || words.isEmpty() ? QString() : QStringLiteral(": ") + words)
-            : remove ? tr("OpenAI Remove") : words.isEmpty() ? tr("OpenAI Edit") : tr("OpenAI Edit: %1").arg(words);
+        const auto name = result_layer_name(model, words, remove ? tr("Remove") : tr("Edit"));
         remember_image_cost(result);
         if (!result.images.empty()) task_returned_ = result.images.front().size();
         if (!independent) set_busy(false);
@@ -4355,9 +4350,20 @@ void OpenAiImagesDialog::dispatch_models() {
   config->setObjectName("dealerApiSettings");
   config->setAutoDefault(false);
   config->setProperty("dealerLock", true);
-  auto* cardStyles = new QPushButton(panel_text("Card style","卡牌样式"),board);
-  cardStyles->setObjectName("dealerCardStyles");
-  cardStyles->setAutoDefault(false);
+  auto* styleGroup = new QButtonGroup(board);
+  const QStringList seriesOptions{QString(), "A", "junior", "C", "D"};
+  const auto currentSeries = app_settings().value("imageServices/deckSeries").toString();
+  for (const auto& series : seriesOptions) {
+    const auto label = series.isEmpty() ? panel_text("Follow theme","跟随主题") : dealer_style_name(series);
+    auto* button = new QPushButton(label, board);
+    button->setObjectName("dealerStyle_" + series);
+    button->setAutoDefault(false);
+    button->setCheckable(true);
+    button->setChecked(series == currentSeries);
+    set_themed_style(*button, QStringLiteral("QPushButton {border:2px solid transparent;padding:3px 5px;} QPushButton:checked:enabled {border:2px solid @accent;background:@field_bg_large;color:@text_primary;} QPushButton:hover {background:@button_hover_bg;}"));
+    styleGroup->addButton(button, seriesOptions.indexOf(series));
+    titleRow->addWidget(button);
+  }
   auto* seatCount = new QComboBox(board);
   seatCount->setObjectName("dealerSeatCount");
   seatCount->setAccessibleName(panel_text("Seats", "席位数"));
@@ -4368,7 +4374,6 @@ void OpenAiImagesDialog::dispatch_models() {
   seatCount->view()->setMinimumWidth(seatCount->minimumWidth());
   seatCount->setCurrentIndex(std::clamp(app_settings().value("imageServices/dealerSeatCount", 8).toInt(), 1, 8) - 1);
   titleRow->addWidget(seatCount);
-  titleRow->addWidget(cardStyles);
   titleRow->addWidget(addModel);
   titleRow->addWidget(config);
   auto* titleArea = new QWidget(board);
@@ -4602,12 +4607,14 @@ void OpenAiImagesDialog::dispatch_models() {
   const auto settings = app_settings();
   const int current = provider_combo_->currentIndex();
   const auto providerKey = [this](int index) {
+    if (index < 0) return QString{};
     QString key = index == provider_combo_->currentIndex() ? key_edit_->text().trimmed() : service_keys_[index].trimmed();
     if (key.isEmpty() && index == 0) key = stored_key_.isEmpty() ? openai::environment_api_key() : stored_key_;
     if (key.isEmpty() && index == 1) key = qEnvironmentVariable("ARK_API_KEY").trimmed();
     return key;
   };
   const auto endpoint = [this](int index) {
+    if (index < 0) return QUrl{};
     if (account_provider(index)==openai::Provider::OpenAI) return provider_combo_->currentIndex()==0 ? client_->base_url() : openai_url_;
     if (account_provider(index)==openai::Provider::Seedream) return QUrl(openai::kArkBaseUrl);
     if (index>=3) return QUrl(app_settings().value(account_path(index)+"url").toString(),QUrl::StrictMode);
@@ -4628,7 +4635,7 @@ void OpenAiImagesDialog::dispatch_models() {
     auto* card = new DealerModelCard(&dialog);
     card->setObjectName("dealerModel");
     card->setFixedSize(defaultCardWidth,cardHeight);
-    const auto providerName = provider_combo_->itemText(index);
+    const auto providerName = index < 0 ? model : provider_combo_->itemText(index);
     const auto color = model_brand_accent(providerName, model);
     card->setProperty("dealerBrandAccent",color);
     card->setProperty("brandIdentity",model+" "+providerName);
@@ -4674,7 +4681,7 @@ void OpenAiImagesDialog::dispatch_models() {
         new QLabel(provider_combo_->itemText(index) + " · " +
                    url.toDisplayString(QUrl::RemoveUserInfo | QUrl::RemoveQuery | QUrl::RemoveFragment));
     detail->setToolTip(detail->text());
-    detail->setText(account_provider(index) == openai::Provider::Seedream && model == QString::fromLatin1(openai::kSeedreamModel)
+    detail->setText(index >= 0 && account_provider(index) == openai::Provider::Seedream && model == QString::fromLatin1(openai::kSeedreamModel)
                         ? panel_text("Volcengine · Seedream 5.5", "火山引擎 · 豆包 Seedream 5.5") : providerName);
     detail->setTextFormat(Qt::PlainText);
     detail->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
@@ -4707,7 +4714,7 @@ void OpenAiImagesDialog::dispatch_models() {
     highlight(check->isChecked());
     connect(check, &QCheckBox::toggled, card, highlight);
     connect(&ThemeManager::instance(), &ThemeManager::color_scheme_changed,card,[=]{highlight(check->isChecked());});
-    if (!valid) check->setToolTip(tr("Configure the service and API key first."));
+    if (!valid) check->setToolTip(index < 0 ? panel_text("Display only","仅展示") : tr("Configure the service and API key first."));
     connect(check, &QCheckBox::toggled, countRow, &QWidget::setEnabled);
     auto* identity = new QHBoxLayout;
     identity->addWidget(detail,1);
@@ -4719,13 +4726,14 @@ void OpenAiImagesDialog::dispatch_models() {
     column->addLayout(identity);
     auto* versions = modelRow->version;
     versions->setAutoDefault(false);
+    versions->setEnabled(index >= 0);
     versions->setCursor(Qt::PointingHandCursor);
     versions->accent=color;
     versions->setObjectName("dealerVersion");
     versions->setProperty("dealerLock",true);
     const auto versionKey="imageServices/dealerVersion/"+cardId;
     QStringList choices=settings.value(account_path(index)+"imageModelChoices").toStringList();
-    if (choices.isEmpty() && account_provider(index)==openai::Provider::OpenAI) choices=openai::image_model_choices();
+    if (index >= 0 && choices.isEmpty() && account_provider(index)==openai::Provider::OpenAI) choices=openai::image_model_choices();
     if (!choices.contains(model)) choices.prepend(model);
     const auto saved=settings.value(versionKey,model).toString();
     versions->setText(choices.contains(saved)?saved:model);
@@ -4906,7 +4914,7 @@ void OpenAiImagesDialog::dispatch_models() {
     auto* status=new QLabel(card);
     status->setObjectName("dealerResultStatus");
     status->setWordWrap(true); status->setTextFormat(Qt::PlainText);
-    status->setText(valid ? tr("Ready") : tr("Configure the service and API key first."));
+    status->setText(index < 0 ? panel_text("Display only","仅展示") : valid ? tr("Ready") : tr("Configure the service and API key first."));
     column->addWidget(status);
     auto* cancel = new QPushButton(tr("Cancel task"),card);
     cancel->setObjectName("dealerCancelTask");
@@ -4961,6 +4969,8 @@ void OpenAiImagesDialog::dispatch_models() {
        : settings.value(account_path(index)+"model",family==openai::Provider::Seedream ? QString::fromLatin1(openai::kSeedreamModel) : QString()).toString();
     add(index,model);
   }
+  for (const auto* role : {"DeepSeek", "Claude", "Kimi", "GLM", "百度文心", "小米 MiMo"})
+    add(-1, QString::fromUtf8(role));
   const auto refreshPreview = [=] {
     const auto originalBounds = selection->boundingRect();
     QPainterPath selectionPath;
@@ -5118,7 +5128,7 @@ void OpenAiImagesDialog::dispatch_models() {
         const auto family=name.startsWith("original-seed-")?panel_text("Seed plush","Seed 抱枕"):
                           name.startsWith("seed-")?panel_text("Miss Doubao","豆姐"):
                           name.startsWith("deepseek-rice-")?panel_text("Rice time","开饭啦"):QString();
-        auto* item=styles->addAction((family.isEmpty()?QString():family+" · ")+(name.endsWith("-junior") ? panel_text("Junior","幼年款") : name.endsWith("-revised") ? panel_text("Revised C","C 修订款") : name.endsWith("-axe") ? dealer_style_name(name.section('-',-2,-2)) + panel_text(" · Axe"," · 双刃斧") : dealer_style_name(name.section('-',-1))));
+        auto* item=styles->addAction((family.isEmpty()?QString():family+" · ")+(name.endsWith("-junior") ? dealer_style_name("junior") : name.endsWith("-revised") ? panel_text("Revised silhouette","绒布剪影修订款") : name.endsWith("-axe") ? dealer_style_name(name.section('-',-2,-2)) + panel_text(" · Axe"," · 双刃斧") : dealer_style_name(name.section('-',-1))));
         item->setCheckable(true);item->setChecked(previous->activeArtwork()==name);
         connect(item,&QAction::triggered,board,[=]{previous->selectArtwork(name);});
       }
@@ -5126,7 +5136,12 @@ void OpenAiImagesDialog::dispatch_models() {
     }
     for (const auto& row : rows) {
       if (seats->contains(row.card)) continue;
-      auto* action = replacements->addAction(row.check->accessibleName());
+      auto caption = row.check->accessibleName();
+      if (row.provider < 0)
+        caption += (row.model == "DeepSeek" || row.model == "Claude" || row.model == "Kimi")
+            ? panel_text(" (may not generate images)", "（可能没有生图能力）")
+            : panel_text(" (display only)", "（仅展示）");
+      auto* action = replacements->addAction(caption);
       connect(action, &QAction::triggered, board, [=] {
         if (previous) {
           const auto index = seats->indexOf(previous);
@@ -5164,18 +5179,9 @@ void OpenAiImagesDialog::dispatch_models() {
   connect(addModel, &QPushButton::clicked, board, [=] {
     chooseModel(nullptr, addModel->mapToGlobal(addModel->rect().bottomLeft()));
   });
-  connect(cardStyles,&QPushButton::clicked,board,[=]{
-    QMenu menu(board);
-    const auto selected=app_settings().value("imageServices/deckSeries").toString();
-    for(const auto& series:QStringList{QString(),"A","C","D"}) {
-      auto* item=menu.addAction(series.isEmpty()?panel_text("Follow theme","跟随主题"):dealer_style_name(series));
-      item->setCheckable(true);item->setChecked(series==selected);
-      connect(item,&QAction::triggered,board,[=]{
-        app_settings().setValue("imageServices/deckSeries",series);
-        for(const auto& r:rows) r.card->selectArtwork({});
-      });
-    }
-    menu.exec(cardStyles->mapToGlobal(cardStyles->rect().bottomLeft()));
+  connect(styleGroup, &QButtonGroup::idClicked, board, [=](int id) {
+    app_settings().setValue("imageServices/deckSeries", seriesOptions.at(id));
+    for (const auto& row : rows) row.card->selectArtwork({});
   });
   arrangeDeck();
   auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Close);
@@ -5227,7 +5233,7 @@ void OpenAiImagesDialog::dispatch_models() {
       const bool available = canSubmit(r.provider);
       r.check->setEnabled(available);
       if (!available) r.check->setChecked(false);
-      if (!r.tiles->count()) r.status->setText(available ? tr("Ready") : tr("Configure the service and API key first."));
+      if (!r.tiles->count()) r.status->setText(r.provider < 0 ? panel_text("Display only","仅展示") : available ? tr("Ready") : tr("Configure the service and API key first."));
     }
   });
   scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
@@ -5483,7 +5489,7 @@ void OpenAiImagesDialog::start_request(DispatchLane* lane) {
   if (!lane) remember_request(request);
   send_image_request(lane,
       request,
-      [this, lane, session_id=target_session_id_, prompt = request.prompt, fit_to_canvas, treatment=result_treatment()](openai::GenerateResult result) {
+      [this, lane, session_id=target_session_id_, prompt = request.prompt, model = request.model, fit_to_canvas, treatment=result_treatment()](openai::GenerateResult result) {
         remember_image_cost(result);
         if (!result.images.empty()) task_returned_ = result.images.front().size();
         set_busy(false);
@@ -5494,7 +5500,7 @@ void OpenAiImagesDialog::start_request(DispatchLane* lane) {
         LayerId layer_id = 0;
         const auto added =
             window_->add_openai_generated_layers(session_id, {result.images.front()}, prompt, fit_to_canvas, &layer_id,
-                                                  lane ? lane->model : client_->provider() == openai::Provider::OpenAI ? QString() : service_model_->text().trimmed());
+                                                  model);
         if (added <= 0) {
           show_status(tr("The images arrived, but could not be added to a document."), true);
           return;

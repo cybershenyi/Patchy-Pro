@@ -112,18 +112,19 @@ protected:
     return QComboBox::eventFilter(watched,event);
   }
 };
-constexpr int kLayerNamePromptChars = 48;
-
 QString layer_name_for_prompt(const QString& prompt, int index, int count, const QString& service) {
-  auto words = prompt.simplified();
-  if (words.size() > kLayerNamePromptChars) {
-    words = words.left(kLayerNamePromptChars).trimmed() + QStringLiteral("...");
-  }
-  if (!service.isEmpty()) return service + QStringLiteral(": ") + words;
-  if (count > 1) {
-    return MainWindow::tr("OpenAI %1: %2").arg(index + 1).arg(words);
-  }
-  return MainWindow::tr("OpenAI: %1").arg(words);
+  const auto name = result_layer_name(service, prompt, QCoreApplication::translate("patchy::ui::OpenAiImagesDialog", "Create"));
+  return count > 1 ? name + QStringLiteral(" %1").arg(index + 1) : name;
+}
+
+void label_result_layer(Layer& layer) {
+  const auto prefix = QString::fromStdString(layer.name()).section('-', 0, 0);
+  const auto brand = model_brand(prefix);
+  if (!brand.id) return;
+  const QString id = QString::fromLatin1(brand.id);
+  const QColor color = id == "openai" ? QColor("#FFC4FC") : id == "seed" ? QColor("#f44350") :
+                       id == "qwen" ? QColor("#218fe6") : QColor::fromRgb(brand.accent);
+  layer.metadata()[kLayerMetadataCustomLabel] = color.name().toStdString();
 }
 
 PixelBuffer pixels_at_depth(const QImage& image, BitDepth depth) {
@@ -1034,7 +1035,8 @@ void MainWindow::install_openai_docks() {
     last_bounds = selection.mask_bounds;
   };
   connect(tools,&QDockWidget::visibilityChanged,tools,[tools](bool visible) {
-    if (visible) tools->enter_tools(true);
+    // Restoring dock visibility in an unattended renderer must not open an API keychain prompt.
+    if (visible && !qEnvironmentVariableIsSet("PATCHY_HEADLESS")) tools->enter_tools(true);
   });
 }
 
@@ -1390,6 +1392,7 @@ int MainWindow::add_openai_generated_layers(std::int64_t session_id, const std::
       const auto height = pixels.height();
       auto& layer = new_document.add_pixel_layer(layer_name_for_prompt(prompt, index, count, service).toStdString(),
                                                  std::move(pixels));
+      label_result_layer(layer);
       layer.set_bounds(Rect{origin.x(), origin.y(), width, height});
     }
     if (added_top != nullptr && !new_document.layers().empty()) {
@@ -1426,6 +1429,7 @@ int MainWindow::add_openai_generated_layers(std::int64_t session_id, const std::
     const auto width = pixels.width();
     const auto height = pixels.height();
     Layer layer(doc.allocate_layer_id(), layer_name_for_prompt(prompt, index, count, service).toStdString(), std::move(pixels));
+    label_result_layer(layer);
     layer.set_bounds(Rect{origin.x(), origin.y(), width, height});
     const auto id = layer.id();
     insert_layer_after_anchor(doc, std::move(layer), anchor);
@@ -1577,6 +1581,7 @@ int MainWindow::add_openai_masked_layers(std::int64_t session_id, const std::vec
     }
     const auto layer_name = count > 1 ? tr("%1 %2").arg(name).arg(index + 1) : name;
     Layer layer(doc.allocate_layer_id(), layer_name.toStdString(), std::move(pixels));
+    label_result_layer(layer);
     layer.set_bounds(Rect{region.x(), region.y(), region.width(), region.height()});
     if (!coverage.isNull()) {
       // The selection saved when the request was sent as the layer's mask, feathered across the
@@ -1678,6 +1683,7 @@ int MainWindow::add_openai_expanded_layers(std::int64_t session_id, const std::v
     // The image arrives transparent over the original except a crossfade band at the seam
     // (openai::expand_layer_image), so the original pixels show through unchanged; no mask.
     Layer layer(doc.allocate_layer_id(), layer_name.toStdString(), std::move(pixels));
+    label_result_layer(layer);
     layer.set_bounds(Rect{0, 0, grown.width(), grown.height()});
     const auto id = layer.id();
     insert_layer_after_anchor(doc, std::move(layer), anchor);
@@ -2703,19 +2709,25 @@ void MainWindow::open_image_generation_studio() {
     const auto path = QFileDialog::getSaveFileName(panel, exportImage->text(), "AI-image.png", "PNG (*.png)");
     if (!path.isEmpty() && !preview->image.save(path, "PNG")) status->setText(l("无法保存图像", "Could not save image"));
   });
-  connect(newDocument, &QPushButton::clicked, panel, [=, this] {
-    if (!preview->image.isNull()) add_openai_generated_layers(-1, {preview->image}, {}, false);
+  const auto insertPreview = [=,this](std::int64_t session, LayerId* id = nullptr) {
+    const int row = list->currentRow();
+    if (row < 0 || row >= state->tasks.size() || preview->image.isNull()) return 0;
+    const auto& request = state->tasks[row].request;
+    return add_openai_generated_layers(session, {preview->image}, request.prompt, false, id, request.model);
+  };
+  connect(newDocument, &QPushButton::clicked, panel, [=] {
+    insertPreview(-1);
   });
   connect(addLayer, &QPushButton::clicked, panel, [=, this] {
     if (preview->image.isNull()) return;
     if (!has_active_document()) { status->setText(l("请先打开一个文档", "Open a document first")); return; }
-    add_openai_generated_layers(openai_target_session_id(), {preview->image}, {}, false);
+    insertPreview(openai_target_session_id());
   });
   connect(smartLayer,&QPushButton::clicked,panel,[=,this]{
     if (preview->image.isNull()) return;
     if (!has_active_document()) { status->setText(l("请先打开一个文档","Open a document first")); return; }
     LayerId id{};
-    if (add_openai_generated_layers(openai_target_session_id(), {preview->image}, {}, false, &id))
+    if (insertPreview(openai_target_session_id(), &id))
       convert_layers_to_smart_object({id});
   });
   // Drop network callbacks before Qt tears down the controls they reference.

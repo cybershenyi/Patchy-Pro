@@ -37460,14 +37460,6 @@ Zablokowano: %1</translation>
         <translation>Ostatnie ustawienie wstępne</translation>
     </message>
     <message>
-        <source>OpenAI %1: %2</source>
-        <translation>OpenAI %1: %2</translation>
-    </message>
-    <message>
-        <source>OpenAI: %1</source>
-        <translation>OpenAI: %1</translation>
-    </message>
-    <message>
         <source>Open a document first.</source>
         <translation>Najpierw otwórz dokument.</translation>
     </message>
@@ -39460,10 +39452,6 @@ Tej operacji nie można cofnąć. Same pliki nie zostaną usunięte.</translatio
         <translation>Najpierw otwórz dokument.</translation>
     </message>
     <message>
-        <source>OpenAI Remove</source>
-        <translation>OpenAI Usuń</translation>
-    </message>
-    <message>
         <source>Removing...</source>
         <translation>Usuwanie...</translation>
     </message>
@@ -39510,10 +39498,6 @@ Tej operacji nie można cofnąć. Same pliki nie zostaną usunięte.</translatio
     <message>
         <source>The new canvas would be larger than %1 px on a side.</source>
         <translation>Nowy obszar roboczy miałby ponad %1 px w jednym wymiarze.</translation>
-    </message>
-    <message>
-        <source>OpenAI Expand</source>
-        <translation>OpenAI Rozszerz</translation>
     </message>
     <message>
         <source>Expanding...</source>
@@ -39750,14 +39734,6 @@ Tej operacji nie można cofnąć. Same pliki nie zostaną usunięte.</translatio
     <message>
         <source>Edge blend:</source>
         <translation>Przenikanie krawędzi:</translation>
-    </message>
-    <message>
-        <source>OpenAI Edit</source>
-        <translation>OpenAI Edycja</translation>
-    </message>
-    <message>
-        <source>OpenAI Edit: %1</source>
-        <translation>OpenAI Edycja: %1</translation>
     </message>
     <message>
         <source>Editing...</source>

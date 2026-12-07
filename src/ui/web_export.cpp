@@ -250,7 +250,7 @@ void convert_export_profile(Document& document,bool srgb,WebExportGamut gamut) {
 }
 
 [[nodiscard]] QString data_size_text(std::size_t bytes) {
-  return QLocale().formattedDataSize(static_cast<qint64>(bytes), 1, QLocale::DataSizeTraditionalFormat);
+  return QLocale().formattedDataSize(static_cast<qint64>(bytes), 1, QLocale::DataSizeSIFormat);
 }
 
 }  // namespace
@@ -3389,7 +3389,7 @@ std::optional<WebExportDialogResult> request_web_export(QWidget* parent, std::sh
     } else {
       const auto job = web_export_job(read_settings(), selected_format(), document_size);
       const auto result = engine.cached(job.signature);
-      auto bytes = result && result->bytes ? QLocale().formattedDataSize(result->bytes->size())
+      auto bytes = result && result->bytes ? QLocale().formattedDataSize(result->bytes->size(), 2, QLocale::DataSizeSIFormat)
                                            : (metadataZh ? QStringLiteral("正在计算体积") : QStringLiteral("Calculating size"));
       const bool previouslyAll = read_settings().metadata == metadata::MetadataPolicy::All;
       bool includeAll = previouslyAll;

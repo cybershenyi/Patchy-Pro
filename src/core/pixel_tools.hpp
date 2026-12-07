@@ -140,6 +140,16 @@ struct ShapeCoverageParams {
 // 0 outside the radius. The brush engine's stamp shapes, the canvas brush
 // preview and the spot-healing footprint all sample this one function; its
 // output is pinned by tool_write_paths_digest_baseline.
+inline double soft_brush_falloff(double t, int softness) {
+  // A bell-shaped profile with a gentle shoulder and a smooth, transparent rim.
+  const double u = 1.0 - t * t;
+  const double bell = u * u * u * u;
+  if (softness == 100) return bell;
+  const double previous = 1.0 - t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+  const double weight = softness / 100.0;
+  return previous + weight * weight * (bell - previous);
+}
+
 [[nodiscard]] float brush_coverage(double distance_squared, int radius, int softness);
 
 // One dab's coverage at an offset (pixel index minus dab position) from where it lands, before

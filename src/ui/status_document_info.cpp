@@ -120,7 +120,7 @@ StatusDocumentInfoLabel::Info StatusDocumentInfoLabel::describe(const Document& 
     profile = tr("None");
   }
   const auto memory = QLocale().formattedDataSize(static_cast<qint64>(document_layer_bytes(document)), 1,
-                                                  QLocale::DataSizeTraditionalFormat);
+                                                  QLocale::DataSizeSIFormat);
   info.tooltip = QStringList{info.parts.join(separator()), tr("Color profile: %1").arg(profile),
                              tr("Memory: %1").arg(memory)}
                      .join(QLatin1Char('\n'));

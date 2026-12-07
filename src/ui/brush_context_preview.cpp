@@ -1,6 +1,7 @@
 #include "ui/brush_context_preview.hpp"
 
 #include "core/brush_tip.hpp"
+#include "core/pixel_tools.hpp"
 #include "core/splitmix64.hpp"
 #include "ui/measurement_units.hpp"
 #include "ui/theme_palette.hpp"
@@ -40,7 +41,7 @@ constexpr int kMaxBrushSizeForGlyph = 1024;
 }
 
 // Coverage of a footprint point `distance` from its center for a footprint of `radius`, as the
-// procedural brush computes it (core brush_coverage: a smootherstep over the soft band), with a
+// procedural brush computes it (core brush_coverage), with a
 // one-pixel antialiased edge for a hard footprint.
 [[nodiscard]] double footprint_coverage(double distance, double radius, int softness) {
   if (softness <= 0) {
@@ -55,7 +56,7 @@ constexpr int kMaxBrushSizeForGlyph = 1024;
     return 1.0;
   }
   const auto t = std::clamp((distance - inner) / edge, 0.0, 1.0);
-  return 1.0 - t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+  return soft_brush_falloff(t, softness);
 }
 
 [[nodiscard]] QRgb ink_pixel(const QColor& ink, double coverage) {

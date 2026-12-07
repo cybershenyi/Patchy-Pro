@@ -2824,12 +2824,15 @@ void ui_imported_psd_point_text_reedit_uses_auto_width() {
   CHECK(editor->property("patchy.documentTextY").toInt() < 86);
   CHECK(editor->property("patchy.documentTextY").toInt() > 56);
   CHECK(editor->lineWrapMode() == QTextEdit::NoWrap);
-  CHECK(editor->property("patchy.documentTextWidth").toInt() >= 160);
-  CHECK(editor->width() >= static_cast<int>(std::round(160.0 * canvas->zoom())));
+  // Font advances differ across platforms. The point editor must fit the
+  // actual unwrapped text and grow beyond the imported 72 px box.
+  const int initial_width = editor->property("patchy.documentTextWidth").toInt();
+  CHECK(initial_width > 72);
+  CHECK(editor->width() >= static_cast<int>(std::ceil(editor->document()->idealWidth())));
   CHECK(editor->document()->blockCount() == 1);
   editor->setPlainText(QStringLiteral("Point label extended"));
   QApplication::processEvents();
-  CHECK(editor->property("patchy.documentTextWidth").toInt() >= 160);
+  CHECK(editor->property("patchy.documentTextWidth").toInt() > initial_width);
 
   require_action_by_text(window, QStringLiteral("Move"))->trigger();
   QApplication::processEvents();
@@ -3028,7 +3031,20 @@ void ui_imported_psd_mirrored_point_text_uses_local_bounds() {
   canvas->set_zoom(0.25);
   canvas->set_show_transform_controls(false);
   QApplication::processEvents();
-  const auto original_bounds = dark_document_bounds(*canvas, QRect(100, 20, 2050, 240));
+  // Measure document ink. At 25% zoom the floating assistant covers part of
+  // this narrow canvas, so sampling a screenshot would include its dark UI.
+  const auto ink_bounds = [&](QRect region) -> std::optional<QRect> {
+    const QImage frame = canvas->current_composite();
+    region = region.intersected(frame.rect());
+    QRect ink;
+    for (int y = region.top(); y <= region.bottom(); ++y) {
+      for (int x = region.left(); x <= region.right(); ++x) {
+        if (qGray(frame.pixel(x, y)) < 80) ink |= QRect(x, y, 1, 1);
+      }
+    }
+    return ink.isEmpty() ? std::nullopt : std::optional{ink};
+  };
+  const auto original_bounds = ink_bounds(QRect(100, 20, 2050, 240));
   CHECK(original_bounds.has_value());
   CHECK(std::abs(original_bounds->top() - 59) <= 4);
 
@@ -3073,7 +3089,7 @@ void ui_imported_psd_mirrored_point_text_uses_local_bounds() {
   text_item->setSelected(true);
   QApplication::processEvents();
 
-  const auto converted_bounds = dark_document_bounds(*canvas, QRect(80, 0, 2100, 300));
+  const auto converted_bounds = ink_bounds(QRect(80, 0, 2100, 300));
   CHECK(converted_bounds.has_value());
   CHECK(converted_bounds->top() > original_bounds->top() - 45);
   CHECK(converted_bounds->top() < original_bounds->top() + 90);

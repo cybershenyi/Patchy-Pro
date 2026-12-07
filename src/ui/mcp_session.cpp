@@ -225,7 +225,7 @@ struct McpSession::Impl final : public QObject {
 
   void receive_line(const QByteArray& line) {
     if (line.size() > 16 * 1024 * 1024) {
-      rpc_error(QJsonValue(QJsonValue::Null), -32700, QStringLiteral("The request exceeds 16 MiB."));
+      rpc_error(QJsonValue(QJsonValue::Null), -32700, QStringLiteral("The request exceeds 16.78 MB."));
       return;
     }
     QJsonParseError parse_error;

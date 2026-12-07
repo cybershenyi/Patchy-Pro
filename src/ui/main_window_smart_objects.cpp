@@ -1669,6 +1669,12 @@ bool MainWindow::convert_layers_to_smart_object(const std::vector<LayerId>& sele
     return false;
   }
   Layer replacement(top_id, top_name, pixels_from_image_at_depth(preview, std::as_const(doc).color_state().bit_depth));
+  if (ids.size() == 1) {
+    const auto& source = (*target_location->siblings)[target_location->index];
+    replacement.set_color_label(source.color_label());
+    if (auto it = source.metadata().find(kLayerMetadataCustomLabel); it != source.metadata().end())
+      replacement.metadata()[kLayerMetadataCustomLabel] = it->second;
+  }
   replacement.set_bounds(content);
   const auto placed_instance = generate_smart_object_uuid();
   set_layer_smart_object_metadata(replacement, placement, placed_instance, "SoLd", "",

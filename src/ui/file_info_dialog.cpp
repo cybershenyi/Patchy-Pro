@@ -465,7 +465,7 @@ std::string trustmark_mark_identifiers(const patchy::ai::TrustMarkMark& mark) {
 }
 
 QString file_size_text(std::uint64_t size) {
-  return QLocale().formattedDataSize(static_cast<qint64>(size));
+  return QLocale().formattedDataSize(static_cast<qint64>(size), 2, QLocale::DataSizeSIFormat);
 }
 
 }  // namespace

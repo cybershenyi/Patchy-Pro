@@ -274,7 +274,7 @@ std::optional<AslReadResult> read_asl(std::span<const std::uint8_t> bytes, std::
                                       const PatternLibraryLimits& limits) {
   error.clear();
   if (bytes.size() > limits.file_bytes) {
-    error = "ASL file exceeds the " + std::to_string(limits.file_bytes >> 20U) + " MiB import limit";
+    error = "ASL file exceeds the " + std::to_string(static_cast<double>(limits.file_bytes) / 1000000.0) + " MB import limit";
     return std::nullopt;
   }
   AslReadResult result;

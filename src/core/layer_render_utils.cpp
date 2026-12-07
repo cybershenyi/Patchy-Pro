@@ -120,6 +120,32 @@ void feather_box_pass(std::vector<std::uint16_t>& plane, std::vector<std::uint16
   const auto lines = horizontal ? height : width;
   const auto step = horizontal ? std::size_t{1} : static_cast<std::size_t>(width);
   const std::int64_t window = 2 * static_cast<std::int64_t>(radius) + 1;
+  // An odd sample count cannot land on a half-integer. Multiplying by its
+  // reciprocal rounds the same 16-bit result and lets scanline lanes run together.
+  const double inverse_window = 1.0 / static_cast<double>(window);
+  const auto average = [inverse_window](std::int64_t sum) {
+    return static_cast<std::uint16_t>(static_cast<double>(sum) * inverse_window + 0.5);
+  };
+  if (!horizontal) {
+    // Accumulate whole scanlines so a large feathered mask stays cache-friendly while painting.
+    std::vector<std::int64_t> sums(width);
+    const auto row = [&](int y) { return plane.data() + static_cast<std::size_t>(std::clamp(y, 0, height - 1)) * width; };
+    for (int y = -radius; y <= radius; ++y) {
+      const auto* input = row(y);
+      for (int x = 0; x < width; ++x) sums[x] += input[x];
+    }
+    for (int y = 0; y < height; ++y) {
+      auto* output = scratch.data() + static_cast<std::size_t>(y) * width;
+      const auto* entering = row(y + radius + 1);
+      const auto* leaving = row(y - radius);
+      for (int x = 0; x < width; ++x) {
+        output[x] = average(sums[x]);
+        sums[x] += entering[x] - leaving[x];
+      }
+    }
+    plane.swap(scratch);
+    return;
+  }
   for (std::int32_t line = 0; line < lines; ++line) {
     const auto base = horizontal ? static_cast<std::size_t>(line) * static_cast<std::size_t>(width)
                                  : static_cast<std::size_t>(line);
@@ -132,7 +158,7 @@ void feather_box_pass(std::vector<std::uint16_t>& plane, std::vector<std::uint16
     }
     for (std::int32_t index = 0; index < length; ++index) {
       scratch[base + static_cast<std::size_t>(index) * step] =
-          static_cast<std::uint16_t>((sum + window / 2) / window);
+          average(sum);
       sum += at(index + radius + 1) - at(index - radius);
     }
   }
@@ -241,8 +267,8 @@ public:
     if (last_value != nullptr && last_key == key) {
       return last_value;
     }
-    {
-      const std::lock_guard lock(mutex_);
+    std::unique_lock lock(mutex_);
+    for (;;) {
       for (auto entry = entries_.begin(); entry != entries_.end(); ++entry) {
         if (entry->key == key) {
           entries_.splice(entries_.begin(), entries_, entry);
@@ -251,22 +277,30 @@ public:
           return last_value;
         }
       }
+      if (std::find(pending_.begin(), pending_.end(), key) == pending_.end()) break;
+      ready_.wait(lock);
     }
-    // Computed outside the lock: two threads racing on a fresh key both blur
-    // and produce identical planes, so a duplicate entry is harmless.
-    auto value = compute_feathered_layer_mask(mask);
-    if (value == nullptr) {
-      return nullptr;
+    pending_.push_back(key);
+    lock.unlock();
+    // Tiles of the same frame share one blur. Other masks can still render concurrently.
+    try {
+      auto value = compute_feathered_layer_mask(mask);
+      lock.lock();
+      if (value) {
+        entries_.push_front(Node{key, value});
+        if (entries_.size() > 32U) entries_.pop_back();
+        last_key = key;
+        last_value = value;
+      }
+      std::erase(pending_, key);
+      ready_.notify_all();
+      return value;
+    } catch (...) {
+      if (!lock.owns_lock()) lock.lock();
+      std::erase(pending_, key);
+      ready_.notify_all();
+      throw;
     }
-    const std::lock_guard lock(mutex_);
-    constexpr std::size_t kMaxEntries = 32U;
-    if (entries_.size() >= kMaxEntries) {
-      entries_.pop_back();
-    }
-    entries_.push_front(Node{key, value});
-    last_key = key;
-    last_value = value;
-    return value;
   }
 
 private:
@@ -275,6 +309,8 @@ private:
     std::shared_ptr<const FeatheredLayerMask> value;
   };
 
+  std::vector<FeatheredMaskKey> pending_;
+  std::condition_variable ready_;
   std::mutex mutex_;
   std::list<Node> entries_;
 };

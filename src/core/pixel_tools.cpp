@@ -45,6 +45,12 @@ float brush_coverage(double distance_squared, int radius, int softness) {
     return 1.0F;
   }
 
+  if (softness == 100) {
+    const double u = 1.0 - distance_squared / radius_squared;
+    const double squared = u * u;
+    return static_cast<float>(squared * squared);
+  }
+
   const auto edge_width = std::max(1.0, static_cast<double>(radius) * static_cast<double>(softness) / 100.0);
   const auto inner_radius = std::max(0.0, static_cast<double>(radius) - edge_width);
   const auto distance = std::sqrt(distance_squared);
@@ -52,8 +58,7 @@ float brush_coverage(double distance_squared, int radius, int softness) {
     return 1.0F;
   }
   const auto t = std::clamp((distance - inner_radius) / edge_width, 0.0, 1.0);
-  const auto smooth = t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
-  return static_cast<float>(1.0 - smooth);
+  return static_cast<float>(soft_brush_falloff(t, softness));
 }
 
 namespace {

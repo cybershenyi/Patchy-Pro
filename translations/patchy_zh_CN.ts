@@ -37218,14 +37218,6 @@ Locked: %1</source>
         <translation>最后一个预设</translation>
     </message>
     <message>
-        <source>OpenAI %1: %2</source>
-        <translation>OpenAI %1: %2</translation>
-    </message>
-    <message>
-        <source>OpenAI: %1</source>
-        <translation>OpenAI: %1</translation>
-    </message>
-    <message>
         <source>Open a document first.</source>
         <translation>请先打开文档。</translation>
     </message>
@@ -39180,10 +39172,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation>请先打开文档。</translation>
     </message>
     <message>
-        <source>OpenAI Remove</source>
-        <translation>OpenAI 移除</translation>
-    </message>
-    <message>
         <source>Removing...</source>
         <translation>正在移除...</translation>
     </message>
@@ -39230,10 +39218,6 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>The new canvas would be larger than %1 px on a side.</source>
         <translation>新画布的边长将超过 %1 像素。</translation>
-    </message>
-    <message>
-        <source>OpenAI Expand</source>
-        <translation>OpenAI 扩展</translation>
     </message>
     <message>
         <source>Expanding...</source>
@@ -39468,14 +39452,6 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Edge blend:</source>
         <translation>边缘融合：</translation>
-    </message>
-    <message>
-        <source>OpenAI Edit</source>
-        <translation>OpenAI 编辑</translation>
-    </message>
-    <message>
-        <source>OpenAI Edit: %1</source>
-        <translation>OpenAI 编辑：%1</translation>
     </message>
     <message>
         <source>Editing...</source>

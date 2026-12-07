@@ -686,7 +686,7 @@ void ui_openai_deep_blend_in_dialog() {
   CHECK(wait_until([&] { return !dialog.busy() && dialog.result_count() == 1; }));
   CHECK(api.requests.size() == 1);
   const auto displayed = [&]() {
-    return find_layer_named(std::as_const(patchy::ui::MainWindowTestAccess::document(window)), "OpenAI Edit: Make it warm");
+    return find_layer_named(std::as_const(patchy::ui::MainWindowTestAccess::document(window)), "gpt-Make it warm");
   };
   CHECK(displayed() && !displayed()->mask());
   deep->setValue(100);
@@ -707,7 +707,7 @@ void ui_openai_deep_blend_in_dialog() {
   CHECK(wait_until([&] { return !dialog.busy() && api.requests.size() == 2; }));
   const auto current_mask = [&]() -> const patchy::LayerMask& {
     const auto* layer = find_layer_named(std::as_const(patchy::ui::MainWindowTestAccess::document(window)),
-                                         "OpenAI Edit: New tone");
+                                         "gpt-New tone");
     CHECK(layer && layer->mask());
     return *layer->mask();
   };
@@ -1051,7 +1051,7 @@ void run_openai_dialog_steps(patchy::ui::MainWindow& window, FakeApi& api, const
 
   const auto& doc = std::as_const(patchy::ui::MainWindowTestAccess::document(window));
   CHECK(doc.layers().size() == layers_before + 1);
-  const auto* added = find_layer_named(doc, "OpenAI: a red ball");
+  const auto* added = find_layer_named(doc, "gpt-a red ball");
   CHECK(added != nullptr);
   if (added != nullptr) {
     // 32x16 scaled to fit 64x48 is 64x32, centered vertically.
@@ -1086,19 +1086,19 @@ void run_openai_dialog_steps(patchy::ui::MainWindow& window, FakeApi& api, const
   auto* second = window.findChild<QToolButton*>(QStringLiteral("openAiResult2"));
   CHECK(second != nullptr && second->isVisible() && !second->icon().isNull());
   const auto shown_pixel = [&] {
-    const auto* layer = find_layer_named(std::as_const(patchy::ui::MainWindowTestAccess::document(window)), "OpenAI: a red ball");
+    const auto* layer = find_layer_named(std::as_const(patchy::ui::MainWindowTestAccess::document(window)), "gpt-a red ball");
     return layer == nullptr ? QColor() : patchy::ui::display_qimage_from_pixel_buffer(layer->pixels()).pixelColor(4, 16);
   };
   CHECK(shown_pixel() == QColor(255, 0, 0, 255));
   const auto bounds_before_swap = [&] {
-    const auto* layer = find_layer_named(std::as_const(patchy::ui::MainWindowTestAccess::document(window)), "OpenAI: a red ball");
+    const auto* layer = find_layer_named(std::as_const(patchy::ui::MainWindowTestAccess::document(window)), "gpt-a red ball");
     return layer == nullptr ? patchy::Rect{} : layer->bounds();
   }();
   if (second != nullptr) {
     second->click();
   }
   // The swap keeps the layer where it was (set_pixels alone would move it to 0, 0).
-  if (const auto* swapped = find_layer_named(std::as_const(patchy::ui::MainWindowTestAccess::document(window)), "OpenAI: a red ball");
+  if (const auto* swapped = find_layer_named(std::as_const(patchy::ui::MainWindowTestAccess::document(window)), "gpt-a red ball");
       swapped != nullptr) {
     CHECK(swapped->bounds().x == bounds_before_swap.x && swapped->bounds().y == bounds_before_swap.y);
     CHECK(swapped->bounds().y == 8);
@@ -1188,7 +1188,7 @@ void run_openai_dialog_steps(patchy::ui::MainWindow& window, FakeApi& api, const
   const auto& filled_doc = std::as_const(patchy::ui::MainWindowTestAccess::document(window));
   CHECK(filled_doc.layers().size() == layers_before_fill + 1);
   const auto edited_layer = [&] {
-    return find_layer_named(std::as_const(patchy::ui::MainWindowTestAccess::document(window)), "OpenAI Edit");
+    return find_layer_named(std::as_const(patchy::ui::MainWindowTestAccess::document(window)), "gpt-Edit");
   };
   // The mask's value just right of the selection (its right edge is x = 29) at document x.
   const auto mask_at = [&](int x) {
@@ -1239,7 +1239,7 @@ void run_openai_dialog_steps(patchy::ui::MainWindow& window, FakeApi& api, const
   CHECK(api.requests.back().body.contains(QByteArray("name=\"prompt\"\r\n\r\n") + openai::kRemovePrompt));
   CHECK(api.requests.back().body.count("name=\"mask\"") == 1 && !api.requests.back().body.contains("name=\"markup\""));
   CHECK(api.requests.back().body.count("name=\"image[]\"") == 1);
-  CHECK(find_layer_named(std::as_const(patchy::ui::MainWindowTestAccess::document(window)), "OpenAI Remove") != nullptr);
+  CHECK(find_layer_named(std::as_const(patchy::ui::MainWindowTestAccess::document(window)), "gpt-Remove") != nullptr);
   CHECK(std::as_const(patchy::ui::MainWindowTestAccess::document(window)).layers().size() == layers_before_fill + 2);
 
   // Target Active layer: the result goes into the Base layer inside the selection, as one undo
@@ -1349,7 +1349,7 @@ void run_openai_dialog_steps(patchy::ui::MainWindow& window, FakeApi& api, const
     CHECK(view->margins() == QMargins());
     CHECK(readout->text().contains(QStringLiteral("96 x 48")));
     CHECK(grown.layers().size() == layers_before_expand + 1);
-    if (const auto* expanded = find_layer_named(grown, "OpenAI Expand"); expanded != nullptr) {
+    if (const auto* expanded = find_layer_named(grown, "gpt-Expand"); expanded != nullptr) {
       CHECK(expanded->bounds().x == 0 && expanded->bounds().width == 96 && expanded->bounds().height == 48);
       // No mask: the original's area of the layer is transparent, so it shows through.
       CHECK(!expanded->mask().has_value());
@@ -1369,7 +1369,7 @@ void run_openai_dialog_steps(patchy::ui::MainWindow& window, FakeApi& api, const
     // The Blend slider re-prepares the result in place: 0% fades right at the old edge, 100%
     // is OpenAI's whole picture.
     const auto expanded_alpha = [&](int x) {
-      const auto* layer = find_layer_named(std::as_const(patchy::ui::MainWindowTestAccess::document(window)), "OpenAI Expand");
+      const auto* layer = find_layer_named(std::as_const(patchy::ui::MainWindowTestAccess::document(window)), "gpt-Expand");
       return layer == nullptr ? -1 : patchy::ui::display_qimage_from_pixel_buffer(layer->pixels()).pixelColor(x, 10).alpha();
     };
     auto* expand_blend = dialog->findChild<QSlider*>(QStringLiteral("openAiImagesExpandBlendSlider"));
@@ -1593,7 +1593,7 @@ void run_openai_dialog_steps(patchy::ui::MainWindow& window, FakeApi& api, const
     CHECK(whole.body.contains(QByteArray("make it night\n\n") + openai::kEditWholeInstructions));
     const auto& whole_doc = std::as_const(patchy::ui::MainWindowTestAccess::document(window));
     CHECK(whole_doc.layers().size() == layers_before_whole + 1);
-    if (const auto* layer = find_layer_named(whole_doc, "OpenAI Edit: make it night"); layer != nullptr) {
+    if (const auto* layer = find_layer_named(whole_doc, "gpt-make it night"); layer != nullptr) {
       CHECK(layer->bounds().x == 0 && layer->bounds().y == 0 && layer->bounds().width == whole_doc.width() &&
             layer->bounds().height == whole_doc.height());
       CHECK(!layer->mask().has_value());

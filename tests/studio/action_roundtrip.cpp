@@ -3531,6 +3531,23 @@ public:
     std::cout<<"PASS inline rename and color menu"<<std::endl;
   }
   static void check_one_step_and_phrases() {
+    {
+      app_settings().remove("studio/oneStepThumbnailMode");
+      MainWindow probe;
+      probe.show();
+      auto* probeList=probe.findChild<QListWidget*>("studioOneStepProjects");
+      require(probeList && probeList->property("thumbnailMode").toInt()==0,
+              "fresh configuration opens the large single column layout");
+    }
+    {
+      app_settings().setValue("studio/oneStepThumbnailMode",1);
+      MainWindow probe;
+      probe.show();
+      auto* probeList=probe.findChild<QListWidget*>("studioOneStepProjects");
+      require(probeList && probeList->property("thumbnailMode").toInt()==2,
+              "retired two-column preference migrates to small single column");
+    }
+    app_settings().remove("studio/oneStepThumbnailMode");
     for (bool expected : {false,true,false}) {
       MainWindow w;
       w.show();
@@ -3554,14 +3571,20 @@ public:
                 "OneStep credit stays below scrolling projects");
         require(list->count()==2, "two projects for thumbnail layout switching");
         const int regularWidth=list->width();
-        for (int mode : {0,2,1,2,0,1,2}) {
+        const auto settle=[&] {
+          QEventLoop wait;
+          QTimer::singleShot(240,&wait,&QEventLoop::quit);
+          wait.exec();
+        };
+        for (int slot : {0,1,1,0,0,1}) {
+          const int mode=slot==0 ? 0 : 2;
           bool chosen=false;
           QTimer::singleShot(0,list,[&] {
             auto* popup=qobject_cast<QMenu*>(QApplication::activePopupWidget());
             if (!popup) return;
             auto* layouts=popup->actions().front()->menu();
-            if (layouts && layouts->actions().size()==3) {
-              layouts->actions()[mode]->trigger();
+            if (layouts && layouts->actions().size()==2) {
+              layouts->actions()[slot]->trigger();
               chosen=true;
             }
             popup->close();
@@ -3571,8 +3594,10 @@ public:
           require(chosen && list->property("thumbnailMode").toInt()==mode &&
                   app_settings().value("studio/oneStepThumbnailMode").toInt()==mode,
                   "thumbnail right-click selection and saved mode agree");
+          settle();
           require((mode==2)==(list->width()<regularWidth), "small single column is narrow");
-          require((mode==1)==list->isWrapping(), "only the two-column mode wraps");
+          require(!list->isWrapping() && list->flow()==QListView::TopToBottom,
+                  "thumbnail layouts stay in one column");
         }
         std::unique_ptr<QMenu> panelMenu(w.createPopupMenu());
         require(panelMenu->actions().front()->text() == QStringLiteral("Show icons only") &&

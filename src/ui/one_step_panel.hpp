@@ -55,6 +55,7 @@ private:
   void set_thumbnail_mode(int mode,bool user);
   QTabWidget* tabs_;
   QPropertyAnimation* slide_;
+  QPropertyAnimation* width_slide_;
   QList<qint64> order_;
   QSet<qint64> excluded_;
   QPoint press_;

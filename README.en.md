@@ -116,7 +116,7 @@ See the [source license](LICENSE) and [third-party notices](NOTICE-THIRD-PARTY.m
 27. Manage stacked shape fills, stroke styles and individual corner radii in Properties.
 28. Sample a shape’s fill or stroke color from the canvas.
 29. Combine four groups of grading controls in one clippable Color Master adjustment layer.
-30. Choose from three OneStep thumbnail layouts and restore the last layout on reopening.
+30. Choose between large and small single-column OneStep thumbnail layouts and restore the last layout on reopening.
 
 </details>
 

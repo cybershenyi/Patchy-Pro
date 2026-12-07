@@ -2771,16 +2771,30 @@ void MainWindow::open_image_generation_studio() {
   connect(escape,&QShortcut::activated,panel,[=] {
     panel->close();
   });
+  const auto studioHeight = [=] {
+    const int available = panel->screen()->availableGeometry().height();
+    const int floor = std::min(900, available - 40);
+    const int needed = studioPage->layout()->totalMinimumSize().height() + 2;
+    return std::min(available - 40, std::max(floor, needed));
+  };
   connect(pages, &QStackedWidget::currentChanged, panel, [=](int index) {
     if (index == 1) {
       const auto area = panel->screen()->availableGeometry().adjusted(8, 24, -8, -8);
       panel->setWindowTitle(l("API 控制台","API Console"));
-      const int height = std::min(area.height()-16, accountHost->widget()->sizeHint().height()+100);
+      auto* accountWidget = accountHost->widget();
+      int needed = accountWidget->sizeHint().height();
+      if (auto* accounts = accountWidget->findChild<QListWidget*>(QStringLiteral("apiAccountList"))) {
+        int rows = 2 * accounts->frameWidth();
+        for (int row = 0; row < accounts->count(); ++row) rows += std::max(32, accounts->sizeHintForRow(row));
+        needed = needed - accounts->sizeHint().height() + rows;
+      }
+      const int height = std::min(area.height()-16, needed + 100);
       panel->resize(std::min(panel->width(), area.width()),height);
       panel->move(std::clamp(panel->x(), area.left(), std::max(area.left(), area.right() - panel->width() + 1)), area.center().y()-panel->height()/2);
       return;
     }
     panel->setWindowTitle(l("AI 生图","AI image generation"));
+    panel->resize(panel->width(), studioHeight());
     const auto draftModel = model->currentText();
     const auto account = service->currentData();
     loadAccounts();
@@ -3165,6 +3179,7 @@ void MainWindow::open_image_generation_studio() {
   };
   // Closing hides the studio. In-flight jobs belong to this application session.
   connect(panel, &QObject::destroyed, [state] { state->client.cancel(); for (auto& client : state->active) client->cancel(); });
+  panel->resize(panel->width(), studioHeight());
   panel->show();
 }
 

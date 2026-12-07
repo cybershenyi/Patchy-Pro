@@ -1430,6 +1430,12 @@ public:
       auto* rename = box->findChild<QPushButton*>("renameFromImage");
       require(rename, "close dialog offers image rename");
       QTimer::singleShot(50, &w, [&w] {
+#ifdef Q_OS_MACOS
+        auto* confirmation=w.findChild<QMessageBox*>("saveChangesMessageBox");
+        require(confirmation && confirmation->isVisible() && !w.findChild<QDialog*>("patchyRenameFileDialog"),
+                "image name proposal stays inside the open save confirmation");
+        confirmation->button(QMessageBox::Cancel)->click();
+#else
         auto* dialog = w.findChild<QDialog*>("patchyRenameFileDialog");
         require(dialog, "rename opens the existing document naming dialog");
         dialog->reject();
@@ -1439,6 +1445,7 @@ public:
           QKeyEvent cancel(QEvent::KeyPress, Qt::Key_C, Qt::NoModifier);
           QApplication::sendEvent(confirmation, &cancel);
         });
+#endif
       });
       rename->click();
     });

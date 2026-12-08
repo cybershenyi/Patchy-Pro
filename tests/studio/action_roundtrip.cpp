@@ -6589,6 +6589,62 @@ public:
     std::cout << "PASS recorded layer moves, style disclosure, copy and move with history\n";
   }
 
+  static void check_group_style_shortcut() {
+    const QString action_name = QStringLiteral("打组变红");
+    const auto hotkey_id = QStringLiteral("recorded.") + action_name;
+    const QKeySequence shortcut(Qt::Key_F7);
+    Document styled(1, 1, PixelFormat::rgba8());
+    auto& template_layer = styled.add_pixel_layer("Style", PixelBuffer(1, 1, styled.format()));
+    template_layer.layer_style().color_overlays.push_back({true, BlendMode::Normal, {255, 0, 0}, 1});
+    const auto bytes = psd::DocumentIo::write_layered_rgb8(styled);
+    const QByteArray serialized_style(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    for (const bool multiple : {false, true}) {
+      ThemeManager::instance().set_preference(multiple ? ColorSchemePreference::Light
+                                                       : ColorSchemePreference::Dark, false);
+      QVariantList members{QVariantMap{{"active", true}, {"name", "Recording-time active layer"}}};
+      if (multiple) members.append(QVariantMap{{"active", false}, {"name", "Additional selected layer"}});
+      const QVariantList steps{QVariantMap{{"kind", "group"}, {"members", members}},
+                               QVariantMap{{"kind", "style"}, {"data", serialized_style}}};
+      app_settings().setValue("customActions/library", QVariantMap{{action_name, steps}});
+      MainWindow window;
+      window.show();
+
+      Document doc(160, 120, PixelFormat::rgba8());
+      const auto extra = doc.add_pixel_layer("Additional selected layer", PixelBuffer(160, 120, doc.format())).id();
+      const auto active = doc.add_pixel_layer("Current active layer", PixelBuffer(160, 120, doc.format())).id();
+      window.add_document_session(std::move(doc), "F7 group and color");
+      const auto selected = multiple ? std::vector<LayerId>{active, extra} : std::vector<LayerId>{active};
+      window.select_layers_in_layer_list(selected, active);
+      auto overrides = window.hotkey_registry_.overrides();
+      overrides.insert(hotkey_id, {shortcut});
+      window.hotkey_registry_.apply_overrides(overrides);
+      const auto* command = window.hotkey_registry_.find_command(hotkey_id);
+      require(command && command->action && command->action->shortcuts().contains(shortcut),
+              "F7 is bound to the saved action");
+      QShortcutEvent key(shortcut);
+      QApplication::sendEvent(command->action, &key);
+      QApplication::processEvents();
+
+      const auto& result = std::as_const(window).document();
+      const auto id = result.active_layer_id().value();
+      const auto* group = result.find_layer(id);
+      require(group && group->kind() == LayerKind::Group && group->children().size() == selected.size(),
+              "F7 creates a group for the intended layers");
+      const auto& overlays = group->layer_style().color_overlays;
+      require(overlays.size() == 1 && overlays.front().enabled && overlays.front().color == RgbColor{255, 0, 0},
+              "the saved action styles the group red");
+      auto* list = dynamic_cast<LayerListWidget*>(window.layer_list_);
+      auto* row = list ? list->itemWidget(list->item_for_layer_id(id)) : nullptr;
+      require(row && row->findChild<QWidget*>("layerEffectEntryRow") && window.session().expanded_layer_effects.contains(id),
+              "the group's red effect row is expanded after the shortcut");
+      if (const auto capture = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR"); !capture.isEmpty()) {
+        require(list->grab().save(capture + (multiple ? "/f7-multiple-light.png" : "/f7-single-dark.png")),
+                "capture the expanded group style");
+      }
+    }
+    std::cout << "PASS F7 reveals the red group style for one or multiple selected layers\n";
+  }
+
   static void check_styled_text_move_preview() {
     constexpr int width = 1800, height = 1440;
     Document doc(width, height, PixelFormat::rgba8());
@@ -8266,6 +8322,10 @@ int main(int argc, char **argv) {
     }
     if (argc == 2 && QByteArray(argv[1]) == "--check-recorded-layer-moves") {
       patchy::ui::StudioActionTest::check_recorded_layer_moves();
+      return 0;
+    }
+    if (argc == 2 && QByteArray(argv[1]) == "--check-group-style-shortcut") {
+      patchy::ui::StudioActionTest::check_group_style_shortcut();
       return 0;
     }
     if (argc == 2 && QByteArray(argv[1]) == "--check-styled-text-move-preview") {

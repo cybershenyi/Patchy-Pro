@@ -39288,6 +39288,10 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>3-up Horizontal</source>
         <translation>3 по горизонтали</translation>
     </message>
+    <message>
+        <source>Save Beside Reference</source>
+        <translation>Сохранить рядом с референсом</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

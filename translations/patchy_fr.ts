@@ -39146,6 +39146,10 @@ Cette action est irréversible. Les fichiers eux-mêmes ne sont pas supprimés.<
         <source>3-up Horizontal</source>
         <translation>3 vignettes horizontales</translation>
     </message>
+    <message>
+        <source>Save Beside Reference</source>
+        <translation>Enregistrer près de la référence</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

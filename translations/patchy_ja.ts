@@ -39004,6 +39004,10 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>3-up Horizontal</source>
         <translation>3 アップ（横）</translation>
     </message>
+    <message>
+        <source>Save Beside Reference</source>
+        <translation>参照画像と同じ場所に保存</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

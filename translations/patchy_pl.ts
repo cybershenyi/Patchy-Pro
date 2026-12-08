@@ -39288,6 +39288,10 @@ Tej operacji nie można cofnąć. Same pliki nie zostaną usunięte.</translatio
         <source>3-up Horizontal</source>
         <translation>3 w poziomie</translation>
     </message>
+    <message>
+        <source>Save Beside Reference</source>
+        <translation>Zapisz obok obrazu referencyjnego</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

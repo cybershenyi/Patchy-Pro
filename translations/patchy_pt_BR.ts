@@ -39146,6 +39146,10 @@ Esta ação não pode ser desfeita. Os arquivos em si não são excluídos.</tra
         <source>3-up Horizontal</source>
         <translation>3 na horizontal</translation>
     </message>
+    <message>
+        <source>Save Beside Reference</source>
+        <translation>Salvar junto à referência</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

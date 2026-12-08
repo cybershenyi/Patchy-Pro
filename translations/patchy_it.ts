@@ -39146,6 +39146,10 @@ L&apos;operazione non può essere annullata. I file stessi non vengono eliminati
         <source>3-up Horizontal</source>
         <translation>3 in orizzontale</translation>
     </message>
+    <message>
+        <source>Save Beside Reference</source>
+        <translation>Salva accanto al riferimento</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

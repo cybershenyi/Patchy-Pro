@@ -39146,6 +39146,10 @@ Y: %2
         <source>3-up Horizontal</source>
         <translation>שלושה מסמכים אופקית</translation>
     </message>
+    <message>
+        <source>Save Beside Reference</source>
+        <translation>שמירה לצד תמונת הייחוס</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

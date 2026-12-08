@@ -3,6 +3,10 @@
 #include <QShortcut>
 #include <QMovie>
 #include <QBuffer>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QSaveFile>
 #include <QDialogButtonBox>
 #include <QKeyEvent>
 #include <QStyledItemDelegate>
@@ -2543,12 +2547,14 @@ void MainWindow::open_image_generation_studio() {
   layout->addWidget(split, 1);
 
   auto* actions = new QHBoxLayout;
+  auto* exportBeside = new QPushButton(tr("Save Beside Reference"), panel);
+  exportBeside->setObjectName("imageStudioExportBesideReference");
   auto* exportImage = new QPushButton(l("导出 PNG", "Export PNG"), panel);
   auto* newDocument = new QPushButton(l("打开为新文档", "Open as new document"), panel);
   auto* addLayer = new QPushButton(l("放入当前文档", "Insert into current document"), panel);
   auto* smartLayer = new QPushButton(l("作为智能对象置入", "Insert as Smart Object"), panel);
   actions->addStretch();
-  for (auto* button : {exportImage, newDocument, addLayer, smartLayer}) actions->addWidget(button);
+  for (auto* button : {exportBeside, exportImage, newDocument, addLayer, smartLayer}) actions->addWidget(button);
   right->addLayout(actions);
   auto* historyHeader = new QHBoxLayout;
   auto* historyLabel = new QLabel(l("生成记录", "Generation history"),results);
@@ -2699,6 +2705,11 @@ void MainWindow::open_image_generation_studio() {
     QString status;
     int batch{};
     QString waitingModel;
+    QString referenceDirectory;
+  };
+  struct Reference {
+    QImage image;
+    QString directory;
   };
   struct State {
     explicit State(QWidget* owner) : client(owner) {}
@@ -2706,7 +2717,7 @@ void MainWindow::open_image_generation_studio() {
     QList<OpenAiImagesDialog::GenerationAccount> accounts;
     QList<Task> tasks;
     std::vector<std::unique_ptr<openai::Client>> active;
-    std::vector<QImage> references;
+    std::vector<Reference> references;
     QImage automaticReference;
     QImage lastSelection;
     bool refreshing{};
@@ -2921,15 +2932,15 @@ void MainWindow::open_image_generation_studio() {
       item->setToolTip(title + QStringLiteral("%1 × %2").arg(image.width()).arg(image.height()));
     };
     if (!state->automaticReference.isNull()) addThumbnail(state->automaticReference, l("当前选区 · ", "Current selection · "));
-    for (const auto& image : state->references) addThumbnail(image, QString{});
+    for (const auto& reference : state->references) addThumbnail(reference.image, QString{});
     dropHint->setVisible(referenceCount() == 0);
     clear->setEnabled(referenceCount() != 0);
   };
-  const auto addReference = [=](QImage image) {
+  const auto addReference = [=](QImage image, QString directory = {}) {
     if (image.isNull() || referenceCount() >= size_t(openai::kMaxReferenceImages)) return;
     if (std::max(image.width(), image.height()) > 2048)
       image = image.scaled(2048, 2048, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-    state->references.push_back(std::move(image));
+    state->references.push_back({std::move(image), std::move(directory)});
   };
   connect(fromLayers, &QPushButton::clicked, panel, [=,this]{
     const auto layers = choose_reference_layers(panel, int(openai::kMaxReferenceImages) - int(referenceCount()));
@@ -2942,7 +2953,7 @@ void MainWindow::open_image_generation_studio() {
       QString error;
       auto image = openai::load_reference_image_file(path, &error);
       if (image.isNull()) status->setText(error);
-      else addReference(std::move(image));
+      else addReference(std::move(image), QFileInfo(path).absolutePath());
     }
   };
   new ImageReferenceDrop(*referenceStrip->viewport(), [=](const QMimeData* mime) {
@@ -3036,11 +3047,14 @@ void MainWindow::open_image_generation_studio() {
     preview->image = row >= 0 && row < state->tasks.size() ? state->tasks[row].result : QImage();
     preview->setPending(row >= 0 && row < state->tasks.size() && preview->image.isNull() && !state->tasks[row].failed ? state->tasks[row].waitingModel : QString{});
     preview->update();
-    taskStatus->setText(row >= 0 && row < state->tasks.size() ? state->tasks[row].status : QString{});
+    const auto* task = row >= 0 && row < state->tasks.size() ? &state->tasks.at(row) : nullptr;
+    taskStatus->setText(task ? task->status : QString{});
     previewSize->setText(preview->image.isNull() ? QString{} :
                          QStringLiteral("%1 × %2").arg(preview->image.width()).arg(preview->image.height()));
     retry->setEnabled(row >= 0 && row < state->tasks.size() && state->tasks[row].failed);
     for (auto* button : {exportImage, newDocument, addLayer, smartLayer}) button->setEnabled(!preview->image.isNull());
+    exportBeside->setEnabled(task && !task->result.isNull() && !task->referenceDirectory.isEmpty());
+    exportBeside->setToolTip(task ? QDir::toNativeSeparators(task->referenceDirectory) : QString{});
   };
   connect(batchResults, &QListWidget::itemClicked, panel, [=](QListWidgetItem* item) {
     const int row = item->data(Qt::UserRole).toInt();
@@ -3058,7 +3072,7 @@ void MainWindow::open_image_generation_studio() {
   }
   updatePreview(-1);
   connect(list, &QListWidget::currentRowChanged, panel, updatePreview);
-  const auto submit = [=](openai::GenerateRequest request, QString accountId, int batch) {
+  const auto submit = [=](openai::GenerateRequest request, QString accountId, int batch, QString referenceDirectory) {
 
     auto it = std::find_if(state->accounts.cbegin(), state->accounts.cend(), [&](const auto& account) { return account.id == accountId; });
     if (it == state->accounts.cend()) return;
@@ -3066,7 +3080,8 @@ void MainWindow::open_image_generation_studio() {
     const auto waitingModel = account.custom_gateway() ? QStringLiteral("grok") : request.model;
     request.compatible_fields = it->provider == openai::Provider::Compatible;
     const int row = static_cast<int>(state->tasks.size());
-    state->tasks.append(Task{accountId, request, {}, false, l("生成中…","Generating…"), batch, waitingModel});
+    state->tasks.append(Task{accountId, request, {}, false, l("生成中…","Generating…"), batch, waitingModel,
+                            referenceDirectory});
     list->addItem(request.model + " · " + l("生成中…", "Generating…"));
     list->setCurrentRow(row);
     const auto fail = [=](const QString& error) {
@@ -3096,7 +3111,8 @@ void MainWindow::open_image_generation_studio() {
         for (size_t i = 0; i < result.images.size(); ++i) {
           const int index = i == 0 ? row : static_cast<int>(state->tasks.size());
           if (i != 0) {
-            state->tasks.append(Task{accountId, request, {}, false, l("生成中…","Generating…"), batch, waitingModel});
+            state->tasks.append(Task{accountId, request, {}, false, l("生成中…","Generating…"), batch, waitingModel,
+                                    referenceDirectory});
             list->addItem(QString());
           }
           auto& task = state->tasks[index];
@@ -3136,8 +3152,12 @@ void MainWindow::open_image_generation_studio() {
     }
     request.quality = quality->currentData().toString();
     request.count = count->value();
-    request.references = state->references;
-    if (!state->automaticReference.isNull()) request.references.insert(request.references.begin(), state->automaticReference);
+    if (!state->automaticReference.isNull()) request.references.push_back(state->automaticReference);
+    QString referenceDirectory;
+    for (const auto& reference : state->references) {
+      request.references.push_back(reference.image);
+      if (referenceDirectory.isEmpty()) referenceDirectory = reference.directory;
+    }
     const auto id = service->currentData().toString();
     state->draftModels.insert(id, request.model);
     const int batch = ++state->batch;
@@ -3146,14 +3166,37 @@ void MainWindow::open_image_generation_studio() {
       const auto& account = state->accounts.at(i);
       request.model = state->draftModels.value(account.id, account.model);
       request.hiapi_reference_url = acceptsReferenceUrl(account,request.model) ? referenceUrl->text().trimmed() : QString();
-      submit(request,account.id,batch);
+      submit(request, account.id, batch, referenceDirectory);
     }
 
   });
   connect(retry, &QPushButton::clicked, panel, [=] {
     const int row = list->currentRow();
-    if (row >= 0 && row < state->tasks.size() && state->tasks[row].failed)
-      submit(state->tasks[row].request, state->tasks[row].account, ++state->batch);
+    if (row >= 0 && row < state->tasks.size() && state->tasks[row].failed) {
+      const auto& task = state->tasks.at(row);
+      submit(task.request, task.account, ++state->batch, task.referenceDirectory);
+    }
+  });
+  connect(exportBeside, &QPushButton::clicked, panel, [=] {
+    const int row = list->currentRow();
+    if (row < 0 || row >= state->tasks.size()) return;
+    const auto& task = state->tasks.at(row);
+    if (task.result.isNull() || task.referenceDirectory.isEmpty()) return;
+    const auto stem = studio_result_file_stem(task.request.model, task.request.prompt);
+    QFile reservation;
+    if (!reserve_studio_file(reservation, task.referenceDirectory, stem, QStringLiteral("png"))) {
+      taskStatus->setText(l("无法保存图像", "Could not save image"));
+      return;
+    }
+    QSaveFile destination(reservation.fileName());
+    if (!destination.open(QIODevice::WriteOnly) || !task.result.save(&destination, "PNG") ||
+        !destination.commit()) {
+      destination.cancelWriting();
+      reservation.remove();
+      taskStatus->setText(l("无法保存图像", "Could not save image"));
+      return;
+    }
+    taskStatus->setText(tr("Exported %1").arg(QDir::toNativeSeparators(reservation.fileName())));
   });
   connect(exportImage, &QPushButton::clicked, panel, [=] {
     const int row = list->currentRow();
@@ -3209,6 +3252,7 @@ void MainWindow::open_image_generation_studio() {
     refresh->setText(l("检查连接 / 刷新模型", "Check connection / Refresh models"));
     configure->setText(l("账户配置", "Accounts"));
     previewLabel->setText(l("预览", "Preview"));
+    exportBeside->setText(tr("Save Beside Reference"));
     exportImage->setText(l("导出 PNG", "Export PNG"));
     newDocument->setText(l("打开为新文档", "Open as new document"));
     addLayer->setText(l("放入当前文档", "Insert into current document"));

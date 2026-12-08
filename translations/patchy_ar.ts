@@ -39714,6 +39714,10 @@ Y: %2
         <source>3-up Horizontal</source>
         <translation>عرض ثلاثة مستندات أفقيًا</translation>
     </message>
+    <message>
+        <source>Save Beside Reference</source>
+        <translation>حفظ بجوار الصورة المرجعية</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

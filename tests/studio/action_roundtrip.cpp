@@ -1,4 +1,6 @@
 #include "ui/text_render.hpp"
+#include "ui/qt_paths.hpp"
+#include "../unicode_path_names.hpp"
 #include "ui/edit_conversions.hpp"
 #include "ui/zoomable_image_preview.hpp"
 #include "core/layer_metadata.hpp"
@@ -2453,7 +2455,7 @@ public:
         if (data->startsWith("GET /v1/models")) {
           ++readModels;
           out = R"({"data":[{"id":"gpt-image-2.5-sunburst"},{"id":"gpt-image-2-2026-04-21"},{"id":"gpt-image-2.5-test-snapshot"}]})";
-        } else if (data->startsWith("POST /v1/images/generations")) {
+        } else if (data->startsWith("POST /v1/images/generations") || data->startsWith("POST /v1/images/edits")) {
           ++generateCalls;
           actual = QJsonDocument::fromJson(data->mid(header + 4, length)).object();
           QJsonArray results{QJsonObject{{"b64_json",QString::fromLatin1(png.toBase64())}},
@@ -2678,6 +2680,57 @@ public:
     panel->close();
     entry->click();
     require(panel->isVisible() && tasks->count() == 9, "window close also preserves the session");
+    auto* saveBeside = panel->findChild<QPushButton*>("imageStudioExportBesideReference");
+    auto* references = panel->findChild<QListWidget*>("imageStudioReferenceStrip");
+    require(saveBeside && references && !saveBeside->isEnabled(), "a result without a file reference has no export folder");
+    QTemporaryDir localReferences;
+    require(localReferences.isValid(), "create local reference fixture directory");
+    const auto folderName = to_qstring(std::filesystem::path(patchy::test::kUnicodeDirName));
+    require(QDir(localReferences.path()).mkdir(folderName), "create Unicode reference directory");
+    const QDir referenceDirectory(localReferences.filePath(folderName));
+    const auto source = referenceDirectory.filePath("gpt-Another group.png");
+    QImage original(28, 19, QImage::Format_ARGB32);
+    original.fill(Qt::red);
+    require(original.save(source, "PNG"), "write reference that collides with the default result filename");
+    QMimeData mime;
+    mime.setUrls({QUrl::fromLocalFile(source)});
+    QDragEnterEvent drag(QPoint(12, 12), Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(references->viewport(), &drag);
+    QDropEvent drop(QPointF(12, 12), Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(references->viewport(), &drop);
+    require(drop.isAccepted() && references->count() == 1, "accept the reference from a file URL drop");
+    generate->click();
+    for (auto* button : panel->findChildren<QPushButton*>()) {
+      if (button->text() == "Clear references") button->click();
+    }
+    require(references->count() == 0 && until([&] { return tasks->count() == 11 && !tasks->item(10)->icon().isNull(); }),
+            "both results retain the submitted reference after the draft references are cleared");
+    tasks->setCurrentRow(10);
+    require(saveBeside->isEnabled(), "the second result can be saved beside its reference");
+    saveBeside->click();
+    const QImage secondExport(referenceDirectory.filePath("gpt-Another group (2).png"));
+    require(secondExport.size() == alternative.size() && secondExport.pixelColor(0, 0) == QColor(Qt::blue),
+            "export the selected second result under a new filename in the source directory");
+    tasks->setCurrentRow(9);
+    saveBeside->click();
+    const QImage firstExport(referenceDirectory.filePath("gpt-Another group (3).png"));
+    require(firstExport.size() == image.size() && firstExport.pixelColor(0, 0) == QColor(Qt::green),
+            "another export keeps both earlier files");
+    const QImage savedSource(source);
+    require(savedSource.size() == original.size() && savedSource.pixelColor(0, 0) == QColor(Qt::red),
+            "the dropped reference is untouched");
+    if (!captures.isEmpty()) {
+      auto* results = panel->findChild<QFrame*>("imageStudioResults");
+      for (const auto theme : {ColorSchemePreference::Light, ColorSchemePreference::Dark}) {
+        ThemeManager::instance().set_preference(theme, false);
+        QApplication::processEvents();
+        require(saveBeside->isVisible() && saveBeside->isEnabled() &&
+                results->rect().contains(QRect(saveBeside->mapTo(results, QPoint()), saveBeside->size())),
+                "the export button fits in the result area after a theme switch");
+        const auto file = theme == ColorSchemePreference::Light ? "/export-beside-light.png" : "/export-beside-dark.png";
+        require(panel->grab().save(captures + file), "capture the enabled reference-folder action");
+      }
+    }
     panel->close();
     std::cout << "PASS independent image studio connection, request, selected result insertion and independent original-size document" << std::endl;
   }

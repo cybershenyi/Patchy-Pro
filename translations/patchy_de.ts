@@ -39146,6 +39146,10 @@ Dies kann nicht rückgängig gemacht werden. Die Dateien selbst werden nicht gel
         <source>3-up Horizontal</source>
         <translation>3 horizontal</translation>
     </message>
+    <message>
+        <source>Save Beside Reference</source>
+        <translation>Neben Referenz speichern</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

@@ -39004,6 +39004,10 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>3-up Horizontal</source>
         <translation>3개 가로</translation>
     </message>
+    <message>
+        <source>Save Beside Reference</source>
+        <translation>참조 이미지 옆에 저장</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

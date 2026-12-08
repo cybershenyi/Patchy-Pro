@@ -39056,6 +39056,10 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>3-up Horizontal</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Save Beside Reference</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

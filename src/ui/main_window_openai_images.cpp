@@ -91,9 +91,12 @@
 #include <QTimer>
 #include <QToolButton>
 #include <QPainter>
+#include <QPainterPath>
+#include <QRandomGenerator>
 #include <QStatusBar>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <optional>
@@ -2213,9 +2216,22 @@ void show_studio_result(QWidget* owner, const QImage& image) {
 
 class ImageStudioPreview final : public QWidget {
 public:
-  explicit ImageStudioPreview(QWidget* parent) : QWidget(parent) {
+  explicit ImageStudioPreview(QWidget* parent) : QWidget(parent), welcome_timer_(this) {
     setFocusPolicy(Qt::StrongFocus);
     connect(&movie, &QMovie::frameChanged, this, [this]{ update(); });
+    welcome_timer_.setObjectName("imageStudioIdleRotation");
+    welcome_timer_.setInterval(8000);
+    connect(&welcome_timer_, &QTimer::timeout, this, [this] {
+      welcome_index_ = 1 - welcome_index_;
+      update();
+    });
+  }
+
+  void setIdle(bool idle) {
+    if (idle_ == idle) return;
+    idle_ = idle;
+    if (idle_ && isVisible()) startWelcome();
+    else welcome_timer_.stop();
   }
   void setPending(const QString& model) {
     const auto brand = model_brand(model);
@@ -2228,8 +2244,6 @@ public:
   }
   QMovie movie;
   QImage image;
-  bool idle = true;
-  QPixmap welcome = load_model_artwork(QStringLiteral("studio-welcome.webp"));
 protected:
   void mouseReleaseEvent(QMouseEvent* e) override {
     if (e->button() == Qt::LeftButton) show_studio_result(this, image);
@@ -2238,15 +2252,20 @@ protected:
     if (e->key() == Qt::Key_Space && !image.isNull()) show_studio_result(this, image);
     else QWidget::keyPressEvent(e);
   }
-  void hideEvent(QHideEvent* e) override { movie.stop(); QWidget::hideEvent(e); }
+  void hideEvent(QHideEvent* e) override {
+    welcome_timer_.stop();
+    movie.stop();
+    QWidget::hideEvent(e);
+  }
   void showEvent(QShowEvent* e) override {
     QWidget::showEvent(e);
+    if (idle_) startWelcome();
     if (!movie.fileName().isEmpty() && movie.isValid()) movie.start();
   }
   void paintEvent(QPaintEvent*) override {
     QPainter painter(this);
     if (image.isNull()) {
-      if (!idle) {
+      if (!idle_) {
         const auto frame = movie.currentPixmap();
         if (!frame.isNull()) {
           const int side = std::max(1, std::min({width(), height(), 288}));
@@ -2256,14 +2275,17 @@ protected:
         }
         return;
       }
-      if (!welcome.isNull()) {
-        const qreal scale = std::min(std::max(qreal(width()) / welcome.width(), qreal(height()) / welcome.height()),
-                                     std::min(qreal(width()) / 920, qreal(height()) / 880));
-        const QSizeF extent = QSizeF(welcome.size()) * scale;
-        QRectF target(QPointF(), extent);
-        target.moveCenter(QRectF(rect()).center());
-        painter.setRenderHint(QPainter::SmoothPixmapTransform);
-        painter.drawPixmap(target, welcome, QRectF(welcome.rect()));
+      const auto& image = welcome_[welcome_index_];
+      if (!image.isNull()) {
+        const QRectF viewport = QRectF(rect()).adjusted(1, 1, -1, -1);
+        QPainterPath clip;
+        clip.addRoundedRect(viewport, 6, 6);
+        painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
+        painter.setClipPath(clip);
+        const qreal scale = std::max(viewport.width() / image.width(), viewport.height() / image.height());
+        QRectF target(QPointF(), QSizeF(image.size()) * scale);
+        target.moveCenter(viewport.center());
+        painter.drawPixmap(target, image, QRectF(image.rect()));
         return;
       }
       painter.setPen(palette().color(QPalette::Text));
@@ -2278,6 +2300,26 @@ protected:
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     painter.drawImage(target, image);
   }
+
+private:
+  void startWelcome() {
+    if (welcome_[0].isNull() && welcome_[1].isNull()) {
+      welcome_[0] = load_model_artwork(QStringLiteral("studio-welcome.webp"));
+      welcome_[1] = load_model_artwork(QStringLiteral("studio-welcome-share-rice.webp"));
+    }
+    if (!welcome_[0].isNull() && !welcome_[1].isNull()) {
+      welcome_index_ = QRandomGenerator::global()->bounded(2);
+      welcome_timer_.start();
+    } else {
+      welcome_index_ = welcome_[0].isNull() ? 1 : 0;
+    }
+    update();
+  }
+
+  QTimer welcome_timer_;
+  std::array<QPixmap, 2> welcome_;
+  int welcome_index_ = 0;
+  bool idle_ = true;
 };
 
 }  // namespace
@@ -2327,7 +2369,7 @@ void MainWindow::open_image_generation_studio() {
     const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
     return QString::fromUtf8(zh ? chinese : english);
   };
-  panel->setWindowTitle(l("AI 生图", "AI image generation"));
+  panel->setWindowTitle(l("AI创作台", "AI Studio"));
   panel->resize(1100, std::min(900, panel->screen()->availableGeometry().height() - 40));
   studio_dialog_title(panel);
   set_themed_style(*panel, QStringLiteral(
@@ -2358,7 +2400,7 @@ void MainWindow::open_image_generation_studio() {
   auto* accountLayout = new QVBoxLayout(accountPage);
   accountLayout->setContentsMargins(20,15,20,18);
   auto* accountHeader = new QHBoxLayout;
-  auto* back = new QPushButton(l("返回创作台", "Back to image studio"),accountPage);
+  auto* back = new QPushButton(l("返回AI创作台", "Back to AI Studio"),accountPage);
   accountHeader->addStretch();
   accountHeader->addWidget(back);
   auto* accountTitleArea = new QWidget(accountPage);
@@ -2400,7 +2442,7 @@ void MainWindow::open_image_generation_studio() {
   layout->setContentsMargins(20, 15, 20, 18);
   layout->setSpacing(12);
   auto* top = new QHBoxLayout;
-  auto* title = new QLabel(l("创作台", "Image studio"),panel);
+  auto* title = new QLabel(l("AI创作台", "AI Studio"),panel);
   auto titleFont = title->font();
   titleFont.setPixelSize(30);
   title->setStyleSheet(QStringLiteral("font-size: 30px; font-weight: bold;"));
@@ -2881,7 +2923,7 @@ void MainWindow::open_image_generation_studio() {
       panel->move(std::clamp(panel->x(), area.left(), std::max(area.left(), area.right() - panel->width() + 1)), area.center().y()-panel->height()/2);
       return;
     }
-    panel->setWindowTitle(l("AI 生图","AI image generation"));
+    panel->setWindowTitle(l("AI创作台","AI Studio"));
     panel->resize(panel->width(), studioHeight());
     const auto draftModel = model->currentText();
     const auto account = service->currentData();
@@ -3043,7 +3085,7 @@ void MainWindow::open_image_generation_studio() {
     batchResults->setVisible(accounts.size() > 1);
     batchResults->syncMovies();
     preview->setVisible(accounts.size() <= 1);
-    preview->idle = state->tasks.isEmpty();
+    preview->setIdle(state->tasks.isEmpty());
     preview->image = row >= 0 && row < state->tasks.size() ? state->tasks[row].result : QImage();
     preview->setPending(row >= 0 && row < state->tasks.size() && preview->image.isNull() && !state->tasks[row].failed ? state->tasks[row].waitingModel : QString{});
     preview->update();
@@ -3245,9 +3287,9 @@ void MainWindow::open_image_generation_studio() {
     canvas_->document_changed();
   });
   panel->refreshLanguage = [=] {
-    panel->setWindowTitle(pages->currentIndex()==0 ? l("AI 生图","AI image generation") : l("API 控制台","API Console"));
-    back->setText(l("返回创作台", "Back to image studio"));
-    title->setText(l("创作台", "Image studio"));
+    panel->setWindowTitle(pages->currentIndex()==0 ? l("AI创作台","AI Studio") : l("API 控制台","API Console"));
+    back->setText(l("返回AI创作台", "Back to AI Studio"));
+    title->setText(l("AI创作台", "AI Studio"));
     modelLabel->setText(l("模型", "Model"));
     refresh->setText(l("检查连接 / 刷新模型", "Check connection / Refresh models"));
     configure->setText(l("账户配置", "Accounts"));

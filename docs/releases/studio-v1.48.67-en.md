@@ -10,7 +10,3 @@
 - Adjust character spacing with Alt or Option + Left/Right, and line spacing with Up/Down.
 - Standard Smart Filter dialogs select the first editable number. Gaussian Blur remembers the last confirmed radius.
 - Double-click inside a crop box to apply it. Move is the fallback when no tool is selected. Embedded Smart Object tabs open next to their parent.
-
-![Font associations · Browse fonts by app or vendor](images/studio67-font-associations-en.png)
-
-![OneStep · Single-column thumbnails](images/studio65-onestep.png)

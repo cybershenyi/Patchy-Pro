@@ -6,6 +6,7 @@
 #include "ui/ui_text_size.hpp"
 
 #include <QButtonGroup>
+#include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDialog>
 #include <QGraphicsView>
@@ -280,8 +281,14 @@ void WelcomeReleaseNotes::build_content() {
   std::sort(versions.begin(),versions.end(),[](const QString& a,const QString& b){
     return QVersionNumber::fromString(a)>QVersionNumber::fromString(b);
   });
-  if (versions.isEmpty()) return;
-  const auto current = versions.takeFirst();
+  const auto running_version = QVersionNumber::fromString(QCoreApplication::applicationVersion());
+  if (running_version.isNull() && versions.isEmpty()) return;
+  const auto current = running_version.isNull() ? versions.takeFirst() : running_version.toString();
+  if (!running_version.isNull()) {
+    versions.removeIf([&running_version](const QString& version) {
+      return QVersionNumber::fromString(version) >= running_version;
+    });
+  }
   const auto note = read_release(current);
   lead_ = new QBoxLayout(QBoxLayout::LeftToRight);
   lead_->setSpacing(12);
@@ -314,8 +321,12 @@ void WelcomeReleaseNotes::build_content() {
   controls->addWidget(details);
   controls->addWidget(history);
   controls->addStretch();
-  const auto start = note.body.indexOf("\n## ");
-  add_reader(intro,details,start<0 ? note.body : note.body.mid(start+1));
+  const bool has_details = !note.body.isEmpty();
+  details->setVisible(has_details);
+  if (has_details) {
+    const auto start = note.body.indexOf("\n## ");
+    add_reader(intro,details,start<0 ? note.body : note.body.mid(start+1));
+  }
   auto* previous = new QWidget(content_);
   previous->setObjectName("welcomeReleaseHistoryList");
   auto* list = new QVBoxLayout(previous);
@@ -349,7 +360,7 @@ void WelcomeReleaseNotes::build_content() {
   github->setTextInteractionFlags(Qt::TextBrowserInteraction);
   intro->addWidget(github);
   intro->addStretch();
-  details->setChecked(true);
+  details->setChecked(has_details);
   update_text_ = [=] {
     const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
     title->setText((zh ? QStringLiteral("本次更新") : QStringLiteral("What’s new"))+"   "+current);

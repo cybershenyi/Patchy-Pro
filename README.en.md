@@ -1,6 +1,6 @@
 # Patchy Pro
 
-[中文](README.md) · [Downloads](https://github.com/ikun2027/Patchy-Pro/releases) · [Release notes](docs/releases/studio-v1.48.68-en.md)
+[中文](README.md) · [Downloads](https://github.com/ikun2027/Patchy-Pro/releases) · [Release notes](docs/releases/studio-v1.48.69-en.md)
 
 **Patchy Pro is an open-source PSD editor for macOS and Windows. I maintain it independently as a fork of Seth A. Robinson’s Patchy.**
 
@@ -205,7 +205,7 @@ See the [source license](LICENSE) and [third-party notices](NOTICE-THIRD-PARTY.m
 83. Mix solid, gradient and image fills or strokes, with six editable metallic gradients and adjustable image framing and tone.
 84. Use Ultimate Big Bang to detect editable text and recreate it as a positioned text layer.
 85. Configure independently named accounts for one image service and deal to each account.
-86. Generate from prompts and references in Image Studio, then export or insert into a document.
+86. Generate from prompts and references in AI Studio, then export or insert into a document.
 87. Describe a canvas edit with text, voice or a screenshot and review the proposed changes.
 88. Ask the canvas assistant to analyze fonts and text areas.
 89. Get a photographic critique with a score, strengths and shooting suggestions.

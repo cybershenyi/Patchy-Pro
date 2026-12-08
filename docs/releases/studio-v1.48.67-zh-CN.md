@@ -10,7 +10,3 @@
 - Windows 按 Alt、macOS 按 Option 加左右键调字间距，加上下键调行距。
 - 常规智能滤镜打开后选中第一项可编辑数值。高斯模糊记住上次确认的半径。
 - 裁切框内双击确认裁切。工具栏失去选中项时回到移动工具，画布方向键可以继续微移图层。嵌入式智能对象的 PSB 标签打开在母文档旁边。
-
-![字体关联 · 按应用与厂商展开](images/studio67-font-associations.png)
-
-![OneStep · 单列缩略图](images/studio65-onestep.png)

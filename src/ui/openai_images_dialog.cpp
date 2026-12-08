@@ -571,6 +571,7 @@ class DealerModelCard final : public QFrame {
   QStringList artworkChoices() const {
     QStringList patterns{artworkId_+"-*.png"};
     if (artworkId_=="seed") patterns << "original-seed-*.png";
+    if (artworkId_=="deepseek" || artworkId_=="claude") patterns << "duo-deepseek-claude-*.png";
     const auto pngPatterns = patterns;
     for (auto pattern : pngPatterns) patterns << pattern.replace(".png", ".webp");
     QStringList choices;
@@ -5427,6 +5428,17 @@ void OpenAiImagesDialog::dispatch_models() {
     if (previous) {
       auto* styles=menu.addMenu(panel_text("Card style","卡牌样式"));
       for(const auto& name:previous->artworkChoices()) {
+        if (name.startsWith("duo-deepseek-claude-")) {
+          auto label = name.endsWith("-rice") ? panel_text("Share a Spoonful","分你一勺") :
+                       name.endsWith("-key") ? panel_text("A Key in the Book","把钥匙藏进书里") :
+                       name.endsWith("-window") ? panel_text("An Open Window","一扇开着的窗") :
+                                                  panel_text("Moonlit Conservatory","月下温室");
+          auto* item = styles->addAction(panel_text("DeepSeek & Claude","DeepSeek 与克劳德") + " · " + label);
+          item->setCheckable(true);
+          item->setChecked(previous->activeArtwork() == name);
+          connect(item,&QAction::triggered,board,[=]{previous->selectArtwork(name);});
+          continue;
+        }
         const auto family=name.startsWith("original-seed-")?panel_text("Seed plush","Seed 抱枕"):
                           name.startsWith("seed-")?panel_text("Miss Doubao","豆姐"):
                           name.startsWith("deepseek-rice-")?panel_text("Rice time","开饭啦"):QString();

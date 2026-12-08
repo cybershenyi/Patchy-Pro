@@ -2564,6 +2564,29 @@ public:
     require(panel && panel->isVisible(), "the main toolbar opens the independent image studio");
     require(panel->findChild<QFrame*>("imageStudioComposer") &&
             panel->findChild<QFrame*>("imageStudioResults"), "the studio has separate prompt and output columns");
+    auto* preview = panel->findChild<QWidget*>("imageStudioPreview");
+    auto* rotation = preview ? preview->findChild<QTimer*>("imageStudioIdleRotation") : nullptr;
+    require(rotation && rotation->isActive(), "idle preview rotates two bundled portraits");
+    const auto captureDir = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+    for (const auto scheme : {ColorSchemePreference::Light, ColorSchemePreference::Dark}) {
+      ThemeManager::instance().set_preference(scheme, false);
+      panel->resize(scheme == ColorSchemePreference::Light ? 1300 : 1090, 670);
+      QApplication::processEvents();
+      const auto first = preview->grab().toImage();
+      require(QMetaObject::invokeMethod(rotation, "timeout", Qt::DirectConnection), "advance the idle slideshow");
+      const auto second = preview->grab().toImage();
+      require(first != second, "idle preview switches artwork");
+      const auto image_covers_preview = [](const QImage& image) {
+        const auto y = image.height() / 2;
+        return image.pixelColor(8, y) != image.pixelColor(8, y - 11) &&
+               image.pixelColor(image.width() - 9, y) != image.pixelColor(image.width() - 9, y - 11);
+      };
+      require(image_covers_preview(first) && image_covers_preview(second), "artwork covers both side edges");
+      if (!captureDir.isEmpty()) {
+        const auto prefix = captureDir + (scheme == ColorSchemePreference::Light ? "/idle-light-" : "/idle-dark-");
+        require(first.save(prefix + "first.png") && second.save(prefix + "second.png"), "capture both idle artworks");
+      }
+    }
     auto* studioPages = panel->findChild<QStackedWidget*>("imageStudioPages");
     window.open_image_generation_accounts();
     QApplication::processEvents();
@@ -2845,7 +2868,7 @@ public:
     require(language.set_language("zh_CN", false), "switch back to Chinese");
     for (int i = 0; i < 4; ++i) QApplication::processEvents();
     require(studioGenerate->text()=="生成" && studioPrompt->placeholderText()=="输入提示词" &&
-            studio->windowTitle()=="AI 生图" && studioPrompt->toPlainText()=="draft 草稿", "open studio switches back to Chinese");
+            studio->windowTitle()=="AI创作台" && studioPrompt->toPlainText()=="draft 草稿", "open studio switches back to Chinese");
     require(edit->text() != "Edit" && target->currentIndex() == 1, "return to Chinese without changing the selection");
     std::cout<<"PASS live image tools localization and draft preservation"<<std::endl;
   }
@@ -3931,11 +3954,11 @@ public:
       require(toggle && toggle->isChecked() && probeList && probeList->isVisible() &&
               probeList->property("thumbnailMode").toInt()==0,
               "fresh configuration shows OneStep in the large single column layout");
-      require(toggle->toolButtonStyle()==Qt::ToolButtonIconOnly,
-              "fresh configuration uses feature icons at a wide window size");
+      require(toggle->toolButtonStyle()==Qt::ToolButtonTextBesideIcon,
+              "fresh configuration shows feature names");
       std::unique_ptr<QMenu> panelMenu(probe.createPopupMenu());
-      require(panelMenu->actions().front()->isChecked(), "menu shows icons-only as the default");
-      panelMenu->actions().front()->setChecked(false);
+      require(!panelMenu->actions().front()->isChecked(), "icons-only is optional");
+      panelMenu->actions().front()->setChecked(true);
     }
     {
       app_settings().setValue("studio/oneStepThumbnailMode",1);
@@ -3947,11 +3970,12 @@ public:
       auto* probeList=probe.findChild<QListWidget*>("studioOneStepProjects");
       require(toggle && toggle->isChecked() && probeList && probeList->property("thumbnailMode").toInt()==2,
               "retired two-column preference migrates to small single column");
-      require(toggle->toolButtonStyle()==Qt::ToolButtonTextBesideIcon,
-              "a saved preference to show feature labels is restored");
+      require(toggle->toolButtonStyle()==Qt::ToolButtonIconOnly,
+              "a saved icons-only preference is restored");
       toggle->click();
     }
     app_settings().remove("studio/oneStepThumbnailMode");
+    app_settings().remove("studio/featureIconsOnly");
     for (bool expected : {false,true,false}) {
       MainWindow w;
       w.show();

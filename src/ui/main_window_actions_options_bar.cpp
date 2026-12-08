@@ -510,7 +510,7 @@ class FeatureButtonLayout final : public QObject {
   }
  private:
   void sync() {
-    const bool compact = app_settings().value("studio/featureIconsOnly", true).toBool();
+    const bool compact = app_settings().value("studio/featureIconsOnly", false).toBool();
     for (auto* button : bar_->findChildren<QToolButton*>(Qt::FindDirectChildrenOnly)) {
       if (auto* exportButton = dynamic_cast<ExportToolButton*>(button)) {
         exportButton->set_compact(compact);
@@ -1077,7 +1077,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   align_feature_button(imageStudio);
   register_retranslation([imageStudio] {
     const auto title = LocalizationManager::instance().current_language().startsWith("zh")
-        ? QStringLiteral("AI 生图") : QStringLiteral("AI image generation");
+        ? QStringLiteral("AI创作台") : QStringLiteral("AI Studio");
     imageStudio->setText(title);
     imageStudio->setToolTip(title);
   });
@@ -1129,7 +1129,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   hint->hide();
   register_retranslation([hint] {
       const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
-      hint->setText(zh ? QStringLiteral("AI 生图和发牌手需要模型服务。可在「API 配置」中接入自己的密钥。")
+      hint->setText(zh ? QStringLiteral("AI创作台和发牌手需要模型服务。可在「API 配置」中接入自己的密钥。")
                        : QStringLiteral("AI Image and Poker Dealer use AI models. Connect your own API key in API settings."));
   });
   if (!cli_automation_mode_ && !app_settings().value("studio/editorAiHintSeen", false).toBool()) {

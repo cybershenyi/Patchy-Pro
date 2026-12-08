@@ -344,7 +344,16 @@ void MainWindow::add_document_session(Document document, QString title, QString 
   }
   {
     const QSignalBlocker blocker(document_tabs_);
-    const auto tab_index = document_tabs_->addTab(canvas, tab_title);
+    int insert_at = document_tabs_->count();
+    if (session->smart_object_link && !session->smart_object_link->external) {
+      if (const auto* parent = session_with_id(session->smart_object_link->parent_session_id)) {
+        const int parent_tab = document_tabs_->indexOf(parent->canvas);
+        if (parent_tab >= 0) {
+          insert_at = parent_tab + 1;
+        }
+      }
+    }
+    const auto tab_index = document_tabs_->insertTab(insert_at, canvas, tab_title);
     set_document_tab_label(tab_index, *session);
     if (!background) {
       document_tabs_->setCurrentIndex(tab_index);

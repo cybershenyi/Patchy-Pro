@@ -2643,11 +2643,13 @@ void tool_write_paths_digest_baseline() {
     digests.emplace_back("mixer_dab_segment", layer_pixels_digest(document, layer_id));
   }
 
+  // Studio's released soft-edge falloff deliberately changes coverage for the
+  // procedural soft brush and eraser. The hard and bitmap routes retain their pins.
   static constexpr std::array<std::pair<const char*, std::uint64_t>, 15> kExpected = {{
       {"procedural_dab_hard", 0x1f41304572a13fd8ULL},
-      {"procedural_segment_soft", 0x7312aa1cfea0b16aULL},
+      {"procedural_segment_soft", 0x5f68540471447d02ULL},
       {"bitmap_tip_segment", 0xfb394573f9c5c112ULL},
-      {"erase_soft_rgba", 0x2a54e34a973125f8ULL},
+      {"erase_soft_rgba", 0x80e7f32a6031f918ULL},
       {"erase_rgb_background", 0x41bb48610e4dd790ULL},
       {"shape_fill_rounded_rect", 0xb2f0360277d9a89dULL},
       {"shape_outline_ellipse", 0xa79e54e64046011dULL},

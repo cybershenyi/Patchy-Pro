@@ -136,8 +136,8 @@ void label_result_layer(Layer& layer) {
   const auto brand = model_brand(prefix);
   if (!brand.id) return;
   const QString id = QString::fromLatin1(brand.id);
-  const QColor color = id == "openai" ? QColor("#FFC4FC") : id == "seed" ? QColor("#f44350") :
-                       id == "qwen" ? QColor("#218fe6") : QColor::fromRgb(brand.accent);
+  const QColor color = id == "openai" ? QColor("#FFC4FC") : id == "seed" ? QColor("#f44350") :  // color-literal-ok: stored layer label colors for model identity
+                       id == "qwen" ? QColor("#218fe6") : QColor::fromRgb(brand.accent);      // color-literal-ok: stored Qwen layer label color
   layer.metadata()[kLayerMetadataCustomLabel] = color.name().toStdString();
 }
 

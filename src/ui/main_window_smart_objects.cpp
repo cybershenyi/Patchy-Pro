@@ -403,9 +403,11 @@ void MainWindow::open_smart_object_contents() {
       QString::fromStdString(source->filename.empty() ? std::string("contents") : source->filename);
   const auto parent_title = parent_session.title.isEmpty() ? tr("Untitled") : parent_session.title;
   add_document_session(std::move(*child_document), tr("%1 (embedded in %2)").arg(file_name, parent_title),
-                       QString(), tr("Open"));
+                       QString(), tr("Open"), SessionActivation::Activate,
+                       [parent_session_id, &uuid](DocumentSession& child) {
+                         child.smart_object_link = DocumentSession::SmartObjectLink{parent_session_id, uuid};
+                       });
   auto& child_session = session();
-  child_session.smart_object_link = DocumentSession::SmartObjectLink{parent_session_id, uuid};
   if(!cmp.isEmpty())child_session.canvas->setProperty("studioComponentContents",true);
   if (instanceContents)
     child_session.canvas->setProperty("componentEditLayer",

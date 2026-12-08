@@ -6054,6 +6054,81 @@ public:
     std::cout << "PASS SimSun at 13, 15.83, 16 and 18 px, regular and faux bold, with Windows-style PSD round trip" << std::endl;
   }
 
+  static void check_release_editor_fixes() {
+    MainWindow w;
+    w.resize(1100, 760);
+    w.show();
+    const auto make_document = [](const char* name) {
+      Document doc(320, 240, PixelFormat::rgba8());
+      PixelBuffer pixels(320, 240, PixelFormat::rgba8());
+      pixels.clear(255);
+      doc.add_pixel_layer(name, std::move(pixels));
+      return doc;
+    };
+    w.add_document_session(make_document("Parent layer"), "Parent.psd");
+    auto* parent = w.canvas_;
+    w.add_document_session(make_document("Neighbor layer"), "Neighbor.psd");
+    auto* neighbor = w.canvas_;
+    w.document_tabs_->setCurrentWidget(parent);
+    auto* move = w.findChild<QAction*>("toolMoveAction");
+    auto* brush = w.findChild<QAction*>("toolBrushAction");
+    require(move && brush, "Move and Brush are present in the tool palette");
+    brush->trigger();
+    require(brush->isChecked() && parent->tool() == CanvasTool::Brush, "Brush can take over");
+    brush->setChecked(false);
+    QApplication::processEvents();
+    require(move->isChecked() && parent->tool() == CanvasTool::Move, "empty palette recovers Move");
+    const auto layer = w.document().active_layer_id().value();
+    const auto before = std::as_const(w).document().find_layer(layer)->bounds();
+    QKeyEvent right(QEvent::KeyPress, Qt::Key_Right, Qt::NoModifier);
+    QApplication::sendEvent(parent, &right);
+    require(w.document().active_layer_id() == layer &&
+            std::as_const(w).document().find_layer(layer)->bounds().x == before.x + 1,
+            "Right nudges the same layer after palette recovery");
+    w.layer_list_->setFocus();
+    QKeyEvent down(QEvent::KeyPress, Qt::Key_Down, Qt::ShiftModifier);
+    QApplication::sendEvent(w.layer_list_, &down);
+    require(w.document().active_layer_id() == layer &&
+            std::as_const(w).document().find_layer(layer)->bounds().y == before.y + 10,
+            "Shift+Down nudges the same layer even with layer-list focus");
+
+    require(w.convert_layers_to_smart_object({layer}), "make embedded Smart Object");
+    w.open_smart_object_contents();
+    auto* child = w.canvas_;
+    require(child != parent && child != neighbor &&
+            w.document_tabs_->indexOf(child) == w.document_tabs_->indexOf(parent) + 1 &&
+            w.document_tabs_->indexOf(child) < w.document_tabs_->indexOf(neighbor),
+            "embedded PSB opens next to its parent");
+    w.document_tabs_->setCurrentWidget(parent);
+    w.open_smart_object_contents();
+    require(w.canvas_ == child && w.document_tabs_->count() == 3, "reopen activates the existing PSB tab");
+
+    w.document_tabs_->setCurrentWidget(neighbor);
+    w.activate_tool(CanvasTool::Crop);
+    neighbor->set_crop_session_size(QSize(160, 120));
+    require(neighbor->crop_session_active() && neighbor->crop_session_rect().has_value(),
+            "crop is ready to confirm");
+    const auto pos = neighbor->widget_position_for_document_point(neighbor->crop_session_rect()->center());
+    QMouseEvent click(QEvent::MouseButtonDblClick, pos, neighbor->mapToGlobal(pos),
+                      Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(neighbor, &click);
+    require(w.document().width() == 160 && w.document().height() == 120,
+            "canvas double-click confirms the crop");
+    w.undo();
+    w.activate_tool(CanvasTool::Crop);
+    neighbor->set_crop_session_size(QSize(160, 120));
+    QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+    QApplication::sendEvent(neighbor, &enter);
+    require(w.document().width() == 160 && w.document().height() == 120,
+            "Enter confirms the same crop");
+    neighbor->set_crop_session_size(QSize(80, 60));
+    QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+    QApplication::sendEvent(neighbor, &escape);
+    require(w.document().width() == 160 && w.document().height() == 120,
+            "Escape cancels the second crop");
+    std::cout << "PASS Move fallback and arrow nudge, adjacent embedded PSB tab, double-click crop\n";
+  }
+
   static void check_text_spacing_shortcuts() {
     MainWindow w;
     Document doc(640, 480, PixelFormat::rgba8());
@@ -7740,6 +7815,10 @@ int main(int argc, char **argv) {
     if(argc==2 && QByteArray(argv[1])=="--check-big-bang-copy-editor"){patchy::ui::StudioActionTest::check_big_bang_copy_editor();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-picker-style-ux"){patchy::ui::StudioActionTest::check_picker_drag_and_layer_styles();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-simsun-mono"){patchy::ui::StudioActionTest::check_simsun_mono(tmp.path());return 0;}
+    if (argc == 2 && QByteArray(argv[1]) == "--check-release-editor-fixes") {
+      patchy::ui::StudioActionTest::check_release_editor_fixes();
+      return 0;
+    }
     if (argc == 2 && QByteArray(argv[1]) == "--check-text-spacing-shortcuts") {
       patchy::ui::StudioActionTest::check_text_spacing_shortcuts();
       return 0;

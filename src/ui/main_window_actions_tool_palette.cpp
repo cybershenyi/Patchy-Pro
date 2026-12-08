@@ -1900,6 +1900,22 @@ void MainWindow::build_tool_palette(ActionBuildContext& ctx) {
         },
         zoom_button));
   }
+  for (auto* action : tool_group->actions()) {
+    connect(action, &QAction::toggled, this, [this, tool_group](bool checked) {
+      if (checked) {
+        return;
+      }
+      QMetaObject::invokeMethod(this, [this, tool_group] {
+        if (!shutting_down_ && tool_group->checkedAction() == nullptr && move_tool_action_ != nullptr) {
+          // A normal exclusive switch may uncheck the previous tool first.
+          move_tool_action_->setChecked(true);
+          if (move_tool_action_->isEnabled()) {
+            activate_tool(CanvasTool::Move);
+          }
+        }
+      }, Qt::QueuedConnection);
+    });
+  }
   connect(tool_group, &QActionGroup::triggered, this, [this](QAction* action) {
     const auto selected = static_cast<CanvasTool>(action->data().toInt());
     // With no document open the pick still sets the tool, its options bar and the stored

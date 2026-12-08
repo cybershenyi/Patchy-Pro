@@ -14,7 +14,7 @@
 
 感谢开源社区，感谢老罗的裤衩。
 
-[English](README.en.md) · [下载已发布版本](https://github.com/ikun2027/Patchy-Pro/releases) · [中文更新日志](docs/releases/studio-v1.48.65-zh-CN.md) · [英文更新日志](docs/releases/studio-v1.48.65-en.md) · [完整功能清单](docs/studio-feature-inventory.md)
+[English](README.en.md) · [下载已发布版本](https://github.com/ikun2027/Patchy-Pro/releases) · [中文更新日志](docs/releases/studio-v1.48.67-zh-CN.md) · [英文更新日志](docs/releases/studio-v1.48.67-en.md) · [完整功能清单](docs/studio-feature-inventory.md)
 
 **宋体低像素渲染**修复了 macOS 上 小字号（例如 16 像素）的数字断笔，覆盖常规与仿粗体。「仿 Windows 无抗锯齿」也会收去部分汉字的单像素笔尾。
 

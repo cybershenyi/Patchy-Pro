@@ -6958,6 +6958,28 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
     start_panel_->setGeometry(home_rect_with_project_sidebar(*document_tabs_));
   }
 
+  // A layer row can still own keyboard focus after a click. With Move active,
+  // use the canvas's nudge handling before the list can select a different row.
+  if ((event->type() == QEvent::KeyPress || event->type() == QEvent::KeyRelease) &&
+      canvas_ != nullptr && canvas_->tool() == CanvasTool::Move && layer_list_ != nullptr &&
+      (watched == layer_list_ || watched == layer_list_->viewport()) &&
+      !shutting_down_ && !preview_dialog_edit_locked()) {
+    auto* key_event = static_cast<QKeyEvent*>(event);
+    const auto modifiers = key_event->modifiers() & ~Qt::KeypadModifier;
+    const int key = key_event->key();
+    if ((modifiers == Qt::NoModifier || modifiers == Qt::ShiftModifier) &&
+        (key == Qt::Key_Left || key == Qt::Key_Right || key == Qt::Key_Up || key == Qt::Key_Down)) {
+      QKeyEvent nudge(event->type(), key, modifiers, key_event->text(), key_event->isAutoRepeat(),
+                      static_cast<quint16>(key_event->count()));
+      nudge.ignore();
+      QApplication::sendEvent(canvas_, &nudge);
+      if (nudge.isAccepted()) {
+        key_event->accept();
+        return true;
+      }
+    }
+  }
+
   if ((event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress) &&
       canvas_ != nullptr && !shutting_down_ && has_active_document() &&
       !preview_dialog_edit_locked() && !canvas_->pointer_gesture_active()) {

@@ -1,5 +1,7 @@
 # Tool palette: layout, customization, and icons
 
+Move is selected when the palette loses its selection.
+
 The tool palette toolbar built by `MainWindow::build_tool_palette()`: tool order, the color cluster and overflow behavior, Customize Tool Palette, and the tool icon art rules. Tool groups (flyouts) and their Shift+letter cycle commands are in [tool-flyouts.md](tool-flyouts.md). Tool behaviors live in [tools.md](tools.md); hotkey registration rules in [ui-conventions.md](ui-conventions.md).
 
 ## Layout and overflow

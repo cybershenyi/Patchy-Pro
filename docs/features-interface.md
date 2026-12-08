@@ -74,7 +74,9 @@ The floating AI Assistant grows with the prompt. OneStep opens by default, shows
 ## Local Studio edition
 
 The Actions dock records new pixel layers, text layers and their edits, grouping,
-solid color fills, layer styles, stack moves, selected editing commands, saves and exports. Replayed style steps open the layer's effects list.
+solid color fills, layer styles, stack moves, Convert to Smart Object, selected editing commands, saves and exports.
+Replayed style steps open the layer's effects list. Convert to Smart Object wraps the layers or groups
+selected at playback, not the layers from the recording document.
 Choose Record, name the action, work on a document, then choose Stop. Select it
 and press Play on another document. Playback uses the active layer or selection.
 Saved files use the current document name and a numbered suffix if needed.

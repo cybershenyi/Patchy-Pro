@@ -6973,14 +6973,6 @@
         <translation>SVG został zaimportowany jako spłaszczony raster: %1</translation>
     </message>
     <message>
-        <source>%1 opened with notes:
-
-%2</source>
-        <translation>Otwarto %1 z uwagami:
-
-%2</translation>
-    </message>
-    <message>
         <source>Import Notes</source>
         <translation>Uwagi dotyczące importu</translation>
     </message>
@@ -13544,26 +13536,6 @@ Własne ustawienie każdego elementu w menu Widok nadal obowiązuje.</translatio
         <translation>Przycisk trybu ekranu</translation>
     </message>
     <message>
-        <source>Suggested: %1 (same character widths)</source>
-        <translation>Sugerowana: %1 (te same szerokości znaków)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (similar design)</source>
-        <translation>Sugerowana: %1 (podobny krój)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (also a serif font)</source>
-        <translation>Sugerowana: %1 (również krój szeryfowy)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (also a sans-serif font)</source>
-        <translation>Sugerowana: %1 (również krój bezszeryfowy)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (also a monospaced font)</source>
-        <translation>Sugerowana: %1 (również krój o stałej szerokości)</translation>
-    </message>
-    <message>
         <source>the corners are too close together.</source>
         <translation>narożniki są zbyt blisko siebie.</translation>
     </message>
@@ -15421,10 +15393,6 @@ Czy chcesz go zastąpić?</translation>
         <translation>Groty:</translation>
     </message>
     <message>
-        <source>Symbol font: no installed font has the same symbols</source>
-        <translation>Czcionka symboli: żadna zainstalowana czcionka nie ma tych samych symboli</translation>
-    </message>
-    <message>
         <source>Rows</source>
         <comment>Layers panel rows heading</comment>
         <translation>Wiersze</translation>
@@ -16118,10 +16086,6 @@ Czy chcesz go zastąpić?</translation>
         <source>Suggested</source>
         <extracomment>Heading in the Missing Fonts dialog&apos;s font list: fonts Patchy suggests for this missing font.</extracomment>
         <translation>Sugerowane</translation>
-    </message>
-    <message>
-        <source>Chosen before: %1</source>
-        <translation>Wybrana wcześniej: %1</translation>
     </message>
     <message>
         <source>Below 100% the fill also shows over the whole canvas, as in Photoshop.</source>
@@ -17357,6 +17321,51 @@ Wolne miejsce: %5</translation>
         <source>Restore original file name</source>
         <translation>Przywróć pierwotną nazwę pliku</translation>
     </message>
+    <message>
+        <source>This file has text, shape, fill or adjustment layers or layer styles. Their stored colors keep the file&apos;s values: &apos;%1&apos; converts only the pixels.</source>
+        <extracomment>%1 is the name of the dialog&apos;s Convert to sRGB button. Keep it in quotes.</extracomment>
+        <translation>Ten plik zawiera warstwy tekstowe, kształtów, wypełnienia lub dopasowania albo style warstw. Zapisane w nich kolory zachowują wartości z pliku: „%1” konwertuje tylko piksele.</translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; opened with notes:
+
+%2</source>
+        <extracomment>%1 is a file name; keep it in quotes. %2 is the list of notes.</extracomment>
+        <translation>Otwarto „%1” z uwagami:
+
+%2</translation>
+    </message>
+    <message>
+        <source>same design, newer release</source>
+        <extracomment>Beside a suggested font in the Missing Fonts dialog&apos;s font list: why it is suggested. The font is a later release of the missing font, by the same maker (Myriad Pro for Myriad).</extracomment>
+        <translation>ten sam krój, nowsze wydanie</translation>
+    </message>
+    <message>
+        <source>Chosen before:</source>
+        <extracomment>Missing Fonts dialog, under &quot;Replace with:&quot;; the font the user picked for this missing font earlier follows under the font list.</extracomment>
+        <translation>Wybrana wcześniej:</translation>
+    </message>
+    <message>
+        <source>Symbol font:</source>
+        <extracomment>Missing Fonts dialog, under &quot;Replace with:&quot;, for a symbol font such as Wingdings; the reason follows under the font list.</extracomment>
+        <translation>Czcionka symboli:</translation>
+    </message>
+    <message>
+        <source>No installed font has the same symbols</source>
+        <extracomment>Missing Fonts dialog, under the font list of a symbol font&apos;s row (after &quot;Symbol font:&quot;).</extracomment>
+        <translation>Żadna zainstalowana czcionka nie ma tych samych symboli</translation>
+    </message>
+    <message>
+        <source>Suggested:</source>
+        <extracomment>Missing Fonts dialog, under &quot;Replace with:&quot;; the suggested font and why follow under the font list.</extracomment>
+        <translation>Sugerowana:</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <comment>suggested font and reason</comment>
+        <extracomment>Missing Fonts dialog, under the font list after &quot;Suggested:&quot;. %1 is the suggested font, %2 why it is suggested (&quot;similar design&quot;, &quot;same character widths&quot;).</extracomment>
+        <translation>%1 (%2)</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -18241,6 +18250,10 @@ Wolne miejsce: %5</translation>
     <message>
         <source>Each frame stays on screen while the later ones play, so the last frame shows them all. The layers keep their order in the stack. Animated GIF, WebP and PNG export have the same option and share this setting.</source>
         <translation>Każda klatka pozostaje na ekranie podczas odtwarzania kolejnych, więc ostatnia pokazuje je wszystkie. Warstwy zachowują swoją kolejność w stosie. Eksport animowanego GIF, WebP i PNG ma tę samą opcję i korzysta z tego samego ustawienia.</translation>
+    </message>
+    <message>
+        <source>Has no effect while Play selected layers only is ticked: selected layers play even when hidden. It applies again when fewer than two frames are selected, because every frame plays then.</source>
+        <translation>Nie działa, gdy zaznaczono &quot;Odtwarzaj tylko wybrane warstwy&quot;: wybrane warstwy są odtwarzane także wtedy, gdy są ukryte. Działa ponownie, gdy wybrano mniej niż dwie klatki, bo wtedy odtwarzane są wszystkie.</translation>
     </message>
 </context>
 <context>
@@ -41186,6 +41199,14 @@ Kreski · odniesienie</translation>
     <message>
         <source>Stop Recognizing</source>
         <translation>Zatrzymaj rozpoznawanie</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::RecentFileDelegate</name>
+    <message>
+        <source>open</source>
+        <extracomment>A small tag after a file&apos;s name in File &gt; Open Recent File and the Home Screen&apos;s Recent Files: that file is open in Patchy now (choosing it switches to its document).</extracomment>
+        <translation>otwarty</translation>
     </message>
 </context>
 <context>

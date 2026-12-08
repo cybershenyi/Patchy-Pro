@@ -373,6 +373,7 @@ void MainWindow::add_document_session(Document document, QString title, QString 
     // The active document, its panels, and the current tab are untouched: selecting
     // the tab later runs activate_document_canvas, which does everything skipped here.
     refresh_document_tab_titles();
+    canvas->hide_move_transform_box_until_layer_pick();
     return;
   }
   // Unreachable while the preview-dialog edit lock is held: every document
@@ -441,6 +442,10 @@ void MainWindow::add_document_session(Document document, QString title, QString 
     }
   }
   update_start_panel_visibility();
+  // A new document shows no Move transform box until a layer is picked (GitHub issue 785,
+  // docs/layer-panel-selection.md "After a document opens"). Last, after the tool and the
+  // first selection reached the canvas: neither of those is the user picking anything.
+  canvas->hide_move_transform_box_until_layer_pick();
 }
 
 void MainWindow::update_start_panel_visibility() {
@@ -453,6 +458,7 @@ void MainWindow::update_start_panel_visibility() {
     start_panel_->set_return_available(!sessions_.empty());
     refresh_recent_history();
     start_panel_->set_recent_files(recent_files_);
+    start_panel_->set_open_files(open_file_paths());
     start_panel_->setGeometry(home_rect_with_project_sidebar(*document_tabs_));
     start_panel_->raise();
   }

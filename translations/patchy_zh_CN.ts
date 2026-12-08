@@ -9276,14 +9276,6 @@ RGB：%2, %3, %4</translation>
         <translation>源文件为每通道 %1 位；Patchy 已将其转换为 8 位以便编辑，并保存为 8 位文件。如需更高位深的数据，请保留原文件。</translation>
     </message>
     <message>
-        <source>%1 opened with notes:
-
-%2</source>
-        <translation>%1 已打开，并附有以下说明:
-
-%2</translation>
-    </message>
-    <message>
         <source>Import Notes</source>
         <translation>导入说明</translation>
     </message>
@@ -13468,26 +13460,6 @@ Each item&apos;s own View setting still applies.</source>
         <translation>屏幕模式按钮</translation>
     </message>
     <message>
-        <source>Suggested: %1 (same character widths)</source>
-        <translation>建议：%1 (字符宽度相同)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (similar design)</source>
-        <translation>建议：%1 (设计相似)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (also a serif font)</source>
-        <translation>建议：%1 (同为衬线字体)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (also a sans-serif font)</source>
-        <translation>建议：%1 (同为无衬线字体)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (also a monospaced font)</source>
-        <translation>建议：%1 (同为等宽字体)</translation>
-    </message>
-    <message>
         <source>the corners are too close together.</source>
         <translation>角点靠得太近。</translation>
     </message>
@@ -15327,10 +15299,6 @@ Do you want to replace it?</source>
         <translation>箭头:</translation>
     </message>
     <message>
-        <source>Symbol font: no installed font has the same symbols</source>
-        <translation>符号字体：没有已安装的字体包含相同的符号</translation>
-    </message>
-    <message>
         <source>Rows</source>
         <comment>Layers panel rows heading</comment>
         <translation>行</translation>
@@ -16006,10 +15974,6 @@ Do you want to replace it?</source>
         <source>Suggested</source>
         <extracomment>Heading in the Missing Fonts dialog&apos;s font list: fonts Patchy suggests for this missing font.</extracomment>
         <translation>建议</translation>
-    </message>
-    <message>
-        <source>Chosen before: %1</source>
-        <translation>以前选择：%1</translation>
     </message>
     <message>
         <source>Below 100% the fill also shows over the whole canvas, as in Photoshop.</source>
@@ -17237,6 +17201,51 @@ Patchy 临时文件和恢复文件 %4
         <source>Restore original file name</source>
         <translation>恢复原文件名</translation>
     </message>
+    <message>
+        <source>This file has text, shape, fill or adjustment layers or layer styles. Their stored colors keep the file&apos;s values: &apos;%1&apos; converts only the pixels.</source>
+        <extracomment>%1 is the name of the dialog&apos;s Convert to sRGB button. Keep it in quotes.</extracomment>
+        <translation>此文件包含文字、形状、填充或调整图层，或者图层样式。其中存储的颜色保留文件中的数值：“%1”只转换像素。</translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; opened with notes:
+
+%2</source>
+        <extracomment>%1 is a file name; keep it in quotes. %2 is the list of notes.</extracomment>
+        <translation>“%1”已打开，并附有以下说明:
+
+%2</translation>
+    </message>
+    <message>
+        <source>same design, newer release</source>
+        <extracomment>Beside a suggested font in the Missing Fonts dialog&apos;s font list: why it is suggested. The font is a later release of the missing font, by the same maker (Myriad Pro for Myriad).</extracomment>
+        <translation>设计相同，较新版本</translation>
+    </message>
+    <message>
+        <source>Chosen before:</source>
+        <extracomment>Missing Fonts dialog, under &quot;Replace with:&quot;; the font the user picked for this missing font earlier follows under the font list.</extracomment>
+        <translation>以前选择：</translation>
+    </message>
+    <message>
+        <source>Symbol font:</source>
+        <extracomment>Missing Fonts dialog, under &quot;Replace with:&quot;, for a symbol font such as Wingdings; the reason follows under the font list.</extracomment>
+        <translation>符号字体：</translation>
+    </message>
+    <message>
+        <source>No installed font has the same symbols</source>
+        <extracomment>Missing Fonts dialog, under the font list of a symbol font&apos;s row (after &quot;Symbol font:&quot;).</extracomment>
+        <translation>没有已安装的字体包含相同的符号</translation>
+    </message>
+    <message>
+        <source>Suggested:</source>
+        <extracomment>Missing Fonts dialog, under &quot;Replace with:&quot;; the suggested font and why follow under the font list.</extracomment>
+        <translation>建议：</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <comment>suggested font and reason</comment>
+        <extracomment>Missing Fonts dialog, under the font list after &quot;Suggested:&quot;. %1 is the suggested font, %2 why it is suggested (&quot;similar design&quot;, &quot;same character widths&quot;).</extracomment>
+        <translation>%1 (%2)</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -18121,6 +18130,10 @@ Patchy 临时文件和恢复文件 %4
     <message>
         <source>Each frame stays on screen while the later ones play, so the last frame shows them all. The layers keep their order in the stack. Animated GIF, WebP and PNG export have the same option and share this setting.</source>
         <translation>每一帧在后面的帧播放时仍保留在画面上，因此最后一帧会显示所有帧。图层保持其堆叠顺序。动画 GIF、WebP 和 PNG 导出也有相同的选项，并共用此设置。</translation>
+    </message>
+    <message>
+        <source>Has no effect while Play selected layers only is ticked: selected layers play even when hidden. It applies again when fewer than two frames are selected, because every frame plays then.</source>
+        <translation>勾选“仅播放所选图层”时此项无效：所选图层即使隐藏也会播放。所选帧少于两帧时会播放所有帧，此项重新生效。</translation>
     </message>
 </context>
 <context>
@@ -40892,6 +40905,14 @@ Dashed · reference</source>
     <message>
         <source>Stop Recognizing</source>
         <translation>停止识别</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::RecentFileDelegate</name>
+    <message>
+        <source>open</source>
+        <extracomment>A small tag after a file&apos;s name in File &gt; Open Recent File and the Home Screen&apos;s Recent Files: that file is open in Patchy now (choosing it switches to its document).</extracomment>
+        <translation>已打开</translation>
     </message>
 </context>
 <context>

@@ -9304,14 +9304,6 @@ RGB: %2, %3, %4</translation>
         <translation>Die Quelle hat %1 Bit pro Kanal. Patchy hat sie zur Bearbeitung in 8 Bit umgewandelt und speichert eine 8-Bit-Datei. Behalten Sie das Original, wenn Sie die höhere Farbtiefe brauchen.</translation>
     </message>
     <message>
-        <source>%1 opened with notes:
-
-%2</source>
-        <translation>%1 wurde mit Hinweisen geöffnet:
-
-%2</translation>
-    </message>
-    <message>
         <source>Import Notes</source>
         <translation>Importhinweise</translation>
     </message>
@@ -13506,26 +13498,6 @@ Die eigene Ansicht-Einstellung jedes Elements gilt weiterhin.</translation>
         <translation>Schaltfläche „Bildschirmmodus“</translation>
     </message>
     <message>
-        <source>Suggested: %1 (same character widths)</source>
-        <translation>Vorschlag: %1 (gleiche Zeichenbreiten)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (similar design)</source>
-        <translation>Vorschlag: %1 (ähnliches Design)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (also a serif font)</source>
-        <translation>Vorschlag: %1 (ebenfalls eine Serifenschrift)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (also a sans-serif font)</source>
-        <translation>Vorschlag: %1 (ebenfalls eine serifenlose Schrift)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (also a monospaced font)</source>
-        <translation>Vorschlag: %1 (ebenfalls eine dicktengleiche Schrift)</translation>
-    </message>
-    <message>
         <source>the corners are too close together.</source>
         <translation>die Ecken liegen zu dicht beieinander.</translation>
     </message>
@@ -15374,10 +15346,6 @@ Möchten Sie die Datei ersetzen?</translation>
         <translation>Spitzen:</translation>
     </message>
     <message>
-        <source>Symbol font: no installed font has the same symbols</source>
-        <translation>Symbolschrift: Keine installierte Schrift hat dieselben Symbole</translation>
-    </message>
-    <message>
         <source>Rows</source>
         <comment>Layers panel rows heading</comment>
         <translation>Zeilen</translation>
@@ -16062,10 +16030,6 @@ Möchten Sie die Datei ersetzen?</translation>
         <source>Suggested</source>
         <extracomment>Heading in the Missing Fonts dialog&apos;s font list: fonts Patchy suggests for this missing font.</extracomment>
         <translation>Vorschläge</translation>
-    </message>
-    <message>
-        <source>Chosen before: %1</source>
-        <translation>Zuvor gewählt: %1</translation>
     </message>
     <message>
         <source>Below 100% the fill also shows over the whole canvas, as in Photoshop.</source>
@@ -17297,6 +17261,51 @@ Freier Speicher: %5</translation>
         <source>Restore original file name</source>
         <translation>Ursprünglichen Dateinamen wiederherstellen</translation>
     </message>
+    <message>
+        <source>This file has text, shape, fill or adjustment layers or layer styles. Their stored colors keep the file&apos;s values: &apos;%1&apos; converts only the pixels.</source>
+        <extracomment>%1 is the name of the dialog&apos;s Convert to sRGB button. Keep it in quotes.</extracomment>
+        <translation>Diese Datei enthält Text-, Form-, Füll- oder Einstellungsebenen oder Ebenenstile. Die darin gespeicherten Farben behalten ihre Werte aus der Datei: „%1“ wandelt nur die Pixel um.</translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; opened with notes:
+
+%2</source>
+        <extracomment>%1 is a file name; keep it in quotes. %2 is the list of notes.</extracomment>
+        <translation>„%1“ wurde mit Hinweisen geöffnet:
+
+%2</translation>
+    </message>
+    <message>
+        <source>same design, newer release</source>
+        <extracomment>Beside a suggested font in the Missing Fonts dialog&apos;s font list: why it is suggested. The font is a later release of the missing font, by the same maker (Myriad Pro for Myriad).</extracomment>
+        <translation>gleiches Design, neuere Version</translation>
+    </message>
+    <message>
+        <source>Chosen before:</source>
+        <extracomment>Missing Fonts dialog, under &quot;Replace with:&quot;; the font the user picked for this missing font earlier follows under the font list.</extracomment>
+        <translation>Zuvor gewählt:</translation>
+    </message>
+    <message>
+        <source>Symbol font:</source>
+        <extracomment>Missing Fonts dialog, under &quot;Replace with:&quot;, for a symbol font such as Wingdings; the reason follows under the font list.</extracomment>
+        <translation>Symbolschrift:</translation>
+    </message>
+    <message>
+        <source>No installed font has the same symbols</source>
+        <extracomment>Missing Fonts dialog, under the font list of a symbol font&apos;s row (after &quot;Symbol font:&quot;).</extracomment>
+        <translation>Keine installierte Schrift hat dieselben Symbole</translation>
+    </message>
+    <message>
+        <source>Suggested:</source>
+        <extracomment>Missing Fonts dialog, under &quot;Replace with:&quot;; the suggested font and why follow under the font list.</extracomment>
+        <translation>Vorschlag:</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <comment>suggested font and reason</comment>
+        <extracomment>Missing Fonts dialog, under the font list after &quot;Suggested:&quot;. %1 is the suggested font, %2 why it is suggested (&quot;similar design&quot;, &quot;same character widths&quot;).</extracomment>
+        <translation>%1 (%2)</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -18181,6 +18190,10 @@ Freier Speicher: %5</translation>
     <message>
         <source>Each frame stays on screen while the later ones play, so the last frame shows them all. The layers keep their order in the stack. Animated GIF, WebP and PNG export have the same option and share this setting.</source>
         <translation>Jedes Bild bleibt sichtbar, während die späteren abgespielt werden, sodass das letzte Bild alle zeigt. Die Ebenen behalten ihre Reihenfolge im Stapel. Der Export als animiertes GIF, WebP und PNG hat dieselbe Option und teilt diese Einstellung.</translation>
+    </message>
+    <message>
+        <source>Has no effect while Play selected layers only is ticked: selected layers play even when hidden. It applies again when fewer than two frames are selected, because every frame plays then.</source>
+        <translation>Hat keine Wirkung, solange &quot;Nur ausgewählte Ebenen abspielen&quot; aktiviert ist: Ausgewählte Ebenen werden auch dann abgespielt, wenn sie ausgeblendet sind. Gilt wieder, wenn weniger als zwei Bilder ausgewählt sind, weil dann alle Bilder abgespielt werden.</translation>
     </message>
 </context>
 <context>
@@ -41039,6 +41052,14 @@ Gestrichelt · Referenz</translation>
     <message>
         <source>Stop Recognizing</source>
         <translation>Erkennung anhalten</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::RecentFileDelegate</name>
+    <message>
+        <source>open</source>
+        <extracomment>A small tag after a file&apos;s name in File &gt; Open Recent File and the Home Screen&apos;s Recent Files: that file is open in Patchy now (choosing it switches to its document).</extracomment>
+        <translation>geöffnet</translation>
     </message>
 </context>
 <context>

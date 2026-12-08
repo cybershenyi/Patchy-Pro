@@ -6951,14 +6951,6 @@
         <translation>SVG를 병합된 래스터로 가져왔습니다: %1</translation>
     </message>
     <message>
-        <source>%1 opened with notes:
-
-%2</source>
-        <translation>%1이(가) 메모와 함께 열렸습니다:
-
-%2</translation>
-    </message>
-    <message>
         <source>Import Notes</source>
         <translation>가져오기 노트</translation>
     </message>
@@ -13468,26 +13460,6 @@ Each item&apos;s own View setting still applies.</source>
         <translation>화면 모드 버튼</translation>
     </message>
     <message>
-        <source>Suggested: %1 (same character widths)</source>
-        <translation>추천: %1(같은 문자 폭)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (similar design)</source>
-        <translation>추천: %1(비슷한 디자인)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (also a serif font)</source>
-        <translation>추천: %1(같은 세리프 글꼴)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (also a sans-serif font)</source>
-        <translation>추천: %1(같은 산세리프 글꼴)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (also a monospaced font)</source>
-        <translation>추천: %1(같은 고정폭 글꼴)</translation>
-    </message>
-    <message>
         <source>the corners are too close together.</source>
         <translation>모서리가 너무 가깝습니다.</translation>
     </message>
@@ -15327,10 +15299,6 @@ Do you want to replace it?</source>
         <translation>화살촉:</translation>
     </message>
     <message>
-        <source>Symbol font: no installed font has the same symbols</source>
-        <translation>기호 글꼴: 같은 기호가 있는 설치된 글꼴이 없습니다</translation>
-    </message>
-    <message>
         <source>Rows</source>
         <comment>Layers panel rows heading</comment>
         <translation>행</translation>
@@ -16006,10 +15974,6 @@ Do you want to replace it?</source>
         <source>Suggested</source>
         <extracomment>Heading in the Missing Fonts dialog&apos;s font list: fonts Patchy suggests for this missing font.</extracomment>
         <translation>추천</translation>
-    </message>
-    <message>
-        <source>Chosen before: %1</source>
-        <translation>이전 선택: %1</translation>
     </message>
     <message>
         <source>Below 100% the fill also shows over the whole canvas, as in Photoshop.</source>
@@ -17237,6 +17201,51 @@ Disk space available: %5</source>
         <source>Restore original file name</source>
         <translation>원래 파일 이름 복원</translation>
     </message>
+    <message>
+        <source>This file has text, shape, fill or adjustment layers or layer styles. Their stored colors keep the file&apos;s values: &apos;%1&apos; converts only the pixels.</source>
+        <extracomment>%1 is the name of the dialog&apos;s Convert to sRGB button. Keep it in quotes.</extracomment>
+        <translation>이 파일에는 텍스트, 모양, 칠, 조정 레이어 또는 레이어 스타일이 있습니다. 여기에 저장된 색상은 파일의 값을 유지하며, &apos;%1&apos;은(는) 픽셀만 변환합니다.</translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; opened with notes:
+
+%2</source>
+        <extracomment>%1 is a file name; keep it in quotes. %2 is the list of notes.</extracomment>
+        <translation>&apos;%1&apos;이(가) 메모와 함께 열렸습니다:
+
+%2</translation>
+    </message>
+    <message>
+        <source>same design, newer release</source>
+        <extracomment>Beside a suggested font in the Missing Fonts dialog&apos;s font list: why it is suggested. The font is a later release of the missing font, by the same maker (Myriad Pro for Myriad).</extracomment>
+        <translation>같은 디자인의 새 버전</translation>
+    </message>
+    <message>
+        <source>Chosen before:</source>
+        <extracomment>Missing Fonts dialog, under &quot;Replace with:&quot;; the font the user picked for this missing font earlier follows under the font list.</extracomment>
+        <translation>이전 선택:</translation>
+    </message>
+    <message>
+        <source>Symbol font:</source>
+        <extracomment>Missing Fonts dialog, under &quot;Replace with:&quot;, for a symbol font such as Wingdings; the reason follows under the font list.</extracomment>
+        <translation>기호 글꼴:</translation>
+    </message>
+    <message>
+        <source>No installed font has the same symbols</source>
+        <extracomment>Missing Fonts dialog, under the font list of a symbol font&apos;s row (after &quot;Symbol font:&quot;).</extracomment>
+        <translation>같은 기호가 있는 설치된 글꼴이 없습니다</translation>
+    </message>
+    <message>
+        <source>Suggested:</source>
+        <extracomment>Missing Fonts dialog, under &quot;Replace with:&quot;; the suggested font and why follow under the font list.</extracomment>
+        <translation>추천:</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <comment>suggested font and reason</comment>
+        <extracomment>Missing Fonts dialog, under the font list after &quot;Suggested:&quot;. %1 is the suggested font, %2 why it is suggested (&quot;similar design&quot;, &quot;same character widths&quot;).</extracomment>
+        <translation>%1(%2)</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -18121,6 +18130,10 @@ Disk space available: %5</source>
     <message>
         <source>Each frame stays on screen while the later ones play, so the last frame shows them all. The layers keep their order in the stack. Animated GIF, WebP and PNG export have the same option and share this setting.</source>
         <translation>각 프레임은 뒤의 프레임이 재생되는 동안에도 화면에 남으므로 마지막 프레임에는 모든 프레임이 표시됩니다. 레이어 순서는 그대로 유지됩니다. 애니메이션 GIF, WebP, PNG 내보내기에도 같은 옵션이 있으며 이 설정을 함께 사용합니다.</translation>
+    </message>
+    <message>
+        <source>Has no effect while Play selected layers only is ticked: selected layers play even when hidden. It applies again when fewer than two frames are selected, because every frame plays then.</source>
+        <translation>&quot;선택한 레이어만 재생&quot;이 켜져 있는 동안에는 효과가 없습니다. 선택한 레이어는 숨겨져 있어도 재생됩니다. 선택한 프레임이 두 개 미만이면 모든 프레임을 재생하므로 이 설정이 다시 적용됩니다.</translation>
     </message>
 </context>
 <context>
@@ -40892,6 +40905,14 @@ Dashed · reference</source>
     <message>
         <source>Stop Recognizing</source>
         <translation>인식 중지</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::RecentFileDelegate</name>
+    <message>
+        <source>open</source>
+        <extracomment>A small tag after a file&apos;s name in File &gt; Open Recent File and the Home Screen&apos;s Recent Files: that file is open in Patchy now (choosing it switches to its document).</extracomment>
+        <translation>열림</translation>
     </message>
 </context>
 <context>

@@ -80,9 +80,11 @@
 #include <QCompleter>
 #include <QDialogButtonBox>
 #include <QDesktopServices>
+#include <QDir>
 #include <QDockWidget>
 #include <QDrag>
 #include <QDropEvent>
+#include <QEvent>
 #include <QEventLoop>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -112,6 +114,7 @@
 #include <QShortcutEvent>
 #include <QPainter>
 #include <QPlainTextEdit>
+#include <QPointer>
 #include <QPushButton>
 #include <QScopeGuard>
 #include <QScrollArea>
@@ -1519,6 +1522,7 @@ public:
       card->parentWidget()->grab(card->geometry().adjusted(-3,-3,3,3)).save(capture+"/rename-example.png");
     }
     accept->click();
+    require(wait_for([&] { return w.active_session()->path != first_path; }, 1000), "queued rename updates the session");
     const auto adopted=w.active_session()->path;
     require(!QFileInfo::exists(first_path) && QFileInfo::exists(adopted) && adopted.endsWith(".jpg")
             && adopted.contains("Summer",Qt::CaseInsensitive),"one click renames image and project together");
@@ -2060,6 +2064,69 @@ public:
     spin->clearFocus(); wheel(); require(spin->value()==edited,"blur disarms the wheel");
     std::cout<<"PASS guarded property wheel, crop/save, parent activation, mask selection and five transparent-edge transforms"<<std::endl;
   }
+
+#ifdef Q_OS_MACOS
+  static void check_dropped_image_rename_lifetime(const QString& dir) {
+    const QDir folder(dir);
+    const auto source = folder.filePath(QStringLiteral("mmexport1700000000000.jpg"));
+    const auto stem = QStringLiteral("Resolved suggestion");
+    const auto add_suggestion = [&](QTabWidget& tabs, QWidget* canvas, auto accept) {
+      tabs.addTab(canvas, QStringLiteral("Image"));
+      canvas->setProperty("imageNamingSource", source);
+      show_dropped_image_name_suggestion(&tabs, canvas, source, stem, std::move(accept));
+      auto* card = tabs.findChild<QFrame*>("droppedImageNameSuggestion");
+      require(card && !card->isHidden(), "a fixed suggestion shows without opening an image");
+      return card;
+    };
+    const auto click = [](QFrame* card) {
+      auto* button = card->findChild<QToolButton*>("applyDroppedImageName");
+      require(button, "the suggestion has a rename button");
+      button->click();
+    };
+    {
+      QTabWidget tabs;
+      auto* canvas = new QWidget;
+      QPointer<QFrame> card;
+      int calls = 0;
+      QString target;
+      card = add_suggestion(tabs, canvas, [&](const QString& path) {
+        ++calls;
+        // Model events processed by path adoption destroying the card during accept.
+        // Sending DeferredDelete while already delivering a queued metacall would
+        // not destroy it at this event loop depth, so destroy it explicitly here.
+        delete card.data();
+        target = path;
+      });
+      click(card.data());
+      require(calls == 0 && card && card->isHidden(), "click dismisses the card before accepting");
+      click(card.data());
+      QCoreApplication::sendPostedEvents(canvas, QEvent::MetaCall);
+      require(calls == 1 && !card && target == folder.filePath(stem + QStringLiteral(".jpg")),
+              "a repeated click cannot queue a second rename and the target survives card deletion");
+    }
+    int cancelled_calls = 0;
+    const auto count_cancelled_call = [&](const QString&) { ++cancelled_calls; };
+    {
+      QTabWidget tabs;
+      auto* canvas = new QWidget;
+      click(add_suggestion(tabs, canvas, count_cancelled_call));
+      delete canvas;
+      QCoreApplication::sendPostedEvents(nullptr, QEvent::MetaCall);
+      require(cancelled_calls == 0, "deleting the canvas cancels the queued rename");
+    }
+    {
+      QWidget canvas;
+      auto tabs = std::make_unique<QTabWidget>();
+      click(add_suggestion(*tabs, &canvas, count_cancelled_call));
+      tabs->removeTab(tabs->indexOf(&canvas));
+      canvas.setParent(nullptr);
+      tabs.reset();
+      QCoreApplication::sendPostedEvents(&canvas, QEvent::MetaCall);
+      require(cancelled_calls == 0, "deleting the tabs cancels the rename even if the canvas survives");
+    }
+    std::cout << "PASS dropped image rename card and document lifetimes\n";
+  }
+#endif
 
   static void check_wechat_rename(const QString& dir) {
     const QString folder = dir + "/com.tencent.xinWeChat/cache";
@@ -6589,6 +6656,85 @@ public:
     std::cout << "PASS recorded layer moves, style disclosure, copy and move with history\n";
   }
 
+  static void check_recorded_convert_to_smart_object() {
+    MainWindow w;
+    Document recording(64, 48, PixelFormat::rgba8());
+    PixelBuffer pixels(64, 48, recording.format());
+    pixels.clear(255);
+    const auto recording_id = recording.add_pixel_layer("Recording artwork", pixels).id();
+    w.add_document_session(std::move(recording), "Record Smart Object conversion");
+    w.show();
+    w.select_layers_in_layer_list({recording_id}, recording_id);
+    const auto recording_session_id = w.session().session_id;
+    auto* tree = w.findChild<QTreeWidget*>("studioActionList");
+    auto* record = w.findChild<QPushButton*>("actionRecordButton");
+    auto* stop = w.findChild<QPushButton*>("actionStopButton");
+    auto* play = w.findChild<QPushButton*>("actionPlayButton");
+    auto* convert = w.findChild<QAction*>("layerConvertSmartObjectAction");
+    require(tree && record && stop && play && convert && convert->isEnabled(),
+            "the Actions dock and Convert to Smart Object command are available");
+
+    const QString action_name = QStringLiteral("Convert to Smart Object QA");
+    tree->setCurrentItem(nullptr);
+    QTimer::singleShot(0, &w, [action_name] {
+      if (auto* dialog = qobject_cast<QInputDialog*>(QApplication::activeModalWidget())) {
+        dialog->setTextValue(action_name);
+        dialog->accept();
+      }
+    });
+    record->click();
+    require(w.recording_name_ == action_name, "recording starts from the Actions dock");
+    convert->trigger();
+    stop->click();
+    const auto* source = std::as_const(w).document().find_layer(recording_id);
+    require(source && layer_is_smart_object(*source), "the command converts the recording selection");
+    auto* action_item = tree->currentItem();
+    require(action_item && action_item->childCount() == 1 &&
+            action_item->child(0)->text(0) == MainWindow::tr("Convert to Smart Object"),
+            "the Actions dock shows one named conversion step");
+    const auto steps = w.recorded_actions_.value(action_name).toList();
+    require(steps == QVariantList{QVariantMap{{"kind", "convertToSmartObject"}}},
+            "the conversion step contains no recording-document layers or history");
+
+    Document playback(64, 48, PixelFormat::rgba8());
+    const auto unselected = playback.add_pixel_layer("Keep outside", pixels).id();
+    const auto selected = playback.add_pixel_layer("Playback artwork", pixels).id();
+    Layer folder(playback.allocate_layer_id(), "Playback group", LayerKind::Group);
+    const auto child_id = playback.allocate_layer_id();
+    folder.add_child(Layer(child_id, "Playback child", pixels));
+    const auto folder_id = playback.add_layer(std::move(folder)).id();
+    w.add_document_session(std::move(playback), "Play Smart Object conversion");
+    require(w.session().session_id != recording_session_id, "playback uses a different document");
+    w.select_layers_in_layer_list({folder_id, child_id, selected}, folder_id);
+    const auto undo_count = w.session().history.undo_stack().size();
+    tree->setCurrentItem(action_item);
+    play->click();
+
+    const auto& result = std::as_const(w).document();
+    const auto* converted = result.find_layer(folder_id);
+    require(converted && layer_is_smart_object(*converted) && result.active_layer_id() == folder_id &&
+            result.layers().size() == 2 && result.find_layer(unselected) && !result.find_layer(selected),
+            "playback converts just the new document's selected layer trees in their topmost slot");
+    const auto* embedded = result.metadata().smart_objects.find(smart_object_source_uuid(*converted));
+    require(embedded && embedded->file_bytes, "playback creates embedded contents");
+    const auto contents = psd::DocumentIo::read(*embedded->file_bytes);
+    require(contents.layers().size() == 2 && contents.layers().front().name() == "Playback artwork" &&
+            contents.layers().back().name() == "Playback group" &&
+            contents.layers().back().children().size() == 1 &&
+            contents.layers().back().children().front().name() == "Playback child",
+            "the embedded PSB contains playback layers and the selected descendant only once");
+    require(w.session().history.undo_stack().size() == undo_count + 1 && action_item->childCount() == 1,
+            "playback creates one local undo and does not append to the action");
+    w.undo();
+    const auto& restored = std::as_const(w).document();
+    const auto* restored_folder = restored.find_layer(folder_id);
+    require(restored.layers().size() == 3 && restored.find_layer(selected) && restored_folder &&
+            restored_folder->kind() == LayerKind::Group && restored.find_layer(child_id) &&
+            w.session().history.undo_stack().size() == undo_count,
+            "one undo restores the playback document's original layers");
+    std::cout << "PASS recorded Convert to Smart Object on another document\n";
+  }
+
   static void check_group_style_shortcut() {
     const QString action_name = QStringLiteral("打组变红");
     const auto hotkey_id = QStringLiteral("recorded.") + action_name;
@@ -8254,6 +8400,12 @@ int main(int argc, char **argv) {
     if(argc==2 && QByteArray(argv[1])=="--check-release-panels"){patchy::ui::StudioActionTest::check_release_panels();return 0;}
     if(argc==3 && QByteArray(argv[1])=="--check-calibrated-amount"){patchy::ui::StudioActionTest::check_calibrated_amount(QString::fromLocal8Bit(argv[2]));return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-smart-edges"){patchy::ui::StudioActionTest::check_smart_edges(tmp.path());return 0;}
+#ifdef Q_OS_MACOS
+    if (argc == 2 && QByteArray(argv[1]) == "--check-dropped-image-rename-lifetime") {
+      patchy::ui::StudioActionTest::check_dropped_image_rename_lifetime(tmp.path());
+      return 0;
+    }
+#endif
     if(argc==2 && QByteArray(argv[1])=="--check-wechat-rename"){patchy::ui::StudioActionTest::check_wechat_rename(tmp.path());return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-misans-transfer"){patchy::ui::StudioActionTest::check_misans_transfer(tmp.path());return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-character-font-weights"){patchy::ui::StudioActionTest::check_character_font_weights();return 0;}
@@ -8322,6 +8474,10 @@ int main(int argc, char **argv) {
     }
     if (argc == 2 && QByteArray(argv[1]) == "--check-recorded-layer-moves") {
       patchy::ui::StudioActionTest::check_recorded_layer_moves();
+      return 0;
+    }
+    if (argc == 2 && QByteArray(argv[1]) == "--check-recorded-convert-to-smart-object") {
+      patchy::ui::StudioActionTest::check_recorded_convert_to_smart_object();
       return 0;
     }
     if (argc == 2 && QByteArray(argv[1]) == "--check-group-style-shortcut") {

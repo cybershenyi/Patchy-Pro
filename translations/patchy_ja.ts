@@ -9276,14 +9276,6 @@ Mixed selection</source>
         <translation>元のファイルはチャンネルあたり %1 ビットです。Patchy は編集用に 8 ビットへ変換し、8 ビットのファイルとして保存します。より深いビット深度のデータが必要な場合は元のファイルを残してください。</translation>
     </message>
     <message>
-        <source>%1 opened with notes:
-
-%2</source>
-        <translation>%1 を開きましたが、次の注意があります:
-
-%2</translation>
-    </message>
-    <message>
         <source>Import Notes</source>
         <translation>読み込みに関する注意</translation>
     </message>
@@ -13468,26 +13460,6 @@ Each item&apos;s own View setting still applies.</source>
         <translation>スクリーンモードボタン</translation>
     </message>
     <message>
-        <source>Suggested: %1 (same character widths)</source>
-        <translation>候補: %1 (文字幅が同じ)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (similar design)</source>
-        <translation>候補: %1 (似たデザイン)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (also a serif font)</source>
-        <translation>候補: %1 (同じセリフ体)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (also a sans-serif font)</source>
-        <translation>候補: %1 (同じサンセリフ体)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (also a monospaced font)</source>
-        <translation>候補: %1 (同じ等幅フォント)</translation>
-    </message>
-    <message>
         <source>the corners are too close together.</source>
         <translation>角が近すぎます。</translation>
     </message>
@@ -15327,10 +15299,6 @@ Do you want to replace it?</source>
         <translation>矢じり:</translation>
     </message>
     <message>
-        <source>Symbol font: no installed font has the same symbols</source>
-        <translation>記号フォント: 同じ記号を持つフォントがインストールされていません</translation>
-    </message>
-    <message>
         <source>Rows</source>
         <comment>Layers panel rows heading</comment>
         <translation>行</translation>
@@ -16006,10 +15974,6 @@ Do you want to replace it?</source>
         <source>Suggested</source>
         <extracomment>Heading in the Missing Fonts dialog&apos;s font list: fonts Patchy suggests for this missing font.</extracomment>
         <translation>候補</translation>
-    </message>
-    <message>
-        <source>Chosen before: %1</source>
-        <translation>以前の選択: %1</translation>
     </message>
     <message>
         <source>Below 100% the fill also shows over the whole canvas, as in Photoshop.</source>
@@ -17237,6 +17201,51 @@ Disk space available: %5</source>
         <source>Restore original file name</source>
         <translation>元のファイル名に戻す</translation>
     </message>
+    <message>
+        <source>This file has text, shape, fill or adjustment layers or layer styles. Their stored colors keep the file&apos;s values: &apos;%1&apos; converts only the pixels.</source>
+        <extracomment>%1 is the name of the dialog&apos;s Convert to sRGB button. Keep it in quotes.</extracomment>
+        <translation>このファイルには、テキスト、シェイプ、塗りつぶし、調整レイヤーまたはレイヤースタイルがあります。これらに保存された色はファイルの値のままです。「%1」で変換されるのはピクセルのみです。</translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; opened with notes:
+
+%2</source>
+        <extracomment>%1 is a file name; keep it in quotes. %2 is the list of notes.</extracomment>
+        <translation>「%1」を開きましたが、次の注意があります:
+
+%2</translation>
+    </message>
+    <message>
+        <source>same design, newer release</source>
+        <extracomment>Beside a suggested font in the Missing Fonts dialog&apos;s font list: why it is suggested. The font is a later release of the missing font, by the same maker (Myriad Pro for Myriad).</extracomment>
+        <translation>同じデザインの新しいバージョン</translation>
+    </message>
+    <message>
+        <source>Chosen before:</source>
+        <extracomment>Missing Fonts dialog, under &quot;Replace with:&quot;; the font the user picked for this missing font earlier follows under the font list.</extracomment>
+        <translation>以前の選択:</translation>
+    </message>
+    <message>
+        <source>Symbol font:</source>
+        <extracomment>Missing Fonts dialog, under &quot;Replace with:&quot;, for a symbol font such as Wingdings; the reason follows under the font list.</extracomment>
+        <translation>記号フォント:</translation>
+    </message>
+    <message>
+        <source>No installed font has the same symbols</source>
+        <extracomment>Missing Fonts dialog, under the font list of a symbol font&apos;s row (after &quot;Symbol font:&quot;).</extracomment>
+        <translation>同じ記号を持つフォントがインストールされていません</translation>
+    </message>
+    <message>
+        <source>Suggested:</source>
+        <extracomment>Missing Fonts dialog, under &quot;Replace with:&quot;; the suggested font and why follow under the font list.</extracomment>
+        <translation>候補:</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <comment>suggested font and reason</comment>
+        <extracomment>Missing Fonts dialog, under the font list after &quot;Suggested:&quot;. %1 is the suggested font, %2 why it is suggested (&quot;similar design&quot;, &quot;same character widths&quot;).</extracomment>
+        <translation>%1 (%2)</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -18121,6 +18130,10 @@ Disk space available: %5</source>
     <message>
         <source>Each frame stays on screen while the later ones play, so the last frame shows them all. The layers keep their order in the stack. Animated GIF, WebP and PNG export have the same option and share this setting.</source>
         <translation>各フレームは後のフレームの再生中も表示されたままになるため、最後のフレームにはすべてのフレームが表示されます。レイヤーの重なり順は変わりません。アニメーション GIF、WebP、PNG の書き出しにも同じオプションがあり、この設定を共有します。</translation>
+    </message>
+    <message>
+        <source>Has no effect while Play selected layers only is ticked: selected layers play even when hidden. It applies again when fewer than two frames are selected, because every frame plays then.</source>
+        <translation>「選択したレイヤーのみ再生」がオンの間は効果がありません。選択したレイヤーは非表示でも再生されます。選択したフレームが 2 つ未満の場合はすべてのフレームを再生するため、この設定が再び有効になります。</translation>
     </message>
 </context>
 <context>
@@ -40892,6 +40905,14 @@ Dashed · reference</source>
     <message>
         <source>Stop Recognizing</source>
         <translation>認識を停止</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::RecentFileDelegate</name>
+    <message>
+        <source>open</source>
+        <extracomment>A small tag after a file&apos;s name in File &gt; Open Recent File and the Home Screen&apos;s Recent Files: that file is open in Patchy now (choosing it switches to its document).</extracomment>
+        <translation>開いています</translation>
     </message>
 </context>
 <context>

@@ -25,6 +25,7 @@
 #include "ui/script_engine.hpp"
 #include "ui/script_folders.hpp"
 #include "ui/theme_manager.hpp"
+#include "ui/zoom_status_bar.hpp"
 #include "test_harness.hpp"
 #include "ui/ui_test_access.hpp"
 #include "ui_test_support.hpp"
@@ -1311,8 +1312,10 @@ QStringList open_answering_dialogs(patchy::ui::MainWindow& window, const QString
 // Opening a CMYK file into CMYK Proof shows one notice that carries every CMYK line (GitHub
 // issue 771) in four parts: the emulation (Patchy edits in RGB), what opening does, what each
 // save writes, and a block naming the file, its CMYK profile and the working CMYK profile.
-// Import Notes repeats none of it while the notice is on; with the notice off only the
-// differing-profile note stays. A script's open never shows the dialog and keeps every line.
+// Import Notes repeats none of it while the notice is on, and says none of it with the notice
+// off: the box silences every CMYK open line, the differing-profile one included, and turning
+// it back on shows both profiles in the dialog again. A script's open never shows the dialog;
+// with the notice on its notes keep every line.
 void ui_cmyk_open_explains_cmyk_proof_emulation() {
   const auto previous = patchy::working_cmyk_space();
   const auto key = QStringLiteral("imports/cmykProofOpenNotice");
@@ -1378,29 +1381,33 @@ void ui_cmyk_open_explains_cmyk_proof_emulation() {
   shown = open_answering_dialogs(window, other);
   CHECK(shown == QStringList{notice_name});
 
-  // "Don't show this again" turns the notice off. Then the differing-profile note is the one
-  // CMYK line left, since it still affects saves; a file in the working profile says nothing.
+  // "Don't show this again" turns the notice off, and with it every CMYK open line: a file
+  // whose profile differs from the working one opens with no dialog, no Import Notes box (the
+  // popup is on) and nothing in the status bar. It is still in CMYK Proof.
   shown = open_answering_dialogs(window, same, nullptr, QString(), /*dont_show_again=*/true);
   CHECK(shown == QStringList{notice_name});
   CHECK(!patchy::ui::app_settings().value(key, true).toBool());
-  texts.clear();
-  shown = open_answering_dialogs(window, other, &texts);
-  CHECK(shown == QStringList{QStringLiteral("importNoticesMessageBox")});
-  CHECK(texts.value(0).contains(QStringLiteral("differs from the working CMYK profile")));
-  CHECK(!texts.value(0).contains(QStringLiteral("emulation")));
-  CHECK(!texts.value(0).contains(QStringLiteral("Converted CMYK colors")));
-  CHECK(notes().size() == 1);
-  CHECK(notes().value(0).contains(QStringLiteral(
-      "ISO Coated v2 altered test differs from the working CMYK profile ISO Coated v2 (basICColor)")));
-  CHECK(window.statusBar()->currentMessage().contains(QStringLiteral("differs from the working CMYK profile")));
+  shown = open_answering_dialogs(window, other);
+  CHECK(shown.isEmpty());
+  CHECK(notes().isEmpty());
+  CHECK(!window.statusBar()->currentMessage().contains(QStringLiteral("CMYK")));
   CHECK(cmyk_action->isChecked());
   shown = open_answering_dialogs(window, same);
   CHECK(shown.isEmpty());
   CHECK(notes().isEmpty());
+
+  // Turned back on, the dialog names both profiles again.
+  patchy::ui::app_settings().setValue(key, true);
+  texts.clear();
+  shown = open_answering_dialogs(window, other, &texts);
+  CHECK(shown == QStringList{notice_name});
+  CHECK(texts.value(0).contains(QStringLiteral("cmykProofOpenNoticeFileProfile=ISO Coated v2 altered test\n")));
+  CHECK(texts.value(0).contains(QStringLiteral("cmykProofOpenNoticeWorkingProfile=ISO Coated v2 (basICColor)\n")));
+  CHECK(notes().isEmpty());
   patchy::ui::app_settings().remove(popup_key);
 
   // A script's open never shows the notice, even with it on, so its notes keep every line.
-  patchy::ui::app_settings().setValue(key, true);
+  // With the notice off a script's open notes none of them either.
   bool scripted_seen = false;
   QTimer scripted_poll;
   scripted_poll.setInterval(20);
@@ -1412,24 +1419,30 @@ void ui_cmyk_open_explains_cmyk_proof_emulation() {
   });
   scripted_poll.start();
   auto& host = window.script_engine_host();
-  patchy::ui::ScriptEngineHost::RunOptions options;
-  options.name = QStringLiteral("cmyk-open-notice");
-  options.args = QStringList{QStringLiteral("path=") + other};
-  CHECK(host.run_source(QStringLiteral("console.log('opened proof=' + app.open(patchy.args.path).cmykProof);"),
-                        options));
-  QElapsedTimer timer;
-  timer.start();
-  while ((host.run_active() || timer.elapsed() < 400) && timer.elapsed() < 60000) {
-    QApplication::processEvents(QEventLoop::AllEvents, 20);
-  }
-  scripted_poll.stop();
-  CHECK(!host.last_run_had_error());
-  CHECK(backlog_contains(window, QStringLiteral("opened proof=true")));
-  CHECK(!scripted_seen);
-  const auto scripted_notes = notes().join(QLatin1Char('\n'));
+  const auto scripted_open_notes = [&window, &host, &other, &notes] {
+    patchy::ui::ScriptEngineHost::RunOptions options;
+    options.name = QStringLiteral("cmyk-open-notice");
+    options.args = QStringList{QStringLiteral("path=") + other};
+    CHECK(host.run_source(QStringLiteral("console.log('opened proof=' + app.open(patchy.args.path).cmykProof);"),
+                          options));
+    QElapsedTimer timer;
+    timer.start();
+    while ((host.run_active() || timer.elapsed() < 400) && timer.elapsed() < 60000) {
+      QApplication::processEvents(QEventLoop::AllEvents, 20);
+    }
+    CHECK(!host.last_run_had_error());
+    CHECK(backlog_contains(window, QStringLiteral("opened proof=true")));
+    return notes().join(QLatin1Char('\n'));
+  };
+  patchy::ui::app_settings().setValue(key, true);
+  const auto scripted_notes = scripted_open_notes();
   CHECK(scripted_notes.contains(QStringLiteral("Converted CMYK colors to RGB using the document's embedded color "
                                                "profile 'ISO Coated v2 altered test'")));
   CHECK(scripted_notes.contains(QStringLiteral("differs from the working CMYK profile")));
+  patchy::ui::app_settings().setValue(key, false);
+  CHECK(!scripted_open_notes().contains(QStringLiteral("CMYK")));
+  scripted_poll.stop();
+  CHECK(!scripted_seen);
 }
 
 // A CMYK TIFF gets the same notice with the wording for flat images (GitHub issue 771): its
@@ -1502,13 +1515,76 @@ void ui_cmyk_image_open_notice_names_the_working_profile() {
   CHECK(texts.value(0).contains(QStringLiteral("cmykProofOpenNoticeWorkingProfile=ISO Coated v2 altered test\n")));
   CHECK(patchy::ui::MainWindowTestAccess::active_session_import_notes(window).isEmpty());
 
-  // Notice off: the differing-profile note alone.
+  // Notice off: no CMYK open line is left, though the file's profile is not the working one.
   patchy::ui::app_settings().setValue(key, false);
   shown = open_answering_dialogs(window, tiff);
   CHECK(shown.isEmpty());
-  const auto notes = patchy::ui::MainWindowTestAccess::active_session_import_notes(window);
-  CHECK(notes.size() == 1);
-  CHECK(notes.value(0).contains(QStringLiteral("which CMYK saves use")));
+  CHECK(patchy::ui::MainWindowTestAccess::active_session_import_notes(window).isEmpty());
+  CHECK(!window.statusBar()->currentMessage().contains(QStringLiteral("CMYK")));
+}
+
+// The names block (File, File's CMYK profile, Working CMYK profile) stands apart from the
+// sentences above it and the check box below it by a blank line (GitHub issue 771).
+void ui_cmyk_open_notice_sets_the_names_block_apart() {
+  const auto previous = patchy::working_cmyk_space();
+  const auto key = QStringLiteral("imports/cmykProofOpenNotice");
+  const auto popup_key = QStringLiteral("imports/showPsdWarningsAndInfo");
+  SettingsValueRestorer popup(popup_key);
+  patchy::ui::app_settings().remove(popup_key);
+  const auto restore = qScopeGuard([&previous, &key] {
+    patchy::set_working_cmyk_space(previous);
+    patchy::ui::app_settings().setValue(key, false);  // the suite default (tests/ui/main.cpp)
+  });
+  patchy::ui::app_settings().setValue(key, true);
+  patchy::ui::MainWindow window;
+  show_window(window);
+  use_bundled_working_cmyk_space();
+  QTemporaryDir directory;
+  CHECK(directory.isValid());
+  const auto source = directory.filePath(QStringLiteral("print.psd"));
+  write_flat_cmyk_psd(source, renamed_bundled_cmyk_profile());
+  bool measured = false;
+  QTimer poll;
+  poll.setInterval(20);
+  QObject::connect(&poll, &QTimer::timeout, guarded([&measured] {
+    auto* dialog = find_top_level_dialog(QStringLiteral("cmykProofOpenNoticeDialog"));
+    if (dialog == nullptr || !dialog->isVisible() || measured) {
+      return;
+    }
+    measured = true;
+    const auto* emulation = dialog->findChild<QLabel*>(QStringLiteral("cmykProofOpenNoticeEmulation"));
+    const auto* opening = dialog->findChild<QLabel*>(QStringLiteral("cmykProofOpenNoticeOpening"));
+    const auto* saves = dialog->findChild<QLabel*>(QStringLiteral("cmykProofOpenNoticeSaves"));
+    const auto* file = dialog->findChild<QLabel*>(QStringLiteral("cmykProofOpenNoticeFileName"));
+    const auto* working = dialog->findChild<QLabel*>(QStringLiteral("cmykProofOpenNoticeWorkingProfile"));
+    const auto* check = dialog->findChild<QCheckBox*>(QStringLiteral("cmykProofOpenNoticeDontShowCheck"));
+    if (emulation == nullptr || opening == nullptr || saves == nullptr || file == nullptr || working == nullptr ||
+        check == nullptr) {
+      patchy::test::report_failure("the CMYK Proof notice lacks one of its parts");
+    } else {
+      // Between two paragraphs the layout leaves its own spacing; the block gets a line more.
+      const int paragraph_gap = opening->geometry().top() - emulation->geometry().bottom();
+      const int line = dialog->fontMetrics().lineSpacing();
+      const int above = file->geometry().top() - saves->geometry().bottom();
+      const int below = check->geometry().top() - working->geometry().bottom();
+      if (above < paragraph_gap + line - 1 || below < paragraph_gap + line - 1) {
+        patchy::test::report_failure("the names block has " + std::to_string(above) + " px above and " +
+                                     std::to_string(below) + " px below; paragraphs are " +
+                                     std::to_string(paragraph_gap) + " px apart and a line is " +
+                                     std::to_string(line) + " px");
+      }
+    }
+    dialog->accept();
+  }));
+  poll.start();
+  patchy::ui::MainWindowTestAccess::open_document_path(window, source);
+  QElapsedTimer settle;
+  settle.start();
+  while (settle.elapsed() < 300) {
+    QApplication::processEvents(QEventLoop::AllEvents, 20);
+  }
+  poll.stop();
+  CHECK(measured);
 }
 
 // Open Folder (GitHub issue 771): the first file gets its own notice, which names it, and the
@@ -1576,6 +1652,172 @@ void ui_cmyk_folder_open_counts_the_later_files_in_one_notice() {
   CHECK(third.has_value() && third->isEmpty());
 }
 
+// What several files opened together showed (GitHub issue 781): every dialog with the tab that
+// was in front while it was up, then the tab left in front and the status bar.
+struct OpenTogetherRecord {
+  QStringList dialogs;
+  QStringList dialog_tabs;
+  QString front_tab;
+  QString status;
+  bool status_is_notice{false};
+};
+
+QString import_note_batch_artifact_dir() {
+  const auto dir = QFileInfo(QStringLiteral("test-artifacts/import-note-batch")).absoluteFilePath();
+  QDir().mkpath(dir);
+  return dir;
+}
+
+// A small clean PNG in the batch folder: its open leaves no import note.
+QString import_note_batch_clean_file(const QString& name) {
+  const auto path = import_note_batch_artifact_dir() + QLatin1Char('/') + name;
+  QFile::remove(path);
+  QImage image(64, 48, QImage::Format_ARGB32);
+  image.fill(QColor(40, 120, 200));
+  CHECK(image.save(path));
+  return path;
+}
+
+// Opens `paths` as one batch (several File > Open picks, a drop, command-line files), answers
+// every open-time dialog with OK and saves the window under test-artifacts/import-note-batch
+// once the batch and its held prompts are done.
+OpenTogetherRecord open_together_answering_dialogs(patchy::ui::MainWindow& window, const QStringList& paths,
+                                                   const std::string& capture) {
+  OpenTogetherRecord record;
+  (void)import_note_batch_artifact_dir();
+  QTimer poll;
+  poll.setInterval(20);
+  QObject::connect(&poll, &QTimer::timeout, guarded([&window, &record, &capture] {
+    for (const auto* name : {"patchyCompatibilityReportDialog", "importNoticesMessageBox",
+                             "cmykProofOpenNoticeDialog"}) {
+      auto* dialog = find_top_level_dialog(QString::fromLatin1(name));
+      if (dialog == nullptr || !dialog->isVisible()) {
+        continue;
+      }
+      record.dialogs.push_back(QString::fromLatin1(name));
+      record.dialog_tabs.push_back(patchy::ui::MainWindowTestAccess::active_session_title(window));
+      const auto shot = "import-note-batch/" + capture + "-dialog-" + std::to_string(record.dialogs.size());
+      save_widget_artifact(shot, *dialog);
+      save_widget_artifact(shot + "-window", window);
+      dialog->accept();
+      return;
+    }
+  }));
+  poll.start();
+  window.statusBar()->clearMessage();
+  window.open_command_line_files(paths);
+  auto* bar = qobject_cast<patchy::ui::ZoomStatusBar*>(window.statusBar());
+  QElapsedTimer settle;
+  settle.start();
+  while (settle.elapsed() < 400 || (bar != nullptr && bar->notice_flash_running() && settle.elapsed() < 5000)) {
+    QApplication::processEvents(QEventLoop::AllEvents, 20);
+  }
+  poll.stop();
+  record.front_tab = patchy::ui::MainWindowTestAccess::active_session_title(window);
+  record.status = window.statusBar()->currentMessage();
+  record.status_is_notice = bar != nullptr && bar->notice_message_active();
+  save_widget_artifact("import-note-batch/" + capture + "-after", window);
+  std::cout << "  note: " << capture << ": dialogs [" << record.dialogs.join(QStringLiteral(", ")).toStdString()
+            << "] over tabs [" << record.dialog_tabs.join(QStringLiteral(", ")).toStdString() << "], front tab '"
+            << record.front_tab.toStdString() << "', status bar '" << record.status.toStdString() << "'\n";
+  return record;
+}
+
+// Five files opened together, the third a CMYK file whose profile is not the working one
+// (GitHub issue 781 follow-up). With the CMYK Proof notice on, the notice comes up over its
+// own file's tab once all five are open; with it off nothing comes up. Either way the clean
+// fifth tab is left in front with an empty status bar: the notice carries every CMYK open
+// line, so none of them is a status bar note the batch could name there.
+void ui_import_note_cmyk_file_in_a_five_file_open_leaves_the_last_tab_clean() {
+  const auto previous = patchy::working_cmyk_space();
+  const auto key = QStringLiteral("imports/cmykProofOpenNotice");
+  const auto popup_key = QStringLiteral("imports/showPsdWarningsAndInfo");
+  SettingsValueRestorer popup(popup_key);
+  patchy::ui::app_settings().remove(popup_key);
+  const auto restore = qScopeGuard([&previous, &key] {
+    patchy::set_working_cmyk_space(previous);
+    patchy::ui::app_settings().setValue(key, false);  // the suite default (tests/ui/main.cpp)
+  });
+  const auto cmyk = import_note_batch_artifact_dir() + QStringLiteral("/CMYK other profile.psd");
+  QFile::remove(cmyk);
+  write_flat_cmyk_psd(cmyk, renamed_bundled_cmyk_profile(), 64, 48);
+  const QStringList paths{import_note_batch_clean_file(QStringLiteral("first.png")),
+                          import_note_batch_clean_file(QStringLiteral("second.png")), cmyk,
+                          import_note_batch_clean_file(QStringLiteral("fourth.png")),
+                          import_note_batch_clean_file(QStringLiteral("fifth.png"))};
+  for (const bool notice_on : {true, false}) {
+    patchy::ui::app_settings().setValue(key, notice_on);
+    patchy::ui::MainWindow window;
+    show_window_empty(window);
+    use_bundled_working_cmyk_space();
+    const auto record =
+        open_together_answering_dialogs(window, paths, notice_on ? "cmyk-notice-on" : "cmyk-notice-off");
+    CHECK(patchy::ui::MainWindowTestAccess::session_count(window) == 5);
+    if (notice_on) {
+      CHECK(record.dialogs == QStringList{QStringLiteral("cmykProofOpenNoticeDialog")});
+      // Its own file's tab is in front while the notice is up, not the last one opened.
+      CHECK(record.dialog_tabs == QStringList{QStringLiteral("CMYK other profile.psd")});
+    } else {
+      CHECK(record.dialogs.isEmpty());
+    }
+    CHECK(record.front_tab == QStringLiteral("fifth.png"));
+    CHECK(record.status.isEmpty());
+    CHECK(!record.status_is_notice);
+    // The CMYK file's own tab has no note either; it is in CMYK Proof.
+    patchy::ui::MainWindowTestAccess::activate_session(window, 2);
+    QApplication::processEvents();
+    CHECK(patchy::ui::MainWindowTestAccess::active_session_title(window) == QStringLiteral("CMYK other profile.psd"));
+    CHECK(patchy::ui::MainWindowTestAccess::session_cmyk_proof(window, 2));
+    CHECK(window.statusBar()->currentMessage().isEmpty());
+  }
+}
+
+// Five files opened together, the third with an import note (GitHub issue 781 follow-up).
+// With the Import Notes popup on, the popup shows the note over its own file's tab, so the
+// status bar does not name that file again on the clean tab left in front; the note stays on
+// its own tab. With the popup off nothing else said it, and the status bar names the file.
+void ui_import_note_shown_in_a_popup_is_not_repeated_on_the_last_tab() {
+  const auto popup_key = QStringLiteral("imports/showPsdWarningsAndInfo");
+  SettingsValueRestorer popup(popup_key);
+  const auto noted = import_note_batch_artifact_dir() + QStringLiteral("/animated.gif");
+  QFile::remove(noted);
+  CHECK(QFile::copy(
+      QString::fromStdWString(patchy::test::committed_format_fixture_path("gif", "pillow-animated.gif").wstring()),
+      noted));
+  const QStringList paths{import_note_batch_clean_file(QStringLiteral("first.png")),
+                          import_note_batch_clean_file(QStringLiteral("second.png")), noted,
+                          import_note_batch_clean_file(QStringLiteral("fourth.png")),
+                          import_note_batch_clean_file(QStringLiteral("fifth.png"))};
+  QString note;
+  {
+    patchy::ui::app_settings().setValue(popup_key, true);
+    patchy::ui::MainWindow window;
+    show_window_empty(window);
+    const auto record = open_together_answering_dialogs(window, paths, "popup-on");
+    CHECK(patchy::ui::MainWindowTestAccess::session_count(window) == 5);
+    CHECK(record.dialogs == QStringList{QStringLiteral("importNoticesMessageBox")});
+    CHECK(record.dialog_tabs == QStringList{QStringLiteral("animated.gif")});
+    CHECK(record.front_tab == QStringLiteral("fifth.png"));
+    CHECK(record.status.isEmpty());
+    CHECK(!record.status_is_notice);
+    patchy::ui::MainWindowTestAccess::activate_session(window, 2);
+    QApplication::processEvents();
+    note = window.statusBar()->currentMessage();
+    CHECK(note.contains(QStringLiteral("frames as layers")));
+    CHECK(!note.contains(QStringLiteral("animated.gif")));
+  }
+  {
+    patchy::ui::app_settings().setValue(popup_key, false);
+    patchy::ui::MainWindow window;
+    show_window_empty(window);
+    const auto record = open_together_answering_dialogs(window, paths, "popup-off");
+    CHECK(record.dialogs.isEmpty());
+    CHECK(record.front_tab == QStringLiteral("fifth.png"));
+    CHECK(record.status == QStringLiteral("animated.gif: ") + note);
+    CHECK(record.status_is_notice);
+  }
+}
+
 // Preferences > Application > CMYK has the box for the open notice, on the key the notice's
 // own "Don't show this again" clears (GitHub issue 771).
 void ui_preferences_cmyk_open_notice_checkbox() {
@@ -1636,8 +1878,10 @@ void ui_cmyk_open_notice_captures() {
   auto shown = open_answering_dialogs(window, source, nullptr, QStringLiteral("open-"));
   CHECK(shown.contains(QStringLiteral("cmykProofOpenNoticeDialog")));
   patchy::ui::app_settings().setValue(key, false);
+  // With the notice off nothing comes up at all (GitHub issue 771): no notice, and no Import
+  // Notes box either, although the popup is on and the file's profile is not the working one.
   shown = open_answering_dialogs(window, source, nullptr, QStringLiteral("notice-off-"));
-  CHECK(!shown.contains(QStringLiteral("cmykProofOpenNoticeDialog")));
+  CHECK(shown.isEmpty());
   patchy::ui::app_settings().setValue(key, true);
   // A CMYK TIFF in the same altered profile, for the wording a flat image gets: exported while
   // that profile is the working one, opened under the bundled one.
@@ -3190,9 +3434,14 @@ std::vector<patchy::test::TestCase> scripting_tests_part2() {
       {"ui_cmyk_proof_saves_layered_psd_in_cmyk", ui_cmyk_proof_saves_layered_psd_in_cmyk},
       {"ui_cmyk_open_explains_cmyk_proof_emulation", ui_cmyk_open_explains_cmyk_proof_emulation},
       {"ui_cmyk_image_open_notice_names_the_working_profile", ui_cmyk_image_open_notice_names_the_working_profile},
+      {"ui_cmyk_open_notice_sets_the_names_block_apart", ui_cmyk_open_notice_sets_the_names_block_apart},
       {"ui_cmyk_folder_open_counts_the_later_files_in_one_notice",
        ui_cmyk_folder_open_counts_the_later_files_in_one_notice},
       {"ui_preferences_cmyk_open_notice_checkbox", ui_preferences_cmyk_open_notice_checkbox},
+      {"ui_import_note_cmyk_file_in_a_five_file_open_leaves_the_last_tab_clean",
+       ui_import_note_cmyk_file_in_a_five_file_open_leaves_the_last_tab_clean},
+      {"ui_import_note_shown_in_a_popup_is_not_repeated_on_the_last_tab",
+       ui_import_note_shown_in_a_popup_is_not_repeated_on_the_last_tab},
       {"ui_cmyk_open_notice_captures", ui_cmyk_open_notice_captures},
       {"ui_issue_220_photoshop_cmyk_psd_opens_in_cmyk_proof_if_available",
        ui_issue_220_photoshop_cmyk_psd_opens_in_cmyk_proof_if_available},

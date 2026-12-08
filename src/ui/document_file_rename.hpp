@@ -65,6 +65,9 @@ bool request_export_file_rename(QWidget* parent, const QString& image_path, cons
                                 const std::function<QString(const FileRenameChanges&)>& attempt,
                                 QRect anchor, QImage image);
 #ifdef Q_OS_MACOS
+// Present a resolved name for the current imageNamingSource, independently of OCR.
+void show_dropped_image_name_suggestion(QTabWidget* tabs, QWidget* canvas, const QString& path,
+                                        const QString& stem, std::function<void(const QString&)> accept);
 void suggest_dropped_image_name(QTabWidget* tabs, QWidget* canvas, const QString& path,
                                 std::function<void(const QString&)> accept);
 QString suggested_image_stem(const QImage& image);

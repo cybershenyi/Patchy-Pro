@@ -149,6 +149,9 @@ public:
   // Invoked once per refused drag attempt so the owner can explain why.
   void set_drag_blocked_callback(std::function<void()> callback);
   // Plain Escape with the list focused (Select > Deselect Layers).
+  // A left press that selects by row (plain, Ctrl or Shift), also on a row that is
+  // already the selection, which changes nothing the selection signal would report.
+  void set_row_pick_callback(std::function<void()> callback);
   [[nodiscard]] std::optional<LayerDropRequest> take_drop_request();
   // OS file drops (Files as Layers, docs/import.md): the owner maps a drag's
   // mime data to the local files that could become layers; an empty list
@@ -183,6 +186,11 @@ protected:
   void timerEvent(QTimerEvent* event) override;
 
 private:
+  friend class LayerListWidgetTestAccess;
+
+  void start_drag(Qt::DropActions supported_actions, Qt::KeyboardModifiers modifiers);
+  void drop_smart_filter(QDropEvent* event, const QObject* source_widget);
+
   struct DropTarget {
     std::optional<LayerId> layer_id;
     LayerDropPosition position{LayerDropPosition::OnViewport};
@@ -307,6 +315,8 @@ private:
   std::function<bool(LayerId)> can_paste_smart_filter_;
   std::function<void(LayerId, std::size_t, LayerId)> copy_smart_filter_;
   std::optional<std::pair<LayerId, std::size_t>> dragged_smart_filter_;
+  // Offscreen tests replace only the native drag loop.
+  std::function<void(const QMimeData*)> smart_filter_drag_driver_for_testing_;
   std::function<void(LayerId, LayerId, bool)> transfer_mask_;
   std::optional<LayerId> dragged_mask_;
   std::optional<LayerId> dragged_style_;
@@ -323,6 +333,7 @@ private:
   std::optional<LayerFileDropRequest> pending_file_drop_request_;
   std::function<void()> drop_finished_callback_;
   std::function<void()> drag_blocked_callback_;
+  std::function<void()> row_pick_callback_;
   std::function<bool(LayerId, LayerId)> clip_boundary_can_toggle_;
   std::function<void(LayerId)> clip_boundary_toggle_;
   std::function<void(LayerId)> visibility_isolate_callback_;

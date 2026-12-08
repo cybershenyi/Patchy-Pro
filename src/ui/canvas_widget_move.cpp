@@ -40,6 +40,7 @@
 #include <QRect>
 #include <QRectF>
 #include <QRegion>
+#include <QScopeGuard>
 #include <QSet>
 #include <QSize>
 #include <QString>
@@ -1231,7 +1232,10 @@ std::optional<QRect> CanvasWidget::move_hover_outline_rect_at(QPoint widget_posi
     // layer itself for a plain press, GitHub issue 703; Ctrl picks the group).
     hit_layer = auto_select_target_layer(hit_layer, !modifiers.testFlag(Qt::ControlModifier));
   }
-  if (show_transform_controls_ && extra_shown(ViewExtra::TransformControls) && click_selects) {
+  // While a newly opened document hides the box (GitHub issue 785) the selected layer
+  // gets the outline too: it is what a click there would frame.
+  if (show_transform_controls_ && !move_transform_box_awaits_layer_pick_ &&
+      extra_shown(ViewExtra::TransformControls) && click_selects) {
     if (!selected_layer_ids_.empty()) {
       if (selected_layer_ids_.size() == 1U && selected_layer_ids_.front() == hit_layer->id()) {
         return std::nullopt;
@@ -1951,6 +1955,9 @@ QRegion CanvasWidget::move_active_layer_by(QPoint delta, std::uint64_t edit_run_
   for (const auto id : layer_ids) {
     deltas.emplace_back(id, delta);
   }
+  if (!layer_ids.empty()) {
+    show_move_transform_box_for_layer_pick();  // a nudge moves the layer (GitHub issue 785)
+  }
   return offset_layers(deltas, layer_ids.size() >= 2U ? tr("Nudge layers") : tr("Nudge layer"), true, edit_run_token);
 }
 
@@ -2019,6 +2026,12 @@ QRegion CanvasWidget::offset_layers(const std::vector<std::pair<LayerId, QPoint>
   if (moves.empty()) {
     return {};
   }
+  // The returned region repaints the moved pixels, clipped to the canvas; the Move box's
+  // handles and Rotate stem reach past the layer, onto the pasteboard too, so the box's
+  // old and new places repaint here (GitHub issue 789: nudges left handle trails).
+  const auto old_transform_controls_rect = move_transform_controls_rect();
+  const auto repaint_transform_controls = qScopeGuard(
+      [this, old_transform_controls_rect] { update_move_transform_controls_dirty(old_transform_controls_rect); });
   const bool rerender_smart_filters =
       std::any_of(moves.begin(), moves.end(), [this](const std::pair<LayerId, QPoint>& move) {
         const auto* layer = document_->find_layer(move.first);

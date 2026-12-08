@@ -5806,6 +5806,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     if (start_panel_->isVisible() && QApplication::activePopupWidget() == nullptr) {
       refresh_recent_history();
       start_panel_->set_recent_files(recent_files_);
+      start_panel_->set_open_files(open_file_paths());  // a PDF viewer closed behind it
     }
   });
   recent_history_timer->start();
@@ -7856,6 +7857,10 @@ void MainWindow::sync_import_note_status() {
     // use the notice presentation, so every other message stays.
     zoom_status_bar_->clearMessage();
   }
+}
+
+void MainWindow::forget_open_batch_import_note(std::int64_t session_id) {
+  std::erase(open_batch_noted_sessions_, session_id);
 }
 
 void MainWindow::show_open_batch_import_note() {

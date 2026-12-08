@@ -1787,8 +1787,9 @@ private:
   // profile converted it, whether that differs from the working profile, which saves write
   // CMYK, and that Patchy edits in RGB so colors and ink numbers can differ slightly from a
   // true CMYK editor. Shown until "Don't show this again" (imports/cmykProofOpenNotice, also
-  // in Preferences). Never for scripted or unattended opens. False when it did not show.
-  bool show_cmyk_proof_open_notice(const CmykProofOpenNotice& notice);
+  // in Preferences). Never for scripted or unattended opens. With the notice turned off,
+  // Import Notes says none of it either.
+  void show_cmyk_proof_open_notice(const CmykProofOpenNotice& notice);
   // Whether an open is scripted or unattended, so the notice above cannot show.
   [[nodiscard]] bool cmyk_open_notice_is_automated() const;
   void apply_pen_input_settings(CanvasWidget* canvas) const;
@@ -2953,7 +2954,7 @@ private:
                                               const SmartObjectSource* vector_contents = nullptr);
   void replace_smart_object_contents();
   void replace_smart_object_contents_with_path(const QString& path);
-  void convert_to_smart_object();
+  bool convert_to_smart_object();
   // The conversion core: wraps exactly these layers (a root-dropped selection)
   // into one embedded smart object. Returns false when refused or the child
   // write fails; every failure path reports its own error.
@@ -3501,6 +3502,9 @@ private:
   // The end of an open batch: when the tab left active is clean and the status bar is
   // empty, names the first file of the batch that has a note.
   void show_open_batch_import_note();
+  // A dialog (the Import Notes box) has just shown this session's notes, so the batch's
+  // status bar line does not name the file again. Its own tab keeps the note.
+  void forget_open_batch_import_note(std::int64_t session_id);
   void update_canvas_info(CanvasInfoState info);
   void choose_primary_color();
   void choose_secondary_color();
@@ -3851,6 +3855,11 @@ private:
   };
   [[nodiscard]] const QStringList& recent_list_paths(const RecentListMenu& ui) const;
   bool build_recent_list_menu(RecentListMenu& ui, QMenu* menu);
+  // The files open in this window: every document's file and every PDF viewer's. Their recent
+  // rows get the "open" marker (GitHub issue 787); choosing one switches to it.
+  [[nodiscard]] QStringList open_file_paths();
+  // Pushes open_file_paths() to the Open Recent File list and the Home Screen's list.
+  void refresh_recent_open_marks();
   void apply_recent_list_filter(RecentListMenu& ui, const QString& filter_text, int keep_row = -1);
   bool handle_recent_list_filter_key(RecentListMenu& ui, QKeyEvent& event);
   void open_recent_list_path(const RecentListMenu& ui, const QString& path);

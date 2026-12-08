@@ -301,13 +301,13 @@ session-only, never written to a file, not an undo step. New Document's Color Mo
   adjustment layer, for one, needs RGB); and a labeled block with the file name, the file's
   CMYK profile (`CmykOpenProfile`; "None (converted through ...)" without one) and the
   working CMYK profile, both shown whether or not they differ. Names stay out of the
-  sentences, and saving is described once. Its "Don't
+  sentences, saving is described once, and a blank line sets the block apart. Its "Don't
   show this again" and Preferences > Application > CMYK (`preferencesCmykOpenNoticeCheck`)
   share `imports/cmykProofOpenNotice`. Import Notes follow `cmyk_open_notes_kept`: none of
-  those lines when the notice shows; only the differing-profile note with the notice off,
-  for an Open Folder's later files (one notice counts them, naming no profile) and on Reopen,
-  since it still affects saves; every line, as notes, for scripted and unattended opens with
-  the notice on, which never show it. The reader's "Patchy edits this file in RGB" note and
+  those lines when the notice shows or is turned off (the box silences them all); with it
+  on, only the differing-profile note for an Open Folder's later files (one notice counts
+  them, naming no profile) and on Reopen, and every line, as notes, for scripted and
+  unattended opens, which never show it. The reader's "Patchy edits this file in RGB" note and
   the Compatibility report's line are left out for CMYK files (the other kept modes keep
   them); a CMYK PSD opened with no CMYK profile to proof with notes that instead. The UI
   suite turns the notice off by default (tests/ui/main.cpp).

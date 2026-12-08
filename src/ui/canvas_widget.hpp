@@ -910,6 +910,16 @@ public:
   void set_transform_scale_linked(bool linked) noexcept { transform_scale_linked_ = linked; }
   void set_show_transform_controls(bool enabled) noexcept;
   [[nodiscard]] bool show_transform_controls() const noexcept;
+  // A newly opened document keeps the Move tool's transform box hidden until the user
+  // picks a layer, takes the Move tool, or starts a move or transform (GitHub issue 785):
+  // the box framed the layer that happens to be active and covered the image. The host
+  // hides it for each new document; the canvas shows it again by itself (a Move press, a
+  // changed layer selection, a tool change, a nudge, a transform session) and the host
+  // calls show_ for picks that change nothing here (a click on the already selected row).
+  // The active layer is untouched: drags, Free Transform and painting work as always.
+  void hide_move_transform_box_until_layer_pick();
+  void show_move_transform_box_for_layer_pick();
+  [[nodiscard]] bool move_transform_box_awaits_layer_pick() const noexcept;
   // Live readout beside the pointer during Move and Free Transform drags
   // (Photoshop's "Show Transformation Values"): position of the reference point
   // plus the delta while moving, W x H plus percentages while scaling, the angle
@@ -1390,7 +1400,7 @@ public:
   [[nodiscard]] int selection_feather_radius() const noexcept;
   void set_selection_antialias(bool enabled) noexcept;
   [[nodiscard]] bool selection_antialias() const noexcept;
-  bool begin_free_transform();
+  bool begin_free_transform(bool restore_placement_quad = true);
   void finish_free_transform();
   void cancel_free_transform();
   [[nodiscard]] bool free_transform_active() const noexcept;
@@ -3259,10 +3269,13 @@ private:
   // Hit-testing keeps document coordinates (the session owns the mouse).
   [[nodiscard]] QTransform free_transform_preview_delta() const;
   [[nodiscard]] bool transform_is_distorted() const noexcept;
+  [[nodiscard]] bool transform_has_corner_edits() const noexcept;
   // The box's affine (free_transform_delta of the session); ignores corner offsets.
   [[nodiscard]] QTransform transform_affine_delta() const;
-  // Original box -> document for the whole session: the affine when undistorted,
-  // else the homography onto the corner quad.
+  // Original document coordinates -> document for the whole session. The
+  // starting quad, if any, is already baked into the source pixels.
+  [[nodiscard]] std::optional<QTransform> transform_corner_delta(const std::array<QPointF, 4>& quad) const;
+  [[nodiscard]] bool transform_restored_quad_can_map(const std::array<QPointF, 4>& quad);
   [[nodiscard]] QTransform transform_session_delta() const;
   // Source image (covering the original box) -> document, distortion included.
   [[nodiscard]] QTransform transform_session_source_to_document(QSize source_size) const;
@@ -4544,6 +4557,7 @@ private:
   bool quick_select_enhance_edge_{false};
   bool transform_scale_linked_{true};
   bool show_transform_controls_{true};
+  bool move_transform_box_awaits_layer_pick_{false};
   ShapePixelStyle shape_pixel_style_;
   int shape_corner_radius_{0};
   int fill_opacity_{100};
@@ -5671,10 +5685,10 @@ private:
   QRectF transform_drag_start_rect_{};
   QPointF transform_drag_start_point_{};
   QPointF transform_drag_grab_offset_{};
-  // Skew/Distort/Perspective state: per-corner offsets in the ORIGINAL box's frame
-  // and units (layer top left, top right, bottom right, bottom left), mapped through
-  // the box's affine (rect, angle, flips). All zero is exactly the plain affine
-  // session, which keeps every pinned commit byte unchanged.
+  // A reopened smart object starts from its saved perspective quad rather than
+  // the raster box. Offsets are edits to those starting corners (or to the box
+  // corners in other sessions), in document units before the box affine.
+  std::optional<std::array<QPointF, 4>> transform_original_placement_quad_;
   std::array<QPointF, 4> transform_corner_offsets_{};
   std::array<QPointF, 4> transform_drag_start_corner_offsets_{};
   TransformDistortMode transform_distort_mode_{TransformDistortMode::None};

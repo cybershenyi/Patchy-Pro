@@ -11560,14 +11560,6 @@ Do you want to replace it?</source>
         <translation>זהו קובץ %1 עם הסיומת .%2; הפקודה שמירה מציעה את הסיומת .%3</translation>
     </message>
     <message>
-        <source>%1 opened with notes:
-
-%2</source>
-        <translation>הקובץ %1 נפתח עם הערות:
-
-%2</translation>
-    </message>
-    <message>
         <source>Import Notes</source>
         <translation>הערות ייבוא</translation>
     </message>
@@ -12525,34 +12517,6 @@ Flow: %6
             <numerusform>בשימוש בשכבת טקסט אחת.</numerusform>
             <numerusform>בשימוש ב-%n שכבות טקסט.</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (same character widths)</source>
-        <translation>הצעה: %1 (רוחבי תווים זהים)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (similar design)</source>
-        <translation>הצעה: %1 (עיצוב דומה)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (also a serif font)</source>
-        <translation>הצעה: %1 (גם הוא גופן סריף)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (also a sans-serif font)</source>
-        <translation>הצעה: %1 (גם הוא גופן ללא סריף)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (also a monospaced font)</source>
-        <translation>הצעה: %1 (גם הוא גופן ברוחב קבוע)</translation>
-    </message>
-    <message>
-        <source>Chosen before: %1</source>
-        <translation>נבחר בעבר: %1</translation>
-    </message>
-    <message>
-        <source>Symbol font: no installed font has the same symbols</source>
-        <translation>גופן סמלים: באף גופן מותקן אין אותם סמלים</translation>
     </message>
     <message>
         <source>Replace with:</source>
@@ -17297,6 +17261,51 @@ Disk space available: %5</translation>
         <source>Restore original file name</source>
         <translation>שחזור שם הקובץ המקורי</translation>
     </message>
+    <message>
+        <source>This file has text, shape, fill or adjustment layers or layer styles. Their stored colors keep the file&apos;s values: &apos;%1&apos; converts only the pixels.</source>
+        <extracomment>%1 is the name of the dialog&apos;s Convert to sRGB button. Keep it in quotes.</extracomment>
+        <translation>קובץ זה מכיל שכבות טקסט, צורה, מילוי או התאמה, או סגנונות שכבה. הצבעים השמורים בהם שומרים על ערכיהם מהקובץ: הלחצן &quot;%1&quot; ממיר רק את הפיקסלים.</translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; opened with notes:
+
+%2</source>
+        <extracomment>%1 is a file name; keep it in quotes. %2 is the list of notes.</extracomment>
+        <translation>הקובץ &quot;%1&quot; נפתח עם הערות:
+
+%2</translation>
+    </message>
+    <message>
+        <source>same design, newer release</source>
+        <extracomment>Beside a suggested font in the Missing Fonts dialog&apos;s font list: why it is suggested. The font is a later release of the missing font, by the same maker (Myriad Pro for Myriad).</extracomment>
+        <translation>אותו עיצוב, גרסה חדשה יותר</translation>
+    </message>
+    <message>
+        <source>Chosen before:</source>
+        <extracomment>Missing Fonts dialog, under &quot;Replace with:&quot;; the font the user picked for this missing font earlier follows under the font list.</extracomment>
+        <translation>נבחר בעבר:</translation>
+    </message>
+    <message>
+        <source>Symbol font:</source>
+        <extracomment>Missing Fonts dialog, under &quot;Replace with:&quot;, for a symbol font such as Wingdings; the reason follows under the font list.</extracomment>
+        <translation>גופן סמלים:</translation>
+    </message>
+    <message>
+        <source>No installed font has the same symbols</source>
+        <extracomment>Missing Fonts dialog, under the font list of a symbol font&apos;s row (after &quot;Symbol font:&quot;).</extracomment>
+        <translation>באף גופן מותקן אין אותם סמלים</translation>
+    </message>
+    <message>
+        <source>Suggested:</source>
+        <extracomment>Missing Fonts dialog, under &quot;Replace with:&quot;; the suggested font and why follow under the font list.</extracomment>
+        <translation>הצעה:</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <comment>suggested font and reason</comment>
+        <extracomment>Missing Fonts dialog, under the font list after &quot;Suggested:&quot;. %1 is the suggested font, %2 why it is suggested (&quot;similar design&quot;, &quot;same character widths&quot;).</extracomment>
+        <translation>%1 (%2)</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -18181,6 +18190,10 @@ Disk space available: %5</translation>
     <message>
         <source>Each frame stays on screen while the later ones play, so the last frame shows them all. The layers keep their order in the stack. Animated GIF, WebP and PNG export have the same option and share this setting.</source>
         <translation>כל מסגרת נשארת על המסך בזמן שהמסגרות הבאות מנוגנות, כך שהמסגרת האחרונה מציגה את כולן. השכבות שומרות על הסדר שלהן בערימת השכבות. לייצוא של GIF, WebP ו-PNG מונפשים יש אותה אפשרות, והם חולקים את ההגדרה הזו.</translation>
+    </message>
+    <message>
+        <source>Has no effect while Play selected layers only is ticked: selected layers play even when hidden. It applies again when fewer than two frames are selected, because every frame plays then.</source>
+        <translation>אין לו השפעה כל עוד &quot;ניגון השכבות שנבחרו בלבד&quot; מסומן: שכבות שנבחרו מנוגנות גם כשהן מוסתרות. הוא חל שוב כשנבחרו פחות משתי מסגרות, כי אז כל המסגרות מנוגנות.</translation>
     </message>
 </context>
 <context>
@@ -41039,6 +41052,14 @@ Dashed · reference</source>
     <message>
         <source>of %1</source>
         <translation>מתוך %1</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::RecentFileDelegate</name>
+    <message>
+        <source>open</source>
+        <extracomment>A small tag after a file&apos;s name in File &gt; Open Recent File and the Home Screen&apos;s Recent Files: that file is open in Patchy now (choosing it switches to its document).</extracomment>
+        <translation>פתוח</translation>
     </message>
 </context>
 <context>

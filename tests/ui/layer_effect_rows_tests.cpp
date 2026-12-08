@@ -28,6 +28,7 @@
 #include <QComboBox>
 #include <QColor>
 #include <QDialog>
+#include <QDropEvent>
 #include <QImage>
 #include <QLabel>
 #include <QListWidget>
@@ -57,6 +58,21 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+namespace patchy::ui {
+
+class LayerListWidgetTestAccess {
+public:
+  static void drive_smart_filter_drag(LayerListWidget& list, std::function<void(const QMimeData*)> driver) {
+    list.smart_filter_drag_driver_for_testing_ = std::move(driver);
+  }
+
+  static void drop_smart_filter(LayerListWidget& list, QDropEvent& event) {
+    list.drop_smart_filter(&event, &list);
+  }
+};
+
+}  // namespace patchy::ui
 
 namespace {
 
@@ -596,6 +612,98 @@ void ui_layer_smart_filter_eyes_align_with_layer_style_eyes() {
            !layer()->smart_filter_stack()->entries[1].enabled;
   }));
   CHECK(layer()->smart_filter_stack()->entries[0].enabled);
+}
+
+void ui_layer_smart_filter_alt_drag_copies_entry_and_parameters() {
+  using patchy::ui::LayerListWidgetTestAccess;
+  using patchy::ui::MainWindowTestAccess;
+  const auto source_name = QStringLiteral("Applied Median then Gaussian");
+  const auto target_name = QStringLiteral("Gaussian radius 2.0");
+  patchy::ui::MainWindow window;
+  show_window(window);
+  MainWindowTestAccess::open_document_path(window, patchy::ui::to_qstring(
+      patchy::test::committed_psd_fixture_path("photoshop-smart-filter-model.psd")));
+  QApplication::processEvents();
+  const auto target_id = select_named_layer(window, target_name);
+  const auto source_id = select_named_layer(window, source_name);
+  const auto& doc = MainWindowTestAccess::document(window);
+  const auto stack = [&](patchy::LayerId id) { return doc.find_layer(id)->smart_filter_stack(); };
+  CHECK(stack(source_id) != nullptr && stack(source_id)->entries.size() == 2U);
+  CHECK(stack(target_id) != nullptr && stack(target_id)->entries.size() == 1U);
+  const auto source_entries = stack(source_id)->entries;
+  const auto target_entry = stack(target_id)->entries.front();
+  // Visual order is reversed: select the top (execution index 1), not the Median under it.
+  const auto& expected = source_entries[1];
+  CHECK(expected.kind == patchy::SmartFilterKind::GaussianBlur);
+  const auto undo_before = MainWindowTestAccess::active_session_undo_depth(window);
+
+  auto* list = static_cast<patchy::ui::LayerListWidget*>(window.findChild<QListWidget*>(QStringLiteral("layerList")));
+  CHECK(list != nullptr);
+  int copies = 0;
+  LayerListWidgetTestAccess::drive_smart_filter_drag(*list, [&](const QMimeData* mime) {
+    // Drive the real drop handler without entering the platform's native drag loop.
+    auto* target = require_layer_item(*list, target_name);
+    list->scrollToItem(target);
+    const auto bounds = list->visualItemRect(target);
+    const QPoint position(bounds.center().x(), bounds.top() + 20);
+    QDropEvent drop(QPointF(position), Qt::CopyAction, mime, Qt::LeftButton, Qt::AltModifier);
+    LayerListWidgetTestAccess::drop_smart_filter(*list, drop);
+    CHECK(drop.isAccepted() && drop.dropAction() == Qt::CopyAction);
+    ++copies;
+  });
+  const auto drag = [&](bool via_label, Qt::KeyboardModifiers modifiers) {
+    auto* source = require_layer_item(*list, source_name);
+    list->scrollToItem(source, QAbstractItemView::PositionAtCenter);
+    QApplication::processEvents();
+    auto* row = list->itemWidget(source);
+    CHECK(row != nullptr);
+    QWidget* label = nullptr;
+    for (auto* entry : row->findChildren<QWidget*>(QStringLiteral("layerSmartFilterEntryRow"))) {
+      if (entry->property("smartFilterExecutionIndex").toULongLong() == 1U) {
+        label = entry->findChild<QLabel*>(QStringLiteral("layerSmartFilterEntryLabel"));
+        break;
+      }
+    }
+    CHECK(label != nullptr && label->isVisible());
+    auto* receiver = via_label ? label : list->viewport();
+    const auto start = label->mapToGlobal(label->rect().center());
+    const auto end = start + QPoint(0, QApplication::startDragDistance() + 1);
+    const auto send = [&](QEvent::Type type, QPoint global, Qt::MouseButton button, Qt::MouseButtons buttons) {
+      // A non-spontaneous event supplies modifiers without altering Qt's global key cache.
+      QMouseEvent event(type, QPointF(receiver->mapFromGlobal(global)), QPointF(global), button, buttons, modifiers);
+      QApplication::sendEvent(receiver, &event);
+    };
+    CHECK(list->viewport()->rect().contains(list->viewport()->mapFromGlobal(start)));
+    send(QEvent::MouseButtonPress, start, Qt::LeftButton, Qt::LeftButton);
+    send(QEvent::MouseMove, end, Qt::NoButton, Qt::LeftButton);
+    send(QEvent::MouseButtonRelease, end, Qt::LeftButton, Qt::NoButton);
+    QApplication::processEvents();
+  };
+
+  drag(true, Qt::NoModifier);
+  drag(false, Qt::NoModifier);
+  CHECK(copies == 0);
+  CHECK(stack(target_id)->entries.size() == 1U);
+  CHECK(MainWindowTestAccess::active_session_undo_depth(window) == undo_before);
+  drag(true, Qt::AltModifier);
+  drag(false, Qt::AltModifier);
+  CHECK(copies == 2);
+  CHECK(MainWindowTestAccess::active_session_undo_depth(window) == undo_before + 2);
+
+  const auto matches_entry = [](const patchy::SmartFilterEntry& left, const patchy::SmartFilterEntry& right) {
+    return left.kind == right.kind && left.parameters == right.parameters && left.enabled == right.enabled &&
+           left.opacity == right.opacity && left.blend_mode == right.blend_mode &&
+           left.foreground == right.foreground && left.background == right.background;
+  };
+  const auto& original = stack(source_id)->entries;
+  CHECK(original.size() == 2U);
+  CHECK(matches_entry(original[0], source_entries[0]));
+  CHECK(matches_entry(original[1], expected));
+  const auto& destination = stack(target_id)->entries;
+  CHECK(destination.size() == 3U);
+  CHECK(matches_entry(destination[0], target_entry));
+  CHECK(matches_entry(destination[1], expected));
+  CHECK(matches_entry(destination[2], expected));
 }
 
 // The Smart Filters header has a disclosure arrow like Layer Styles (issue 361). Photoshop's
@@ -1938,6 +2046,8 @@ std::vector<patchy::test::TestCase> layer_effect_rows_tests() {
       {"ui_layer_effect_rows_grey_eyes_under_master_off", ui_layer_effect_rows_grey_eyes_under_master_off},
       {"ui_layer_effect_rows_align_under_the_layer_styles_eye", ui_layer_effect_rows_align_under_the_layer_styles_eye},
       {"ui_layer_smart_filter_eyes_align_with_layer_style_eyes", ui_layer_smart_filter_eyes_align_with_layer_style_eyes},
+      {"ui_layer_smart_filter_alt_drag_copies_entry_and_parameters",
+       ui_layer_smart_filter_alt_drag_copies_entry_and_parameters},
       {"ui_layer_smart_filter_rows_collapse_and_save_state", ui_layer_smart_filter_rows_collapse_and_save_state},
       {"ui_layer_effect_row_context_menu_edits_hides_and_deletes",
        ui_layer_effect_row_context_menu_edits_hides_and_deletes},

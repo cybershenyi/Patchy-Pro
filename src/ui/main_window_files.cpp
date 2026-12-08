@@ -222,6 +222,9 @@
 #include "ui/user_fonts.hpp"
 #include "ui/warp_text_dialog.hpp"
 #include "ui/start_panel.hpp"
+#if defined(PATCHY_HAVE_QT_PDF)
+#include "ui/pdf_viewer_window.hpp"
+#endif
 #include "ui/update_checker.hpp"
 #include "ui/update_installer.hpp"
 
@@ -1264,16 +1267,18 @@ QString cmyk_profile_differs_note(const QString& profile_name, const QString& wo
 }
 
 // Which of a CMYK open's own lines Import Notes keeps. The CMYK Proof open notice carries
-// them all, so an interactive open that shows it keeps none; with the notice turned off, or
-// on an open that never shows it (a folder's later files, Reopen), only the differing-profile
-// line stays, since it still affects saves. A scripted or unattended open with the notice on
-// keeps every line: nothing else would say them.
+// them all, so an interactive open that shows it keeps none. Turning the notice off silences
+// them all too, the differing-profile line included (GitHub issue 771): the box in Preferences
+// is the one switch for these lines, and the notice names both profiles once it is back on.
+// With the notice on, an open that never shows it (a folder's later files, Reopen) keeps the
+// differing-profile line, and a scripted or unattended open keeps every line: nothing else
+// would say them.
 enum class CmykOpenNotes { All, DifferingProfile, None };
 
 CmykOpenNotes cmyk_open_notes_kept(bool automated, bool notice_follows) {
   // Persisted settings key (never rename).
   if (!app_settings().value(QStringLiteral("imports/cmykProofOpenNotice"), true).toBool()) {
-    return CmykOpenNotes::DifferingProfile;
+    return CmykOpenNotes::None;
   }
   if (automated) {
     return CmykOpenNotes::All;
@@ -1510,8 +1515,9 @@ bool opened_rgb_profile_converts(const Document& opened, bool cmyk_source) {
 // (docs/rgb-profiles.md). The defaults are relative colorimetric with black point
 // compensation, Photoshop's conversion defaults; the open's question passes the user's.
 // The caller decides whether to convert at all (stored_rgb_profile_open_choice): not
-// converting keeps the pixels and the tag. `note_conversion` is false after the question,
-// whose answer Import Notes does not repeat.
+// converting keeps the pixels and the tag. `note_conversion` is false after the question:
+// Import Notes repeats neither its answer nor its sentence about stored colors, and keeps
+// only a failed conversion.
 void convert_opened_rgb_profile(Document& opened, QStringList& import_notices, bool cmyk_source,
                                 RenderingIntent intent = RenderingIntent::RelativeColorimetric,
                                 bool black_point_compensation = true, bool note_conversion = true) {
@@ -1539,9 +1545,10 @@ void convert_opened_rgb_profile(Document& opened, QStringList& import_notices, b
     const std::string type(chunk.type.begin(), chunk.type.end());
     return type == "sRGB" || type == "gAMA" || type == "cHRM" || type == "cICP";
   });
-  if (note_conversion) {
-    import_notices.push_back(QObject::tr("Converted from the color profile %1 to sRGB").arg(name));
+  if (!note_conversion) {
+    return;  // the question said both lines itself
   }
+  import_notices.push_back(QObject::tr("Converted from the color profile %1 to sRGB").arg(name));
   if (conversion->kept_stored_colors) {
     import_notices.push_back(
         QObject::tr("Colors stored in text, shape, fill and adjustment layers and in layer styles keep their "
@@ -2564,20 +2571,22 @@ OpenDocumentResult load_document_from_path(QString path, TiffPagesChoice tiff_pa
 // bar by default; this popup is opt-in through the preference that also gates the PSD
 // compatibility report (Seth: do not annoy people with info popups). A data-loss note
 // (`forced`: a 16/32-bit source converted to 8-bit, GitHub issue 52) shows regardless,
-// as a warning. The object name is shared so tests find either form.
-void show_import_notices_popup(QWidget* parent, const QString& file_name, const QStringList& notices,
+// as a warning. The object name is shared so tests find either form. Returns whether the box
+// was shown.
+bool show_import_notices_popup(QWidget* parent, const QString& file_name, const QStringList& notices,
                                bool forced) {
   const bool popup_preference =
       app_settings().value(QStringLiteral("imports/showPsdWarningsAndInfo"), false).toBool();
   if (notices.isEmpty() || (!popup_preference && !forced)) {
-    return;
+    return false;
   }
   QStringList bullets;
   bullets.reserve(notices.size());
   for (const auto& notice : notices) {
     bullets.push_back(QStringLiteral("• ") + notice);
   }
-  const auto text = QObject::tr("%1 opened with notes:\n\n%2").arg(file_name, bullets.join(QLatin1Char('\n')));
+  //: %1 is a file name; keep it in quotes. %2 is the list of notes.
+  const auto text = QObject::tr("'%1' opened with notes:\n\n%2").arg(file_name, bullets.join(QLatin1Char('\n')));
   const auto object_name = QStringLiteral("importNoticesMessageBox");
   if (forced) {
     (void)show_warning_message(parent, QObject::tr("Import Notes"), text, QMessageBox::Ok, QMessageBox::Ok,
@@ -2585,6 +2594,7 @@ void show_import_notices_popup(QWidget* parent, const QString& file_name, const 
   } else {
     show_information_message(parent, QObject::tr("Import Notes"), text, object_name);
   }
+  return true;
 }
 
 // Shows the open-failure box. Browser HEIC errors get a capability-focused message.
@@ -2943,9 +2953,11 @@ bool settle_opened_rgb_profile(QWidget* parent, OpenDocumentResult& loaded) {
   if (asked_about == nullptr) {
     return true;
   }
+  // The document is read already, so the question itself can say that stored colors stay.
   const auto answer = ask_rgb_profile_on_open(
       parent, loaded.file_name,
-      QString::fromStdString(document_rgb_profile_name(asked_about->color_state().embedded_icc_profile)));
+      QString::fromStdString(document_rgb_profile_name(asked_about->color_state().embedded_icc_profile)),
+      document_keeps_stored_colors(*asked_about));
   if (!answer.has_value()) {
     return false;
   }
@@ -3254,8 +3266,11 @@ int MainWindow::open_folder_path(const QString& directory) {
       // like the first file's prompts (GitHub issue 624).
       if (loaded->force_import_notices_popup && !unattended_automation()) {
         run_or_hold_open_prompts((*sessions_.rbegin())->session_id,
-                                 [this, file_name = loaded->file_name, notes = loaded->import_notices] {
-                                   show_import_notices_popup(this, file_name, notes, true);
+                                 [this, session_id = (*sessions_.rbegin())->session_id,
+                                  file_name = loaded->file_name, notes = loaded->import_notices] {
+                                   if (show_import_notices_popup(this, file_name, notes, true)) {
+                                     forget_open_batch_import_note(session_id);
+                                   }
                                  });
       }
     } catch (const std::exception& error) {
@@ -3296,7 +3311,7 @@ int MainWindow::open_folder_path(const QString& directory) {
   statusBar()->showMessage(status);
   update_undo_redo_actions();
   if (cmyk_notice.file_count > 0) {
-    (void)show_cmyk_proof_open_notice(cmyk_notice);
+    show_cmyk_proof_open_notice(cmyk_notice);
   }
   return opened;
 }
@@ -4484,8 +4499,6 @@ void MainWindow::open_document_path(QString path, OpenExisting existing, PdfOpen
     const auto opened_session_id = session().session_id;
     start_open_watermark_check(opened_session_id);
     std::optional<CmykProofOpenNotice> cmyk_notice;
-    // The differing-profile note left to the notice, should the notice not show after all.
-    QString cmyk_note_left_to_notice;
     if (loaded->pdf_color_mode == PdfImportColorMode::Cmyk) {
       // The Import PDF dialog's CMYK Color: say so when there is no CMYK profile to proof with.
       if (const auto refusal = set_session_cmyk_proof(session(), true); !refusal.isEmpty()) {
@@ -4495,14 +4508,12 @@ void MainWindow::open_document_path(QString path, OpenExisting existing, PdfOpen
       if (const auto refusal = set_session_cmyk_proof(session(), true); refusal.isEmpty()) {
         const auto psd_save = cmyk_proof_psd_save_color_mode(std::as_const(document()));
         // The CMYK Proof notice says all of it, so Import Notes does not repeat it while the
-        // notice is on; a scripted open, which never sees the notice, keeps every line.
+        // notice is on, and says none of it with the notice off; a scripted open with the
+        // notice on, which never sees it, keeps every line.
         const auto kept = cmyk_open_notes_kept(cmyk_open_notice_is_automated(), /*notice_follows=*/true);
         keep_cmyk_open_notes(loaded->import_notices, loaded->cmyk_profile, kept);
         keep_cmyk_open_notes(session().import_notes, loaded->cmyk_profile, kept);
         session_note_count = loaded->import_notices.size();
-        if (kept == CmykOpenNotes::None) {
-          cmyk_note_left_to_notice = loaded->cmyk_profile.differs_note;
-        }
         if (kept == CmykOpenNotes::All) {
           // A PSD that a save cannot write in CMYK (adjustment layers, say) gets the JPEG/TIFF wording.
           loaded->import_notices.push_back(
@@ -4551,8 +4562,7 @@ void MainWindow::open_document_path(QString path, OpenExisting existing, PdfOpen
     auto prompts = [this, session_id = opened_session_id, revision = opened != nullptr ? opened->revision : 0,
                     af_question, gimp_text_question, compatibility_report, notes = loaded->import_notices,
                     later_notes, file_name = loaded_file_name, force_popup = loaded->force_import_notices_popup,
-                    answered_on_open = loaded->answered_notices, cmyk_notice,
-                    cmyk_note_left_to_notice]() mutable {
+                    answered_on_open = loaded->answered_notices, cmyk_notice]() mutable {
       // Skipped when the tab closed in between; the active-document dialogs only while it is active.
       const auto target = [this, session_id] { return session_with_id(session_id); };
       if (target() == nullptr) {
@@ -4599,16 +4609,17 @@ void MainWindow::open_document_path(QString path, OpenExisting existing, PdfOpen
         for (const auto& answered : answered_notes) {
           popup_notes.removeAll(answered);
         }
-        show_import_notices_popup(this, file_name, popup_notes, force_popup);
+        if (show_import_notices_popup(this, file_name, popup_notes, force_popup)) {
+          // The box said this file's notes over its own tab, so the status bar line that ends
+          // an open batch does not name the file again on a clean tab (GitHub issue 781).
+          forget_open_batch_import_note(session_id);
+        }
       }
       // The notice names its file, so every file of a batch gets its own, in front or not. When
-      // an earlier file's notice was told not to show again, the note it would have carried
-      // goes back into this file's import notes.
-      if (cmyk_notice.has_value() && target() != nullptr && !show_cmyk_proof_open_notice(*cmyk_notice) &&
-          !cmyk_note_left_to_notice.isEmpty()) {
-        if (auto* session = target(); session != nullptr && !session->import_notes.contains(cmyk_note_left_to_notice)) {
-          session->import_notes.push_back(cmyk_note_left_to_notice);
-        }
+      // an earlier file's notice was told not to show again, this one stays silent, and so do
+      // the notes it would have carried: off means none of these lines.
+      if (cmyk_notice.has_value() && target() != nullptr) {
+        show_cmyk_proof_open_notice(*cmyk_notice);
       }
       if (target() == nullptr || target() != active_session()) {
         return;
@@ -5277,8 +5288,8 @@ void MainWindow::open_imported_pdf_images(const QString& path, std::vector<PdfIm
     statusBar()->clearMessage();
   } else {
     show_import_notes_status(notices);
-    if (!unattended_automation()) {
-      show_import_notices_popup(this, file_name, notices, false);
+    if (!unattended_automation() && show_import_notices_popup(this, file_name, notices, false)) {
+      forget_open_batch_import_note(first_session_id);
     }
   }
 }
@@ -5389,6 +5400,9 @@ void MainWindow::reopen_document_session(DocumentSession& target_session) {
     canvas_->fit_to_view_without_enlarging();
     refresh_layer_list();
     refresh_layer_controls();
+    // Read from disk again, so as after an open: no Move box until a layer is picked
+    // (GitHub issue 785; File > Revert gets there through add_document_session).
+    canvas_->hide_move_transform_box_until_layer_pick();
     refresh_channel_panel();
     refresh_palette_panel();
     schedule_palette_compliance_check();
@@ -7228,12 +7242,12 @@ bool MainWindow::cmyk_open_notice_is_automated() const {
   return unattended_automation() || (script_engine_host_ != nullptr && script_engine_host_->run_active());
 }
 
-bool MainWindow::show_cmyk_proof_open_notice(const CmykProofOpenNotice& notice) {
+void MainWindow::show_cmyk_proof_open_notice(const CmykProofOpenNotice& notice) {
   // Persisted settings key (never rename); Preferences > Application > CMYK has its check box.
   const auto key = QStringLiteral("imports/cmykProofOpenNotice");
   auto settings = app_settings();
   if (cmyk_open_notice_is_automated() || !settings.value(key, true).toBool()) {
-    return false;
+    return;
   }
   QDialog dialog(this);
   dialog.setObjectName(QStringLiteral("cmykProofOpenNoticeDialog"));
@@ -7269,6 +7283,10 @@ bool MainWindow::show_cmyk_proof_open_notice(const CmykProofOpenNotice& notice) 
                : tr("Saving as PSD, JPEG, TIFF or PDF converts to CMYK through the working CMYK profile. Other "
                     "formats are saved in RGB."),
            QStringLiteral("cmykProofOpenNoticeSaves"));
+  // The names stand apart from the sentences by a blank line above and below, no rule (GitHub
+  // issue 771): one line of the dialog's font on top of the layout's own spacing.
+  const int names_gap = dialog.fontMetrics().lineSpacing();
+  layout->addSpacing(names_gap);
   if (notice.file_name.isEmpty()) {
     add_line(tr("%n CMYK file(s) from this folder opened in Image > Mode > CMYK Proof.", nullptr, notice.file_count),
              QStringLiteral("cmykProofOpenNoticeSummary"));
@@ -7295,6 +7313,7 @@ bool MainWindow::show_cmyk_proof_open_notice(const CmykProofOpenNotice& notice) 
   add_name(tr("Working CMYK profile:"), QString::fromStdString(working_cmyk_space()->profile_description()),
            QStringLiteral("cmykProofOpenNoticeWorkingProfile"));
   layout->addLayout(names);
+  layout->addSpacing(names_gap);
   auto* dont_show =
       new QCheckBox(tr("Don't show this again (turn it back on in Preferences > Application > CMYK)"), &dialog);
   dont_show->setObjectName(QStringLiteral("cmykProofOpenNoticeDontShowCheck"));
@@ -7307,7 +7326,6 @@ bool MainWindow::show_cmyk_proof_open_notice(const CmykProofOpenNotice& notice) 
   if (dont_show->isChecked()) {
     settings.setValue(key, false);
   }
-  return true;
 }
 
 // A layered document going to PDF has two honest forms (one flattened image, or layers
@@ -9638,6 +9656,7 @@ void MainWindow::rebuild_recent_files_menu() {
   // shows. An unchanged list is a no-op there.
   if (start_panel_ != nullptr) {
     start_panel_->set_recent_files(recent_files_);
+    start_panel_->set_open_files(open_file_paths());
   }
   if (recent_files_menu_ == nullptr) {
     return;
@@ -9804,8 +9823,41 @@ bool MainWindow::build_recent_list_menu(RecentListMenu& ui, QMenu* menu) {
     show_recent_path_context_menu(list, state->menu, item->data(kRecentPathRole).toString(), state->folders,
                                   list->viewport()->mapToGlobal(position));
   });
+  if (!ui.folders) {
+    list->set_open_paths(open_file_paths());
+  }
   apply_recent_list_filter(ui, QString());
   return true;
+}
+
+QStringList MainWindow::open_file_paths() {
+  QStringList paths;
+  for (const auto& candidate : sessions_) {
+    if (candidate != nullptr && !candidate->path.isEmpty()) {
+      paths << candidate->path;
+    }
+  }
+#if defined(PATCHY_HAVE_QT_PDF)
+  for (const auto& entry : pdf_viewers_) {
+    if (const auto* viewer = qobject_cast<const PdfViewerWindow*>(entry.data()); viewer != nullptr) {
+      paths << viewer->path();
+    }
+  }
+#endif
+  return paths;
+}
+
+// The menu's rows are rebuilt only when the history changes, so the marks are pushed again
+// whenever the menu or the Home Screen is about to show (and on the Home Screen's refresh
+// tick, which catches a PDF viewer closed behind it). Text compares only: nothing is stat'ed.
+void MainWindow::refresh_recent_open_marks() {
+  const auto paths = open_file_paths();
+  if (auto* list = dynamic_cast<RecentFileList*>(recent_files_list_menu_.list); list != nullptr) {
+    list->set_open_paths(paths);
+  }
+  if (start_panel_ != nullptr) {
+    start_panel_->set_open_files(paths);
+  }
 }
 
 // `keep_row` >= 0 refills after a removal: the scroll position stays, and the highlight

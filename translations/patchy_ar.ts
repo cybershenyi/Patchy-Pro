@@ -11636,14 +11636,6 @@ Do you want to replace it?</source>
         <translation>هذا ملف %1 يحمل الامتداد .%2؛ أمر الحفظ يقترح الامتداد .%3</translation>
     </message>
     <message>
-        <source>%1 opened with notes:
-
-%2</source>
-        <translation>تم فتح %1 مع ملاحظات:
-
-%2</translation>
-    </message>
-    <message>
         <source>Import Notes</source>
         <translation>ملاحظات الاستيراد</translation>
     </message>
@@ -12621,34 +12613,6 @@ Flow: %6
             <numerusform>مستخدم في %n طبقة نص.</numerusform>
             <numerusform>مستخدم في %n طبقة نص.</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (same character widths)</source>
-        <translation>المقترح: %1 (عروض الأحرف نفسها)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (similar design)</source>
-        <translation>المقترح: %1 (تصميم مشابه)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (also a serif font)</source>
-        <translation>المقترح: %1 (خط مذيّل أيضا)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (also a sans-serif font)</source>
-        <translation>المقترح: %1 (خط غير مذيّل أيضا)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (also a monospaced font)</source>
-        <translation>المقترح: %1 (خط ثابت العرض أيضا)</translation>
-    </message>
-    <message>
-        <source>Chosen before: %1</source>
-        <translation>المختار سابقا: %1</translation>
-    </message>
-    <message>
-        <source>Symbol font: no installed font has the same symbols</source>
-        <translation>خط رموز: لا يوجد خط مثبت يحتوي على الرموز نفسها</translation>
     </message>
     <message>
         <source>Replace with:</source>
@@ -17537,6 +17501,51 @@ Disk space available: %5</translation>
         <source>Restore original file name</source>
         <translation>استعادة اسم الملف الأصلي</translation>
     </message>
+    <message>
+        <source>This file has text, shape, fill or adjustment layers or layer styles. Their stored colors keep the file&apos;s values: &apos;%1&apos; converts only the pixels.</source>
+        <extracomment>%1 is the name of the dialog&apos;s Convert to sRGB button. Keep it in quotes.</extracomment>
+        <translation>يحتوي هذا الملف على طبقات نص أو شكل أو تعبئة أو ضبط أو على أنماط طبقة. الألوان المخزنة فيها تحتفظ بقيمها من الملف: يحول &quot;%1&quot; البكسلات فقط.</translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; opened with notes:
+
+%2</source>
+        <extracomment>%1 is a file name; keep it in quotes. %2 is the list of notes.</extracomment>
+        <translation>تم فتح &quot;%1&quot; مع ملاحظات:
+
+%2</translation>
+    </message>
+    <message>
+        <source>same design, newer release</source>
+        <extracomment>Beside a suggested font in the Missing Fonts dialog&apos;s font list: why it is suggested. The font is a later release of the missing font, by the same maker (Myriad Pro for Myriad).</extracomment>
+        <translation>التصميم نفسه، إصدار أحدث</translation>
+    </message>
+    <message>
+        <source>Chosen before:</source>
+        <extracomment>Missing Fonts dialog, under &quot;Replace with:&quot;; the font the user picked for this missing font earlier follows under the font list.</extracomment>
+        <translation>المختار سابقا:</translation>
+    </message>
+    <message>
+        <source>Symbol font:</source>
+        <extracomment>Missing Fonts dialog, under &quot;Replace with:&quot;, for a symbol font such as Wingdings; the reason follows under the font list.</extracomment>
+        <translation>خط رموز:</translation>
+    </message>
+    <message>
+        <source>No installed font has the same symbols</source>
+        <extracomment>Missing Fonts dialog, under the font list of a symbol font&apos;s row (after &quot;Symbol font:&quot;).</extracomment>
+        <translation>لا يوجد خط مثبت يحتوي على الرموز نفسها</translation>
+    </message>
+    <message>
+        <source>Suggested:</source>
+        <extracomment>Missing Fonts dialog, under &quot;Replace with:&quot;; the suggested font and why follow under the font list.</extracomment>
+        <translation>المقترح:</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <comment>suggested font and reason</comment>
+        <extracomment>Missing Fonts dialog, under the font list after &quot;Suggested:&quot;. %1 is the suggested font, %2 why it is suggested (&quot;similar design&quot;, &quot;same character widths&quot;).</extracomment>
+        <translation>%1 (%2)</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -18421,6 +18430,10 @@ Disk space available: %5</translation>
     <message>
         <source>Each frame stays on screen while the later ones play, so the last frame shows them all. The layers keep their order in the stack. Animated GIF, WebP and PNG export have the same option and share this setting.</source>
         <translation>يبقى كل إطار على الشاشة أثناء تشغيل الإطارات التالية، فيعرض الإطار الأخير جميع الإطارات. تحتفظ الطبقات بترتيبها في تراص الطبقات. لتصدير GIF و WebP و PNG المتحركة الخيار نفسه، ويشترك معها في هذا الإعداد.</translation>
+    </message>
+    <message>
+        <source>Has no effect while Play selected layers only is ticked: selected layers play even when hidden. It applies again when fewer than two frames are selected, because every frame plays then.</source>
+        <translation>لا تأثير له ما دام &quot;تشغيل الطبقات المحددة فقط&quot; محددا: الطبقات المحددة تشغل حتى لو كانت مخفية. يعود تأثيره عند تحديد أقل من إطارين، لأن كل الإطارات تشغل حينها.</translation>
     </message>
 </context>
 <context>
@@ -41627,6 +41640,14 @@ Dashed · reference</source>
     <message>
         <source>of %1</source>
         <translation>من %1</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::RecentFileDelegate</name>
+    <message>
+        <source>open</source>
+        <extracomment>A small tag after a file&apos;s name in File &gt; Open Recent File and the Home Screen&apos;s Recent Files: that file is open in Patchy now (choosing it switches to its document).</extracomment>
+        <translation>مفتوح</translation>
     </message>
 </context>
 <context>

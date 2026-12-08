@@ -39,6 +39,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -653,6 +654,10 @@ void LayerListWidget::set_drag_blocked_callback(std::function<void()> callback) 
   drag_blocked_callback_ = std::move(callback);
 }
 
+void LayerListWidget::set_row_pick_callback(std::function<void()> callback) {
+  row_pick_callback_ = std::move(callback);
+}
+
 std::optional<LayerDropRequest> LayerListWidget::take_drop_request() {
   auto request = std::move(pending_drop_request_);
   pending_drop_request_.reset();
@@ -1171,7 +1176,7 @@ bool LayerListWidget::eventFilter(QObject* watched, QEvent* event) {
         if (widget->objectName() == QLatin1String("layerFxBadgeButton")) {
           if (auto* button = qobject_cast<QAbstractButton*>(widget)) button->setDown(false);
         }
-        startDrag(Qt::MoveAction);
+        start_drag(Qt::MoveAction, mouse_event->modifiers());
         event->accept();
         return true;
       }
@@ -1345,7 +1350,7 @@ bool LayerListWidget::viewportEvent(QEvent* event) {
     if (row_widget_drag_candidate_ && (mouse_event->buttons() & Qt::LeftButton) != 0) {
       if ((mouse_event->pos() - drag_start_position_).manhattanLength() >= QApplication::startDragDistance()) {
         row_widget_drag_candidate_ = false;
-        startDrag(Qt::MoveAction);
+        start_drag(Qt::MoveAction, mouse_event->modifiers());
         event->accept();
         return true;
       }
@@ -1440,6 +1445,9 @@ void LayerListWidget::toggle_ctrl_selection(QListWidgetItem* item) {
   if (selected) {
     set_current_item_preserving_scroll(item, QItemSelectionModel::NoUpdate);
   }
+  if (row_pick_callback_) {
+    row_pick_callback_();
+  }
 }
 
 void LayerListWidget::select_range_to_item(QListWidgetItem* target_item, bool additive) {
@@ -1453,6 +1461,9 @@ void LayerListWidget::select_range_to_item(QListWidgetItem* target_item, bool ad
   // drag-selection sweep, which starts at a press it never saw and so took in
   // rows outside the range (GitHub issue 594).
   suppress_drag_select_until_release_ = true;
+  if (row_pick_callback_) {
+    row_pick_callback_();
+  }
 
   const auto target_row = row(target_item);
   // The range runs from the layer last plain- or Ctrl-clicked, not the current
@@ -1490,6 +1501,9 @@ void LayerListWidget::begin_single_drag_item(QListWidgetItem* item) {
     return;
   }
 
+  if (row_pick_callback_) {
+    row_pick_callback_();
+  }
   editor_click_selection_ = selected_layer_ids_top_to_bottom();
   editor_click_layer_ = static_cast<LayerId>(item->data(kLayerIdRole).toULongLong());
   if (!item->isSelected()) editor_click_selection_.clear();
@@ -1558,8 +1572,12 @@ void LayerListWidget::finish_pending_single_select() {
 }
 
 void LayerListWidget::startDrag(Qt::DropActions supported_actions) {
+  start_drag(supported_actions, Qt::NoModifier);
+}
+
+void LayerListWidget::start_drag(Qt::DropActions supported_actions, Qt::KeyboardModifiers modifiers) {
   if (drag_blocked_) {
-    // Both row-widget eventFilter paths call startDrag directly, so this gate
+    // Both row-widget mouse paths call start_drag directly, so this gate
     // covers every initiation path, not just Qt's dragEnabled one.
     drag_anchor_layer_id_.reset();
     dragged_layer_ids_.clear();
@@ -1597,14 +1615,20 @@ void LayerListWidget::startDrag(Qt::DropActions supported_actions) {
       }
       drag_anchor_layer_id_.reset();
       pending_single_select_on_release_ = false;
-      if ((QApplication::keyboardModifiers() & Qt::AltModifier) != 0) {
+      // Option on macOS is Qt::AltModifier too. Use the threshold-crossing
+      // mouse event; the application-wide modifier cache can lag that event.
+      if (modifiers.testFlag(Qt::AltModifier)) {
         dragged_smart_filter_.emplace(origin->data(kLayerIdRole).toULongLong(),
                                      entry->property("smartFilterExecutionIndex").toULongLong());
-        auto* mime = new QMimeData;
+        auto mime = std::make_unique<QMimeData>();
         mime->setData("application/x-patchy-smart-filter", QByteArrayLiteral("1"));
-        QDrag drag(this);
-        drag.setMimeData(mime);
-        drag.exec(Qt::CopyAction);
+        if (smart_filter_drag_driver_for_testing_) {
+          smart_filter_drag_driver_for_testing_(mime.get());
+        } else {
+          auto* drag = new QDrag(this);
+          drag->setMimeData(mime.release());
+          drag->exec(Qt::CopyAction);
+        }
         dragged_smart_filter_.reset();
         stop_auto_scroll();
       }
@@ -1791,6 +1815,29 @@ void LayerListWidget::dragLeaveEvent(QDragLeaveEvent* event) {
   event->accept();
 }
 
+void LayerListWidget::drop_smart_filter(QDropEvent* event, const QObject* source_widget) {
+  if (source_widget != this || !dragged_smart_filter_) {
+    event->ignore();
+    return;
+  }
+  const auto* row = itemAt(drop_viewport_position(*event));
+  const auto target = row ? row->data(kLayerIdRole).toULongLong() : 0;
+  if (!target || target == dragged_smart_filter_->first ||
+      !can_paste_smart_filter_ || !can_paste_smart_filter_(target)) {
+    event->ignore();
+    return;
+  }
+  const auto [source, index] = *dragged_smart_filter_;
+  const auto session = drag_source_session_id_;
+  QTimer::singleShot(0, this, [this, session, source, index, target] {
+    if (copy_smart_filter_ && session == drag_source_session_id_) {
+      copy_smart_filter_(source, index, target);
+    }
+  });
+  event->setDropAction(Qt::CopyAction);
+  event->accept();
+}
+
 void LayerListWidget::dropEvent(QDropEvent* event) {
   if (drag_blocked_) {
     // The empty-ids fallback below reorders from the selection, so an external
@@ -1822,26 +1869,7 @@ void LayerListWidget::dropEvent(QDropEvent* event) {
     return;
   }
   if (event->mimeData()->hasFormat("application/x-patchy-smart-filter")) {
-    if (event->source() != this || !dragged_smart_filter_) {
-      event->ignore();
-      return;
-    }
-    auto* row = itemAt(drop_viewport_position(*event));
-    const auto target = row ? row->data(kLayerIdRole).toULongLong() : 0;
-    if (!target || target == dragged_smart_filter_->first ||
-        !can_paste_smart_filter_ || !can_paste_smart_filter_(target)) {
-      event->ignore();
-      return;
-    }
-    const auto [source, index] = *dragged_smart_filter_;
-    const auto session = drag_source_session_id_;
-    QTimer::singleShot(0, this, [this, session, source, index, target] {
-      if (copy_smart_filter_ && session == drag_source_session_id_) {
-        copy_smart_filter_(source, index, target);
-      }
-    });
-    event->setDropAction(Qt::CopyAction);
-    event->accept();
+    drop_smart_filter(event, event->source());
     return;
   }
   if (event->mimeData()->hasFormat("application/x-patchy-layer-mask")) {

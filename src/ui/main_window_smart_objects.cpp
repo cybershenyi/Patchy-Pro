@@ -1539,20 +1539,24 @@ void MainWindow::replace_smart_object_contents_with_path(const QString& path) {
   statusBar()->showMessage(tr("Replaced smart object contents with %1").arg(info.fileName()));
 }
 
-void MainWindow::convert_to_smart_object() {
+bool MainWindow::convert_to_smart_object() {
   if (!has_active_document()) {
-    return;
+    return false;
   }
   if (preview_dialog_edit_locked()) {
     show_preview_dialog_edit_lock_message();
-    return;
+    return false;
   }
   finish_active_text_editor();
-  auto& doc = document();
   if (!require_target_layer(tr("Convert to Smart Object"))) {
-    return;
+    return false;
   }
-  convert_layers_to_smart_object(root_drop_layer_ids(doc.layers(), selected_or_active_layer_ids()));
+  const auto& doc = std::as_const(document());
+  if (!convert_layers_to_smart_object(root_drop_layer_ids(doc.layers(), selected_or_active_layer_ids()))) {
+    return false;
+  }
+  record_step("convertToSmartObject");
+  return true;
 }
 
 bool MainWindow::convert_layers_to_smart_object(const std::vector<LayerId>& selected_ids) {

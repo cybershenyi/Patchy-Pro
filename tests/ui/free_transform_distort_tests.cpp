@@ -447,6 +447,108 @@ void ui_free_transform_distort_smart_object_writes_perspective_placement() {
   CHECK(patchy::smart_object_lock_reason(*reread_layer).empty());
 }
 
+// Re-enter through the same action as the Free Transform shortcut, then grab a
+// real perspective handle instead of a corner of the enclosing raster box.
+void ui_free_transform_smart_object_reopens_perspective_anchors() {
+  patchy::ui::MainWindow window;
+  prepare_distort_scene(window, QRect(100, 70, 160, 110));
+  auto* canvas = require_canvas(window);
+  require_action(window, "layerConvertSmartObjectAction")->trigger();
+  QApplication::processEvents();
+  const auto& document = patchy::ui::MainWindowTestAccess::document(window);
+  const auto id = document.active_layer_id();
+  CHECK(id.has_value());
+  const auto* layer = document.find_layer(*id);
+  CHECK(layer != nullptr && patchy::layer_is_smart_object(*layer));
+
+  const auto check_quad = [](const std::array<QPointF, 4>& actual, const std::array<QPointF, 4>& expected) {
+    for (std::size_t i = 0; i < actual.size(); ++i) {
+      CHECK(std::abs(actual[i].x() - expected[i].x()) < 0.01);
+      CHECK(std::abs(actual[i].y() - expected[i].y()) < 0.01);
+    }
+  };
+  const auto check_placement = [&check_quad](const patchy::Layer& target, const std::array<QPointF, 4>& expected) {
+    const auto placement = patchy::smart_object_placement_from_layer(target);
+    CHECK(placement.has_value() && placement->non_affine_transform.has_value());
+    const auto& saved = patchy::smart_object_render_quad(*placement);
+    check_quad({QPointF(saved[0], saved[1]), QPointF(saved[2], saved[3]),
+                QPointF(saved[4], saved[5]), QPointF(saved[6], saved[7])}, expected);
+  };
+  const auto start_transform = [&window] {
+    require_action(window, "editFreeTransformAction")->trigger();
+    QApplication::processEvents();
+    auto* current_canvas = require_canvas(window);
+    CHECK(current_canvas->free_transform_active());
+    return current_canvas;
+  };
+  const std::array<QPointF, 4> first{QPointF(130, 70), QPointF(230, 70), QPointF(260, 180), QPointF(100, 180)};
+  require_action(window, "editTransformPerspectiveAction")->trigger();
+  QApplication::processEvents();
+  drag(*canvas, widget_at(*canvas, 260, 70), widget_at(*canvas, 230, 70));
+  send_key(*canvas, Qt::Key_Return);
+  check_placement(*document.find_layer(*id), first);
+  const auto first_revision = document.find_layer(*id)->content_revision();
+
+  auto second = first;
+  second[1] = QPointF(245, 60);
+  const auto adjust_restored_corner = [&] {
+    drag(*canvas, widget_at(*canvas, 230, 70), widget_at(*canvas, 245, 60), Qt::ControlModifier);
+    check_quad(canvas->free_transform_quad(), second);
+  };
+  start_transform();
+  check_quad(canvas->free_transform_quad(), first);
+  CHECK(!canvas->transform_session_has_changes());
+  CHECK(canvas->transform_session_undo_step_count() == 0);
+  adjust_restored_corner();
+  CHECK(canvas->undo_transform_session_step());
+  check_quad(canvas->free_transform_quad(), first);
+  CHECK(!canvas->transform_session_has_changes());
+
+  // A convex target alone is not enough: this map has its horizon outside the
+  // placement, but inside the raster bounding box at the empty top-left corner.
+  auto across_horizon = first;
+  for (auto& corner : across_horizon) {
+    const double w = (corner.x() + corner.y() - 180.0) / 100.0;
+    corner = QPointF(200.0 + (corner.x() - 150.0) / w, 200.0 + (corner.y() - 100.0) / w);
+  }
+  CHECK(quad_winding(across_horizon) != 0);
+  CHECK(!canvas->set_free_transform_quad(across_horizon));
+  check_quad(canvas->free_transform_quad(), first);
+  send_key(*canvas, Qt::Key_Return);
+  CHECK(!canvas->free_transform_active());
+  CHECK(document.find_layer(*id)->content_revision() == first_revision);
+
+  start_transform();
+  adjust_restored_corner();
+  send_key(*canvas, Qt::Key_Return);
+  check_placement(*document.find_layer(*id), second);
+
+  // An affine change in the next session maps the committed quad once. The
+  // native PSD placement must still be usable after saving and re-reading it.
+  start_transform();
+  check_quad(canvas->free_transform_quad(), second);
+  send_key(*canvas, Qt::Key_Right);
+  for (auto& corner : second) {
+    corner.rx() += 1.0;
+  }
+  check_quad(canvas->free_transform_quad(), second);
+  send_key(*canvas, Qt::Key_Return);
+  check_placement(*document.find_layer(*id), second);
+
+  auto reread = patchy::psd::DocumentIo::read(patchy::psd::DocumentIo::write_layered_rgb8(document));
+  const auto& layers = std::as_const(reread).layers();
+  const auto saved = std::find_if(layers.begin(), layers.end(), patchy::layer_is_smart_object);
+  CHECK(saved != layers.end());
+  check_placement(*saved, second);
+  reread.set_active_layer(saved->id());
+  window.add_document_session(std::move(reread), QStringLiteral("Perspective round trip"));
+  QApplication::processEvents();
+  canvas = start_transform();
+  check_quad(canvas->free_transform_quad(), second);
+  CHECK(!canvas->transform_session_has_changes());
+  send_key(*canvas, Qt::Key_Escape);
+}
+
 // Photoshop-authored perspective smart objects import editable. Their first
 // Patchy render must match Photoshop's stored raster closely, and an
 // open-and-save without edits keeps that raster byte for byte.
@@ -1784,6 +1886,8 @@ std::vector<patchy::test::TestCase> free_transform_distort_tests() {
       {"ui_script_layer_transform_refusals", ui_script_layer_transform_refusals},
       {"ui_free_transform_distort_smart_object_writes_perspective_placement",
        ui_free_transform_distort_smart_object_writes_perspective_placement},
+      {"ui_free_transform_smart_object_reopens_perspective_anchors",
+       ui_free_transform_smart_object_reopens_perspective_anchors},
       {"ui_pinball_perspective_smart_objects_render_like_photoshop_if_available",
        ui_pinball_perspective_smart_objects_render_like_photoshop_if_available},
       {"ui_free_transform_distort_shape_layer_maps_path", ui_free_transform_distort_shape_layer_maps_path},

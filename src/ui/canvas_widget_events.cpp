@@ -1563,6 +1563,12 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
       passive_handle =
           transform_handle_at(event->pos(), *passive_transform_rect, 0.0, TransformHitZones::EdgesAndCorners);
     }
+    if (event->button() == Qt::LeftButton) {
+      // A Move press picks a layer, drags one or deselects: the box a newly opened
+      // document kept hidden shows from here on (GitHub issue 785). This press read the
+      // box before that, so it never grabs a handle that was not on screen.
+      show_move_transform_box_for_layer_pick();
+    }
     // Ctrl on a corner or side distorts or skews it, as Ctrl does in a Free
     // Transform session (GitHub issue 351); anywhere else Ctrl selects layers.
     if (event->modifiers().testFlag(Qt::ControlModifier) && !transform_handle_is_corner(passive_handle) &&
@@ -1577,7 +1583,9 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
         // layer box-downscaled once), which is where a slow handle grab on a
         // thousands-of-layers document goes.
         const ZoomTraceScope handle_trace("move_press.handle_transform_start", zoom_);
-        if (begin_free_transform() && prepare_free_transform_source()) {
+        // This grab belongs to the passive rectangular Move box, not to a
+        // corner of the smart object placement quad.
+        if (begin_free_transform(false) && prepare_free_transform_source()) {
           dragging_transform_ = true;
           transform_drag_uses_proxy_preview_ = false;
           transform_drag_uses_clip_group_preview_ = false;

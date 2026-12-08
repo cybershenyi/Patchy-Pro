@@ -6973,14 +6973,6 @@
         <translation>SVG импортирован как сведённое растровое изображение: %1</translation>
     </message>
     <message>
-        <source>%1 opened with notes:
-
-%2</source>
-        <translation>%1 открыт с примечаниями:
-
-%2</translation>
-    </message>
-    <message>
         <source>Import Notes</source>
         <translation>Примечания об импорте</translation>
     </message>
@@ -13544,26 +13536,6 @@ Each item&apos;s own View setting still applies.</source>
         <translation>Кнопка режима экрана</translation>
     </message>
     <message>
-        <source>Suggested: %1 (same character widths)</source>
-        <translation>Предлагается: %1 (та же ширина символов)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (similar design)</source>
-        <translation>Предлагается: %1 (похожий рисунок)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (also a serif font)</source>
-        <translation>Предлагается: %1 (тоже шрифт с засечками)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (also a sans-serif font)</source>
-        <translation>Предлагается: %1 (тоже шрифт без засечек)</translation>
-    </message>
-    <message>
-        <source>Suggested: %1 (also a monospaced font)</source>
-        <translation>Предлагается: %1 (тоже моноширинный шрифт)</translation>
-    </message>
-    <message>
         <source>the corners are too close together.</source>
         <translation>углы слишком близко друг к другу.</translation>
     </message>
@@ -15421,10 +15393,6 @@ Do you want to replace it?</source>
         <translation>Наконечники:</translation>
     </message>
     <message>
-        <source>Symbol font: no installed font has the same symbols</source>
-        <translation>Шрифт символов: ни в одном установленном шрифте нет тех же символов</translation>
-    </message>
-    <message>
         <source>Rows</source>
         <comment>Layers panel rows heading</comment>
         <translation>Строки</translation>
@@ -16118,10 +16086,6 @@ Do you want to replace it?</source>
         <source>Suggested</source>
         <extracomment>Heading in the Missing Fonts dialog&apos;s font list: fonts Patchy suggests for this missing font.</extracomment>
         <translation>Предлагаемые</translation>
-    </message>
-    <message>
-        <source>Chosen before: %1</source>
-        <translation>Выбран ранее: %1</translation>
     </message>
     <message>
         <source>Below 100% the fill also shows over the whole canvas, as in Photoshop.</source>
@@ -17357,6 +17321,51 @@ Disk space available: %5</source>
         <source>Restore original file name</source>
         <translation>Восстановить исходное имя файла</translation>
     </message>
+    <message>
+        <source>This file has text, shape, fill or adjustment layers or layer styles. Their stored colors keep the file&apos;s values: &apos;%1&apos; converts only the pixels.</source>
+        <extracomment>%1 is the name of the dialog&apos;s Convert to sRGB button. Keep it in quotes.</extracomment>
+        <translation>В этом файле есть текстовые слои, фигуры, слои-заливки, корректирующие слои или стили слоя. Записанные в них цвета сохраняют значения из файла: «%1» преобразует только пиксели.</translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; opened with notes:
+
+%2</source>
+        <extracomment>%1 is a file name; keep it in quotes. %2 is the list of notes.</extracomment>
+        <translation>«%1» открыт с примечаниями:
+
+%2</translation>
+    </message>
+    <message>
+        <source>same design, newer release</source>
+        <extracomment>Beside a suggested font in the Missing Fonts dialog&apos;s font list: why it is suggested. The font is a later release of the missing font, by the same maker (Myriad Pro for Myriad).</extracomment>
+        <translation>тот же рисунок, более новая версия</translation>
+    </message>
+    <message>
+        <source>Chosen before:</source>
+        <extracomment>Missing Fonts dialog, under &quot;Replace with:&quot;; the font the user picked for this missing font earlier follows under the font list.</extracomment>
+        <translation>Выбран ранее:</translation>
+    </message>
+    <message>
+        <source>Symbol font:</source>
+        <extracomment>Missing Fonts dialog, under &quot;Replace with:&quot;, for a symbol font such as Wingdings; the reason follows under the font list.</extracomment>
+        <translation>Шрифт символов:</translation>
+    </message>
+    <message>
+        <source>No installed font has the same symbols</source>
+        <extracomment>Missing Fonts dialog, under the font list of a symbol font&apos;s row (after &quot;Symbol font:&quot;).</extracomment>
+        <translation>Ни в одном установленном шрифте нет тех же символов</translation>
+    </message>
+    <message>
+        <source>Suggested:</source>
+        <extracomment>Missing Fonts dialog, under &quot;Replace with:&quot;; the suggested font and why follow under the font list.</extracomment>
+        <translation>Предлагается:</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <comment>suggested font and reason</comment>
+        <extracomment>Missing Fonts dialog, under the font list after &quot;Suggested:&quot;. %1 is the suggested font, %2 why it is suggested (&quot;similar design&quot;, &quot;same character widths&quot;).</extracomment>
+        <translation>%1 (%2)</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -18241,6 +18250,10 @@ Disk space available: %5</source>
     <message>
         <source>Each frame stays on screen while the later ones play, so the last frame shows them all. The layers keep their order in the stack. Animated GIF, WebP and PNG export have the same option and share this setting.</source>
         <translation>Каждый кадр остаётся на экране, пока воспроизводятся следующие, поэтому последний кадр показывает их все. Слои сохраняют свой порядок в стеке. В экспорте анимированных GIF, WebP и PNG есть такой же параметр, и эта настройка у них общая.</translation>
+    </message>
+    <message>
+        <source>Has no effect while Play selected layers only is ticked: selected layers play even when hidden. It applies again when fewer than two frames are selected, because every frame plays then.</source>
+        <translation>Не действует, пока включён параметр «Воспроизводить только выбранные слои»: выбранные слои воспроизводятся, даже если они скрыты. Снова действует, когда выбрано меньше двух кадров, потому что тогда воспроизводятся все кадры.</translation>
     </message>
 </context>
 <context>
@@ -41186,6 +41199,14 @@ Dashed · reference</source>
     <message>
         <source>Stop Recognizing</source>
         <translation>Остановить распознавание</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::RecentFileDelegate</name>
+    <message>
+        <source>open</source>
+        <extracomment>A small tag after a file&apos;s name in File &gt; Open Recent File and the Home Screen&apos;s Recent Files: that file is open in Patchy now (choosing it switches to its document).</extracomment>
+        <translation>открыт</translation>
     </message>
 </context>
 <context>

@@ -303,6 +303,7 @@ QString step_title(const QVariantMap &step) {
   }
   if (kind == "moveLayerOutOfFolder") return caption("Move layer out of folder", "移出编组");
   if (kind == "moveLayerByDrop") return caption("Reorder layers", "拖拽调整图层顺序");
+  if (kind == "convertToSmartObject") return MainWindow::tr("Convert to Smart Object");
   if (kind == "solid")
     return caption("Solid color layer", "纯色填充图层");
   if (kind == "editText")
@@ -1197,6 +1198,8 @@ bool MainWindow::replay_step(const QVariantMap &s) {
     }
     if (request.layer_ids_top_to_bottom.empty()) return skip();
     apply_layer_drop_move(request);
+  } else if (kind == "convertToSmartObject") {
+    return convert_to_smart_object();
   } else if (kind == "command") {
     const auto *command =
         hotkey_registry_.find_command(s.value("id").toString());

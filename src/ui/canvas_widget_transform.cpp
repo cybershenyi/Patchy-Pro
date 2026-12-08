@@ -87,6 +87,27 @@ namespace patchy::ui {
 
 namespace {
 
+// A parallelogram is an affine image of the box (a skew); anything else needs
+// a perspective map.
+bool quad_is_parallelogram(const std::array<QPointF, 4>& quad) {
+  const auto a = quad[0] + quad[2];
+  const auto b = quad[1] + quad[3];
+  const auto scale = std::max({1.0, std::abs(quad[0].x()), std::abs(quad[0].y()), std::abs(quad[2].x()),
+                               std::abs(quad[2].y())});
+  return std::abs(a.x() - b.x()) <= 1e-6 * scale && std::abs(a.y() - b.y()) <= 1e-6 * scale;
+}
+
+std::optional<std::array<QPointF, 4>> smart_object_perspective_quad(const SmartObjectPlacement& placement) {
+  const auto& saved = smart_object_render_quad(placement);
+  const std::array<QPointF, 4> quad{QPointF(saved[0], saved[1]), QPointF(saved[2], saved[3]),
+                                   QPointF(saved[4], saved[5]), QPointF(saved[6], saved[7])};
+  // Some imported files carry a projective Trnf without a separate quad.
+  if (saved != placement.transform || !quad_is_parallelogram(quad)) {
+    return quad;
+  }
+  return std::nullopt;
+}
+
 // An unlinked vector mask stays put while its layer transforms (the raster mask's rule,
 // transformed_linked_raster_mask): run `transform` and put such a mask back.
 template <typename Transform>
@@ -1319,7 +1340,7 @@ TransformedMask resample_transformed_gray8(const PixelBuffer& source, std::uint8
   return TransformedMask{std::move(transformed), bounds};
 }
 
-bool CanvasWidget::begin_free_transform() {
+bool CanvasWidget::begin_free_transform(bool restore_placement_quad) {
   if (transforming_layer_ && transform_selection_only_) {
     // Ctrl+T during Transform Selection keeps that session (no pixel session on top).
     return true;
@@ -1395,6 +1416,7 @@ bool CanvasWidget::begin_free_transform() {
   }
 
   transforming_layer_ = true;
+  move_transform_box_awaits_layer_pick_ = false;  // a transform is a pick (GitHub issue 785)
   clear_transform_session_steps();
   transform_corner_offsets_ = {};
   transform_distort_mode_ = TransformDistortMode::None;
@@ -1407,6 +1429,15 @@ bool CanvasWidget::begin_free_transform() {
           ? QRectF(*floating_rect)
           : QRectF(bounds.x + local_transform_rect->x(), bounds.y + local_transform_rect->y(),
                    local_transform_rect->width(), local_transform_rect->height());
+  transform_original_placement_quad_.reset();
+  if (restore_placement_quad && layer_is_smart_object(*layer)) {
+    if (const auto placement = smart_object_placement_from_layer(*layer); placement.has_value()) {
+      if (const auto quad = smart_object_perspective_quad(*placement);
+          quad.has_value() && transform_quad_winding(*quad) != 0) {
+        transform_original_placement_quad_ = quad;
+      }
+    }
+  }
   transform_current_rect_ = transform_original_rect_;
   transform_drag_start_rect_ = transform_current_rect_;
   transform_drag_start_point_ = {};
@@ -1802,7 +1833,9 @@ bool CanvasWidget::begin_free_transform_multi(TransformTargetCollection collecti
   }
 
   transforming_layer_ = true;
+  move_transform_box_awaits_layer_pick_ = false;  // a transform is a pick (GitHub issue 785)
   clear_transform_session_steps();
+  transform_original_placement_quad_.reset();
   transform_corner_offsets_ = {};
   transform_distort_mode_ = TransformDistortMode::None;
   dragging_transform_ = false;
@@ -1963,6 +1996,7 @@ void CanvasWidget::clear_transform_commit_hold() {
 void CanvasWidget::reset_free_transform_session_state() {
   transforming_layer_ = false;
   clear_transform_session_steps();
+  transform_original_placement_quad_.reset();
   transform_corner_offsets_ = {};
   transform_distort_mode_ = TransformDistortMode::None;
   transform_drag_kind_ = TransformDragKind::Scale;
@@ -2132,7 +2166,8 @@ std::optional<QRectF> CanvasWidget::move_transform_target_rect() const {
 }
 
 std::optional<QRectF> CanvasWidget::move_transform_controls_target_rect() const {
-  if (!show_transform_controls_) {
+  // A newly opened document shows no box until a layer is picked (GitHub issue 785).
+  if (!show_transform_controls_ || move_transform_box_awaits_layer_pick_) {
     return std::nullopt;
   }
   return move_transform_target_rect();
@@ -2310,7 +2345,7 @@ void CanvasWidget::show_transform_resting_preview() {
 bool CanvasWidget::transform_identity_patches_from_render_cache() {
   if (!transform_requires_composited_preview_ || !transforming_layer_ || document_ == nullptr ||
       !transform_layer_id_.has_value() || !transform_targets_.empty() || transform_floating_.has_value() ||
-      transform_source_image_.isNull() || transform_is_distorted()) {
+      transform_source_image_.isNull() || transform_has_corner_edits()) {
     return false;
   }
   if (render_cache_dirty_ || render_cache_.isNull() || async_render_cache_in_flight_ || move_commit_job_.has_value() ||
@@ -3537,6 +3572,12 @@ QRect CanvasWidget::transform_preview_document_rect() const {
   if (transforming_layer_ && transform_is_distorted()) {
     const auto quad = transform_quad_for_offsets(transform_corner_offsets_);
     rect = QPolygonF({quad[0], quad[1], quad[2], quad[3]}).boundingRect().toAlignedRect().adjusted(-1, -1, 1, 1);
+    if (transform_original_placement_quad_.has_value()) {
+      // The saved placement can be smaller than its raster (filter/edge pixels)
+      // or larger (transparent source edges). Repaint both the pixels and handles.
+      rect = rect.united(transform_session_delta().mapRect(transform_original_rect_)
+                             .toAlignedRect().adjusted(-1, -1, 1, 1));
+    }
   }
   if (!transform_preview_patches_rect_.isEmpty()) {
     rect = rect.united(transform_preview_patches_rect_);
@@ -3997,12 +4038,16 @@ bool CanvasWidget::transform_session_has_changes() const {
   if (transforming_layer_) {
     return transform_has_pending_warp_ || transform_current_rect_ != transform_original_rect_ ||
            transform_angle_ != 0.0 || transform_scale_x_sign_ != 1.0 || transform_scale_y_sign_ != 1.0 ||
-           transform_is_distorted();
+           transform_has_corner_edits();
   }
   return false;
 }
 
 bool CanvasWidget::transform_is_distorted() const noexcept {
+  return transform_original_placement_quad_.has_value() || transform_has_corner_edits();
+}
+
+bool CanvasWidget::transform_has_corner_edits() const noexcept {
   return std::any_of(transform_corner_offsets_.begin(), transform_corner_offsets_.end(),
                      [](const QPointF& offset) { return offset.x() != 0.0 || offset.y() != 0.0; });
 }
@@ -4013,6 +4058,9 @@ QTransform CanvasWidget::transform_affine_delta() const {
 }
 
 std::array<QPointF, 4> CanvasWidget::transform_original_corners() const {
+  if (transform_original_placement_quad_.has_value()) {
+    return *transform_original_placement_quad_;
+  }
   const auto& rect = transform_original_rect_;
   return {QPointF(rect.x(), rect.y()), QPointF(rect.x() + rect.width(), rect.y()),
           QPointF(rect.x() + rect.width(), rect.y() + rect.height()), QPointF(rect.x(), rect.y() + rect.height())};
@@ -4050,23 +4098,70 @@ std::array<QPointF, 4> CanvasWidget::transform_quad_for_offsets(const std::array
   return quad;
 }
 
-QTransform CanvasWidget::transform_session_delta() const {
-  const auto affine = transform_affine_delta();
-  if (!transform_is_distorted()) {
-    return affine;
-  }
+std::optional<QTransform> CanvasWidget::transform_corner_delta(const std::array<QPointF, 4>& quad) const {
   const auto corners = transform_original_corners();
-  const auto quad = transform_quad_for_offsets(transform_corner_offsets_);
   QTransform homography;
   if (!QTransform::quadToQuad(QPolygonF({corners[0], corners[1], corners[2], corners[3]}),
                               QPolygonF({quad[0], quad[1], quad[2], quad[3]}), homography)) {
-    return affine;
+    return std::nullopt;
+  }
+  if (transform_original_placement_quad_.has_value()) {
+    // Qt clips the negative side of the projective plane. Pick the sign (and
+    // normalization) that places the already-rendered quad on the visible side.
+    const auto center = (corners[0] + corners[1] + corners[2] + corners[3]) / 4.0;
+    const auto w = homography.m13() * center.x() + homography.m23() * center.y() + homography.m33();
+    if (!std::isfinite(w) || w == 0.0) {
+      return std::nullopt;
+    }
+    homography /= w;
   }
   return homography;
 }
 
+bool CanvasWidget::transform_restored_quad_can_map(const std::array<QPointF, 4>& quad) {
+  if (!transform_original_placement_quad_.has_value()) {
+    return true;
+  }
+  const auto delta = transform_corner_delta(quad);
+  if (!delta.has_value()) {
+    return false;
+  }
+  // The quad can be convex while the projective horizon crosses the *raster
+  // box* around it (or a larger linked mask). The resamplers map those boxes,
+  // not just the placement. Keep the last safe frame instead of asking for an
+  // unbounded bitmap near the pole. w is linear, so four corners suffice.
+  const auto box_is_safe = [&delta](QRectF rect) {
+    for (const auto& corner : {rect.topLeft(), rect.topRight(), rect.bottomRight(), rect.bottomLeft()}) {
+      const auto w = delta->m13() * corner.x() + delta->m23() * corner.y() + delta->m33();
+      if (!std::isfinite(w) || w < 0.01) {
+        return false;
+      }
+    }
+    return true;
+  };
+  if (!box_is_safe(transform_original_rect_)) {
+    return false;
+  }
+  if (document_ != nullptr && transform_layer_id_.has_value()) {
+    if (const auto* layer = std::as_const(*document_).find_layer(*transform_layer_id_); layer != nullptr) {
+      if (const auto* mask = transform_linked_mask_source(*layer); mask != nullptr && !mask->pixels.empty()) {
+        return box_is_safe(QRectF(to_qrect(mask->bounds)));
+      }
+    }
+  }
+  return true;
+}
+
+QTransform CanvasWidget::transform_session_delta() const {
+  const auto affine = transform_affine_delta();
+  if (!transform_has_corner_edits()) {
+    return affine;
+  }
+  return transform_corner_delta(transform_quad_for_offsets(transform_corner_offsets_)).value_or(affine);
+}
+
 QTransform CanvasWidget::transform_session_source_to_document(QSize source_size) const {
-  if (!transform_is_distorted()) {
+  if (!transform_has_corner_edits()) {
     return transform_source_to_document(source_size, transform_current_rect_, transform_angle_,
                                         transform_scale_x_sign_, transform_scale_y_sign_);
   }
@@ -4141,16 +4236,6 @@ bool CanvasWidget::transform_handle_is_edge(TransformHandle handle) noexcept {
 }
 
 namespace {
-
-// A parallelogram is an affine image of the box (a skew); anything else needs
-// a perspective map.
-bool quad_is_parallelogram(const std::array<QPointF, 4>& quad) {
-  const auto a = quad[0] + quad[2];
-  const auto b = quad[1] + quad[3];
-  const auto scale = std::max({1.0, std::abs(quad[0].x()), std::abs(quad[0].y()), std::abs(quad[2].x()),
-                               std::abs(quad[2].y())});
-  return std::abs(a.x() - b.x()) <= 1e-6 * scale && std::abs(a.y() - b.y()) <= 1e-6 * scale;
-}
 
 // +1 or -1 for a strictly convex quad (the winding of its corners), 0 for a concave,
 // self-crossing or collapsed one. A projective map onto anything but a convex quad
@@ -4591,8 +4676,9 @@ void CanvasWidget::update_free_transform_distort(QPointF document_point, Qt::Key
   // swing back). A folded quad's homography throws pixels across the horizon, far
   // outside the box and the repaint (GitHub issue 225, Seth's "skew with vigor").
   const auto start_winding = convex_quad_winding(transform_quad_for_offsets(transform_drag_start_corner_offsets_));
-  if (const auto winding = convex_quad_winding(transform_quad_for_offsets(offsets));
-      winding == 0 || (start_winding != 0 && winding != start_winding)) {
+  const auto quad = transform_quad_for_offsets(offsets);
+  if (const auto winding = convex_quad_winding(quad);
+      winding == 0 || (start_winding != 0 && winding != start_winding) || !transform_restored_quad_can_map(quad)) {
     return;
   }
   transform_corner_offsets_ = offsets;
@@ -4998,7 +5084,7 @@ bool CanvasWidget::set_free_transform_quad(const std::array<QPointF, 4>& corners
   }
   bool invertible = false;
   const auto inverse = transform_affine_delta().inverted(&invertible);
-  if (!invertible || !prepare_free_transform_source()) {
+  if (!invertible || !prepare_free_transform_source() || !transform_restored_quad_can_map(corners)) {
     return false;
   }
   const auto step_before = current_transform_session_step();
@@ -5201,7 +5287,7 @@ void CanvasWidget::draw_free_transform(QPainter& painter) const {
       painter.setTransform(transform_session_delta() * view_transform().to_widget(), true);
       painter.drawImage(QRectF(transform_styled_proxy_rect_), transform_styled_proxy_image_,
                         QRectF(transform_styled_proxy_image_.rect()));
-    } else if (transform_is_distorted()) {
+    } else if (transform_has_corner_edits()) {
       // Skew/Distort/Perspective: the quad's homography maps the proxy directly.
       const auto document_to_widget = view_transform().to_widget();
       painter.setTransform(transform_session_image_to_document(transform_proxy_image_) * document_to_widget, true);
@@ -5221,7 +5307,7 @@ void CanvasWidget::draw_free_transform(QPainter& painter) const {
     painter.setRenderHint(QPainter::SmoothPixmapTransform,
                           transform_interpolation_ != TransformInterpolation::NearestNeighbor);
     const auto& source = transform_preview_source_image();
-    if (transform_is_distorted()) {
+    if (transform_has_corner_edits()) {
       const auto document_to_widget = view_transform().to_widget();
       painter.setTransform(transform_session_image_to_document(source) * document_to_widget, true);
       painter.drawImage(QRectF(source.rect()), source, QRectF(source.rect()));
@@ -5836,7 +5922,7 @@ void CanvasWidget::commit_free_transform() {
   if (transforming_layer_ && document_ != nullptr && missing_font_transform_confirm_callback_) {
     const bool geometry_changed =
         transform_scale_x_sign_ < 0.0 || transform_scale_y_sign_ < 0.0 || std::abs(transform_angle_) > 0.01 ||
-        transform_is_distorted() ||
+        transform_has_corner_edits() ||
         std::lround(transform_current_rect_.left()) != std::lround(transform_original_rect_.left()) ||
         std::lround(transform_current_rect_.top()) != std::lround(transform_original_rect_.top()) ||
         std::lround(transform_current_rect_.width()) != std::lround(transform_original_rect_.width()) ||
@@ -5879,6 +5965,11 @@ void CanvasWidget::commit_free_transform() {
     cancel_free_transform();
     return;
   }
+  const bool restored_placement = transform_original_placement_quad_.has_value();
+  if (restored_placement && !transform_session_has_changes()) {
+    cancel_free_transform();
+    return;
+  }
   const auto old_bounds = layer->bounds();
   const QRectF old_bounds_rect(old_bounds.x, old_bounds.y, old_bounds.width, old_bounds.height);
   const auto text_layer = layer_is_text(*layer);
@@ -5899,8 +5990,8 @@ void CanvasWidget::commit_free_transform() {
            static_cast<std::int32_t>(std::round(transform_original_rect_.width())),
            static_cast<std::int32_t>(std::round(transform_original_rect_.height()))};
   const auto orientation_changed = transform_scale_x_sign_ < 0.0 || transform_scale_y_sign_ < 0.0;
-  const auto changed = orientation_changed || std::abs(transform_angle_) > 0.01 || transform_is_distorted() ||
-                       new_bounds.x != original_transform_bounds.x ||
+  const auto changed = restored_placement || orientation_changed || std::abs(transform_angle_) > 0.01 ||
+                       transform_has_corner_edits() || new_bounds.x != original_transform_bounds.x ||
                        new_bounds.y != original_transform_bounds.y ||
                        new_bounds.width != original_transform_bounds.width ||
                        new_bounds.height != original_transform_bounds.height;
@@ -5944,7 +6035,10 @@ void CanvasWidget::commit_free_transform() {
         }
       });
       new_bounds = layer->bounds();
-    } else if (layer_is_smart_object(*layer) && smart_object_lock_reason(*layer).empty()) {
+    }
+    // A smart object with a vector mask still has its own placement to update
+    // after the vector branch has moved the mask.
+    if (!text_layer && layer_is_smart_object(*layer) && smart_object_lock_reason(*layer).empty()) {
       // The text-layer pattern for placed content: compose the delta into the
       // placement quad, then re-render crisply from the embedded source (the
       // resampled pixels committed above stay as the fallback).
@@ -6598,8 +6692,7 @@ bool CanvasWidget::begin_warp_transform() {
   // a cage over a perspective placement has no file form here yet.
   if (layer_is_smart_object(*layer)) {
     const auto placement = smart_object_placement_from_layer(*layer);
-    const bool perspective_placement = placement.has_value() && placement->non_affine_transform.has_value() &&
-                                       placement->non_affine_transform != placement->transform;
+    const bool perspective_placement = placement.has_value() && smart_object_perspective_quad(*placement).has_value();
     if (perspective_placement || (transforming_layer_ && transform_has_perspective(transform_session_delta()))) {
       report_status_error(tr("A smart object in perspective can't be warped. Rasterize the layer first."));
       return false;
@@ -6701,6 +6794,7 @@ bool CanvasWidget::begin_warp_transform() {
   }
 
   warping_layer_ = true;
+  move_transform_box_awaits_layer_pick_ = false;  // a transform is a pick (GitHub issue 785)
   clear_transform_session_steps();
   dragging_warp_handle_ = false;
   warp_style_dragging_ = false;
@@ -7555,6 +7649,7 @@ bool CanvasWidget::switch_warp_to_free_transform() {
 
   transforming_layer_ = true;
   clear_transform_session_steps();
+  transform_original_placement_quad_.reset();
   transform_corner_offsets_ = {};
   transform_distort_mode_ = TransformDistortMode::None;
   dragging_transform_ = false;

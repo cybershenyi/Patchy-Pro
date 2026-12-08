@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.26)
 
 project(
   Patchy
-  VERSION 1.48.70
+  VERSION 1.49.71
   DESCRIPTION "A native, PSD-oriented image editor foundation"
   LANGUAGES CXX
 )
@@ -2978,6 +2978,7 @@ if(PATCHY_BUILD_TESTS)
       tests/ui/free_transform_distort_tests.cpp
       tests/ui/free_transform_selection_tests.cpp
       tests/ui/move_selected_pixels_tests.cpp
+      tests/ui/move_box_after_open_tests.cpp
       tests/ui/alignment_tests.cpp
       tests/ui/selection_marquee_lasso_tests.cpp
       tests/ui/selection_marquee_lasso_tests_marquee_geometry.cpp
@@ -3092,6 +3093,7 @@ if(PATCHY_BUILD_TESTS)
       tests/ui/text_outline_tests.cpp
       tests/ui/type_mask_tests.cpp
       tests/ui/no_layer_warning_tests.cpp
+      tests/ui/recent_open_marker_tests.cpp
       tests/ui/scripting_tests.cpp
       tests/ui/scripting_test_support.cpp
       tests/ui/scripting_tests_mutations_text.cpp

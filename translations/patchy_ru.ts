@@ -39252,6 +39252,42 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>Windows-style No Anti-Alias</source>
         <translation>Без сглаживания в стиле Windows</translation>
     </message>
+    <message>
+        <source>Too many Smart Filters</source>
+        <translation>Слишком много смарт-фильтров</translation>
+    </message>
+    <message>
+        <source>Paste Smart Filters</source>
+        <translation>Вставить смарт-фильтры</translation>
+    </message>
+    <message>
+        <source>Pasted Smart Filters</source>
+        <translation>Смарт-фильтры вставлены</translation>
+    </message>
+    <message>
+        <source>Copy Smart Filters</source>
+        <translation>Копировать смарт-фильтры</translation>
+    </message>
+    <message>
+        <source>Move layer mask</source>
+        <translation>Переместить маску слоя</translation>
+    </message>
+    <message>
+        <source>2-up Vertical</source>
+        <translation>2 по вертикали</translation>
+    </message>
+    <message>
+        <source>3-up Vertical</source>
+        <translation>3 по вертикали</translation>
+    </message>
+    <message>
+        <source>2-up Horizontal</source>
+        <translation>2 по горизонтали</translation>
+    </message>
+    <message>
+        <source>3-up Horizontal</source>
+        <translation>3 по горизонтали</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

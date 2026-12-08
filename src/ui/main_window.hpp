@@ -1053,7 +1053,7 @@ private:
   void float_all_documents();
   // Photoshop's arrange semantics: both float every document first, then lay the
   // float windows out over the document workspace (grid / staggered stack).
-  void tile_float_windows();
+  void tile_float_windows(std::size_t limit = 0, bool stacked = false);
   void cascade_float_windows();
   // The region Tile/Cascade (and new floats) arrange windows over: the tab-widget
   // area in global coordinates, so the tool palette, options bar, and panels stay
@@ -2035,6 +2035,10 @@ private:
   [[nodiscard]] bool commit_smart_filter_mask_edit(
       CanvasWidget* source_canvas, LayerId layer_id, QString undo_text,
       PixelBuffer pixels);
+  std::vector<SmartFilterEntry> copied_smart_filters_;
+  bool can_paste_smart_filters(LayerId target) const;
+  void paste_smart_filters(LayerId target, std::span<const SmartFilterEntry> entries);
+  void copy_smart_filter_to_layer(LayerId source, std::size_t index, LayerId target);
   void duplicate_smart_filter(LayerId layer_id,
                               std::size_t execution_index);
   void move_smart_filter(LayerId layer_id, std::size_t execution_index,
@@ -2117,7 +2121,7 @@ private:
                                        std::optional<LayerId> restore_active_layer);
   void remove_adjustment_layer_preview(std::optional<LayerId>& preview_id,
                                        std::optional<LayerId> restore_active_layer);
-  void copy_layer_mask(LayerId source, LayerId target);
+  void transfer_layer_mask(LayerId source, LayerId target, bool copy);
   void create_adjustment_layer(QString label, const AdjustmentSettings& settings, bool clip_to_active = false);
   void edit_active_adjustment_layer();
   // Runs the settings dialog of `original`'s kind (Levels, Curves, ...). `preview` shows

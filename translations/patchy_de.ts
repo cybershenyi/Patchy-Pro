@@ -39110,6 +39110,42 @@ Dies kann nicht rückgängig gemacht werden. Die Dateien selbst werden nicht gel
         <source>Windows-style No Anti-Alias</source>
         <translation>Ohne Kantenglättung wie unter Windows</translation>
     </message>
+    <message>
+        <source>Too many Smart Filters</source>
+        <translation>Zu viele Smartfilter</translation>
+    </message>
+    <message>
+        <source>Paste Smart Filters</source>
+        <translation>Smartfilter einfügen</translation>
+    </message>
+    <message>
+        <source>Pasted Smart Filters</source>
+        <translation>Smartfilter eingefügt</translation>
+    </message>
+    <message>
+        <source>Copy Smart Filters</source>
+        <translation>Smartfilter kopieren</translation>
+    </message>
+    <message>
+        <source>Move layer mask</source>
+        <translation>Ebenenmaske verschieben</translation>
+    </message>
+    <message>
+        <source>2-up Vertical</source>
+        <translation>2 vertikal</translation>
+    </message>
+    <message>
+        <source>3-up Vertical</source>
+        <translation>3 vertikal</translation>
+    </message>
+    <message>
+        <source>2-up Horizontal</source>
+        <translation>2 horizontal</translation>
+    </message>
+    <message>
+        <source>3-up Horizontal</source>
+        <translation>3 horizontal</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

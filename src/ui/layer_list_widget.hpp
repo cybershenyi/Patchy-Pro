@@ -68,7 +68,14 @@ class LayerListWidget final : public QListWidget, public QAbstractNativeEventFil
 public:
   explicit LayerListWidget(QWidget* parent = nullptr);
 
-  void set_mask_copy_callback(std::function<void(LayerId,LayerId)> callback) { mask_copy_ = std::move(callback); }
+  void set_smart_filter_copy_callbacks(std::function<bool(LayerId)> can_paste,
+                                      std::function<void(LayerId, std::size_t, LayerId)> copy) {
+    can_paste_smart_filter_ = std::move(can_paste);
+    copy_smart_filter_ = std::move(copy);
+  }
+  void set_mask_transfer_callback(std::function<void(LayerId, LayerId, bool)> callback) {
+    transfer_mask_ = std::move(callback);
+  }
   void set_drop_finished_callback(std::function<void()> callback);
   // Stamped on every drag's mime data (kLayerDragSourceSessionMimeType) so a
   // drop on another document can resolve the ids; 0 means no document.
@@ -294,7 +301,10 @@ private:
   // (GitHub issue 594).
   std::optional<LayerId> range_anchor_layer_id_;
   std::vector<LayerId> dragged_layer_ids_;
-  std::function<void(LayerId,LayerId)> mask_copy_;
+  std::function<bool(LayerId)> can_paste_smart_filter_;
+  std::function<void(LayerId, std::size_t, LayerId)> copy_smart_filter_;
+  std::optional<std::pair<LayerId, std::size_t>> dragged_smart_filter_;
+  std::function<void(LayerId, LayerId, bool)> transfer_mask_;
   std::optional<LayerId> dragged_mask_;
   std::int64_t drag_source_session_id_{0};
   std::optional<DropTarget> drop_preview_;

@@ -38968,6 +38968,42 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>Windows-style No Anti-Alias</source>
         <translation>Windows 스타일 앤티앨리어싱 없음</translation>
     </message>
+    <message>
+        <source>Too many Smart Filters</source>
+        <translation>스마트 필터가 너무 많습니다</translation>
+    </message>
+    <message>
+        <source>Paste Smart Filters</source>
+        <translation>스마트 필터 붙여넣기</translation>
+    </message>
+    <message>
+        <source>Pasted Smart Filters</source>
+        <translation>스마트 필터를 붙여넣었습니다</translation>
+    </message>
+    <message>
+        <source>Copy Smart Filters</source>
+        <translation>스마트 필터 복사</translation>
+    </message>
+    <message>
+        <source>Move layer mask</source>
+        <translation>레이어 마스크 이동</translation>
+    </message>
+    <message>
+        <source>2-up Vertical</source>
+        <translation>2개 세로</translation>
+    </message>
+    <message>
+        <source>3-up Vertical</source>
+        <translation>3개 세로</translation>
+    </message>
+    <message>
+        <source>2-up Horizontal</source>
+        <translation>2개 가로</translation>
+    </message>
+    <message>
+        <source>3-up Horizontal</source>
+        <translation>3개 가로</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

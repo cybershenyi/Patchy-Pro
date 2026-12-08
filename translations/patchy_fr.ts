@@ -39110,6 +39110,42 @@ Cette action est irréversible. Les fichiers eux-mêmes ne sont pas supprimés.<
         <source>Windows-style No Anti-Alias</source>
         <translation>Sans anticrénelage, style Windows</translation>
     </message>
+    <message>
+        <source>Too many Smart Filters</source>
+        <translation>Trop de filtres dynamiques</translation>
+    </message>
+    <message>
+        <source>Paste Smart Filters</source>
+        <translation>Coller les filtres dynamiques</translation>
+    </message>
+    <message>
+        <source>Pasted Smart Filters</source>
+        <translation>Filtres dynamiques collés</translation>
+    </message>
+    <message>
+        <source>Copy Smart Filters</source>
+        <translation>Copier les filtres dynamiques</translation>
+    </message>
+    <message>
+        <source>Move layer mask</source>
+        <translation>Déplacer le masque de calque</translation>
+    </message>
+    <message>
+        <source>2-up Vertical</source>
+        <translation>2 vignettes verticales</translation>
+    </message>
+    <message>
+        <source>3-up Vertical</source>
+        <translation>3 vignettes verticales</translation>
+    </message>
+    <message>
+        <source>2-up Horizontal</source>
+        <translation>2 vignettes horizontales</translation>
+    </message>
+    <message>
+        <source>3-up Horizontal</source>
+        <translation>3 vignettes horizontales</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

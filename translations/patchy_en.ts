@@ -39020,6 +39020,42 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>Windows-style No Anti-Alias</source>
         <translation>Windows-style No Anti-Alias</translation>
     </message>
+    <message>
+        <source>Too many Smart Filters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paste Smart Filters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pasted Smart Filters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy Smart Filters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move layer mask</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>2-up Vertical</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>3-up Vertical</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>2-up Horizontal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>3-up Horizontal</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

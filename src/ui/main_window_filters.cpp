@@ -2301,6 +2301,65 @@ bool MainWindow::commit_smart_filter_mask_edit(
   return true;
 }
 
+bool MainWindow::can_paste_smart_filters(LayerId target) const {
+  if (!has_active_document()) {
+    return false;
+  }
+  const auto& doc = document();
+  const auto* layer = doc.find_layer(target);
+  if (!layer || !layer_is_smart_object(*layer) ||
+      !smart_object_lock_allows_smart_filter_edits(smart_object_lock_reason(*layer)) ||
+      (layer_effective_lock_flags(doc.layers(), target) & kLayerLockImagePixels) != kLayerLockNone) {
+    return false;
+  }
+  const auto* stack = layer->smart_filter_stack();
+  return stack ? stack->support == SmartFilterStackSupport::Supported
+               : std::uint64_t(doc.width()) * doc.height() <= psd::kMaximumEditableSmartFilterMaskPixels;
+}
+
+void MainWindow::paste_smart_filters(LayerId target, std::span<const SmartFilterEntry> entries) {
+  if (entries.empty() || !can_paste_smart_filters(target)) {
+    return;
+  }
+  const auto* current = std::as_const(document()).find_layer(target)->smart_filter_stack();
+  SmartFilterStack candidate;
+  if (current) {
+    candidate = *current;
+  } else {
+    candidate.mask = new_smart_filter_stack_mask(document(), nullptr);
+  }
+  const auto existing_count = candidate.entries.size();
+  constexpr std::size_t max_entries = 64;
+  if (existing_count + entries.size() > max_entries) {
+    show_status_error(tr("Too many Smart Filters"));
+    return;
+  }
+  candidate.entries.insert(candidate.entries.end(), entries.begin(), entries.end());
+  std::vector<std::optional<std::size_t>> sources(candidate.entries.size());
+  for (std::size_t index = 0; index < existing_count; ++index) {
+    sources[index] = index;
+  }
+  if (!commit_smart_filter_stack_edit(target, std::move(candidate), std::move(sources),
+                                     tr("Paste Smart Filters"), tr("Pasted Smart Filters"))) {
+    show_status_error(tr("This Smart Filter descriptor cannot be edited safely"));
+  }
+}
+
+void MainWindow::copy_smart_filter_to_layer(LayerId source, std::size_t index, LayerId target) {
+  if (!has_active_document() || source == target) {
+    return;
+  }
+  const auto* layer = std::as_const(document()).find_layer(source);
+  const auto* stack = layer ? layer->smart_filter_stack() : nullptr;
+  if (!stack || index >= stack->entries.size() ||
+      stack->entries[index].kind == SmartFilterKind::Unsupported) {
+    return;
+  }
+  auto entry = stack->entries[index];
+  entry.enabled = entry.enabled && stack->enabled;
+  paste_smart_filters(target, std::span(&entry, 1));
+}
+
 void MainWindow::duplicate_smart_filter(LayerId layer_id,
                                         std::size_t execution_index) {
   if (!has_active_document()) {

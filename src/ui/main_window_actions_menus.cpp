@@ -3456,6 +3456,30 @@ void MainWindow::build_menu_bar_actions(ActionBuildContext& ctx) {
   connect(tile_windows_action_, &QAction::triggered, this, [this] { tile_float_windows(); });
   register_document_action(tile_windows_action_);
 
+#ifndef Q_OS_WASM
+  struct TilePreset {
+    const char* label;
+    const char* name;
+    std::size_t count;
+    bool stacked;
+  };
+  for (const auto& preset : {
+           TilePreset{QT_TR_NOOP("2-up Vertical"), "windowTileTwoVerticalAction", 2, false},
+           TilePreset{QT_TR_NOOP("3-up Vertical"), "windowTileThreeVerticalAction", 3, false},
+           TilePreset{QT_TR_NOOP("2-up Horizontal"), "windowTileTwoHorizontalAction", 2, true},
+           TilePreset{QT_TR_NOOP("3-up Horizontal"), "windowTileThreeHorizontalAction", 3, true},
+       }) {
+    auto* action = window_arrange_menu->addAction(tr(preset.label));
+    action->setObjectName(QString::fromLatin1(preset.name));
+    bind_action_text(action, preset.label);
+    connect(action, &QAction::triggered, this,
+            [this, preset] { tile_float_windows(preset.count, preset.stacked); });
+    connect(window_arrange_menu, &QMenu::aboutToShow, action, [this, action, preset] {
+      action->setEnabled(sessions_.size() >= preset.count && !preview_dialog_edit_locked());
+    });
+  }
+#endif
+
   cascade_windows_action_ = window_arrange_menu->addAction(tr("Ca&scade"));
   cascade_windows_action_->setObjectName(QStringLiteral("windowCascadeAction"));
   bind_action_text(cascade_windows_action_, QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Ca&scade"));

@@ -124,6 +124,7 @@
 #include <QStyleOptionSpinBox>
 #include <QVersionNumber>
 #include <QTabWidget>
+#include <QGridLayout>
 #include <QTemporaryDir>
 #include <QTextBlock>
 #include <QTextEdit>
@@ -4644,11 +4645,11 @@ public:
     QEventLoop wait; QTimer::singleShot(400,&wait,&QEventLoop::quit); wait.exec();
     const auto& doc=std::as_const(w).document();
     require(doc.find_layer(target)->mask().has_value() && !doc.find_layer(source)->mask(),"deep blend affects second layer alone");
-    w.copy_layer_mask(target,source);
+    w.transfer_layer_mask(target,source,true);
     require(doc.find_layer(source)->mask().has_value(),"copy creates destination mask");
     const auto revision=doc.find_layer(source)->content_revision();
     QTimer::singleShot(0,[]{ if(auto* box=qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) box->reject(); });
-    w.copy_layer_mask(target,source);
+    w.transfer_layer_mask(target,source,true);
     require(revision==doc.find_layer(source)->content_revision(),"cancel preserves destination mask");
     w.undo();
     require(!doc.find_layer(source)->mask() && doc.find_layer(target)->mask(),"undo copy retains original mask");
@@ -5371,6 +5372,114 @@ public:
     clear->trigger();
     require(std::as_const(window).document().find_layer(base), "explicit Clear keeps the layer");
     std::cout << "PASS Shift selection brush strokes and Delete versus explicit Clear" << std::endl;
+  }
+
+  static void check_document_tile_presets() {
+    MainWindow window;
+    window.resize(1200, 800);
+    window.show();
+    for (int index = 1; index <= 4; ++index) {
+      Document document(40, 40, PixelFormat::rgba8());
+      document.add_pixel_layer("Image", PixelBuffer(40, 40, PixelFormat::rgba8()));
+      window.add_document_session(std::move(document), QString::number(index));
+    }
+    const auto* active = window.active_session();
+    for (const auto& [name, count, stacked] : {
+             std::tuple{"windowTileTwoVerticalAction", 2, false},
+             std::tuple{"windowTileThreeVerticalAction", 3, false},
+             std::tuple{"windowTileTwoHorizontalAction", 2, true},
+             std::tuple{"windowTileThreeHorizontalAction", 3, true},
+         }) {
+      auto* action = window.findChild<QAction*>(QString::fromLatin1(name));
+      require(action && action->isEnabled(), name);
+      action->trigger();
+      QApplication::processEvents();
+      auto* page = window.document_tabs_->findChild<QWidget*>(QStringLiteral("documentTilePage"));
+      auto* grid = page ? qobject_cast<QGridLayout*>(page->layout()) : nullptr;
+      require(grid && grid->count() == count, "tile the requested number of documents");
+      for (int index = 0; index < count; ++index) {
+        const auto* tile = grid->itemAtPosition(stacked ? index : 0, stacked ? 0 : index);
+        require(tile && tile->widget() && tile->widget()->isVisible(), "lay tiles out along the requested axis");
+      }
+      require(window.active_session() == active && window.sessions_.size() == 4,
+              "keep the active document and all four documents open");
+    }
+    std::cout << "PASS 2-up and 3-up in both directions" << std::endl;
+  }
+
+  static void check_filter_and_mask_transfer(const QString& dir) {
+    MainWindow window;
+    Document document(90, 80, PixelFormat::rgba8());
+    PixelBuffer pixels(90, 80, PixelFormat::rgba8());
+    pixels.clear(255U);
+    const auto source_pixels = document.add_pixel_layer("Source", pixels).id();
+    const auto target_pixels = document.add_pixel_layer("Target", pixels).id();
+    window.add_document_session(std::move(document), "Filter and mask transfer");
+    window.show();
+    QApplication::processEvents();
+    const auto make_smart = [&](LayerId id) {
+      window.select_layers_in_layer_list({id}, id);
+      require(window.convert_layers_to_smart_object({id}), "create a Smart Object");
+      return window.document().active_layer_id().value();
+    };
+    const auto source = make_smart(source_pixels);
+    const auto target = make_smart(target_pixels);
+    const auto& doc = std::as_const(window).document();
+    const auto stack = [&](LayerId id) { return doc.find_layer(id)->smart_filter_stack(); };
+    SmartFilterEntry blur;
+    blur.kind = SmartFilterKind::GaussianBlur;
+    blur.parameters = GaussianBlurSmartFilter{3.5};
+    window.paste_smart_filters(source, std::span(&blur, 1));
+    require(stack(source) && stack(source)->entries.size() == 1, "author the source filter");
+    window.copy_smart_filter_to_layer(source, 0, target);
+    require(stack(target) && stack(target)->entries.size() == 1, "copy onto an empty Smart Object");
+    const auto use_context_action = [&](LayerId id, const char* name) {
+      window.select_layers_in_layer_list({id}, id);
+      bool triggered = false;
+      QTimer::singleShot(20, &window, [&] {
+        auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+        if (!menu) return;
+        auto* smart_menu = menu->findChild<QMenu*>(QStringLiteral("layerContextSmartObjectsMenu"));
+        if (auto* action = smart_menu ? smart_menu->findChild<QAction*>(QString::fromLatin1(name)) : nullptr;
+            action && action->isEnabled()) {
+          action->trigger();
+          triggered = true;
+        }
+        menu->close();
+      });
+      window.show_layer_context_menu({-1, -1});
+      require(triggered, name);
+    };
+    use_context_action(source, "layerContextCopySmartFiltersAction");
+    use_context_action(target, "layerContextPasteSmartFiltersAction");
+    require(stack(target)->entries.size() == 2 && stack(source)->entries.size() == 1,
+            "paste appends independently of the source");
+    window.undo();
+    require(stack(target) && stack(target)->entries.size() == 1, "undo only the last paste");
+    const auto file = dir + "/transferred-smart-filters.psd";
+    require(window.save_document_to_path(file), "save cross-layer Smart Filter as PSD");
+    const auto reopened = psd::DocumentIo::read_file(file.toStdString());
+    std::size_t copied_filters = 0;
+    for (const auto& layer : reopened.layers()) {
+      if (const auto* filters = layer.smart_filter_stack(); filters && filters->entries.size() == 1) {
+        const auto* gaussian = std::get_if<GaussianBlurSmartFilter>(&filters->entries.front().parameters);
+        if (gaussian && gaussian->radius_pixels == 3.5) ++copied_filters;
+      }
+    }
+    require(copied_filters == 2, "both filters survive PSD reopen with the same radius");
+
+    PixelBuffer coverage(7, 9, PixelFormat::gray8());
+    coverage.clear(137U);
+    window.document().find_layer(source)->set_mask(LayerMask{Rect{3, 4, 7, 9}, coverage, 0U, false});
+    window.transfer_layer_mask(source, target, false);
+    require(!doc.find_layer(source)->mask() && doc.find_layer(target)->mask(),
+            "plain drag transfers the mask");
+    require(doc.find_layer(target)->mask()->pixels.data()[0] == 137U, "transferred mask keeps its coverage");
+    window.undo();
+    require(doc.find_layer(source)->mask() && !doc.find_layer(target)->mask(), "undo restores both masks");
+    window.transfer_layer_mask(source, target, true);
+    require(doc.find_layer(source)->mask() && doc.find_layer(target)->mask(), "Option drag copies the mask");
+    std::cout << "PASS Smart Filter copy, paste, PSD reopen and mask transfer, copy, undo" << std::endl;
   }
 
   static void check_fill_double_click() {
@@ -7214,6 +7323,14 @@ int main(int argc, char **argv) {
     if(argc==2 && QByteArray(argv[1])=="--check-latest-controls"){patchy::ui::StudioActionTest::check_latest_controls();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-fill-separate-selections"){patchy::ui::StudioActionTest::check_fill_separate_selections();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-selection-brush-delete"){patchy::ui::StudioActionTest::check_selection_brush_and_bitmap_delete();return 0;}
+    if (argc == 2 && QByteArray(argv[1]) == "--check-document-tile-presets") {
+      patchy::ui::StudioActionTest::check_document_tile_presets();
+      return 0;
+    }
+    if (argc == 2 && QByteArray(argv[1]) == "--check-filter-and-mask-transfer") {
+      patchy::ui::StudioActionTest::check_filter_and_mask_transfer(tmp.path());
+      return 0;
+    }
     if(argc==2 && QByteArray(argv[1])=="--check-fill-double-click"){patchy::ui::StudioActionTest::check_fill_double_click();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-big-bang-copy-editor"){patchy::ui::StudioActionTest::check_big_bang_copy_editor();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-picker-style-ux"){patchy::ui::StudioActionTest::check_picker_drag_and_layer_styles();return 0;}

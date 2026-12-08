@@ -39110,6 +39110,42 @@ Esta ação não pode ser desfeita. Os arquivos em si não são excluídos.</tra
         <source>Windows-style No Anti-Alias</source>
         <translation>Sem suavização no estilo do Windows</translation>
     </message>
+    <message>
+        <source>Too many Smart Filters</source>
+        <translation>Filtros inteligentes em excesso</translation>
+    </message>
+    <message>
+        <source>Paste Smart Filters</source>
+        <translation>Colar filtros inteligentes</translation>
+    </message>
+    <message>
+        <source>Pasted Smart Filters</source>
+        <translation>Filtros inteligentes colados</translation>
+    </message>
+    <message>
+        <source>Copy Smart Filters</source>
+        <translation>Copiar filtros inteligentes</translation>
+    </message>
+    <message>
+        <source>Move layer mask</source>
+        <translation>Mover máscara de camada</translation>
+    </message>
+    <message>
+        <source>2-up Vertical</source>
+        <translation>2 na vertical</translation>
+    </message>
+    <message>
+        <source>3-up Vertical</source>
+        <translation>3 na vertical</translation>
+    </message>
+    <message>
+        <source>2-up Horizontal</source>
+        <translation>2 na horizontal</translation>
+    </message>
+    <message>
+        <source>3-up Horizontal</source>
+        <translation>3 na horizontal</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

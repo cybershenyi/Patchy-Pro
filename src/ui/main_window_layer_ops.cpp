@@ -2463,13 +2463,16 @@ void MainWindow::add_layer_mask(bool hide) {
                                                   : tr("Added layer mask. Paint with black to hide and white to reveal.")));
 }
 
-void MainWindow::copy_layer_mask(LayerId source_id, LayerId target_id) {
+void MainWindow::transfer_layer_mask(LayerId source_id, LayerId target_id, bool copy) {
   if (!has_active_document() || !canvas_ || source_id == target_id || preview_dialog_edit_locked()) return;
   const auto owner = session().session_id;
   const auto& doc = std::as_const(document());
   const auto* source = doc.find_layer(source_id);
   const auto* target = doc.find_layer(target_id);
-  if (!source || !source->mask() || !target || !layer_kind_takes_layer_mask(*target) || layer_id_locks_image_pixels(target_id)) return;
+  if (!source || !source->mask() || !target || !layer_kind_takes_layer_mask(*target) ||
+      layer_id_locks_image_pixels(target_id) || (!copy && layer_id_locks_image_pixels(source_id))) {
+    return;
+  }
   if (target->mask()) {
     const auto answer = show_warning_message(this, tr("Replace layer mask?"),
         tr("Replace the destination layer's existing mask?"), QMessageBox::Yes | QMessageBox::Cancel,
@@ -2478,10 +2481,31 @@ void MainWindow::copy_layer_mask(LayerId source_id, LayerId target_id) {
   }
   source = std::as_const(document()).find_layer(source_id);
   auto* destination = document().find_layer(target_id);
-  if (!source || !source->mask() || !destination || layer_id_locks_image_pixels(target_id)) return;
+  if (!source || !source->mask() || !destination || !layer_kind_takes_layer_mask(*destination) ||
+      preview_dialog_edit_locked() || layer_id_locks_image_pixels(target_id) ||
+      (!copy && layer_id_locks_image_pixels(source_id))) {
+    return;
+  }
   const auto mask = *source->mask();
-  push_undo_snapshot(tr("Copy layer mask"));
+  const auto link = source->metadata().find(kLayerMetadataMaskLinked);
+  const auto link_value = link == source->metadata().end() ? std::nullopt
+                                                          : std::optional(link->second);
+  push_undo_snapshot(copy ? tr("Copy layer mask") : tr("Move layer mask"));
   destination->set_mask(mask);
+  if (link_value) {
+    destination->metadata()[kLayerMetadataMaskLinked] = *link_value;
+  } else {
+    destination->metadata().erase(kLayerMetadataMaskLinked);
+  }
+  if (!copy) {
+    auto* origin = document().find_layer(source_id);
+    origin->clear_mask();
+    origin->metadata().erase(kLayerMetadataMaskLinked);
+    if (document().active_layer_id() == source_id &&
+        canvas_->layer_edit_target() == CanvasWidget::LayerEditTarget::Mask) {
+      set_layer_edit_target_ui(CanvasWidget::LayerEditTarget::Content, false);
+    }
+  }
   canvas_->invalidate_mask_display();
   canvas_->document_changed();
   refresh_layer_list_keeping_selection();
@@ -5152,6 +5176,32 @@ void MainWindow::show_layer_context_menu(QPoint position) {
                          layer_smart_object_export_action_}) {
       if (action != nullptr) {
         smart_objects_menu->addAction(action);
+      }
+      if (action == layer_smart_object_via_copy_action_ && active_id.has_value()) {
+        const auto id = *active_id;
+        const auto* stack = active_layer ? active_layer->smart_filter_stack() : nullptr;
+        auto* copy = smart_objects_menu->addAction(tr("Copy Smart Filters"));
+        copy->setObjectName(QStringLiteral("layerContextCopySmartFiltersAction"));
+        copy->setEnabled(stack && !stack->entries.empty() &&
+                         std::none_of(stack->entries.begin(), stack->entries.end(), [](const auto& entry) {
+                           return entry.kind == SmartFilterKind::Unsupported;
+                         }));
+        connect(copy, &QAction::triggered, this, [this, id] {
+          if (!has_active_document()) return;
+          const auto* layer = std::as_const(document()).find_layer(id);
+          const auto* source_stack = layer ? layer->smart_filter_stack() : nullptr;
+          if (!source_stack) return;
+          copied_smart_filters_ = source_stack->entries;
+          if (!source_stack->enabled) {
+            for (auto& entry : copied_smart_filters_) entry.enabled = false;
+          }
+        });
+        auto* paste = smart_objects_menu->addAction(tr("Paste Smart Filters"));
+        paste->setObjectName(QStringLiteral("layerContextPasteSmartFiltersAction"));
+        paste->setEnabled(!copied_smart_filters_.empty() && can_paste_smart_filters(id));
+        connect(paste, &QAction::triggered, this, [this, id] {
+          paste_smart_filters(id, copied_smart_filters_);
+        });
       }
     }
     smart_objects_menu->addSeparator();

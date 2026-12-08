@@ -39110,6 +39110,42 @@ Y: %2
         <source>Windows-style No Anti-Alias</source>
         <translation>ללא החלקת קצוות בסגנון Windows</translation>
     </message>
+    <message>
+        <source>Too many Smart Filters</source>
+        <translation>יותר מדי מסננים חכמים</translation>
+    </message>
+    <message>
+        <source>Paste Smart Filters</source>
+        <translation>הדבקת מסננים חכמים</translation>
+    </message>
+    <message>
+        <source>Pasted Smart Filters</source>
+        <translation>המסננים החכמים הודבקו</translation>
+    </message>
+    <message>
+        <source>Copy Smart Filters</source>
+        <translation>העתקת מסננים חכמים</translation>
+    </message>
+    <message>
+        <source>Move layer mask</source>
+        <translation>העברת מסכת שכבה</translation>
+    </message>
+    <message>
+        <source>2-up Vertical</source>
+        <translation>שני מסמכים אנכית</translation>
+    </message>
+    <message>
+        <source>3-up Vertical</source>
+        <translation>שלושה מסמכים אנכית</translation>
+    </message>
+    <message>
+        <source>2-up Horizontal</source>
+        <translation>שני מסמכים אופקית</translation>
+    </message>
+    <message>
+        <source>3-up Horizontal</source>
+        <translation>שלושה מסמכים אופקית</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

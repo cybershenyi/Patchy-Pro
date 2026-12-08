@@ -38968,6 +38968,42 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>Windows-style No Anti-Alias</source>
         <translation>仿 Windows 无抗锯齿</translation>
     </message>
+    <message>
+        <source>Too many Smart Filters</source>
+        <translation>智能滤镜过多</translation>
+    </message>
+    <message>
+        <source>Paste Smart Filters</source>
+        <translation>粘贴智能滤镜</translation>
+    </message>
+    <message>
+        <source>Pasted Smart Filters</source>
+        <translation>已粘贴智能滤镜</translation>
+    </message>
+    <message>
+        <source>Copy Smart Filters</source>
+        <translation>拷贝智能滤镜</translation>
+    </message>
+    <message>
+        <source>Move layer mask</source>
+        <translation>移动图层蒙版</translation>
+    </message>
+    <message>
+        <source>2-up Vertical</source>
+        <translation>双联垂直</translation>
+    </message>
+    <message>
+        <source>3-up Vertical</source>
+        <translation>三联垂直</translation>
+    </message>
+    <message>
+        <source>2-up Horizontal</source>
+        <translation>双联水平</translation>
+    </message>
+    <message>
+        <source>3-up Horizontal</source>
+        <translation>三联水平</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

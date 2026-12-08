@@ -1170,7 +1170,7 @@ QRect MainWindow::document_workspace_global() const {
   return screen() != nullptr ? screen()->availableGeometry() : QRect(0, 0, 1280, 800);
 }
 
-void MainWindow::tile_float_windows() {
+void MainWindow::tile_float_windows(std::size_t limit, bool stacked) {
   if (preview_dialog_edit_locked()) {
     show_preview_dialog_edit_lock_message();
     return;
@@ -1182,6 +1182,30 @@ void MainWindow::tile_float_windows() {
     // Arranging documents around an invisible workspace is meaningless; restore
     // first so the workspace rect below is real.
     showNormal();
+  }
+  auto* previous = active_session();
+  if (limit > sessions_.size()) {
+    return;
+  }
+  std::vector<DocumentSession*> tiles;
+  if (limit == 0) {
+    for (const auto& entry : sessions_) tiles.push_back(entry.get());
+  } else {
+    const auto active = std::find_if(sessions_.begin(), sessions_.end(),
+                                     [previous](const auto& entry) { return entry.get() == previous; });
+    const auto first = active == sessions_.end() ? 0U : static_cast<std::size_t>(active - sessions_.begin());
+    for (std::size_t offset = 0; offset < limit; ++offset) {
+      tiles.push_back(sessions_.at((first + offset) % sessions_.size()).get());
+    }
+    for (const auto& entry : sessions_) {
+      if (entry->float_window && std::find(tiles.begin(), tiles.end(), entry.get()) == tiles.end()) {
+        auto* parent = entry->float_window->parentWidget();
+        if (parent && parent->objectName() == QStringLiteral("documentTilePage")) {
+          parent->layout()->removeWidget(entry->float_window);
+        }
+        dock_document_session(*entry);
+      }
+    }
   }
   auto* page = document_tabs_->findChild<QWidget*>(QStringLiteral("documentTilePage"));
   if (!page) {
@@ -1220,12 +1244,13 @@ void MainWindow::tile_float_windows() {
     const QSignalBlocker guard(document_tabs_);
     document_tabs_->setCurrentWidget(page);
   }
-  auto* previous = active_session();
   document_tabs_->setProperty("arrangingTiles", true);
   auto* grid = qobject_cast<QGridLayout*>(page->layout());
-  const int columns = static_cast<int>(std::ceil(std::sqrt(static_cast<double>(sessions_.size()))));
+  const int columns = limit == 0
+                          ? static_cast<int>(std::ceil(std::sqrt(static_cast<double>(tiles.size()))))
+                          : stacked ? 1 : static_cast<int>(limit);
   int i = 0;
-  for (const auto& session : sessions_) {
+  for (auto* session : tiles) {
     if (!session->float_window) float_document_session(*session);
     auto* tile = session->float_window;
     if (!tile) continue;
@@ -1275,6 +1300,7 @@ void MainWindow::tile_float_windows() {
     }
     title->setText(session_display_title(*session));
     title->parentWidget()->show();
+    grid->removeWidget(tile);
     grid->addWidget(tile, i / columns, i % columns);
     tile->show();
     ++i;

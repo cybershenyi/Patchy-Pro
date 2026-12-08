@@ -39678,6 +39678,42 @@ Y: %2
         <source>Windows-style No Anti-Alias</source>
         <translation>بلا تنعيم حواف بأسلوب Windows</translation>
     </message>
+    <message>
+        <source>Too many Smart Filters</source>
+        <translation>عدد كبير جدًا من المرشحات الذكية</translation>
+    </message>
+    <message>
+        <source>Paste Smart Filters</source>
+        <translation>لصق المرشحات الذكية</translation>
+    </message>
+    <message>
+        <source>Pasted Smart Filters</source>
+        <translation>تم لصق المرشحات الذكية</translation>
+    </message>
+    <message>
+        <source>Copy Smart Filters</source>
+        <translation>نسخ المرشحات الذكية</translation>
+    </message>
+    <message>
+        <source>Move layer mask</source>
+        <translation>نقل قناع الطبقة</translation>
+    </message>
+    <message>
+        <source>2-up Vertical</source>
+        <translation>عرض مستندين عموديًا</translation>
+    </message>
+    <message>
+        <source>3-up Vertical</source>
+        <translation>عرض ثلاثة مستندات عموديًا</translation>
+    </message>
+    <message>
+        <source>2-up Horizontal</source>
+        <translation>عرض مستندين أفقيًا</translation>
+    </message>
+    <message>
+        <source>3-up Horizontal</source>
+        <translation>عرض ثلاثة مستندات أفقيًا</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

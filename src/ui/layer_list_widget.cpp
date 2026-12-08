@@ -1560,6 +1560,28 @@ void LayerListWidget::startDrag(Qt::DropActions supported_actions) {
     return;
   }
   auto* origin = itemAt(drag_start_position_);
+  if (auto* row = origin ? itemWidget(origin) : nullptr) {
+    const auto global_pos = viewport()->mapToGlobal(drag_start_position_);
+    for (auto* entry : row->findChildren<QWidget*>(QStringLiteral("layerSmartFilterEntryRow"))) {
+      if (!entry->isVisible() || !entry->rect().contains(entry->mapFromGlobal(global_pos))) {
+        continue;
+      }
+      drag_anchor_layer_id_.reset();
+      pending_single_select_on_release_ = false;
+      if ((QApplication::keyboardModifiers() & Qt::AltModifier) != 0) {
+        dragged_smart_filter_.emplace(origin->data(kLayerIdRole).toULongLong(),
+                                     entry->property("smartFilterExecutionIndex").toULongLong());
+        auto* mime = new QMimeData;
+        mime->setData("application/x-patchy-smart-filter", QByteArrayLiteral("1"));
+        QDrag drag(this);
+        drag.setMimeData(mime);
+        drag.exec(Qt::CopyAction);
+        dragged_smart_filter_.reset();
+        stop_auto_scroll();
+      }
+      return;
+    }
+  }
   if (origin && ctrl_click_target(origin, drag_start_position_) == LayerCtrlClickTarget::MaskThumbnail) {
     dragged_mask_ = origin->data(kLayerIdRole).toULongLong();
     const auto previousSession = drag_source_session_id_;
@@ -1567,7 +1589,7 @@ void LayerListWidget::startDrag(Qt::DropActions supported_actions) {
     mime->setData("application/x-patchy-layer-mask", QByteArray::number(qulonglong(*dragged_mask_)));
     QDrag drag(this);
     drag.setMimeData(mime);
-    drag.exec(Qt::CopyAction);
+    drag.exec(Qt::MoveAction | Qt::CopyAction, Qt::MoveAction);
     dragged_mask_.reset();
     drag_anchor_layer_id_.reset();
     pending_single_select_on_release_ = false;
@@ -1613,9 +1635,18 @@ void LayerListWidget::dragEnterEvent(QDragEnterEvent* event) {
     event->ignore();
     return;
   }
+  if (event->mimeData()->hasFormat("application/x-patchy-smart-filter")) {
+    if (event->source() != this || !dragged_smart_filter_) {
+      event->ignore();
+      return;
+    }
+    event->setDropAction(Qt::CopyAction);
+    event->accept();
+    return;
+  }
   if (event->mimeData()->hasFormat("application/x-patchy-layer-mask")) {
     if (event->source() != this || !dragged_mask_) { event->ignore(); return; }
-    event->setDropAction(Qt::CopyAction);
+    event->setDropAction(event->modifiers().testFlag(Qt::AltModifier) ? Qt::CopyAction : Qt::MoveAction);
     event->accept();
     return;
   }
@@ -1648,12 +1679,29 @@ void LayerListWidget::dragMoveEvent(QDragMoveEvent* event) {
     event->ignore();
     return;
   }
+  if (event->mimeData()->hasFormat("application/x-patchy-smart-filter")) {
+    if (event->source() != this || !dragged_smart_filter_) {
+      event->ignore();
+      return;
+    }
+    update_auto_scroll(event->position().toPoint());
+    auto* row = itemAt(drop_viewport_position(*event));
+    const auto target = row ? row->data(kLayerIdRole).toULongLong() : 0;
+    if (!target || target == dragged_smart_filter_->first ||
+        !can_paste_smart_filter_ || !can_paste_smart_filter_(target)) {
+      event->ignore();
+      return;
+    }
+    event->setDropAction(Qt::CopyAction);
+    event->accept();
+    return;
+  }
   if (event->mimeData()->hasFormat("application/x-patchy-layer-mask")) {
     if (event->source() != this || !dragged_mask_) { event->ignore(); return; }
     auto* row = itemAt(drop_viewport_position(*event));
     const auto target = row ? row->data(kLayerIdRole).toULongLong() : 0;
     if (!target || target == *dragged_mask_) { event->ignore(); return; }
-    event->setDropAction(Qt::CopyAction);
+    event->setDropAction(event->modifiers().testFlag(Qt::AltModifier) ? Qt::CopyAction : Qt::MoveAction);
     event->accept();
     return;
   }
@@ -1694,6 +1742,29 @@ void LayerListWidget::dropEvent(QDropEvent* event) {
   }
   stop_auto_scroll();
   clear_drop_preview();
+  if (event->mimeData()->hasFormat("application/x-patchy-smart-filter")) {
+    if (event->source() != this || !dragged_smart_filter_) {
+      event->ignore();
+      return;
+    }
+    auto* row = itemAt(drop_viewport_position(*event));
+    const auto target = row ? row->data(kLayerIdRole).toULongLong() : 0;
+    if (!target || target == dragged_smart_filter_->first ||
+        !can_paste_smart_filter_ || !can_paste_smart_filter_(target)) {
+      event->ignore();
+      return;
+    }
+    const auto [source, index] = *dragged_smart_filter_;
+    const auto session = drag_source_session_id_;
+    QTimer::singleShot(0, this, [this, session, source, index, target] {
+      if (copy_smart_filter_ && session == drag_source_session_id_) {
+        copy_smart_filter_(source, index, target);
+      }
+    });
+    event->setDropAction(Qt::CopyAction);
+    event->accept();
+    return;
+  }
   if (event->mimeData()->hasFormat("application/x-patchy-layer-mask")) {
     if (event->source() != this || !dragged_mask_) { event->ignore(); return; }
     auto* row = itemAt(drop_viewport_position(*event));
@@ -1701,10 +1772,13 @@ void LayerListWidget::dropEvent(QDropEvent* event) {
     if (!target || target == *dragged_mask_) { event->ignore(); return; }
     const auto source = *dragged_mask_;
     const auto owner = drag_source_session_id_;
-    QTimer::singleShot(0,this,[this,owner,source,target] {
-      if (mask_copy_ && owner == drag_source_session_id_) mask_copy_(source,target);
+    const bool copy = event->modifiers().testFlag(Qt::AltModifier);
+    QTimer::singleShot(0, this, [this, owner, source, target, copy] {
+      if (transfer_mask_ && owner == drag_source_session_id_) {
+        transfer_mask_(source, target, copy);
+      }
     });
-    event->setDropAction(Qt::CopyAction);
+    event->setDropAction(event->modifiers().testFlag(Qt::AltModifier) ? Qt::CopyAction : Qt::MoveAction);
     event->accept();
     return;
   }

@@ -39252,6 +39252,42 @@ Tej operacji nie można cofnąć. Same pliki nie zostaną usunięte.</translatio
         <source>Windows-style No Anti-Alias</source>
         <translation>Bez wygładzania w stylu Windows</translation>
     </message>
+    <message>
+        <source>Too many Smart Filters</source>
+        <translation>Za dużo inteligentnych filtrów</translation>
+    </message>
+    <message>
+        <source>Paste Smart Filters</source>
+        <translation>Wklej inteligentne filtry</translation>
+    </message>
+    <message>
+        <source>Pasted Smart Filters</source>
+        <translation>Wklejono inteligentne filtry</translation>
+    </message>
+    <message>
+        <source>Copy Smart Filters</source>
+        <translation>Kopiuj inteligentne filtry</translation>
+    </message>
+    <message>
+        <source>Move layer mask</source>
+        <translation>Przenieś maskę warstwy</translation>
+    </message>
+    <message>
+        <source>2-up Vertical</source>
+        <translation>2 w pionie</translation>
+    </message>
+    <message>
+        <source>3-up Vertical</source>
+        <translation>3 w pionie</translation>
+    </message>
+    <message>
+        <source>2-up Horizontal</source>
+        <translation>2 w poziomie</translation>
+    </message>
+    <message>
+        <source>3-up Horizontal</source>
+        <translation>3 w poziomie</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

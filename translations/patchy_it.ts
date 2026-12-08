@@ -39110,6 +39110,42 @@ L&apos;operazione non può essere annullata. I file stessi non vengono eliminati
         <source>Windows-style No Anti-Alias</source>
         <translation>Senza antialiasing in stile Windows</translation>
     </message>
+    <message>
+        <source>Too many Smart Filters</source>
+        <translation>Troppi filtri avanzati</translation>
+    </message>
+    <message>
+        <source>Paste Smart Filters</source>
+        <translation>Incolla filtri avanzati</translation>
+    </message>
+    <message>
+        <source>Pasted Smart Filters</source>
+        <translation>Filtri avanzati incollati</translation>
+    </message>
+    <message>
+        <source>Copy Smart Filters</source>
+        <translation>Copia filtri avanzati</translation>
+    </message>
+    <message>
+        <source>Move layer mask</source>
+        <translation>Sposta maschera di livello</translation>
+    </message>
+    <message>
+        <source>2-up Vertical</source>
+        <translation>2 in verticale</translation>
+    </message>
+    <message>
+        <source>3-up Vertical</source>
+        <translation>3 in verticale</translation>
+    </message>
+    <message>
+        <source>2-up Horizontal</source>
+        <translation>2 in orizzontale</translation>
+    </message>
+    <message>
+        <source>3-up Horizontal</source>
+        <translation>3 in orizzontale</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

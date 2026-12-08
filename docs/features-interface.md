@@ -34,6 +34,7 @@ The floating AI Assistant grows with the prompt. OneStep opens by default, shows
 
 - Drag a numeric field or its label to adjust the value. On platforms that support pointer wrapping, the drag can continue across screen edges until it reaches the field's limit.
 - **Panels**: group panels into tabs (drag, reorder) and collapse them; Window > Show Panel Titles hides the title rows of open panels to give them more room (tab groups keep their tabs, collapsed panels keep their row)
+- **Document arrangement**: tile documents side by side or stacked with the 2-up and 3-up presets. Each pane has a compact title row above its canvas.
 - **Assets panel** (Window > Assets): keep layers for reuse in any document. Add the selected layers (pixel, text, shape, groups, Smart Objects, with their masks and styles) or drag them in from the Layers panel, sort them into categories and search by name; drag an asset onto a canvas or a document tab, or double-click it, to place an independent, still editable copy. Assets are stored on your computer only
 - **Color panel**: hue cube with hex and RGB boxes (right-click sets background, also in the Foreground Color window) or RGB/HSB/CMYK sliders (gear)
 - **Layers panel**

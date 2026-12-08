@@ -742,6 +742,8 @@ bool MainWindow::close_document_tab(int index) {
       show_preview_dialog_edit_lock_message();
       return false;
     }
+    const auto* active = active_session();
+    const auto active_id = active ? active->session_id : std::int64_t{0};
     std::vector<std::int64_t> tiled;
     for (const auto& session : sessions_) {
       if (session->float_window && session->float_window->parentWidget() == page)
@@ -750,6 +752,7 @@ bool MainWindow::close_document_tab(int index) {
     for (auto id = tiled.rbegin(); id != tiled.rend(); ++id) {
       if (auto* session = session_with_id(*id)) dock_document_session(*session);
     }
+    if (auto* session = session_with_id(active_id)) activate_document_session(*session);
     return true;
   }
   auto* target_session = session_for_canvas(dynamic_cast<CanvasWidget*>(page));
@@ -1272,6 +1275,8 @@ void MainWindow::tile_float_windows(std::size_t limit, bool stacked) {
       title->setFocusPolicy(Qt::NoFocus);
       title->setStyleSheet("text-align:left;padding:3px 8px");
       auto* heading = new QWidget(tile);
+      // Keep the title row at its size hint so the canvas takes the extra height.
+      heading->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
       auto* row = new QHBoxLayout(heading);
       row->setContentsMargins(4,0,4,0);
       row->setSpacing(3);

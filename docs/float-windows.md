@@ -72,16 +72,16 @@ window, checks that the icon still opens the system menu and saves
   session id, never a window pointer. While the drag hovers the zone, a translucent
   palette-Highlight overlay (`floatDockHighlight`, mouse-transparent, lazily created)
   lights the strip so the user can see that releasing will dock.
-- **Window > Arrange > Float All in Windows / Tile / Cascade**: Photoshop's arrange semantics.
-  Tile and Cascade first float every document, then lay the float windows out over the
-  DOCUMENT WORKSPACE (`document_workspace_global()`: the tab-widget area, so the tool
-  palette, options bar, and panels stay visible; falls back to the screen's work area
-  when the workspace is degenerate) as a near-square grid / staggered stack at 60% size,
-  restoring a minimized main window first so the workspace rect is real. New floats also spawn cascaded from the workspace's
-  corner. The active document's window is raised last and stays active.
-  `set_frame_geometry` compensates for native frame margins so tiled windows do not
-  overlap their title bars (offscreen reports no frame and degrades to plain
-  setGeometry).
+- **Window > Arrange > Tile** puts all documents in a near-square grid inside the
+  workspace. The 2-up and 3-up vertical presets place documents side by side, and
+  the horizontal presets stack them. Each pane has a single title row at its
+  natural height, with the canvas filling the rest. Closing the tiled view restores
+  ordinary tabs and preserves the active document.
+- **Window > Arrange > Float All in Windows / Cascade** creates separate windows.
+  Cascade staggers them over the document workspace at 60% size, restoring a
+  minimized main window first and falling back to the screen's work area if needed.
+  New floats also spawn staggered from the workspace corner. The active document's
+  window is raised last. `set_frame_geometry` adjusts for native frame margins.
 
 ## Invariants
 

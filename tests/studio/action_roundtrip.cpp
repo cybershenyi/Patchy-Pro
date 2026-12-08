@@ -5661,6 +5661,7 @@ public:
   }
 
   static void check_document_tile_presets() {
+    QApplication::setStyle(new AppStyle);
     MainWindow window;
     window.resize(1200, 800);
     window.show();
@@ -5670,26 +5671,50 @@ public:
       window.add_document_session(std::move(document), QString::number(index));
     }
     const auto* active = window.active_session();
-    for (const auto& [name, count, stacked] : {
-             std::tuple{"windowTileTwoVerticalAction", 2, false},
-             std::tuple{"windowTileThreeVerticalAction", 3, false},
-             std::tuple{"windowTileTwoHorizontalAction", 2, true},
-             std::tuple{"windowTileThreeHorizontalAction", 3, true},
-         }) {
-      auto* action = window.findChild<QAction*>(QString::fromLatin1(name));
-      require(action && action->isEnabled(), name);
-      action->trigger();
-      QApplication::processEvents();
-      auto* page = window.document_tabs_->findChild<QWidget*>(QStringLiteral("documentTilePage"));
-      auto* grid = page ? qobject_cast<QGridLayout*>(page->layout()) : nullptr;
-      require(grid && grid->count() == count, "tile the requested number of documents");
-      for (int index = 0; index < count; ++index) {
-        const auto* tile = grid->itemAtPosition(stacked ? index : 0, stacked ? 0 : index);
-        require(tile && tile->widget() && tile->widget()->isVisible(), "lay tiles out along the requested axis");
+    const auto capture = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+    for (const auto scheme : {ColorSchemePreference::Dark, ColorSchemePreference::Light}) {
+      ThemeManager::instance().set_preference(scheme, false);
+      for (const auto& [name, count, stacked] : {
+               std::tuple{"windowTileTwoVerticalAction", 2, false},
+               std::tuple{"windowTileThreeVerticalAction", 3, false},
+               std::tuple{"windowTileTwoHorizontalAction", 2, true},
+               std::tuple{"windowTileThreeHorizontalAction", 3, true},
+           }) {
+        auto* action = window.findChild<QAction*>(QString::fromLatin1(name));
+        require(action && action->isEnabled(), name);
+        action->trigger();
+        QApplication::processEvents();
+        auto* page = window.document_tabs_->findChild<QWidget*>(QStringLiteral("documentTilePage"));
+        auto* grid = page ? qobject_cast<QGridLayout*>(page->layout()) : nullptr;
+        require(grid && grid->count() == count, "tile the requested number of documents");
+        if (!capture.isEmpty() && count == 2) {
+          require(page->grab().save(capture + '/' + QString::fromLatin1(name) +
+                                    (scheme == ColorSchemePreference::Dark ? "-dark.png" : "-light.png")),
+                  "capture the rendered tiled workspace");
+        }
+        for (int index = 0; index < count; ++index) {
+          const auto* tile = grid->itemAtPosition(stacked ? index : 0, stacked ? 0 : index);
+          require(tile && tile->widget() && tile->widget()->isVisible(), "lay tiles out along the requested axis");
+          auto* pane = tile->widget();
+          auto* title = pane->findChild<QPushButton*>("documentTileTitle");
+          auto* canvas = pane->findChild<CanvasWidget*>();
+          require(title && title->isVisible() && canvas && canvas->isVisible(),
+                  "each pane displays a title and canvas");
+          const auto* heading = title->parentWidget();
+          require(heading->height() == heading->sizeHint().height() &&
+                      canvas->geometry().top() == heading->geometry().bottom() + 1 &&
+                      canvas->height() + heading->height() == pane->height(),
+                  "keep the header at its natural height and give the remaining space to the canvas");
+        }
+        require(window.active_session() == active && window.sessions_.size() == 4,
+                "keep the active document and all four documents open");
       }
-      require(window.active_session() == active && window.sessions_.size() == 4,
-              "keep the active document and all four documents open");
     }
+    window.findChild<QToolButton*>("documentTileClose")->click();
+    QApplication::processEvents();
+    require(window.document_tabs_->count() == 4, "exit tiling with all four documents in tabs");
+    require(window.active_session() == active && window.document_tabs_->currentWidget() == active->canvas,
+            "exit tiling on the same active document");
     std::cout << "PASS 2-up and 3-up in both directions" << std::endl;
   }
 

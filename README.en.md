@@ -16,7 +16,9 @@ That's just a handful of them. After working on tens of thousands of PSDs, I rem
 
 Thanks to the open-source community. And to Luo Yonghao's underpants.
 
-**Small SimSun text** keeps its strokes at fractional sizes on macOS, in regular and faux bold. Windows-style No Anti-Alias uses embedded bitmaps and trims single-pixel stroke tips.
+**Small SimSun numerals** retain their strokes at fractional sizes on macOS in regular and faux bold. Windows-style No Anti-Alias also trims some single-pixel stroke tips in Chinese glyphs.
+
+![SimSun 0–9 without anti-aliasing, before and after in regular and faux bold](docs/releases/images/studio65-simsun.png)
 
 **Soft Round brush** dabs are calibrated against an 800 px Photoshop reference, with less work per continuous stroke. Hardness is 0–100%. Very large brushes can still stutter during long strokes. This release does not close the remaining performance gap with Photoshop.
 

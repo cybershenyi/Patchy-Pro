@@ -16,7 +16,9 @@
 
 [English](README.en.md) · [下载已发布版本](https://github.com/ikun2027/Patchy-Pro/releases) · [中文更新日志](docs/releases/studio-v1.48.65-zh-CN.md) · [英文更新日志](docs/releases/studio-v1.48.65-en.md) · [完整功能清单](docs/studio-feature-inventory.md)
 
-**宋体低像素渲染**修复了 15.83 px 等小数字号的断笔，覆盖常规和仿粗体。macOS 字符面板新增「仿 Windows 无抗锯齿」，使用宋体内嵌点阵并收去部分单像素衬线。
+**宋体低像素渲染**修复了 macOS 上 15.83 px 等小数字号的数字断笔，覆盖常规与仿粗体。「仿 Windows 无抗锯齿」也会收去部分汉字的单像素笔尾。
+
+![宋体 0–9 无抗锯齿，常规和仿粗体修复前后](docs/releases/images/studio65-simsun.png)
 
 **柔边圆笔刷**按 Photoshop 的 800 px 单点样本校准，并优化连续拖动。硬度范围为 0–100%。超大号笔刷连续涂抹时仍可能掉帧，流畅度和 Photoshop 还有差距，本版暂未解决。
 

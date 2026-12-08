@@ -8,6 +8,8 @@
 
 柔边圆的单点过渡与拖动流畅度已有明显改善。超大号笔刷连续涂抹时仍可能掉帧，流畅度和 Photoshop 还有差距，本版暂未解决。
 
+![柔边圆笔刷 · 与 Photoshop 的单点像素对照](images/studio65-soft-round.png "Soft Round · Single-dab comparison with Photoshop")
+
 ## 宋体低像素渲染
 
 修复 macOS 上 小字号（例如 16 像素）的宋体数字断笔，覆盖常规与仿粗体。「仿 Windows 无抗锯齿」也会收去部分汉字的单像素笔尾，设置可随 PSD 保存。
@@ -23,7 +25,5 @@
 - 形状工具的描边设为 0 px 时仍可见，收紧四个布尔运算按钮的间距。字符、段落与 AI 图像工具的选中控件统一使用当前主题的选中颜色。
 - 关闭确认改为两排。文件操作在上排，「否、取消、是」在下排。
 - 「纯色」移至图层面板的调整菜单底部。「影视飓风白噪音」移到在线音乐歌单列表。
-
-![柔边圆笔刷 · 与 Photoshop 的单点像素对照](images/studio65-soft-round.png "Soft Round · Single-dab comparison with Photoshop")
 
 ![OneStep · 单列缩略图](images/studio65-onestep.png "OneStep · Single-column thumbnails")

@@ -6,6 +6,8 @@
 
 Recalibrated single dabs against an 800 px Photoshop reference and reduced work during continuous painting. Hardness now runs from 0% (softest) to 100% (hard edge). Very large brushes can still stutter during long strokes. Closing the performance gap with Photoshop remains open.
 
+![Soft Round · Single-dab comparison with Photoshop](images/studio65-soft-round.png "Soft Round · Single-dab comparison with Photoshop")
+
 ## Small SimSun text
 
 Fixed broken strokes in small SimSun numerals at sizes around 16 px on macOS, in regular and faux bold. Windows-style No Anti-Alias also trims some single-pixel stroke tips in Chinese glyphs and can be saved with the PSD.
@@ -21,7 +23,5 @@ Fixed broken strokes in small SimSun numerals at sizes around 16 px on macOS, in
 - Stroke stays visible at 0 px. Boolean buttons are closer together, and selected icons use white on blue in the light theme.
 - The save confirmation groups file actions above the three close choices.
 - Moved Solid Color to the bottom of the Layers adjustment menu and MediaStorm ambience to Online Music.
-
-![Soft Round · Single-dab comparison with Photoshop](images/studio65-soft-round.png "Soft Round · Single-dab comparison with Photoshop")
 
 ![OneStep · Single-column thumbnails](images/studio65-onestep.png "OneStep · Single-column thumbnails")

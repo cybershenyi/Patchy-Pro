@@ -241,6 +241,12 @@ Liberation Sans in memory and marks it Symbol, plus URW's fonts where installed 
 `ui_preferences_show_font_names_in_english_checkbox`); the popup's older cases are
 `ui_text_font_picker_*` in `tests/ui/text_editor_font_picker_tests.cpp`.
 
+## Font search associations
+
+Preferences > Fonts groups built-in search keywords and their associated families by app, vendor, or category. The list starts collapsed. Searching by an alias, a family name, or its pinyin reveals the matching groups. The built-in groups and font search share the catalog in `font_display_names.cpp`; families that are unavailable locally still appear in the association list.
+
+The installed-font picker at the bottom uses the same searchable popup as Character. Adding an association to a known alias places it under its built-in group. Custom associations are stored in `fonts/keywordMappings`. Removing a custom association leaves the built-in catalog intact.
+
 ## Character font suggestions
 
 Character search fits the returned rows up to 40 or the available screen height. Additional rows remain reachable by scrolling. App names also match partial names, such as 今日 for 今日水印相机 and 美 for 美团. App aliases include 狗东, 刘强东, and 某东 for JD, and 某宝 for Taobao. Apple aliases match whole search terms and show mod的苹方+text, mod的苹方+display, PingFang SC, SF Pro Text, and SF Pro Display in that order before other matches. Uninstalled families remain visible and disabled.

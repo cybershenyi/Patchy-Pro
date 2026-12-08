@@ -321,20 +321,74 @@ QString font_brand_key(const QString& text) {
 }
 }
 
-QString font_brand_search_family(const QString& query) {
-  static const QHash<QString,QString> aliases = [] {
-    QHash<QString,QString> map;
-    const auto add = [&map](QString family, std::initializer_list<const char*> names) {
-      for (auto* name : names) map.insert(font_brand_key(QString::fromUtf8(name)),family);
+const std::vector<FontSearchGroup>& builtin_font_search_groups() {
+  using Kind = FontSearchGroupKind;
+  static const auto groups = [] {
+    std::vector<FontSearchGroup> rows;
+    const auto add = [&rows](Kind kind, std::initializer_list<const char*> names,
+                             std::initializer_list<const char*> fonts) {
+      FontSearchGroup row{kind, {}, {}};
+      for (auto* name : names) row.keywords.append(QString::fromUtf8(name));
+      for (auto* font : fonts) row.families.append(QString::fromUtf8(font));
+      rows.push_back(std::move(row));
     };
-    add("MiSans", {"小米","Xiaomi","米","猴","MIUI","澎湃","雷军","小米兰亭","雷子",
-                   "Are you OK","小爱同学","小爱","红米","Redmi"});
-    add("HarmonyOS Sans", {"华为","Huawei","鸿蒙","HarmonyOS","加油 China","加油","China","加油华为"});
-    add("vivo Sans", {"vivo","蓝厂","iQOO","田曦薇","OriginOS"});
-    add("OPPO Sans", {"OPPO","绿厂","黑厂","真我","一加","OnePlus","realme","ColorOS"});
-    return map;
+    add(Kind::Brand, {"小米", "Xiaomi", "米", "猴", "MIUI", "澎湃", "雷军", "小米兰亭", "雷子",
+                      "Are you OK", "小爱同学", "小爱", "红米", "Redmi"}, {"MiSans"});
+    add(Kind::Brand, {"华为", "Huawei", "鸿蒙", "HarmonyOS", "加油 China", "加油", "China", "加油华为"},
+        {"HarmonyOS Sans"});
+    add(Kind::Brand, {"vivo", "蓝厂", "iQOO", "田曦薇", "OriginOS"}, {"vivo Sans"});
+    add(Kind::Brand, {"OPPO", "绿厂", "黑厂", "真我", "一加", "OnePlus", "realme", "ColorOS"}, {"OPPO Sans"});
+    add(Kind::Apple, {"苹果", "apple", "果", "果子", "苹", "平方", "旧金山", "库克", "tim",
+                      "iPhone", "iOS", "iPad", "mac", "苹方", "sf", "pf", "苹方SC", "PingFang SC",
+                      "SF Pro Text", "SF Pro Display", "mod的苹方+text", "mod的苹方+display"},
+        {"mod的苹方+text", "mod的苹方+display", "PingFang SC", "SF Pro Text", "SF Pro Display"});
+    add(Kind::Money, {"金额", "钱", "money", "金", "钞票", "张小龙", "腾讯", "阿里", "支付", "宝"},
+        {"WeChat Sans Std", "AlibabaSans102 V2 Num_Alipay"});
+    add(Kind::App, {"支付宝", "Alipay"}, {"AlibabaSans102 V2 Num_Alipay", "AlipayNumber"});
+    add(Kind::App, {"微信", "微信支付", "WeChat", "Weixin"}, {"WeChat Sans Std", "WeChat Sans SS", "WeChatNumber-151125"});
+    add(Kind::App, {"美团", "Meituan"}, {"MT New Digital Display", "Meituan Digital Type", "MTfin2.0", "MTfin3.0", "Meituan Type"});
+    add(Kind::App, {"京东", "JD", "Jingdong", "狗东", "刘强东", "某东"}, {"京东正黑 V2.3", "JDZhengHei V2.0", "JDZhengHT", "新京东金融数字体", "京东金融数字体"});
+    add(Kind::App, {"抖音", "Douyin"}, {"Douyin Sans", "Douyin Number", "Douyin Number ABC", "Byte Number"});
+    add(Kind::App, {"拼多多", "PDD", "Pinduoduo"}, {"PDD Sans Std06"});
+    add(Kind::App, {"Keep"}, {"KeepSans", "KeepDisplay", "Keep 2.0"});
+    add(Kind::App, {"云闪付", "UnionPay"}, {"Unionpay number"});
+    add(Kind::App, {"去哪儿", "去哪儿旅行", "Qunar"}, {"QDesign Number", "CtripNumber bold", "20TH bold", "20TH regular"});
+    add(Kind::App, {"携程", "携程旅行", "Ctrip", "Trip.com"}, {"Trip Number", "Trip Number TF", "20TH bold", "20TH regular"});
+    add(Kind::App, {"同花顺", "THS"}, {"THS JinRongTi", "THS Money font"});
+    add(Kind::App, {"Uber", "优步"}, {"Uber Move", "Uber Move Text", "Uber Move Mono"});
+    add(Kind::App, {"飞猪", "Fliggy"}, {"Fliggy Sans 102", "Alibaba Sans 102", "Alibaba Sans 102 v1 TaoBao"});
+    add(Kind::App, {"淘宝", "Taobao", "某宝"}, {"Alibaba Sans 102 v1 TaoBao", "ALIBABA Font", "AlipayNumber"});
+    add(Kind::App, {"高德", "高德地图", "Amap"}, {"AmapNumber", "Alibaba Sans 102", "AlipayNumber"});
+    add(Kind::App, {"同程", "同程旅行", "同城旅行", "Tongcheng"}, {"TongChengCurrency"});
+    add(Kind::App, {"今日水印相机", "今日水印", "Xhey"}, {"Alimama ShuHeiTi", "BebasDaka", "DIN Alternate-Elvis", "HYQiHeiX2"});
+    add(Kind::App, {"马克水印相机", "马克水印", "Marki"}, {"Source Han Sans CN VF", "Akshar Light", "Roboto Slab", "Alimama ShuHeiTi"});
+    add(Kind::App, {"元道经纬相机", "元道相机", "元道"}, {"FZLanTingHeiS-DB-GB", "MiSans", "PangMenZhengDao-3", "Source Han Sans CN"});
+    add(Kind::App, {"闲鱼", "Xianyu", "Idlefish"}, {"XIANYU beta", "TEMAI", "Alibaba PuHuiTi 2.0 95 ExtraBold"});
+    return rows;
   }();
-  return aliases.value(font_brand_key(query));
+  return groups;
+}
+
+namespace {
+
+QMap<QString, QStringList> font_search_index(FontSearchGroupKind kind) {
+  QMap<QString, QStringList> index;
+  for (const auto& group : builtin_font_search_groups()) {
+    if (group.kind != kind) continue;
+    for (const auto& keyword : group.keywords) {
+      index.insert(kind == FontSearchGroupKind::Money ? keyword.toCaseFolded() : font_brand_key(keyword),
+                   group.families);
+    }
+  }
+  return index;
+}
+
+}  // namespace
+
+QString font_brand_search_family(const QString& query) {
+  static const auto aliases = font_search_index(FontSearchGroupKind::Brand);
+  const auto match = aliases.constFind(font_brand_key(query));
+  return match == aliases.cend() ? QString() : match->front();
 }
 
 bool font_brand_family_matches(const QString& family, const QString& brandFamily) {
@@ -352,62 +406,22 @@ bool font_brand_family_matches(const QString& family, const QString& brandFamily
 }
 
 QStringList apple_font_search_families(const QString& query) {
-  static const auto aliases = [] {
-    QSet<QString> keys;
-    for (const auto* name : {"apple","果","果子","苹","平方","旧金山","库克","tim","iPhone","iOS",
-                             "iPad","mac","苹方","sf","pf","苹果","苹方SC","PingFang SC",
-                             "SF Pro Text","SF Pro Display","mod的苹方+text","mod的苹方+display"})
-      keys.insert(font_brand_key(QString::fromUtf8(name)));
-    return keys;
-  }();
-  if (!aliases.contains(font_brand_key(query))) return {};
-  return {QStringLiteral("mod的苹方+text"),QStringLiteral("mod的苹方+display"),QStringLiteral("PingFang SC"),
-          QStringLiteral("SF Pro Text"),QStringLiteral("SF Pro Display")};
+  static const auto aliases = font_search_index(FontSearchGroupKind::Apple);
+  return aliases.value(font_brand_key(query));
 }
 
 bool money_font_search(const QString& query) {
-  static const QSet<QString> aliases{
-      QStringLiteral("金额"), QStringLiteral("钱"), QStringLiteral("money"), QStringLiteral("金"),
-      QStringLiteral("钞票"), QStringLiteral("张小龙"), QStringLiteral("腾讯"), QStringLiteral("阿里"),
-      QStringLiteral("支付"), QStringLiteral("宝"),
-  };
+  static const auto aliases = font_search_index(FontSearchGroupKind::Money);
   return aliases.contains(query.trimmed().toCaseFolded());
 }
 
 QStringList builtin_app_search_families(const QString& query) {
-  if (money_font_search(query)) {
-    return {QStringLiteral("WeChat Sans Std"), QStringLiteral("AlibabaSans102 V2 Num_Alipay")};
+  static const auto money_aliases = font_search_index(FontSearchGroupKind::Money);
+  if (const auto match = money_aliases.constFind(query.trimmed().toCaseFolded()); match != money_aliases.cend()) {
+    return *match;
   }
   if (auto apple = apple_font_search_families(query); !apple.isEmpty()) return apple;
-  static const auto aliases = [] {
-    QMap<QString, QStringList> rows;
-    const auto add = [&rows](std::initializer_list<const char*> names, std::initializer_list<const char*> fonts) {
-      QStringList families;
-      for (const auto* font : fonts) families.append(QString::fromUtf8(font));
-      for (const auto* name : names) rows.insert(font_brand_key(QString::fromUtf8(name)), families);
-    };
-    add({"支付宝", "Alipay"}, {"AlibabaSans102 V2 Num_Alipay", "AlipayNumber"});
-    add({"微信", "微信支付", "WeChat", "Weixin"}, {"WeChat Sans Std", "WeChat Sans SS", "WeChatNumber-151125"});
-    add({"美团", "Meituan"}, {"MT New Digital Display", "Meituan Digital Type", "MTfin2.0", "MTfin3.0", "Meituan Type"});
-    add({"京东", "JD", "Jingdong", "狗东", "刘强东", "某东"}, {"京东正黑 V2.3", "JDZhengHei V2.0", "JDZhengHT", "新京东金融数字体", "京东金融数字体"});
-    add({"抖音", "Douyin"}, {"Douyin Sans", "Douyin Number", "Douyin Number ABC", "Byte Number"});
-    add({"拼多多", "PDD", "Pinduoduo"}, {"PDD Sans Std06"});
-    add({"Keep"}, {"KeepSans", "KeepDisplay", "Keep 2.0"});
-    add({"云闪付", "UnionPay"}, {"Unionpay number"});
-    add({"去哪儿", "去哪儿旅行", "Qunar"}, {"QDesign Number", "CtripNumber bold", "20TH bold", "20TH regular"});
-    add({"携程", "携程旅行", "Ctrip", "Trip.com"}, {"Trip Number", "Trip Number TF", "20TH bold", "20TH regular"});
-    add({"同花顺", "THS"}, {"THS JinRongTi", "THS Money font"});
-    add({"Uber", "优步"}, {"Uber Move", "Uber Move Text", "Uber Move Mono"});
-    add({"飞猪", "Fliggy"}, {"Fliggy Sans 102", "Alibaba Sans 102", "Alibaba Sans 102 v1 TaoBao"});
-    add({"淘宝", "Taobao", "某宝"}, {"Alibaba Sans 102 v1 TaoBao", "ALIBABA Font", "AlipayNumber"});
-    add({"高德", "高德地图", "Amap"}, {"AmapNumber", "Alibaba Sans 102", "AlipayNumber"});
-    add({"同程", "同程旅行", "同城旅行", "Tongcheng"}, {"TongChengCurrency"});
-    add({"今日水印相机", "今日水印", "Xhey"}, {"Alimama ShuHeiTi", "BebasDaka", "DIN Alternate-Elvis", "HYQiHeiX2"});
-    add({"马克水印相机", "马克水印", "Marki"}, {"Source Han Sans CN VF", "Akshar Light", "Roboto Slab", "Alimama ShuHeiTi"});
-    add({"元道经纬相机", "元道相机", "元道"}, {"FZLanTingHeiS-DB-GB", "MiSans", "PangMenZhengDao-3", "Source Han Sans CN"});
-    add({"闲鱼", "Xianyu", "Idlefish"}, {"XIANYU beta", "TEMAI", "Alibaba PuHuiTi 2.0 95 ExtraBold"});
-    return rows;
-  }();
+  static const auto aliases = font_search_index(FontSearchGroupKind::App);
   const auto key = font_brand_key(query);
   if (key.isEmpty()) return {};
   if (const auto exact = aliases.constFind(key); exact != aliases.cend()) return exact.value();

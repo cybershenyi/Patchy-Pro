@@ -13,8 +13,17 @@
 #include <QVariantMap>
 
 #include <functional>
+#include <vector>
 
 namespace patchy::ui {
+enum class FontSearchGroupKind { Brand, Apple, Money, App };
+struct FontSearchGroup {
+  FontSearchGroupKind kind;
+  QStringList keywords;  // first entry is the name shown in Preferences
+  QStringList families;
+};
+const std::vector<FontSearchGroup>& builtin_font_search_groups();
+
 QString font_search_spellings(const QString& name);
 QString font_brand_search_family(const QString& query);
 QStringList builtin_app_search_families(const QString& query);

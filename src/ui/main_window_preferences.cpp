@@ -1,5 +1,4 @@
 #include <QStandardPaths>
-#include <QFontComboBox>
 #include <QTreeWidget>
 #include "ui/canvas_assistant.hpp"
 #include <QTableWidget>
@@ -45,6 +44,7 @@
 #include "ui/dialog_utils.hpp"
 #include "ui/document_float_window.hpp"
 #include "ui/font_display_names.hpp"
+#include "ui/font_picker.hpp"
 #include "ui/qt_paths.hpp"
 #include "ui/hotkey_editor.hpp"
 #include "ui/icon_theme.hpp"
@@ -992,61 +992,131 @@ void MainWindow::show_preferences(PreferencesPage page, const QString& hotkey_se
   auto* fontHost = fontLayout->parentWidget();
   fontLayout->addWidget(missing_fonts_check);
   fontLayout->addWidget(english_font_names_check);
+  auto* associationSearch = new QLineEdit(fontHost);
+  associationSearch->setObjectName(QStringLiteral("preferencesFontAssociationSearch"));
+  associationSearch->setPlaceholderText(FontPickerCombo::tr("Search fonts..."));
+  associationSearch->setClearButtonEnabled(true);
+  fontLayout->addWidget(associationSearch);
+
+  const auto keywordLabel = keywordZh ? QStringLiteral("搜索关键词") : QStringLiteral("Search keyword");
   auto* table = new QTreeWidget(fontHost);
-  table->setHeaderLabels({keywordZh ? "搜索关键词" : "Search keyword", keywordZh ? "关联字体" : "Associated font"});
-  table->setRootIsDecorated(false);
-  fontLayout->addWidget(table,1);
-  const auto reloadLinks = [&, table] {
-    table->clear();
-    QStringList keys = fontLinks.keys();
-    for (const auto* key : {"苹果","小米","华为","微信","支付宝","美团","抖音","京东","淘宝","vivo","oppo"}) keys << QString::fromUtf8(key);
-    keys.removeDuplicates(); keys.sort();
-    for (const auto& key : keys) {
-      auto fonts = builtin_app_search_families(key);
-      const auto brand = font_brand_search_family(key);
-      if (!brand.isEmpty()) fonts << brand;
-      const auto custom = fontLinks.value(key).toStringList();
-      fonts << custom;
-      fonts.removeDuplicates();
-      for (const auto& face : fonts) {
-        auto* item = new QTreeWidgetItem(table,{key,face});
-        item->setData(0,Qt::UserRole,custom.contains(face));
+  table->setObjectName(QStringLiteral("preferencesFontAssociations"));
+  table->setHeaderLabels({keywordLabel, keywordZh ? QStringLiteral("关联字体") : QStringLiteral("Associated font")});
+  table->setUniformRowHeights(true);
+  table->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+  fontLayout->addWidget(table, 1);
+  const auto filterLinks = [table, associationSearch] {
+    const auto query = associationSearch->text().trimmed();
+    const auto matches = [&query](const QString& text) {
+      return text.contains(query, Qt::CaseInsensitive) ||
+             font_search_spellings(text).contains(query, Qt::CaseInsensitive);
+    };
+    for (int i = 0; i < table->topLevelItemCount(); ++i) {
+      auto* group = table->topLevelItem(i);
+      const bool groupMatches = query.isEmpty() || matches(group->data(0, Qt::UserRole).toString());
+      bool anyMatch = groupMatches;
+      for (int j = 0; j < group->childCount(); ++j) {
+        auto* child = group->child(j);
+        const bool visible = groupMatches || matches(child->text(0)) || matches(child->text(1)) ||
+                             matches(font_display_names().display_name(child->text(1)));
+        child->setHidden(!visible);
+        anyMatch |= visible;
       }
+      group->setHidden(!anyMatch);
+      group->setExpanded(!query.isEmpty() && anyMatch);
+    }
+    const auto* current = table->currentItem();
+    if (current && (current->isHidden() || (current->parent() && current->parent()->isHidden()))) {
+      table->setCurrentItem(nullptr);
+    }
+  };
+  const auto reloadLinks = [&fontLinks, table, keywordLabel, filterLinks, associationSearch] {
+    QSet<QString> expanded;
+    if (associationSearch->text().trimmed().isEmpty()) {
+      for (int i = 0; i < table->topLevelItemCount(); ++i) {
+        const auto* group = table->topLevelItem(i);
+        if (group->isExpanded()) expanded.insert(group->text(0));
+      }
+    }
+    table->clear();
+    QHash<QString, QTreeWidgetItem*> byKeyword;
+    const auto addGroup = [table, &byKeyword](const QStringList& keywords) {
+      auto* group = new QTreeWidgetItem(table, {keywords.front()});
+      group->setData(0, Qt::UserRole, keywords.join(u' '));
+      auto titleFont = group->font(0);
+      titleFont.setBold(true);
+      group->setFont(0, titleFont);
+      for (const auto& key : keywords) byKeyword.insert(key.toCaseFolded(), group);
+      return group;
+    };
+    for (const auto& entry : builtin_font_search_groups()) {
+      auto* group = addGroup(entry.keywords);
+      const auto aliases = entry.keywords.mid(1).join(QStringLiteral(", "));
+      if (!aliases.isEmpty()) new QTreeWidgetItem(group, {keywordLabel, aliases});
+      for (const auto& face : entry.families) new QTreeWidgetItem(group, {QString(), face});
+    }
+    for (auto it = fontLinks.cbegin(); it != fontLinks.cend(); ++it) {
+      const auto values = it.value().toStringList();
+      if (values.isEmpty()) continue;
+      auto* group = byKeyword.value(it.key().trimmed().toCaseFolded());
+      if (!group) group = addGroup({it.key()});
+      for (const auto& face : values) {
+        auto* row = new QTreeWidgetItem(group, {it.key(), face});
+        row->setData(0, Qt::UserRole, it.key());
+      }
+    }
+    table->sortItems(0, Qt::AscendingOrder);
+    filterLinks();
+    for (int i = 0; i < table->topLevelItemCount(); ++i) {
+      auto* group = table->topLevelItem(i);
+      if (expanded.contains(group->text(0))) group->setExpanded(true);
     }
   };
   reloadLinks();
+  connect(associationSearch, &QLineEdit::textChanged, fontHost, filterLinks);
   auto* fields = new QHBoxLayout;
   auto* word = new QLineEdit(fontHost);
+  word->setObjectName(QStringLiteral("preferencesFontAssociationKeyword"));
   word->setPlaceholderText(keywordZh ? "软件或品牌关键词" : "App or brand keyword");
-  auto* fontChoice = new QFontComboBox(fontHost);
-  auto* addLink = new QPushButton(keywordZh ? "添加关联" : "Add association",fontHost);
-  auto* removeLink = new QPushButton(keywordZh ? "移除关联" : "Remove association",fontHost);
-  fields->addWidget(word); fields->addWidget(fontChoice,1);
+  auto* fontChoice = new FontPickerCombo(fontHost);
+  fontChoice->setObjectName(QStringLiteral("preferencesFontAssociationPicker"));
+  auto* addLink = new QPushButton(keywordZh ? "添加关联" : "Add association", fontHost);
+  addLink->setObjectName(QStringLiteral("preferencesAddFontAssociation"));
+  auto* removeLink = new QPushButton(keywordZh ? "移除关联" : "Remove association", fontHost);
+  removeLink->setObjectName(QStringLiteral("preferencesRemoveFontAssociation"));
+  fields->addWidget(word);
+  fields->addWidget(fontChoice, 1);
   fontLayout->addLayout(fields);
   auto* linkActions = new QHBoxLayout;
-  linkActions->addWidget(addLink); linkActions->addWidget(removeLink); linkActions->addStretch();
+  linkActions->addWidget(addLink);
+  linkActions->addWidget(removeLink);
+  linkActions->addStretch();
   fontLayout->addLayout(linkActions);
   removeLink->setEnabled(false);
-  connect(table,&QTreeWidget::currentItemChanged,fontHost,[=](QTreeWidgetItem* row){
-    removeLink->setEnabled(row && row->data(0,Qt::UserRole).toBool());
-    if (row) word->setText(row->text(0));
+  connect(table, &QTreeWidget::currentItemChanged, fontHost, [word, removeLink](QTreeWidgetItem* row) {
+    const auto key = row && row->parent() ? row->data(0, Qt::UserRole).toString() : QString();
+    removeLink->setEnabled(!key.isEmpty());
+    if (row) word->setText(key.isEmpty() && row->parent() ? row->parent()->text(0) : row->text(0));
   });
-  connect(addLink,&QPushButton::clicked,fontHost,[&]{
-    const auto key=word->text().trimmed().toCaseFolded();
-    const auto face=fontChoice->currentFont().family();
-    if (key.isEmpty() || face.isEmpty()) return;
-    auto values=fontLinks.value(key).toStringList();
-    if (!values.contains(face)) values << face;
-    fontLinks.insert(key,values);
+  connect(addLink, &QPushButton::clicked, fontHost, [&fontLinks, word, fontChoice, reloadLinks] {
+    const auto key = word->text().trimmed().toCaseFolded();
+    const auto face = fontChoice->row_family();
+    if (key.isEmpty() || face.isEmpty() || !QFontDatabase::hasFamily(face)) return;
+    auto values = fontLinks.value(key).toStringList();
+    if (values.contains(face)) return;
+    values << face;
+    fontLinks.insert(key, values);
     reloadLinks();
   });
-  connect(removeLink,&QPushButton::clicked,fontHost,[&]{
-    const auto* row=table->currentItem();
-    if (!row || !row->data(0,Qt::UserRole).toBool()) return;
-    const auto key=row->text(0);
-    auto values=fontLinks.value(key).toStringList();
+  connect(removeLink, &QPushButton::clicked, fontHost, [&fontLinks, table, reloadLinks] {
+    const auto* row = table->currentItem();
+    if (!row || !row->parent()) return;
+    const auto key = row->data(0, Qt::UserRole).toString();
+    if (key.isEmpty()) return;
+    auto values = fontLinks.value(key).toStringList();
     values.removeAll(row->text(1));
-    if (values.isEmpty()) fontLinks.remove(key); else fontLinks.insert(key,values);
+    if (values.isEmpty()) fontLinks.remove(key);
+    else fontLinks.insert(key, values);
     reloadLinks();
   });
   auto* missing_links_check = new WrappingCheckBox(

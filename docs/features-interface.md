@@ -7,6 +7,8 @@ On the desktop welcome screen, release highlights include offline illustrated ex
 
 The Home button at the left of Tool Options opens the welcome screen. Return to editor resumes the current document with its unsaved edits and open tabs.
 
+Preferences > Fonts groups search associations by app and vendor, and opens a searchable font picker when adding a custom association.
+
 A bitmap selection offers AI fill, AI removal and local Content-Aware Fill on the canvas. The local action places the filled area on a new layer and supports Undo.
 
 For editing tools, files and formats, see the [full feature list](features.md).

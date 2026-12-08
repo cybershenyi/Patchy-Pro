@@ -3545,6 +3545,102 @@ public:
     require(!item->data(2,Qt::UserRole).value<QColor>().isValid(),"swatch can clear color");
     std::cout<<"PASS inline rename and color menu"<<std::endl;
   }
+  static void check_font_association_preferences() {
+    const QString legacyKey = QStringLiteral("legacy-group");
+    const QString legacyFace = QStringLiteral("Saved Font 123");
+    set_custom_keyword_fonts({{legacyKey, QStringList{legacyFace}}});
+    set_stored_preferences_last_page(QStringLiteral("fonts"));
+    MainWindow window;
+    window.show();
+    std::exception_ptr failure;
+    QTimer::singleShot(0, &window, [&] {
+      auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+      try {
+        require(dialog, "preferences dialog opens");
+        auto* tree = dialog->findChild<QTreeWidget*>("preferencesFontAssociations");
+        auto* filter = dialog->findChild<QLineEdit*>("preferencesFontAssociationSearch");
+        auto* picker = dialog->findChild<FontPickerCombo*>("preferencesFontAssociationPicker");
+        auto* keyword = dialog->findChild<QLineEdit*>("preferencesFontAssociationKeyword");
+        auto* add = dialog->findChild<QPushButton*>("preferencesAddFontAssociation");
+        auto* remove = dialog->findChild<QPushButton*>("preferencesRemoveFontAssociation");
+        require(tree && filter && picker && keyword && add && remove && tree->isVisible(),
+                "search, grouped list and installed font picker on the Fonts page");
+        require(tree->topLevelItemCount() == static_cast<int>(builtin_font_search_groups().size()) + 1,
+                "all built-in groups and saved custom groups are shown");
+        const auto group_for = [tree](const QString& title) -> QTreeWidgetItem* {
+          for (int i = 0; i < tree->topLevelItemCount(); ++i) {
+            auto* group = tree->topLevelItem(i);
+            if (group->text(0) == title) return group;
+          }
+          return nullptr;
+        };
+        auto* pdd = group_for(QStringLiteral("拼多多"));
+        auto* jd = group_for(QStringLiteral("京东"));
+        auto* legacy = group_for(legacyKey);
+        require(pdd && jd && legacy && !pdd->isExpanded() && !jd->isExpanded() && !legacy->isExpanded(),
+                "built-in and custom groups start collapsed");
+        filter->setText(QStringLiteral("PDD Sans Std06"));
+        require(!pdd->isHidden() && pdd->isExpanded() && jd->isHidden(), "family search reveals its group");
+        filter->setText(QStringLiteral("狗东"));
+        require(!jd->isHidden() && jd->isExpanded() && pdd->isHidden(), "keyword search finds an alias");
+        filter->clear();
+        const auto captures = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+        if (!captures.isEmpty()) {
+          for (const auto theme : {ColorSchemePreference::Light, ColorSchemePreference::Dark}) {
+            ThemeManager::instance().set_preference(theme, false);
+            QApplication::processEvents();
+            pdd->setExpanded(true);
+            tree->setCurrentItem(pdd);
+            const auto suffix = theme == ColorSchemePreference::Light ? "light" : "dark";
+            require(dialog->grab().save(captures + "/font-associations-" + suffix + ".png"),
+                    "render the Fonts page");
+          }
+        }
+
+        const auto family = picker->row_family();
+        require(!family.isEmpty() && QFontDatabase::hasFamily(family), "picker starts with an installed family");
+        picker->showPopup();
+        auto* popup = picker->findChild<QWidget*>(QString::fromLatin1(kFontPickerPopupObjectName));
+        require(popup, "shared font picker opens its searchable popup");
+        auto* search = popup->findChild<QLineEdit*>("textFontPickerSearchEdit");
+        auto* list = popup->findChild<QListView*>("textFontPickerList");
+        require(search && list, "installed families can be searched");
+        search->setText(family);
+        QApplication::processEvents();
+        const auto first = list->model()->index(0, 0);
+        require(first.isValid() && list->model()->rowCount() < picker->count(),
+                "the picker narrows its installed-font results");
+        picker->hidePopup();
+        keyword->setText(QStringLiteral("pdd"));
+        add->click();
+        pdd = group_for(QStringLiteral("拼多多"));
+        require(pdd, "adding via an alias retains the existing App group");
+        for (int i = 0; i < pdd->childCount(); ++i) {
+          auto* item = pdd->child(i);
+          if (item->text(0) == QStringLiteral("pdd")) {
+            tree->setCurrentItem(item);
+            break;
+          }
+        }
+        require(remove->isEnabled(), "the custom association is removable from the group");
+        remove->click();
+        keyword->setText(QStringLiteral("new-group"));
+        add->click();
+        dialog->accept();
+      } catch (...) {
+        failure = std::current_exception();
+        if (dialog) dialog->reject();
+      }
+    });
+    window.show_preferences();
+    if (failure) std::rethrow_exception(failure);
+    const auto saved = custom_keyword_fonts();
+    require(saved.value(legacyKey).toStringList() == QStringList{legacyFace} &&
+                saved.contains(QStringLiteral("new-group")) && !saved.contains(QStringLiteral("pdd")),
+            "saving preserves previous associations and applies add and remove");
+    std::cout << "PASS font associations, alias filtering, installed font search and persistence" << std::endl;
+  }
+
   static void check_feathered_mask(const QString& path = {}) {
     const bool fixture = !path.isEmpty();
     Document doc = fixture ? psd::DocumentIo::read_file(path.toStdString())
@@ -7530,6 +7626,10 @@ int main(int argc, char **argv) {
     if(argc==2 && QByteArray(argv[1])=="--check-focus-tools"){patchy::ui::StudioActionTest::check_focus_tools(tmp.path());return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-release-workspace-features"){patchy::ui::StudioActionTest::check_release_workspace_features();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-action-row-edits"){patchy::ui::StudioActionTest::check_action_row_edits();return 0;}
+    if (argc == 2 && QByteArray(argv[1]) == "--check-font-associations") {
+      patchy::ui::StudioActionTest::check_font_association_preferences();
+      return 0;
+    }
     if ((argc == 2 || argc == 3) && QByteArray(argv[1]) == "--check-feathered-mask") {
       patchy::ui::StudioActionTest::check_feathered_mask(argc == 3 ? QString::fromLocal8Bit(argv[2]) : QString());
       return 0;

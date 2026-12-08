@@ -16,7 +16,7 @@ That's just a handful of them. After working on tens of thousands of PSDs, I rem
 
 Thanks to the open-source community. And to Luo Yonghao's underpants.
 
-**Small SimSun numerals** retain their strokes at fractional sizes on macOS in regular and faux bold. Windows-style No Anti-Alias also trims some single-pixel stroke tips in Chinese glyphs.
+**Small SimSun numerals** retain their strokes at sizes around 16 px on macOS in regular and faux bold. Windows-style No Anti-Alias also trims some single-pixel stroke tips in Chinese glyphs.
 
 ![SimSun 0–9 without anti-aliasing, before and after in regular and faux bold](docs/releases/images/studio65-simsun.png)
 

@@ -8,7 +8,7 @@ Recalibrated single dabs against an 800 px Photoshop reference and reduced work 
 
 ## Small SimSun text
 
-Fixed broken strokes in small SimSun numerals at fractional sizes such as 15.83 px on macOS, in regular and faux bold. Windows-style No Anti-Alias also trims some single-pixel stroke tips in Chinese glyphs and can be saved with the PSD.
+Fixed broken strokes in small SimSun numerals at sizes around 16 px on macOS, in regular and faux bold. Windows-style No Anti-Alias also trims some single-pixel stroke tips in Chinese glyphs and can be saved with the PSD.
 
 ![SimSun 0–9 without anti-aliasing, before and after in regular and faux bold](images/studio65-simsun.png)
 

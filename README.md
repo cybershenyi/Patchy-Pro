@@ -143,7 +143,7 @@
 
 感谢原作者 **Seth A. Robinson** 和所有贡献者。Patchy 提供了 PSD 编辑、绘图和扩展能力，本分支在此基础上定制中文工作区与日常修图流程。[原版 Patchy](https://github.com/SethRobinson/Patchy) · [MIT 许可证](LICENSE) · [第三方组件声明](NOTICE-THIRD-PARTY.md)
 
-## 101 项改进明细
+## 101 项改进明细（AI 统计的）
 
 <details>
 <summary><strong>工作区与文件</strong> · 1–15</summary>

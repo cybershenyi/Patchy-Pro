@@ -79,7 +79,7 @@ The Doubao card offers Miss Doubao (short black hair and a red scarf) and the Se
 
 See the [source license](LICENSE) and [third-party notices](NOTICE-THIRD-PARTY.md).
 
-## All 101 improvements
+## All 101 improvements (Counted by AI)
 
 <details>
 <summary><strong>Workspace and files</strong> · 1–15</summary>

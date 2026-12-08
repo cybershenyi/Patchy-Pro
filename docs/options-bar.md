@@ -6,6 +6,10 @@ Related documents:
 
 - [options-bar-shape-rows.md](options-bar-shape-rows.md): the shape tools' rows: Shape mode's Fill, Stroke, size and Combine groups, the swatches and the dash list, the path selection bars, and the Rectangle and Ellipse Pixels row (draw mode, Fill, Stroke, Style).
 
+## Feature buttons
+
+The Studio feature buttons start in icon-only mode at every window width. Right-click the toolbar to change “Show icons only”. Patchy remembers the choice and keeps shortcut badges and tooltips available in both modes.
+
 ## Grouping rules
 
 Every tool's bar follows these rules; a new bar or control is placed by them (GitHub issues 284 to 292).

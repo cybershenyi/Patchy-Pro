@@ -510,7 +510,7 @@ class FeatureButtonLayout final : public QObject {
   }
  private:
   void sync() {
-    const bool compact = app_settings().value("studio/featureIconsOnly", bar_->width() < 1650).toBool();
+    const bool compact = app_settings().value("studio/featureIconsOnly", true).toBool();
     for (auto* button : bar_->findChildren<QToolButton*>(Qt::FindDirectChildrenOnly)) {
       if (auto* exportButton = dynamic_cast<ExportToolButton*>(button)) {
         exportButton->set_compact(compact);
@@ -1220,7 +1220,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     app_settings().setValue("studio/oneStepOpen",open);
   });
   QTimer::singleShot(0,one_step,[one_step] {
-    one_step->setChecked(app_settings().value("studio/oneStepOpen",false).toBool());
+    one_step->setChecked(app_settings().value("studio/oneStepOpen", true).toBool());
   });
   auto* ultimate = new QAction(this);
   ultimate->setObjectName("studioUltimateBigBang");

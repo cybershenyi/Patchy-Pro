@@ -1450,7 +1450,7 @@ QMenu* MainWindow::createPopupMenu() {
     auto* iconsOnly = menu->addAction(LocalizationManager::instance().current_language().startsWith("zh")
         ? QStringLiteral("仅显示图标") : QStringLiteral("Show icons only"));
     iconsOnly->setCheckable(true);
-    iconsOnly->setChecked(app_settings().value("studio/featureIconsOnly", options->width() < 1650).toBool());
+    iconsOnly->setChecked(app_settings().value("studio/featureIconsOnly", true).toBool());
     connect(iconsOnly, &QAction::toggled, options, [options](bool enabled) {
       app_settings().setValue("studio/featureIconsOnly", enabled);
       options->setProperty("studioFeatureIconsOnly", enabled);

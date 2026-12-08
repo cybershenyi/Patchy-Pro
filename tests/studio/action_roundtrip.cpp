@@ -975,7 +975,7 @@ public:
     w.findChild<QToolButton *>("statusHotkeys")->click();
     Document other(80,60,PixelFormat::rgba8());other.add_pixel_layer("Background",PixelBuffer(80,60,PixelFormat::rgba8()));
     w.add_document_session(std::move(other),"Other.psd");
-    w.findChild<QToolButton*>("studioOneStep")->click();
+    w.findChild<QToolButton*>("studioOneStep")->setChecked(true);
     QEventLoop slide;QTimer::singleShot(250,&slide,&QEventLoop::quit);slide.exec();
     auto* strip=w.findChild<QListWidget*>("studioOneStepProjects");
     require(strip && strip->count()>=4,"OneStep includes master project, two child documents and separate project");
@@ -1228,10 +1228,8 @@ public:
     }
     auto* step_button=w.findChild<QToolButton*>("studioOneStep");
     const auto icon=step_button->icon().pixmap({144,144});
-    const auto* options_bar = step_button->parentWidget();
-    const auto expected_style = options_bar->width() < 1650 ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon;
-    require(!icon.isNull() && step_button->toolButtonStyle() == expected_style && step_button->text() == "OneStep",
-            "OneStep badge uses the available toolbar width");
+    require(!icon.isNull() && step_button->toolButtonStyle() == Qt::ToolButtonIconOnly &&
+            step_button->text() == "OneStep", "OneStep has an icon and name in compact mode");
     if (!capture.isEmpty()) icon.save(capture+"/OneStep.png");
     click_at(ref,QEvent::MouseButtonPress,ref->mapToGlobal(ref->rect().center()));
     click_at(ref,QEvent::MouseButtonRelease,ref->mapToGlobal(ref->rect().center()));
@@ -1346,7 +1344,7 @@ public:
     w.undo();
     require(w.document().find_layer(child_id),"Undo restores folder content");
     w.activate_tool(CanvasTool::Move);
-    w.findChild<QToolButton*>("studioOneStep")->click();
+    w.findChild<QToolButton*>("studioOneStep")->setChecked(true);
     QEventLoop settle;
     QTimer::singleShot(300,&settle,&QEventLoop::quit);settle.exec();
     auto* strip=w.findChild<QListWidget*>("studioOneStepProjects");
@@ -3551,15 +3549,21 @@ public:
     {
       app_settings().remove("studio/oneStepThumbnailMode");
       app_settings().remove("studio/oneStepOpen");
+      app_settings().remove("studio/featureIconsOnly");
       MainWindow probe;
+      probe.resize(1850, 900);
       probe.show();
-      auto* toggle=probe.findChild<QToolButton*>("studioOneStep");
-      require(toggle,"OneStep toolbar button");
-      toggle->click();
       QApplication::processEvents();
+      auto* toggle=probe.findChild<QToolButton*>("studioOneStep");
       auto* probeList=probe.findChild<QListWidget*>("studioOneStepProjects");
-      require(probeList && probeList->property("thumbnailMode").toInt()==0,
-              "fresh configuration opens the large single column layout");
+      require(toggle && toggle->isChecked() && probeList && probeList->isVisible() &&
+              probeList->property("thumbnailMode").toInt()==0,
+              "fresh configuration shows OneStep in the large single column layout");
+      require(toggle->toolButtonStyle()==Qt::ToolButtonIconOnly,
+              "fresh configuration uses feature icons at a wide window size");
+      std::unique_ptr<QMenu> panelMenu(probe.createPopupMenu());
+      require(panelMenu->actions().front()->isChecked(), "menu shows icons-only as the default");
+      panelMenu->actions().front()->setChecked(false);
     }
     {
       app_settings().setValue("studio/oneStepThumbnailMode",1);
@@ -3567,15 +3571,15 @@ public:
       MainWindow probe;
       probe.show();
       auto* toggle=probe.findChild<QToolButton*>("studioOneStep");
-      require(toggle,"OneStep toolbar button");
-      toggle->click();
       QApplication::processEvents();
       auto* probeList=probe.findChild<QListWidget*>("studioOneStepProjects");
-      require(probeList && probeList->property("thumbnailMode").toInt()==2,
+      require(toggle && toggle->isChecked() && probeList && probeList->property("thumbnailMode").toInt()==2,
               "retired two-column preference migrates to small single column");
+      require(toggle->toolButtonStyle()==Qt::ToolButtonTextBesideIcon,
+              "a saved preference to show feature labels is restored");
+      toggle->click();
     }
     app_settings().remove("studio/oneStepThumbnailMode");
-    app_settings().remove("studio/oneStepOpen");
     for (bool expected : {false,true,false}) {
       MainWindow w;
       w.show();
@@ -3672,6 +3676,7 @@ public:
           if (!out.isEmpty()) {
             const auto scheme = theme == ColorSchemePreference::Light ? "light" : "dark";
             options->grab().save(out + "/export-toolbar-" + scheme + ".png");
+            list->grab().save(out + "/one-step-" + scheme + ".png");
           }
         }
         auto* reference = w.findChild<QWidget*>("studioPinDropZone");

@@ -11,7 +11,7 @@ A bitmap selection offers AI fill, AI removal and local Content-Aware Fill on th
 
 For editing tools, files and formats, see the [full feature list](features.md).
 
-The floating AI Assistant grows with the prompt. OneStep shows its full title in both single-column layouts and closes from the footer. Online Music includes the MediaStorm ambience station.
+The floating AI Assistant grows with the prompt. OneStep opens by default, shows its full title in both single-column layouts and remembers when closed from the footer. The upper-right feature toolbar starts in icon-only mode. Its context menu can restore feature labels. Online Music includes the MediaStorm ambience station.
 
 ## Platforms, privacy and updates
 

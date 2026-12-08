@@ -1186,15 +1186,19 @@ int CanvasWidget::active_outline_brush_size() const noexcept {
 }
 
 QSize CanvasWidget::brush_outline_display_size() const {
-  if (brush_tip_ != nullptr && tool_paints_with_brush_tip(tool_)) {
+  if (!editing_grayscale_target() && brush_tip_ != nullptr && tool_paints_with_brush_tip(tool_)) {
     const auto scaled = scaled_brush_tip_for(brush_size_, brush_softness_);
     if (scaled != nullptr && !scaled->empty()) {
       return QSize(std::max(3, static_cast<int>(std::round(scaled->width * zoom_))),
                    std::max(3, static_cast<int>(std::round(scaled->height * zoom_))));
     }
   }
-  const auto diameter =
-      std::max(3, static_cast<int>(std::round(static_cast<double>(active_outline_brush_size()) * zoom_)));
+  auto size = active_outline_brush_size();
+  if (editing_grayscale_target() && uses_calibrated_soft_round(
+          EffectiveBrushInput{size, brush_opacity_, brush_softness_, brush_base_roundness_, brush_base_angle_degrees_})) {
+    size = 2 * static_cast<int>(std::ceil((size / 2) * 1.75));
+  }
+  const auto diameter = std::max(3, static_cast<int>(std::round(size * zoom_)));
   return QSize(diameter, diameter);
 }
 
@@ -1204,7 +1208,7 @@ double CanvasWidget::brush_tip_outline_turn_degrees() const noexcept {
 
 QSize CanvasWidget::brush_outline_screen_size() const {
   const auto display = brush_outline_display_size();
-  if (!tool_paints_with_brush_tip(tool_) || (brush_tip_ == nullptr && brush_shape_ != patchy::BrushShape::Square)) {
+  if (editing_grayscale_target() || !tool_paints_with_brush_tip(tool_) || (brush_tip_ == nullptr && brush_shape_ != patchy::BrushShape::Square)) {
     return display;  // a circle or a flattened ellipse stays inside its diameter at any angle
   }
   return turned_outline_box(display, brush_tip_outline_turn_degrees());
@@ -1296,7 +1300,7 @@ void CanvasWidget::draw_brush_hover_outline(QPainter& painter) const {
   }
   painter.save();
   const QPoint center = brush_hover_widget_position_;
-  if (brush_tip_ != nullptr && tool_paints_with_brush_tip(tool_)) {
+  if (!editing_grayscale_target() && brush_tip_ != nullptr && tool_paints_with_brush_tip(tool_)) {
     const auto display = brush_outline_display_size();
     const auto key = QStringLiteral("%1:%2x%3:%4:%5")
                          .arg(reinterpret_cast<quintptr>(brush_tip_.get()))
@@ -1330,8 +1334,9 @@ void CanvasWidget::draw_brush_hover_outline(QPainter& painter) const {
   } else {
     // Large procedural brush: the same outline the cursor draws, just unbounded.
     painter.setRenderHint(QPainter::Antialiasing, true);
-    const auto radius = std::max(2.0, static_cast<double>(active_outline_brush_size()) * zoom_ / 2.0);
-    const bool square = brush_shape_ == patchy::BrushShape::Square && tool_paints_with_brush_tip(tool_);
+    const auto radius = std::max(2.0, brush_outline_display_size().width() / 2.0);
+    const bool square = !editing_grayscale_target() && brush_shape_ == patchy::BrushShape::Square &&
+                        tool_paints_with_brush_tip(tool_);
     // A flattened round brush shows its ellipse, turned by its angle like the dab.
     const bool flattened = !square && brush_base_roundness_ < 99 && tool_stroke_uses_tip_shape(tool_);
     const auto draw_footprint = [&](double half) {
@@ -2009,10 +2014,11 @@ QRect CanvasWidget::finish_smoothed_brush_stroke(QPointF document_point, bool er
     }
   }
   if (should_stamp_endpoint) {
-    dirty = united_dirty_rect(
-        dirty, draw_brush_at(QPoint(static_cast<int>(std::lround(document_point.x())),
-                                    static_cast<int>(std::lround(document_point.y()))),
-                             erase));
+    const auto dab = editing_grayscale_target()
+        ? draw_mask_brush_segment(document_point, document_point, erase)
+        : draw_brush_at(QPoint(static_cast<int>(std::lround(document_point.x())),
+                              static_cast<int>(std::lround(document_point.y()))), erase);
+    dirty = united_dirty_rect(dirty, dab);
   }
   reset_brush_smoothing();
   return dirty;
@@ -3629,6 +3635,7 @@ QRect CanvasWidget::draw_brush_at(QPoint point, bool erase) {
 
 QRect CanvasWidget::draw_airbrush_dab(QPointF point) {
   if (editing_grayscale_target()) {
+    if (effective_brush_input().size > 1) return draw_mask_brush_segment(point, point, false);
     return draw_mask_brush_at(QPoint(static_cast<int>(std::lround(point.x())),
                                      static_cast<int>(std::lround(point.y()))),
                               false);
@@ -5032,7 +5039,12 @@ bool CanvasWidget::brush_overlay_active() const {
 // position x covers pixel i by its coverage at i - x. From 100% zoom up it snaps to the
 // pixel under the pointer, so the cached dab's pixels sit on the document's.
 QPointF CanvasWidget::brush_overlay_center_widget() const {
-  auto position = document_position_f(QPointF(clone_overlay_center_widget()));
+  const auto pointer = clone_overlay_center_widget();
+  if (editing_grayscale_target()) {
+    if (brush_size_ > 1) return QPointF(pointer);
+    return widget_position_f(QPointF(document_position(pointer)) + QPointF(0.5, 0.5));
+  }
+  auto position = document_position_f(QPointF(pointer));
   if (zoom_ >= 1.0) {
     position = QPointF(std::floor(position.x()), std::floor(position.y()));
   }
@@ -5070,13 +5082,14 @@ void CanvasWidget::draw_brush_dab_overlay(QPainter& painter) const {
   if (!brush_overlay_active()) {
     return;
   }
-  const auto scaled_tip = scaled_brush_tip_for(brush_size_, brush_softness_);
+  const bool grayscale = editing_grayscale_target();
+  const auto scaled_tip = grayscale ? nullptr : scaled_brush_tip_for(brush_size_, brush_softness_);
   patchy::EditOptions options;
   options.brush_size = brush_size_;
   options.brush_softness = brush_softness_;
   options.brush_roundness = brush_base_roundness_;
   options.brush_angle_degrees = brush_base_angle_degrees_;
-  options.brush_shape = brush_tip_ == nullptr ? brush_shape_ : patchy::BrushShape::Round;
+  options.brush_shape = !grayscale && brush_tip_ == nullptr ? brush_shape_ : patchy::BrushShape::Round;
   options.brush_tip = scaled_tip.get();
   const bool calibrated = uses_calibrated_soft_round(
       EffectiveBrushInput{brush_size_, brush_opacity_, brush_softness_, brush_base_roundness_,

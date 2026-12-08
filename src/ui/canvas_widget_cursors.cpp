@@ -616,7 +616,7 @@ void CanvasWidget::update_tool_cursor() {
     }
     return;
   }
-  if (tool_paints_with_brush_tip(tool_) && brush_tip_ != nullptr) {
+  if (!editing_grayscale_target() && tool_paints_with_brush_tip(tool_) && brush_tip_ != nullptr) {
     if (apply_brush_tip_cursor()) {
       return;
     }
@@ -663,7 +663,7 @@ void CanvasWidget::update_tool_cursor() {
       cache_brush_cursor(true, pixel_extent, extent, QCursor(pixmap, center.x(), center.y()));
       return;
     }
-    const auto diameter = std::max(3, static_cast<int>(std::round(static_cast<double>(brush_size_) * zoom_)));
+    const auto diameter = brush_outline_display_size().width();
     // A turned square reaches past its side, so the pixmap takes the turned box.
     const auto screen_size = brush_outline_screen_size();
     const auto extent =
@@ -677,7 +677,8 @@ void CanvasWidget::update_tool_cursor() {
     painter.setRenderHint(QPainter::Antialiasing);
     const QPoint center(extent / 2, extent / 2);
     const auto radius = std::max(2, std::min(diameter, extent - 5) / 2);
-    const bool square = brush_shape_ == patchy::BrushShape::Square && tool_paints_with_brush_tip(tool_);
+    const bool square = !editing_grayscale_target() && brush_shape_ == patchy::BrushShape::Square &&
+                        tool_paints_with_brush_tip(tool_);
     // A flattened round brush shows its ellipse, turned by its angle like the dab (issue 708).
     const bool flattened = !square && brush_base_roundness_ < 99 && tool_stroke_uses_tip_shape(tool_);
     const auto draw_footprint = [&](int half) {

@@ -2062,6 +2062,9 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
           dirty = stroke_brush_size == 1
                       ? draw_brush_segment(connect_from->toPoint(), document_point, erase, true)
                       : draw_brush_segment(*connect_from, document_point_f, erase, true);
+        } else if (stroke_brush_size > 1 && editing_grayscale_target()) {
+          dirty = draw_brush_segment(document_point_f, document_point_f,
+                                     effective_tool == CanvasTool::Eraser, false);
         } else {
           dirty = draw_brush_at(document_point, effective_tool == CanvasTool::Eraser);
         }

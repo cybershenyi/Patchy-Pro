@@ -893,6 +893,7 @@ void CanvasWidget::set_layer_edit_target(LayerEditTarget target) noexcept {
     mask_display_image_revision_ = 0;
   }
   clear_brush_stroke_tracking();
+  brush_cursor_cache_.reset();
   update_tool_cursor();
   update();
 }

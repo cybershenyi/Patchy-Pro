@@ -121,10 +121,10 @@ struct ResultMask {
 };
 
 ResultMask result_mask(const QImage& selection, int band, double edge, int deep, bool selection_only, bool whole) {
-  if (whole) {
-    return {deep == 0 ? QImage() : openai::deep_blend_coverage(selection, deep)};
+  if (whole && edge <= 0.0 && deep == 0) {
+    return {};
   }
-  if (selection_only) {
+  if (whole || selection_only) {
     return {openai::deep_blend_coverage(openai::inward_edge_coverage(selection, band, edge), deep)};
   }
   auto coverage = openai::edge_coverage(selection, band, edge);
@@ -6014,9 +6014,10 @@ void OpenAiImagesDialog::apply_edge_blend() {
                                   deep_blend_slider_->value(), blend->selection_only, blend->whole_image);
     if (window_->openai_set_layer_mask(owner, layer, blend->revision, blend->region,
                                       mask.coverage, mask.feather, &blend->revision)) {
-      window_->remember_ai_blend(owner, layer, *blend);
       if (results_ && results_->session_id == owner && results_->layer_id == layer) results_->revision = blend->revision;
       app_settings().setValue(QString::fromLatin1(kEdgeBlendKey), edge_slider_->value());
+    } else {
+      show_status(tr("The images arrived, but the active layer changed or closed meanwhile."), true);
     }
     return;
   }
@@ -6125,7 +6126,7 @@ void OpenAiImagesDialog::present_results(ResultSet results) {
   }
   if (window_ && results.edge_adjustable && !results.into_active_layer)
     window_->remember_ai_blend(results.session_id, results.layer_id,
-      {results.selection, results.region, results.band, results.selection_only, results.whole_image, results.revision});
+      {results.selection, results.region, results.band, results.selection_only, results.whole_image, results.revision, {}, {}, {}});
   if (placing_attempt_) placing_attempt_->placed = results;
   results_ = std::move(results);
   const int count = static_cast<int>(results_->images.size());

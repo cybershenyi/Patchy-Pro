@@ -3601,6 +3601,51 @@ public:
     canvas->set_brush_opacity(100);
     canvas->set_brush_flow(100);
     QApplication::processEvents();
+    canvas->set_brush_size(31);
+    double worst_landing_error = 0.0;
+    for (const auto [zoom, angle] : {std::pair{0.41, 0.0}, std::pair{0.76, 25.0}}) {
+      canvas->set_view_rotation(angle);
+      canvas->center_view_on_document_point(QPointF(center), zoom);
+      canvas->set_layer_edit_target(CanvasWidget::LayerEditTarget::Mask);
+      const QPointF expected = QPointF(center) + QPointF(-0.40, 0.36);
+      const auto at = canvas->widget_position_f(expected + QPointF(0.5, 0.5));
+      QMouseEvent press(QEvent::MouseButtonPress, at, canvas->mapToGlobal(at),
+                        Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+      QApplication::sendEvent(canvas, &press);
+      const auto& mask = *std::as_const(w.document()).find_layer(id)->mask();
+      double mass = 0;
+      QPointF center_of_coverage;
+      for (int y = center.y() - 17; y <= center.y() + 17; ++y) {
+        for (int x = center.x() - 17; x <= center.x() + 17; ++x) {
+          const int weight = 255 - *mask.pixels.pixel(x - mask.bounds.x, y - mask.bounds.y);
+          center_of_coverage += QPointF(x, y) * weight;
+          mass += weight;
+        }
+      }
+      require(mass > 0, "mask press covers the pointer location");
+      const auto error = QLineF(center_of_coverage / mass, expected).length();
+      worst_landing_error = std::max(worst_landing_error, error);
+      require(error < 0.20, "mask press coverage is centered under the pointer at fractional zoom and rotation");
+      QMouseEvent release(QEvent::MouseButtonRelease, at, canvas->mapToGlobal(at),
+                          Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+      QApplication::sendEvent(canvas, &release);
+      w.undo();
+    }
+    std::cout << "mask landing error <= " << worst_landing_error << " document px" << std::endl;
+    canvas->set_view_rotation(0.0);
+    canvas->fit_to_view();
+    canvas->set_layer_edit_target(CanvasWidget::LayerEditTarget::Mask);
+    canvas->set_brush_size(105);
+    QApplication::processEvents();
+    QElapsedTimer settle_timer;
+    settle_timer.start();
+    while (canvas->current_composite().isNull() && settle_timer.elapsed() < 3000) {
+      QEventLoop wait;
+      QTimer::singleShot(15, &wait, &QEventLoop::quit);
+      wait.exec();
+      canvas->repaint();
+    }
+    require(!canvas->current_composite().isNull(), "the document composite is ready after undo");
     const auto mask_value = [&] {
       const auto& mask = *std::as_const(w.document()).find_layer(id)->mask();
       return *mask.pixels.pixel(center.x() - mask.bounds.x, center.y() - mask.bounds.y);
@@ -4741,7 +4786,7 @@ public:
             result->metadata().at(kLayerMetadataCustomLabel) == "#ffc4fc", "smart result retains name and color");
     QPoint origin(0,0);
     for(auto id:{source,target})
-      w.remember_ai_blend(owner,id,{coverage,QRect(origin,coverage.size()),4,true,false,*w.openai_layer_revision(owner,id)});
+      w.remember_ai_blend(owner,id,{coverage,QRect(origin,coverage.size()),4,true,false,*w.openai_layer_revision(owner,id), {}, {}, {}});
     OpenAiImagesDialog panel(&w,&w,true);
     auto* slider=panel.findChild<QSlider*>("openAiImagesDeepBlendSlider");
     w.document().set_active_layer(target);
@@ -4749,6 +4794,46 @@ public:
     QEventLoop wait; QTimer::singleShot(400,&wait,&QEventLoop::quit); wait.exec();
     const auto& doc=std::as_const(w).document();
     require(doc.find_layer(target)->mask().has_value() && !doc.find_layer(source)->mask(),"deep blend affects second layer alone");
+    {
+      const QRect region(12, 10, 56, 58);
+      QImage whole(region.size(), QImage::Format_Grayscale8);
+      whole.fill(255);
+      w.remember_ai_blend(owner, generated, {whole, region, 4, false, true,
+                                           *w.openai_layer_revision(owner, generated), {}, {}, {}});
+      auto* edge = panel.findChild<QSlider*>("openAiImagesEdgeBlendSlider");
+      const auto settle = [&] {
+        QTimer::singleShot(150, &wait, &QEventLoop::quit);
+        wait.exec();
+      };
+      w.document().set_active_layer(generated);
+      slider->setValue(0);
+      edge->setValue(0);
+      settle();
+      require(!doc.find_layer(generated)->mask(), "zero blend preserves an unmasked whole-image result");
+      edge->setValue(100);
+      settle();
+      const auto alpha = [&](QPoint point) {
+        const auto& mask = *doc.find_layer(generated)->mask();
+        return *mask.pixels.pixel(point.x() - mask.bounds.x, point.y() - mask.bounds.y);
+      };
+      const QPoint border = region.topLeft() + QPoint(0, 24);
+      const QPoint hand = region.center();
+      require(doc.find_layer(generated)->mask().has_value() && alpha(border) > 0 &&
+                  alpha(border) < alpha(hand) && alpha(hand) == 255,
+              "edge slider fades the perimeter of a whole result at its document offset");
+      auto& painted = *w.document().find_layer(generated)->mask();
+      *painted.pixels.pixel(hand.x() - painted.bounds.x, hand.y() - painted.bounds.y) = 32;
+      slider->setValue(100);
+      settle();
+      require(alpha(border) == 0 && alpha(hand) == 32,
+              "deep blend changes the perimeter after manual painting and preserves the painted pixel");
+      edge->setValue(0);
+      slider->setValue(0);
+      settle();
+      require(alpha(border) == 255 && alpha(hand) == 32,
+              "returning both blend sliders to zero preserves the hand-edited mask");
+    }
+    w.document().set_active_layer(target);
     w.transfer_layer_mask(target,source,true);
     require(doc.find_layer(source)->mask().has_value(),"copy creates destination mask");
     const auto revision=doc.find_layer(source)->content_revision();

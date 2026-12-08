@@ -1204,7 +1204,12 @@ LayerId MainWindow::selected_ai_layer() const {
 }
 
 void MainWindow::remember_ai_blend(std::int64_t owner, LayerId layer, AiResultBlend blend) {
-  if (auto* target = session_with_id(owner)) target->ai_result_blends.insert_or_assign(layer, std::move(blend));
+  auto* target = session_with_id(owner);
+  const auto* placed = target ? std::as_const(target->document).find_layer(layer) : nullptr;
+  if (!placed) return;
+  blend.layer_bounds = placed->bounds();
+  blend.applied_mask = placed->mask();
+  target->ai_result_blends.insert_or_assign(layer, std::move(blend));
 }
 
 std::optional<AiResultBlend> MainWindow::selected_ai_blend() const {
@@ -1863,11 +1868,23 @@ bool MainWindow::openai_replace_layer_pixels(std::int64_t session_id, LayerId la
 
 bool MainWindow::openai_set_layer_mask(std::int64_t session_id, LayerId layer_id, std::uint64_t expected_revision,
                                        QRect region, const QImage& coverage, double feather, std::uint64_t* revision) {
-  if (openai_layer_revision(session_id, layer_id) != expected_revision || shutting_down_ || preview_dialog_edit_locked() ||
+  auto* target = session_with_id(session_id);
+  if (!target || region.isEmpty() || shutting_down_ || preview_dialog_edit_locked() ||
       (!coverage.isNull() && coverage.size() != region.size())) {
     return false;
   }
-  auto* target = session_with_id(session_id);
+  const auto* original = std::as_const(target->document).find_layer(layer_id);
+  if (!original) return false;
+  const auto entry = target->ai_result_blends.find(layer_id);
+  auto* blend = entry == target->ai_result_blends.end() ? nullptr : &entry->second;
+  if (blend) {
+    if (blend->revision != expected_revision || blend->region != region ||
+        blend->layer_bounds != original->bounds() || (blend->applied_mask && !original->mask())) {
+      return false;
+    }
+  } else if (original->content_revision() != expected_revision) {
+    return false;
+  }
   if (target != active_session()) {
     activate_document_session(*target);
   }
@@ -1876,25 +1893,81 @@ bool MainWindow::openai_set_layer_mask(std::int64_t session_id, LayerId layer_id
   if (layer == nullptr) {
     return false;
   }
-  if (coverage.isNull()) {
-    if (!layer->mask()) {
-      if (revision != nullptr) *revision = expected_revision;
+  const auto& current = std::as_const(*layer).mask();
+  const auto raw_at = [](const std::optional<LayerMask>& mask, int x, int y) {
+    if (!mask) return 1.0F;
+    if (!mask->bounds.contains(x, y)) return mask->default_color / 255.0F;
+    return coverage_at(mask->pixels, x - mask->bounds.x, y - mask->bounds.y);
+  };
+  auto painted = blend ? blend->painted_coverage : nullptr;
+  if (blend && current) {
+    const auto& old = blend->applied_mask;
+    const bool shared = old && old->bounds == current->bounds && old->default_color == current->default_color &&
+                        old->pixels.data().data() == current->pixels.data().data();
+    if (!shared) {
+      auto updated = painted ? std::make_shared<std::vector<float>>(*painted)
+                             : std::make_shared<std::vector<float>>(static_cast<std::size_t>(region.width()) *
+                                                                     region.height(), -1.0F);
+      bool painted_now = false;
+      for (int y = 0; y < region.height(); ++y) {
+        for (int x = 0; x < region.width(); ++x) {
+          const int px = region.x() + x, py = region.y() + y;
+          const float value = raw_at(current, px, py);
+          if (value != raw_at(old, px, py)) {
+            (*updated)[static_cast<std::size_t>(y) * region.width() + x] = value;
+            painted_now = true;
+          }
+        }
+      }
+      if (painted_now) painted = std::move(updated);
+    }
+  }
+  const QRect current_bounds = current
+      ? QRect(current->bounds.x, current->bounds.y, current->bounds.width, current->bounds.height)
+      : QRect();
+  const bool keep_outside = current && !region.contains(current_bounds);
+  if (coverage.isNull() && !painted && !keep_outside) {
+    if (!current) {
+      if (blend) blend->revision = std::as_const(*layer).content_revision();
+      if (revision) *revision = std::as_const(*layer).content_revision();
       return true;
     }
     layer->clear_mask();
   } else {
-    PixelBuffer pixels(region.width(), region.height(), PixelFormat::gray8());
+    const auto bounds = keep_outside ? region.united(current_bounds) : region;
     const auto cover = coverage.convertToFormat(QImage::Format_Grayscale8);
-    for (int y = 0; y < region.height(); ++y) {
-      std::memcpy(pixels.row(y).data(), cover.constScanLine(y), static_cast<std::size_t>(region.width()));
-    }
     LayerMask mask;
-    mask.bounds = Rect{region.x(), region.y(), region.width(), region.height()};
-    mask.pixels = coverage_at_document_depth(doc, std::move(pixels));
-    mask.default_color = 0;
+    mask.bounds = Rect{bounds.x(), bounds.y(), bounds.width(), bounds.height()};
+    mask.pixels = PixelBuffer(bounds.width(), bounds.height(),
+                              with_bit_depth(PixelFormat::gray8(), doc.color_state().bit_depth));
+    mask.default_color = current ? current->default_color : 0;
+    mask.disabled = current && current->disabled;
+    mask.density = current ? current->density : 255;
     mask.feather = feather;
+    std::vector<float> row(bounds.width());
+    for (int y = bounds.top(); y <= bounds.bottom(); ++y) {
+      const auto* automatic = cover.isNull() || y < region.top() || y > region.bottom()
+          ? nullptr : cover.constScanLine(y - region.top());
+      for (int x = bounds.left(); x <= bounds.right(); ++x) {
+        auto& value = row[x - bounds.left()];
+        if (!region.contains(x, y)) {
+          value = 255.0F * raw_at(current, x, y);
+          continue;
+        }
+        const auto column = x - region.left();
+        const auto index = static_cast<std::size_t>(y - region.top()) * region.width() + column;
+        const auto hand = painted ? (*painted)[index] : -1.0F;
+        value = hand >= 0.0F ? 255.0F * hand : automatic ? automatic[column] : 255.0F;
+      }
+      store_coverage_row(mask.pixels, y - bounds.top(), 0, bounds.width(), row);
+    }
     layer->set_mask(std::move(mask));
     sync_layer_mask_feather_canvas(*layer, Rect::from_size(doc.width(), doc.height()));
+  }
+  if (blend) {
+    blend->revision = std::as_const(*layer).content_revision();
+    blend->applied_mask = std::as_const(*layer).mask();
+    blend->painted_coverage = std::move(painted);
   }
   mark_session_modified(session());
   canvas_->document_changed();

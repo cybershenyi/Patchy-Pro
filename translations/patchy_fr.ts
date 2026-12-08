@@ -16999,10 +16999,6 @@ Espace disponible : %5</translation>
         <translation>Copié dans le presse-papiers</translation>
     </message>
     <message>
-        <source>Inspired by Smartisan BigBang</source>
-        <translation>Inspiré de Smartisan BigBang</translation>
-    </message>
-    <message>
         <source>Click to copy. Drag across words to copy them together.</source>
         <translation>Cliquez pour copier ou faites glisser sur plusieurs mots pour les copier ensemble.</translation>
     </message>
@@ -17292,6 +17288,14 @@ Espace disponible : %5</translation>
     <message>
         <source>Each frame is drawn together with the frames before it, so the last frame shows them all. The layers keep their order in the stack.</source>
         <translation>Chaque image est dessinée avec les images qui la précèdent, si bien que la dernière les montre toutes. Les calques gardent leur ordre dans la pile.</translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>Inspiré de SmartisanOS</translation>
+    </message>
+    <message>
+        <source>Restore original file name</source>
+        <translation>Rétablir le nom de fichier d’origine</translation>
     </message>
 </context>
 <context>
@@ -20134,10 +20138,6 @@ Espace disponible : %5</translation>
     <message>
         <source>Selection bounds</source>
         <translation>Limites de la sélection</translation>
-    </message>
-    <message>
-        <source>Size: %1 px  Soft: %2%</source>
-        <translation>Taille : %1 px  Douceur : %2%</translation>
     </message>
     <message>
         <source>Healing source set at %1, %2</source>
@@ -24033,6 +24033,10 @@ Espace disponible : %5</translation>
         <source>Compress visible layers and mask the copy to the selection</source>
         <translation>Compresser les calques visibles et masquer la copie selon la sélection</translation>
     </message>
+    <message>
+        <source>Draw hard text edges on the pixel grid</source>
+        <translation>Tracer des contours de texte nets sur la grille de pixels</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::CompanionMenu</name>
@@ -24842,7 +24846,7 @@ Espace disponible : %5</translation>
         <translation>Remplacer le masque de calque ?</translation>
     </message>
     <message>
-        <source>Replace the destination layer's existing mask?</source>
+        <source>Replace the destination layer&apos;s existing mask?</source>
         <translation>Remplacer le masque existant du calque de destination ?</translation>
     </message>
     <message>
@@ -29453,10 +29457,6 @@ Clipped to the layer below</source>
         <translation>Opacité : %1 %</translation>
     </message>
     <message>
-        <source>Softness: %1%</source>
-        <translation>Douceur : %1 %</translation>
-    </message>
-    <message>
         <source>Smoothing: %1%</source>
         <translation>Lissage : %1 %</translation>
     </message>
@@ -31318,10 +31318,6 @@ Y : %2
     <message>
         <source>Brush size: press [ or ], or %ALT%+Right-drag on the canvas</source>
         <translation>Taille du pinceau : appuyez sur [ ou ], ou %ALT%+glisser avec le bouton droit sur la zone de travail</translation>
-    </message>
-    <message>
-        <source>Brush edge softness: %ALT%+Right-drag up or down on the canvas</source>
-        <translation>Douceur du bord du pinceau : %ALT%+glisser avec le bouton droit vers le haut ou vers le bas sur la zone de travail</translation>
     </message>
     <message>
         <source>Quick Select brush size: press [ or ]</source>
@@ -39102,6 +39098,18 @@ Cette action est irréversible. Les fichiers eux-mêmes ne sont pas supprimés.<
             <numerusform> (+%n autres fichiers avec des notes d&apos;importation)</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Hardness:</source>
+        <translation>Dureté :</translation>
+    </message>
+    <message>
+        <source>Brush edge hardness: %ALT%+Right-drag up or down on the canvas</source>
+        <translation>Dureté du bord du pinceau : %ALT%+glisser avec le bouton droit vers le haut ou vers le bas sur la zone de travail</translation>
+    </message>
+    <message>
+        <source>Windows-style No Anti-Alias</source>
+        <translation>Sans anticrénelage, style Windows</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -40225,6 +40233,10 @@ Cette action est irréversible. Les fichiers eux-mêmes ne sont pas supprimés.<
     <message>
         <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
         <translation>Estompe en douceur environ 8 à 50 % du résultat, des bords vers l’intérieur. À 0 %, l’effet est désactivé.</translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>Inspiré de SmartisanOS</translation>
     </message>
 </context>
 <context>

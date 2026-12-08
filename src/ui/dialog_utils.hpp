@@ -404,7 +404,8 @@ private:
 void close_open_popup_widgets();
 enum class DialogChromeCloseMode { Reject, Accept };
 QVBoxLayout* install_dark_dialog_chrome(QDialog& dialog, QVBoxLayout* root, const QString& title,
-                                        DialogChromeCloseMode close_mode = DialogChromeCloseMode::Reject);
+                                        DialogChromeCloseMode close_mode = DialogChromeCloseMode::Reject,
+                                        bool drag_title_bar = true);
 // Overrides the settings group used by remember_dialog_position (defaults to the
 // dialog's objectName). Lets dialogs that share an objectName (for tests/styling)
 // keep separate remembered positions. Set before remember_dialog_position runs.

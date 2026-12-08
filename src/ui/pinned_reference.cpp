@@ -17,6 +17,7 @@
 #include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QWindow>
 #include <QPainterPath>
 #include <QScreen>
 #include <QToolTip>
@@ -245,7 +246,9 @@ protected:
     pin_click_=pin_rect().contains(pt);
     resizing_=pt.x()>=width()-17 && pt.y()>=height()-17;
     picking_=!resizing_ && image_rect().contains(pt) && !pin_rect().contains(pt) && sample_(std::nullopt,false);
-    if(picking_) pick(pt);
+    if (picking_) pick(pt);
+    else if (!resizing_ && !pin_click_ && windowHandle() && windowHandle()->startSystemMove())
+      e->accept();
   }
   void mouseMoveEvent(QMouseEvent* e) override {
     const auto pt=e->position().toPoint();
@@ -281,8 +284,11 @@ protected:
 private:
   const QPixmap& display_image() {
     const QSize pixels = image_rect().size()*devicePixelRatioF();
-    if (display_.size()!=pixels)
+    const qreal ratio = devicePixelRatioF();
+    if (display_.size()!=pixels || display_.devicePixelRatio()!=ratio) {
       display_=QPixmap::fromImage(image_.scaled(pixels,Qt::IgnoreAspectRatio,Qt::SmoothTransformation));
+      display_.setDevicePixelRatio(ratio);
+    }
     return display_;
   }
   QPixmap display_;

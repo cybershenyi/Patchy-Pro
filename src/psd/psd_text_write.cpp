@@ -2335,7 +2335,9 @@ std::optional<std::vector<std::uint8_t>> photoshop_type_tool_payload_for_layer(c
     }
   }
   const auto anti_alias_metadata = layer_metadata_value(layer, kLayerMetadataTextAntiAlias);
-  const auto anti_alias = anti_alias_metadata.has_value() ? parse_int_or(*anti_alias_metadata, 3) : 3;
+  const auto mode = anti_alias_metadata.has_value() ? parse_int_or(*anti_alias_metadata, 3) : 3;
+  // Photoshop has no separate enum for Patchy's pixel-grid monochrome mode.
+  const auto anti_alias = mode == kTextAntiAliasWindowsMono ? kTextAntiAliasNone : mode;
   const bool photoshop_layout =
       layer_metadata_value(layer, kLayerMetadataTextLayoutMode).value_or(std::string_view{}) == kTextLayoutModePhotoshop;
   const auto engine_data = engine_data_for_text(*text, runs, paragraph_runs, boxed_text, geometry.box_bounds,

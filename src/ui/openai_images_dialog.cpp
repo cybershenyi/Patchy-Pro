@@ -358,7 +358,7 @@ class DealerOutline final : public QWidget {
     static const QHash<QString,QRectF> rails{
       {"openai",{65,162,930,1256}}, {"seed",{67,68,920,1255}}, {"gemini",{56,64,948,1351}},
       {"grok",{86,65,888,1355}}, {"qwen",{110,148,841,1185}}, {"minimax",{67,80,926,1319}},
-      {"hunyuan",{59,59,942,1365}}, {"flux",{77,79,904,1333}}};
+      {"hunyuan",{59,59,942,1365}}, {"flux",{77,79,904,1333}}, {"deepseek",{68,94,922,1296}}};
     const auto rail=rails.value(id_,QRectF(60,70,940,1340));
     const QRectF base=dealerCardBody(*this);
     const qreal unit = std::min({width()/1300., (base.left()-1)/rail.left(),
@@ -443,7 +443,14 @@ class DealerCover final : public QWidget {
     painter.scale(factor, 1);
     painter.translate(-target.center().x(), 0);
     if (backImage) target = dealerCardBody(*this);
+    if (backImage) {
+      painter.save();
+      QPainterPath silhouette;
+      silhouette.addRoundedRect(target, 8, 8);
+      painter.setClipPath(silhouette);
+    }
     painter.drawPixmap(target, image, image.rect());
+    if (backImage) painter.restore();
     if (iridescent && &image == &back) {
       painter.setBrush(Qt::NoBrush);
       painter.setPen(QPen(theme().accent, 1.5));
@@ -1492,7 +1499,7 @@ void OpenAiImagesDialog::build_ui() {
   modelList->setFocusPolicy(Qt::NoFocus);
   modelList->setFrameShape(QFrame::NoFrame);
   modelRows->addWidget(modelList);
-  auto appendModel = [this,modelList](const QString& text) {
+  auto appendModel = [modelList](const QString& text) {
     auto* row = new QListWidgetItem(modelList);
     auto* field = new QLineEdit(text,modelList);
     field->setPlaceholderText(panel_text("Add another model ID","添加另一个模型 ID"));
@@ -2241,7 +2248,9 @@ void OpenAiImagesDialog::build_ui() {
       button->setChecked(index == RemoveTab);
       button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
       button->setMinimumWidth(0);
-      set_themed_style(*button, QStringLiteral("QToolButton { min-width: 0; min-height: 18px; padding: 1px 3px; }"));
+      set_themed_style(*button, QStringLiteral(
+          "QToolButton { min-width: 0; min-height: 18px; padding: 1px 3px; }"
+          "QToolButton:checked:enabled { color: @text_on_accent; }"));
       if (index == ConfigTab) headerGrid->addWidget(button,1,4,1,2);
       else headerGrid->addWidget(button,2+index/3,2*(index%3),1,2);
       operations->addButton(button, index);
@@ -2496,7 +2505,9 @@ void OpenAiImagesDialog::build_ui() {
     button->setToolButtonStyle(Qt::ToolButtonTextOnly);
     button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     button->setFixedHeight(22);
-    button->setStyleSheet("QToolButton {padding: 0 3px; font-size: 11px;}");
+    set_themed_style(*button, QStringLiteral(
+        "QToolButton {padding: 0 3px; font-size: 11px;}"
+        "QToolButton:checked:enabled { color: @text_on_accent; }"));
     if (docked_) button->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     bindText([=] { button->setToolTip(tr("Each generated result is billed separately")); });
     count_group_->addButton(button, count);
@@ -4848,8 +4859,8 @@ void OpenAiImagesDialog::dispatch_models() {
     auto* content = new QWidget(card);
     content->setObjectName("dealerFaceContent");
     const auto highlight = [card, face, content, color](bool selected) {
-      const auto stroke = !selected ? QStringLiteral("@field_inset_border") :
-          card->hasOrnament() ? QStringLiteral("transparent") : color.name();
+      const auto stroke = card->hasOrnament() ? QStringLiteral("transparent") :
+          selected ? color.name() : QStringLiteral("@field_inset_border");
       const bool light = active_color_scheme()==ColorScheme::Light;
       const auto brand = model_brand(card->property("brandIdentity").toString());
       static const QHash<QString,QPair<QString,QString>> backgrounds{
@@ -5415,12 +5426,9 @@ void OpenAiImagesDialog::dispatch_models() {
   arrangeDeck();
   auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Close);
   auto* footer=new QHBoxLayout;
-  auto* credit=new QLabel(QStringLiteral("灵感源自锤子科技发牌手 · Inspired by Smartisan Poker Dealer"),board);
+  auto* credit=new QLabel(tr("Inspired by SmartisanOS"),board);
   credit->setObjectName("dealerInspiration");
-  set_themed_style(*credit,QStringLiteral("QLabel {font-size:9px;color:@text_secondary;background:transparent;}"));
-  auto* creditOpacity = new QGraphicsOpacityEffect(credit);
-  creditOpacity->setOpacity(.72);
-  credit->setGraphicsEffect(creditOpacity);
+  set_themed_style(*credit,QStringLiteral("QLabel {font-size:8px;color:@text_disabled;background:transparent;}"));
   buttons->setStyleSheet("QPushButton {font-size:15px;}");
   buttons->setCenterButtons(true);
   footer->addWidget(buttons);layout->addLayout(footer);

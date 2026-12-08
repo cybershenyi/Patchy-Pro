@@ -16942,10 +16942,6 @@ Patchy 暫存與復原檔案 %4
         <translation>已複製到剪貼簿</translation>
     </message>
     <message>
-        <source>Inspired by Smartisan BigBang</source>
-        <translation>靈感來自錘子 BigBang</translation>
-    </message>
-    <message>
         <source>Click to copy. Drag across words to copy them together.</source>
         <translation>點一下詞塊即可複製，按住並滑過多個詞塊可一起複製。</translation>
     </message>
@@ -17232,6 +17228,14 @@ Patchy 暫存與復原檔案 %4
     <message>
         <source>Each frame is drawn together with the frames before it, so the last frame shows them all. The layers keep their order in the stack.</source>
         <translation>每個影格都會與它之前的影格一起繪製，因此最後一個影格會顯示所有影格。圖層維持其堆疊順序。</translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>靈感源自SmartisanOS</translation>
+    </message>
+    <message>
+        <source>Restore original file name</source>
+        <translation>還原原始檔名</translation>
     </message>
 </context>
 <context>
@@ -20051,10 +20055,6 @@ Patchy 暫存與復原檔案 %4
     <message>
         <source>Selection bounds</source>
         <translation>選取範圍邊界</translation>
-    </message>
-    <message>
-        <source>Size: %1 px  Soft: %2%</source>
-        <translation>尺寸:%1 px  柔化:%2%</translation>
     </message>
     <message>
         <source>Healing source set at %1, %2</source>
@@ -23950,6 +23950,10 @@ Patchy 暫存與復原檔案 %4
         <source>Compress visible layers and mask the copy to the selection</source>
         <translation>壓縮可見圖層，並以選取範圍建立副本遮色片</translation>
     </message>
+    <message>
+        <source>Draw hard text edges on the pixel grid</source>
+        <translation>將文字銳利的邊緣對齊像素格線</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::CompanionMenu</name>
@@ -24757,7 +24761,7 @@ Patchy 暫存與復原檔案 %4
         <translation>取代圖層遮色片？</translation>
     </message>
     <message>
-        <source>Replace the destination layer's existing mask?</source>
+        <source>Replace the destination layer&apos;s existing mask?</source>
         <translation>要取代目標圖層現有的遮色片嗎？</translation>
     </message>
     <message>
@@ -29360,10 +29364,6 @@ Clipped to the layer below</source>
         <translation>不透明度：%1%</translation>
     </message>
     <message>
-        <source>Softness: %1%</source>
-        <translation>柔和度：%1%</translation>
-    </message>
-    <message>
         <source>Smoothing: %1%</source>
         <translation>平滑化：%1%</translation>
     </message>
@@ -31218,10 +31218,6 @@ Y：%2
     <message>
         <source>Brush size: press [ or ], or %ALT%+Right-drag on the canvas</source>
         <translation>筆刷尺寸:按 [ 或 ],或在畫布上以 %ALT%+右鍵拖曳</translation>
-    </message>
-    <message>
-        <source>Brush edge softness: %ALT%+Right-drag up or down on the canvas</source>
-        <translation>筆刷邊緣的柔和度:在畫布上以 %ALT%+右鍵向上或向下拖曳</translation>
     </message>
     <message>
         <source>Quick Select brush size: press [ or ]</source>
@@ -38960,6 +38956,18 @@ This cannot be undone. The files themselves are not deleted.</source>
             <numerusform> (另有 %n 個檔案有匯入備註)</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Hardness:</source>
+        <translation>硬度:</translation>
+    </message>
+    <message>
+        <source>Brush edge hardness: %ALT%+Right-drag up or down on the canvas</source>
+        <translation>筆刷邊緣的硬度:在畫布上以 %ALT%+右鍵向上或向下拖曳</translation>
+    </message>
+    <message>
+        <source>Windows-style No Anti-Alias</source>
+        <translation>仿 Windows 無反鋸齒</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -40080,6 +40088,10 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
         <translation>從回傳圖片邊緣向內柔和淡出約 8%～50% 的範圍。0% 時關閉。</translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>靈感源自SmartisanOS</translation>
     </message>
 </context>
 <context>

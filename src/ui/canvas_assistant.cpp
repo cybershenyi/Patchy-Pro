@@ -215,8 +215,9 @@ public:
       "QDialog#canvasAssistantPanel QPlainTextEdit,QDialog#canvasAssistantPanel QLineEdit,QDialog#canvasAssistantPanel QComboBox,QDialog#canvasAssistantPanel QDoubleSpinBox {background:@field_bg;color:@text_primary;border:1px solid @field_border;border-radius:0;padding:3px;}"
       "QDialog#canvasAssistantPanel QPushButton {background:@button_bg;color:@text_primary;border:1px solid @field_border;border-radius:0;padding:4px 9px;}"
       "QDialog#canvasAssistantPanel QPushButton:hover {border-color:@icon_accent;}"
-      "QPushButton#assistantApiSettings {background:transparent;border:1px solid transparent;padding:3px;}"
-      "QPushButton#assistantApiSettings:hover,QPushButton#assistantApiSettings:focus {background:transparent;border-color:@icon_accent;}"));
+      "QDialog#canvasAssistantPanel QPushButton#assistantApiSettings {background:transparent;border:1px solid transparent;padding:3px;}"
+      "QDialog#canvasAssistantPanel QPushButton#assistantApiSettings:hover {background:@button_hover_bg;border-color:transparent;}"
+      "QDialog#canvasAssistantPanel QPushButton#assistantApiSettings:focus {border-color:@icon_accent;}"));
     setWindowTitle(assistant_text("Patchy Pro   |   AI 助手", "Patchy Pro   |   AI Assistant"));
     studio_dialog_title(this);
     setAcceptDrops(true);
@@ -1633,6 +1634,7 @@ public:
     entry->setParent(composer);
     entry->set_idle_placeholder(assistant_text("输入要求或粘贴参考图", "Ask a question or paste a reference"));
     entry->document()->setDocumentMargin(0);
+    entry->setWordWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
     entry->setFrameShape(QFrame::NoFrame);
     entry->viewport()->setAutoFillBackground(false);
     entry->installEventFilter(this);
@@ -1668,8 +1670,11 @@ public:
       position();
     };
     entry->attach=[this](QImage image){panel->addReference(image);};
-    connect(entry,&QPlainTextEdit::textChanged,this,[this]{if(panel->prompt()->toPlainText()!=entry->toPlainText())panel->prompt()->setPlainText(entry->toPlainText());});
-    connect(panel->prompt(),&QPlainTextEdit::textChanged,this,[this]{if(entry->toPlainText()!=panel->prompt()->toPlainText()){QSignalBlocker block(entry);entry->setPlainText(panel->prompt()->toPlainText());}});
+    connect(entry,&QPlainTextEdit::textChanged,this,[this]{
+      if (panel->prompt()->toPlainText()!=entry->toPlainText()) panel->prompt()->setPlainText(entry->toPlainText());
+      position();
+    });
+    connect(panel->prompt(),&QPlainTextEdit::textChanged,this,[this]{if(entry->toPlainText()!=panel->prompt()->toPlainText()){QSignalBlocker block(entry);entry->setPlainText(panel->prompt()->toPlainText());position();}});
     micButton=new QPushButton(composer);
     micButton->setObjectName("canvasAssistantMicrophone");
     micButton->setIcon(themed_svg_icon(QStringLiteral("assistant-microphone")));
@@ -1881,7 +1886,14 @@ public:
     const int w=std::clamp(available-left,0,expanded?316:310);
     const bool recording=recordingUI||transcribing;
     const int thumbHeight=tiles.isEmpty()?0:62;
-    const int h=32+qRound(progress*(82+thumbHeight));
+    const int textWidth = std::max(1,w-26);
+    const QFontMetrics metrics(entry->font());
+    const int measured = metrics.boundingRect(QRect(0,0,textWidth,10000),
+        Qt::TextWrapAnywhere | Qt::TextWordWrap, entry->toPlainText()).height() + 4;
+    const int minInput = metrics.lineSpacing() + 6;
+    const int maxInput = std::max(minInput, std::min(180, qFloor(content.height()) - 75 - thumbHeight));
+    const int input = std::clamp(measured,minInput,maxInput);
+    const int h=32+qRound(progress*(31+input+thumbHeight));
     for(int i=0;i<tiles.size();++i){
       const int tileWidth=std::min(70,std::max(1,(w-26)/int(tiles.size())-3));
       tiles[i]->setGeometry(12+i*(tileWidth+3),h-93,tileWidth,56);

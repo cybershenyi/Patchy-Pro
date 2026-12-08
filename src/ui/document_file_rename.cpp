@@ -1,11 +1,13 @@
 #include "ui/document_file_rename.hpp"
 
+#include "ui/action_icons.hpp"
 #include "ui/dialog_utils.hpp"
 #include "ui/project_ledger.hpp"
 #include "ui/qt_paths.hpp"
 #include "ui/export_card_motion.hpp"
 #include "ui/theme_qss.hpp"
 
+#include <QAction>
 #include <QCheckBox>
 #include <QCoreApplication>
 #include <QGraphicsOpacityEffect>
@@ -28,6 +30,8 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPainter>
+#include <QPainterPath>
 #include <QPushButton>
 #include <QRandomGenerator>
 #include <QVBoxLayout>
@@ -271,6 +275,33 @@ static bool request_file_rename_impl(QWidget* parent, const QString& current_pat
   auto* name_edit = new QLineEdit(proposed_stem.isEmpty() ? parts.stem : proposed_stem, &dialog);
   name_edit->setObjectName(QStringLiteral("renameFileNameEdit"));
   name_edit->setMinimumWidth(300);
+  const auto original_stem = parts.stem;
+  std::size_t name_revision = 0;
+  auto* reset_name = name_edit->addAction(
+      themed_glyph_icon(QStringLiteral("rename-reset"), 16, &ThemePalette::text_primary,
+                       [](QPainter& painter, const QColor& ink) {
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(QPen(ink, 1.3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        painter.drawArc(QRectF(3, 3, 10, 10), 140 * 16, -290 * 16);
+        QPainterPath arrow;
+        arrow.moveTo(3.0, 3.0);
+        arrow.lineTo(3.0, 6.3);
+        arrow.lineTo(6.3, 6.3);
+        painter.drawPath(arrow);
+      }), QLineEdit::TrailingPosition);
+  reset_name->setObjectName(QStringLiteral("renameFileResetNameAction"));
+  reset_name->setText(QObject::tr("Restore original file name"));
+  reset_name->setToolTip(reset_name->text());
+  reset_name->setEnabled(name_edit->text() != original_stem);
+  QObject::connect(name_edit, &QLineEdit::textChanged, &dialog, [&, reset_name](const QString& name) {
+    ++name_revision;
+    reset_name->setEnabled(name != original_stem);
+  });
+  QObject::connect(reset_name, &QAction::triggered, &dialog, [name_edit, original_stem] {
+    name_edit->setText(original_stem);
+    name_edit->setFocus();
+    name_edit->selectAll();
+  });
   field_row->addWidget(name_edit, 1);
   auto* extension_label = new QLabel(parts.extension, &dialog);
   extension_label->setObjectName(QStringLiteral("renameFileExtensionLabel"));
@@ -341,15 +372,15 @@ static bool request_file_rename_impl(QWidget* parent, const QString& current_pat
     suggest->setObjectName("nameFromImage");
     suggest->setAutoDefault(false);
     field_row->addWidget(suggest);
-    QObject::connect(suggest, &QPushButton::clicked, &dialog, [=, &dialog] {
-      const auto initial_name = name_edit->text();
+    QObject::connect(suggest, &QPushButton::clicked, &dialog, [=, &dialog, &name_revision] {
+      const auto initial_revision = name_revision;
       const auto image = source_image();
       suggest->setEnabled(false);
       auto result = std::make_shared<QString>();
       auto* worker = QThread::create([image, result] { *result = suggested_image_stem(image); });
-      QObject::connect(worker, &QThread::finished, &dialog, [=] {
+      QObject::connect(worker, &QThread::finished, &dialog, [=, &name_revision] {
         suggest->setEnabled(true);
-        if (name_edit->text() != initial_name) return;
+        if (name_revision != initial_revision) return;
         if (result->isEmpty()) {
           show_problem(QCoreApplication::translate("patchy::ui::MainWindow", "No text was recognized"), false);
           return;

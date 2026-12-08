@@ -62,7 +62,7 @@ struct ShapePixelOptions {
   // Pixels mode on the tools that paint pixels with them (shape_tool_has_draw_modes).
   std::vector<QWidget*> appearance_widgets;
   std::vector<QWidget*> fill_widgets;    // hidden while no fill is drawn (Stroke only)
-  std::vector<QWidget*> stroke_widgets;  // hidden while no stroke is drawn (Fill only)
+  std::vector<QWidget*> stroke_widgets;  // advanced stroke controls, hidden in Fill only
   std::vector<QWidget*> ratio_widgets;   // shown for Fixed Ratio
   // The pixel pair: shown for Fixed Size, and in Normal while a shape's size is live (below),
   // when it shows and edits that shape's size.

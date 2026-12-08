@@ -2879,8 +2879,8 @@ void MainWindow::refresh_shape_draw_controls() {
   const bool draws_fill = current_vector_fill_.kind != VectorFillKind::None;
   const bool draws_stroke = current_vector_stroke_enabled_;
   options.sync_draw_controls(draws_fill, draws_stroke, current_shape_appearance_content(false).stroke.alignment);
-  // Stroke only hides the Fill group and Fill only the Stroke group, on the tools with the
-  // buttons (sync_shape_bar_state); the bar is laid out again when that changes.
+  // Draw mode controls the Fill group and advanced stroke controls.
+  // The Stroke width and swatch remain available with a zero width.
   if (sync_shape_bar_state()) {
     queue_shape_bar_refresh();
   }
@@ -5536,9 +5536,11 @@ void MainWindow::studio_pick_shape_color(LayerId id, bool stroke, QColor sampled
 
 QWidget* MainWindow::shape_boolean_buttons(QWidget* parent, QComboBox* draw_mode) {
   auto* strip = new QWidget(parent);
+  if (draw_mode) strip->setObjectName(QStringLiteral("shapeBooleanToolbar"));
+  strip->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
   auto* row = new QHBoxLayout(strip);
   row->setContentsMargins(0,0,0,0);
-  row->setSpacing(2);
+  row->setSpacing(1);
   QPainterPath back, front;
   back.addRoundedRect(2,2,11,11,1.5,1.5);
   front.addRoundedRect(8,8,11,11,1.5,1.5);
@@ -5552,8 +5554,12 @@ QWidget* MainWindow::shape_boolean_buttons(QWidget* parent, QComboBox* draw_mode
     auto* button = new QToolButton(strip);
     button->setAutoRaise(true);
     button->setIconSize({20,20});
+    button->setFixedSize(26, 26);
     button->setObjectName(QStringLiteral("shapeBoolean%1").arg(i));
-    set_themed_style(*button, QStringLiteral("QToolButton,QToolButton:checked {background:transparent;border:0;padding:2px;} QToolButton:hover {background:@button_hover_bg;}"));
+    set_themed_style(*button, QStringLiteral(
+        "QToolButton,QToolButton:checked {background:transparent;border:0;padding:2px;"
+        "min-width:22px;max-width:22px;min-height:22px;max-height:22px;}"
+        "QToolButton:hover {background:@button_hover_bg;}"));
     auto render = [button, outline=back.united(front), shape=shapes[i], i] {
       QIcon icon;
       for (auto mode : {QIcon::Normal, QIcon::Disabled, QIcon::Active, QIcon::Selected}) {
@@ -5660,13 +5666,18 @@ QWidget* MainWindow::build_studio_shape_properties() {
   auto* fill = section();
   auto* stroke = section();
   const auto paintList=[=,this](QFormLayout* form,bool isStroke) {
-    auto* header=new QHBoxLayout;
     auto* title=new QLabel;
+    const int fieldHeight = std::max(24, title->fontMetrics().height() + 8);
+    constexpr int spacing = 4;
+    auto* header = new QHBoxLayout;
+    header->setContentsMargins(0, 0, 0, 0);
+    header->setSpacing(spacing);
     auto* add=new QToolButton;
     add->setObjectName(isStroke ? "studioAddStroke" : "studioAddFill");
     add->setText("+"); add->setAutoRaise(true);
-    add->setFixedSize(24,22);
-    header->addWidget(title); header->addStretch(); header->addWidget(add);
+    add->setFixedSize(fieldHeight, fieldHeight);
+    header->addWidget(title, 1, Qt::AlignVCenter);
+    header->addWidget(add, 0, Qt::AlignVCenter);
     form->addRow(header);
     register_retranslation([=] {
       title->setText(isStroke ? QCoreApplication::translate("PatchyStudio","Stroke") : QCoreApplication::translate("PatchyStudio","Fill"));
@@ -5706,11 +5717,12 @@ QWidget* MainWindow::build_studio_shape_properties() {
         const int i=rows->count();
         auto* row=new QWidget(host);
         auto* strip=new QHBoxLayout(row);
-        strip->setContentsMargins(0,0,0,0);strip->setSpacing(4);
+        strip->setContentsMargins(0, 0, 0, 0);
+        strip->setSpacing(spacing);
         auto* color=new QPushButton(row);
         color->setObjectName("paintColor");
         color->setToolTip(QCoreApplication::translate("PatchyStudio","Change color…"));
-        color->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
+        color->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
         set_themed_style(*color, QStringLiteral(
             "QPushButton#paintColor {text-align:left; padding:0 6px; border-radius:0;}"));
         auto* opacity=number(100, {});
@@ -5719,11 +5731,9 @@ QWidget* MainWindow::build_studio_shape_properties() {
         opacity->setButtonSymbols(QAbstractSpinBox::NoButtons);
         opacity->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
         opacity->setAccessibleName(tr("Opacity:"));
+        opacity->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
         color->ensurePolished();
         opacity->ensurePolished();
-        const int fieldHeight = std::max(color->fontMetrics().height(),opacity->fontMetrics().height()) + 6;
-        color->setFixedHeight(fieldHeight);
-        opacity->setFixedHeight(fieldHeight);
         auto* editor = opacity->findChild<QLineEdit*>();
         auto* percent = new QLabel(percent_suffix().trimmed(), editor);
         percent->setAttribute(Qt::WA_TransparentForMouseEvents);
@@ -5733,14 +5743,17 @@ QWidget* MainWindow::build_studio_shape_properties() {
         unit->addWidget(percent);
         const int unitWidth = percent->sizeHint().width() + 9;
         editor->setTextMargins(0, 0, unitWidth, 0);
-        opacity->setFixedWidth(opacity->sizeHint().width() + unitWidth + 10);
+        opacity->setFixedWidth(opacity->fontMetrics().horizontalAdvance(QStringLiteral("100")) + unitWidth + 14);
         auto* eye=new QToolButton(row);eye->setObjectName("paintVisibility");eye->setAutoRaise(true);
         auto* remove=new QToolButton(row);remove->setText("−");remove->setAutoRaise(true);
         remove->setAccessibleName(tr("Remove"));
         eye->setFixedSize(fieldHeight,fieldHeight);
         remove->setFixedSize(fieldHeight,fieldHeight);
-        row->setFixedHeight(fieldHeight);
-        strip->addWidget(color,1);strip->addWidget(opacity);strip->addWidget(eye);strip->addWidget(remove);
+        row->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+        strip->addWidget(color, 1);
+        strip->addWidget(opacity);
+        strip->addWidget(eye, 0, Qt::AlignVCenter);
+        strip->addWidget(remove, 0, Qt::AlignVCenter);
         rows->insertWidget(0,row);
         connect(color, &QPushButton::clicked, row, [=, this] {
           if (const auto *layer = selected())
@@ -5816,22 +5829,30 @@ QWidget* MainWindow::build_studio_shape_properties() {
   radius->addRow(QStringLiteral(" "), uniform);
   auto *maxRadius = new QPushButton;
   maxRadius->setObjectName("studioMaxRadius");
-  radius->addRow(separate, maxRadius);
+  auto* cornerOptions = new QHBoxLayout;
+  cornerOptions->setContentsMargins(0, 0, 0, 0);
+  cornerOptions->setSpacing(6);
+  cornerOptions->addWidget(separate, 0, Qt::AlignVCenter);
+  cornerOptions->addWidget(maxRadius, 1, Qt::AlignVCenter);
+  radius->addRow(cornerOptions);
   auto* corners = new QWidget;
   auto* four = new QGridLayout(corners);
   four->setContentsMargins(0, 0, 0, 0);
+  four->setHorizontalSpacing(6);
+  four->setVerticalSpacing(3);
+  four->setColumnStretch(1, 1);
+  four->setColumnStretch(3, 1);
   std::array<QLabel*, 4> cornerLabels;
   std::array<QDoubleSpinBox*, 4> radii;
   for (int n = 0; n < 4; ++n) {
-    radii[n] = number(100000, "");
+    radii[n] = number(100000, QStringLiteral(" px"));
+    radii[n]->setButtonSymbols(QAbstractSpinBox::NoButtons);
+    radii[n]->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     cornerLabels[n] = new QLabel;
-    auto* cornerRow = new QHBoxLayout;
-    cornerRow->setSpacing(3);
     cornerLabels[n]->setBuddy(radii[n]);
-    cornerRow->addWidget(cornerLabels[n]);
-    cornerRow->addWidget(radii[n], 1);
-    cornerRow->addWidget(new QLabel(QStringLiteral("px")));
-    four->addLayout(cornerRow, n / 2, (n == 2 || n == 3) ? 3 - n : n);
+    const int column = (n < 2 ? n : 3 - n) * 2;
+    four->addWidget(cornerLabels[n], n / 2, column, Qt::AlignVCenter);
+    four->addWidget(radii[n], n / 2, column + 1);
   }
   radius->addRow(corners);
   layout->insertWidget(1,appearance->parentWidget());

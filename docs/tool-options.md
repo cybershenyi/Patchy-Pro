@@ -63,14 +63,14 @@ Every options-bar control, in bar order, and whether the next launch restores it
 | Brush family | Size (`brushSizeSpin`, slider) | `brushSize` | yes |
 | Brush | Mode (`brushModeCombo`) | `brushMode` | yes |
 | Brush family | Opacity (`brushOpacitySpin`) | `brushOpacity` | yes |
-| Brush family | Soft (`brushSoftnessSpin`) | `brushSoftness` | yes |
+| Brush family | Hardness (`brushSoftnessSpin`) | `brushSoftness` | yes |
 | Brush, Pattern Stamp | Flow (`brushFlowSpin`) | `brushFlow` | yes |
 | Brush | Airbrush (`brushAirbrushCheck`) | `brushAirbrush` | yes |
 | Brush, Mixer, Eraser | Smooth and its four options | `brushSmoothing`, `...PulledString`, `...CatchUp`, `...CatchUpEnd`, `...ZoomAdjust` | yes |
 | Brush | Show Outline, Show Overlay and Overlay Opacity (`brushOutlineAction`, `brushOverlayAction`, `brushOverlayOpacitySpin` in the Smoothing gear) | `brushOutline`, `brushOverlay`, `brushOverlayOpacity` | yes |
 | Brush, Mixer, Pattern Stamp, Eraser, Color Replacement, Background Eraser | Tip (`BrushTipPicker`) | `brushTip` | yes |
 | Brush | Dynamics button | per-tip sidecar; Round/Square session | sidecar |
-| Eraser, Background Eraser | Size, Opacity, Soft (own set; the Background Eraser shows Size and Soft and shares them) | `eraserSize`, `eraserOpacity`, `eraserSoftness` | yes |
+| Eraser, Background Eraser | Size, Opacity, Hardness (own set; the Background Eraser shares Size and Hardness) | `eraserSize`, `eraserOpacity`, `eraserSoftness` | yes |
 | Mixer Brush | Wet, Load, Mix, Flow, Sample All Layers | `mixerWet`, `mixerLoad`, `mixerMix`, `mixerFlow`, `mixerSampleAllLayers` | yes |
 | Pattern Stamp | Pattern (by pattern id), Aligned | `patternStampPatternId`, `patternStampAligned` | yes |
 | Clone | Aligned | `cloneAligned` | yes |
@@ -99,7 +99,7 @@ Every options-bar control, in bar order, and whether the next launch restores it
 | Line | arrowheads (`lineArrow*Button`) | `lineArrowStart`, `lineArrowEnd` | yes |
 | Rect, Ellipse, Polygon, Custom Shape | Fill only / Stroke only / Both (`shapeDraw*Button`; GitHub issue 716) | none of their own: they are the fill's none and the stroke's switch (`vectorFillKind`, `vectorStrokeEnabled`). `shapeFill` is still written (true while a fill is drawn) | yes |
 | same | stroke alignment (`vectorStrokeAlignCombo`) | `vectorStrokeAlign` (token: `inside`, `center`, `outside`; absent is Inside). `vectorFillFollowsForeground` and `vectorStrokeFollowsForeground` belong to one unreleased build: read once (a part that painted in the foreground color becomes that color) and written false | yes |
-| same (Pixels) | Opacity, Soft (`shapePixelOpacitySpin`, `shapePixelSoftSpin`) | the brush family's `brushOpacity`, `brushSoftness` (mirrors of those fields) | yes |
+| same (Pixels) | Opacity, Hardness (`shapePixelOpacitySpin`, `shapePixelSoftSpin`) | the brush family's `brushOpacity`, `brushSoftness` (mirrors of those fields) | yes |
 | Rectangle | Radius (`shapeCornerRadiusSpin`) | `shapeCornerRadius` | yes |
 | Rect, Ellipse, Custom Shape (every mode) | Style, its ratio pair and its pixel pair (`shapeStyleCombo`, `shapeRatio*`, `shapeFixed*`); the pixel pair also edits the selected or pending shape's size, on the Polygon too | none | no (session) |
 | Pen | Auto Add/Delete | `penAutoAddDelete` | yes |

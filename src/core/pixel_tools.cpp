@@ -30,6 +30,26 @@ namespace patchy {
   return Rect{0, 0, document.width(), document.height()};
 }
 
+float soft_round_coverage(double distance_squared, int nominal_radius, int softness) {
+  // The 800 px comparison dab reaches 9.5% coverage at its nominal radius.
+  // Tabulate in squared-radius space so inner loops need neither sqrt nor exp.
+  constexpr int resolution = 1024;
+  static const auto profile = [] {
+    std::array<float, resolution + 1> result{};
+    for (int i = 0; i <= resolution; ++i)
+      result[i] = static_cast<float>(std::exp(-2.31 * 3.0625 * i / resolution));
+    return result;
+  }();
+  const double radius = nominal_radius * 1.75;
+  const double index = distance_squared * resolution / (radius * radius);
+  if (index >= resolution) return 0.0F;
+  const int lower = static_cast<int>(index);
+  const auto soft = std::lerp(profile[lower], profile[lower + 1], static_cast<float>(index - lower));
+  if (softness >= 100) return soft;
+  const auto weight = std::clamp(static_cast<float>(softness - 90) / 10.0F, 0.0F, 1.0F);
+  return std::lerp(brush_coverage(distance_squared, nominal_radius, softness), soft, weight);
+}
+
 float brush_coverage(double distance_squared, int radius, int softness) {
   if (radius <= 0) {
     return distance_squared <= 0.0 ? 1.0F : 0.0F;
@@ -162,6 +182,9 @@ float brush_shape_coverage(double distance_x, double distance_y, int radius, con
   }
   const auto roundness = brush_roundness_percent(options);
   if (roundness >= 99) {
+    if (options.soft_round_nominal_radius > 0)
+      return soft_round_coverage(distance_x * distance_x + distance_y * distance_y,
+                                 options.soft_round_nominal_radius, options.brush_softness);
     return brush_coverage(distance_x * distance_x + distance_y * distance_y, radius, options.brush_softness);
   }
 

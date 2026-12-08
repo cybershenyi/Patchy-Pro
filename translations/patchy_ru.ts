@@ -17056,10 +17056,6 @@ Disk space available: %5</source>
         <translation>Скопировано в буфер обмена</translation>
     </message>
     <message>
-        <source>Inspired by Smartisan BigBang</source>
-        <translation>По мотивам Smartisan BigBang</translation>
-    </message>
-    <message>
         <source>Click to copy. Drag across words to copy them together.</source>
         <translation>Щёлкните для копирования. Проведите по нескольким словам, чтобы скопировать их вместе.</translation>
     </message>
@@ -17352,6 +17348,14 @@ Disk space available: %5</source>
     <message>
         <source>Each frame is drawn together with the frames before it, so the last frame shows them all. The layers keep their order in the stack.</source>
         <translation>Каждый кадр рисуется вместе с предыдущими кадрами, поэтому последний кадр показывает их все. Слои сохраняют свой порядок в стеке.</translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>По мотивам SmartisanOS</translation>
+    </message>
+    <message>
+        <source>Restore original file name</source>
+        <translation>Восстановить исходное имя файла</translation>
     </message>
 </context>
 <context>
@@ -20217,10 +20221,6 @@ Disk space available: %5</source>
     <message>
         <source>Selection bounds</source>
         <translation>Границы выбора</translation>
-    </message>
-    <message>
-        <source>Size: %1 px  Soft: %2%</source>
-        <translation>Размер: %1 пикселей Мягкий: %2%</translation>
     </message>
     <message>
         <source>Healing source set at %1, %2</source>
@@ -24116,6 +24116,10 @@ Disk space available: %5</source>
         <source>Compress visible layers and mask the copy to the selection</source>
         <translation>Сжать видимые слои и создать маску копии по выделению</translation>
     </message>
+    <message>
+        <source>Draw hard text edges on the pixel grid</source>
+        <translation>Точные контуры текста по сетке пикселей</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::CompanionMenu</name>
@@ -24927,7 +24931,7 @@ Disk space available: %5</source>
         <translation>Заменить маску слоя?</translation>
     </message>
     <message>
-        <source>Replace the destination layer's existing mask?</source>
+        <source>Replace the destination layer&apos;s existing mask?</source>
         <translation>Заменить существующую маску целевого слоя?</translation>
     </message>
     <message>
@@ -26701,10 +26705,6 @@ Disk space available: %5</source>
     <message>
         <source>Soft:</source>
         <translation>Мягкость:</translation>
-    </message>
-    <message>
-        <source>Brush edge softness: %ALT%+Right-drag up or down on the canvas</source>
-        <translation>Мягкость краев кисти: %ALT%+перетащите правой кнопкой мыши вверх или вниз по холсту.</translation>
     </message>
     <message>
         <source>Flow:</source>
@@ -30368,10 +30368,6 @@ Clipped to the layer below</source>
     <message>
         <source>Opacity: %1%</source>
         <translation>Непрозрачность: %1%</translation>
-    </message>
-    <message>
-        <source>Softness: %1%</source>
-        <translation>Мягкость: %1%</translation>
     </message>
     <message>
         <source>Smoothing: %1%</source>
@@ -39244,6 +39240,18 @@ This cannot be undone. The files themselves are not deleted.</source>
             <numerusform> (ещё %n файлов с примечаниями об импорте)</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Hardness:</source>
+        <translation>Жёсткость:</translation>
+    </message>
+    <message>
+        <source>Brush edge hardness: %ALT%+Right-drag up or down on the canvas</source>
+        <translation>Жёсткость краев кисти: %ALT%+перетащите правой кнопкой мыши вверх или вниз по холсту.</translation>
+    </message>
+    <message>
+        <source>Windows-style No Anti-Alias</source>
+        <translation>Без сглаживания в стиле Windows</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -40370,6 +40378,10 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
         <translation>Плавно ослабляет примерно 8–50% результата от краёв к центру. При 0% эффект отключён.</translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>По мотивам SmartisanOS</translation>
     </message>
 </context>
 <context>

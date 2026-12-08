@@ -1,6 +1,6 @@
 # Patchy Pro
 
-[中文](README.md) · [Downloads](https://github.com/ikun2027/Patchy-Pro/releases) · [Release notes](docs/releases/studio-v1.48.64-en.md)
+[中文](README.md) · [Downloads](https://github.com/ikun2027/Patchy-Pro/releases) · [Release notes](docs/releases/studio-v1.48.65-en.md)
 
 **Patchy Pro is an open-source PSD editor for macOS and Windows. I maintain it independently as a fork of Seth A. Robinson’s Patchy.**
 
@@ -16,7 +16,9 @@ That's just a handful of them. After working on tens of thousands of PSDs, I rem
 
 Thanks to the open-source community. And to Luo Yonghao's underpants.
 
-Release 1.48.64 integrates upstream Patchy v1.48. Export an image directly from Export Preview.
+**Small SimSun text** keeps its strokes at fractional sizes on macOS, in regular and faux bold. Windows-style No Anti-Alias uses embedded bitmaps and trims single-pixel stroke tips.
+
+**Soft Round brush** dabs are calibrated against an 800 px Photoshop reference, with less work per continuous stroke. Hardness is 0–100%. Very large brushes can still stutter during long strokes. This release does not close the remaining performance gap with Photoshop.
 
 Four refreshed relay cards feature Doubao’s side-swept fringe and Grok’s crimson accents.
 
@@ -25,7 +27,6 @@ Four refreshed relay cards feature Doubao’s side-swept fringe and Grok’s cri
 ## 🏠 Welcome screen
 
 - **🗂️ Find projects and templates.** Pin folders you use often, browse their subfolders by thumbnail, or open a PSD or PSB from today's archive. Each section remembers where you were and how large you like your thumbnails.
-- **🧾 Check time and income.** Pick a day on the calendar to see each project's amount, editing time, and effective hourly rate. The amount you enter counts toward your daily and monthly income. Double-click a cell to correct a record.
 - **⚙️ Set up your workspace.** The optional first-run guide helps you choose where to archive PSDs and export finished images, adjust the UI scale, and find your keyboard shortcuts. You can skip it and start editing right away.
 - **🔎 Explore features up close.** Browse update screenshots by feature, open one, then scroll to zoom and drag to pan. The Welcome screen also links to the Telegram user group.
 

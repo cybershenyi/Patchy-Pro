@@ -401,6 +401,7 @@ constexpr CommandDescription kCommandDescriptions[] = {
     {"type.anti_alias_strong", QT_TRANSLATE_NOOP("patchy::ui::CommandSearch", "Heavier smoothed letter edges")},
     {"type.anti_alias_smooth", QT_TRANSLATE_NOOP("patchy::ui::CommandSearch", "The softest letter edges")},
     {"type.anti_alias_windows_lcd", QT_TRANSLATE_NOOP("patchy::ui::CommandSearch", "Letter edges drawn like Windows LCD text")},
+    {"type.anti_alias_windows_mono", QT_TRANSLATE_NOOP("patchy::ui::CommandSearch", "Draw hard text edges on the pixel grid")},
     {"type.anti_alias_windows", QT_TRANSLATE_NOOP("patchy::ui::CommandSearch", "Letter edges drawn like Windows text")},
     {"type.opentype_ligatures", QT_TRANSLATE_NOOP("patchy::ui::CommandSearch", "Join letter pairs such as fi and fl")},
     {"type.opentype_contextual_alternates", QT_TRANSLATE_NOOP("patchy::ui::CommandSearch", "Letter shapes that change with their neighbors")},

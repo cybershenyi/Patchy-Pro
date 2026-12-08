@@ -56,6 +56,7 @@
 #include <Qt>
 
 #include <algorithm>
+#include <numeric>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -1476,9 +1477,61 @@ QRect CanvasWidget::draw_shape_path_pixels(const patchy::VectorPath& path, bool 
                                             style.patterns.get(), erase));
 }
 
+namespace {
+
+bool selection_has_separate_islands(const QRegion& selection) {
+  const auto rects = selection.rects();
+  if (rects.size() < 2) return false;
+
+  // QRegion stores disjoint horizontal spans in vertical bands. Join the
+  // spans that share a pixel edge without allocating a mask between islands.
+  std::vector<qsizetype> labels(static_cast<std::size_t>(rects.size()));
+  std::iota(labels.begin(), labels.end(), qsizetype{0});
+  auto islands = rects.size();
+  const auto root = [&labels](qsizetype index) {
+    while (labels[index] != index) {
+      labels[index] = labels[labels[index]];
+      index = labels[index];
+    }
+    return index;
+  };
+
+  qsizetype previous = 0;
+  for (qsizetype band = 0; band < rects.size();) {
+    auto end = band + 1;
+    while (end < rects.size() && rects[end].top() == rects[band].top()) ++end;
+    if (band > 0) {
+      if (rects[previous].bottom() + 1 < rects[band].top()) return true;
+      auto upper = previous;
+      auto lower = band;
+      while (upper < band && lower < end) {
+        const auto& a = rects[upper];
+        const auto& b = rects[lower];
+        if (a.left() <= b.right() && b.left() <= a.right()) {
+          const auto first = root(upper);
+          const auto second = root(lower);
+          if (first != second) {
+            labels[second] = first;
+            --islands;
+          }
+        }
+        if (a.right() < b.right()) ++upper;
+        else ++lower;
+      }
+    }
+    previous = band;
+    band = end;
+  }
+  return islands > 1;
+}
+
+}  // namespace
+
 QRect CanvasWidget::flood_fill(QPoint start) {
+  const bool fill_islands = selection_clips_grayscale_edits() && selection_contains(start) &&
+                            selection_has_separate_islands(selection_);
   if (editing_grayscale_target()) {
-    return flood_fill_mask(start);
+    return fill_islands ? fill_active_layer_mask(primary_color_) : flood_fill_mask(start);
   }
   if (document_ == nullptr || !document_->active_layer_id().has_value()) {
     return {};
@@ -1492,7 +1545,11 @@ QRect CanvasWidget::flood_fill(QPoint start) {
   auto options = edit_options(primary_color_, secondary_color_, brush_size_, 100, brush_softness_, fill_shapes(),
                               active_layer_locks_transparent_pixels(), *this);
   apply_fill_settings(options, *this);
-  return to_qrect(patchy::flood_fill(*document_, *document_->active_layer_id(), start.x(), start.y(), options));
+  const auto active = *document_->active_layer_id();
+  if (fill_islands) {
+    return to_qrect(patchy::fill_rect(*document_, active, to_core_rect(selection_.boundingRect()), options));
+  }
+  return to_qrect(patchy::flood_fill(*document_, active, start.x(), start.y(), options));
 }
 
 QRect CanvasWidget::draw_mask_line(QPoint from, QPoint to, bool erase) {

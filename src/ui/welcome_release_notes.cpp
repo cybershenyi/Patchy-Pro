@@ -42,6 +42,7 @@ struct Release {
   QString body;
   QStringList abstracts;
   QList<Figure> figures;
+  QString date;
 };
 
 Release read_release(const QString& version) {
@@ -60,6 +61,8 @@ Release read_release(const QString& version) {
       if (!path.startsWith("images/")) continue;
       QPixmap picture(notes_root + path);
       if (!picture.isNull()) note.figures.append({picture, match.captured(1), match.captured(3)});
+    } else if (line.startsWith(QStringLiteral("<!-- date: ")) && line.endsWith(QStringLiteral(" -->"))) {
+      note.date = line.mid(11, line.size() - 15);
     } else if (line.startsWith("> ")) {
       note.abstracts.append(line.mid(2));
     } else if (!line.contains("![")) {
@@ -292,6 +295,12 @@ void WelcomeReleaseNotes::build_content() {
   if (font.pointSizeF()>0) font.setPointSizeF(font.pointSizeF()*1.2);
   title->setFont(font);
   intro->addWidget(title);
+  if (!note.date.isEmpty()) {
+    auto* date = new QLabel(note.date, content_);
+    date->setObjectName("welcomeReleaseDate");
+    set_themed_style(*date, "QLabel{color:@text_secondary;}");
+    intro->addWidget(date);
+  }
   auto* summary = new QLabel(content_);
   summary->setObjectName("welcomeReleaseSummary");
   summary->setWordWrap(true);

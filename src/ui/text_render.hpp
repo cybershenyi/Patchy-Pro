@@ -86,6 +86,7 @@ struct TextRenderPlan {
   // Photoshop layout through an axis-aligned transform: every glyph origin is moved onto
   // the document pixel grid as it is drawn (draw_line_glyphs_pixel_aligned).
   bool pixel_align_glyphs{false};
+  bool windows_mono{false};
   // Strong anti-aliasing: the extra outline pen in the plan's LOCAL units
   // (kStrongAntiAliasStrokePixels over the transform's scale); 0 for every other mode. A
   // raster-only weight: the editable PDF export clears it so its glyphs stay real text.

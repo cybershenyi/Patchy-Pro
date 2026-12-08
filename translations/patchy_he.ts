@@ -16923,10 +16923,6 @@ Disk space available: %5</translation>
         <translation>Copy all</translation>
     </message>
     <message>
-        <source>Inspired by Smartisan BigBang</source>
-        <translation>Inspired by Smartisan BigBang</translation>
-    </message>
-    <message>
         <source>No text found.</source>
         <translation>No text found.</translation>
     </message>
@@ -17292,6 +17288,14 @@ Disk space available: %5</translation>
     <message>
         <source>Each frame is drawn together with the frames before it, so the last frame shows them all. The layers keep their order in the stack.</source>
         <translation>כל מסגרת מצוירת יחד עם המסגרות שלפניה, כך שהמסגרת האחרונה מציגה את כולן. השכבות שומרות על הסדר שלהן בערימת השכבות.</translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>בהשראת SmartisanOS</translation>
+    </message>
+    <message>
+        <source>Restore original file name</source>
+        <translation>שחזור שם הקובץ המקורי</translation>
     </message>
 </context>
 <context>
@@ -20142,10 +20146,6 @@ Disk space available: %5</translation>
     <message>
         <source>Added %1 to %2 to paint on</source>
         <translation>השכבה %1 נוספה ל-%2 לצורך צביעה</translation>
-    </message>
-    <message>
-        <source>Size: %1 px  Soft: %2%</source>
-        <translation>גודל: %1 px  רכות: %2%</translation>
     </message>
     <message>
         <source>Healing source set at %1, %2</source>
@@ -24033,6 +24033,10 @@ Disk space available: %5</translation>
         <source>Compress visible layers and mask the copy to the selection</source>
         <translation>Compress visible layers and mask the copy to the selection</translation>
     </message>
+    <message>
+        <source>Draw hard text edges on the pixel grid</source>
+        <translation>ציור קצות טקסט חדים על רשת הפיקסלים</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::CompanionMenu</name>
@@ -24842,7 +24846,7 @@ Disk space available: %5</translation>
         <translation>להחליף את מסכת השכבה?</translation>
     </message>
     <message>
-        <source>Replace the destination layer's existing mask?</source>
+        <source>Replace the destination layer&apos;s existing mask?</source>
         <translation>להחליף את המסכה הקיימת של שכבת היעד?</translation>
     </message>
     <message>
@@ -28127,10 +28131,6 @@ Disk space available: %5</translation>
     <message>
         <source>Soft:</source>
         <translation>רכות:</translation>
-    </message>
-    <message>
-        <source>Brush edge softness: %ALT%+Right-drag up or down on the canvas</source>
-        <translation>רכות שולי המברשת: %ALT%+גרירה בלחצן ימני למעלה או למטה על הקנבס</translation>
     </message>
     <message>
         <source>Flow:</source>
@@ -34572,10 +34572,6 @@ Clipped to the layer below</source>
         <translation>אטימות: %1%</translation>
     </message>
     <message>
-        <source>Softness: %1%</source>
-        <translation>רכות: %1%</translation>
-    </message>
-    <message>
         <source>Smoothing: %1%</source>
         <translation>החלקה: %1%</translation>
     </message>
@@ -39102,6 +39098,18 @@ Y: %2
             <numerusform> (ועוד %n קבצים עם הערות ייבוא)</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Hardness:</source>
+        <translation>קשיות:</translation>
+    </message>
+    <message>
+        <source>Brush edge hardness: %ALT%+Right-drag up or down on the canvas</source>
+        <translation>קשיות שולי המברשת: %ALT%+גרירה בלחצן ימני למעלה או למטה על הקנבס</translation>
+    </message>
+    <message>
+        <source>Windows-style No Anti-Alias</source>
+        <translation>ללא החלקת קצוות בסגנון Windows</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -40225,6 +40233,10 @@ Y: %2
     <message>
         <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
         <translation>מעמעם בעדינות כ־8–50% מהתוצאה מהשוליים פנימה. ערך של 0% מכבה את האפקט.</translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>בהשראת SmartisanOS</translation>
     </message>
 </context>
 <context>

@@ -16999,10 +16999,6 @@ Espacio disponible: %5</translation>
         <translation>Copiado al portapapeles</translation>
     </message>
     <message>
-        <source>Inspired by Smartisan BigBang</source>
-        <translation>Inspirado en Smartisan BigBang</translation>
-    </message>
-    <message>
         <source>Click to copy. Drag across words to copy them together.</source>
         <translation>Haz clic para copiar o arrastra sobre varias palabras para copiarlas juntas.</translation>
     </message>
@@ -17292,6 +17288,14 @@ Espacio disponible: %5</translation>
     <message>
         <source>Each frame is drawn together with the frames before it, so the last frame shows them all. The layers keep their order in the stack.</source>
         <translation>Cada fotograma se dibuja junto con los anteriores, de modo que el último los muestra todos. Las capas conservan su orden en la pila.</translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>Inspirado en SmartisanOS</translation>
+    </message>
+    <message>
+        <source>Restore original file name</source>
+        <translation>Restaurar el nombre original del archivo</translation>
     </message>
 </context>
 <context>
@@ -20134,10 +20138,6 @@ Espacio disponible: %5</translation>
     <message>
         <source>Selection bounds</source>
         <translation>Límites de la selección</translation>
-    </message>
-    <message>
-        <source>Size: %1 px  Soft: %2%</source>
-        <translation>Tamaño: %1 px  Suavidad: %2%</translation>
     </message>
     <message>
         <source>Healing source set at %1, %2</source>
@@ -24033,6 +24033,10 @@ Espacio disponible: %5</translation>
         <source>Compress visible layers and mask the copy to the selection</source>
         <translation>Comprimir las capas visibles y aplicar a la copia una máscara de la selección</translation>
     </message>
+    <message>
+        <source>Draw hard text edges on the pixel grid</source>
+        <translation>Dibujar bordes de texto duros en la cuadrícula de píxeles</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::CompanionMenu</name>
@@ -24842,7 +24846,7 @@ Espacio disponible: %5</translation>
         <translation>¿Reemplazar la máscara de capa?</translation>
     </message>
     <message>
-        <source>Replace the destination layer's existing mask?</source>
+        <source>Replace the destination layer&apos;s existing mask?</source>
         <translation>¿Reemplazar la máscara existente de la capa de destino?</translation>
     </message>
     <message>
@@ -29453,10 +29457,6 @@ Recortada sobre la capa inferior</translation>
         <translation>Opacidad: %1%</translation>
     </message>
     <message>
-        <source>Softness: %1%</source>
-        <translation>Suavidad: %1%</translation>
-    </message>
-    <message>
         <source>Smoothing: %1%</source>
         <translation>Suavizado: %1%</translation>
     </message>
@@ -31318,10 +31318,6 @@ Y: %2
     <message>
         <source>Brush size: press [ or ], or %ALT%+Right-drag on the canvas</source>
         <translation>Tamaño del pincel: pulse [ o ], o %ALT%+arrastre con el botón derecho en el lienzo</translation>
-    </message>
-    <message>
-        <source>Brush edge softness: %ALT%+Right-drag up or down on the canvas</source>
-        <translation>Suavidad del borde del pincel: %ALT%+arrastre con el botón derecho hacia arriba o hacia abajo en el lienzo</translation>
     </message>
     <message>
         <source>Quick Select brush size: press [ or ]</source>
@@ -39102,6 +39098,18 @@ Esta acción no se puede deshacer. Los archivos en sí no se eliminan.</translat
             <numerusform> (+%n archivos más con notas de importación)</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Hardness:</source>
+        <translation>Dureza:</translation>
+    </message>
+    <message>
+        <source>Brush edge hardness: %ALT%+Right-drag up or down on the canvas</source>
+        <translation>Dureza del borde del pincel: %ALT%+arrastre con el botón derecho hacia arriba o hacia abajo en el lienzo</translation>
+    </message>
+    <message>
+        <source>Windows-style No Anti-Alias</source>
+        <translation>Sin suavizado al estilo de Windows</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -40225,6 +40233,10 @@ Esta acción no se puede deshacer. Los archivos en sí no se eliminan.</translat
     <message>
         <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
         <translation>Atenúa suavemente entre el 8 y el 50 % del resultado desde los bordes hacia dentro. El 0 % desactiva el efecto.</translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>Inspirado en SmartisanOS</translation>
     </message>
 </context>
 <context>

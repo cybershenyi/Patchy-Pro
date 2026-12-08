@@ -1,3 +1,5 @@
+#include "ui/text_render.hpp"
+#include "ui/edit_conversions.hpp"
 #include "ui/zoomable_image_preview.hpp"
 #include "core/layer_metadata.hpp"
 #include "ui/tool_palette_footer.hpp"
@@ -104,6 +106,7 @@
 #include <QMessageBox>
 #include <QMimeData>
 #include <QMouseEvent>
+#include <QShortcutEvent>
 #include <QPainter>
 #include <QPlainTextEdit>
 #include <QPushButton>
@@ -1815,6 +1818,19 @@ public:
       until([&]{return !canvas->property("bigBangRecognizing").toBool();});
       require(canvas->property("bigBangRequest").toULongLong()==warm_request+1 &&
               dock->geometry()==opening_geometry, "retry runs OCR and never resizes its visible window");
+      until([&] {
+        auto* retry_burst = dock->findChild<QWidget*>("bigBangBurstOverflow");
+        return retry_burst && retry_burst->isVisible();
+      });
+      const auto origin = dock->pos();
+      for (int move = 1; move <= 24; ++move) {
+        dock->move(origin + QPoint(move * 2, move));
+        QApplication::processEvents();
+      }
+      require(dock->pos() == origin + QPoint(48, 24) &&
+                  dock->size() == opening_geometry.size() &&
+                  !dock->findChild<QWidget*>("bigBangBurstOverflow"),
+              "moving Big Bang ends its render effect without changing the window size");
       dock->hide();
 
       scan_editable_fields(canvas,fixture,{},[](const auto&,const auto&,const auto&){return false;},
@@ -1827,7 +1843,7 @@ public:
       require(cyan(burst)>cyan(canvas->grab().toImage())+30,"Ultimate Big Bang shows and clears its canvas burst");
       require(!assistant_recognized_fields(canvas).isEmpty(),"recognition marks remain available after the burst");
     }
-    std::cout<<"PASS two real OCR completion effects in both themes"<<std::endl;
+    std::cout<<"PASS Big Bang moves in both themes, plus both live OCR completion effects"<<std::endl;
   }
 
   static void check_release_panels(){
@@ -3609,6 +3625,20 @@ public:
           require((mode==2)==(list->width()<regularWidth), "small single column is narrow");
           require(!list->isWrapping() && list->flow()==QListView::TopToBottom,
                   "thumbnail layouts stay in one column");
+          auto* close = list->findChild<QToolButton*>("oneStepClose");
+          require(close && close->isVisible() && close->y() > list->viewport()->geometry().bottom(),
+                  "close button stays below the scroll area");
+          if (credit->font().pixelSize() != 6 || credit->y() - close->geometry().bottom() < 12 ||
+              !credit->text().endsWith("SmartisanOS")) {
+            throw std::runtime_error(QString("OneStep credit at %1 px, gap %2, text '%3', width %4")
+                .arg(credit->font().pixelSize()).arg(credit->y() - close->geometry().bottom())
+                .arg(credit->text()).arg(credit->width()).toStdString());
+          }
+          const auto labels = list->findChildren<QLabel*>(QString(), Qt::FindDirectChildrenOnly);
+          const auto title = std::find_if(labels.begin(), labels.end(),
+                                          [](const QLabel* label){ return label->text() == "OneStep"; });
+          require(title != labels.end() && (*title)->fontMetrics().horizontalAdvance((*title)->text()) <= (*title)->width(),
+                  "OneStep title fits the selected sidebar width");
         }
         std::unique_ptr<QMenu> panelMenu(w.createPopupMenu());
         require(panelMenu->actions().front()->text() == QStringLiteral("Show icons only") &&
@@ -3717,7 +3747,17 @@ public:
     surface->set_rulers_visible(false);
     settle();
     assertAssistantBounds();
-    const int unruledTop = surface->findChild<QWidget*>("assistantComposer")->y();
+    auto* inputSurface = surface->findChild<QWidget*>("assistantComposer");
+    auto* prompt = inputSurface->findChild<QPlainTextEdit*>();
+    require(prompt, "canvas assistant prompt");
+    const int compactHeight = inputSurface->height();
+    prompt->setPlainText(QStringLiteral("第一行\nSecond line\nThird line\nFourth line"));
+    settle();
+    require(inputSurface->height() > compactHeight, "multi-line prompt grows the assistant");
+    prompt->clear();
+    settle();
+    require(inputSurface->height() == compactHeight, "clearing the prompt restores the compact height");
+    const int unruledTop = inputSurface->y();
     surface->set_rulers_visible(true);
     settle();
     assertAssistantBounds();
@@ -4060,10 +4100,20 @@ public:
     auto id=*w.document().active_layer_id();
     auto content=[&]{return w.document().find_layer(id)->vector_shape();};
     auto* inspector=w.findChild<QWidget*>("studioShapeInspector");
+    if (const auto capture = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR"); !capture.isEmpty()) {
+      for (const auto scheme : {ColorSchemePreference::Light, ColorSchemePreference::Dark}) {
+        ThemeManager::instance().set_preference(scheme, false);
+        QApplication::processEvents();
+        inspector->grab().save(capture + (scheme == ColorSchemePreference::Light ?
+                              "/shape-inspector-light.png" : "/shape-inspector-dark.png"));
+      }
+    }
     const auto click=[&](bool stroke,int tab,bool sample) {
       auto* opacity=inspector->findChild<QDoubleSpinBox*>(stroke?"studioStrokeOpacity":"studioFillOpacity");
       require(opacity,"paint row exists");
       auto* chip=opacity->parentWidget()->findChild<QPushButton*>("paintColor");
+      std::cout << "Shape paint heights: "
+                << (chip ? chip->height() : -1) << " / " << opacity->height() << std::endl;
       require(chip && opacity->height() == chip->height() &&
                   opacity->buttonSymbols() == QAbstractSpinBox::NoButtons,
               "paint swatch and arrowless opacity field have matching height");
@@ -5026,9 +5076,26 @@ public:
 #endif
   static void check_paragraph_insets() {
     MainWindow window;
+    window.show();
+    window.open_text_paragraph_dialog();
     for (auto scheme : {ColorSchemePreference::Light,ColorSchemePreference::Dark}) {
       ThemeManager::instance().set_preference(scheme,false);
       QApplication::processEvents();
+      const auto directions = window.findChildren<QToolButton*>("studioParagraphDirection");
+      auto* vertical = window.findChild<QCheckBox*>("textParagraphVerticalCheck");
+      require(directions.size() == 3 && vertical && vertical->isVisible(),
+              "paragraph direction and vertical controls are present");
+      for (auto* button : directions) {
+        require(button->mapToGlobal(QPoint(0, button->height())).y() + 4 <=
+                    vertical->mapToGlobal(QPoint(0, 0)).y(),
+                "vertical checkbox clears the direction buttons");
+      }
+      const auto capture = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+      if (!capture.isEmpty()) {
+        auto* source = window.findChild<QWidget*>("textParagraphDialog");
+        source->grab().save(capture + (scheme == ColorSchemePreference::Light ?
+                           "/paragraph-light.png" : "/paragraph-dark.png"));
+      }
       int total=0;
       for (const char* name : {"studioKinsoku","studioCompression","studioHanging"}) {
         const auto boxes=window.findChildren<QComboBox*>(name);
@@ -5051,11 +5118,545 @@ public:
         const auto text=spin->style()->subControlRect(QStyle::CC_SpinBox,&option,QStyle::SC_SpinBoxEditField,spin);
         std::cout<<"mixed gap text left="<<text.left()<<std::endl;
         require(spin->buttonSymbols()==QAbstractSpinBox::NoButtons && text.left()>0 && text.left()<=12,"percentage inset and absent steppers");
+        auto* adjacent = spin->parentWidget()->findChild<QComboBox*>("studioHanging");
+        require(adjacent, "Han–Latin spacing has adjacent punctuation field");
+        if (spin->isVisibleTo(spin->window())) {
+          std::cout << "Han–Latin / punctuation height: " << spin->height() << " / " << adjacent->height() << std::endl;
+          require(std::abs(adjacent->height()-spin->height()) <= 1,
+                  "Han–Latin spacing matches adjacent field height");
+        }
         ++total;
       }
       require(total==12,"twelve paragraph fields per scheme");
     }
     std::cout<<"PASS twelve paragraph controls in both color schemes"<<std::endl;
+  }
+
+  static void check_latest_controls() {
+    MainWindow w;
+    w.resize(1300, 830);
+    w.show();
+    const auto capture = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+    for (const auto scheme : {ColorSchemePreference::Light, ColorSchemePreference::Dark}) {
+      ThemeManager::instance().set_preference(scheme, false);
+      QApplication::processEvents();
+      bool rows_match = false;
+      QTimer::singleShot(0, &w, [&] {
+        auto* box = w.findChild<QMessageBox*>("saveChangesMessageBox");
+        if (!box) return;
+        const auto row = [box](QMessageBox::StandardButton id) {
+          return box->button(id)->mapTo(box, QPoint()).y();
+        };
+        const auto question = row(QMessageBox::Save);
+        const auto files = row(QMessageBox::Retry);
+        rows_match = files < question && files == row(QMessageBox::SaveAll) &&
+                     question == row(QMessageBox::Discard) && question == row(QMessageBox::Cancel);
+        if (!capture.isEmpty())
+          box->grab().save(capture + (scheme == ColorSchemePreference::Light
+              ? "/close-two-rows-light.png" : "/close-two-rows-dark.png"));
+        box->button(QMessageBox::Cancel)->click();
+      });
+      const auto response = show_save_changes_message(&w, QStringLiteral("Patchy Pro"),
+          QStringLiteral("Save changes to Sample document with a long name.psd?"),
+          QMessageBox::Retry | QMessageBox::SaveAll | QMessageBox::Discard | QMessageBox::Cancel | QMessageBox::Save,
+          {});
+      require(rows_match && response == QMessageBox::Cancel, "close dialog displays two plus three buttons");
+    }
+    ThemeManager::instance().set_preference(ColorSchemePreference::Light, false);
+    Document d(640, 240, PixelFormat::rgba8());
+    d.add_pixel_layer("Base", PixelBuffer(640, 240, PixelFormat::rgba8()));
+    w.add_document_session(std::move(d), "Controls");
+    const auto active = w.document().active_layer_id();
+    require(active.has_value(), "test opens with a selected layer");
+    for (auto* surface : {static_cast<QWidget*>(w.canvas_), static_cast<QWidget*>(w.layer_list_)}) {
+      for (int press = 0; press < 3; ++press) {
+        QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+        QApplication::sendEvent(surface, &escape);
+        require(w.document().active_layer_id() == active, "repeated Escape keeps the active layer");
+      }
+    }
+    w.activate_tool(CanvasTool::Rectangle);
+    w.findChild<QComboBox*>("vectorModeCombo")->setCurrentIndex(0);
+    auto* width = w.findChild<QDoubleSpinBox*>("vectorStrokeWidthSpin");
+    require(width, "shape stroke width");
+    width->setValue(0);
+    QApplication::processEvents();
+    require(width->isVisible() && width->value() == 0 && w.findChild<QToolButton*>("vectorStrokeSwatchButton")->isVisible(),
+            "shape stroke controls stay on the toolbar at zero width");
+    auto* boolean_strip = w.findChild<QWidget*>("shapeBooleanToolbar");
+    require(boolean_strip, "boolean toolbar exists");
+    QPoint last;
+    for (int i = 1; i <= 4; ++i) {
+      auto* button = boolean_strip->findChild<QToolButton*>(QString("shapeBoolean%1").arg(i));
+      require(button && button->isVisible(), "boolean button visible");
+      const auto next = button->mapTo(&w, QPoint());
+      require(i == 1 || (next.x() - last.x() <= 28 && next.y() == last.y()),
+              "boolean icons are compact and in one row");
+      last = next;
+    }
+    w.open_text_character_dialog();
+    const auto assert_checked_white = [&](QAbstractButton* button) {
+      require(button, "character control exists");
+      const auto on = button->icon().pixmap(QSize(22,22), QIcon::Normal, QIcon::On).toImage();
+      const auto off = button->icon().pixmap(QSize(22,22), QIcon::Normal, QIcon::Off).toImage();
+      bool white = false;
+      bool dark = false;
+      for (int y=0; y<on.height(); ++y) for (int x=0; x<on.width(); ++x) {
+        const auto a=on.pixelColor(x,y);
+        const auto b=off.pixelColor(x,y);
+        white |= a.alpha()>190 && a.lightness()>240;
+        dark |= b.alpha()>190 && b.lightness()<145;
+      }
+      require(white && dark, "checked glyph uses white ink and unchecked glyph keeps dark ink");
+    };
+    assert_checked_white(w.findChild<QPushButton*>("textCharacterFauxBold"));
+    assert_checked_white(w.findChild<QToolButton*>("characterLayerAlign0"));
+    w.open_text_paragraph_dialog();
+    const auto buttons = w.findChildren<QToolButton*>("studioParagraphDirection");
+    require(buttons.size() == 3, "paragraph has all three direction controls");
+    for (auto* button : buttons) {
+      button->setEnabled(true);
+      button->setChecked(true);
+      const auto image = button->grab().toImage();
+      bool white = false;
+      bool blue = false;
+      for (int y = 3; y < image.height() - 3; ++y) {
+        for (int x = 3; x < image.width() - 3; ++x) {
+          const auto color = image.pixelColor(x, y);
+          white |= color.red() > 200 && color.green() > 200 && color.blue() > 200;
+          blue |= color.blue() > color.red() + 55 && color.blue() > color.green();
+        }
+      }
+      require(white && blue, "selected light-theme direction uses white ink on blue");
+    }
+    OpenAiImagesDialog image_panel(&w, &w, true);
+    image_panel.show_operation(OpenAiImagesDialog::RemoveTab, false);
+    image_panel.show();
+    const auto has_checked_color = [](QAbstractButton& button) {
+      const auto image = button.grab().toImage();
+      const auto bg = theme().accent_checked_bg;
+      for (int y = 3; y < image.height() - 3; ++y)
+        for (int x = 3; x < image.width() - 3; ++x)
+          if (image.pixelColor(x, y).rgb() == bg.rgb()) return true;
+      return false;
+    };
+    auto* ai_mode = image_panel.findChild<QToolButton*>("openAiOperation0");
+    auto* ai_count = image_panel.findChild<QToolButton*>("openAiImagesCount1");
+    auto* alignment = w.findChild<QToolButton*>("characterLayerAlign0");
+    require(ai_mode && ai_count && alignment, "AI operation, count and Character alignment controls");
+    for (const auto scheme : {ColorSchemePreference::Light, ColorSchemePreference::Dark}) {
+      ThemeManager::instance().set_preference(scheme, false);
+      QApplication::processEvents();
+      for (auto* button : {ai_mode, ai_count, alignment, buttons.front()}) {
+        button->setEnabled(true);
+        button->setChecked(true);
+        require(has_checked_color(*button), "active Character, Paragraph and AI controls share the checked color");
+      }
+    }
+    std::cout << "PASS save confirmation, compact shape tools and shared light/dark checked colors"
+              << std::endl;
+  }
+
+  static void check_fill_separate_selections() {
+    MainWindow window;
+    window.resize(950, 680);
+    window.show();
+    Document document(160, 110, PixelFormat::rgba8());
+    QImage image(160, 110, QImage::Format_RGBA8888);
+    image.fill(Qt::red);
+    for (int y = 0; y < image.height(); ++y)
+      for (int x = 80; x < image.width(); ++x) image.setPixelColor(x, y, Qt::blue);
+    const auto id = document.add_pixel_layer("Color fields", pixels_from_image_native(image)).id();
+    window.add_document_session(std::move(document), "Fill islands");
+    auto* canvas = window.canvas_;
+    window.activate_tool(CanvasTool::Fill);
+    canvas->set_primary_color(Qt::green);
+    canvas->set_fill_tolerance(0);
+    canvas->set_fill_contiguous(true);
+    const auto select = [&](const QRegion& region) {
+      const auto bounds = region.boundingRect();
+      PixelBuffer alpha(bounds.width(), bounds.height(), PixelFormat::gray8());
+      for (const auto& rect : region)
+        for (int y = rect.top(); y <= rect.bottom(); ++y)
+          for (int x = rect.left(); x <= rect.right(); ++x)
+            *alpha.pixel(x - bounds.x(), y - bounds.y()) = 255;
+      canvas->set_selection_from_coverage(bounds, alpha);
+    };
+    const auto color = [&](int x, int y) {
+      const auto* layer = std::as_const(window).document().find_layer(id);
+      const auto* pixel = layer->pixels().pixel(x, y);
+      return QColor(pixel[0], pixel[1], pixel[2]);
+    };
+    const auto click = [&](QPoint point) {
+      const auto position = canvas->widget_position_for_document_point(point);
+      for (const auto type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+        QMouseEvent event(type, position, canvas->mapToGlobal(position), Qt::LeftButton,
+                          type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(canvas, &event);
+      }
+    };
+    select(QRegion(15, 15, 25, 25).united(QRegion(104, 24, 29, 21)));
+    click({20, 20});
+    require(color(20, 20) == Qt::green && color(110, 29) == Qt::green &&
+                color(54, 28) == Qt::red && color(85, 28) == Qt::blue,
+            "one Paint Bucket click fills disconnected selections over different colors");
+    select(QRegion(46, 64, 62, 10).united(QRegion(46, 74, 19, 20)));
+    click({55, 67});
+    require(color(55, 86) == Qt::green && color(100, 67) == Qt::blue,
+            "a connected nonrectangular selection keeps the normal flood tolerance");
+    std::cout << "PASS Paint Bucket fills separated selections and keeps connected flood behavior" << std::endl;
+  }
+
+  static void check_selection_brush_and_bitmap_delete() {
+    MainWindow window;
+    window.resize(950, 680);
+    window.show();
+    Document document(240, 200, PixelFormat::rgba8());
+    QImage pixels(240, 200, QImage::Format_RGBA8888);
+    pixels.fill(Qt::red);
+    const auto base = document.add_pixel_layer("Base", pixels_from_image_native(pixels)).id();
+    const auto target = document.add_pixel_layer("Bitmap", pixels_from_image_native(pixels)).id();
+    window.add_document_session(std::move(document), "Selection and Delete");
+    auto* canvas = window.canvas_;
+    window.select_layers_in_layer_list({target}, target);
+    window.activate_tool(CanvasTool::SelectionBrush);
+    canvas->set_quick_select_size(8);
+    canvas->set_selection_mode(CanvasWidget::SelectionMode::Replace);
+    const auto mouse = [&](QEvent::Type type, QPoint document_point, Qt::KeyboardModifiers modifiers) {
+      const auto position = canvas->widget_position_for_document_point(document_point);
+      QMouseEvent event(type, position, canvas->mapToGlobal(position),
+                        type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                        type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, modifiers);
+      QApplication::sendEvent(canvas, &event);
+      QApplication::processEvents();
+    };
+    const auto drag = [&](QPoint start, QPoint middle, QPoint end, Qt::KeyboardModifiers modifiers) {
+      mouse(QEvent::MouseButtonPress, start, modifiers);
+      mouse(QEvent::MouseMove, middle, modifiers);
+      mouse(QEvent::MouseButtonRelease, end, modifiers);
+    };
+    drag({20, 40}, {80, 63}, {143, 84}, Qt::ShiftModifier);
+    auto selected = canvas->selected_document_region();
+    require(selected.contains(QPoint(125, 40)) && !selected.contains(QPoint(125, 77)),
+            "Shift constrains the selection brush to a horizontal segment from its start");
+    drag({174, 35}, {189, 94}, {202, 151}, Qt::ShiftModifier);
+    selected = canvas->selected_document_region();
+    require(selected.contains(QPoint(174, 141)) && selected.contains(QPoint(125, 40)) &&
+                !selected.contains(QPoint(202, 151)),
+            "vertical Shift stroke retains the preceding selection");
+    drag({22, 120}, {45, 132}, {65, 159}, Qt::NoModifier);
+    require(canvas->selected_document_region().contains(QPoint(65, 159)),
+            "the selection brush follows the pointer without Shift");
+
+    canvas->clear_selection();
+    drag({20, 20}, {20, 20}, {20, 20}, Qt::NoModifier);
+    drag({132, 87}, {132, 87}, {132, 87}, Qt::ShiftModifier);
+    const auto diagonal = canvas->selected_document_region();
+    require(diagonal.contains(QPoint(76, 54)) && diagonal.contains(QPoint(132, 87)) &&
+                !diagonal.contains(QPoint(76, 20)), "Shift-click connects arbitrary endpoints along the diagonal");
+    auto* clear = window.findChild<QAction*>("layerClearAction");
+    require(clear && clear->shortcuts().contains(QKeySequence(Qt::Key_Delete)), "default Delete is registered");
+    const auto press_delete = [&] {
+      QShortcutEvent shortcut{QKeySequence(Qt::Key_Delete)};
+      QApplication::sendEvent(clear, &shortcut);
+    };
+    press_delete();
+    const auto* kept = std::as_const(window).document().find_layer(target);
+    require(kept && kept->pixels().pixel(76, 54)[3] == 0 && kept->pixels().pixel(210, 10)[3] == 255,
+            "Delete clears only selected pixels when a selection is active");
+    canvas->clear_selection();
+    press_delete();
+    require(!std::as_const(window).document().find_layer(target) &&
+                std::as_const(window).document().find_layer(base), "Delete removes the active bitmap layer");
+    clear->trigger();
+    require(std::as_const(window).document().find_layer(base), "explicit Clear keeps the layer");
+    std::cout << "PASS Shift selection brush strokes and Delete versus explicit Clear" << std::endl;
+  }
+
+  static void check_fill_double_click() {
+    MainWindow window;
+    window.resize(950, 680);
+    window.show();
+    Document document(360, 220, PixelFormat::rgba8());
+    document.add_pixel_layer("Base", PixelBuffer(360, 220, PixelFormat::rgba8()));
+    window.add_document_session(std::move(document), "Fill over text");
+    window.add_text_at({110, 75});
+    auto* editor = window.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    require(editor, "create text for double-click testing");
+    editor->insertPlainText(QStringLiteral("Text layer"));
+    window.commit_active_text_editor();
+    QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    const auto text_id = window.document().active_layer_id().value();
+    const auto base_id = window.document().layers().front().id();
+    const auto* text = std::as_const(window).document().find_layer(text_id);
+    const auto ink = visible_alpha_local_bounds(*text).value();
+    const QPoint target(text->bounds().x + ink.x + ink.width / 2, text->bounds().y + ink.y + ink.height / 2);
+    const auto click_twice = [&](QPointF point) {
+      const auto pos = window.canvas_->widget_position_f(point);
+      const auto global = window.canvas_->mapToGlobal(pos.toPoint());
+      QMouseEvent click(QEvent::MouseButtonDblClick, pos, global, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+      QApplication::sendEvent(window.canvas_, &click);
+      QMouseEvent release(QEvent::MouseButtonRelease, pos, global, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+      QApplication::sendEvent(window.canvas_, &release);
+      QApplication::processEvents();
+    };
+    window.select_layers_in_layer_list({base_id}, base_id);
+    window.activate_tool(CanvasTool::Fill);
+    click_twice(target);
+    require(window.current_tool_ == CanvasTool::Fill &&
+                !window.canvas_->findChild<QTextEdit*>("inlineTextEditor") &&
+                window.document().active_layer_id() == base_id,
+            "double-clicking on text with the fill tool keeps the tool and layer");
+    for (const auto tool : {CanvasTool::Brush, CanvasTool::SelectionBrush, CanvasTool::Marquee,
+                           CanvasTool::Lasso, CanvasTool::MagicWand}) {
+      window.activate_tool(tool);
+      click_twice(target);
+      require(window.current_tool_ == tool && !window.canvas_->findChild<QTextEdit*>("inlineTextEditor"),
+              "painting and selection tools retain their tool on a text double-click");
+    }
+    window.activate_tool(CanvasTool::Move);
+    click_twice(target);
+    require(window.canvas_->findChild<QTextEdit*>("inlineTextEditor") &&
+                window.document().active_layer_id() == text_id,
+            "Move can still open text after a double-click");
+    window.commit_active_text_editor();
+    QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    for (const bool corner : {true, false}) {
+      require(window.canvas_->begin_free_transform(), "begin the text layer transform");
+      require(window.canvas_->rotate_free_transform_session(11.0), "rotate the text transform preview");
+      const auto corners = window.canvas_->free_transform_quad();
+      click_twice(corner ? corners.front() : (corners.front() + corners[2]) / 2.0);
+      require(!window.canvas_->free_transform_active() && !window.canvas_->findChild<QTextEdit*>("inlineTextEditor"),
+              "double-click on the text transform commits without opening the text editor");
+    }
+    std::cout << "PASS Fill keeps its tool, Move opens text, and a text transform double-click commits"
+              << std::endl;
+  }
+
+  static void check_big_bang_copy_editor() {
+    MainWindow window;
+    Document document(320, 240, PixelFormat::rgba8());
+    document.add_pixel_layer("Base", PixelBuffer(320, 240, PixelFormat::rgba8()));
+    window.add_document_session(std::move(document), "Big Bang");
+    window.show();
+    auto* owner = window.canvas_;
+    owner->setProperty("bigBangLines", QStringList{QStringLiteral("Five words for the test")});
+    show_ocr_clipboard(&window, {}, QStringLiteral("Big Bang"), owner);
+    QApplication::processEvents();
+    auto* dock = window.findChild<QDockWidget*>("studio.bigBangDock");
+    auto* editor = dock->findChild<QPlainTextEdit*>("bigBangCopiedText");
+    auto* status = dock->findChild<QLabel*>("bigBangStatus");
+    QPushButton* word = nullptr;
+    for (auto* button : dock->findChildren<QPushButton*>()) {
+      if (button->property("ocrIndex").isValid()) { word = button; break; }
+    }
+    require(word && editor && status && !editor->isReadOnly(), "Big Bang offers an editable copy field");
+    word->click();
+    const auto original = QApplication::clipboard()->text();
+    editor->setFocus();
+    editor->setPlainText(QStringLiteral("修改后\nRefined"));
+    require(QApplication::clipboard()->text() == original, "typing does not update the clipboard early");
+    QFocusEvent popup(QEvent::FocusOut, Qt::PopupFocusReason);
+    QApplication::sendEvent(editor, &popup);
+    require(QApplication::clipboard()->text() == original, "opening the editing menu leaves pending text alone");
+    QFocusEvent leave(QEvent::FocusOut, Qt::MouseFocusReason);
+    QApplication::sendEvent(editor, &leave);
+    require(QApplication::clipboard()->text() == editor->toPlainText(), "leaving the editor copies the revision");
+    editor->setPlainText(QStringLiteral("确认后"));
+    QKeyEvent confirm(QEvent::KeyPress, Qt::Key_Return, Qt::ControlModifier);
+    QApplication::sendEvent(editor, &confirm);
+    require(QApplication::clipboard()->text() == editor->toPlainText() &&
+                status->text() == QObject::tr("Copied to clipboard"),
+            "the shortcut confirms and copies the revised text");
+    QApplication::clipboard()->setText(QStringLiteral("New external clipboard"));
+    QApplication::sendEvent(editor, &leave);
+    require(QApplication::clipboard()->text() == QStringLiteral("New external clipboard"),
+            "leaving unchanged text preserves a later clipboard value");
+    std::cout << "PASS Big Bang copies edits on blur or confirmation and avoids stale clipboard writes" << std::endl;
+  }
+
+  static void check_picker_drag_and_layer_styles() {
+    MainWindow window;
+    window.show();
+    const auto drag = [](QWidget& surface, QPoint start, QPoint delta) {
+      const auto global = surface.mapToGlobal(start);
+      for (const auto type : {QEvent::MouseButtonPress, QEvent::MouseMove, QEvent::MouseButtonRelease}) {
+        const auto where = global + (type == QEvent::MouseButtonPress ? QPoint{} : delta);
+        QMouseEvent event(type, surface.mapFromGlobal(where), where,
+                          type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                          type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(&surface, &event);
+      }
+    };
+    const auto check_picker = [&](QDialog& dialog) {
+      auto* title = dialog.findChild<QWidget*>("dialogChromeTitleLabel");
+      auto* body = dialog.findChild<QWidget*>("dialogChromeContent");
+      auto* hex = dialog.findChild<QLineEdit*>("patchyColorHtmlEdit");
+      require(title && body && hex, "picker exposes title, body and color field");
+      for (auto* surface : {title, body}) {
+        const auto before = dialog.pos();
+        const auto size = dialog.size();
+        const QPoint start = surface == title ? QPoint(5, title->height() / 2) : QPoint(3, body->height() / 2);
+        drag(*surface, start, {18, 12});
+        require(dialog.pos() == before + QPoint(18, 12) && dialog.size() == size,
+                "picker drags from its title and blank body without resizing");
+      }
+      const auto before = dialog.pos();
+      drag(*hex, hex->rect().center(), {6, 0});
+      require(dialog.pos() == before, "dragging inside the HEX control keeps the picker still");
+    };
+    for (const auto scheme : {ColorSchemePreference::Light, ColorSchemePreference::Dark}) {
+      auto* dialog = create_patchy_color_panel(&window, Qt::red, QStringLiteral("Text color"), [](QColor) {},
+                                               QDialogButtonBox::Ok);
+      dialog->show();
+      QApplication::processEvents();
+      ThemeManager::instance().set_preference(scheme, false);
+      QApplication::processEvents();
+      check_picker(*dialog);
+      if (const auto out = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR"); !out.isEmpty()) {
+        dialog->grab().save(out + (scheme == ColorSchemePreference::Light ? "/picker-light.png" : "/picker-dark.png"));
+      }
+      dialog->close();
+      QApplication::processEvents();
+    }
+    bool request_checked = false;
+    QTimer::singleShot(30, &window, [&] {
+      auto* dialog = open_color_picker_dialog();
+      if (!dialog) return;
+      check_picker(*dialog);
+      request_checked = true;
+      dialog->reject();
+    });
+    (void)request_patchy_color(&window, Qt::blue, QStringLiteral("Stroke color"));
+    require(request_checked, "the request picker shares the drag behavior");
+
+    Document document(320, 180, PixelFormat::rgba8());
+    document.add_pixel_layer("Base", PixelBuffer(320, 180, PixelFormat::rgba8()));
+    window.add_document_session(std::move(document), "Layer styles");
+    window.create_layer_folder();
+    const auto id = window.document().active_layer_id().value();
+    require(window.document().find_layer(id)->kind() == LayerKind::Group, "a new folder is selected");
+    for (const auto effect : {LayerStyleEffect::ColorOverlay, LayerStyleEffect::DropShadow}) {
+      QTimer::singleShot(10, &window, [&] {
+        if (auto* dialog = window.findChild<QDialog*>("patchyLayerStyleDialog")) dialog->accept();
+      });
+      window.edit_active_layer_style(effect);
+      require(window.session().expanded_layer_effects.contains(id), "applying a layer style expands its effects");
+      window.toggle_layer_effects_expanded(id);
+      require(!window.session().expanded_layer_effects.contains(id), "the user can still collapse applied effects");
+    }
+    std::cout << "PASS picker title and blank-body drag, plus folder Color Overlay and Drop Shadow disclosure" << std::endl;
+  }
+
+  static void check_simsun_mono(const QString& dir) {
+    const QString family = QStringLiteral("SimSun");
+    require(QFontDatabase::hasFamily(family) || QFontDatabase::hasFamily(QStringLiteral("宋体")),
+            "installed SimSun is required for the mono raster check");
+    auto render = [&](QString text, int size, bool bold, int mode = kTextAntiAliasNone,
+                      double scale = 1.0, bool boxed = false) {
+      TextToolSettings settings;
+      settings.text = text;
+      settings.family = family;
+      settings.size = size;
+      settings.anti_alias = mode;
+      settings.photoshop_layout = scale != 1.0;
+      settings.boxed = boxed;
+      settings.box_width = boxed ? 400 : 0;
+      settings.box_height = boxed ? 100 : 0;
+      QTextDocument document;
+      QTextCursor cursor(&document);
+      QTextCharFormat format;
+      format.setFont(render_text_font_for_display_family(family, size, false, false, mode, {}));
+      set_text_display_family(format, family);
+      format.setForeground(Qt::black);
+      format.setProperty(kTextFauxBoldFormatProperty, bold);
+      cursor.insertText(text, format);
+      const auto runs = rich_text_runs_from_document(document, settings, Qt::black);
+      auto rendered = render_text_pixels_with_local_rect(settings, Qt::black, settings.box_width, {}, runs,
+          std::nullopt, 1.0, QTransform::fromScale(scale, scale));
+      const auto bounds = visible_alpha_local_bounds(rendered.pixels);
+      require(bounds.has_value(), "SimSun mono raster contains ink");
+      return qimage_from_pixel_buffer(rendered.pixels).copy(bounds->x, bounds->y, bounds->width, bounds->height);
+    };
+    for (int size : {13, 16, 18}) {
+      for (const auto letter : QStringLiteral("20261208宋体")) {
+        const auto regular = render(QString(letter), size, false);
+        const auto bold = render(QString(letter), size, true);
+        require(bold.width() == regular.width() + 1 && bold.height() == regular.height(),
+                "faux-bold SimSun grows by one column without moving the baseline");
+        for (int y = 0; y < bold.height(); ++y) {
+          for (int x = 0; x < bold.width(); ++x) {
+            const bool ink = (x < regular.width() && regular.pixelColor(x, y).alpha() != 0) ||
+                             (x > 0 && regular.pixelColor(x - 1, y).alpha() != 0);
+            require(bold.pixelColor(x, y).alpha() == (ink ? 255 : 0),
+                    "faux-bold SimSun preserves the regular pixel strokes");
+          }
+        }
+      }
+    }
+    for (const bool bold : {false, true}) {
+      const auto standard = render(QStringLiteral("一"), 16, bold, kTextAntiAliasNone, 15.83 / 16.0);
+      const auto windows = render(QStringLiteral("一"), 16, bold, kTextAntiAliasWindowsMono, 15.83 / 16.0);
+      require(standard.height() == 2 && windows.height() == 1 && windows.width() == standard.width(),
+              "Windows-style SimSun keeps the complete horizontal stroke and removes its serif pixel");
+    }
+    const auto sample = QStringLiteral("1234567890壹贰叁肆伍陆柒捌玖张卫三四天国");
+    for (const int mode : {kTextAntiAliasNone, kTextAntiAliasWindowsMono}) {
+      for (const bool boxed : {false, true}) {
+        for (const bool bold : {false, true}) {
+          for (const QChar character : sample) {
+            const auto nominal = render(QString(character), 16, bold, mode, 1.0, boxed);
+            const auto fractional = render(QString(character), 16, bold, mode, 15.83 / 16.0, boxed);
+            require(nominal == fractional, "15.83 px SimSun uses the same hinted strike as 16 px");
+          }
+        }
+      }
+    }
+    MainWindow window;
+    Document document(640, 240, PixelFormat::rgba8());
+    document.add_pixel_layer("Base", PixelBuffer(640, 240, PixelFormat::rgba8()));
+    window.add_document_session(std::move(document), "Mono");
+    window.show();
+    window.add_text_at({40, 40});
+    auto* editor = window.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    require(editor, "mono test can edit text");
+    editor->insertPlainText(sample);
+    window.commit_active_text_editor();
+    window.open_text_character_dialog();
+    auto* combo = window.findChild<QComboBox*>("textCharacterAntiAliasCombo");
+    require(combo && combo->findData(kTextAntiAliasWindowsMono) >= 0, "Windows-style choice appears in the Character panel");
+    combo->setCurrentIndex(combo->findData(kTextAntiAliasWindowsMono));
+    Q_EMIT combo->activated(combo->currentIndex());
+    auto& language = LocalizationManager::instance();
+    const auto original_language = language.current_language();
+    require(language.set_language("zh_CN", false), "load the Simplified Chinese catalog");
+    QApplication::processEvents();
+    window.open_text_character_dialog();
+    const auto* localized_combo = window.findChild<QComboBox*>("textCharacterAntiAliasCombo");
+    require(localized_combo && localized_combo->currentText() == QStringLiteral("仿 Windows 无抗锯齿"),
+            "the Character panel shows the translated text for the saved mode");
+    language.set_language(original_language, false);
+    QApplication::processEvents();
+    const auto* changed = std::as_const(window).document().find_layer(window.document().active_layer_id().value());
+    require(changed && changed->metadata().at(kLayerMetadataTextAntiAlias) == std::to_string(kTextAntiAliasWindowsMono),
+            "the dropdown applies the new monochrome mode to the layer");
+    const auto path = dir + "/windows-mono.psd";
+    require(window.save_document_to_path(path), "write Windows-style monochrome PSD");
+    const auto loaded = psd::DocumentIo::read_file(path.toStdString());
+    require(std::any_of(loaded.layers().begin(), loaded.layers().end(), [](const Layer& layer) {
+      const auto mode = layer.metadata().find(kLayerMetadataTextAntiAlias);
+      return mode != layer.metadata().end() && mode->second == std::to_string(kTextAntiAliasWindowsMono);
+    }), "reopen PSD with the Windows-style mode selected");
+    if (const auto out = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR"); !out.isEmpty()) {
+      render(QStringLiteral("20261208宋体"), 16, false).save(out + "/simsun-regular-16.png");
+      render(QStringLiteral("20261208宋体"), 16, true).save(out + "/simsun-faux-bold-16.png");
+      render(sample, 16, false, kTextAntiAliasNone, 15.83 / 16.0).save(out + "/simsun-15.83-regular.png");
+      render(sample, 16, true, kTextAntiAliasWindowsMono, 15.83 / 16.0).save(out + "/simsun-15.83-bold.png");
+      const auto serif_sample = QStringLiteral("一二三四五爱在国测试");
+      render(serif_sample, 16, false, kTextAntiAliasNone, 15.83 / 16.0).save(out + "/simsun-serifs-none.png");
+      render(serif_sample, 16, false, kTextAntiAliasWindowsMono, 15.83 / 16.0).save(out + "/simsun-serifs-windows.png");
+    }
+    std::cout << "PASS SimSun at 13, 15.83, 16 and 18 px, regular and faux bold, with Windows-style PSD round trip" << std::endl;
   }
 
   static void check_review_alignment() {
@@ -5086,6 +5687,10 @@ public:
       require(w.current_text_alignment_name()==QStringList{"left","center","right"}[i],"applied alignment");
       if(ink()!=anchor) throw std::runtime_error(QString("ink moved %1,%2 -> %3,%4 at %5").arg(anchor.x()).arg(anchor.y()).arg(ink().x()).arg(ink().y()).arg(i).toStdString());
     }
+    if (const auto capture = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR"); !capture.isEmpty()) {
+      if (auto* character = w.findChild<QWidget*>("textCharacterDialog"))
+        character->grab().save(capture + "/character.png");
+    }
     w.findChild<QToolButton*>("characterLayerAlign2")->click();
     const auto rightEdge = [&] {
       const auto* layer = std::as_const(w).document().find_layer(id);
@@ -5103,8 +5708,17 @@ public:
     require(std::abs(rightEdge() - rightBefore) <= 1, "appending digits keeps the right-aligned edge");
     w.edit_text_layer(id);
     editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
-    w.findChild<QToolButton*>("characterLayerAlign0")->click();
-    w.findChild<QToolButton*>("characterLayerAlign2")->click();
+    for (int mode : {0, 1, 2}) {
+      w.findChild<QToolButton*>(QString("characterLayerAlign%1").arg(mode))->click();
+      w.update_text_editor_preview(editor);
+      const auto bounds = editor->property("patchy.pointTextInkBounds").toRect();
+      auto* outline = w.canvas_->findChild<QWidget*>("pointTextEditOutline");
+      const auto* preview = std::as_const(w).document().find_layer(editor->property("patchy.textPreviewLayerId").toULongLong());
+      require(preview && outline && outline->isVisible(), "point-text alignment shows the ink outline");
+      const auto ink = visible_alpha_local_bounds(*preview).value();
+      require(bounds == QRect(preview->bounds().x + ink.x, preview->bounds().y + ink.y, ink.width, ink.height),
+              "point-text edit outline uses the live ink after changing alignment");
+    }
     editor->moveCursor(QTextCursor::End);
     editor->insertPlainText("11");
     w.commit_active_text_editor();
@@ -6597,6 +7211,13 @@ int main(int argc, char **argv) {
     if(argc==2 && QByteArray(argv[1])=="--check-paragraph-insets"){patchy::ui::StudioActionTest::check_paragraph_insets();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-template-archive"){patchy::ui::StudioActionTest::check_template_archive(tmp.path());return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-font-hover"){patchy::ui::StudioActionTest::check_font_hover();return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-latest-controls"){patchy::ui::StudioActionTest::check_latest_controls();return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-fill-separate-selections"){patchy::ui::StudioActionTest::check_fill_separate_selections();return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-selection-brush-delete"){patchy::ui::StudioActionTest::check_selection_brush_and_bitmap_delete();return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-fill-double-click"){patchy::ui::StudioActionTest::check_fill_double_click();return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-big-bang-copy-editor"){patchy::ui::StudioActionTest::check_big_bang_copy_editor();return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-picker-style-ux"){patchy::ui::StudioActionTest::check_picker_drag_and_layer_styles();return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-simsun-mono"){patchy::ui::StudioActionTest::check_simsun_mono(tmp.path());return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-review-alignment"){patchy::ui::StudioActionTest::check_review_alignment();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-organizer-reply"){patchy::ui::StudioActionTest::check_image_intent(true);return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-mixed-digits"){patchy::ui::StudioActionTest::check_mixed_digits();return 0;}
@@ -6639,6 +7260,43 @@ int main(int argc, char **argv) {
     }
     if (argc == 3 && QByteArray(argv[1]) == "--check-tab-name") {
       patchy::ui::StudioActionTest::check_tab_image_name(tmp.path(), QFileInfo(QString::fromLocal8Bit(argv[2])).absoluteFilePath());
+      return 0;
+    }
+    if (argc == 2 && QByteArray(argv[1]) == "--check-rename-reset") {
+      using namespace patchy::ui;
+      QWidget owner;
+      owner.show();
+      for (const auto scheme : {ColorSchemePreference::Light, ColorSchemePreference::Dark}) {
+        ThemeManager::instance().set_preference(scheme, false);
+        bool restored = false;
+        int attempts = 0;
+        QTimer::singleShot(0, &owner, [&] {
+          auto* dialog = owner.findChild<QDialog*>("patchyRenameFileDialog");
+          if (!dialog) return;
+          auto* field = dialog->findChild<QLineEdit*>("renameFileNameEdit");
+          auto* reset = dialog->findChild<QAction*>("renameFileResetNameAction");
+          if (field && reset && reset->isEnabled() && field->text() == "suggested") {
+            reset->trigger();
+            restored = field->text() == "original.suffix" && field->selectedText() == field->text() &&
+                       !reset->isEnabled() && attempts == 0;
+            field->setText("typed");
+            reset->trigger();
+            restored = restored && field->text() == "original.suffix";
+          }
+          if (const auto out = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR"); !out.isEmpty()) {
+            field->setText("Manual name");
+            dialog->grab().save(out + (scheme == ColorSchemePreference::Light ? "/rename-light.png" : "/rename-dark.png"));
+            reset->trigger();
+          }
+          dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+        });
+        const bool renamed = request_file_rename(&owner, tmp.filePath("original.suffix.pdf"), [&](const QString&) {
+          ++attempts;
+          return QString{};
+        }, {}, {}, false, QStringLiteral("suggested"));
+        require(restored && attempts == 0 && !renamed, "reset restores the original stem without renaming");
+      }
+      std::cout << "PASS file rename can restore the original name in light and dark themes" << std::endl;
       return 0;
     }
     if (argc == 3 && QByteArray(argv[1]) == "--check-name-dialog") {

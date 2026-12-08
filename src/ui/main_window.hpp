@@ -3150,7 +3150,7 @@ private:
                                     double intensity_stops = 0.0);
   // Edit > Fill... (GitHub issue 530): the Fill dialog, then one Fill history step.
   void edit_fill_dialog();
-  void clear_active_layer();
+  void clear_active_layer(bool delete_pixel_layers = false);
   void stroke_selection();
   // Edit > Remove Object: the dialog (Reroll, Tone match, Edge feather,
   // Duplicate to New Layer) that fills on a worker thread, previews into the
@@ -3626,6 +3626,7 @@ private:
   void bind_canvas_font_preview(QComboBox* combo);
   void select_character_font_face(const QString& family, const QString& style);
   void sync_text_character_dialog_from_editor();
+  void sync_text_character_alignment_controls(const QString& alignment);
   // Every selected unlocked text layer (the active one when nothing is selected); the
   // no-session apply path edits all of them, one hidden session each, as ONE "Type" undo
   // step. `text_character_target_layer` is the first of them (the panel reads it back).

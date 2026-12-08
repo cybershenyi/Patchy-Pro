@@ -3397,7 +3397,7 @@ void WrappingRadioButton::paintEvent(QPaintEvent* /*event*/) {
 }
 
 QVBoxLayout* install_dark_dialog_chrome(QDialog& dialog, QVBoxLayout* root, const QString& title,
-                                        DialogChromeCloseMode close_mode) {
+                                        DialogChromeCloseMode close_mode, bool drag_title_bar) {
   dialog.setWindowTitle(title);
   dialog.setWindowFlag(Qt::FramelessWindowHint, true);
   apply_frameless_window_effects_on_show(dialog, WindowCornerRadius::Standard);
@@ -3414,7 +3414,7 @@ QVBoxLayout* install_dark_dialog_chrome(QDialog& dialog, QVBoxLayout* root, cons
   auto* title_bar = new QWidget(&dialog);
   title_bar->setObjectName(QStringLiteral("dialogChromeTitleBar"));
   title_bar->setFixedHeight(34);
-  title_bar->installEventFilter(new DialogChromeDragFilter(dialog, title_bar));
+  if (drag_title_bar) title_bar->installEventFilter(new DialogChromeDragFilter(dialog, title_bar));
   auto* title_layout = new QHBoxLayout(title_bar);
   title_layout->setContentsMargins(9, 0, 0, 0);
   title_layout->setSpacing(8);
@@ -4245,13 +4245,16 @@ QMessageBox::StandardButton warning_with_rename(QWidget* parent, const QString& 
     }
     // Yes, No and Cancel share the widest button's width, so the short answers do not
     // shrink next to Cancel in any language (GitHub issue 605).
-    const auto answer_buttons = dialog.buttons();
+    const auto answer_buttons = object_name == QStringLiteral("saveChangesMessageBox")
+        ? QList<QAbstractButton*>{save, discard, dialog.button(QMessageBox::Cancel)}
+        : dialog.buttons();
     int widest = 0;
     for (auto* button : answer_buttons) {
+      if (!button) continue;
       widest = std::max(widest, std::max(button->sizeHint().width(), button->minimumWidth()));
     }
     for (auto* button : answer_buttons) {
-      button->setMinimumWidth(widest);
+      if (button) button->setMinimumWidth(widest);
     }
   }
   if (object_name == QStringLiteral("saveChangesMessageBox")) {
@@ -4269,6 +4272,32 @@ QMessageBox::StandardButton warning_with_rename(QWidget* parent, const QString& 
       const int caption = archive->fontMetrics().horizontalAdvance(archive->text());
       archive->setMinimumWidth(std::max(archive->sizeHint().width(),caption + ui_text_length(28)));
       archive->updateGeometry();
+    }
+    // Keep the original QMessageBox buttons in its button box so standard
+    // results, default activation and plain letter accelerators still work.
+    auto* button_box = dialog.findChild<QDialogButtonBox*>();
+    auto* layout = button_box ? qobject_cast<QBoxLayout*>(button_box->layout()) : nullptr;
+    if (layout && dialog.button(QMessageBox::Retry) && dialog.button(QMessageBox::SaveAll)) {
+      while (auto* item = layout->takeAt(0)) delete item;
+      layout->setDirection(QBoxLayout::TopToBottom);
+      layout->setSpacing(ui_text_length(6));
+      const auto add_row = [&](std::initializer_list<QMessageBox::StandardButton> roles) {
+        auto* row = new QHBoxLayout;
+        row->setSpacing(ui_text_length(7));
+        row->addStretch();
+        for (auto role : roles) {
+          if (auto* button = dialog.button(role)) {
+            const int label_width = button->fontMetrics().horizontalAdvance(button->text());
+            button->setMinimumWidth(std::max(button->minimumWidth(), label_width + ui_text_length(24)));
+            row->addWidget(button);
+          }
+        }
+        layout->addLayout(row);
+      };
+      add_row({QMessageBox::Retry, QMessageBox::SaveAll});
+      add_row({QMessageBox::Discard, QMessageBox::NoToAll, QMessageBox::Cancel, QMessageBox::Save});
+      button_box->updateGeometry();
+      dialog.layout()->activate();
     }
   }
   dialog.installEventFilter(new MessageBoxLetterKeyFilter(dialog));

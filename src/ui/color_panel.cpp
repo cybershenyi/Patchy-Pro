@@ -57,6 +57,7 @@
 #include <QScrollBar>
 #include <QSettings>
 #include <QSignalBlocker>
+#include <QSizeGrip>
 #include <QSizePolicy>
 #include <QSpinBox>
 #include <QSlider>
@@ -83,11 +84,11 @@ namespace patchy::ui {
 
 namespace {
 
-// Frameless pickers have no native frame hit area. Reserve a narrow border so the
-// resize gesture never competes with the hue wheel, sliders or title-bar drag.
-class PickerResizeBorder final : public QObject {
+// Controls consume their mouse presses. Empty areas pass presses up to the
+// dialog, where the frame handles moving the window or resizing its edge.
+class PickerWindowDrag final : public QObject {
 public:
-  explicit PickerResizeBorder(QDialog& dialog) : QObject(&dialog), dialog_(dialog) {
+  explicit PickerWindowDrag(QDialog& dialog) : QObject(&dialog), dialog_(dialog) {
     dialog.setSizeGripEnabled(true);
     dialog.layout()->setContentsMargins(6, 6, 6, 6);
     dialog.setMouseTracking(true);
@@ -96,11 +97,28 @@ public:
 protected:
   bool eventFilter(QObject*, QEvent* event) override {
     if (event->type() == QEvent::Leave && !drag_) dialog_.unsetCursor();
-    if (event->type() == QEvent::MouseButtonRelease && drag_) {
-      drag_ = {}; dialog_.unsetCursor(); return true;
+    if (event->type() == QEvent::Hide || event->type() == QEvent::UngrabMouse) {
+      moving_ = false;
+      drag_ = {};
+    }
+    if (event->type() == QEvent::MouseButtonRelease && (drag_ || moving_)) {
+      const auto* mouse = static_cast<QMouseEvent*>(event);
+      if (mouse->button() != Qt::LeftButton) return false;
+      drag_ = {};
+      moving_ = false;
+      dialog_.unsetCursor();
+      return true;
     }
     if (event->type() != QEvent::MouseMove && event->type() != QEvent::MouseButtonPress) return false;
     auto* mouse = static_cast<QMouseEvent*>(event);
+    if (moving_ && event->type() == QEvent::MouseMove) {
+      if (!(mouse->buttons() & Qt::LeftButton)) {
+        moving_ = false;
+        return false;
+      }
+      dialog_.move(original_.topLeft() + mouse->globalPosition().toPoint() - press_);
+      return true;
+    }
     if (drag_) {
       const QPoint delta = mouse->globalPosition().toPoint() - press_;
       const QSize minimum = dialog_.minimumSizeHint().expandedTo(dialog_.minimumSize());
@@ -118,7 +136,21 @@ protected:
     else if (pos.x()>=dialog_.width()-6) edges |= Qt::RightEdge;
     if (pos.y()<6) edges |= Qt::TopEdge;
     else if (pos.y()>=dialog_.height()-6) edges |= Qt::BottomEdge;
-    if (!edges) { dialog_.unsetCursor(); return false; }
+    if (!edges) {
+      dialog_.unsetCursor();
+      if (event->type() != QEvent::MouseButtonPress || mouse->button() != Qt::LeftButton) return false;
+      // A disabled control can also pass events up, but still occupies a control area.
+      for (auto* hit = dialog_.childAt(pos); hit && hit != &dialog_; hit = hit->parentWidget()) {
+        if (qobject_cast<QAbstractButton*>(hit) || qobject_cast<QAbstractSlider*>(hit) ||
+            qobject_cast<QComboBox*>(hit) || qobject_cast<QAbstractSpinBox*>(hit) ||
+            qobject_cast<QLineEdit*>(hit) || qobject_cast<QTabBar*>(hit) ||
+            qobject_cast<QSizeGrip*>(hit)) return false;
+      }
+      original_ = dialog_.frameGeometry();
+      press_ = mouse->globalPosition().toPoint();
+      moving_ = true;
+      return true;
+    }
     const bool horizontal = edges.testFlag(Qt::LeftEdge) || edges.testFlag(Qt::RightEdge);
     const bool vertical = edges.testFlag(Qt::TopEdge) || edges.testFlag(Qt::BottomEdge);
     if (horizontal && vertical) dialog_.setCursor(edges.testFlag(Qt::LeftEdge)==edges.testFlag(Qt::TopEdge) ? Qt::SizeFDiagCursor : Qt::SizeBDiagCursor);
@@ -136,12 +168,22 @@ protected:
 private:
   QDialog& dialog_;
   Qt::Edges drag_;
+  bool moving_{false};
   QRect original_;
   QPoint press_;
 };
 
 // Wide enough for the footer's three field blocks (HSV, RGB, CMYK) beside the preview.
 constexpr QSize kColorDialogSize{282, 386};
+
+QVBoxLayout* install_picker_chrome(QDialog& dialog, const QString& title) {
+  auto* layout = install_dark_dialog_chrome(dialog, new QVBoxLayout(&dialog), title,
+                                            DialogChromeCloseMode::Reject, false);
+  append_themed_style(dialog, QStringLiteral(
+      "QWidget#dialogChromeTitleBar {background:transparent;border-bottom-color:transparent;}"));
+  new PickerWindowDrag(dialog);
+  return layout;
+}
 constexpr int kColorWheelSize = 188;
 constexpr int kColorWheelMinSize = 150;
 constexpr int kColorWheelRing = 20;
@@ -2863,8 +2905,7 @@ QDialog* create_patchy_color_panel(QWidget* parent, QColor initial, const QStrin
   dialog->setAttribute(Qt::WA_DeleteOnClose, true);
   dialog->resize(kColorDialogSize);
 
-  auto* layout = install_dark_dialog_chrome(*dialog, new QVBoxLayout(dialog), title);
-  new PickerResizeBorder(*dialog);
+  auto* layout = install_picker_chrome(*dialog, title);
   auto* picker = new PatchyColorPicker(normalized_rgb_color(initial), dialog);
   layout->addWidget(picker, 1);
   auto changed_callback = std::make_shared<std::function<void(QColor)>>(std::move(color_changed));
@@ -2907,8 +2948,7 @@ std::optional<QColor> request_patchy_color(QWidget* parent, QColor initial, cons
   dialog.resize(kColorDialogSize);
   g_open_request_picker = &dialog;
 
-  auto* layout = install_dark_dialog_chrome(dialog, new QVBoxLayout(&dialog), title);
-  new PickerResizeBorder(dialog);
+  auto* layout = install_picker_chrome(dialog, title);
   auto* picker = new PatchyColorPicker(normalized_rgb_color(initial), &dialog);
   layout->addWidget(picker, 1);
   QObject::connect(picker, &PatchyColorPicker::colorSelected, &dialog, [color_changed = std::move(color_changed), user_selected](

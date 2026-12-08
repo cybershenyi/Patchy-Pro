@@ -16942,10 +16942,6 @@ Patchy 临时文件和恢复文件 %4
         <translation>已复制到剪贴板</translation>
     </message>
     <message>
-        <source>Inspired by Smartisan BigBang</source>
-        <translation>灵感来源于锤子 BigBang</translation>
-    </message>
-    <message>
         <source>Click to copy. Drag across words to copy them together.</source>
         <translation>点击文字块复制，按住鼠标滑过多个词块可一起复制。</translation>
     </message>
@@ -17232,6 +17228,14 @@ Patchy 临时文件和恢复文件 %4
     <message>
         <source>Each frame is drawn together with the frames before it, so the last frame shows them all. The layers keep their order in the stack.</source>
         <translation>每一帧都与它之前的帧一起绘制，因此最后一帧会显示所有帧。图层保持其堆叠顺序。</translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>灵感源自SmartisanOS</translation>
+    </message>
+    <message>
+        <source>Restore original file name</source>
+        <translation>恢复原文件名</translation>
     </message>
 </context>
 <context>
@@ -20051,10 +20055,6 @@ Patchy 临时文件和恢复文件 %4
     <message>
         <source>Selection bounds</source>
         <translation>选区边界</translation>
-    </message>
-    <message>
-        <source>Size: %1 px  Soft: %2%</source>
-        <translation>大小：%1 px  柔化：%2%</translation>
     </message>
     <message>
         <source>Healing source set at %1, %2</source>
@@ -23950,6 +23950,10 @@ Patchy 临时文件和恢复文件 %4
         <source>Compress visible layers and mask the copy to the selection</source>
         <translation>压缩可见图层，并用当前选区建立副本蒙版</translation>
     </message>
+    <message>
+        <source>Draw hard text edges on the pixel grid</source>
+        <translation>将文字硬边缘对齐到像素网格</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::CompanionMenu</name>
@@ -24757,7 +24761,7 @@ Patchy 临时文件和恢复文件 %4
         <translation>替换图层蒙版？</translation>
     </message>
     <message>
-        <source>Replace the destination layer's existing mask?</source>
+        <source>Replace the destination layer&apos;s existing mask?</source>
         <translation>替换目标图层已有的蒙版吗？</translation>
     </message>
     <message>
@@ -29360,10 +29364,6 @@ Clipped to the layer below</source>
         <translation>不透明度: %1%</translation>
     </message>
     <message>
-        <source>Softness: %1%</source>
-        <translation>柔和度: %1%</translation>
-    </message>
-    <message>
         <source>Smoothing: %1%</source>
         <translation>平滑: %1%</translation>
     </message>
@@ -31218,10 +31218,6 @@ Y: %2
     <message>
         <source>Brush size: press [ or ], or %ALT%+Right-drag on the canvas</source>
         <translation>画笔大小：按 [ 或 ]，或在画布上按住 %ALT% 并右键拖动</translation>
-    </message>
-    <message>
-        <source>Brush edge softness: %ALT%+Right-drag up or down on the canvas</source>
-        <translation>画笔边缘柔和度：在画布上按住 %ALT% 并右键上下拖动</translation>
     </message>
     <message>
         <source>Quick Select brush size: press [ or ]</source>
@@ -38960,6 +38956,18 @@ This cannot be undone. The files themselves are not deleted.</source>
             <numerusform> (另有 %n 个文件带有导入说明)</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Hardness:</source>
+        <translation>硬度:</translation>
+    </message>
+    <message>
+        <source>Brush edge hardness: %ALT%+Right-drag up or down on the canvas</source>
+        <translation>画笔边缘硬度：在画布上按住 %ALT% 并右键上下拖动</translation>
+    </message>
+    <message>
+        <source>Windows-style No Anti-Alias</source>
+        <translation>仿 Windows 无抗锯齿</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -40080,6 +40088,10 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
         <translation>从返图边缘向内柔和淡出约 8%～50% 的范围。0% 时关闭。</translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>灵感源自SmartisanOS</translation>
     </message>
 </context>
 <context>

@@ -1996,7 +1996,6 @@ void MainWindow::create_docks() {
   layer_list_->setDragDropMode(QAbstractItemView::InternalMove);
   layer_list_->setContextMenuPolicy(Qt::CustomContextMenu);
   connect(layer_list_, &QListWidget::itemSelectionChanged, this, [this] { set_active_layer_from_selection(); });
-  layer_list->set_escape_callback([this] { deselect_all_layers(); });
   layer_list->set_item_double_click_callback([this](QListWidgetItem*) {
     auto& doc = document();
     const auto active = doc.active_layer_id();
@@ -2478,6 +2477,10 @@ void MainWindow::create_docks() {
   populate_new_fill_layer_menu(adjustment_button_menu);
   adjustment_button_menu->addSeparator();
   populate_new_adjustment_layer_menu(adjustment_button_menu);
+  // Solid Color stays available at the bottom of the Layers panel menu.
+  auto* solid_fill = adjustment_button_menu->actions().front();
+  adjustment_button_menu->removeAction(solid_fill);
+  adjustment_button_menu->addAction(solid_fill);
   hide_menu_action_icons(adjustment_button_menu);
   adjustment_button->setMenu(adjustment_button_menu);
   // GitHub issue 94: the effects are reachable from the footer, not only from a
@@ -3683,11 +3686,14 @@ void MainWindow::create_docks() {
   for (auto* stack : {psParagraph.layout, designType.layout}) {
     auto* row = new QHBoxLayout;
     row->setSpacing(2);
+    const Qt::Alignment basicSides[] = {Qt::AlignLeft, Qt::AlignHCenter, Qt::AlignRight};
+    int side = 0;
     for (auto* source : {text_align_left_button_, text_align_center_button_, text_align_right_button_}) {
+      const auto icon = text_alignment_icon(basicSides[side++], false);
       auto* button = new QToolButton;
       if (stack == designType.layout) {
         // This inspector uses a fixed light surface even with a dark application theme.
-        auto glyph = source->icon().pixmap(32,32);
+        auto glyph = icon.pixmap(32,32);
         QPainter ink(&glyph);
         ink.setCompositionMode(QPainter::CompositionMode_SourceIn);
         ink.fillRect(glyph.rect(), QColor(58,58,58));
@@ -3695,7 +3701,7 @@ void MainWindow::create_docks() {
         glyph.setDevicePixelRatio(2);
         button->setIcon(QIcon(glyph));
       } else {
-        button->setIcon(source->icon());
+        button->setIcon(icon);
       }
       register_retranslation([button, source] {
         button->setToolTip(source->toolTip());
@@ -3708,7 +3714,9 @@ void MainWindow::create_docks() {
                                        source == text_align_right_button_ ? "right" : "center");
       button->setFixedSize(24, 21);
       row->addWidget(button);
-      connect(button, &QToolButton::clicked, source, &QPushButton::click);
+      connect(button, &QToolButton::clicked, this, [this, button] {
+        apply_text_alignment_to_active_editor(button->property("alignment").toString());
+      });
     }
     const QStringList justifyModes{"justify", "justifyCenter", "justifyRight", "justifyAll"};
     const char* justifyLabels[]{"Justify (last line left)", "Justify (last line centered)",

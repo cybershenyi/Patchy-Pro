@@ -1327,7 +1327,7 @@ QFontDatabase::WritingSystem fallback_writing_system_for_character(QChar charact
 
 void configure_text_font_smoothing(QFont& font, int anti_alias) {
   anti_alias = std::clamp(anti_alias, 0, 16);
-  if (anti_alias <= 0) {
+  if (text_uses_monochrome_antialiasing(anti_alias)) {
     font.setStyleStrategy(QFont::NoAntialias);
     font.setHintingPreference(QFont::PreferFullHinting);
     return;

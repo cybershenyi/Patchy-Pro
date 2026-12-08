@@ -808,12 +808,13 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
   set_themed_style(*tools, QStringLiteral(
       "QWidget#floatingTypography{background:transparent;}"
       "QWidget#floatingTypography QComboBox,QWidget#floatingTypography QSpinBox{"
-      "background:@button_hover_bg;color:@text_primary;border:0;border-radius:8px;padding:2px 4px;}"
+      "background:transparent;color:@text_primary;border:0;border-radius:8px;padding:2px 4px;}"
+      "QWidget#floatingTypography QComboBox:hover,QWidget#floatingTypography QSpinBox:hover{background:@button_hover_bg;}"
       "QWidget#floatingTypography QLineEdit{background:transparent;border:0;color:@text_primary;}"
       "QWidget#floatingTypography QComboBox::drop-down,QWidget#floatingTypography QSpinBox::up-button,"
       "QWidget#floatingTypography QSpinBox::down-button{background:transparent;border:0;}"
-      "QWidget#floatingTypography QToolButton{background:transparent;border:1px solid @field_border;border-radius:7px;padding:2px;}"
-      "QWidget#floatingTypography QToolButton:hover,QWidget#floatingTypography QToolButton:checked{background:@button_hover_bg;}"));
+      "QWidget#floatingTypography QToolButton{background:transparent;border:1px solid transparent;border-radius:7px;padding:2px;}"
+      "QWidget#floatingTypography QToolButton:hover{background:@button_hover_bg;}"));
 
   auto* row = new QHBoxLayout(tools);
   row->setContentsMargins(2,2,0,2);
@@ -840,6 +841,9 @@ void MainWindow::install_openai_selection_bar(CanvasWidget* canvas) {
   row->addWidget(size);
   auto* color = new QToolButton(tools);
   bind_translated_tooltip(color, QT_TR_NOOP("Text color"));
+  set_themed_style(*color, QStringLiteral(
+      "QToolButton {background:transparent;border:1px solid transparent;border-radius:7px;padding:2px;}"
+      "QToolButton:hover:enabled {background:@button_hover_bg;}"));
   row->addWidget(color);
   connect(color,&QToolButton::clicked,this,&MainWindow::choose_text_color);
   row->addStretch();

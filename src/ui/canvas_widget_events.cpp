@@ -1909,7 +1909,17 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
       operation = SelectionMode::Add;
     }
     selection_operation_ = operation;
-    begin_quick_select_stroke(document_point);
+    if (tool_ == CanvasTool::SelectionBrush) {
+      begin_axis_constrained_stroke(document_point);
+      if (event->modifiers().testFlag(Qt::ShiftModifier) && selection_brush_endpoint_) {
+        begin_quick_select_stroke(*selection_brush_endpoint_);
+        extend_quick_select_stroke(document_point);
+      } else {
+        begin_quick_select_stroke(document_point);
+      }
+    } else {
+      begin_quick_select_stroke(document_point);
+    }
     emit_info_for_widget_position(event->pos());
     update();
     return;
@@ -3036,7 +3046,10 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
     emit_info_for_widget_position(event->pos());
   } else if (quick_selecting_) {
     clear_move_hover_outline();
-    extend_quick_select_stroke(document_point);
+    const auto point = tool_ == CanvasTool::SelectionBrush
+                           ? axis_constrained_stroke_point(document_point, event->modifiers())
+                           : document_point;
+    extend_quick_select_stroke(point);
     emit_info_for_widget_position(event->pos());
   } else if (object_selecting_) {
     clear_move_hover_outline();
@@ -4057,7 +4070,15 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
   }
 
   if (quick_selecting_) {
-    extend_quick_select_stroke(document_position(event->pos()));
+    const auto document_point = document_position(event->pos());
+    if (tool_ == CanvasTool::SelectionBrush) {
+      const auto endpoint = axis_constrained_stroke_point(document_point, event->modifiers());
+      extend_quick_select_stroke(endpoint);
+      selection_brush_endpoint_ = endpoint;
+      reset_axis_constrained_stroke();
+    } else {
+      extend_quick_select_stroke(document_point);
+    }
     finish_quick_select_stroke();
     emit_info_for_widget_position(event->pos());
     update();
@@ -4427,7 +4448,12 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
   // A double-click opens editors that read the layer: a gradient commit still being baked
   // (GitHub #714 follow-up) lands first.
   flush_gradient_fill_pending_commit();
-  if (!edit_locked_ && event->button() == Qt::LeftButton && press_bigbang_field(this, event->position())) {
+  if (tool_ == CanvasTool::Fill && event->button() == Qt::LeftButton && !transforming_layer_) {
+    QWidget::mouseDoubleClickEvent(event);
+    return;
+  }
+  if (!edit_locked_ && !transforming_layer_ && tool_ == CanvasTool::Move && event->button() == Qt::LeftButton &&
+      press_bigbang_field(this, event->position())) {
     event->accept();
     return;
   }
@@ -4488,7 +4514,7 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
     return;
   }
   if (tool_ == CanvasTool::MagneticLasso && magnetic_lassoing_ && event->button() == Qt::LeftButton) {
-    // Must run before the text-layer branch below (which is not tool-gated).
+    // Must run before the text-layer branch below.
     // Qt already delivered this double-click's press, so the path gained a
     // harmless final manual anchor before closing. Alt+double-click closes
     // with a straight segment, plain double-click magnetically (PS).
@@ -4506,29 +4532,18 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
   }
   if (event->button() == Qt::LeftButton) {
     const bool inside_document = document_contains(document_point);
-    if (inside_document && transforming_layer_ && transform_layer_id_.has_value()) {
-      const auto transform_hit = transform_handle_at(event->pos(), TransformHitZones::HandlesOnly);
-      const auto text_layer_id = *transform_layer_id_;
-      auto* transformed_layer = document_ != nullptr ? document_->find_layer(text_layer_id) : nullptr;
-      if (transformed_layer != nullptr && layer_is_text(*transformed_layer) &&
-          transform_hit != TransformHandle::None) {
-        finish_free_transform();
-        if (auto* layer = document_ != nullptr ? document_->find_layer(text_layer_id) : nullptr; layer != nullptr) {
-          activate_layer(*layer);
-          request_text_at_press(document_point, event->position());
-          event->accept();
-          return;
-        }
-      }
-    }
     if (transforming_layer_) {
-      // A double-click inside the box (off its handles) applies the transform,
-      // like Enter (GitHub issue 225). Anywhere else it is just a second press
-      // (the base class replays it as one), and it must never reach the text
-      // and shape editor branches below. Warp keeps its own grid drags.
+      // A double-click inside the box confirms the transform, like Enter.
+      // On a text layer the transform handles confirm it too.
       const auto session_hit = transform_handle_at(event->pos(), TransformHitZones::HandlesOnly);
-      if (!warping_layer_ && (session_hit == TransformHandle::None || session_hit == TransformHandle::Move) &&
-          transform_session_box_contains(event->pos())) {
+      const auto* transform_layer = document_ && transform_layer_id_
+                                        ? std::as_const(*document_).find_layer(*transform_layer_id_)
+                                        : nullptr;
+      const bool text_handle = session_hit != TransformHandle::None &&
+                               transform_layer && layer_is_text(*transform_layer);
+      const bool inside_box = (session_hit == TransformHandle::None || session_hit == TransformHandle::Move) &&
+                              transform_session_box_contains(event->pos());
+      if (!warping_layer_ && (text_handle || inside_box)) {
         finish_free_transform();
         event->accept();
         return;
@@ -4536,9 +4551,8 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
       QWidget::mouseDoubleClickEvent(event);
       return;
     }
-    // Type Mask never opens a text layer: its double-click is just two presses of new mask text.
-    if (auto* layer = inside_document && tool_ != CanvasTool::TypeMask ? topmost_text_layer_at(document_point)
-                                                                        : nullptr;
+    // A canvas double-click enters text editing from the Move tool.
+    if (auto* layer = inside_document && tool_ == CanvasTool::Move ? topmost_text_layer_at(document_point) : nullptr;
         layer != nullptr) {
       activate_layer(*layer);
       request_text_at_press(document_point, event->position());
@@ -4693,7 +4707,7 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
     // Under a filter dialog that lets the selection change (local-028), a selection
     // tool keeps its modifier keys, the arrow nudges of the selection outline, and
     // the keys of a live magnetic or polygonal lasso; every other key stays locked
-    // (digits would set layer opacity, Escape deselect layers).
+    // (digits would set layer opacity).
     const auto key = event->key();
     const auto key_modifiers = event->modifiers() & ~Qt::KeypadModifier;
     const bool lasso_key = (magnetic_lassoing_ || polygon_lassoing_) &&
@@ -5329,26 +5343,11 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
     event->accept();
     return;
   }
-  // A full-screen screen mode takes the unused Escape before layer deselection
-  // (GitHub issue 212): it is the way back without menus, so it must not depend
-  // on the layer selection being empty.
+  // A full-screen screen mode takes an unused Escape, even with a layer
+  // selected (GitHub issue 212). The selection stays active.
   if (event->key() == Qt::Key_Escape && event->modifiers() == Qt::NoModifier && !event->isAutoRepeat() &&
       !pointer_gesture_active() && !transforming_layer_ && !warping_layer_ && unused_escape_callback_ &&
       unused_escape_callback_()) {
-    event->accept();
-    return;
-  }
-  // Lowest-priority Escape: every cancelable session above (gestures, pen
-  // and path editing, magnetic lasso, guides, warp, free transform, crop, text
-  // rect) returned already, so a plain Escape that reaches here has nothing
-  // to cancel and deselects the layers instead (Photoshop-style two-stage
-  // Escape for path anchors: the first press clears anchors, the second
-  // deselects). Live drags without their own Escape branch (marquee, lasso,
-  // move, shape, quick select) keep the selection intact.
-  if (event->key() == Qt::Key_Escape && event->modifiers() == Qt::NoModifier && !event->isAutoRepeat() &&
-      document_ != nullptr && !pointer_gesture_active() && !transforming_layer_ && !warping_layer_ &&
-      (!selected_layer_ids_.empty() || document_->active_layer_id().has_value())) {
-    request_layer_deselection();
     event->accept();
     return;
   }

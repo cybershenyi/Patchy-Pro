@@ -3798,9 +3798,11 @@ void MainWindow::edit_active_layer_style(std::optional<LayerStyleEffect> start_e
       push_undo_snapshot(tr("Layer style"));
       doc = std::move(prepared);
       changed = true;
-      // An effect added here opens the layer's effect rows so the new row is in view.
+      // The effect list opens when a style is applied or its effects change.
       for (const auto& [index, next] : changes) {
-        if (next.style.effect_count() > context.originals[index].style.effect_count()) {
+        auto previous = context.originals[index].style;
+        previous.apply_global_light(accepted->global_light);
+        if (next.style.effect_count() > 0 && !effects_equal(previous, next.style)) {
           reveal_layer_effects(originals[index].id());
         }
       }
@@ -4093,7 +4095,7 @@ void MainWindow::paste_layer_style_to_selected_layers() {
     }
     affected = unite_rect(affected, layer_render_bounds(*layer));
     clear_layer_psd_style_source(*layer);
-    if (layer_style_clipboard_->style.effect_count() > layer->layer_style().effect_count()) {
+    if (layer_style_clipboard_->style.effect_count() > 0) {
       reveal_layer_effects(id);
     }
     layer->layer_style() = layer_style_clipboard_->style;
@@ -6432,7 +6434,7 @@ void MainWindow::fill_active_layer_with_color(QColor color, QString label, std::
   }
 }
 
-void MainWindow::clear_active_layer() {
+void MainWindow::clear_active_layer(bool delete_pixel_layers) {
   cancel_transform_session_for_layer_command(canvas_);
   if (canvas_ != nullptr && canvas_->quick_mask_active()) {
     canvas_->begin_processing_operation();
@@ -6489,10 +6491,10 @@ void MainWindow::clear_active_layer() {
     return;
   }
 
-  select_only_layer_if_none_active();
+  if (!delete_pixel_layers) select_only_layer_if_none_active();
   const auto ids = selected_or_active_layer_ids();
   if (ids.empty()) {
-    show_select_layer_first(tr("Clear"));
+    show_select_layer_first(delete_pixel_layers ? tr("Delete Layer") : tr("Clear"));
     return;
   }
   const auto editable_ids = layer_ids_without_image_pixel_lock(ids);
@@ -6510,11 +6512,13 @@ void MainWindow::clear_active_layer() {
   // belongs to typing) or while a selection is active (Photoshop refuses to
   // Clear these layers). A selected artboard goes the same way, with its layers,
   // as a folder is deleted (GitHub issue 277): it has no pixels of its own to clear.
+  const bool remove_bitmap_layers = delete_pixel_layers && edit_target == CanvasWidget::LayerEditTarget::Content;
   std::vector<LayerId> object_layer_ids;
   bool only_artboard_objects = true;
   for (const auto id : editable_ids) {
     if (const auto* layer = doc.find_layer(id);
-        layer != nullptr && (layer_pixels_are_procedural(*layer) || layer->kind() == LayerKind::Group)) {
+        layer != nullptr && (layer_pixels_are_procedural(*layer) || layer->kind() == LayerKind::Group ||
+                             (remove_bitmap_layers && layer->kind() == LayerKind::Pixel))) {
       object_layer_ids.push_back(id);
       only_artboard_objects = only_artboard_objects && layer_is_artboard(*layer);
     }
@@ -6553,7 +6557,8 @@ void MainWindow::clear_active_layer() {
   auto options = menu_command_edit_options(*canvas_);
   for (const auto id : (object_delete_ids.empty() ? editable_ids : root_drop_layer_ids(std::as_const(doc).layers(), editable_ids))) {
     const auto* layer = doc.find_layer(id);
-    if (layer == nullptr || layer->kind() != LayerKind::Pixel || layer_pixels_are_procedural(*layer)) {
+    if (layer == nullptr || layer->kind() != LayerKind::Pixel || layer_pixels_are_procedural(*layer) ||
+        (remove_bitmap_layers && !canvas_->has_selection() && !text_editing_active)) {
       continue;
     }
     if (const auto* owner = artboard_owning_layer(std::as_const(doc), id);

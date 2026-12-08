@@ -837,12 +837,12 @@ class FocusTools final : public QWidget {
     settings.setValue(migrated, true);
   }
 
-  void updateRadioMenu(QMenu* menu, bool ambience = false) {
+  void updateRadioMenu(QMenu* menu) {
     menu->clear();
-    const auto addSource = [this,menu,ambience](const QUrl& url, const QString& title) {
+    const auto addSource = [this,menu](const QUrl& url, const QString& title) {
 #if defined(Q_OS_MACOS) || defined(PATCHY_WINDOWS_RADIO)
       auto* source = new QWidgetAction(menu);
-      const auto caption = ambience ? label("曲目列表", "Track list") : title;
+      const auto& caption = title;
       source->setText(caption);
       auto* button = new QPushButton(caption, menu);
       set_themed_style(*button, QStringLiteral("QPushButton{text-align:left;padding:5px 12px;background:transparent;border:0;} QPushButton:hover,QPushButton:focus{background:@button_hover_bg;}"));
@@ -864,23 +864,18 @@ class FocusTools final : public QWidget {
       menu->addAction(title,this,[this,url,title]{openRadio(url,title);});
 #endif
     };
-    if (ambience) {
-      addSource(neteasePage(QStringLiteral("https://music.163.com/djradio?id=1231368766")),label("影视飓风白噪音","MediaStorm ambience"));
-#if defined(Q_OS_MACOS) || defined(PATCHY_WINDOWS_RADIO)
-      if (auto* window = qobject_cast<QMainWindow*>(status_->window())) addRadioControls(menu,window);
-#endif
-      return;
-    }
+    const auto ambience = neteasePage(QStringLiteral("https://music.163.com/djradio?id=1231368766"));
     const auto playlist = label("冒险岛 AI 翻奏音乐 BGM","MapleStory AI Covers BGM");
     const QUrl radio(QStringLiteral("https://music.163.com/#/djradio?id=1502968985"));
     addSource(radio, playlist);
     const auto podcast = label("老罗的十字路口", "Luo Yonghao’s Crossroads");
     const auto crossroads = neteasePage(QStringLiteral("https://music.163.com/djradio?id=1228129846"));
     addSource(crossroads, podcast);
+    addSource(ambience, label("影视飓风白噪音","MediaStorm ambience"));
     const auto bookmarks = app_settings().value("focus/radioBookmarks").toMap();
     for (auto it = bookmarks.cbegin(); it != bookmarks.cend(); ++it) {
       const auto url = sharedPlaylist(it.key());
-      if (url.isEmpty() || url == radio || url == crossroads) continue;
+      if (url.isEmpty() || url == radio || url == crossroads || url == ambience) continue;
       const auto name = it.value().toString();
       if (url.host() == "music.163.com") addSource(url,name);
       else menu->addAction(name, this, [this,url,name] {
@@ -1002,11 +997,6 @@ class FocusTools final : public QWidget {
       localRow->addWidget(local, 1);
       localRow->addWidget(browse);
       page->addLayout(localRow);
-      auto* online = new QPushButton(label("在线白噪音 · 影视飓风","Online ambience · MediaStorm"),panel);
-      auto* stationMenu = new QMenu(online);
-      online->setMenu(stationMenu);
-      connect(stationMenu,&QMenu::aboutToShow,stationMenu,[this,stationMenu] { updateRadioMenu(stationMenu,true); });
-      page->addWidget(online);
 
       // Keep the popup anchored above the status bar as mix rows are selected.
       auto* mixer = new QWidget(panel);

@@ -112,6 +112,8 @@ constexpr std::uint32_t kPatchyFileInfoTextMagic = 0x5074634DU;  // 'PtcM'
 // drop the resource when it re-saves.
 // Private image resource: 'PtcL', u16 version, u16 reserved, then pairs of lyid and RGB.
 constexpr std::uint16_t kImageResourcePatchyCustomLayerLabels = 4218;
+constexpr std::uint16_t kImageResourcePatchyWindowsMonoText = 4219;
+constexpr std::uint32_t kPatchyWindowsMonoTextMagic = 0x50574D31; // PWM1
 constexpr std::uint32_t kPatchyCustomLayerLabelsMagic = 0x5074634cU;
 constexpr std::uint16_t kImageResourcePatchyCustomTextNames = 4216;
 constexpr std::uint32_t kPatchyCustomTextNamesMagic = 0x504E4D31; // PNM1
@@ -932,7 +934,9 @@ void apply_long_shadow_resource(Document& document, std::span<const std::uint8_t
 // Resource 4214: puts kLayerMetadataOcrGroup back on the groups it names, matched by
 // unique 'lyid'. Any malformed field rejects the whole record; an entry whose layer is
 // gone, is not a group, or shares its id with another layer is skipped.
-void apply_text_layer_flag_resource(Document& document, std::span<const std::uint8_t> payload, std::uint32_t magic, const char* key);
+void apply_text_layer_flag_resource(Document& document, std::span<const std::uint8_t> payload, std::uint32_t magic,
+                                    const char* key, std::string_view value = "true",
+                                    std::optional<std::string_view> previous = std::nullopt);
 void apply_recognized_text_resource(Document& document, std::span<const std::uint8_t> payload);
 // File Info (docs/file-info.md): moves the metadata-only resources (XMP, EXIF, IPTC,
 // caption digest, copyright flag/URL, thumbnails, version/print/auto-save info,

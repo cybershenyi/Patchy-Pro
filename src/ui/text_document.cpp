@@ -1440,7 +1440,17 @@ void apply_faux_bold_to_document(QTextDocument& document) {
       // advance still grows with the em: a 62.5px line gains 1.69px per glyph, its ink 1px.
       const auto spacing =
           font.letterSpacingType() == QFont::AbsoluteSpacing ? font.letterSpacing() : 0.0;
-      font.setLetterSpacing(QFont::AbsoluteSpacing, spacing + advance);
+      auto spacing_advance = advance;
+#ifdef Q_OS_MACOS
+      // Small aliased SimSun is widened on its pixel grid. Reserve that full
+      // column in the layout so adjacent digits keep their separation.
+      const auto family = font.family();
+      if ((font.styleStrategy() & QFont::NoAntialias) && font.weight() == QFont::Normal &&
+          font.style() == QFont::StyleNormal && pixel_size >= 6.0 && pixel_size <= 48.0 &&
+          (family == QStringLiteral("SimSun") || family == QStringLiteral("宋体")))
+        spacing_advance = std::max(1.0, advance);
+#endif
+      font.setLetterSpacing(QFont::AbsoluteSpacing, spacing + spacing_advance);
       QTextCharFormat overlay;
       overlay.setFont(font);
       overlay.setTextOutline(pen);

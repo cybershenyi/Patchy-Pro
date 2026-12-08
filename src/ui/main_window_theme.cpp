@@ -280,8 +280,9 @@ QString photoshop_style_template() {
       border-color: @button_hover_border;
     }
     QToolButton:checked {
-      background: @accent_pressed_bg;
-      border-color: @accent_border_bright;
+      background: @accent_checked_bg;
+      border-color: @accent_checked_border;
+      color: @text_on_accent;
     }
     /* Line-edit side widgets (the setClearButtonEnabled x, any addAction icon) are
        QToolButtons, so the rule above applied a 26 px minimum to them:

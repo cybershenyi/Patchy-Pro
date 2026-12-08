@@ -1114,7 +1114,7 @@ void MainWindow::add_brush_context_rows(QMenu& menu, CanvasTool tool) {
   };
   mirror(BrushSettingGlyphKind::Size, tr("Size:"), QStringLiteral("canvasBrushSizeSpin"),
          QStringLiteral("brushSizeSpin"), true);
-  mirror(BrushSettingGlyphKind::Softness, tr("Soft:"), QStringLiteral("canvasBrushSoftnessSpin"),
+  mirror(BrushSettingGlyphKind::Softness, tr("Hardness:"), QStringLiteral("canvasBrushSoftnessSpin"),
          QStringLiteral("brushSoftnessSpin"), false);
   if (tip_shape) {
     // The Brush Dynamics popup's Tip Shape fields, in its words, on every tool whose strokes
@@ -3010,13 +3010,13 @@ void MainWindow::load_tool_settings() {
       stored_int(settings, "tools/brushSize", defaults.size, 1, kMaxBrushSize),
       stored_int(settings, "tools/brushOpacity", defaults.opacity, 0, 100),
       stored_int(settings, "tools/brushFlow", defaults.flow, 0, 100),
-      stored_int(settings, "tools/brushSoftness", defaults.softness, 0, 150),
+      stored_int(settings, "tools/brushSoftness", defaults.softness, 0, 100),
       stored_bool(settings, "tools/brushAirbrush", defaults.airbrush)};
   stored_eraser_brush_settings_ = defaults;
   stored_eraser_brush_settings_.size = stored_int(settings, "tools/eraserSize", defaults.size, 1, kMaxBrushSize);
   stored_eraser_brush_settings_.opacity = stored_int(settings, "tools/eraserOpacity", defaults.opacity, 0, 100);
   stored_eraser_brush_settings_.softness =
-      stored_int(settings, "tools/eraserSoftness", defaults.softness, 0, 150);
+      stored_int(settings, "tools/eraserSoftness", defaults.softness, 0, 100);
   set_active_brush_tip(settings.value(QStringLiteral("tools/brushTip")).toString(), false,
                        /*apply_tool_settings=*/false);
   if (brush_preset_combo_ != nullptr) {
@@ -5392,7 +5392,7 @@ void MainWindow::sync_brush_controls_from_canvas() {
   sync_mixer_combination_combo();
   if (auto* brush_softness = findChild<QSpinBox*>(QStringLiteral("brushSoftnessSpin")); brush_softness != nullptr) {
     QSignalBlocker blocker(brush_softness);
-    brush_softness->setValue(canvas_->brush_softness());
+    brush_softness->setValue(100 - canvas_->brush_softness());
   }
   // The Rectangle and Ellipse Pixels row mirrors the size, opacity and softness.
   if (shape_pixel_options_ != nullptr) {

@@ -6,6 +6,7 @@
 #include <QApplication>
 #include "ui/app_settings.hpp"
 #include <QGraphicsOpacityEffect>
+#include <QFontInfo>
 #include <QScrollBar>
 #include <QMenu>
 #include <QToolButton>
@@ -13,7 +14,7 @@
 #include "ui/theme_qss.hpp"
 #include <QPainter>
 #include <QStyledItemDelegate>
-#include <QTextLayout>
+#include <QPainterPath>
 #include "ui/localization.hpp"
 #include "ui/theme_palette.hpp"
 #include "ui/theme_manager.hpp"
@@ -30,64 +31,64 @@ namespace {
 constexpr int kPreviewHeightRole = Qt::UserRole + 6;
 constexpr int kLandscapePreviewHeight = 88;
 constexpr int kMaximumPreviewHeight = 244;
-constexpr int kCaptionGap = 6;
+constexpr int kCaptionGap = 5;
+constexpr int kCardTop = 6;
+constexpr int kCardBottom = 7;
+constexpr int kHeaderHeight = 32;
+constexpr int kSmallPreviewHeight = 53;
 
-int caption_height(const QFontMetrics& font) { return 2 * font.lineSpacing(); }
+QRect caption_rect(const QRect& card, const QFontMetrics& font) {
+  return {card.left(), card.bottom() - kCardBottom - font.height() + 1,
+          card.width(), font.height()};
+}
 
 class ProjectCard final : public QStyledItemDelegate {
  public:
   using QStyledItemDelegate::QStyledItemDelegate;
   QSize sizeHint(const QStyleOptionViewItem& opt,const QModelIndex& index) const override {
-    if (parent()->property("compact").toBool()) return {70, 47 + caption_height(opt.fontMetrics)};
-    return {144, std::max(kLandscapePreviewHeight, index.data(kPreviewHeightRole).toInt()) +
-                     caption_height(opt.fontMetrics) + 9 + kCaptionGap};
+    const bool compact = parent()->property("compact").toBool();
+    const auto preview = compact ? kSmallPreviewHeight
+        : std::max(kLandscapePreviewHeight, index.data(kPreviewHeightRole).toInt());
+    return {compact ? 70 : 144, kCardTop + preview + kCaptionGap + opt.fontMetrics.height() + kCardBottom};
   }
-  void paint(QPainter* p,const QStyleOptionViewItem& opt,const QModelIndex& index) const override {
+  void paint(QPainter* p, const QStyleOptionViewItem& opt, const QModelIndex& index) const override {
     p->save();
     p->setRenderHint(QPainter::Antialiasing);
-    const int depth=index.data(Qt::UserRole+2).toInt();
-    const int inset=std::min(depth,4)*7;
-    const bool inFamily=depth>0 || index.data(Qt::UserRole+4).toBool();
-    const bool firstInFamily=inFamily && depth==0;
-    const bool last=inFamily && index.data(Qt::UserRole+5).toBool();
-    if(inFamily){
-      auto tint=theme().text_secondary;tint.setAlpha(22);
-      p->save();p->setClipRect(opt.rect,Qt::IntersectClip);p->setPen(Qt::NoPen);p->setBrush(tint);
-      p->drawRoundedRect(QRectF(opt.rect).adjusted(3,firstInFamily?3:-10,-3,last?-3:10),9,9);
-      p->restore();
+    p->setRenderHint(QPainter::SmoothPixmapTransform);
+    const int depth = index.data(Qt::UserRole + 2).toInt();
+    const int inset = std::min(depth, 4) * 5;
+    const bool family = depth > 0 || index.data(Qt::UserRole + 4).toBool();
+    const int margin = family ? 12 : 9;
+    const auto card = opt.rect.adjusted(margin + inset, 0, -margin - inset, 0);
+    const auto caption = caption_rect(card, opt.fontMetrics);
+    const auto image = card.adjusted(0, kCardTop, 0, caption.top() - kCaptionGap - card.bottom() - 1);
+    const bool active = opt.state.testFlag(QStyle::State_Selected);
+    if (opt.state.testFlag(QStyle::State_MouseOver))
+      p->fillRect(opt.rect.adjusted(3, 1, -3, -1), theme().list_row_hover_bg);
+
+    QPainterPath frame;
+    frame.addRoundedRect(QRectF(image), 5, 5);
+    p->fillPath(frame, theme().panel_inset_bg);
+    const auto icon = qvariant_cast<QIcon>(index.data(Qt::DecorationRole));
+    if (!icon.isNull() && image.isValid()) {
+      const auto pixmap = icon.pixmap(QSize(256, 384), p->device()->devicePixelRatioF());
+      if (!pixmap.isNull()) {
+        const auto crop = QSizeF(image.size()).scaled(pixmap.size(), Qt::KeepAspectRatio);
+        const QRectF source((pixmap.width() - crop.width()) / 2, (pixmap.height() - crop.height()) / 2,
+                            crop.width(), crop.height());
+        p->save();
+        p->setClipPath(frame, Qt::IntersectClip);
+        p->drawPixmap(QRectF(image), pixmap, source);
+        p->restore();
+      }
     }
-    const int margin=inFamily?9:4;
-    const auto r=opt.rect.adjusted(margin+inset,firstInFamily?9:3,-margin-inset,last?-9:-3);
-    const bool active=opt.state.testFlag(QStyle::State_Selected);
-    const bool builtInDark = active_color_scheme() == ColorScheme::Dark &&
-        !ThemeManager::instance().active_custom_theme_id();
-    // Paint the built-in Dark selection with the matching roles from medium-gray.patchytheme.
-    const auto selectedStroke = builtInDark ? QColor(0x14, 0x73, 0xe6) : theme().accent;  // color-literal-ok: Medium Gray accent
-    const auto selectedFill = builtInDark ? QColor(0x2d, 0x4c, 0x6d) : theme().layer_row_selected_bg;  // color-literal-ok: Medium Gray selection
-    p->setPen(active ? selectedStroke : theme().panel_border_strong);
-    p->setBrush(active ? selectedFill : theme().window_bg);
-    p->drawRoundedRect(r,6,6);
-    const QRect image = r.adjusted(6, 6, -6, -2 - kCaptionGap - caption_height(opt.fontMetrics));
-    const bool small=index.data(Qt::UserRole+3).toBool();
-    qvariant_cast<QIcon>(index.data(Qt::DecorationRole)).paint(p,small ? image.adjusted(8,6,-8,-6) : image,Qt::AlignCenter);
-    const auto name=index.data().toString();
-    const QRect caption(r.left() + 6, image.bottom() + kCaptionGap + 1, r.width() - 12,
-                        caption_height(opt.fontMetrics));
-    QTextLayout text(name,opt.font);
-    QTextOption options; options.setWrapMode(QTextOption::WrapAnywhere); text.setTextOption(options);
-    text.beginLayout();
-    auto first=text.createLine();
-    if (first.isValid()) first.setLineWidth(caption.width());
-    text.endLayout();
-    if(first.isValid()) {
-      const auto length=first.textLength();
-      p->setFont(opt.font);
-      p->setPen(theme().text_primary);
-      QRect line=caption; line.setHeight(opt.fontMetrics.lineSpacing());
-      p->drawText(line,Qt::AlignCenter,name.left(length));
-      line.translate(0,line.height());
-      p->drawText(line,Qt::AlignCenter,opt.fontMetrics.elidedText(name.mid(length),Qt::ElideLeft,line.width()));
-    }
+    const auto selectedBorder = ThemeManager::instance().active_custom_theme_id()
+        ? theme().accent : theme().icon_warning;
+    p->strokePath(frame, QPen(active ? selectedBorder : theme().panel_card_border, active ? 1.5 : 1.0));
+    p->setFont(opt.font);
+    p->setPen(active ? theme().text_primary : theme().text_secondary);
+    p->drawText(caption, Qt::AlignLeft | Qt::AlignVCenter | Qt::TextSingleLine,
+                opt.fontMetrics.elidedText(index.data().toString(), Qt::ElideRight, caption.width()));
     p->restore();
   }
 };
@@ -101,6 +102,10 @@ QRect home_rect_with_project_sidebar(const QTabWidget& tabs) {
 OneStepPanel::OneStepPanel(QTabWidget* tabs) : QListWidget(tabs), tabs_(tabs), slide_(new QPropertyAnimation(this,"pos",this)), width_slide_(new QPropertyAnimation(this,"size",this)) {
   setObjectName("studioOneStepProjects");
   setAccessibleName("OneStep");
+  set_themed_style(*this, "QListWidget#studioOneStepProjects {background:@panel_bg;"
+                          "border:0;border-right:1px solid @panel_card_border;}");
+  title_ = new QLabel(QStringLiteral("OneStep"), this);
+  set_themed_style(*title_, "color:@text_primary; background:transparent;font-weight:600;");
   close_button_ = new QToolButton(this);
   close_button_->setObjectName("oneStepClose");
   close_button_->setText(QStringLiteral("×"));
@@ -110,15 +115,18 @@ OneStepPanel::OneStepPanel(QTabWidget* tabs) : QListWidget(tabs), tabs_(tabs), s
   credit_=new QLabel(this);
   credit_->setObjectName("oneStepCredit");
   credit_->setAlignment(Qt::AlignCenter);
-  credit_->setWordWrap(true);
-  credit_->setTextFormat(Qt::RichText);
-  set_themed_style(*credit_,"font-size:10px;font-weight:normal;color:@text_disabled;background:transparent;");
+  credit_->setWordWrap(false);
+  credit_->setTextFormat(Qt::PlainText);
+  set_themed_style(*credit_, "QLabel#oneStepCredit {font-size:6px;font-weight:normal;"
+                             "color:@text_disabled;background:transparent;}");
   layoutCredit();
   setViewMode(QListView::ListMode);
   setItemDelegate(new ProjectCard(this));
   setFlow(QListView::TopToBottom);
   setMovement(QListView::Static);
   setWrapping(false);
+  setMouseTracking(true);
+  viewport()->setMouseTracking(true);
   setUniformItemSizes(false);
   setSpacing(0);
   setContextMenuPolicy(Qt::CustomContextMenu);
@@ -212,24 +220,40 @@ void OneStepPanel::set_thumbnail_mode(int mode,bool user) {
     viewport()->setGraphicsEffect(effect);
     auto* fade=new QPropertyAnimation(effect,"opacity",effect);
     fade->setStartValue(.65);fade->setEndValue(1.0);fade->setDuration(140);
-    connect(fade,&QPropertyAnimation::finished,viewport(),[this]{ viewport()->setGraphicsEffect(nullptr); });
+    connect(fade, &QPropertyAnimation::finished, viewport(), [this, expected = QPointer(effect)] {
+      if (expected && viewport()->graphicsEffect() == expected) viewport()->setGraphicsEffect(nullptr);
+    }, Qt::QueuedConnection);
     fade->start();
   }
 }
 void OneStepPanel::layoutCredit() {
   if (!credit_) return;
   const bool zh=LocalizationManager::instance().current_language().startsWith("zh");
-  credit_->setText(zh ? QStringLiteral("<p style='line-height:125%'>灵感来源于<br>锤子科技 OneStep</p>")
-                      : QStringLiteral("<p style='line-height:125%'>Inspired by<br>Smartisan OneStep</p>"));
-  constexpr int side = 8, top = 6, bottom = 9;
-  const int width = std::max(1,this->width()-2*side);
-  const int text_height = std::max(credit_->fontMetrics().height(),credit_->heightForWidth(width));
+  const auto credit = QObject::tr("Inspired by SmartisanOS");
+  constexpr int side = 8, credit_side = 2, top = 6, bottom = 7, credit_gap = 12;
+  const int width = std::max(1, this->width() - 2 * side);
+  const int credit_width = std::max(1, this->width() - 2 * credit_side);
+  credit_->ensurePolished();
+  const int text_height = credit_->fontMetrics().height();
+  credit_->setText(credit_->fontMetrics().elidedText(credit, Qt::ElideRight, credit_width));
+  credit_->setToolTip(credit);
   close_button_->setToolTip(zh ? QStringLiteral("收起侧栏") : QStringLiteral("Close sidebar"));
   close_button_->setAccessibleName(close_button_->toolTip());
-  const int footer = top + close_button_->height() + 4 + text_height + bottom;
-  close_button_->move((this->width()-close_button_->width())/2,height()-footer+top);
-  if (viewportMargins().bottom()!=footer) setViewportMargins(0,0,0,footer);
-  credit_->setGeometry(side,height()-text_height-bottom,width,text_height);
+  const int footer = top + close_button_->height() + credit_gap + text_height + bottom;
+  close_button_->move((this->width() - close_button_->width()) / 2,
+                      height() - footer + top);
+  title_->setGeometry(side, 0, width, kHeaderHeight);
+  title_->setText(QStringLiteral("OneStep"));
+  auto title_font = font();
+  title_font.setBold(true);
+  const int base_pixels = QFontInfo(title_font).pixelSize();
+  const int text_width = QFontMetrics(title_font).horizontalAdvance(title_->text());
+  if (text_width > width)
+    title_font.setPixelSize(std::max(8, base_pixels * width / text_width));
+  if (title_->font() != title_font) title_->setFont(title_font);
+  if (viewportMargins().top() != kHeaderHeight || viewportMargins().bottom() != footer)
+    setViewportMargins(0, kHeaderHeight, 0, footer);
+  credit_->setGeometry(credit_side, height() - text_height - bottom, credit_width, text_height);
 }
 void OneStepPanel::resizeEvent(QResizeEvent* e) {
   QListWidget::resizeEvent(e);
@@ -381,7 +405,7 @@ void OneStepPanel::mouseDoubleClickEvent(QMouseEvent* event) {
   auto* card = itemAt(event->position().toPoint());
   if (event->button() == Qt::LeftButton && card && rename) {
     const QRect bounds = visualItemRect(card);
-    const QRect caption = bounds.adjusted(0, bounds.height() - caption_height(fontMetrics()) - 11, 0, 0);
+    const QRect caption = caption_rect(bounds, fontMetrics());
     if (caption.contains(event->position().toPoint())) {
       auto anchor = caption;
       anchor.moveTopLeft(viewport()->mapToGlobal(anchor.topLeft()));
@@ -420,7 +444,9 @@ void OneStepPanel::dragEnterEvent(QDragEnterEvent* e) {
 void OneStepPanel::dragMoveEvent(QDragMoveEvent* e) { if (!accept_drag(e,false)) e->ignore(); }
 void OneStepPanel::dropEvent(QDropEvent* e) { if (!accept_drag(e,true)) e->ignore(); }
 bool OneStepPanel::handle_pointer_event(QObject* watched,QEvent* event) {
-  if (open_ && ((watched == tabs_ && (event->type() == QEvent::Resize || event->type() == QEvent::LayoutRequest)) ||
+  const bool idle_layout = event->type() == QEvent::LayoutRequest &&
+      width_slide_->state() != QAbstractAnimation::Running && slide_->state() != QAbstractAnimation::Running;
+  if (open_ && ((watched == tabs_ && (event->type() == QEvent::Resize || idle_layout)) ||
                 (watched == tabs_->tabBar() && (event->type() == QEvent::Show || event->type() == QEvent::Hide || event->type() == QEvent::Move || event->type() == QEvent::Resize))))
     set_position(false);
   if (open_ && isVisible() && (event->type()==QEvent::MouseMove || event->type()==QEvent::MouseButtonRelease)) {

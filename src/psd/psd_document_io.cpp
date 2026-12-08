@@ -2206,6 +2206,10 @@ Document read_document(std::span<const std::uint8_t> bytes, ReadOptions options)
   }
   if (const auto heights = find_image_resource_payload(image_resources, kImageResourcePatchyAutoHeight))
     apply_text_layer_flag_resource(document, *heights, kPatchyAutoHeightMagic, kLayerMetadataTextAutoHeight);
+  if (const auto mono = find_image_resource_payload(image_resources, kImageResourcePatchyWindowsMonoText)) {
+    apply_text_layer_flag_resource(document, *mono, kPatchyWindowsMonoTextMagic, kLayerMetadataTextAntiAlias,
+                                   std::to_string(kTextAntiAliasWindowsMono), "0");
+  }
   if (const auto data = find_image_resource_payload(image_resources, 4217);
       data && data->size() >= 4) {
     BigEndianReader reader(*data);

@@ -108,7 +108,7 @@ void BrushContextPreview::set_state(const BrushContextPreviewState& state) {
   }
   state_ = state;
   state_.size = std::max(1, state_.size);
-  state_.softness = std::clamp(state_.softness, 0, 150);
+  state_.softness = std::clamp(state_.softness, 0, 100);
   state_.roundness = std::clamp(state_.roundness, 1, 100);
   state_.smoothing = std::clamp(state_.smoothing, 0, 100);
   dirty_ = true;

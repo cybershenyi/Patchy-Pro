@@ -268,7 +268,7 @@ void ui_background_eraser_erases_the_sampled_color_in_one_undo_step() {
   // One stroke inside the red block: the red under the brush goes transparent; the white the
   // brush also covers, the red it never reached and the green block stay.
   size->setValue(60);
-  soft->setValue(0);
+  soft->setValue(100);
   QApplication::processEvents();
   CHECK(canvas->brush_size() == 60);
   CHECK(layer_alpha(*document, QPoint(70, 80)) == 255);
@@ -790,7 +790,7 @@ void ui_background_eraser_protect_foreground_color() {
     QApplication::processEvents();
 
     size->setValue(60);
-    soft->setValue(0);
+    soft->setValue(100);
     sampling->setCurrentIndex(sampling->findText(QStringLiteral("Once")));
     QApplication::processEvents();
     const auto erase_across = [&] { stroke(*canvas, QPoint(45, 80), QPoint(95, 80)); };

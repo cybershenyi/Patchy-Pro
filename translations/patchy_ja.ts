@@ -16942,10 +16942,6 @@ Disk space available: %5</source>
         <translation>クリップボードにコピーしました</translation>
     </message>
     <message>
-        <source>Inspired by Smartisan BigBang</source>
-        <translation>Smartisan BigBang に着想を得ました</translation>
-    </message>
-    <message>
         <source>Click to copy. Drag across words to copy them together.</source>
         <translation>クリックでコピー。複数の単語をドラッグするとまとめてコピーできます。</translation>
     </message>
@@ -17232,6 +17228,14 @@ Disk space available: %5</source>
     <message>
         <source>Each frame is drawn together with the frames before it, so the last frame shows them all. The layers keep their order in the stack.</source>
         <translation>各フレームをそれより前のフレームと一緒に描画するため、最後のフレームにはすべてのフレームが表示されます。レイヤーの重なり順は変わりません。</translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>SmartisanOS に着想</translation>
+    </message>
+    <message>
+        <source>Restore original file name</source>
+        <translation>元のファイル名に戻す</translation>
     </message>
 </context>
 <context>
@@ -20043,10 +20047,6 @@ Disk space available: %5</source>
     <message>
         <source>Dynamic Vector Preview: rendering sharp vectors...</source>
         <translation>動的ベクトルプレビュー: 鮮明なベクトル表示を描画中...</translation>
-    </message>
-    <message>
-        <source>Size: %1 px  Soft: %2%</source>
-        <translation>サイズ: %1 px  柔らかさ: %2%</translation>
     </message>
     <message>
         <source>Rendering preview...</source>
@@ -23950,6 +23950,10 @@ Disk space available: %5</source>
         <source>Compress visible layers and mask the copy to the selection</source>
         <translation>表示レイヤーを圧縮し、選択範囲から複製のマスクを作成</translation>
     </message>
+    <message>
+        <source>Draw hard text edges on the pixel grid</source>
+        <translation>文字の輪郭をピクセルグリッドに合わせて描画</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::CompanionMenu</name>
@@ -24757,7 +24761,7 @@ Disk space available: %5</source>
         <translation>レイヤーマスクを置き換えますか？</translation>
     </message>
     <message>
-        <source>Replace the destination layer's existing mask?</source>
+        <source>Replace the destination layer&apos;s existing mask?</source>
         <translation>コピー先の既存のマスクを置き換えますか？</translation>
     </message>
     <message>
@@ -28442,10 +28446,6 @@ Layer mask</source>
         <translation>不透明度: %1%</translation>
     </message>
     <message>
-        <source>Softness: %1%</source>
-        <translation>柔らかさ: %1%</translation>
-    </message>
-    <message>
         <source>Flow: %1%</source>
         <translation>フロー: %1%</translation>
     </message>
@@ -31218,10 +31218,6 @@ Clipped to the layer below</source>
     <message>
         <source>Brush size: press [ or ], or %ALT%+Right-drag on the canvas</source>
         <translation>ブラシサイズ: [ / ] キー、またはキャンバス上で %ALT%+右ドラッグ</translation>
-    </message>
-    <message>
-        <source>Brush edge softness: %ALT%+Right-drag up or down on the canvas</source>
-        <translation>ブラシエッジの柔らかさ: キャンバス上で %ALT%+右ドラッグ（上下）</translation>
     </message>
     <message>
         <source>Quick Select brush size: press [ or ]</source>
@@ -38960,6 +38956,18 @@ This cannot be undone. The files themselves are not deleted.</source>
             <numerusform> (インポートノートのあるファイルがほか %n 件)</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Hardness:</source>
+        <translation>硬さ:</translation>
+    </message>
+    <message>
+        <source>Brush edge hardness: %ALT%+Right-drag up or down on the canvas</source>
+        <translation>ブラシエッジの硬さ: キャンバス上で %ALT%+右ドラッグ（上下）</translation>
+    </message>
+    <message>
+        <source>Windows-style No Anti-Alias</source>
+        <translation>Windows 風アンチエイリアスなし</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -40080,6 +40088,10 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
         <translation>結果の外側から内側へ約8〜50%をやわらかくなじませます。0%でオフになります。</translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>SmartisanOS に着想</translation>
     </message>
 </context>
 <context>

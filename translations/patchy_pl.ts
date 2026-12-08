@@ -17056,10 +17056,6 @@ Wolne miejsce: %5</translation>
         <translation>Skopiowano do schowka</translation>
     </message>
     <message>
-        <source>Inspired by Smartisan BigBang</source>
-        <translation>Inspiracja: Smartisan BigBang</translation>
-    </message>
-    <message>
         <source>Click to copy. Drag across words to copy them together.</source>
         <translation>Kliknij, aby skopiować. Przeciągnij po kilku słowach, aby skopiować je razem.</translation>
     </message>
@@ -17352,6 +17348,14 @@ Wolne miejsce: %5</translation>
     <message>
         <source>Each frame is drawn together with the frames before it, so the last frame shows them all. The layers keep their order in the stack.</source>
         <translation>Każda klatka jest rysowana razem z klatkami przed nią, więc ostatnia pokazuje je wszystkie. Warstwy zachowują swoją kolejność w stosie.</translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>Inspiracja: SmartisanOS</translation>
+    </message>
+    <message>
+        <source>Restore original file name</source>
+        <translation>Przywróć pierwotną nazwę pliku</translation>
     </message>
 </context>
 <context>
@@ -20217,10 +20221,6 @@ Wolne miejsce: %5</translation>
     <message>
         <source>Selection bounds</source>
         <translation>Granice zaznaczenia</translation>
-    </message>
-    <message>
-        <source>Size: %1 px  Soft: %2%</source>
-        <translation>Rozmiar: %1 px  Miękkość: %2%</translation>
     </message>
     <message>
         <source>Healing source set at %1, %2</source>
@@ -24116,6 +24116,10 @@ Wolne miejsce: %5</translation>
         <source>Compress visible layers and mask the copy to the selection</source>
         <translation>Skompresuj widoczne warstwy i utwórz maskę kopii z zaznaczenia</translation>
     </message>
+    <message>
+        <source>Draw hard text edges on the pixel grid</source>
+        <translation>Rysuj ostre krawędzie tekstu na siatce pikseli</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::CompanionMenu</name>
@@ -24927,7 +24931,7 @@ Wolne miejsce: %5</translation>
         <translation>Zastąpić maskę warstwy?</translation>
     </message>
     <message>
-        <source>Replace the destination layer's existing mask?</source>
+        <source>Replace the destination layer&apos;s existing mask?</source>
         <translation>Zastąpić istniejącą maskę warstwy docelowej?</translation>
     </message>
     <message>
@@ -26701,10 +26705,6 @@ Wolne miejsce: %5</translation>
     <message>
         <source>Soft:</source>
         <translation>Miękkość:</translation>
-    </message>
-    <message>
-        <source>Brush edge softness: %ALT%+Right-drag up or down on the canvas</source>
-        <translation>Miękkość krawędzi pędzla: przytrzymaj %ALT% i przeciągnij prawym przyciskiem myszy w górę lub w dół na płótnie</translation>
     </message>
     <message>
         <source>Flow:</source>
@@ -30368,10 +30368,6 @@ Przycięty do warstwy poniżej</translation>
     <message>
         <source>Opacity: %1%</source>
         <translation>Krycie: %1%</translation>
-    </message>
-    <message>
-        <source>Softness: %1%</source>
-        <translation>Miękkość: %1%</translation>
     </message>
     <message>
         <source>Smoothing: %1%</source>
@@ -39244,6 +39240,18 @@ Tej operacji nie można cofnąć. Same pliki nie zostaną usunięte.</translatio
             <numerusform> (i %n dodatkowych plików z uwagami dotyczącymi importu)</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Hardness:</source>
+        <translation>Twardość:</translation>
+    </message>
+    <message>
+        <source>Brush edge hardness: %ALT%+Right-drag up or down on the canvas</source>
+        <translation>Twardość krawędzi pędzla: przytrzymaj %ALT% i przeciągnij prawym przyciskiem myszy w górę lub w dół na płótnie</translation>
+    </message>
+    <message>
+        <source>Windows-style No Anti-Alias</source>
+        <translation>Bez wygładzania w stylu Windows</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -40370,6 +40378,10 @@ Tej operacji nie można cofnąć. Same pliki nie zostaną usunięte.</translatio
     <message>
         <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
         <translation>Łagodnie wygasza około 8–50% wyniku od krawędzi do środka. Wartość 0% wyłącza efekt.</translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>Inspiracja: SmartisanOS</translation>
     </message>
 </context>
 <context>

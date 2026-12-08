@@ -16942,10 +16942,6 @@ Disk space available: %5</source>
         <translation>클립보드에 복사됨</translation>
     </message>
     <message>
-        <source>Inspired by Smartisan BigBang</source>
-        <translation>Smartisan BigBang에서 영감을 받음</translation>
-    </message>
-    <message>
         <source>Click to copy. Drag across words to copy them together.</source>
         <translation>클릭하여 복사하세요. 여러 단어 위로 드래그하면 함께 복사합니다.</translation>
     </message>
@@ -17232,6 +17228,14 @@ Disk space available: %5</source>
     <message>
         <source>Each frame is drawn together with the frames before it, so the last frame shows them all. The layers keep their order in the stack.</source>
         <translation>각 프레임을 그 앞의 프레임들과 함께 그리므로 마지막 프레임에는 모든 프레임이 표시됩니다. 레이어 순서는 그대로 유지됩니다.</translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>SmartisanOS에서 영감을 받음</translation>
+    </message>
+    <message>
+        <source>Restore original file name</source>
+        <translation>원래 파일 이름 복원</translation>
     </message>
 </context>
 <context>
@@ -20051,10 +20055,6 @@ Disk space available: %5</source>
     <message>
         <source>Selection bounds</source>
         <translation>선택 범위</translation>
-    </message>
-    <message>
-        <source>Size: %1 px  Soft: %2%</source>
-        <translation>크기: %1px 소프트: %2%</translation>
     </message>
     <message>
         <source>Healing source set at %1, %2</source>
@@ -23950,6 +23950,10 @@ Disk space available: %5</source>
         <source>Compress visible layers and mask the copy to the selection</source>
         <translation>표시 레이어를 압축하고 선택 영역으로 복사본을 마스킹합니다</translation>
     </message>
+    <message>
+        <source>Draw hard text edges on the pixel grid</source>
+        <translation>픽셀 격자에 선명한 텍스트 가장자리 그리기</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::CompanionMenu</name>
@@ -24757,7 +24761,7 @@ Disk space available: %5</source>
         <translation>레이어 마스크를 교체할까요?</translation>
     </message>
     <message>
-        <source>Replace the destination layer's existing mask?</source>
+        <source>Replace the destination layer&apos;s existing mask?</source>
         <translation>대상 레이어의 기존 마스크를 교체할까요?</translation>
     </message>
     <message>
@@ -26531,10 +26535,6 @@ Disk space available: %5</source>
     <message>
         <source>Soft:</source>
         <translation>부드러움:</translation>
-    </message>
-    <message>
-        <source>Brush edge softness: %ALT%+Right-drag up or down on the canvas</source>
-        <translation>브러시 가장자리 부드러움: 캔버스에서 %ALT%를 누른 채 마우스 오른쪽 버튼으로 위아래로 드래그</translation>
     </message>
     <message>
         <source>Flow:</source>
@@ -30168,10 +30168,6 @@ Clipped to the layer below</source>
     <message>
         <source>Opacity: %1%</source>
         <translation>불투명도: %1%</translation>
-    </message>
-    <message>
-        <source>Softness: %1%</source>
-        <translation>부드러움: %1%</translation>
     </message>
     <message>
         <source>Smoothing: %1%</source>
@@ -38960,6 +38956,18 @@ This cannot be undone. The files themselves are not deleted.</source>
             <numerusform> (가져오기 참고 사항이 있는 파일 %n개 더)</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Hardness:</source>
+        <translation>경도:</translation>
+    </message>
+    <message>
+        <source>Brush edge hardness: %ALT%+Right-drag up or down on the canvas</source>
+        <translation>브러시 가장자리 경도: 캔버스에서 %ALT%를 누른 채 마우스 오른쪽 버튼으로 위아래로 드래그</translation>
+    </message>
+    <message>
+        <source>Windows-style No Anti-Alias</source>
+        <translation>Windows 스타일 앤티앨리어싱 없음</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -40080,6 +40088,10 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
         <translation>결과의 가장자리에서 안쪽으로 약 8~50%를 부드럽게 흐리게 합니다. 0%에서는 효과를 끕니다.</translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>SmartisanOS에서 영감을 받음</translation>
     </message>
 </context>
 <context>

@@ -3777,15 +3777,15 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     vector_pixel_only_option_widgets_.push_back(separator);
   }
   vector_pixel_only_option_widgets_.push_back(add_option_label(
-      QT_TR_NOOP("Soft:"),
+      QT_TR_NOOP("Hardness:"),
       {CanvasTool::Brush, CanvasTool::MixerBrush, CanvasTool::PatternStamp, CanvasTool::Clone, CanvasTool::Healing, CanvasTool::SpotHealing, CanvasTool::Smudge,
        CanvasTool::Dodge, CanvasTool::Burn, CanvasTool::Sponge,
        CanvasTool::BlurBrush, CanvasTool::SharpenBrush, CanvasTool::ColorReplace, CanvasTool::BackgroundEraser,
        CanvasTool::Eraser, CanvasTool::Line}));
   auto* brush_softness = new QSpinBox(toolbar);
   brush_softness->setObjectName(QStringLiteral("brushSoftnessSpin"));
-  brush_softness->setRange(0, 150);
-  brush_softness->setValue(canvas_defaults->brush_softness());
+  brush_softness->setRange(0, 100);
+  brush_softness->setValue(100 - canvas_defaults->brush_softness());
   brush_softness->setSuffix(percent_suffix());
   configure_toolbar_spinbox(brush_softness, 52);
   add_option_widget(brush_softness,
@@ -3794,7 +3794,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
                      CanvasTool::BlurBrush, CanvasTool::SharpenBrush, CanvasTool::ColorReplace, CanvasTool::BackgroundEraser,
                      CanvasTool::Eraser, CanvasTool::Line});
   register_retranslation([brush_softness] {
-    brush_softness->setToolTip(resolve_modifier_names(MainWindow::tr("Brush edge softness: %ALT%+Right-drag up or down on the canvas")));
+    brush_softness->setToolTip(resolve_modifier_names(MainWindow::tr("Brush edge hardness: %ALT%+Right-drag up or down on the canvas")));
   });
   for (auto* raster_only :
        std::initializer_list<QWidget*>{brush_size, brush_size_slider, brush_opacity, brush_softness}) {
@@ -4123,7 +4123,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
 
   connect(brush_softness, &QSpinBox::valueChanged, this, [this](int value) {
     if (canvas_ != nullptr) {
-      canvas_->set_brush_softness(value);
+      canvas_->set_brush_softness(100 - value);
       schedule_save_tool_settings();
       refresh_document_info();
     }
@@ -4177,7 +4177,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     brush_size->setValue(preset->size);
     brush_opacity->setValue(preset->opacity);
     brush_flow->setValue(preset->flow);
-    brush_softness->setValue(preset->softness);
+    brush_softness->setValue(100 - std::clamp(preset->softness, 0, 100));
     brush_airbrush->setChecked(preset->build_up);
     save_tool_settings();
     refresh_document_info();
@@ -5230,8 +5230,8 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
       if (shape_tool && current_vector_tool_mode_ != VectorToolMode::Pixels) {
         return;
       }
-      brush_softness->setValue(100 - stepped_brush_hardness(100 - brush_softness->value(), hardness_direction));
-      statusBar()->showMessage(tr("Brush hardness: %1%").arg(100 - brush_softness->value()));
+      brush_softness->setValue(stepped_brush_hardness(brush_softness->value(), hardness_direction));
+      statusBar()->showMessage(tr("Brush hardness: %1%").arg(brush_softness->value()));
     });
     addAction(action);
     register_document_action(action);
@@ -5691,7 +5691,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   };
   auto* vector_stroke_width_label = add_option_label(QT_TR_NOOP("Stroke:"), vector_appearance_tools);
   vector_stroke_width_label->setObjectName(QStringLiteral("vectorStrokeWidthLabel"));
-  shape_pixel.stroke_widgets.push_back(add_appearance_widget(vector_stroke_width_label));
+  add_appearance_widget(vector_stroke_width_label);
   auto* vector_stroke_width = new UnitSpinBox(SpinUnit::Pixels, toolbar);
   vector_stroke_width->setObjectName(QStringLiteral("vectorStrokeWidthSpin"));
   vector_stroke_width->setRange(0.0, 1000.0);
@@ -5701,7 +5701,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   bind_tooltip(vector_stroke_width, QT_TR_NOOP("Stroke width (0 for no stroke)"));
   configure_toolbar_spinbox(vector_stroke_width, 64);
   add_option_widget(vector_stroke_width, vector_appearance_tools);
-  shape_pixel.stroke_widgets.push_back(add_appearance_widget(vector_stroke_width));
+  add_appearance_widget(vector_stroke_width);
   register_ruler_unit_field(vector_stroke_width);  // print users think in mm strokes
   connect(vector_stroke_width, &QDoubleSpinBox::valueChanged, this,
           [this](double value) { set_vector_stroke_width_from_field(value); });
@@ -5711,7 +5711,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   });
   connect(vector_stroke_width, &QDoubleSpinBox::editingFinished, this, [this] {
     finish_pending_shape_appearance_edit();
-    refresh_shape_draw_controls();  // a width left at 0 hides the Stroke group now
+    refresh_shape_draw_controls();  // advanced dash and alignment controls follow the stroke
   });
 
   vector_stroke_swatch_button_ = new QToolButton(toolbar);
@@ -5719,7 +5719,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   bind_tooltip(vector_stroke_swatch_button_, QT_TR_NOOP("Shape stroke: solid color, gradient, or pattern"));
   configure_swatch_button(vector_stroke_swatch_button_);
   add_option_widget(vector_stroke_swatch_button_, vector_appearance_tools);
-  shape_pixel.stroke_widgets.push_back(add_appearance_widget(vector_stroke_swatch_button_));
+  add_appearance_widget(vector_stroke_swatch_button_);
   connect(vector_stroke_swatch_button_, &QToolButton::clicked, this,
           [this] { show_vector_paint_menu(true); });
   // One stroke list (GitHub #556 and the #557 follow-up): the built-in dash presets, the saved
@@ -6155,7 +6155,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   bind_tooltip(shape_opacity, QT_TR_NOOP("Brush opacity, 0% to 100%: press number keys (5 = 50%, 0 = 100%, 00 = 0%)"));
   add_shape_pixel_widget(shape_opacity, shape_draw_tools);
   shape_pixel.opacity_spin = shape_opacity;
-  add_shape_pixel_label(QT_TR_NOOP("Soft:"), shape_draw_tools);
+  add_shape_pixel_label(QT_TR_NOOP("Hardness:"), shape_draw_tools);
   auto* shape_softness = new QSpinBox(toolbar);
   shape_softness->setObjectName(QStringLiteral("shapePixelSoftSpin"));
   shape_softness->setRange(0, 100);
@@ -6163,7 +6163,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   shape_softness->setSuffix(percent_suffix());
   configure_toolbar_spinbox(shape_softness, 46);
   register_retranslation([shape_softness] {
-    shape_softness->setToolTip(resolve_modifier_names(MainWindow::tr("Brush edge softness: %ALT%+Right-drag up or down on the canvas")));
+    shape_softness->setToolTip(resolve_modifier_names(MainWindow::tr("Brush edge hardness: %ALT%+Right-drag up or down on the canvas")));
   });
   add_shape_pixel_widget(shape_softness, shape_draw_tools);
   shape_pixel.softness_spin = shape_softness;

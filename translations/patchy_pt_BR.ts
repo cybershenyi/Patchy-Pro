@@ -16999,10 +16999,6 @@ Espaço disponível: %5</translation>
         <translation>Copiado para a área de transferência</translation>
     </message>
     <message>
-        <source>Inspired by Smartisan BigBang</source>
-        <translation>Inspirado no Smartisan BigBang</translation>
-    </message>
-    <message>
         <source>Click to copy. Drag across words to copy them together.</source>
         <translation>Clique para copiar ou arraste sobre várias palavras para copiá-las juntas.</translation>
     </message>
@@ -17292,6 +17288,14 @@ Espaço disponível: %5</translation>
     <message>
         <source>Each frame is drawn together with the frames before it, so the last frame shows them all. The layers keep their order in the stack.</source>
         <translation>Cada quadro é desenhado junto com os quadros anteriores, de modo que o último mostra todos. As camadas mantêm sua ordem na pilha.</translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>Inspirado no SmartisanOS</translation>
+    </message>
+    <message>
+        <source>Restore original file name</source>
+        <translation>Restaurar o nome original do arquivo</translation>
     </message>
 </context>
 <context>
@@ -20134,10 +20138,6 @@ Espaço disponível: %5</translation>
     <message>
         <source>Selection bounds</source>
         <translation>Limites de seleção</translation>
-    </message>
-    <message>
-        <source>Size: %1 px  Soft: %2%</source>
-        <translation>Tamanho: %1 px Suave: %2%</translation>
     </message>
     <message>
         <source>Healing source set at %1, %2</source>
@@ -24033,6 +24033,10 @@ Espaço disponível: %5</translation>
         <source>Compress visible layers and mask the copy to the selection</source>
         <translation>Compactar as camadas visíveis e aplicar à cópia uma máscara da seleção</translation>
     </message>
+    <message>
+        <source>Draw hard text edges on the pixel grid</source>
+        <translation>Desenhar bordas de texto nítidas na grade de pixels</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::CompanionMenu</name>
@@ -24842,7 +24846,7 @@ Espaço disponível: %5</translation>
         <translation>Substituir máscara de camada?</translation>
     </message>
     <message>
-        <source>Replace the destination layer's existing mask?</source>
+        <source>Replace the destination layer&apos;s existing mask?</source>
         <translation>Substituir a máscara existente da camada de destino?</translation>
     </message>
     <message>
@@ -26616,10 +26620,6 @@ Espaço disponível: %5</translation>
     <message>
         <source>Soft:</source>
         <translation>Suavidade:</translation>
-    </message>
-    <message>
-        <source>Brush edge softness: %ALT%+Right-drag up or down on the canvas</source>
-        <translation>Suavidade da borda do pincel: arraste para cima ou para baixo com %ALT% e o botão direito na tela</translation>
     </message>
     <message>
         <source>Flow:</source>
@@ -30268,10 +30268,6 @@ Recortada pela camada abaixo</translation>
     <message>
         <source>Opacity: %1%</source>
         <translation>Opacidade: %1%</translation>
-    </message>
-    <message>
-        <source>Softness: %1%</source>
-        <translation>Suavidade: %1%</translation>
     </message>
     <message>
         <source>Smoothing: %1%</source>
@@ -39102,6 +39098,18 @@ Esta ação não pode ser desfeita. Os arquivos em si não são excluídos.</tra
             <numerusform> (+%n outros arquivos com observações de importação)</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Hardness:</source>
+        <translation>Dureza:</translation>
+    </message>
+    <message>
+        <source>Brush edge hardness: %ALT%+Right-drag up or down on the canvas</source>
+        <translation>Dureza da borda do pincel: arraste para cima ou para baixo com %ALT% e o botão direito na tela</translation>
+    </message>
+    <message>
+        <source>Windows-style No Anti-Alias</source>
+        <translation>Sem suavização no estilo do Windows</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -40225,6 +40233,10 @@ Esta ação não pode ser desfeita. Os arquivos em si não são excluídos.</tra
     <message>
         <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
         <translation>Suaviza de 8 a 50% do resultado, das bordas para dentro. O valor de 0% desativa o efeito.</translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>Inspirado no SmartisanOS</translation>
     </message>
 </context>
 <context>

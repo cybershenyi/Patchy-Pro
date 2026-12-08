@@ -350,6 +350,7 @@ void CanvasWidget::invert_selection() {
 }
 
 void CanvasWidget::clear_selection() {
+  selection_brush_endpoint_.reset();
   if (!selection_.isEmpty()) {
     last_cleared_selection_ = selection_;
     last_cleared_selection_display_region_ = selection_display_region_;

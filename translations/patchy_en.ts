@@ -16977,10 +16977,6 @@ Disk space available: %5</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Inspired by Smartisan BigBang</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Click to copy. Drag across words to copy them together.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -17270,6 +17266,14 @@ Disk space available: %5</source>
     <message>
         <source>Each frame is drawn together with the frames before it, so the last frame shows them all. The layers keep their order in the stack.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>Inspired by SmartisanOS</translation>
+    </message>
+    <message>
+        <source>Restore original file name</source>
+        <translation>Restore original file name</translation>
     </message>
 </context>
 <context>
@@ -20111,10 +20115,6 @@ Disk space available: %5</source>
     </message>
     <message>
         <source>Selection bounds</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Size: %1 px  Soft: %2%</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -24011,6 +24011,10 @@ Disk space available: %5</source>
         <source>Compress visible layers and mask the copy to the selection</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Draw hard text edges on the pixel grid</source>
+        <translation>Draw hard text edges on the pixel grid</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::CompanionMenu</name>
@@ -24820,8 +24824,8 @@ Disk space available: %5</source>
         <translation>Replace layer mask?</translation>
     </message>
     <message>
-        <source>Replace the destination layer's existing mask?</source>
-        <translation>Replace the destination layer's existing mask?</translation>
+        <source>Replace the destination layer&apos;s existing mask?</source>
+        <translation>Replace the destination layer&apos;s existing mask?</translation>
     </message>
     <message>
         <source>Copy layer mask</source>
@@ -29408,10 +29412,6 @@ Clipped to the layer below</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Softness: %1%</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Smoothing: %1%</source>
         <translation type="unfinished"></translation>
     </message>
@@ -31269,10 +31269,6 @@ Y: %2
     </message>
     <message>
         <source>Brush size: press [ or ], or %ALT%+Right-drag on the canvas</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Brush edge softness: %ALT%+Right-drag up or down on the canvas</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -39012,6 +39008,18 @@ This cannot be undone. The files themselves are not deleted.</source>
             <numerusform></numerusform>
         </translation>
     </message>
+    <message>
+        <source>Hardness:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Brush edge hardness: %ALT%+Right-drag up or down on the canvas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Windows-style No Anti-Alias</source>
+        <translation>Windows-style No Anti-Alias</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -40135,6 +40143,10 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
         <translation>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>Inspired by SmartisanOS</translation>
     </message>
 </context>
 <context>

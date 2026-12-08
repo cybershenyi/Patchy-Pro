@@ -1,4 +1,5 @@
 #include "ui/focus_radio_script.hpp"
+#include <QGuiApplication>
 #include <QMainWindow>
 #include <QDialog>
 #include <QVBoxLayout>
@@ -191,6 +192,7 @@ RadioPlayer* player(QMainWindow& window) {
 }
 
 bool show_playlist_embed(QMainWindow& window, const QUrl& page, const QString& title) {
+  if (QGuiApplication::platformName() != QStringLiteral("cocoa")) return false;
   QUrl embed = page.adjusted(QUrl::RemoveQuery | QUrl::RemoveFragment);
   if (embed.host() == "open.spotify.com") {
     auto segments = embed.path().split('/', Qt::SkipEmptyParts);
@@ -222,6 +224,8 @@ bool show_playlist_embed(QMainWindow& window, const QUrl& page, const QString& t
 }
 
 bool show_focus_radio(QMainWindow& window, const QUrl& page, const QString&) {
+  // On Qt's offscreen backend winId() is not an NSView.
+  if (QGuiApplication::platformName() != QStringLiteral("cocoa")) return false;
   delete player(window);
   auto* radio = new RadioPlayer(window, page);
   radio->load(page);

@@ -16999,10 +16999,6 @@ Freier Speicher: %5</translation>
         <translation>In die Zwischenablage kopiert</translation>
     </message>
     <message>
-        <source>Inspired by Smartisan BigBang</source>
-        <translation>Inspiriert von Smartisan BigBang</translation>
-    </message>
-    <message>
         <source>Click to copy. Drag across words to copy them together.</source>
         <translation>Klicken zum Kopieren. Über mehrere Wörter ziehen, um sie gemeinsam zu kopieren.</translation>
     </message>
@@ -17292,6 +17288,14 @@ Freier Speicher: %5</translation>
     <message>
         <source>Each frame is drawn together with the frames before it, so the last frame shows them all. The layers keep their order in the stack.</source>
         <translation>Jedes Bild wird zusammen mit den Bildern davor gezeichnet, sodass das letzte Bild alle zeigt. Die Ebenen behalten ihre Reihenfolge im Stapel.</translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>Inspiriert von SmartisanOS</translation>
+    </message>
+    <message>
+        <source>Restore original file name</source>
+        <translation>Ursprünglichen Dateinamen wiederherstellen</translation>
     </message>
 </context>
 <context>
@@ -20134,10 +20138,6 @@ Freier Speicher: %5</translation>
     <message>
         <source>Selection bounds</source>
         <translation>Auswahlbegrenzung</translation>
-    </message>
-    <message>
-        <source>Size: %1 px  Soft: %2%</source>
-        <translation>Größe: %1 px  Weich: %2%</translation>
     </message>
     <message>
         <source>Healing source set at %1, %2</source>
@@ -24033,6 +24033,10 @@ Freier Speicher: %5</translation>
         <source>Compress visible layers and mask the copy to the selection</source>
         <translation>Sichtbare Ebenen komprimieren und die Kopie auf die Auswahl maskieren</translation>
     </message>
+    <message>
+        <source>Draw hard text edges on the pixel grid</source>
+        <translation>Harte Textkanten am Pixelraster ausrichten</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::CompanionMenu</name>
@@ -24842,7 +24846,7 @@ Freier Speicher: %5</translation>
         <translation>Ebenenmaske ersetzen?</translation>
     </message>
     <message>
-        <source>Replace the destination layer's existing mask?</source>
+        <source>Replace the destination layer&apos;s existing mask?</source>
         <translation>Vorhandene Maske der Zielebene ersetzen?</translation>
     </message>
     <message>
@@ -29453,10 +29457,6 @@ Als Schnittmaske auf die darunterliegende Ebene</translation>
         <translation>Deckkraft: %1%</translation>
     </message>
     <message>
-        <source>Softness: %1%</source>
-        <translation>Weichheit: %1%</translation>
-    </message>
-    <message>
         <source>Smoothing: %1%</source>
         <translation>Glättung: %1%</translation>
     </message>
@@ -31318,10 +31318,6 @@ Y: %2
     <message>
         <source>Brush size: press [ or ], or %ALT%+Right-drag on the canvas</source>
         <translation>Pinselgröße: Drücken Sie [ oder ], oder ziehen Sie mit %ALT%+rechter Maustaste auf der Arbeitsfläche</translation>
-    </message>
-    <message>
-        <source>Brush edge softness: %ALT%+Right-drag up or down on the canvas</source>
-        <translation>Weichheit der Pinselkante: Ziehen Sie mit %ALT%+rechter Maustaste auf der Arbeitsfläche nach oben oder unten</translation>
     </message>
     <message>
         <source>Quick Select brush size: press [ or ]</source>
@@ -39102,6 +39098,18 @@ Dies kann nicht rückgängig gemacht werden. Die Dateien selbst werden nicht gel
             <numerusform> (+%n weitere Dateien mit Importhinweisen)</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Hardness:</source>
+        <translation>Härte:</translation>
+    </message>
+    <message>
+        <source>Brush edge hardness: %ALT%+Right-drag up or down on the canvas</source>
+        <translation>Härte der Pinselkante: Ziehen Sie mit %ALT%+rechter Maustaste auf der Arbeitsfläche nach oben oder unten</translation>
+    </message>
+    <message>
+        <source>Windows-style No Anti-Alias</source>
+        <translation>Ohne Kantenglättung wie unter Windows</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -40225,6 +40233,10 @@ Dies kann nicht rückgängig gemacht werden. Die Dateien selbst werden nicht gel
     <message>
         <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
         <translation>Blendet etwa 8–50 % des Ergebnisses sanft vom Rand nach innen aus. Bei 0 % ist der Effekt aus.</translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>Inspiriert von SmartisanOS</translation>
     </message>
 </context>
 <context>

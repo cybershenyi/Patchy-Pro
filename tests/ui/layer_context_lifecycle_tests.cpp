@@ -702,13 +702,13 @@ void ui_brush_context_menu_rows_follow_options_bar() {
   CHECK(angle->property(patchy::ui::kScrubHandleInstalledProperty).toBool());
 
   size->setValue(73);
-  soft->setValue(40);
+  soft->setValue(60);
   smooth->setValue(25);
   roundness->setValue(45);
   angle->setValue(30);
   QApplication::processEvents();
   CHECK(bar_size->value() == 73 && canvas->brush_size() == 73);
-  CHECK(bar_soft->value() == 40 && canvas->brush_softness() == 40);
+  CHECK(bar_soft->value() == 60 && canvas->brush_softness() == 40);
   CHECK(bar_smooth->value() == 25 && canvas->brush_smoothing() == 25);
   CHECK(canvas->brush_base_roundness() == 45);
   CHECK(std::abs(canvas->brush_base_angle_degrees() - 30.0) < 0.01);
@@ -865,7 +865,7 @@ void ui_brush_context_menu_preview_follows_rows() {
   CHECK(preview->state().ink == QColor(38, 112, 214));
 
   size->setValue(40);
-  soft->setValue(0);
+  soft->setValue(100);
   roundness->setValue(100);
   angle->setValue(0);
   QApplication::processEvents();
@@ -903,7 +903,7 @@ void ui_brush_context_menu_preview_follows_rows() {
     return count;
   };
   const auto hard_cover = full_cover(preview->footprint_image());
-  soft->setValue(80);
+  soft->setValue(20);
   QApplication::processEvents();
   preview->render_now(1.0);
   CHECK(full_cover(preview->footprint_image()) < hard_cover / 2);
@@ -931,7 +931,7 @@ void ui_brush_context_menu_preview_follows_rows() {
   CHECK(preview->state().size == 36);
 
   // The shots: a soft, flattened, turned tip with some smoothing, Dark then Light.
-  soft->setValue(45);
+  soft->setValue(55);
   roundness->setValue(55);
   angle->setValue(30);
   smooth->setValue(35);

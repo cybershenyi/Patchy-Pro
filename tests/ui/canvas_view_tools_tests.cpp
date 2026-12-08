@@ -223,7 +223,7 @@ void ui_startup_restores_stored_brush_and_gradient_settings() {
   CHECK(brush_opacity->value() == 12);
   CHECK(brush_flow->value() == 100);  // no stored key: the Round preset's default
   CHECK(brush_airbrush->isChecked());
-  CHECK(brush_softness->value() == 100);
+  CHECK(brush_softness->value() == 0);
   CHECK(canvas->brush_size() == 56);
   CHECK(canvas->brush_opacity() == 12);
   CHECK(canvas->brush_flow() == 100);
@@ -1047,9 +1047,9 @@ void ui_shape_draw_mode_buttons_follow_and_set_fill_and_stroke() {
     return stroke_label->isVisible() && stroke_width->isVisible() && stroke_swatch->isVisible() &&
            dashes->isVisible() && align->isVisible();
   };
-  const auto stroke_group_hidden = [&] {
-    return !stroke_label->isVisible() && !stroke_width->isVisible() && !stroke_swatch->isVisible() &&
-           !dashes->isVisible() && !align->isVisible();
+  const auto advanced_stroke_controls_hidden = [&] {
+    return stroke_label->isVisible() && stroke_width->isVisible() && stroke_swatch->isVisible() &&
+           stroke_width->value() == 0.0 && !dashes->isVisible() && !align->isVisible();
   };
   // A hidden group leaves no stray separator: none leads or ends the row and no two meet.
   const auto separators_ok = [&] {
@@ -1070,13 +1070,13 @@ void ui_shape_draw_mode_buttons_follow_and_set_fill_and_stroke() {
   };
   CHECK(fill->isVisible() && stroke->isVisible() && both->isVisible());
   CHECK(!fill->toolTip().isEmpty() && !stroke->toolTip().isEmpty() && !both->toolTip().isEmpty());
-  // The defaults: a fill and no stroke, which is Fill only. The Stroke group is off the bar.
+  // The defaults: a fill and no stroke, which is Fill only. Only the advanced Stroke controls are off the bar.
   CHECK(fill->isChecked() && !stroke->isChecked() && !both->isChecked());
   CHECK(canvas->shape_pixel_style().fill && !canvas->shape_pixel_style().stroke);
   CHECK(canvas->shape_pixel_style().fill_paint.has_value());  // the bar's own paint
   CHECK(canvas->fill_shapes());
-  CHECK(fill_swatch->isVisible() && stroke_group_hidden());
-  CHECK(has_token("Fill") && !has_token("vectorStrokeWidthLabel") && separators_ok());
+  CHECK(fill_swatch->isVisible() && advanced_stroke_controls_hidden());
+  CHECK(has_token("Fill") && has_token("vectorStrokeWidthLabel") && separators_ok());
   const int mode_x = mode->x();
   const int buttons_x = fill->x();
 
@@ -1103,7 +1103,7 @@ void ui_shape_draw_mode_buttons_follow_and_set_fill_and_stroke() {
   stroke_width->setValue(0.0);
   QApplication::processEvents();
   CHECK(fill->isChecked() && !both->isChecked());
-  CHECK(stroke_group_hidden() && separators_ok());
+  CHECK(advanced_stroke_controls_hidden() && separators_ok());
   both->click();
   QApplication::processEvents();
   CHECK(stroke_group_visible() && stroke_width->value() > 0.0);
@@ -1125,7 +1125,7 @@ void ui_shape_draw_mode_buttons_follow_and_set_fill_and_stroke() {
   CHECK(both->isVisible() && both->isChecked() && stroke_group_visible() && fill_swatch->isVisible());
   fill->click();
   QApplication::processEvents();
-  CHECK(stroke_group_hidden() && fill_swatch->isVisible() && separators_ok());
+  CHECK(advanced_stroke_controls_hidden() && fill_swatch->isVisible() && separators_ok());
   both->click();
   QApplication::processEvents();
   mode->setCurrentIndex(1);
@@ -1140,7 +1140,7 @@ void ui_shape_draw_mode_buttons_follow_and_set_fill_and_stroke() {
   }
   stroke_width->setValue(0.0);
   QApplication::processEvents();
-  CHECK(stroke_group_hidden());
+  CHECK(advanced_stroke_controls_hidden());
   for (const char* tool : {"toolLineAction", "toolPenAction"}) {
     require_action(window, tool)->trigger();
     QApplication::processEvents();
@@ -1434,13 +1434,13 @@ void ui_shape_pixel_options_bar_follows_the_shape_mode_bar() {
     // Opacity and Soft are the brush's values, both ways.
     select_shape_tool_in_pixels_mode(window, "toolPolygonAction");
     opacity->setValue(40);
-    softness->setValue(60);
+    softness->setValue(40);
     QApplication::processEvents();
     if (canvas->brush_opacity() != 40 || canvas->brush_softness() != 60) {
       problems.push_back("fields" + suffix + ": Opacity and Soft do not set the brush values");
     }
     opacity->setValue(100);
-    softness->setValue(0);
+    softness->setValue(100);
     // The one dash list is the full one in Pixels mode too: the built-ins, Custom, Manage Presets....
     if (dashes->findText(QStringLiteral("Manage Presets...")) < 0 || !dashes->isVisible()) {
       problems.push_back("dashes" + suffix + ": Pixels mode does not show the full dash list");
@@ -1915,7 +1915,7 @@ void ui_shape_pixel_styled_shape_is_one_undo_step() {
   CHECK(stroke_width->value() == 10.0);
   CHECK(align->currentData().toInt() == static_cast<int>(patchy::VectorStrokeAlignment::Center));
   opacity->setValue(100);
-  softness->setValue(0);
+  softness->setValue(100);
   radius->setValue(0);
   style->setCurrentIndex(2);  // Fixed Size: a click places exactly 160 x 100
   width->setValue(160);
@@ -10264,7 +10264,7 @@ void ui_active_tool_and_options_restore_on_next_launch() {
     brush_size->setValue(80);
     brush_opacity->setValue(60);
     brush_flow->setValue(35);
-    brush_softness->setValue(45);
+    brush_softness->setValue(55);
     brush_airbrush->setChecked(true);
     brush_smoothing->setValue(20);
     const auto multiply = brush_mode->findText(QStringLiteral("Multiply"));
@@ -10278,7 +10278,7 @@ void ui_active_tool_and_options_restore_on_next_launch() {
     QApplication::processEvents();
     brush_size->setValue(33);
     brush_opacity->setValue(70);
-    brush_softness->setValue(15);
+    brush_softness->setValue(85);
     QApplication::processEvents();
     CHECK(canvas->brush_size() == 33);
 

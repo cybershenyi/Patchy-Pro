@@ -591,6 +591,7 @@ void CanvasWidget::set_document_internal(Document* document, bool preserve_frame
   smudge_state_ = {};
   mixer_brush_state_ = {};
   cancel_quick_select_stroke();
+  selection_brush_endpoint_.reset();
   cancel_object_select();
   // Undo and redo swap Document copies in here; the pixel signature decides on next use.
   mark_object_select_embedding_unverified();
@@ -706,6 +707,7 @@ void CanvasWidget::set_tool(CanvasTool tool) {
   }
   tool_ = tool;
   if (tool_changed) {
+    selection_brush_endpoint_.reset();
     refresh_stroke_connect_preview();
   }
   // Each selection tool keeps its own combine mode; surface this tool's stored

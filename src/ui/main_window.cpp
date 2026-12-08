@@ -164,6 +164,7 @@
 #include <QScopeGuard>
 #include <QScrollBar>
 #include <QShortcut>
+#include <QShortcutEvent>
 #include <QSignalBlocker>
 #include <QSize>
 #include <QSizeF>
@@ -786,6 +787,24 @@ void draw_text_box_outline(QPainter& painter, const QPainterPath& outline) {
   painter.restore();
 }
 
+// Point text can have ink outside the editor's layout box. Paint the edit outline
+// on the canvas so the glyph metrics do not have to change to fit the frame.
+class PointTextEditOutline final : public QWidget {
+ public:
+  explicit PointTextEditOutline(QWidget* canvas) : QWidget(canvas) {
+    setObjectName(QStringLiteral("pointTextEditOutline"));
+    setAttribute(Qt::WA_TransparentForMouseEvents);
+    setAttribute(Qt::WA_NoSystemBackground);
+  }
+ protected:
+  void paintEvent(QPaintEvent*) override {
+    QPainter painter(this);
+    QPainterPath outline;
+    outline.addRect(QRectF(rect()).adjusted(.5, .5, -.5, -.5));
+    draw_text_box_outline(painter, outline);
+  }
+};
+
 // GitHub issue 631: a box or area frame that hides lines of its story shows a plus inside its
 // bottom right resize handle while the Type tool edits it. Canvas overlay only: the layer's
 // pixels and the file never carry it. The editor holds the fact (from the render plan's
@@ -1004,7 +1023,8 @@ protected:
   // the same outline through the transform on its overlay instead.
   bool event(QEvent* event) override {
     const bool handled = QTextEdit::event(event);
-    if (event->type() == QEvent::Paint && !property(kTextEditorTransformedOverlayProperty).toBool()) {
+    if (event->type() == QEvent::Paint && !property(kTextEditorTransformedOverlayProperty).toBool() &&
+        !property("patchy.pointTextInkBounds").isValid()) {
       QPainter painter(this);
       QPainterPath outline;
       outline.addRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5));
@@ -6784,6 +6804,15 @@ void MainWindow::reset_spacebar_canvas_pan() {
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+  if (event->type() == QEvent::Shortcut && watched->objectName() == QStringLiteral("layerClearAction")) {
+    const auto* command = hotkey_registry_.find_command("layer.clear");
+    const auto* shortcut = static_cast<QShortcutEvent*>(event);
+    if (command && command->action == watched && command->action->isEnabled() && !shortcut->isAmbiguous() &&
+        (shortcut->key() == QKeySequence(Qt::Key_Delete) || shortcut->key() == QKeySequence(Qt::Key_Backspace))) {
+      clear_active_layer(true);
+      return true;
+    }
+  }
   if (event->type() == QEvent::Polish) {
     if (auto* spin = qobject_cast<QAbstractSpinBox*>(watched);
         spin && (qobject_cast<QSpinBox*>(spin) || qobject_cast<QDoubleSpinBox*>(spin))) {
@@ -11015,7 +11044,7 @@ void MainWindow::open_text_character_dialog() {
       set_themed_style(*button, QStringLiteral(
           "QPushButton {background:transparent; border:1px solid transparent;}"
           "QPushButton:hover:enabled {background:@button_hover_bg;}"
-          "QPushButton:checked:enabled {background:@accent_control; border-color:@accent;}"));
+          "QPushButton:checked:enabled {background:@accent_checked_bg; border-color:@accent_checked_border;}"));
       button->setToolTip(detail.isEmpty() ? name : name + QLatin1Char('\n') + detail);
       button->setAccessibleName(name);
       return button;
@@ -11099,6 +11128,11 @@ void MainWindow::open_text_character_dialog() {
     for (int i=0;i<modes.size();++i) {
       auto* button = new QToolButton(dialog);
       button->setObjectName(QString("characterLayerAlign%1").arg(i));
+      button->setFixedSize(25, 24);
+      set_themed_style(*button, QStringLiteral(
+          "QToolButton {background:transparent; border:1px solid transparent;}"
+          "QToolButton:hover:enabled {background:@button_hover_bg;}"
+          "QToolButton:checked:enabled {background:@accent_checked_bg; border-color:@accent_checked_border;}"));
       button->setProperty("alignment",modes[i]);
       button->setFocusPolicy(Qt::NoFocus);
       button->setCheckable(true);
@@ -11219,14 +11253,29 @@ void MainWindow::open_text_character_dialog() {
   // with no text to edit.
   text_character_anti_alias_combo_ = new QComboBox(dialog);
   text_character_anti_alias_combo_->setObjectName(QStringLiteral("textCharacterAntiAliasCombo"));
-  text_character_anti_alias_combo_->setToolTip(tr("How smooth the text's edges are (anti-aliasing)"));
-  text_character_anti_alias_combo_->addItem(tr("None"), kTextAntiAliasNone);
-  text_character_anti_alias_combo_->addItem(tr("Sharp"), kTextAntiAliasSharp);
-  text_character_anti_alias_combo_->addItem(tr("Crisp"), kTextAntiAliasCrisp);
-  text_character_anti_alias_combo_->addItem(tr("Strong"), kTextAntiAliasStrong);
-  text_character_anti_alias_combo_->addItem(tr("Smooth"), kTextAntiAliasSmooth);
-  text_character_anti_alias_combo_->addItem(tr("Windows LCD"), kTextAntiAliasWindowsLcd);
-  text_character_anti_alias_combo_->addItem(tr("Windows"), kTextAntiAliasWindows);
+  static constexpr std::pair<const char*, int> anti_alias_modes[]{
+      {QT_TR_NOOP("None"), kTextAntiAliasNone},
+      {QT_TR_NOOP("Sharp"), kTextAntiAliasSharp},
+      {QT_TR_NOOP("Crisp"), kTextAntiAliasCrisp},
+      {QT_TR_NOOP("Strong"), kTextAntiAliasStrong},
+      {QT_TR_NOOP("Smooth"), kTextAntiAliasSmooth},
+      {QT_TR_NOOP("Windows LCD"), kTextAntiAliasWindowsLcd},
+      {QT_TR_NOOP("Windows"), kTextAntiAliasWindows},
+      {QT_TR_NOOP("Windows-style No Anti-Alias"), kTextAntiAliasWindowsMono},
+  };
+  auto* anti_alias_combo = text_character_anti_alias_combo_;
+  for (const auto& [label, value] : anti_alias_modes) {
+    anti_alias_combo->addItem(tr(label), value);
+  }
+  const auto translate_anti_alias = [anti_alias_combo = QPointer<QComboBox>(anti_alias_combo)] {
+    if (!anti_alias_combo) return;
+    const QSignalBlocker blocker(anti_alias_combo);
+    anti_alias_combo->setToolTip(tr("How smooth the text's edges are (anti-aliasing)"));
+    for (int i = 0; i < static_cast<int>(std::size(anti_alias_modes)); ++i) {
+      anti_alias_combo->setItemText(i, tr(anti_alias_modes[i].first));
+    }
+  };
+  register_retranslation(translate_anti_alias);
   set_text_smoothing_combo_value(text_character_anti_alias_combo_, text_anti_alias_);
   field(7, 2, QStringLiteral("aa"), tr("Anti-alias:"),
         text_character_anti_alias_combo_);
@@ -11510,23 +11559,30 @@ QWidget* MainWindow::make_text_resizing_row(QWidget* parent) {
   return row;
 }
 
+void MainWindow::sync_text_character_alignment_controls(const QString& alignment) {
+  auto* editor = canvas_ ? canvas_->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor")) : nullptr;
+  const bool editing = editor && !editor->property(kTextEditorFinishedProperty).toBool();
+  const bool has_text = !preview_dialog_edit_locked() && (editing || text_character_target_layer() != nullptr);
+  const bool justify_available = has_text && current_text_justify_available();
+  for (int i = 0; i < 7; ++i) {
+    if (auto* button = findChild<QToolButton*>(QStringLiteral("characterLayerAlign%1").arg(i))) {
+      button->setEnabled(has_text && (i < 3 || justify_available));
+      button->setChecked(has_text && alignment == button->property("alignment").toString());
+    }
+  }
+}
+
 void MainWindow::sync_text_character_dialog_from_editor() {
   // The Paragraph panel and the options bar's style toggles mirror the same session-or-layer
   // state at every one of these sites.
   sync_text_paragraph_dialog_from_editor();
+  sync_text_character_alignment_controls(current_text_alignment_name());
   auto* editor =
       canvas_ != nullptr ? canvas_->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor")) : nullptr;
   const bool session_open = editor != nullptr && !editor->property(kTextEditorFinishedProperty).toBool();
   const auto* layer = session_open ? nullptr : text_character_target_layer();
   const auto inputs = layer != nullptr ? text_render_inputs_from_layer(*layer) : std::nullopt;
   const bool enabled = !preview_dialog_edit_locked() && (session_open || inputs.has_value());
-  const auto shown = session_open ? text_editor_shown_alignment_name(*editor) : layer ? layer_shown_alignment_name(*layer) : QString{};
-  for (int i=0;i<7;++i) {
-    if (auto* button = findChild<QToolButton*>(QString("characterLayerAlign%1").arg(i))) {
-      button->setEnabled(enabled && (i<3 || current_text_justify_available()));
-      button->setChecked(enabled && shown==button->property("alignment").toString());
-    }
-  }
   const bool box = session_open ? text_flow_is_box(editor->property("patchy.documentTextFlow").toString())
                                 : inputs && inputs->settings.boxed;
   const bool automatic = session_open ? editor->property("patchy.autoTextHeight").toBool()
@@ -11781,6 +11837,8 @@ QWidget* MainWindow::make_cjk_paragraph_controls(QWidget* parent) {
   auto* form = new QFormLayout(panel);
   form->setContentsMargins(0, 0, 0, 0);
   form->setVerticalSpacing(2);
+  form->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+  form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
   using Run = psd::PsdTextParagraphRun;
   const auto apply = [this](int Run::*field, int value) {
     apply_text_character_edit([this,field,value](QTextEdit& editor) {
@@ -11819,6 +11877,18 @@ QWidget* MainWindow::make_cjk_paragraph_controls(QWidget* parent) {
   gap->setObjectName("studioMixedGap");
   form->addRow(new QLabel,gap);
   gap->setButtonSymbols(QAbstractSpinBox::NoButtons);
+  for (auto* field : {static_cast<QWidget*>(rules), static_cast<QWidget*>(compression),
+                      static_cast<QWidget*>(hanging), static_cast<QWidget*>(gap)}) {
+    field->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+  }
+  gap->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+  panel->setObjectName("studioCjkParagraph");
+  // Shared content height plus the same one-pixel border on all four fields.
+  set_themed_style(*panel, QStringLiteral(
+      "QWidget#studioCjkParagraph QComboBox,QWidget#studioCjkParagraph QSpinBox{"
+      "background:@field_bg;color:@text_primary;border:1px solid @field_border;"
+      "min-height:20px;max-height:20px;padding:0 5px;}"
+      "QWidget#studioCjkParagraph QComboBox:disabled,QWidget#studioCjkParagraph QSpinBox:disabled{color:@text_disabled;}"));
   auto translate = [=,guard=QPointer<QWidget>(panel)] {
     if (!guard) return;
     const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
@@ -11839,7 +11909,6 @@ QWidget* MainWindow::make_cjk_paragraph_controls(QWidget* parent) {
   if (parent == text_paragraph_dialog_) translate(); // Recreated on language changes.
   else register_retranslation(translate);
   connect(gap,&QSpinBox::valueChanged,this,[apply](int value){ apply(&Run::mixed_spacing_percent,value); });
-  panel->setObjectName("studioCjkParagraph");
   return panel;
 }
 
@@ -11887,21 +11956,32 @@ void MainWindow::open_text_paragraph_dialog() {
          "the last line goes; point text stays flush left"));
   text_paragraph_align_combo_->hide();
   auto* alignmentRow = new QWidget(dialog);
-  auto* alignmentLayout = new FlowLayout(alignmentRow, 2, 2);
+  auto* alignmentLayout = new QHBoxLayout(alignmentRow);
+  alignmentLayout->setSpacing(1);
   alignmentLayout->setContentsMargins(0, 0, 0, 0);
   const Qt::Alignment basicAlignment[]{Qt::AlignLeft, Qt::AlignHCenter, Qt::AlignRight};
   for (int index = 0; index < text_paragraph_align_combo_->count(); ++index) {
     auto* button = new QToolButton(alignmentRow);
     button->setObjectName("studioParagraphAlign");
+    set_themed_style(*button, QStringLiteral(
+        "QToolButton {background:transparent; border:1px solid transparent;}"
+        "QToolButton:hover:enabled {background:@button_hover_bg;}"
+        "QToolButton:checked:enabled {background:@accent_checked_bg; border-color:@accent_checked_border;}"));
     button->setFocusPolicy(Qt::NoFocus);
     button->setProperty("alignment", text_paragraph_align_combo_->itemData(index));
     button->setIcon(index < 3 ? text_alignment_icon(basicAlignment[index], false) : text_justified_last_line_icon(index - 3));
     button->setToolTip(text_paragraph_align_combo_->itemText(index));
     button->setAccessibleName(button->toolTip());
     button->setCheckable(true);
-    button->setFixedSize(25, 24);
-    alignmentLayout->addWidget(button);
-    connect(button, &QToolButton::clicked, dialog, [this, index] { text_paragraph_align_combo_->setCurrentIndex(index); });
+    button->setMinimumWidth(16);
+    button->setMaximumWidth(26);
+    button->setFixedHeight(24);
+    button->setIconSize(QSize(14, 14));
+    button->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    alignmentLayout->addWidget(button, 1);
+    connect(button, &QToolButton::clicked, dialog, [this, index] {
+      apply_text_alignment_to_active_editor(text_paragraph_align_combo_->itemData(index).toString());
+    });
   }
   layout->addRow(tr("Alignment:"), alignmentRow);
 
@@ -11914,34 +11994,47 @@ void MainWindow::open_text_paragraph_dialog() {
   text_direction_combo_->addItem(tr("Left to right"), static_cast<int>(Qt::LeftToRight));
   text_direction_combo_->addItem(tr("Right to left"), static_cast<int>(Qt::RightToLeft));
   text_direction_combo_->hide();
-  auto* directionRow = new QHBoxLayout;
+  auto* directionControls = new QWidget(dialog);
+  auto* directionLayout = new QVBoxLayout(directionControls);
+  directionLayout->setContentsMargins(0, 0, 0, 0);
+  directionLayout->setSpacing(8);
+  auto* directionButtons = new QWidget(directionControls);
+  directionButtons->setMinimumHeight(28);
+  auto* directionRow = new QHBoxLayout(directionButtons);
   directionRow->setContentsMargins(0, 0, 0, 0);
   directionRow->setSpacing(3);
   const QStringList directionGlyphs{QStringLiteral("A"), QStringLiteral("→"), QStringLiteral("←")};
   for (int index = 0; index < text_direction_combo_->count(); ++index) {
-    auto* button = new QToolButton(dialog);
+    auto* button = new QToolButton(directionButtons);
     button->setObjectName("studioParagraphDirection");
+    set_themed_style(*button, QStringLiteral(
+        "QToolButton {background:transparent; border:1px solid transparent; padding:0; min-height:0;}"
+        "QToolButton:hover:enabled {background:@button_hover_bg;}"
+        "QToolButton:checked:enabled {background:@accent_checked_bg; border-color:@accent_checked_border; color:@text_on_accent;}"));
     button->setProperty("directionIndex", index);
     button->setText(directionGlyphs[index]);
     button->setToolTip(text_direction_combo_->itemText(index));
     button->setAccessibleName(button->toolTip());
     button->setCheckable(true);
     button->setFixedSize(25, 24);
-    directionRow->addWidget(button);
+    directionRow->addWidget(button, 0, Qt::AlignVCenter);
     connect(button, &QToolButton::clicked, dialog, [this, index] { text_direction_combo_->setCurrentIndex(index); });
   }
 
-  text_paragraph_vertical_check_ = new QCheckBox(tr("Vertical"), dialog);
+  text_paragraph_vertical_check_ = new QCheckBox(tr("Vertical"), directionControls);
   text_paragraph_vertical_check_->setObjectName(QStringLiteral("textParagraphVerticalCheck"));
   text_paragraph_vertical_check_->setToolTip(tr("Vertical text: columns read top to bottom, right to left"));
-  directionRow->addSpacing(6);
-  directionRow->addWidget(text_paragraph_vertical_check_);
   directionRow->addStretch();
-  layout->addRow(tr("Direction:"), directionRow);
+  directionLayout->addWidget(directionButtons);
+  directionLayout->addWidget(text_paragraph_vertical_check_, 0, Qt::AlignLeft);
+  directionControls->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+  layout->addRow(tr("Direction:"), directionControls);
 
   auto* metrics = new QGridLayout;
   metrics->setHorizontalSpacing(6);
   metrics->setVerticalSpacing(5);
+  metrics->setColumnMinimumWidth(0, 18);
+  metrics->setColumnMinimumWidth(2, 18);
   metrics->setColumnStretch(1, 1);
   metrics->setColumnStretch(3, 1);
   layout->addRow(metrics);
@@ -11969,6 +12062,8 @@ void MainWindow::open_text_paragraph_dialog() {
     spin->setAccessibleName(label);
     const QStringList glyphs{QStringLiteral("↳"), QStringLiteral("⇥"), QStringLiteral("⇤"), QStringLiteral("↥"), QStringLiteral("↧")};
     auto* mark = new QLabel(glyphs.at(metricCount), dialog);
+    mark->setFixedWidth(18);
+    mark->setAlignment(Qt::AlignCenter);
     mark->setBuddy(spin);
     mark->setToolTip(label);
     metrics->addWidget(mark, metricCount/2, (metricCount%2)*2);
@@ -14611,7 +14706,22 @@ void MainWindow::update_text_editor_handles(QTextEdit* editor) {
       {"textBoxResizeHandleRight", "right", Qt::SizeHorCursor},
   }};
 
-  const auto editor_rect = editor->geometry();
+  auto editor_rect = editor->geometry();
+  auto* outline = canvas_->findChild<QWidget*>(QStringLiteral("pointTextEditOutline"),
+                                                          Qt::FindDirectChildrenOnly);
+  const auto ink = text_flow_is_box(editor->property("patchy.documentTextFlow").toString())
+      ? QRect() : editor->property("patchy.pointTextInkBounds").toRect();
+  if (!ink.isEmpty()) {
+    const QPoint top_left = canvas_->widget_position_for_document_point(ink.topLeft());
+    const QPoint bottom_right = canvas_->widget_position_for_document_point(ink.topLeft() + QPoint(ink.width(), ink.height()));
+    editor_rect = QRect(top_left, bottom_right).normalized().adjusted(-3, -3, 3, 3);
+    if (outline == nullptr) outline = new PointTextEditOutline(canvas_);
+    outline->setGeometry(editor_rect);
+    outline->show();
+    outline->raise();
+  } else if (outline != nullptr) {
+    outline->hide();
+  }
   const auto handle_size = 9;
   // Side handles show only while both edges are long enough that their hit areas
   // (text_editor_resize_handle_at: 8 px around the handle) stay clear of the corners' along
@@ -15391,6 +15501,9 @@ void MainWindow::remove_text_editor_handles(QTextEdit* /*editor*/) {
   if (canvas_ == nullptr) {
     return;
   }
+  if (auto* outline = canvas_->findChild<QWidget*>(QStringLiteral("pointTextEditOutline"),
+                                                  Qt::FindDirectChildrenOnly))
+    outline->hide();
   const auto handles = canvas_->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly);
   for (auto* handle : handles) {
     if (handle != nullptr &&
@@ -15734,11 +15847,21 @@ void MainWindow::update_text_editor_preview(QTextEdit* editor) {
   if (!settings.boxed && !settings.vertical && !settings.area && !settings.path && !text_editor_transform_override(*editor)) {
     editor->setProperty("patchy.liveInkTranslation",resize_offset);
     editor->move(canvas_->widget_position_for_document_point(document_point + resize_offset));
-    update_text_editor_handles(editor);
   }
   preview_bounds.x += resize_offset.x();
   preview_bounds.y += resize_offset.y();
-  QRect dirty = to_qrect(preview_bounds);
+  const auto dirty_preview = to_qrect(preview_bounds);
+  QVariant ink_bounds;
+  if (!settings.boxed && !settings.vertical && !settings.area && !settings.path &&
+      !editor->property(kTextEditorTypeMaskProperty).toBool() &&
+      !editor->property("patchy.activeTextResizeHandleName").isValid()) {
+    if (const auto ink = visible_alpha_local_bounds(pixels))
+      ink_bounds = to_qrect(*ink).translated(dirty_preview.topLeft());
+  }
+  editor->setProperty("patchy.pointTextInkBounds", ink_bounds);
+  update_text_editor_handles(editor);
+  editor->update();
+  QRect dirty = dirty_preview;
   const auto picker_opacity = editor->property("patchy.textPickerFillOpacity");
   const auto fill_opacity = picker_opacity.isValid() ? picker_opacity.toFloat() : source->fill_opacity();
   if (settings.area || settings.path) {
@@ -15831,9 +15954,14 @@ QRect MainWindow::hide_text_editor_source_layer(QTextEdit* editor) {
 }
 
 void MainWindow::remove_text_editor_preview(QTextEdit* editor) {
-  if (canvas_ == nullptr || editor == nullptr || !editor->property("patchy.textPreviewLayerId").isValid()) {
-    return;
+  if (canvas_ == nullptr || editor == nullptr) return;
+  if (editor->property("patchy.pointTextInkBounds").isValid()) {
+    editor->setProperty("patchy.pointTextInkBounds", QVariant());
+    if (!editor->property(kTextEditorFinishedProperty).toBool())
+      update_text_editor_handles(editor);
+    editor->update();
   }
+  if (!editor->property("patchy.textPreviewLayerId").isValid()) return;
   auto& doc = document();
   const auto preview_id = static_cast<LayerId>(editor->property("patchy.textPreviewLayerId").toULongLong());
   QRect dirty;
@@ -16158,6 +16286,7 @@ void MainWindow::sync_text_alignment_buttons_from_editor() {
   if (text_justify_button_ != nullptr) {
     text_justify_button_->setEnabled(current_text_justify_available());
   }
+  sync_text_character_alignment_controls(name);
   const bool justified = name.startsWith(QStringLiteral("justify"));
   const bool left = name == QStringLiteral("left") || name == QStringLiteral("justify");
   const bool center = name == QStringLiteral("center") || name == QStringLiteral("justifyCenter");
@@ -16579,7 +16708,7 @@ QString MainWindow::current_text_alignment_name() const {
   const auto* editor =
       canvas_ != nullptr ? canvas_->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor")) : nullptr;
   // The shown name: sides for a right-to-left paragraph, the plain alignment outside a box.
-  if (editor != nullptr) {
+  if (editor != nullptr && !editor->property(kTextEditorFinishedProperty).toBool()) {
     return text_editor_shown_alignment_name(*editor);
   }
   if (const auto* layer = text_character_target_layer(); layer != nullptr) {

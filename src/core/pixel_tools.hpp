@@ -42,6 +42,7 @@ struct EditOptions {
   float primary_gain{1.0F};
   float secondary_gain{1.0F};
   int brush_size{12};
+  int soft_round_nominal_radius{};  // when set, brush_size includes the soft tip's outer tail
   int brush_softness{0};
   int brush_roundness{100};
   double brush_angle_degrees{0.0};
@@ -150,6 +151,7 @@ inline double soft_brush_falloff(double t, int softness) {
   return previous + weight * weight * (bell - previous);
 }
 
+[[nodiscard]] float soft_round_coverage(double distance_squared, int nominal_radius, int softness);
 [[nodiscard]] float brush_coverage(double distance_squared, int radius, int softness);
 
 // One dab's coverage at an offset (pixel index minus dab position) from where it lands, before

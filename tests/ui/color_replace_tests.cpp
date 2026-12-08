@@ -147,7 +147,7 @@ void ui_color_replace_tool_recolors_from_the_brush_flyout() {
   // and the green block the brush also reaches keep their colors.
   canvas->set_primary_color(kBlue);
   size->setValue(60);
-  soft->setValue(0);
+  soft->setValue(100);
   QApplication::processEvents();
   CHECK(canvas->brush_size() == 60);
   CHECK(close_to(canvas_pixel(*canvas, QPoint(70, 80)), kRed));
@@ -458,7 +458,7 @@ void ui_color_replace_recolors_a_shaded_object_and_keeps_its_shading() {
     return;
   }
   size->setValue(90);
-  soft->setValue(0);
+  soft->setValue(100);
   QApplication::processEvents();
   CHECK(canvas->color_replace_options() == patchy::ColorReplaceOptions{});
   CHECK(canvas->color_replace_sampling() == patchy::ColorReplaceSampling::Continuous);

@@ -4319,9 +4319,11 @@ void ui_layer_row_name_double_click_renames_inline() {
   CHECK(layer_name() == QStringLiteral("Line art"));
   CHECK(name->isVisible());
   CHECK(patchy::ui::MainWindowTestAccess::active_session_undo_depth(window) == undo_before + 1);
-  // The list keeps its own Escape (deselect all layers) out of the editor's
-  // Escape: the row stays selected.
-  CHECK(require_layer_item(*layer_list, QStringLiteral("Line art"))->isSelected());
+  // Escape cancels the rename and repeated presses in the list keep the row selected.
+  for (int press = 0; press < 3; ++press) {
+    send_key(*layer_list, Qt::Key_Escape);
+    CHECK(require_layer_item(*layer_list, QStringLiteral("Line art"))->isSelected());
+  }
 
   // Focus loss commits (the click-elsewhere case), keyed by layer id so a
   // click that selects another row still renames the edited one.

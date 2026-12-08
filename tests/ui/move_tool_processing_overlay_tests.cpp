@@ -1291,16 +1291,15 @@ void ui_move_pending_click_cancel_and_empty_document_are_safe() {
   CHECK(!scene.canvas.pointer_gesture_active());
 }
 
-void ui_move_escape_deselects_layers_without_gesture() {
+void ui_move_escape_preserves_layers() {
   MoveSelectionScene scene;
   scene.select({scene.red, scene.green}, scene.green);
-  send_key(scene.canvas, Qt::Key_Escape);
-  scene.expect({});
-  CHECK(!scene.document.active_layer_id().has_value());
-  CHECK(!scene.canvas.pointer_gesture_active());
-  // With nothing selected a second Escape is harmless.
-  send_key(scene.canvas, Qt::Key_Escape);
-  scene.expect({});
+  for (int press = 0; press < 3; ++press) {
+    send_key(scene.canvas, Qt::Key_Escape);
+    scene.expect({scene.red, scene.green});
+    CHECK(scene.document.active_layer_id() == scene.green);
+    CHECK(!scene.canvas.pointer_gesture_active());
+  }
 
   // A live selection rectangle: Escape only cancels the gesture.
   scene.select({scene.green}, scene.green);
@@ -1328,8 +1327,7 @@ void ui_move_escape_deselects_layers_without_gesture() {
   scene.expect({scene.green});
   scene.canvas.set_tool(patchy::ui::CanvasTool::Move);
 
-  // Free Transform: the first Escape cancels the transform and keeps the
-  // selection; the next one, with nothing left to cancel, deselects.
+  // Free Transform consumes the first Escape. Later presses preserve the layer.
   scene.select({scene.red}, scene.red);
   CHECK(scene.canvas.begin_free_transform());
   CHECK(scene.canvas.free_transform_active());
@@ -1338,9 +1336,10 @@ void ui_move_escape_deselects_layers_without_gesture() {
   scene.expect({scene.red});
   CHECK(scene.document.active_layer_id() == scene.red);
   send_key(scene.canvas, Qt::Key_Escape);
-  scene.expect({});
+  scene.expect({scene.red});
+  CHECK(scene.document.active_layer_id() == scene.red);
 
-  // Only a bare Escape deselects.
+  // Shift+Escape preserves the layer as well.
   scene.select({scene.green}, scene.green);
   send_key(scene.canvas, Qt::Key_Escape, Qt::ShiftModifier);
   scene.expect({scene.green});
@@ -6247,7 +6246,7 @@ std::vector<patchy::test::TestCase> move_tool_processing_overlay_tests() {
        ui_move_rectangle_cancellation_preserves_pixels_selection_and_history},
       {"ui_move_rectangle_theme_and_ctrl_beside_passive_box", ui_move_rectangle_theme_and_ctrl_beside_passive_box},
       {"ui_move_pending_click_cancel_and_empty_document_are_safe", ui_move_pending_click_cancel_and_empty_document_are_safe},
-      {"ui_move_escape_deselects_layers_without_gesture", ui_move_escape_deselects_layers_without_gesture},
+      {"ui_move_escape_preserves_layers", ui_move_escape_preserves_layers},
       {"ui_move_empty_click_and_rectangle_deselect_layers", ui_move_empty_click_and_rectangle_deselect_layers},
       {"ui_layer_panel_blank_click_deselects_and_hides_transform_box",
        ui_layer_panel_blank_click_deselects_and_hides_transform_box},

@@ -40,7 +40,7 @@
 
 namespace patchy::ui {
 #ifdef Q_OS_MACOS
-bool draw_simsun_mono(QPainter&,const QRawFont&,quint32,QPointF,QColor);
+bool draw_simsun_mono(QPainter&, const QRawFont&, quint32, QPointF, QColor, bool faux_bold, bool trim_stroke_tips);
 #endif
 bool document_has_faux_italic(const QTextDocument& document);
 QTransform faux_italic_shear(double baseline_y);
@@ -49,7 +49,7 @@ double dominant_run_width_residual(const QTextDocument& document, double metric_
 void grow_point_text_rect_to_glyph_ink(QRectF& local_rect, const QRectF& ink);
 void draw_line_glyphs_pixel_aligned(const QTextBlock& block, const BoxTextLineRenderItem& item,
                                     const QTransform& document_transform, QPainter& painter, bool snap = true,
-                                    double strong_stroke = 0.0);
+                                    double strong_stroke = 0.0, bool windows_mono = false);
 void draw_vertical_text_plan(const TextRenderPlan& plan, QPainter& painter);
 void draw_path_text_plan(const TextRenderPlan& plan, QPainter& painter);
 QRectF path_text_ink_rect(const QTextDocument& document, const TextPathLinePlan& plan, double strong_stroke);
@@ -597,6 +597,7 @@ TextRenderPlan build_text_render_plan(const TextToolSettings& settings, QColor c
   const double layout_scale =
       fold_scale * (std::isfinite(layout_scale_in) && layout_scale_in > 0.01 ? layout_scale_in : 1.0);
   TextRenderPlan result;
+  result.windows_mono = settings.anti_alias == kTextAntiAliasWindowsMono;
   result.area = settings.area.has_value();
   result.path = on_path;
   result.built = build_text_render_document(settings, color, max_width, paragraph_runs, rich_text_runs,
@@ -730,7 +731,8 @@ TextRenderPlan build_text_render_plan(const TextToolSettings& settings, QColor c
     local_rect = QRectF(0.0, 0.0, std::max<qreal>(1.0, std::ceil(size.width()) + 2.0),
                         std::max<qreal>(1.0, std::ceil(size.height()) + 2.0));
     grow_point_text_rect_to_glyph_ink(local_rect, document_glyph_ink_rect(document));
-    if (!settings.vertical && (document_needs_line_items(document) || settings.anti_alias == kTextAntiAliasStrong)) {
+    if (!settings.vertical && (document_needs_line_items(document) || settings.anti_alias == kTextAntiAliasStrong ||
+                               settings.anti_alias == kTextAntiAliasWindowsMono)) {
       // drawContents cannot place bars or featured glyphs, nor stroke Strong's outlines; the same
       // lines, drawn one by one, can.
       line_render_items = natural_line_items(document, local_rect);
@@ -772,7 +774,8 @@ TextRenderPlan build_text_render_plan(const TextToolSettings& settings, QColor c
   // 100.5 + 34.67 = 135.17 lands on 135, not on 100.5 -> 101 + 34.67 = 135.67 -> 136), so a plan
   // whose glyphs snap individually at draw time keeps its fractional line starts; the first
   // glyph's own rounding is the line-start rule.
-  const bool pixel_align_glyphs = settings.photoshop_layout && !settings.vertical && !on_path &&
+  const bool pixel_align_glyphs = (settings.photoshop_layout || settings.anti_alias == kTextAntiAliasWindowsMono) &&
+                                  !settings.vertical && !on_path &&
                                   !line_render_items.empty() &&
                                   document_transform.m12() == 0.0 && document_transform.m21() == 0.0 &&
                                   document_transform.m11() > 0.0 && document_transform.m22() > 0.0;
@@ -822,7 +825,8 @@ constexpr bool kFillGlyphOutlines = true;
 constexpr bool kFillGlyphOutlines = false;
 #endif
 
-void draw_document_glyph_run(QPainter& painter, const QPointF& origin, const QGlyphRun& run, const QColor& color) {
+void draw_document_glyph_run(QPainter& painter, const QPointF& origin, const QGlyphRun& run, const QColor& color,
+                             [[maybe_unused]] bool windows_mono) {
   painter.setPen(color);
 #ifndef Q_OS_MACOS
   painter.drawGlyphRun(origin, run);
@@ -836,7 +840,7 @@ void draw_document_glyph_run(QPainter& painter, const QPointF& origin, const QGl
   painter.setRenderHint(QPainter::Antialiasing, painter.testRenderHint(QPainter::TextAntialiasing));
   for (qsizetype index = 0; index < indexes.size() && index < positions.size(); ++index) {
     if (!painter.testRenderHint(QPainter::TextAntialiasing) &&
-        draw_simsun_mono(painter,raw_font,indexes[index],origin+positions[index],color)) continue;
+        draw_simsun_mono(painter, raw_font, indexes[index], origin + positions[index], color, false, windows_mono)) continue;
     auto path = raw_font.pathForGlyph(indexes[index]);
     path.setFillRule(Qt::WindingFill);
     if (path.isEmpty()) {
@@ -857,6 +861,24 @@ void draw_document_glyph_run(QPainter& painter, const QPointF& origin, const QGl
 #endif
 }
 
+// A mono SimSun glyph must be emboldened after rasterization. Stroking its
+// unhinted path drops stems at small sizes and bypasses the regular mono path.
+void draw_outlined_document_glyph(QPainter& painter, const QRawFont& font, quint32 glyph, QPointF position,
+                                  const QColor& color, const QPen& outline, bool faux_bold, [[maybe_unused]] bool windows_mono) {
+#ifdef Q_OS_MACOS
+  if (faux_bold && !painter.testRenderHint(QPainter::TextAntialiasing) &&
+      draw_simsun_mono(painter, font, glyph, position, color, true, windows_mono))
+    return;
+#else
+  Q_UNUSED(faux_bold);
+#endif
+  auto path = font.pathForGlyph(glyph);
+  path.setFillRule(Qt::WindingFill);
+  path.translate(position);
+  painter.fillPath(path, color);
+  painter.strokePath(path, outline);
+}
+
 // Photoshop rasterizes each glyph with its absolute x rounded to a whole document pixel,
 // halves up, glyph by glyph rather than once per line: in the PS 27.9 anchor captures "Hg" at
 // x 100.5 moves the H a column while the g (100.5 + 34.67 = 135.17 -> 135) stays where the
@@ -873,7 +895,7 @@ void draw_document_glyph_run(QPainter& painter, const QPointF& origin, const QGl
 // `strong_stroke` (Strong anti-aliasing's pen, glyph_outline_pen) has to stroke its glyphs.
 void draw_line_glyphs_pixel_aligned(const QTextBlock& block, const BoxTextLineRenderItem& item,
                                     const QTransform& document_transform, QPainter& painter, bool snap,
-                                    double strong_stroke) {
+                                    double strong_stroke, bool windows_mono) {
   const auto& line = item.line;
   if (!line.isValid() || line.textLength() <= 0) {
     return;
@@ -963,10 +985,8 @@ void draw_line_glyphs_pixel_aligned(const QTextBlock& block, const BoxTextLineRe
           }
           const auto& glyph_font = own_face ? image_font : run_font;
           if (outlined) {
-            auto path = glyph_font.pathForGlyph(indexes[index]);
-            path.setFillRule(Qt::WindingFill);
-            painter.fillPath(path, color);
-            painter.strokePath(path, outline);
+            draw_outlined_document_glyph(painter, glyph_font, indexes[index], {}, color, outline,
+                                         format.property(kTextFauxBoldFormatProperty).toBool(), windows_mono);
           } else {
             QGlyphRun single;
             single.setRawFont(glyph_font);
@@ -975,7 +995,7 @@ void draw_line_glyphs_pixel_aligned(const QTextBlock& block, const BoxTextLineRe
             single.setUnderline(run.underline());
             single.setOverline(run.overline());
             single.setStrikeOut(run.strikeOut());
-            draw_document_glyph_run(painter, QPointF(0.0, 0.0), single, color);
+            draw_document_glyph_run(painter, QPointF(0.0, 0.0), single, color, windows_mono);
           }
           painter.restore();
         }
@@ -987,17 +1007,14 @@ void draw_line_glyphs_pixel_aligned(const QTextBlock& block, const BoxTextLineRe
         painter.setRenderHint(QPainter::Antialiasing, painter.testRenderHint(QPainter::TextAntialiasing));
         const auto raw_font = run.rawFont();
         for (int index = 0; index < indexes.size() && index < positions.size(); ++index) {
-          auto path = raw_font.pathForGlyph(indexes[index]);
-          path.setFillRule(Qt::WindingFill);
-          path.translate(item.block_origin + positions[index]);
-          painter.fillPath(path, color);
-          painter.strokePath(path, outline);
+          draw_outlined_document_glyph(painter, raw_font, indexes[index], item.block_origin + positions[index],
+                                       color, outline, format.property(kTextFauxBoldFormatProperty).toBool(), windows_mono);
         }
         painter.restore();
         continue;
       }
       run.setPositions(positions);
-      draw_document_glyph_run(painter, item.block_origin, run, color);
+      draw_document_glyph_run(painter, item.block_origin, run, color, windows_mono);
     }
     painter.restore();
   }
@@ -1047,16 +1064,13 @@ void draw_vertical_text_plan(const TextRenderPlan& plan, QPainter& painter) {
           const auto indexes = run.glyphIndexes();
           const auto positions = run.positions();
           for (int index = 0; index < indexes.size() && index < positions.size(); ++index) {
-            auto path = raw_font.pathForGlyph(indexes[index]);
-            path.setFillRule(Qt::WindingFill);
-            path.translate(origin + positions[index]);
-            painter.fillPath(path, color);
-            painter.strokePath(path, outline);
+            draw_outlined_document_glyph(painter, raw_font, indexes[index], origin + positions[index], color, outline,
+                                         cell.format.property(kTextFauxBoldFormatProperty).toBool(), plan.windows_mono);
           }
         }
       } else {
         for (const auto& run : runs) {
-          draw_document_glyph_run(painter, origin, run, color);
+          draw_document_glyph_run(painter, origin, run, color, plan.windows_mono);
         }
       }
       painter.restore();
@@ -1219,16 +1233,14 @@ void draw_path_text_plan(const TextRenderPlan& plan, QPainter& painter) {
       }
       if (outlined) {
         painter.setRenderHint(QPainter::Antialiasing, painter.testRenderHint(QPainter::TextAntialiasing));
-        auto outline_path = glyph.font.pathForGlyph(glyph.index);
-        outline_path.setFillRule(Qt::WindingFill);
-        painter.fillPath(outline_path, fragment.color);
-        painter.strokePath(outline_path, outline);
+        draw_outlined_document_glyph(painter, glyph.font, glyph.index, {}, fragment.color, outline,
+                                     fragment.format.property(kTextFauxBoldFormatProperty).toBool(), plan.windows_mono);
       } else {
         QGlyphRun single;
         single.setRawFont(glyph.font);
         single.setGlyphIndexes({glyph.index});
         single.setPositions({QPointF(0.0, 0.0)});
-        draw_document_glyph_run(painter, QPointF(0.0, 0.0), single, fragment.color);
+        draw_document_glyph_run(painter, QPointF(0.0, 0.0), single, fragment.color, plan.windows_mono);
       }
       painter.restore();
     }
@@ -1267,10 +1279,10 @@ void draw_text_render_plan(const TextRenderPlan& plan, QPainter& painter) {
       // each faux italic run about the line's baseline; QTextLine::draw only sees upright lines.
       if (plan.pixel_align_glyphs) {
         draw_line_glyphs_pixel_aligned(document.findBlock(item.block_position), item, plan.document_transform,
-                                       painter, true, plan.strong_stroke);
+                                       painter, true, plan.strong_stroke, plan.windows_mono);
       } else if (const auto block = document.findBlock(item.block_position);
                  kFillGlyphOutlines || plan.strong_stroke > 0.0 || line_has_render_features(block, item.line)) {
-        draw_line_glyphs_pixel_aligned(block, item, plan.document_transform, painter, false, plan.strong_stroke);
+        draw_line_glyphs_pixel_aligned(block, item, plan.document_transform, painter, false, plan.strong_stroke, plan.windows_mono);
       } else {
         item.line.draw(&painter, item.block_origin);
       }
@@ -1290,7 +1302,7 @@ void draw_text_render_plan(const TextRenderPlan& plan, QPainter& painter) {
         painter.save();
         painter.setClipRect(item.clip_rect);
         draw_line_glyphs_pixel_aligned(document.findBlock(item.block_position), item, plan.document_transform,
-                                       painter, false, plan.strong_stroke);
+                                       painter, false, plan.strong_stroke, plan.windows_mono);
         painter.restore();
       }
     } else {
@@ -1493,13 +1505,14 @@ RenderedTextPixels render_text_pixels_with_local_rect(const TextToolSettings& se
   image.fill(Qt::transparent);
 
   QPainter painter(&image);
-  painter.setRenderHint(QPainter::Antialiasing, settings.anti_alias > 0);
-  painter.setRenderHint(QPainter::TextAntialiasing, settings.anti_alias > 0);
-  painter.setRenderHint(QPainter::SmoothPixmapTransform, settings.anti_alias > 0);
+  const bool monochrome = text_uses_monochrome_antialiasing(settings.anti_alias);
+  painter.setRenderHint(QPainter::Antialiasing, !monochrome);
+  painter.setRenderHint(QPainter::TextAntialiasing, !monochrome);
+  painter.setRenderHint(QPainter::SmoothPixmapTransform, !monochrome);
   painter.translate(-static_cast<qreal>(image_left), -static_cast<qreal>(image_top));
   draw_text_render_plan(plan, painter);
   painter.end();
-  if (settings.anti_alias <= 0) {
+  if (monochrome) {
     for (int y = 0; y < image.height(); ++y) {
       auto* line = image.scanLine(y);
       for (int x = 0; x < image.width(); ++x) {

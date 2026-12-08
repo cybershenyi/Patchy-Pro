@@ -228,7 +228,7 @@ void ShapePixelOptions::sync_brush_fields(const CanvasWidget& canvas) const {
     }
   };
   put(opacity_spin, canvas.brush_opacity());
-  put(softness_spin, canvas.brush_softness());
+  put(softness_spin, 100 - canvas.brush_softness());
 }
 
 }  // namespace patchy::ui

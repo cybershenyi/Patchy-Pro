@@ -1,8 +1,10 @@
 #include <QInputDialog>
 #include "ui/app_settings.hpp"
 #include <QDockWidget>
+#include "ui/theme_qss.hpp"
 #include <QGraphicsOpacityEffect>
 #include <QFutureWatcher>
+#include <QFocusEvent>
 #include <QPlainTextEdit>
 #include <QPromise>
 #include <QThreadPool>
@@ -145,6 +147,27 @@ class WordBurst final : public QGraphicsEffect {
  private:
   QWidget* tiles_;
 };
+class CopiedTextEdit final : public QPlainTextEdit {
+public:
+  explicit CopiedTextEdit(std::function<void()> commit) : commit_(std::move(commit)) {}
+protected:
+  void focusOutEvent(QFocusEvent* event) override {
+    QPlainTextEdit::focusOutEvent(event);
+    if (event->reason() != Qt::PopupFocusReason) commit_();
+  }
+  void keyPressEvent(QKeyEvent* event) override {
+    if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) &&
+        (event->modifiers() & ~Qt::KeypadModifier) == Qt::ControlModifier) {
+      commit_();
+      event->accept();
+      return;
+    }
+    QPlainTextEdit::keyPressEvent(event);
+  }
+private:
+  std::function<void()> commit_;
+};
+
 class CopyStatus final : public QLabel {
  public:
   CopyStatus() {
@@ -160,22 +183,32 @@ class CopyStatus final : public QLabel {
   }
   void set_preview(QPlainTextEdit* preview) { preview_ = preview; }
   void set_message(const QString& text) {
-    setText(text);
     preview_->hide();
+    setText(text);
   }
   void copy(const QString& text) {
     if (text.isEmpty()) return;
-    QApplication::clipboard()->setText(text);
-    setText(QObject::tr("Copied to clipboard"));
     preview_->setPlainText(text);
     const int inset = qCeil(2 * preview_->document()->documentMargin()) + 2 * preview_->frameWidth();
     preview_->setFixedHeight(2 * preview_->fontMetrics().lineSpacing() + inset);
     preview_->show();
+    publish(text);
+  }
+  void commit_preview() {
+    const auto text = preview_->toPlainText();
+    if (text != published_) publish(text);
+  }
+ private:
+  void publish(const QString& text) {
+    published_ = text;
+    QApplication::clipboard()->setText(text);
+    setText(QObject::tr("Copied to clipboard"));
     pulse.stop();
     pulse.start();
   }
- private:
+
   QPlainTextEdit* preview_{};
+  QString published_;
   QVariantAnimation pulse;
 };
 class WordTiles final : public QWidget {
@@ -210,8 +243,11 @@ public:
      if (overflow) overflow->set_progress(effect->progress);
      effect->update();
    });
-   connect(anim,&QVariantAnimation::finished,this,[this] { setGraphicsEffect(nullptr); });
+   connect(anim, &QVariantAnimation::finished, effect, [this] { finish_burst(); });
    anim->start(QAbstractAnimation::DeleteWhenStopped);
+ }
+ void finish_burst() {
+   if (graphicsEffect()) setGraphicsEffect(nullptr);
  }
  void appendLine(const QString& line) {
    if (!cells_.isEmpty()) pending_ += QLatin1Char('\n');
@@ -519,16 +555,6 @@ private:
   FlowLayout* flow_;
 };
 
-class BigBangContentScroll final : public QScrollArea {
-protected:
-  bool viewportEvent(QEvent* event) override {
-    if (event->type() == QEvent::Resize && widget()) {
-      widget()->setMaximumWidth(static_cast<QResizeEvent*>(event)->size().width());
-    }
-    return QScrollArea::viewportEvent(event);
-  }
-};
-
 class BigBangDock final : public QDockWidget {
 public:
   void setVisible(bool visible) override {
@@ -538,7 +564,7 @@ public:
 
   explicit BigBangDock(QMainWindow* parent) : QDockWidget(QObject::tr("Big Bang"), parent) {
     setObjectName("studio.bigBangDock");
-    scroll = new BigBangContentScroll;
+    scroll = new QScrollArea;
     scroll->setObjectName("bigBangContentScroll");
     scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -555,9 +581,8 @@ public:
     status->setWordWrap(true);
     auto* status_row = new QHBoxLayout;
     status_row->addWidget(status, 0, Qt::AlignTop);
-    auto* preview = new QPlainTextEdit;
+    auto* preview = new CopiedTextEdit([copy_status = status] { copy_status->commit_preview(); });
     preview->setObjectName("bigBangCopiedText");
-    preview->setReadOnly(true);
     preview->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     preview->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     preview->setAccessibleName(QObject::tr("Copied to clipboard"));
@@ -624,13 +649,10 @@ public:
       section(global ? QT_TRANSLATE_NOOP("QObject", "Global phrases") : QT_TRANSLATE_NOOP("QObject", "Document phrases"), shelf, global ? "global" : "document");
     }
     layout->addStretch();
-    credit = new QLabel(QObject::tr("Inspired by Smartisan BigBang"));
-    auto* creditFade = new QGraphicsOpacityEffect(credit);
-    creditFade->setOpacity(.66);
-    credit->setGraphicsEffect(creditFade);
-    auto creditFont = credit->font();
-    creditFont.setPointSizeF(std::max(8., creditFont.pointSizeF() - 1.));
-    credit->setFont(creditFont);
+    credit = new QLabel(QObject::tr("Inspired by SmartisanOS"));
+    credit->setWordWrap(false);
+    credit->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    set_themed_style(*credit, "QLabel{font-size:8px;color:@text_disabled;background:transparent;}");
     layout->addWidget(credit);
     scroll->setWidget(panel);
     setWidget(scroll);
@@ -674,6 +696,10 @@ public:
     all->setEnabled(!lines.isEmpty());
     words->setToolTip(QObject::tr("Click to copy. Drag across words to copy them together."));
   }
+  void moveEvent(QMoveEvent* event) override {
+    QDockWidget::moveEvent(event);
+    if (isFloating() && words) words->finish_burst();
+  }
   void keyPressEvent(QKeyEvent* event) override {
     if(event->key()==Qt::Key_Escape){hide();event->accept();return;}
     QDockWidget::keyPressEvent(event);
@@ -684,7 +710,7 @@ public:
     show_result();
     setWindowTitle(QObject::tr("Big Bang"));
     toggleViewAction()->setToolTip(windowTitle());
-    credit->setText(QObject::tr("Inspired by Smartisan BigBang"));
+    credit->setText(QObject::tr("Inspired by SmartisanOS"));
     all->setText(QObject::tr("Copy all"));
     for (auto* header : findChildren<QToolButton*>()) {
       const auto source = header->property("sourceTitle").toByteArray();

@@ -51,6 +51,7 @@ private:
   bool accept_drag(QDropEvent*, bool drop);
   QToolButton* close_button_{};
   QLabel* credit_{};
+  QLabel* title_{};
   void layoutCredit();
   void set_thumbnail_mode(int mode,bool user);
   QTabWidget* tabs_;

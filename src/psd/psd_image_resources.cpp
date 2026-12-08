@@ -961,6 +961,13 @@ std::optional<std::uint32_t> custom_layer_label_rgb(const Layer& layer) {
 // whose long-shadow fields must travel in resource 4212, and to every Recognized
 // Text group for resource 4214 (both resources key by that id), so the prepared
 // copy is the one the resource writer sees.
+bool has_windows_mono_text(const Layer& layer) {
+  const auto& metadata = layer.metadata();
+  const auto mode = metadata.find(kLayerMetadataTextAntiAlias);
+  return mode != metadata.end() && mode->second == std::to_string(kTextAntiAliasWindowsMono) &&
+         metadata.contains(kLayerMetadataTextFlow);
+}
+
 std::optional<Document> prepare_compound_vector_psd(const Document& document) {
   std::optional<Document> prepared;
   if (document_has_compound_vectors(document)) { prepared = expand_compound_vectors(document, true); }
@@ -980,7 +987,7 @@ std::optional<Document> prepare_compound_vector_psd(const Document& document) {
           layer.metadata().contains("pcmp") ||
           layer.metadata().contains("paut") ||
           layer.metadata().contains(kLayerMetadataTextAutoHeight) ||
-          layer.metadata().contains(kTextLayerCustomName)) {
+          layer.metadata().contains(kTextLayerCustomName) || has_windows_mono_text(layer)) {
         marked.push_back(layer.id());
       }
       self(self, layer.children());
@@ -1056,7 +1063,9 @@ void apply_long_shadow_resource(Document& document, std::span<const std::uint8_t
   }
 }
 
-void apply_text_layer_flag_resource(Document& document, std::span<const std::uint8_t> payload, std::uint32_t magic, const char* key) {
+void apply_text_layer_flag_resource(Document& document, std::span<const std::uint8_t> payload, std::uint32_t magic,
+                                    const char* key, std::string_view value,
+                                    std::optional<std::string_view> previous) {
   if (payload.size() < 8 || payload.size() % 4) return;
   BigEndianReader reader(payload);
   if (reader.read_u32() != magic) return;
@@ -1065,8 +1074,13 @@ void apply_text_layer_flag_resource(Document& document, std::span<const std::uin
   const auto restore = [&](const auto& self, std::vector<Layer>& layers) -> void {
     for (auto& layer : layers) {
       const auto id = photoshop_layer_id(layer);
-      if (id && ids.contains(*id) && layer.metadata().contains(kLayerMetadataTextFlow))
-        layer.metadata()[key] = "true";
+      const auto& metadata = std::as_const(layer).metadata();
+      if (id && ids.contains(*id) && metadata.contains(kLayerMetadataTextFlow)) {
+        const auto current = metadata.find(key);
+        if (!previous || (current != metadata.end() && current->second == *previous)) {
+          layer.metadata()[key] = value;
+        }
+      }
       self(self, layer.children());
     }
   };
@@ -1497,6 +1511,8 @@ std::vector<std::uint8_t> image_resources_for_document(const Document& document,
   custom_names.write_u32(kPatchyCustomTextNamesMagic);
   BigEndianWriter auto_height;
   auto_height.write_u32(kPatchyAutoHeightMagic);
+  BigEndianWriter windows_mono;
+  windows_mono.write_u32(kPatchyWindowsMonoTextMagic);
   BigEndianWriter custom_labels;
   custom_labels.write_u32(kPatchyCustomLayerLabelsMagic);
   custom_labels.write_u16(1);
@@ -1526,6 +1542,8 @@ std::vector<std::uint8_t> image_resources_for_document(const Document& document,
         custom_names.write_u32(*id);
       if (const auto id = photoshop_layer_id(layer); id && layer.metadata().contains(kLayerMetadataTextAutoHeight))
         auto_height.write_u32(*id);
+      if (const auto id = photoshop_layer_id(layer); id && has_windows_mono_text(layer))
+        windows_mono.write_u32(*id);
       const auto kind = compound_vector_group_kind(layer);
       if (const auto id = photoshop_layer_id(layer); id && kind != CompoundVectorGroupKind::None) {
         compound_entries.write_u32(*id);
@@ -1556,6 +1574,14 @@ std::vector<std::uint8_t> image_resources_for_document(const Document& document,
     upsert_image_resource(*parsed, kImageResourcePatchyAutoHeight, auto_height.bytes());
   else
     remove_image_resource(*parsed, kImageResourcePatchyAutoHeight);
+  if (layered && windows_mono.bytes().size() > 4) {
+    upsert_image_resource(*parsed, kImageResourcePatchyWindowsMonoText, windows_mono.bytes());
+  } else {
+    std::erase_if(*parsed, [](const auto& resource) {
+      if (resource.id != kImageResourcePatchyWindowsMonoText || resource.payload.size() < 4) return false;
+      return BigEndianReader(resource.payload).read_u32() == kPatchyWindowsMonoTextMagic;
+    });
+  }
   if (!compound_entries.bytes().empty()) {
     BigEndianWriter payload;
     payload.write_u32(kPatchyCompoundVectorsMagic);

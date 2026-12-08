@@ -8,6 +8,18 @@ Patchy's renderer does with it. The mode itself round-trips through the TySh and
 [text-render-calibration.md](text-render-calibration.md), per-glyph x rounding in
 [text-render-calibration-pixel-grid.md](text-render-calibration-pixel-grid.md).
 
+## Windows-style monochrome
+
+The Character panel's Windows-style No Anti-Alias mode uses unfiltered edges and
+snaps horizontal glyph origins to the document pixel grid. On macOS, both this
+mode and None use the installed SimSun face's monochrome rasterizer at small
+axis-aligned sizes. The effective pixel size, including a fractional residual
+scale, selects the nearest strike. The Windows-style mode trims isolated terminal pixels along long strokes in embedded SimSun strikes. Faux bold widens the resulting bitmap.
+
+Patchy writes standard None in the PSD text descriptors and keeps the app-specific
+choice in plug-in image resource 4219 (PWM1), keyed by native layer ID. Patchy only
+restores the choice when the text descriptor still specifies None.
+
 ## Photoshop captures
 
 PS 2026 COM captures in `local-test-fixtures/psd/ps2026_text_antialias/` (local only):

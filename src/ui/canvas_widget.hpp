@@ -2813,6 +2813,7 @@ private:
   [[nodiscard]] QRect finish_smoothed_brush_stroke(QPointF document_point, bool erase);
   [[nodiscard]] QRect draw_smoothed_brush_curve(QPointF start, QPointF control, QPointF end, bool erase,
                                                 bool stamp_endpoint = false);
+  [[nodiscard]] bool uses_calibrated_soft_round(const EffectiveBrushInput& brush) const noexcept;
   [[nodiscard]] double brush_stamp_spacing(const EffectiveBrushInput& brush) const noexcept;
   [[nodiscard]] bool brush_uses_dab_stroke(const EffectiveBrushInput& brush, bool erase) const noexcept;
   [[nodiscard]] QRect draw_brush_dab(QPointF point, bool erase, EditOptions& options);
@@ -4696,6 +4697,7 @@ private:
   QImage quick_select_seed_mask_;
   QRect quick_select_seed_bounds_;
   QPolygonF quick_select_stroke_points_;
+  std::optional<QPoint> selection_brush_endpoint_;
   QPoint quick_select_last_document_point_;
   bool object_selecting_{false};
   QPoint object_select_press_widget_{};

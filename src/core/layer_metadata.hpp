@@ -57,6 +57,11 @@ inline constexpr int kTextAntiAliasSmooth = 3;
 inline constexpr int kTextAntiAliasSharp = 4;
 inline constexpr int kTextAntiAliasWindowsLcd = 6;
 inline constexpr int kTextAntiAliasWindows = 7;
+inline constexpr int kTextAntiAliasWindowsMono = 8;
+
+inline constexpr bool text_uses_monochrome_antialiasing(int mode) {
+  return mode == kTextAntiAliasNone || mode == kTextAntiAliasWindowsMono;
+}
 inline constexpr const char* kLayerMetadataTextSourceBlock = "patchy.text.source_block";
 inline constexpr const char* kLayerMetadataTextRasterStatus = "patchy.text.raster_status";
 // "photoshop" on text layers imported from a Photoshop-authored TySh block: the renderer lays

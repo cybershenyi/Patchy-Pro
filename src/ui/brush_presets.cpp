@@ -13,7 +13,7 @@ std::span<const BrushPreset> builtin_brush_presets() {
   // at the old Round's 25 px, and the old "round" id is an alias of "hard_round"
   // (canonical_brush_preset_id), so it stays out of the list.
   static const std::array<BrushPreset, 6> presets{
-      BrushPreset{QStringLiteral("soft_round"), QStringLiteral("Round"), 12, 100, 100, 75, false, QString()},
+      BrushPreset{QStringLiteral("soft_round"), QStringLiteral("Round"), 12, 100, 100, 100, false, QString()},
       BrushPreset{QStringLiteral("hard_round"), QStringLiteral("Hard Round"), 25, 100, 100, 0, false,
                   QString()},
       BrushPreset{QStringLiteral("square"), QStringLiteral("Square"), 25, 100, 100, 0, false,

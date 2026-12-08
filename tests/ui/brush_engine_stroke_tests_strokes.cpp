@@ -1001,7 +1001,7 @@ void ui_brush_alt_right_drag_syncs_options_bar_spins() {
   CHECK(size_spin != nullptr);
   CHECK(softness_spin != nullptr);
   CHECK(size_spin->value() == 70);
-  CHECK(softness_spin->value() == 60);
+  CHECK(softness_spin->value() == 40);
 }
 
 void ui_brush_shift_click_connects_strokes() {
@@ -4043,14 +4043,14 @@ void ui_brush_and_eraser_remember_separate_settings() {
     opacity_spin->setValue(81);
     flow_spin->setValue(35);
     airbrush_check->setChecked(true);
-    softness_spin->setValue(11);
+    softness_spin->setValue(89);
 
     require_action_by_text(window, QStringLiteral("Eraser"))->trigger();
     size_spin->setValue(62);
     opacity_spin->setValue(52);
     flow_spin->setValue(65);
     airbrush_check->setChecked(false);
-    softness_spin->setValue(92);
+    softness_spin->setValue(8);
     CHECK(canvas->brush_size() == 62);
     CHECK(canvas->brush_opacity() == 52);
     CHECK(canvas->brush_flow() == 65);
@@ -4062,7 +4062,7 @@ void ui_brush_and_eraser_remember_separate_settings() {
     CHECK(opacity_spin->value() == 81);
     CHECK(flow_spin->value() == 35);
     CHECK(airbrush_check->isChecked());
-    CHECK(softness_spin->value() == 11);
+    CHECK(softness_spin->value() == 89);
     CHECK(canvas->brush_size() == 31);
     CHECK(canvas->brush_opacity() == 81);
     CHECK(canvas->brush_flow() == 35);
@@ -4078,7 +4078,7 @@ void ui_brush_and_eraser_remember_separate_settings() {
     CHECK(opacity_spin->value() == 52);
     CHECK(flow_spin->value() == 65);
     CHECK(!airbrush_check->isChecked());
-    CHECK(softness_spin->value() == 92);
+    CHECK(softness_spin->value() == 8);
     CHECK(canvas->brush_size() == 62);
 
     patchy::Document second(64, 64, patchy::PixelFormat::rgb8());

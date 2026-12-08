@@ -17151,10 +17151,6 @@ Disk space available: %5</translation>
         <translation>Copy all</translation>
     </message>
     <message>
-        <source>Inspired by Smartisan BigBang</source>
-        <translation>Inspired by Smartisan BigBang</translation>
-    </message>
-    <message>
         <source>No text found.</source>
         <translation>No text found.</translation>
     </message>
@@ -17532,6 +17528,14 @@ Disk space available: %5</translation>
     <message>
         <source>Each frame is drawn together with the frames before it, so the last frame shows them all. The layers keep their order in the stack.</source>
         <translation>يرسم كل إطار مع الإطارات التي تسبقه، فيعرض الإطار الأخير جميع الإطارات. تحتفظ الطبقات بترتيبها في تراص الطبقات.</translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>مستوحى من SmartisanOS</translation>
+    </message>
+    <message>
+        <source>Restore original file name</source>
+        <translation>استعادة اسم الملف الأصلي</translation>
     </message>
 </context>
 <context>
@@ -20474,10 +20478,6 @@ Disk space available: %5</translation>
     <message>
         <source>Added %1 to %2 to paint on</source>
         <translation>تمت إضافة %1 إلى %2 للرسم عليها</translation>
-    </message>
-    <message>
-        <source>Size: %1 px  Soft: %2%</source>
-        <translation>الحجم: %1 px  النعومة: %2%</translation>
     </message>
     <message>
         <source>Healing source set at %1, %2</source>
@@ -24365,6 +24365,10 @@ Disk space available: %5</translation>
         <source>Compress visible layers and mask the copy to the selection</source>
         <translation>Compress visible layers and mask the copy to the selection</translation>
     </message>
+    <message>
+        <source>Draw hard text edges on the pixel grid</source>
+        <translation>ارسم حواف النص الحادة على شبكة البكسل</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::CompanionMenu</name>
@@ -25182,7 +25186,7 @@ Disk space available: %5</translation>
         <translation>استبدال قناع الطبقة؟</translation>
     </message>
     <message>
-        <source>Replace the destination layer's existing mask?</source>
+        <source>Replace the destination layer&apos;s existing mask?</source>
         <translation>هل تريد استبدال قناع الطبقة المستهدفة الحالي؟</translation>
     </message>
     <message>
@@ -28471,10 +28475,6 @@ Disk space available: %5</translation>
     <message>
         <source>Soft:</source>
         <translation>النعومة:</translation>
-    </message>
-    <message>
-        <source>Brush edge softness: %ALT%+Right-drag up or down on the canvas</source>
-        <translation>نعومة حافة الفرشاة: %ALT%+سحب بالزر الأيمن لأعلى أو لأسفل على لوحة الرسم</translation>
     </message>
     <message>
         <source>Flow:</source>
@@ -35020,10 +35020,6 @@ Clipped to the layer below</source>
         <translation>العتامة: %1%</translation>
     </message>
     <message>
-        <source>Softness: %1%</source>
-        <translation>النعومة: %1%</translation>
-    </message>
-    <message>
         <source>Smoothing: %1%</source>
         <translation>التنعيم: %1%</translation>
     </message>
@@ -39670,6 +39666,18 @@ Y: %2
             <numerusform> (+%n ملف آخر به ملاحظات استيراد)</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Hardness:</source>
+        <translation>الصلابة:</translation>
+    </message>
+    <message>
+        <source>Brush edge hardness: %ALT%+Right-drag up or down on the canvas</source>
+        <translation>صلابة حافة الفرشاة: %ALT%+سحب بالزر الأيمن لأعلى أو لأسفل على لوحة الرسم</translation>
+    </message>
+    <message>
+        <source>Windows-style No Anti-Alias</source>
+        <translation>بلا تنعيم حواف بأسلوب Windows</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -40805,6 +40813,10 @@ Y: %2
     <message>
         <source>Softly fades about 8–50% of the result from the outside inward. 0% turns it off.</source>
         <translation>يتلاشى نحو 8–50% من النتيجة تدريجيًا من الحواف إلى الداخل. 0% يعطّل التأثير.</translation>
+    </message>
+    <message>
+        <source>Inspired by SmartisanOS</source>
+        <translation>مستوحى من SmartisanOS</translation>
     </message>
 </context>
 <context>

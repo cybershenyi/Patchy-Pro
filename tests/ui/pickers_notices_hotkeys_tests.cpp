@@ -3320,7 +3320,7 @@ void ui_photoshop_shortcuts_are_registered() {
   CHECK(brush_opacity->value() == 100);
   CHECK(brush_flow->value() == 100);
   CHECK(!brush_airbrush->isChecked());
-  CHECK(brush_softness->value() == 0);
+  CHECK(brush_softness->value() == 100);
   CHECK(canvas->brush_size() == 25);
   CHECK(canvas->brush_opacity() == 100);
   CHECK(canvas->brush_flow() == 100);
@@ -3331,7 +3331,7 @@ void ui_photoshop_shortcuts_are_registered() {
   CHECK(brush_size->value() == 56);
   CHECK(brush_opacity->value() == 100);
   CHECK(brush_flow->value() == 12);
-  CHECK(brush_softness->value() == 100);
+  CHECK(brush_softness->value() == 0);
   CHECK(canvas->brush_build_up());
   CHECK(brush_airbrush->isChecked());
   const auto soft_round_index = brush_preset->findData(QStringLiteral("soft_round"));
@@ -3382,8 +3382,8 @@ void ui_photoshop_shortcuts_are_registered() {
   brush_opacity->setValue(45);
   CHECK(brush_opacity->value() == 45);
   CHECK(canvas->brush_opacity() == 45);
-  brush_softness->setValue(65);
-  CHECK(brush_softness->value() == 65);
+  brush_softness->setValue(35);
+  CHECK(brush_softness->value() == 35);
   CHECK(canvas->brush_softness() == 65);
   auto settings = patchy::ui::app_settings();
   settings.remove(QStringLiteral("tools"));
@@ -4363,31 +4363,31 @@ void ui_brush_hardness_shortcuts_step_by_quarters() {
   CHECK(require_hotkey_action(window, QStringLiteral("brush.much_smaller"))->shortcut().isEmpty());
   CHECK(require_hotkey_action(window, QStringLiteral("brush.much_larger"))->shortcut().isEmpty());
 
-  softness->setValue(0);  // 100% hardness
+  softness->setValue(100);  // 100% hardness
   for (const int expected : {25, 50, 75, 100, 100}) {
     softer->trigger();
-    CHECK(softness->value() == expected);
+    CHECK(softness->value() == 100 - expected);
     CHECK(canvas->brush_softness() == expected);
   }
   CHECK(window.statusBar()->currentMessage() == QStringLiteral("Brush hardness: 0%"));
   harder->trigger();
-  CHECK(softness->value() == 75);
-  // Between stops a step lands on the next stop in its direction: 60% hardness goes to 75 or 50.
-  softness->setValue(40);
-  harder->trigger();
   CHECK(softness->value() == 25);
-  softness->setValue(40);
+  // Between stops a step lands on the next stop in its direction: 60% hardness goes to 75 or 50.
+  softness->setValue(60);
+  harder->trigger();
+  CHECK(softness->value() == 75);
+  softness->setValue(60);
   softer->trigger();
   CHECK(softness->value() == 50);
-  softness->setValue(0);
+  softness->setValue(100);
   harder->trigger();
-  CHECK(softness->value() == 0);
+  CHECK(softness->value() == 100);
 
   // The Eraser shares the field; the Move tool has none and ignores the keys.
   require_action_by_text(window, QStringLiteral("Eraser"))->trigger();
   QApplication::processEvents();
   softer->trigger();
-  CHECK(softness->value() == 25);
+  CHECK(softness->value() == 75);
   require_action(window, "toolMoveAction")->trigger();
   QApplication::processEvents();
   const int resting = canvas->brush_softness();

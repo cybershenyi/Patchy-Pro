@@ -353,11 +353,11 @@ class ProceduralIconEngine final : public QIconEngine {
   ProceduralIconEngine(QString text, QColor ThemePalette::* accent_role)
       : text_(std::move(text)), accent_role_(accent_role) {}
   ProceduralIconEngine(QString name, qreal authored_size, QColor ThemePalette::* ink_role,
-                       GlyphPainter glyph)
+                       GlyphPainter glyph, bool checked_ink = false)
       : text_(std::move(name)),
         accent_role_(ink_role),
         authored_size_(authored_size > 0.0 ? authored_size : 32.0),
-        glyph_(std::move(glyph)) {}
+        glyph_(std::move(glyph)), checked_ink_(checked_ink) {}
 
   void paint(QPainter* painter, const QRect& rect, QIcon::Mode mode, QIcon::State state) override {
     if (painter == nullptr) {
@@ -374,7 +374,6 @@ class ProceduralIconEngine final : public QIconEngine {
 
   QPixmap scaledPixmap(const QSize& size, QIcon::Mode mode, QIcon::State state,
                        qreal scale) override {
-    Q_UNUSED(state);
     if (size.isEmpty()) {
       return {};
     }
@@ -398,7 +397,9 @@ class ProceduralIconEngine final : public QIconEngine {
                   static_cast<qreal>(size.height()) / authored_size_);
     if (glyph_) {
       painter.setRenderHint(QPainter::Antialiasing);
-      glyph_(painter, resolved_accent());
+      const auto ink = checked_ink_ && state == QIcon::On
+          ? theme().text_on_accent : resolved_accent();
+      glyph_(painter, ink);
     } else {
       paint_simple_icon_glyph(painter, text_, resolved_accent());
     }
@@ -419,7 +420,7 @@ class ProceduralIconEngine final : public QIconEngine {
       return new ProceduralIconEngine(text_, accent_role_, pixel_glyph_);
     }
     if (glyph_) {
-      return new ProceduralIconEngine(text_, authored_size_, accent_role_, glyph_);
+      return new ProceduralIconEngine(text_, authored_size_, accent_role_, glyph_, checked_ink_);
     }
     return accent_role_ != nullptr ? new ProceduralIconEngine(text_, accent_role_)
                                    : new ProceduralIconEngine(text_, accent_);
@@ -458,6 +459,7 @@ class ProceduralIconEngine final : public QIconEngine {
   qreal authored_size_ = 32.0;
   GlyphPainter glyph_;
   PixelGlyphPainter pixel_glyph_;
+  bool checked_ink_ = false;
 };
 
 }  // namespace
@@ -972,8 +974,8 @@ QIcon text_alignment_icon(Qt::Alignment alignment, bool vertical, bool selected)
       }
     }
   };
-  return themed_glyph_icon(QStringLiteral("text-align-%1-%2-%3").arg(mode).arg(vertical).arg(selected), 22.0,
-                           selected ? &ThemePalette::accent : &ThemePalette::icon_ink, std::move(glyph));
+  return QIcon(new ProceduralIconEngine(QStringLiteral("text-align-%1-%2-%3").arg(mode).arg(vertical).arg(selected),
+      22.0, selected ? &ThemePalette::accent : &ThemePalette::icon_ink, std::move(glyph), true));
 }
 
 QIcon text_justified_last_line_icon(int last_line) {
@@ -983,8 +985,8 @@ QIcon text_justified_last_line_icon(int last_line) {
     const int start = last_line == 1 ? 6 : last_line == 2 ? 9 : 3;
     painter.drawLine(start, 16, last_line == 3 ? 17 : start + 8, 16);
   };
-  return themed_glyph_icon(QStringLiteral("studio-justify-%1").arg(last_line), 20.,
-                           &ThemePalette::icon_ink, std::move(glyph));
+  return QIcon(new ProceduralIconEngine(QStringLiteral("studio-justify-%1").arg(last_line), 20.,
+                                       &ThemePalette::icon_ink, std::move(glyph), true));
 }
 
 QIcon text_flow_toggle_icon(bool vertical) {
@@ -1173,8 +1175,8 @@ QIcon text_character_style_icon(int style) {
       painter.drawRect(QRectF(letters_bounds.left() - 1.5, bar->top(), letters_bounds.width() + 3.0, bar->height()));
     }
   };
-  return themed_glyph_icon(QStringLiteral("text-character-style-%1").arg(style), 22.0, &ThemePalette::icon_ink,
-                           std::move(glyph));
+  return QIcon(new ProceduralIconEngine(QStringLiteral("text-character-style-%1").arg(style), 22.0,
+                                       &ThemePalette::icon_ink, std::move(glyph), true));
 }
 
 }  // namespace patchy::ui

@@ -115,7 +115,8 @@ and `MainWindow::rename_document_file` / `adopt_renamed_document_path`
 - **Dialog** (`patchyRenameFileDialog`, through `exec_dialog`): the stem in
   `renameFileNameEdit`, pre-filled and selected; the extension is fixed text
   (`renameFileExtensionLabel`, everything from the last dot), so a rename never changes
-  the format. Problems show in `renameFileProblemLabel` (the warning banner roles) while
+  the format. The reset action at the end of the field restores the original stem
+  after manual edits or an image-based suggestion. Problems show in `renameFileProblemLabel` (the warning banner roles) while
   typing, with OK (labelled Rename) disabled. An unchanged name closes with nothing done.
   A rename the disk refuses keeps the dialog open with the reason, for another name.
 - **Quick export card** uses the same name editor and image-based suggestion. When F10 writes a PSD and an image, both appear as selectable targets. Each selected file keeps its extension. If a rename fails, earlier moves are rolled back when possible. Successful moves also refresh recent paths, the PSD shortcut, and the ledger.

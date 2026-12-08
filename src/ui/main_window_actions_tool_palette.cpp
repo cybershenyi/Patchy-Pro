@@ -2068,6 +2068,8 @@ void MainWindow::build_tool_palette(ActionBuildContext& ctx) {
                   "typeAntiAliasWindowsLcdAction", "type.anti_alias_windows_lcd", kTextAntiAliasWindowsLcd);
   add_type_choice(type_anti_alias_menu_, anti_alias_group, QT_TR_NOOP("Windows"), "typeAntiAliasWindowsAction",
                   "type.anti_alias_windows", kTextAntiAliasWindows);
+  add_type_choice(type_anti_alias_menu_, anti_alias_group, QT_TR_NOOP("Windows-style No Anti-Alias"),
+                  "typeAntiAliasWindowsMonoAction", "type.anti_alias_windows_mono", kTextAntiAliasWindowsMono);
   // The Character panel's Anti-alias list takes the same path: it applies, stores the tool
   // setting and refreshes the info field.
   connect(anti_alias_group, &QActionGroup::triggered, this,

@@ -6276,7 +6276,7 @@ void MainWindow::refresh_document_info() {
       } else {
         lines << tr("Opacity: %1%").arg(canvas_->brush_opacity());
       }
-      lines << tr("Softness: %1%").arg(canvas_->brush_softness());
+      lines << tr("Brush hardness: %1%").arg(100 - canvas_->brush_softness());
       if ((current_tool_ == CanvasTool::Brush || current_tool_ == CanvasTool::MixerBrush ||
            current_tool_ == CanvasTool::Eraser) &&
           canvas_->brush_smoothing() > 0) {
@@ -6293,7 +6293,7 @@ void MainWindow::refresh_document_info() {
       }
     } else if (current_tool_ == CanvasTool::SpotHealing) {
       lines << tr("Size: %1 px").arg(canvas_->brush_size())
-            << tr("Softness: %1%").arg(canvas_->brush_softness())
+            << tr("Brush hardness: %1%").arg(100 - canvas_->brush_softness())
             << retouch_sample_info_text();
     } else if (current_tool_ == CanvasTool::PatchTool) {
       lines << (canvas_->patch_tool_mode() == CanvasWidget::PatchToolMode::Destination ? tr("Destination")
@@ -6337,13 +6337,13 @@ void MainWindow::refresh_document_info() {
         }
       }
     } else if (current_tool_ == CanvasTool::ColorReplace || current_tool_ == CanvasTool::BackgroundEraser) {
-      lines << tr("Size: %1 px").arg(canvas_->brush_size()) << tr("Softness: %1%").arg(canvas_->brush_softness());
+      lines << tr("Size: %1 px").arg(canvas_->brush_size()) << tr("Brush hardness: %1%").arg(100 - canvas_->brush_softness());
     } else if (current_tool_ == CanvasTool::Dodge || current_tool_ == CanvasTool::Burn ||
                current_tool_ == CanvasTool::Sponge || current_tool_ == CanvasTool::BlurBrush ||
                current_tool_ == CanvasTool::SharpenBrush) {
       lines << tr("Size: %1 px").arg(canvas_->brush_size())
             << tr("Strength: %1%").arg(canvas_->local_adjustment_strength())
-            << tr("Softness: %1%").arg(canvas_->brush_softness());
+            << tr("Brush hardness: %1%").arg(100 - canvas_->brush_softness());
     } else if (current_tool_ == CanvasTool::MagicWand) {
       lines << tr("Tolerance: %1 | %2 | %3")
                    .arg(canvas_->wand_tolerance())

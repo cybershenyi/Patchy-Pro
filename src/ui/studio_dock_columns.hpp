@@ -148,6 +148,10 @@ protected:
     if (watched == window_ && handleDivider(e)) return true;
     switch (e->type()) {
     case QEvent::Move:
+      // A floating panel's screen position has no effect on the dock columns.
+      // A drag delivers many Move events without changing any tab or column.
+      if (const auto* dock = qobject_cast<QDockWidget*>(watched); dock && dock->isFloating()) return false;
+      [[fallthrough]];
     case QEvent::Resize:
     case QEvent::Show:
     case QEvent::Hide:

@@ -40922,6 +40922,10 @@ Dashed · reference</source>
         <source>Submit again</source>
         <translation>إرسال مجددًا</translation>
     </message>
+    <message>
+        <source>Crashed</source>
+        <translation>تعطّلت المهمة</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

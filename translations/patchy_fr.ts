@@ -40342,6 +40342,10 @@ Tirets · référence</translation>
         <source>Submit again</source>
         <translation>Renvoyer</translation>
     </message>
+    <message>
+        <source>Crashed</source>
+        <translation>Tâche plantée</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

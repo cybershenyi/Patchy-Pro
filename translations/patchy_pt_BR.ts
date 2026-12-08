@@ -40342,6 +40342,10 @@ Tracejada · referência</translation>
         <source>Submit again</source>
         <translation>Enviar de novo</translation>
     </message>
+    <message>
+        <source>Crashed</source>
+        <translation>Tarefa interrompida</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

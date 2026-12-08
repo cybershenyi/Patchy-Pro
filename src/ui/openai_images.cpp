@@ -1625,7 +1625,8 @@ static QString hiapi_upload_url(const QJsonValue& value, int depth = 0) {
 void Client::generate_now(const GenerateRequest& request, std::function<void(GenerateResult)> done,
                       std::function<void(QString)> failed) {
   if (provider_==Provider::Compatible && (base_url_.host()=="api.hiapi.sh" || base_url_.host()=="api.hiapi.ai")) {
-    const bool edit = request.model=="grok-imagine-image-2.0/image-to-image";
+    const bool multiple = request.model == "grok-imagine/image-to-image";
+    const bool edit = multiple || request.model=="grok-imagine-image-2.0/image-to-image";
     const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
     if (!edit && request.model!="grok-imagine-image-2.0/text-to-image") {
       failed(zh ? "HiAPI 当前支持 Grok Image 2.0。请从模型页复制完整的文生图或图生图 ID。" : "Use the complete HiAPI Grok Image 2.0 text-to-image or image-to-image model ID."); return;
@@ -1640,14 +1641,24 @@ void Client::generate_now(const GenerateRequest& request, std::function<void(Gen
       failed(zh ? "请输入无需登录即可访问的 HTTPS 图片直链。" : "Enter a publicly accessible HTTPS image URL.");
       return;
     }
-    if ((!useLink && refs != int(edit)) || !request.edit_markup.isNull()) {
+    if (edit && !multiple && !useLink && refs > 1) {
+      failed(zh ? "Grok Image 2.0 只接收一张输入图。画布和参考图一起使用时，请为此席位选择 grok-imagine/image-to-image。"
+                : "Grok Image 2.0 accepts one input image. To use the canvas with references, select grok-imagine/image-to-image for this seat.");
+      return;
+    }
+    if (multiple && !useLink && refs > 3) {
+      failed(zh ? "此模型最多接收三张输入图，包含画布选区。" : "This model accepts up to three inputs, including the canvas selection.");
+      return;
+    }
+    if ((!useLink && ((!edit && refs) || (edit && !refs))) || !request.edit_markup.isNull()) {
       failed(zh ? "图生图请添加一张参考图；无参考图时请选择文生图模型。" :
                   "Choose one reference for image editing, or the text-to-image model for an empty input.");
       return;
     }
-    const auto submitTask = [this,request,done,failed](QString imageUrl) {
+    const auto submitTask = [this,request,done,failed,multiple](const QJsonArray& urls) {
     QJsonObject input{{"prompt",request.prompt}};
-    if (!imageUrl.isEmpty()) input.insert("image",imageUrl);
+    if (multiple) input.insert("image_urls",urls);
+    else if (!urls.isEmpty()) input.insert("image",urls.first());
     if (base_url_.path().isEmpty() || base_url_.path()=="/") last_path_="/v1/tasks";
     else last_path_="/tasks";
     submitted_at_=QDateTime::currentDateTimeUtc();
@@ -1661,8 +1672,12 @@ void Client::generate_now(const GenerateRequest& request, std::function<void(Gen
       poll_hiapi(task,0,done,failed);
     },failed);
     };
-    if (!edit || useLink) { submitTask(request.hiapi_reference_url); return; }
-    const auto image = request.edit_image.isNull() ? request.references.front() : request.edit_image;
+    if (!edit || useLink) {
+      submitTask(useLink ? QJsonArray{request.hiapi_reference_url} : QJsonArray{});
+      return;
+    }
+    auto images = request.references;
+    if (!request.edit_image.isNull()) images.insert(images.begin(), request.edit_image);
     // HiAPI's media task consumes an HTTPS URL. Obtain it from the same provider
     // using the upload tool's advertised schema, before creating a billable task.
     auto session = std::make_shared<QByteArray>();
@@ -1705,44 +1720,49 @@ void Client::generate_now(const GenerateRequest& request, std::function<void(Gen
             const auto tool=item.toObject();
             if (tool["name"]=="upload_file") props=tool["inputSchema"].toObject()["properties"].toObject();
           }
-          QJsonObject args;
-          bool added=false;
+          QString filenameKey, mimeKey, dataKey;
           for (auto it=props.begin();it!=props.end();++it) {
             auto key=it.key().toLower(); key.remove('_');
             const auto desc=it.value().toObject()["description"].toString().toLower();
-            if (key.contains("filename") || key=="name") args.insert(it.key(),"reference.png");
-            else if (key.contains("mime") || key=="contenttype") args.insert(it.key(),"image/png");
-            else if (key.contains("base64") || key=="data" || key=="content" || desc.contains("base64")) {
-              // HiAPI upload_file expects the raw base64 payload, even when its
-              // schema mentions data URIs to explain that they are rejected.
-              args.insert(it.key(), QString::fromLatin1(png_bytes(image).toBase64()));
-              added = true;
-            }
+            if (key.contains("filename") || key=="name") filenameKey = it.key();
+            else if (key.contains("mime") || key=="contenttype") mimeKey = it.key();
+            else if (key.contains("base64") || key=="data" || key=="content" || desc.contains("base64"))
+              dataKey = it.key();
           }
-          if (!added) { failed("HiAPI · 此服务未提供可上传本地参考图的工具"); return; }
-          rpc(3,"tools/call",{{"name","upload_file"},{"arguments",args}},[=, this](QJsonObject result) {
-            QString url = hiapi_upload_url(result.value("structuredContent"));
-            QString reason;
-            for (const auto& item : result["content"].toArray()) {
-              const auto block = item.toObject();
-              const auto text = block["text"].toString().trimmed();
-              if (reason.isEmpty()) reason = text.left(240);
-              if (url.isEmpty()) url = hiapi_upload_url(block);
-            }
-            const QUrl parsed(url,QUrl::StrictMode);
-            if (result["isError"].toBool() || !parsed.isValid() || parsed.scheme()!="https" ||
-                parsed.host().isEmpty() || !parsed.userInfo().isEmpty()) {
-              if (result["isError"].toBool()) {
-                if (!api_key_.isEmpty()) reason.replace(api_key_,QStringLiteral("***"));
-                failed((zh ? QStringLiteral("HiAPI 拒绝上传参考图：") : QStringLiteral("HiAPI rejected the upload: ")) + reason);
-              } else {
-                failed(zh ? "HiAPI 上传响应缺少有效的图片地址。可在参考图区粘贴 HTTPS 图片直链后重新生成。" :
-                            "HiAPI returned no usable image URL. Paste an HTTPS image URL in References and generate again.");
+          if (dataKey.isEmpty()) { failed("HiAPI · 此服务未提供可上传本地参考图的工具"); return; }
+          const auto upload = [=, this](auto self, std::size_t index, QJsonArray urls) -> void {
+            QJsonObject args;
+            if (!filenameKey.isEmpty()) args.insert(filenameKey, QStringLiteral("reference-%1.png").arg(index+1));
+            if (!mimeKey.isEmpty()) args.insert(mimeKey, "image/png");
+            // The upload tool expects raw Base64.
+            args.insert(dataKey, QString::fromLatin1(png_bytes(images[index]).toBase64()));
+            rpc(int(index)+3,"tools/call",{{"name","upload_file"},{"arguments",args}},[=, this](QJsonObject result) mutable {
+              QString url = hiapi_upload_url(result.value("structuredContent"));
+              QString reason;
+              for (const auto& item : result["content"].toArray()) {
+                const auto block = item.toObject();
+                const auto text = block["text"].toString().trimmed();
+                if (reason.isEmpty()) reason = text.left(240);
+                if (url.isEmpty()) url = hiapi_upload_url(block);
               }
-              return;
-            }
-            submitTask(url);
-          });
+              const QUrl parsed(url,QUrl::StrictMode);
+              if (result["isError"].toBool() || !parsed.isValid() || parsed.scheme()!="https" ||
+                  parsed.host().isEmpty() || !parsed.userInfo().isEmpty()) {
+                if (result["isError"].toBool()) {
+                  if (!api_key_.isEmpty()) reason.replace(api_key_,QStringLiteral("***"));
+                  failed((zh ? QStringLiteral("HiAPI 拒绝上传参考图：") : QStringLiteral("HiAPI rejected the upload: ")) + reason);
+                } else {
+                  failed(zh ? "HiAPI 上传响应缺少有效的图片地址。可在参考图区粘贴 HTTPS 图片直链后重新生成。" :
+                              "HiAPI returned no usable image URL. Paste an HTTPS image URL in References and generate again.");
+                }
+                return;
+              }
+              urls.append(url);
+              if (index + 1 == images.size()) submitTask(urls);
+              else self(self, index + 1, std::move(urls));
+            });
+          };
+          upload(upload, 0, {});
         });
       });
     });

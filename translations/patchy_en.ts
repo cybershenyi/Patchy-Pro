@@ -40250,6 +40250,10 @@ Dashed · reference</source>
         <source>Submit again</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Crashed</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

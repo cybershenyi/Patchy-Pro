@@ -40342,6 +40342,10 @@ Discontinua · referencia</translation>
         <source>Submit again</source>
         <translation>Reenviar</translation>
     </message>
+    <message>
+        <source>Crashed</source>
+        <translation>Tarea fallida</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

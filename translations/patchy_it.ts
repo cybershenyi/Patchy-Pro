@@ -40342,6 +40342,10 @@ Trattini · riferimento</translation>
         <source>Submit again</source>
         <translation>Invia di nuovo</translation>
     </message>
+    <message>
+        <source>Crashed</source>
+        <translation>Operazione interrotta</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

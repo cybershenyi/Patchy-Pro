@@ -894,8 +894,25 @@ protected:
   // (document_from_editor_in_document_units) and re-preview, exactly like a keystroke: the
   // preedit is not document text, so textChanged never fires for it.
   void inputMethodEvent(QInputMethodEvent* event) override {
-    QTextEdit::inputMethodEvent(event);
+    auto editCursor = textCursor();
     const auto preedit = event->preeditString();
+    const auto commit = event->commitString();
+    const bool editsSelection = !isReadOnly() && event->replacementStart() == 0 && event->replacementLength() == 0;
+    const bool replaceSelection = editsSelection && editCursor.hasSelection() && (!preedit.isEmpty() || !commit.isEmpty());
+    // The initial preedit may consume the selection in a different event from the commit.
+    if (replaceSelection) composition_format_ = insertionFormat();
+    const bool formatCommit = editsSelection && composition_format_.has_value() && !commit.isEmpty();
+    if (replaceSelection || formatCommit) editCursor.beginEditBlock();
+    QTextEdit::inputMethodEvent(event);
+    if (formatCommit) {
+      auto inserted = textCursor();
+      if (inserted.position() >= commit.size()) {
+        inserted.setPosition(inserted.position() - commit.size(), QTextCursor::KeepAnchor);
+        inserted.setCharFormat(*composition_format_);
+      }
+    }
+    if (replaceSelection || formatCommit) editCursor.endEditBlock();
+    if (preedit.isEmpty()) composition_format_.reset();
     int cursor = static_cast<int>(preedit.size());
     for (const auto& attribute : event->attributes()) {
       if (attribute.type == QInputMethodEvent::Cursor) {
@@ -983,7 +1000,27 @@ protected:
         return;
       }
     }
+    const auto text = event->text();
+    const auto modifiers = event->modifiers();
+    if (!isReadOnly() && textCursor().hasSelection() && !text.isEmpty() &&
+        (text.front().isPrint() || text.front().isHighSurrogate()) &&
+        !(modifiers & (Qt::ControlModifier | Qt::MetaModifier))) {
+      auto cursor = textCursor();
+      cursor.insertText(text, insertionFormat());
+      setTextCursor(cursor);
+      ensureCursorVisible();
+      event->accept();
+      return;
+    }
     QTextEdit::keyPressEvent(event);
+  }
+
+  QTextCharFormat insertionFormat() const {
+    auto cursor = textCursor();
+    if (!cursor.hasSelection()) return currentCharFormat();
+    cursor.setPosition(cursor.selectionStart());
+    if (!cursor.movePosition(QTextCursor::NextCharacter)) return currentCharFormat();
+    return cursor.charFormat();
   }
 
   bool canInsertFromMimeData(const QMimeData* source) const override {
@@ -1013,7 +1050,7 @@ protected:
       return;
     }
     auto cursor = textCursor();
-    cursor.insertText(source->text(), currentCharFormat());
+    cursor.insertText(source->text(), insertionFormat());
     setTextCursor(cursor);
     ensureCursorVisible();
   }
@@ -1126,6 +1163,7 @@ private:
 
   QElapsedTimer caret_blink_clock_;
   QTimer caret_blink_timer_;
+  std::optional<QTextCharFormat> composition_format_;
   std::function<void()> composition_changed_;
   std::function<QList<QAction*>()> context_actions_;
 };

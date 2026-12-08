@@ -2791,9 +2791,7 @@ void OpenAiImagesDialog::build_ui() {
   view_dispatch_results_ = new QPushButton(tr("Model results"), this);
   view_dispatch_results_->hide();
   content->addWidget(view_dispatch_results_);
-  connect(view_dispatch_results_, &QPushButton::clicked, this, [this] {
-    if (dispatch_results_) { dispatch_results_->show(); dispatch_results_->raise(); dispatch_results_->activateWindow(); }
-  });
+  connect(view_dispatch_results_, &QPushButton::clicked, this, [this] { dispatch_models(); });
 
   // The action button fills the row and is named after the operation.
   auto* buttons = new QHBoxLayout();
@@ -3491,8 +3489,10 @@ bool OpenAiImagesDialog::stage_assistant_request(Tab tab, const QString& prompt,
   const auto limit = openai::kMaxReferenceImages - (tab != CreateTab);
   for (int i=0; i<references.size() && i<limit; ++i)
     add_reference(references.at(i), panel_text("Reference image","参考图"));
-  if (dealer) dispatch_models();
-  else field->setFocus(Qt::OtherFocusReason);
+  if (dealer) {
+    if (dispatch_results_) dispatch_results_->setProperty("dealerRefresh", true);
+    dispatch_models();
+  } else field->setFocus(Qt::OtherFocusReason);
   return true;
 }
 
@@ -4216,7 +4216,11 @@ void OpenAiImagesDialog::generate_masked(bool remove, DispatchLane* lane) {
   request.edit_image = sent.image;
   // Reference-guided removal uses the same outlined input as Edit. Never combine a mask
   // and reference images in an OpenAI request.
-  const bool reference_removal = remove && lane && reference_count() > 0;
+  const auto endpointHost = outgoing->base_url().host();
+  const bool hiapiEdit = outgoing->provider() == openai::Provider::Compatible &&
+      (endpointHost == "api.hiapi.sh" || endpointHost == "api.hiapi.ai") &&
+      (request.model == "grok-imagine-image-2.0/image-to-image" || request.model == "grok-imagine/image-to-image");
+  const bool reference_removal = remove && (hiapiEdit || (lane && reference_count() > 0));
   if (remove && !reference_removal) {
     request.edit_mask = sent.mask;
   } else {
@@ -4503,7 +4507,7 @@ void OpenAiImagesDialog::send_image_request(DispatchLane* lane,const openai::Gen
     lane->status += QStringLiteral("\n%2 × %3 px    ·    %1 s").arg(seconds,0,'f',1).arg(dimensions.width()).arg(dimensions.height());
     lane->finished=true; update_dispatch();
   },[this,lane](const QString& error) {
-    lane->status=tr("Failed")+QStringLiteral(" · ")+error;
+    lane->status=tr("Crashed")+QStringLiteral(" · ")+error;
     lane->finished_ms=lane->elapsed.elapsed();
     lane->status+=QStringLiteral("\n%1 s · %2").arg(lane->finished_ms/1000.,0,'f',1)
         .arg(panel_text("Cost unknown","费用未知"));
@@ -4511,13 +4515,19 @@ void OpenAiImagesDialog::send_image_request(DispatchLane* lane,const openai::Gen
   });
 }
 void OpenAiImagesDialog::dispatch_models() {
-  if (busy() || !window_) return;
-  if (window_->openai_target_session_id() < 0) {
+  if (!window_) return;
+  const auto sourceSession = window_->openai_target_session_id();
+  if (sourceSession < 0) {
     show_status(tr("Open a document first."), true);
     return;
   }
-  if (dispatch_results_ && dispatch_results_->property("dealerConfiguring").toBool() &&
-      dispatch_results_->property("dealerSession").toLongLong()==window_->openai_target_session_id()) {
+  const int operation = mode_tabs_->currentIndex()==ConfigTab ? EditTab : mode_tabs_->currentIndex();
+  const bool sameDocument = dispatch_results_ && dispatch_results_->property("dealerSession").toLongLong() == sourceSession;
+  const bool reopen = sameDocument && !dispatch_results_->property("dealerRefresh").toBool() &&
+      dispatch_results_->property("dealerOperation").toInt() == operation &&
+      (dispatch_results_->isVisible() || dispatch_results_->objectName() == "dealerResults");
+  if (busy() && !reopen) return;
+  if (sameDocument && dispatch_results_->property("dealerConfiguring").toBool()) {
     // Keep the board's shared settings unless the user changes them in the tools panel.
     auto* board = dispatch_results_;
     if (board->property("panelExpansion").toInt() != selection_expansion())
@@ -4529,8 +4539,8 @@ void OpenAiImagesDialog::dispatch_models() {
     dispatch_results_->show();dispatch_results_->raise();dispatch_results_->activateWindow();
     return;
   }
-  if (dispatch_results_ && dispatch_results_->isVisible() &&
-      dispatch_results_->property("dealerSession").toLongLong()==window_->openai_target_session_id()) {
+  if (reopen) {
+    dispatch_results_->show();
     dispatch_results_->raise();
     dispatch_results_->activateWindow();
     return;
@@ -4540,9 +4550,8 @@ void OpenAiImagesDialog::dispatch_models() {
   auto* board = new QDialog(this, Qt::Window);
   dispatch_results_ = board;
   auto& dialog = *board;
-  const auto sourceSession = window_->openai_target_session_id();
-  const int operation = mode_tabs_->currentIndex()==ConfigTab ? EditTab : mode_tabs_->currentIndex();
   board->setProperty("dealerSession",qlonglong(sourceSession));
+  board->setProperty("dealerOperation",operation);
   dialog.setWindowFlags(Qt::Dialog | Qt::WindowTitleHint | Qt::WindowCloseButtonHint | Qt::CustomizeWindowHint);
   dialog.setWindowModality(Qt::NonModal);
 #ifdef Q_OS_MACOS
@@ -4927,8 +4936,13 @@ void OpenAiImagesDialog::dispatch_models() {
           "QWidget#dealerFaceContent,.QWidget,QLabel,QCheckBox {background:transparent;color:%1;}"
           "QToolButton,QPushButton {background:transparent;border:0;color:%1;}"
           "QToolButton:checked,QPushButton:checked {background:%1;color:%2;border-radius:3px;}"
-          "QPushButton#dealerResubmit {background:%1;color:%2;font-size:15px;font-weight:600;padding:2px 8px;border-radius:3px;}"
-          "QPushButton#dealerResubmit:hover {background:%4;}"
+          "QPushButton#dealerResubmit, QPushButton#dealerCompactSettings {font-size:12px;font-weight:600;padding:2px 2px;border-radius:5px;}"
+          "QPushButton#dealerResubmit {background:%1;color:%2;border:1px solid %1;}"
+          "QPushButton#dealerResubmit:hover {background:%4;border-color:%4;}"
+          "QPushButton#dealerCompactSettings {background:%5;color:%1;border:1px solid %5;}"
+          "QPushButton#dealerCompactSettings:hover, QPushButton#dealerCompactSettings:focus {border-color:%1;}"
+          "QPushButton#dealerResubmit:focus {border-color:%2;}"
+          "QPushButton#dealerResubmit:disabled {background:%5;color:%1;border-color:%5;}"
           "QLabel#dealerResultRank {background:%5;color:%1;border-radius:3px;padding:2px 4px;}"
           "QLabel#dealerPreviewSpace {background:%3;border-radius:4px;color:%1;}")
           .arg(ink.name(), fill.name(), light ? QStringLiteral("white") : fill.darker(120).name(),
@@ -5009,6 +5023,11 @@ void OpenAiImagesDialog::dispatch_models() {
     QStringList choices=settings.value(account_path(index)+"imageModelChoices").toStringList();
     if (index >= 0 && choices.isEmpty() && account_provider(index)==openai::Provider::OpenAI) choices=openai::image_model_choices();
     if (!choices.contains(model)) choices.prepend(model);
+    if (index >= 0 && account_provider(index) == openai::Provider::Compatible) {
+      const auto host = QUrl(endpoint(index)).host();
+      const QString multi = QStringLiteral("grok-imagine/image-to-image");
+      if ((host == "api.hiapi.sh" || host == "api.hiapi.ai") && !choices.contains(multi)) choices.append(multi);
+    }
     const auto saved=settings.value(versionKey,model).toString();
     versions->setText(choices.contains(saved)?saved:model);
     check->setAccessibleName(versions->text());
@@ -5093,18 +5112,28 @@ void OpenAiImagesDialog::dispatch_models() {
     change->setObjectName("dealerCompactSettings");
     change->setCursor(Qt::PointingHandCursor);
     change->setAutoDefault(false);
-    set_themed_style(*change, QStringLiteral(
-        "QPushButton#dealerCompactSettings {border:1px solid @field_border;border-radius:3px;padding:2px 5px;}"
-        "QPushButton#dealerCompactSettings:hover {background:@button_hover_bg;color:@text_primary;}"));
 
+    auto* spacer = new QWidget(card);
+    const int actionWidth = (defaultCardWidth * 36 / 100) * 2;
+    const auto setActionTitle = [actionWidth](QPushButton* button, const QString& label) {
+      const int available = (actionWidth - 6) / 2 - 6;
+      auto font = button->font();
+      font.setPixelSize(12);
+      font.setWeight(QFont::DemiBold);
+      button->setText(QFontMetrics(font).elidedText(label, Qt::ElideRight, available));
+      button->setAccessibleName(label);
+      button->setToolTip(label);
+    };
+    setActionTitle(change, tr("Back to model settings"));
     const auto showResults = [=](bool show) {
       settingsPane->setVisible(!show);
+      spacer->setVisible(!show);
       mainPreview->setVisible(show);
       resultCaption->setVisible(show);
       resultPosition->setVisible(show);
       tiles->setVisible(show && tiles->count() > 1);
       emptyStrip->setVisible(show && tiles->count() == 1);
-      change->setText(show ? tr("Back to model settings") : tr("Show results"));
+      setActionTitle(change, show ? tr("Back to model settings") : tr("Show results"));
     };
     connect(change, &QPushButton::clicked, card, [=] { showResults(mainPreview->isHidden()); });
     connect(tiles, &QListWidget::currentItemChanged, mainPreview, [=](QListWidgetItem* item) {
@@ -5164,6 +5193,7 @@ void OpenAiImagesDialog::dispatch_models() {
     auto* rank = new QLabel(card);
     rank->setObjectName("dealerResultRank");
     rank->setText(tr("Rank %1").arg(8));
+    rank->setSizePolicy(QSizePolicy::Fixed,QSizePolicy::Fixed);
     auto badgePolicy = rank->sizePolicy();
     badgePolicy.setRetainSizeWhenHidden(true);
     rank->setSizePolicy(badgePolicy);
@@ -5198,25 +5228,28 @@ void OpenAiImagesDialog::dispatch_models() {
     connect(stopPreview,&QPushButton::clicked,cancel,&QPushButton::click);
     auto* retry = new QPushButton(tr("Submit again"),card);
     retry->setObjectName("dealerResubmit");
+    setActionTitle(retry, tr("Submit again"));
     retry->setAutoDefault(false);
+    retry->setProperty("dealerLock", true);
     retry->setCursor(Qt::PointingHandCursor);
     auto* actions = new QWidget(card);
     actions->setObjectName("dealerResultActions");
     auto* actionRow = new QHBoxLayout(actions);
     actionRow->setContentsMargins(0, 0, 0, 0);
     actionRow->setSpacing(6);
-    actionRow->addWidget(retry);
-    actionRow->addWidget(change);
+    actions->setFixedWidth(actionWidth);
+    for (auto* button : {retry, change}) {
+      button->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
+      button->setFixedHeight(25);
+      actionRow->addWidget(button, 1);
+    }
     actions->hide();
-    column->addWidget(actions, 0, Qt::AlignHCenter);
-    auto* spacer = new QWidget(card);
     column->addWidget(spacer, 1);
-    connect(tiles->model(), &QAbstractItemModel::rowsInserted, spacer, &QWidget::hide);
+    column->addWidget(actions, 0, Qt::AlignHCenter);
     const auto resetResults = [=] {
       tiles->clear();
       actions->hide();
       showResults(false);
-      spacer->show();
     };
     cancel->hide();
     connect(cancel,&QPushButton::clicked,board,[this,cancel] {
@@ -5244,7 +5277,8 @@ void OpenAiImagesDialog::dispatch_models() {
     auto model=family==openai::Provider::OpenAI ? model_combo_->currentData().toString()
        : settings.value(account_path(index)+"model",family==openai::Provider::Seedream ? QString::fromLatin1(openai::kSeedreamModel) : QString()).toString();
     add(index,model);
-    for(const auto& extra : settings.value(account_path(index)+"extraModels").toStringList()) if (extra!=model) add(index,extra);
+    const auto extras = settings.value(account_path(index)+"extraModels").toStringList();
+    for (const auto& extra : extras) if (extra != model) add(index,extra);
   }
   for (const auto* role : {"DeepSeek", "Claude", "Kimi", "GLM", "百度文心", "小米 MiMo"})
     add(-1, QString::fromUtf8(role));

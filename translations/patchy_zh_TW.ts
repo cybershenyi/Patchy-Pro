@@ -40197,6 +40197,10 @@ Dashed · reference</source>
         <source>Submit again</source>
         <translation>再次提交</translation>
     </message>
+    <message>
+        <source>Crashed</source>
+        <translation>墜機</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

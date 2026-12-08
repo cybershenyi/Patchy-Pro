@@ -40342,6 +40342,10 @@ Dashed · reference</source>
         <source>Submit again</source>
         <translation>שליחה חוזרת</translation>
     </message>
+    <message>
+        <source>Crashed</source>
+        <translation>המשימה קרסה</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

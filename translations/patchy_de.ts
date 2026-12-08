@@ -40342,6 +40342,10 @@ Gestrichelt · Referenz</translation>
         <source>Submit again</source>
         <translation>Erneut senden</translation>
     </message>
+    <message>
+        <source>Crashed</source>
+        <translation>Abgestürzt</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

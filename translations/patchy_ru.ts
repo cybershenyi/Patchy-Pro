@@ -40487,6 +40487,10 @@ Dashed · reference</source>
         <source>Submit again</source>
         <translation>Отправить снова</translation>
     </message>
+    <message>
+        <source>Crashed</source>
+        <translation>Задача аварийно завершилась</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

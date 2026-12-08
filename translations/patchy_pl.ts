@@ -40487,6 +40487,10 @@ Kreski · odniesienie</translation>
         <source>Submit again</source>
         <translation>Wyślij ponownie</translation>
     </message>
+    <message>
+        <source>Crashed</source>
+        <translation>Awaria zadania</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

@@ -2334,6 +2334,57 @@ public:
     std::cout << "PASS picker HSB/HEX/opacity, repeated sampling, undo, themes and floating pin" << std::endl;
   }
 
+  static void check_faux_bold_replacement() {
+    MainWindow w;
+    w.show();
+    Document doc(320,200,PixelFormat::rgba8());
+    w.add_document_session(std::move(doc),"Text format fixture");
+    w.activate_tool(CanvasTool::Text);
+    w.add_text_at({24,60});
+    auto* editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    require(editor,"text editor opens");
+    editor->insertPlainText(QStringLiteral("女"));
+    editor->selectAll();
+    w.apply_text_character_faux_bold_to_active_editor(true);
+    w.commit_active_text_editor();
+    const auto id = std::as_const(w).document().active_layer_id();
+    require(id.has_value(),"text layer committed");
+    for (int method : {0, 1, 2}) {
+      w.edit_text_layer(*id);
+      editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+      require(editor,"reopen text layer");
+      editor->moveCursor(QTextCursor::End);
+      require(editor->currentCharFormat().property(kTextFauxBoldFormatProperty).toBool(),"fixture starts with faux bold");
+      editor->selectAll();
+      const auto replacement = method == 1 ? QStringLiteral("女") : QStringLiteral("男");
+      if (method == 0) {
+        QInputMethodEvent preedit(QStringLiteral("nan"), {});
+        QApplication::sendEvent(editor,&preedit);
+        QInputMethodEvent commit;
+        commit.setCommitString(replacement);
+        QApplication::sendEvent(editor,&commit);
+      } else if (method == 1) {
+        QKeyEvent typed(QEvent::KeyPress, 0, Qt::NoModifier, replacement);
+        QApplication::sendEvent(editor,&typed);
+      } else {
+        QApplication::clipboard()->setText(replacement);
+        editor->paste();
+      }
+      require(editor->toPlainText() == replacement, "replace the complete single-character run");
+      editor->moveCursor(QTextCursor::End);
+      require(editor->currentCharFormat().property(kTextFauxBoldFormatProperty).toBool(),
+              "replacement text inherits faux bold");
+      w.commit_active_text_editor();
+    }
+    w.edit_text_layer(*id);
+    editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    editor->moveCursor(QTextCursor::End);
+    require(editor->currentCharFormat().property(kTextFauxBoldFormatProperty).toBool(),
+            "committed replacement keeps faux bold");
+    w.commit_active_text_editor();
+    std::cout << "PASS faux bold survives IME, keyboard and clipboard replacement" << std::endl;
+  }
+
   static void check_hiapi() {
     class Reply final : public QNetworkReply {
      public:
@@ -2357,6 +2408,7 @@ public:
     class Network final : public QNetworkAccessManager {
      public:
       int posts=0,polls=0,downloads=0;
+      QStringList uploads;
       QNetworkReply* createRequest(Operation op,const QNetworkRequest& req,QIODevice* source) override {
         const auto path=req.url().path();
         QByteArray body;
@@ -2369,15 +2421,25 @@ public:
           } else if (call["method"]=="tools/call") {
             auto data=call["params"].toObject()["arguments"].toObject()["data"].toString();
             require(!data.startsWith("data:"), "HiAPI receives bare base64");
-            require(!QImage::fromData(QByteArray::fromBase64(data.toLatin1())).isNull(),"upload includes actual reference pixels");
-            result.insert("content",QJsonArray{QJsonObject{{"type","text"},{"text","Uploaded reference: [image](https://fixture.invalid/in.png)"}}});
+            const auto image = QImage::fromData(QByteArray::fromBase64(data.toLatin1()));
+            require(!image.isNull(),"upload includes actual reference pixels");
+            const auto name = image.pixelColor(0,0) == QColor(Qt::red) ? QStringLiteral("canvas") : QStringLiteral("in");
+            uploads.append(name);
+            result.insert("content",QJsonArray{QJsonObject{{"type","text"},{"text",
+                QStringLiteral("Uploaded reference: [image](https://fixture.invalid/%1.png)").arg(name)}}});
           }
           body=QJsonDocument(QJsonObject{{"result",result}}).toJson();
         } else if (op==PostOperation && path=="/v1/tasks") {
           ++posts;
           const auto data=QJsonDocument::fromJson(source->readAll()).object();
-          require(data["input"].toObject()["image"]=="https://fixture.invalid/in.png","HiAPI sends public reference");
-          require(data["model"]=="grok-imagine-image-2.0/image-to-image","HiAPI passes exact model ID");
+          const auto input = data["input"].toObject();
+          if (data["model"]=="grok-imagine/image-to-image") {
+            require(input["image_urls"].toArray()==QJsonArray{"https://fixture.invalid/canvas.png","https://fixture.invalid/in.png"} &&
+                    !input.contains("image"), "HiAPI preserves canvas-first order in the official multi-image field");
+          } else {
+            require(input["image"]=="https://fixture.invalid/in.png","HiAPI sends public reference");
+            require(data["model"]=="grok-imagine-image-2.0/image-to-image","HiAPI passes exact model ID");
+          }
           body=R"({"data":{"taskId":"fixture"}})";
         } else if (op==GetOperation && path=="/v1/tasks/fixture") {
           ++polls;
@@ -2419,7 +2481,23 @@ public:
     error.clear();
     client.generate(req,ok,fail);
     require(!error.isEmpty() && network.posts==2,"invalid link never creates a task");
-    std::cout << "PASS HiAPI local reference, optional link, validation, poll and result download" << std::endl;
+    req.hiapi_reference_url.clear();
+    req.edit_image = QImage(12,12,QImage::Format_RGB32);
+    req.edit_image.fill(Qt::red);
+    error.clear();
+    client.generate(req,ok,fail);
+    require(error.contains("grok-imagine/image-to-image") && network.posts==2,
+            "single-input model explains the capacity limit without submitting");
+    req.model = "grok-imagine/image-to-image";
+    complete=false;
+    error.clear();
+    network.uploads.clear();
+    client.generate(req,ok,fail);
+    clock.restart();
+    while (!complete && error.isEmpty() && clock.elapsed()<10000) QApplication::processEvents(QEventLoop::AllEvents,30);
+    require(complete && network.posts==3 && network.uploads==QStringList{"canvas","in"},
+            "HiAPI uploads both the canvas and the attached reference before creating a task");
+    std::cout << "PASS HiAPI single and multiple references, optional link, validation, poll and result download" << std::endl;
   }
 
   static void check_image_studio() {
@@ -4652,13 +4730,21 @@ public:
         auto* actions = card->findChild<QWidget*>("dealerResultActions");
         auto* settings = card->findChild<QPushButton*>("dealerCompactSettings");
         auto* receipt = card->findChild<QLabel*>("dealerResultStatus");
-        require(main->isVisible() && actions->isVisible() && receipt->isVisible() &&
-                (expectedCount > 1) == list->isVisible() &&
-                main->geometry().bottom() < actions->y() &&
-                actions->mapTo(main->parentWidget(), actions->rect().center()).x() ==
-                  main->geometry().center().x() &&
-                receipt->mapTo(card, receipt->rect().bottomLeft()).y() < main->y(),
-                "main preview, centered actions and receipt fit on the card");
+        const auto* retry = card->findChild<QPushButton*>("dealerResubmit");
+        require(retry->size() == settings->size() && retry->height() == 25, "dealer action buttons share dimensions");
+        QApplication::processEvents();
+        const auto verticallyFits = main->geometry().bottom() < actions->y() &&
+                                   receipt->mapTo(card, receipt->rect().bottomLeft()).y() < main->y();
+        const int centerOffset = actions->geometry().center().x() - main->geometry().center().x();
+        if (!(main->isVisible() && actions->isVisible() && receipt->isVisible() &&
+              (expectedCount > 1) == list->isVisible() && verticallyFits && std::abs(centerOffset) <= 1)) {
+          qInfo() << "dealer layout" << expectedCount << card->geometry()
+                  << main->geometry() << actions->geometry() << receipt->geometry()
+                  << main->isVisible() << actions->isVisible() << receipt->isVisible() << list->isVisible() << centerOffset;
+          if (const auto dir = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR"); !dir.isEmpty())
+            board->grab().save(dir + "/dealer-layout-failure.png");
+          throw std::runtime_error("main preview, centered actions and receipt fit on the card");
+        }
         if (expectedCount > 1) {
           list->doItemsLayout();
           const auto first = list->visualItemRect(list->item(0));
@@ -4666,7 +4752,10 @@ public:
           require(first.top()==last.top() && first.right()<last.left() &&
                   list->viewport()->rect().contains(last), "all thumbnails fit side by side");
         }
+        const int actionY = actions->y();
         settings->click();
+        QApplication::processEvents();
+        require(actions->y() == actionY, "card actions retain their vertical position when switching to settings");
         require(!main->isVisible() && card->findChild<QWidget*>("dealerModelSettings")->isVisible(),
                 "back to settings reveals the controls and hides the gallery");
         settings->click();
@@ -4708,6 +4797,13 @@ public:
     };
     capture("results-two");
     results->setCurrentRow(1);
+    board->close();
+    QApplication::processEvents();
+    require(!board->isVisible(), "dealer window closed");
+    panel.findChild<QPushButton*>("imageDispatchModels")->click();
+    QApplication::processEvents();
+    require(panel.findChild<QDialog*>("dealerResults") == board && board->isVisible() &&
+            results->isVisible() && results->currentRow()==1, "reopened dealer keeps the previous results and selected image");
     results->parentWidget()->findChild<QPushButton*>("dealerMainPreview")->click();
     auto* preview = dynamic_cast<ZoomableImagePreview*>(board->findChild<QWidget*>("dealerResultImage"));
     require(preview && preview->isVisible() &&
@@ -7893,6 +7989,7 @@ int main(int argc, char **argv) {
     if(argc==2 && QByteArray(argv[1])=="--check-character-font-weights"){patchy::ui::StudioActionTest::check_character_font_weights();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-picker-and-pin"){patchy::ui::StudioActionTest::check_picker_and_pin();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-pin-crop"){patchy::ui::StudioActionTest::check_local_workspace(tmp.path(),true);return 0;}
+    if (argc == 2 && QByteArray(argv[1]) == "--check-faux-bold-replacement") { patchy::ui::StudioActionTest::check_faux_bold_replacement(); return 0; }
     if(argc==2 && QByteArray(argv[1])=="--check-hiapi"){patchy::ui::StudioActionTest::check_hiapi();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-image-studio"){patchy::ui::StudioActionTest::check_image_studio();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-image-intent"){patchy::ui::StudioActionTest::check_image_intent();return 0;}

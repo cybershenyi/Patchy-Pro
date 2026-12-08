@@ -22,7 +22,7 @@ Thanks to the open-source community. And to Luo Yonghao's underpants.
 
 **Soft Round brush** dabs are calibrated against an 800 px Photoshop reference, with less work per continuous stroke. Hardness is 0–100%. Very large brushes can still stutter during long strokes. This release does not close the remaining performance gap with Photoshop.
 
-Four refreshed relay cards feature Doubao’s side-swept fringe and Grok’s crimson accents.
+Four refreshed group-portrait cards for custom API endpoints in Poker Dealer feature Doubao’s side-swept fringe and Grok’s burgundy accents.
 
 ![Patchy Pro workspace showing UFO results in Poker Dealer and a photo critique in AI Assistant](docs/images/studio-overview/workspace-en.png)
 

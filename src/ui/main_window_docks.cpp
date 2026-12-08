@@ -1810,6 +1810,11 @@ void MainWindow::create_docks() {
   auto* layer_list = new LayerListWidget(layers_panel);
   layer_list->set_style_transfer_callback(
       [this](LayerId source, LayerId target, bool copy) { transfer_layer_style(source, target, copy); });
+  layer_list->set_style_effect_copy_callbacks(
+      [this](LayerId target, LayerStyleEffect effect) { return can_copy_layer_effect_to(target, effect); },
+      [this](LayerId source, LayerId target, LayerStyleEffect effect, std::size_t index) {
+        copy_layer_effect_to(source, target, effect, index);
+      });
   layer_list->set_drop_finished_callback([this] { handle_layer_drop(); });
   layer_list->set_file_drop_paths_callback(
       [this](const QMimeData* mime_data) { return supported_layer_drop_paths(mime_data); });

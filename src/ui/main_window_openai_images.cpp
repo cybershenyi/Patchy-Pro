@@ -66,6 +66,7 @@
 #include "ui/image_document_io.hpp"
 #include "ui/image_sequence_dialog.hpp"
 #include "ui/main_window.hpp"
+#include "ui/dealer_supplemental_assets.hpp"
 #include "ui/main_window_shared.hpp"
 #include "ui/openai_images.hpp"
 #include "ui/openai_images_dialog.hpp"
@@ -2216,23 +2217,15 @@ void show_studio_result(QWidget* owner, const QImage& image) {
 
 class ImageStudioPreview final : public QWidget {
 public:
-  explicit ImageStudioPreview(QWidget* parent) : QWidget(parent), welcome_timer_(this) {
+  explicit ImageStudioPreview(QWidget* parent) : QWidget(parent) {
     setFocusPolicy(Qt::StrongFocus);
     connect(&movie, &QMovie::frameChanged, this, [this]{ update(); });
-    welcome_timer_.setObjectName("imageStudioIdleRotation");
-    welcome_timer_.setTimerType(Qt::PreciseTimer);
-    welcome_timer_.setInterval(60'000);
-    connect(&welcome_timer_, &QTimer::timeout, this, [this] {
-      welcome_index_ = 1 - welcome_index_;
-      update();
-    });
   }
 
   void setIdle(bool idle) {
     if (idle_ == idle) return;
     idle_ = idle;
-    if (idle_ && isVisible()) startWelcome();
-    else welcome_timer_.stop();
+    update();
   }
   void setPending(const QString& model) {
     const auto brand = model_brand(model);
@@ -2249,18 +2242,29 @@ protected:
   void mouseReleaseEvent(QMouseEvent* e) override {
     if (e->button() == Qt::LeftButton) show_studio_result(this, image);
   }
+  void mouseDoubleClickEvent(QMouseEvent* e) override {
+    if (idle_ && image.isNull() && e->button() == Qt::LeftButton) {
+      if (!welcome_visible_ && welcome_.isNull()) {
+        welcome_ = load_model_artwork(QStringLiteral("studio-welcome-share-rice.webp"));
+      }
+      welcome_visible_ = !welcome_visible_ && !welcome_.isNull();
+      update();
+      e->accept();
+      return;
+    }
+    QWidget::mouseDoubleClickEvent(e);
+  }
   void keyPressEvent(QKeyEvent* e) override {
     if (e->key() == Qt::Key_Space && !image.isNull()) show_studio_result(this, image);
     else QWidget::keyPressEvent(e);
   }
   void hideEvent(QHideEvent* e) override {
-    welcome_timer_.stop();
+    welcome_visible_ = false;
     movie.stop();
     QWidget::hideEvent(e);
   }
   void showEvent(QShowEvent* e) override {
     QWidget::showEvent(e);
-    if (idle_) startWelcome();
     if (!movie.fileName().isEmpty() && movie.isValid()) movie.start();
   }
   void paintEvent(QPaintEvent*) override {
@@ -2276,8 +2280,8 @@ protected:
         }
         return;
       }
-      const auto& image = welcome_[welcome_index_];
-      if (!image.isNull()) {
+      const auto& image = welcome_;
+      if (welcome_visible_ && !image.isNull()) {
         const QRectF viewport = QRectF(rect()).adjusted(1, 1, -1, -1);
         QPainterPath clip;
         clip.addRoundedRect(viewport, 6, 6);
@@ -2289,9 +2293,7 @@ protected:
         painter.drawPixmap(target, image, QRectF(image.rect()));
         return;
       }
-      painter.setPen(palette().color(QPalette::Text));
-      painter.drawText(rect().adjusted(16, 16, -16, -16), Qt::AlignCenter | Qt::TextWordWrap,
-                       property("emptyPreviewText").toString());
+      painter.fillRect(rect(), theme().field_bg_large);
       return;
     }
     const auto scale = image.size().scaled(size() - QSize(20, 20), Qt::KeepAspectRatio);
@@ -2303,24 +2305,9 @@ protected:
   }
 
 private:
-  void startWelcome() {
-    if (welcome_[0].isNull() && welcome_[1].isNull()) {
-      welcome_[0] = load_model_artwork(QStringLiteral("studio-welcome.webp"));
-      welcome_[1] = load_model_artwork(QStringLiteral("studio-welcome-share-rice.webp"));
-    }
-    if (!welcome_[0].isNull() && !welcome_[1].isNull()) {
-      welcome_index_ = QRandomGenerator::global()->bounded(2);
-      welcome_timer_.start();
-    } else {
-      welcome_index_ = welcome_[0].isNull() ? 1 : 0;
-    }
-    update();
-  }
-
-  QTimer welcome_timer_;
-  std::array<QPixmap, 2> welcome_;
-  int welcome_index_ = 0;
+  QPixmap welcome_;
   bool idle_ = true;
+  bool welcome_visible_ = false;
 };
 
 }  // namespace
@@ -2497,6 +2484,15 @@ void MainWindow::open_image_generation_studio() {
   };
   top->addWidget(refresh);
   top->addWidget(configure);
+#if !defined(Q_OS_WASM)
+  auto* supplemental_assets = new QPushButton(tr("Supplemental assets…"), panel);
+  supplemental_assets->setObjectName(QStringLiteral("imageStudioSupplementalAssets"));
+  supplemental_assets->setAutoDefault(false);
+  connect(supplemental_assets, &QPushButton::clicked, panel, [panel] {
+    show_dealer_supplemental_assets(panel);
+  });
+  top->addWidget(supplemental_assets);
+#endif
   layout->addLayout(top);
 
   auto* selectedModels = new QLabel(composer);

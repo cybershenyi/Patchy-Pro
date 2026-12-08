@@ -5,6 +5,7 @@
 
 #include <QHash>
 #include <QLabel>
+#include <QSlider>
 #include <QRegularExpression>
 #include <QRegularExpressionMatch>
 #include <QRegularExpressionMatchIterator>
@@ -116,6 +117,24 @@ void set_themed_style(QWidget& widget, const QString& qss_template) {
   if (auto resolved = apply_theme_tokens(qss_template); resolved != widget.styleSheet()) {
     widget.setStyleSheet(resolved);
   }
+}
+
+void set_panel_slider_style(QSlider& slider) {
+  set_themed_style(slider, QStringLiteral(R"(
+    QSlider { background: transparent; border: none; padding: 0; }
+    QSlider::groove:horizontal {
+      height: 4px; background: @slider_groove_bg; border-radius: 2px;
+    }
+    QSlider::sub-page:horizontal { background: @accent; border-radius: 2px; }
+    QSlider::handle:horizontal {
+      width: 10px; margin: -4px 0; background: @slider_handle_bg;
+      border: 1px solid @slider_handle_border; border-radius: 6px;
+    }
+    QSlider::handle:horizontal:focus { border-color: @accent; }
+    QSlider::handle:horizontal:disabled {
+      background: @field_bg_disabled; border-color: @field_border_disabled;
+    }
+  )"));
 }
 
 void set_themed_label_text(QLabel& label, const QString& text_template) {

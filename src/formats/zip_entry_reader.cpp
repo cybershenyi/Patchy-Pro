@@ -3,6 +3,7 @@
 #include "formats/miniz/miniz.h"
 
 #include <stdexcept>
+#include <utility>
 
 namespace patchy::formats {
 
@@ -59,6 +60,30 @@ std::vector<std::string> ZipEntryReader::entry_names() {
   return names;
 }
 
+std::vector<ZipEntryReader::DirectoryEntry> ZipEntryReader::directory_entries(std::size_t max_name_bytes) {
+  std::vector<DirectoryEntry> entries;
+  auto& zip = impl_->zip;
+  const auto count = mz_zip_reader_get_num_files(&zip);
+  entries.reserve(count);
+  for (mz_uint index = 0; index < count; ++index) {
+    const auto length = mz_zip_reader_get_filename(&zip, index, nullptr, 0);
+    mz_zip_archive_file_stat stat{};
+    if (length == 0 || !mz_zip_reader_file_stat(&zip, index, &stat)) {
+      throw std::runtime_error(impl_->messages.damaged_directory);
+    }
+    if (length - 1 > max_name_bytes) throw std::runtime_error(impl_->messages.too_large);
+    std::string name(length, '\0');
+    if (mz_zip_reader_get_filename(&zip, index, name.data(), length) != length) {
+      throw std::runtime_error(impl_->messages.damaged_directory);
+    }
+    name.pop_back();
+    const auto file_type = (stat.m_external_attr >> 16) & 0170000U;
+    const bool unix_special = file_type != 0 && file_type != 0100000U && file_type != 0040000U;
+    entries.push_back({std::move(name), stat.m_is_directory != 0, unix_special});
+  }
+  return entries;
+}
+
 std::optional<std::vector<std::uint8_t>> ZipEntryReader::extract(const std::string& name, std::uint64_t limit) {
   auto& zip = impl_->zip;
   const auto& messages = impl_->messages;
@@ -80,15 +105,16 @@ std::optional<std::vector<std::uint8_t>> ZipEntryReader::extract(const std::stri
     throw std::runtime_error(messages.damaged_entry);
   }
   if (stat.m_uncomp_size > limit || stat.m_uncomp_size > impl_->limits.max_entry_bytes ||
-      impl_->extracted + stat.m_uncomp_size > impl_->limits.max_total_extracted) {
+      stat.m_uncomp_size > impl_->limits.max_total_extracted - impl_->extracted) {
     throw std::runtime_error(messages.too_large);
   }
+  // Even a damaged entry may spend its entire inflate budget before CRC validation.
+  impl_->extracted += stat.m_uncomp_size;
   std::vector<std::uint8_t> data(static_cast<std::size_t>(stat.m_uncomp_size));
   if (!data.empty() &&
       mz_zip_reader_extract_to_mem(&zip, static_cast<mz_uint>(index), data.data(), data.size(), 0) == MZ_FALSE) {
     throw std::runtime_error(messages.damaged_entry);
   }
-  impl_->extracted += stat.m_uncomp_size;
   return data;
 }
 

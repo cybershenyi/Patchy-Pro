@@ -2382,6 +2382,9 @@ private:
   // (PSD flags bit 5, issue 361); a toggle is not an edit.
   void toggle_layer_effects_expanded(LayerId layer_id);
   void transfer_layer_style(LayerId source_id, LayerId target_id, bool copy);
+  [[nodiscard]] bool layer_accepts_style(LayerId target_id) const;
+  [[nodiscard]] bool can_copy_layer_effect_to(LayerId target_id, LayerStyleEffect effect) const;
+  void copy_layer_effect_to(LayerId source_id, LayerId target_id, LayerStyleEffect effect, std::size_t index);
   void reveal_layer_effects(LayerId layer_id);
   // The Smart Filter rows' disclosure state (issue 361): open by default; adding a filter opens it.
   void toggle_layer_smart_filters_expanded(LayerId layer_id);

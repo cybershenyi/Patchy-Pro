@@ -229,6 +229,129 @@
     </message>
 </context>
 <context>
+    <name>DealerCards</name>
+    <message>
+        <source>Card artwork</source>
+        <translation>卡面</translation>
+    </message>
+    <message>
+        <source>Could not restore the default card.</source>
+        <translation>無法還原預設卡面。</translation>
+    </message>
+    <message>
+        <source>Continue to file selection</source>
+        <translation>繼續選取檔案</translation>
+    </message>
+    <message>
+        <source>This card comes from your local candidate folder. Do not use it without authorization.</source>
+        <translation>此卡面來自本機的候選資料夾。請勿在未獲授權的情況下使用。</translation>
+    </message>
+    <message>
+        <source>Apply card</source>
+        <translation>套用卡面</translation>
+    </message>
+    <message>
+        <source>Choose a readable PNG, JPEG, WebP or BMP still image (at most 12 MiB, 4096 pixels per side and 12 million pixels).</source>
+        <translation>請選取可讀取的 PNG、JPEG、WebP 或 BMP 靜態圖片（不超過 12 MiB，任一邊不超過 4096 像素，總像素數不超過 1200 萬）。</translation>
+    </message>
+    <message>
+        <source>Could not save the card image.</source>
+        <translation>無法儲存卡面圖片。</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Add custom card…</source>
+        <translation>新增自訂卡面…</translation>
+    </message>
+    <message>
+        <source>08 Seed · Original C Revised (local only)…</source>
+        <translation>08 Seed · Original C Revised（僅限本機）…</translation>
+    </message>
+    <message>
+        <source>Restore default card</source>
+        <translation>還原預設卡面</translation>
+    </message>
+    <message>
+        <source>Only use images or packs you own or have permission to use. The selected card stays on this device.</source>
+        <translation>請只使用你擁有或已獲准使用的圖片或素材包。選取的卡面只會儲存在這部裝置上。</translation>
+    </message>
+    <message>
+        <source>Images and ZIP packs</source>
+        <translation>影像與 ZIP 素材包</translation>
+    </message>
+    <message>
+        <source>This pack has no artwork for this card’s model.</source>
+        <translation>此素材包沒有適用於這張卡片對應模型的卡面。</translation>
+    </message>
+    <message>
+        <source>The artwork pack is unreadable, unsafe, or exceeds the size limits.</source>
+        <translation>素材包無法讀取、不安全，或超出大小限制。</translation>
+    </message>
+    <message>
+        <source>Preview a matching image, then apply it to this card only.</source>
+        <translation>預覽相符的圖片，然後只將它套用到這張卡片。</translation>
+    </message>
+    <message>
+        <source>This image could not be previewed.</source>
+        <translation>無法預覽這張圖片。</translation>
+    </message>
+    <message>
+        <source>Supplemental assets</source>
+        <translation>補充素材</translation>
+    </message>
+    <message>
+        <source>No default download is configured. Enter a trusted HTTPS address for a ZIP artwork pack:</source>
+        <translation>尚未設定預設下載網址。請輸入可信的 HTTPS 卡面素材包（ZIP）網址：</translation>
+    </message>
+    <message>
+        <source>Enter a valid HTTPS ZIP address without credentials or a fragment.</source>
+        <translation>請輸入有效的 HTTPS ZIP 下載網址，且勿包含登入憑證或片段識別碼。</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source and replaces any previously downloaded supplemental pack on this device. No cards are changed automatically.</source>
+        <translation>來源：%1
+
+請只下載你已獲准使用的素材。Patchy 無法驗證使用授權。繼續後會連線至此來源，並取代這部裝置上先前下載的補充素材包。不會自動變更任何卡面。</translation>
+    </message>
+    <message>
+        <source>Download ZIP</source>
+        <translation>下載 ZIP</translation>
+    </message>
+    <message>
+        <source>Downloading supplemental assets…</source>
+        <translation>正在下載補充素材…</translation>
+    </message>
+    <message>
+        <source>Could not download the ZIP. Check the HTTPS address. Only GitHub Release asset redirects are allowed.</source>
+        <translation>無法下載 ZIP。請檢查 HTTPS 網址。僅允許重新導向至 GitHub Release 的發行資源。</translation>
+    </message>
+    <message>
+        <source>The downloaded ZIP is unsafe, exceeds the limits, or contains no recognized card artwork.</source>
+        <translation>下載的 ZIP 不安全、超出限制，或未包含可識別的卡面素材。</translation>
+    </message>
+    <message>
+        <source>Could not save the supplemental pack on this device.</source>
+        <translation>無法在這部裝置上儲存補充素材包。</translation>
+    </message>
+    <message>
+        <source>Supplemental pack saved. To use it, right-click a card and choose from supplemental assets. No cards were changed.</source>
+        <translation>已儲存補充素材包。若要使用，請在卡片上按一下滑鼠右鍵，然後選擇「從補充素材選取…」。未變更任何卡面。</translation>
+    </message>
+    <message>
+        <source>Choose local artwork folder…</source>
+        <translation>選取本機素材資料夾…</translation>
+    </message>
+    <message>
+        <source>Choose from supplemental assets…</source>
+        <translation>從補充素材選取…</translation>
+    </message>
+</context>
+<context>
     <name>FillDialog</name>
     <message>
         <source>Foreground Color</source>
@@ -17245,6 +17368,10 @@ Patchy 暫存與復原檔案 %4
         <comment>suggested font and reason</comment>
         <extracomment>Missing Fonts dialog, under the font list after &quot;Suggested:&quot;. %1 is the suggested font, %2 why it is suggested (&quot;similar design&quot;, &quot;same character widths&quot;).</extracomment>
         <translation>%1 (%2)</translation>
+    </message>
+    <message>
+        <source>Large two columns</source>
+        <translation>雙欄大圖</translation>
     </message>
 </context>
 <context>
@@ -39020,6 +39147,10 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Save Beside Reference</source>
         <translation>存回參考圖資料夾</translation>
+    </message>
+    <message>
+        <source>Supplemental assets…</source>
+        <translation>補充素材…</translation>
     </message>
 </context>
 <context>

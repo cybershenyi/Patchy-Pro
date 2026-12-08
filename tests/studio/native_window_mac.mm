@@ -262,7 +262,13 @@ void check_native_dealer(const QString& temp) {
         loading.currentImage().size() != QSize(384, 384) || loading.currentImage().pixelColor(0, 0).alpha() != 0)
       throw std::runtime_error("bundled pixel loading GIF must keep six frames, a transparent canvas and its loop");
   }
-  app_settings().remove("studio/dealerFlipTutorialSeen");
+  const bool readme_capture = qEnvironmentVariableIsSet("PATCHY_TEST_README_DEALER");
+  if (readme_capture) {
+    app_settings().setValue("studio/dealerFlipTutorialSeen", true);
+    ThemeManager::instance().set_preference(ColorSchemePreference::Dark, false);
+  } else {
+    app_settings().remove("studio/dealerFlipTutorialSeen");
+  }
   qputenv("OPENAI_API_KEY", "patchy-fixture-no-network");
   qunsetenv("ARK_API_KEY");
   MainWindow window;
@@ -302,6 +308,20 @@ void check_native_dealer(const QString& temp) {
   QList<QFrame*> visible_cards;
   for (auto* card:board->findChildren<QFrame*>("dealerModel")) if (card->isVisible()) visible_cards.append(card);
   if (visible_cards.size()!=8) throw std::runtime_error("eight default dealer seats");
+  if (readme_capture) {
+    const auto capture = qEnvironmentVariable("PATCHY_TEST_CAPTURE_DIR");
+    board->resize(1408, 1100);
+    for (int i = 0; i < visible_cards.size(); ++i) {
+      auto* choice = visible_cards[i]->findChild<QCheckBox*>();
+      choice->setChecked(i == 0 || i == 2 || i == 5);
+    }
+    QTimer::singleShot(650, &loop, &QEventLoop::quit);
+    loop.exec();
+    if (capture.isEmpty() || !board->grab().save(capture + "/dealer-readme-dark.png")) {
+      throw std::runtime_error("capture the new default dealer cards");
+    }
+    return;
+  }
   auto* capacity = board->findChild<QComboBox*>("dealerSeatCount");
   if (!capacity) throw std::runtime_error("missing seat count");
   for (int count : {1, 2, 3, 4, 5, 6, 7, 8}) {
@@ -403,8 +423,8 @@ void check_native_dealer(const QString& temp) {
       auto& manager = ThemeManager::instance();
       QStringList themes{"light","dark","system"};
       themes.append(bundled_theme_file_names());
+      QHash<QWidget*, QImage> defaultBacks;
       for (const auto& name : themes) {
-
         if (name=="light" || name=="dark" || name=="system") {
           manager.set_preference(name=="system" ? ColorSchemePreference::FollowSystem :
                                  name=="light" ? ColorSchemePreference::Light : ColorSchemePreference::Dark, false);
@@ -439,37 +459,22 @@ void check_native_dealer(const QString& temp) {
             if (shot.isNull() || shot.width()*7/5-shot.height()>3) throw std::runtime_error("card render failed");
           }
           if (!face) {
-            for (const auto& variant : QStringList{"A","C","D","original-seed-A","original-seed-C","original-seed-D"}) {
-              for (auto* card : visible_cards) {
-                auto* cover=card->findChild<QWidget*>("dealerCardBack");
-                const QString brand=QString::fromLatin1(model_brand(cover->accessibleName()).id);
-                if (variant.startsWith("original") && brand!="seed") continue;
-                const auto style=variant.startsWith("original") ? variant : brand+'-'+variant;
-                app_settings().setValue("imageServices/dealerStyle/"+card->property("dealerSeatId").toString(),style);
-              }
-              manager.color_scheme_changed(manager.resolved_scheme());
-              for (auto* card : visible_cards) {
-                auto* cover=card->findChild<QWidget*>("dealerCardBack");
-                const QString brand=QString::fromLatin1(model_brand(cover->accessibleName()).id);
-                if (variant.startsWith("original") && brand!="seed") continue;
-                const auto edges=visibleDealerBack(*cover);
-                const int index=visible_cards.indexOf(card);
-                const auto origin=card->mapTo(board,QPoint());
-                std::printf("EDGES %s %s %d %s %d %d %d %d %d %d\n",
-                    qPrintable(name),qPrintable(variant),index,qPrintable(brand),origin.x(),origin.y(),
-                    edges.x(),edges.y(),edges.width(),edges.height());
-                const QRect body=card->findChild<QFrame*>("dealerFace")->geometry();
-                const auto dpr=cover->devicePixelRatioF();
-                const QRect expected(qRound(body.x()*dpr),qRound(body.y()*dpr),
-                                     qRound(body.width()*dpr),qRound(body.height()*dpr));
-                if (std::max({std::abs(edges.left()-expected.left()),std::abs(edges.right()-expected.right()),
-                              std::abs(edges.top()-expected.top()),std::abs(edges.bottom()-expected.bottom())})>1)
-                  throw std::runtime_error(("visible card edge differs from the face: "+brand+" "+variant).toStdString());
-              }
+            for (auto* card : visible_cards) {
+              auto* cover=card->findChild<QWidget*>("dealerCardBack");
+              const auto edges=visibleDealerBack(*cover);
+              const QRect body=card->findChild<QFrame*>("dealerFace")->geometry();
+              const auto dpr=cover->devicePixelRatioF();
+              const QRect expected(qRound(body.x()*dpr),qRound(body.y()*dpr),
+                                   qRound(body.width()*dpr),qRound(body.height()*dpr));
+              if (std::max({std::abs(edges.left()-expected.left()),std::abs(edges.right()-expected.right()),
+                            std::abs(edges.top()-expected.top()),std::abs(edges.bottom()-expected.bottom())})>1)
+                throw std::runtime_error("default card edge differs from its face");
+              const auto shot=cover->grab().toImage();
+              const auto ink=shot.copy(expected.adjusted(expected.width()/10,expected.height()/10,
+                                                        -expected.width()/10,-expected.height()/10));
+              if (!defaultBacks.contains(card)) defaultBacks.insert(card, ink);
+              else if (defaultBacks.value(card) != ink) throw std::runtime_error("theme changed a model's default card artwork");
             }
-            for (auto* card : visible_cards)
-              app_settings().remove("imageServices/dealerStyle/"+card->property("dealerSeatId").toString());
-            manager.color_scheme_changed(manager.resolved_scheme());
           }
           if (!board->grab().save(capture+"/audit-"+name+(state==2?"-mixed.jpg":face?"-front.jpg":"-back.jpg")))
             throw std::runtime_error("could not capture theme for inspection");

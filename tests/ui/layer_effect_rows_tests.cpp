@@ -70,6 +70,14 @@ public:
   static void drop_smart_filter(LayerListWidget& list, QDropEvent& event) {
     list.drop_smart_filter(&event, &list);
   }
+
+  static void drive_style_drag(LayerListWidget& list, std::function<void(const QMimeData*)> driver) {
+    list.style_drag_driver_for_testing_ = std::move(driver);
+  }
+
+  static void drop_layer_style(LayerListWidget& list, QDropEvent& event) {
+    list.drop_layer_style(&event, &list);
+  }
 };
 
 }  // namespace patchy::ui
@@ -492,9 +500,8 @@ void ui_layer_effect_rows_align_under_the_layer_styles_eye() {
   CHECK(aligned());
 }
 
-// A Smart Object with Smart Filters and a layer style (GitHub issue 349): the "Smart Filters"
-// eye and each filter's eye sit in the Layer Styles eye column, the names under "Layer Styles",
-// and a click where a filter's eye is drawn toggles that filter.
+// The headers align (GitHub issue 349), and both sets of child eyes and names
+// sit one level deeper. Clicking the newly indented eye still toggles the filter.
 void ui_layer_smart_filter_eyes_align_with_layer_style_eyes() {
   ColorSchemeRestorer restore_scheme;
   ColorSchemeRestorer::apply(patchy::ui::ColorSchemePreference::Dark);
@@ -559,17 +566,21 @@ void ui_layer_smart_filter_eyes_align_with_layer_style_eyes() {
                 << ", layer styles eye x " << styles_eye << " label x " << styles_label << '\n';
     }
     for (auto* entry : effect_entries) {
-      ok = ok && left_of(entry->findChild<QToolButton*>(QStringLiteral("layerEffectVisibilityButton"))) == styles_eye + 16;
+      ok = ok &&
+           left_of(entry->findChild<QToolButton*>(QStringLiteral("layerEffectVisibilityButton"))) == styles_eye + 16 &&
+           left_of(entry->findChild<QLabel*>(QStringLiteral("layerEffectEntryLabel"))) == styles_label + 16;
     }
+    const auto stack_more_x =
+        left_of(current->findChild<QToolButton*>(QStringLiteral("layerSmartFiltersMoreButton")));
     for (auto* entry : filter_entries) {
       const auto eye = left_of(entry->findChild<QToolButton*>(QStringLiteral("layerSmartFilterVisibilityButton")));
       const auto label = left_of(entry->findChild<QLabel*>(QStringLiteral("layerSmartFilterEntryLabel")));
       auto* more = entry->findChild<QToolButton*>(QStringLiteral("layerSmartFilterMoreButton"));
-      if (more == nullptr || more->mapTo(viewport, QPoint()).x() + more->width() > viewport->width()) {
-        std::cerr << "smart filter entry More button is outside the list\n";
+      if (more == nullptr || left_of(more) != stack_more_x || left_of(more) + more->width() > viewport->width()) {
+        std::cerr << "smart filter entry More button is not aligned with the stack More button\n";
         ok = false;
       }
-      if (eye != styles_eye || label != styles_label) {
+      if (eye != styles_eye + 16 || label != styles_label + 16) {
         std::cerr << "smart filter entry eye x " << eye << " label x " << label << ", layer styles eye x "
                   << styles_eye << " label x " << styles_label << '\n';
         ok = false;
@@ -704,6 +715,145 @@ void ui_layer_smart_filter_alt_drag_copies_entry_and_parameters() {
   CHECK(matches_entry(destination[0], target_entry));
   CHECK(matches_entry(destination[1], expected));
   CHECK(matches_entry(destination[2], expected));
+}
+
+void ui_layer_effect_alt_drag_appends_one_instance_across_layer_types() {
+  using patchy::ui::LayerListWidgetTestAccess;
+  using patchy::ui::MainWindowTestAccess;
+  const auto source_name = QStringLiteral("Badge");
+  const auto folder_name = QStringLiteral("Styled folder");
+  auto document = styled_document(true);
+  const auto badge_id = document.layers().back().id();
+  const auto folder_id = document.allocate_layer_id();
+  patchy::Layer folder(folder_id, "Styled folder", patchy::LayerKind::Group);
+  folder.children().emplace_back(document.allocate_layer_id(), "Folder contents",
+                                 solid_pixels(10, 10, patchy::PixelFormat::rgba8(), QColor(50, 70, 150)));
+  patchy::LayerDropShadow shadow;
+  shadow.enabled = true;
+  shadow.use_global_light = false;
+  shadow.distance = 3.0F;
+  folder.layer_style().drop_shadows.push_back(shadow);
+  folder.layer_style().blend_clipped_elements = false;
+  patchy::LayerSatin satin;
+  satin.enabled = true;
+  folder.layer_style().satins.push_back(satin);
+  document.add_layer(std::move(folder));
+  shadow.distance = 9.0F;
+  document.find_layer(badge_id)->layer_style().drop_shadows.push_back(shadow);
+  shadow.distance = 17.0F;
+  document.find_layer(badge_id)->layer_style().drop_shadows.push_back(shadow);
+
+  patchy::ui::MainWindow window;
+  show_window(window);
+  window.add_document_session(std::move(document), QStringLiteral("Cross-type Layer Styles"));
+  QApplication::processEvents();
+  select_named_layer(window, source_name);
+  auto* list = static_cast<patchy::ui::LayerListWidget*>(window.findChild<QListWidget*>(QStringLiteral("layerList")));
+  CHECK(list != nullptr);
+  if (effect_entry_row(*badge_row(*list), QStringLiteral("Drop Shadow")) == nullptr) {
+    expand_effects(*list);
+  }
+  const auto& doc = MainWindowTestAccess::document(window);
+  const auto style = [&](patchy::LayerId id) -> const patchy::LayerStyle& {
+    return doc.find_layer(id)->layer_style();
+  };
+  const auto undo_before = MainWindowTestAccess::active_session_undo_depth(window);
+  int drops = 0;
+  Qt::DropAction expected_action = Qt::CopyAction;
+  LayerListWidgetTestAccess::drive_style_drag(*list, [&](const QMimeData* mime) {
+    auto* item = require_layer_item(*list, folder_name);
+    list->scrollToItem(item);
+    const auto bounds = list->visualItemRect(item);
+    const QPoint position(bounds.center().x(), bounds.top() + 20);
+    // The individual-effect drag stays a copy even when Option is released.
+    QDropEvent drop(QPointF(position), Qt::CopyAction | Qt::MoveAction, mime, Qt::LeftButton, Qt::NoModifier);
+    LayerListWidgetTestAccess::drop_layer_style(*list, drop);
+    CHECK(drop.isAccepted() && drop.dropAction() == expected_action);
+    ++drops;
+  });
+  const auto drag = [&](bool whole_style, Qt::KeyboardModifiers modifiers) {
+    auto* source = require_layer_item(*list, source_name);
+    list->scrollToItem(source, QAbstractItemView::PositionAtCenter);
+    QApplication::processEvents();
+    auto* row = list->itemWidget(source);
+    CHECK(row != nullptr);
+    auto* label = row->findChild<QLabel*>(QStringLiteral("layerEffectsLabel"));
+    if (!whole_style) {
+      label = nullptr;
+      for (auto* entry : row->findChildren<QWidget*>(QStringLiteral("layerEffectEntryRow"))) {
+        auto* candidate = entry->findChild<QLabel*>(QStringLiteral("layerEffectEntryLabel"));
+        if (candidate != nullptr && candidate->text() == QStringLiteral("Drop Shadow") &&
+            entry->property("layerEffectIndex").toULongLong() == 1U) {
+          label = candidate;
+          break;
+        }
+      }
+    }
+    CHECK(label != nullptr && label->isVisible());
+    const auto start = label->mapToGlobal(label->rect().center());
+    const auto end = start + QPoint(0, QApplication::startDragDistance() + 1);
+    const auto send = [&](QEvent::Type type, QPoint global, Qt::MouseButton button, Qt::MouseButtons buttons) {
+      QMouseEvent event(type, QPointF(label->mapFromGlobal(global)), QPointF(global), button, buttons, modifiers);
+      QApplication::sendEvent(label, &event);
+    };
+    CHECK(list->viewport()->rect().contains(list->viewport()->mapFromGlobal(start)));
+    send(QEvent::MouseButtonPress, start, Qt::LeftButton, Qt::LeftButton);
+    send(QEvent::MouseMove, end, Qt::NoButton, Qt::LeftButton);
+    send(QEvent::MouseButtonRelease, end, Qt::LeftButton, Qt::NoButton);
+    QApplication::processEvents();
+  };
+  const auto appended = [](const patchy::LayerStyle& result) {
+    CHECK(result.drop_shadows.size() == 2U);
+    CHECK(result.drop_shadows[0].distance == 3.0F && result.drop_shadows[1].distance == 17.0F);
+    CHECK(result.satins.size() == 1U && result.strokes.empty() && result.color_overlays.empty());
+    CHECK(!result.blend_clipped_elements);
+  };
+  drag(false, Qt::NoModifier);
+  CHECK(drops == 0 && MainWindowTestAccess::active_session_undo_depth(window) == undo_before);
+  drag(false, Qt::AltModifier);
+  CHECK(drops == 1 && MainWindowTestAccess::active_session_undo_depth(window) == undo_before + 1);
+  appended(style(folder_id));
+  CHECK(style(badge_id).drop_shadows.size() == 2U && style(badge_id).drop_shadows[1].distance == 17.0F);
+  CHECK(style(badge_id).strokes.size() == 1U && style(badge_id).color_overlays.size() == 1U);
+  MainWindowTestAccess::undo(window);
+  CHECK(style(folder_id).drop_shadows.size() == 1U && style(folder_id).drop_shadows[0].distance == 3.0F);
+  MainWindowTestAccess::redo(window);
+  appended(style(folder_id));
+
+  ensure_artifact_dir();
+  const auto path = patchy::ui::to_filesystem_path(QDir(QStringLiteral("test-artifacts")).absoluteFilePath(
+      QStringLiteral("layer-effect-alt-drag-multi-shadow.psd")));
+  patchy::psd::DocumentIo::write_layered_rgb8_file(doc, path);
+  const auto reread = patchy::psd::DocumentIo::read_file(path);
+  const auto saved_folder = std::find_if(reread.layers().begin(), reread.layers().end(), [](const auto& layer) {
+    return layer.name() == "Styled folder";
+  });
+  CHECK(saved_folder != reread.layers().end() && saved_folder->kind() == patchy::LayerKind::Group);
+  appended(saved_folder->layer_style());
+
+  // The explicit whole-style drag still moves, replaces, and keeps the target's blending options.
+  expected_action = Qt::MoveAction;
+  drag(true, Qt::NoModifier);
+  CHECK(drops == 2);
+  CHECK(style(badge_id).effect_count() == 0U);
+  CHECK(style(folder_id).drop_shadows.size() == 2U && style(folder_id).drop_shadows[0].distance == 9.0F);
+  CHECK(style(folder_id).satins.empty() && style(folder_id).strokes.size() == 1U);
+  CHECK(!style(folder_id).blend_clipped_elements);
+
+  // Explicit Copy/Paste Layer Style still replaces, in the opposite direction (group to pixel).
+  MainWindowTestAccess::undo(window);
+  CHECK(style(badge_id).strokes.size() == 1U);
+  select_named_layer(window, folder_name);
+  auto* copy = require_action(window, "layerCopyStyleAction");
+  CHECK(copy->isEnabled());
+  copy->trigger();
+  select_named_layer(window, source_name);
+  auto* paste = require_action(window, "layerPasteStyleAction");
+  CHECK(paste->isEnabled());
+  paste->trigger();
+  QApplication::processEvents();
+  appended(style(badge_id));
+  appended(style(folder_id));
 }
 
 // The Smart Filters header has a disclosure arrow like Layer Styles (issue 361). Photoshop's
@@ -2049,6 +2199,8 @@ std::vector<patchy::test::TestCase> layer_effect_rows_tests() {
       {"ui_layer_smart_filter_alt_drag_copies_entry_and_parameters",
        ui_layer_smart_filter_alt_drag_copies_entry_and_parameters},
       {"ui_layer_smart_filter_rows_collapse_and_save_state", ui_layer_smart_filter_rows_collapse_and_save_state},
+      {"ui_layer_effect_alt_drag_appends_one_instance_across_layer_types",
+       ui_layer_effect_alt_drag_appends_one_instance_across_layer_types},
       {"ui_layer_effect_row_context_menu_edits_hides_and_deletes",
        ui_layer_effect_row_context_menu_edits_hides_and_deletes},
       {"ui_layer_effect_rows_toggle_effects_and_render", ui_layer_effect_rows_toggle_effects_and_render},

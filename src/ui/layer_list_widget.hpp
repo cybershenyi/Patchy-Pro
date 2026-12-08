@@ -41,6 +41,8 @@ class QWheelEvent;
 
 namespace patchy::ui {
 
+enum class LayerStyleEffect;
+
 inline constexpr int kLayerIdRole = Qt::UserRole;
 inline constexpr int kLayerDepthRole = Qt::UserRole + 1;
 inline constexpr int kLayerIsGroupRole = Qt::UserRole + 2;
@@ -78,6 +80,11 @@ public:
   }
   void set_style_transfer_callback(std::function<void(LayerId, LayerId, bool)> callback) {
     transfer_style_ = std::move(callback);
+  }
+  void set_style_effect_copy_callbacks(std::function<bool(LayerId, LayerStyleEffect)> can_copy,
+                                       std::function<void(LayerId, LayerId, LayerStyleEffect, std::size_t)> copy) {
+    can_copy_style_effect_ = std::move(can_copy);
+    copy_style_effect_ = std::move(copy);
   }
   void set_drop_finished_callback(std::function<void()> callback);
   // Stamped on every drag's mime data (kLayerDragSourceSessionMimeType) so a
@@ -190,6 +197,8 @@ private:
 
   void start_drag(Qt::DropActions supported_actions, Qt::KeyboardModifiers modifiers);
   void drop_smart_filter(QDropEvent* event, const QObject* source_widget);
+  void drop_layer_style(QDropEvent* event, const QObject* source_widget);
+  [[nodiscard]] LayerId style_drop_target_at(QPoint viewport_position) const;
 
   struct DropTarget {
     std::optional<LayerId> layer_id;
@@ -319,8 +328,17 @@ private:
   std::function<void(const QMimeData*)> smart_filter_drag_driver_for_testing_;
   std::function<void(LayerId, LayerId, bool)> transfer_mask_;
   std::optional<LayerId> dragged_mask_;
-  std::optional<LayerId> dragged_style_;
+  struct StyleDrag {
+    LayerId source;
+    std::int64_t session;
+    std::optional<LayerStyleEffect> effect;
+    std::size_t index{0};
+  };
+  std::optional<StyleDrag> dragged_style_;
   std::function<void(LayerId, LayerId, bool)> transfer_style_;
+  std::function<bool(LayerId, LayerStyleEffect)> can_copy_style_effect_;
+  std::function<void(LayerId, LayerId, LayerStyleEffect, std::size_t)> copy_style_effect_;
+  std::function<void(const QMimeData*)> style_drag_driver_for_testing_;
   std::int64_t drag_source_session_id_{0};
   std::optional<DropTarget> drop_preview_;
   QWidget* insertion_indicator_{nullptr};

@@ -2535,9 +2535,14 @@ bool MainWindow::can_edit_layer_styles() const {
   const auto& doc = std::as_const(document());
   const auto ids = selected_or_active_layer_ids();
   return std::any_of(ids.begin(), ids.end(), [&](LayerId id) {
-    return doc.find_layer(id) != nullptr && !layer_is_effectively_locked(doc.layers(), id) &&
-           !layer_is_document_background(id);
+    return layer_accepts_style(id) && !layer_is_effectively_locked(doc.layers(), id);
   });
+}
+
+bool MainWindow::layer_accepts_style(LayerId target_id) const {
+  // Styles belong to the layer, independently of its pixel/content kind or Smart Filters.
+  return has_active_document() && document().find_layer(target_id) != nullptr &&
+         !layer_is_document_background(target_id);
 }
 
 const Layer* MainWindow::document_background_layer() const {
@@ -4051,7 +4056,7 @@ void MainWindow::copy_active_layer_style() {
     return;
   }
 
-  const auto* layer = document().find_layer(ids.front());
+  const auto* layer = std::as_const(document()).find_layer(ids.front());
   if (layer == nullptr) {
     refresh_layer_style_action_states();
     return;
@@ -4094,7 +4099,7 @@ void MainWindow::transfer_layer_style(LayerId source_id, LayerId target_id, bool
     show_status_error(tr("Layer is locked."));
     return;
   }
-  if (layer_is_document_background(target_id)) {
+  if (!layer_accepts_style(target_id)) {
     show_status_error(tr("The Background layer cannot have layer styles"));
     return;
   }
@@ -4124,6 +4129,63 @@ void MainWindow::transfer_layer_style(LayerId source_id, LayerId target_id, bool
   canvas_->document_changed();
 }
 
+bool MainWindow::can_copy_layer_effect_to(LayerId target_id, LayerStyleEffect effect) const {
+  if (preview_dialog_edit_locked() || !layer_accepts_style(target_id)) {
+    return false;
+  }
+  const auto& doc = document();
+  return !layer_is_effectively_locked(doc.layers(), target_id) &&
+         (effect != LayerStyleEffect::BevelEmboss || doc.find_layer(target_id)->layer_style().bevels.empty());
+}
+
+void MainWindow::copy_layer_effect_to(LayerId source_id, LayerId target_id, LayerStyleEffect effect,
+                                     std::size_t index) {
+  if (source_id == target_id || !can_copy_layer_effect_to(target_id, effect)) {
+    return;
+  }
+  const auto& doc = std::as_const(document());
+  const auto* source = doc.find_layer(source_id);
+  if (!source) {
+    return;
+  }
+  // Only append the dragged instance. Blending options, the master eye, and all
+  // existing effects belong to the destination and must not change.
+  auto next = doc.find_layer(target_id)->layer_style();
+  const auto append = [&](auto member) {
+    const auto& instances = source->layer_style().*member;
+    if (index >= instances.size()) {
+      return false;
+    }
+    (next.*member).push_back(instances[index]);
+    return true;
+  };
+  bool copied = false;
+  switch (effect) {
+    case LayerStyleEffect::BevelEmboss: copied = append(&LayerStyle::bevels); break;
+    case LayerStyleEffect::Stroke: copied = append(&LayerStyle::strokes); break;
+    case LayerStyleEffect::InnerShadow: copied = append(&LayerStyle::inner_shadows); break;
+    case LayerStyleEffect::InnerGlow: copied = append(&LayerStyle::inner_glows); break;
+    case LayerStyleEffect::Satin: copied = append(&LayerStyle::satins); break;
+    case LayerStyleEffect::ColorOverlay: copied = append(&LayerStyle::color_overlays); break;
+    case LayerStyleEffect::GradientOverlay: copied = append(&LayerStyle::gradient_fills); break;
+    case LayerStyleEffect::PatternOverlay: copied = append(&LayerStyle::pattern_overlays); break;
+    case LayerStyleEffect::OuterGlow: copied = append(&LayerStyle::outer_glows); break;
+    case LayerStyleEffect::DropShadow: copied = append(&LayerStyle::drop_shadows); break;
+  }
+  if (!copied) {
+    return;
+  }
+  push_undo_snapshot(tr("Layer style"));
+  auto* target = document().find_layer(target_id);
+  clear_layer_psd_style_source(*target);  // Stale lmfx would take precedence over authored effects in PSD.
+  target->layer_style() = std::move(next);
+  reveal_layer_effects(target_id);
+  refresh_layer_list();
+  refresh_layer_thumbnails();
+  refresh_layer_controls();
+  canvas_->document_changed();
+}
+
 void MainWindow::paste_layer_style_to_selected_layers() {
   if (!has_active_document() || !layer_style_clipboard_.has_value()) {
     refresh_layer_style_action_states();
@@ -4133,9 +4195,8 @@ void MainWindow::paste_layer_style_to_selected_layers() {
   const auto ids = selected_or_active_layer_ids();
   std::vector<LayerId> targets;
   targets.reserve(ids.size());
-  const auto& doc = document();
   for (const auto id : ids) {
-    if (doc.find_layer(id) != nullptr && !layer_is_document_background(id)) {
+    if (layer_accepts_style(id)) {
       targets.push_back(id);
     }
   }
@@ -4649,7 +4710,7 @@ void MainWindow::refresh_layer_style_action_states() {
         continue;
       }
       ++valid_layer_count;
-      paste_target_count += layer_is_document_background(id) ? 0 : 1;
+      paste_target_count += layer_accepts_style(id) ? 1 : 0;
       can_delete = can_delete || !layer->layer_style().empty();
     }
     can_copy = ids.size() == 1U && valid_layer_count == 1;

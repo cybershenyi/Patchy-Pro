@@ -22,7 +22,7 @@ Thanks to the open-source community. And to Luo Yonghao's underpants.
 
 **Soft Round brush** dabs are calibrated against an 800 px Photoshop reference, with less work per continuous stroke. Hardness is 0–100%. Very large brushes can still stutter during long strokes. This release does not close the remaining performance gap with Photoshop.
 
-Four refreshed group-portrait cards for custom API endpoints in Poker Dealer feature Doubao’s side-swept fringe and Grok’s burgundy accents.
+Poker Dealer uses the same default cards in every theme. You can customize or reset each card independently.
 
 ![Patchy Pro workspace showing UFO results in Poker Dealer and a photo critique in AI Assistant](docs/images/studio-overview/workspace-en.png)
 
@@ -46,16 +46,11 @@ The Properties panel brings together fills, strokes, corner radii and typography
 
 ## AI image tools and Poker Dealer
 
-<table>
-  <tr>
-    <td width="50%" align="center"><a href="docs/releases/images/studio63-image-studio-dark.png"><img src="docs/releases/images/studio63-image-studio-dark.png" alt="AI image tools" width="100%"></a><br><strong>AI image tools</strong></td>
-    <td width="50%" align="center"><a href="docs/releases/images/studio63-dealer-dark.png"><img src="docs/releases/images/studio63-dealer-dark.png" alt="Poker Dealer" width="100%"></a><br><strong>Poker Dealer</strong></td>
-  </tr>
-</table>
+![Patchy Pro 1.49.72: Image Studio’s blank preview and the new Poker Dealer cards side by side](docs/images/studio-overview/image-studio-and-dealer-14972.webp)
 
 Make a canvas selection, open Poker Dealer and configure your image accounts. Add references and a prompt, flip the cards you want to use, then deal. Each selected model returns its results to separate layers. API charges are handled by your chosen provider.
 
-The Doubao card offers Miss Doubao (short black hair and a red scarf) and the Seed character holding a plush. Choose one to eight seats at the top of Poker Dealer. Hold and drag a card to move its seat. Its context menu lets you switch artwork or use a different model. The model name opens the available versions for the current account.
+Choose one to eight seats at the top of Poker Dealer. Hold and drag a card to move its seat. Its context menu lets you switch artwork or use a different model. The model name opens the available versions for the current account.
 
 ## 💥 Big Bang and Ultimate Big Bang
 

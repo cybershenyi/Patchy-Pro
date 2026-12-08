@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.26)
 
 project(
   Patchy
-  VERSION 1.49.71
+  VERSION 1.49.72
   DESCRIPTION "A native, PSD-oriented image editor foundation"
   LANGUAGES CXX
 )
@@ -2630,25 +2630,20 @@ exec \"$(dirname \"$(readlink -f \"$0\")\")/patchy\" --mcp-connector \"$@\"
           COMMAND ${CMAKE_COMMAND} -E copy_if_different "${PROJECT_SOURCE_DIR}/src/filters/gmic/pocketfft/LICENSE.md"
                   "$<TARGET_BUNDLE_CONTENT_DIR:patchy>/Resources/licenses/pocketfft-LICENSE.md")
       endif()
-      set(PATCHY_MODEL_PORTRAITS_DIR "${PROJECT_SOURCE_DIR}/resources/model-portraits" CACHE PATH "Optional local model portrait artwork")
-      set(patchy_model_portrait_commands)
-      set(patchy_model_portrait_files)
-      if(IS_DIRECTORY "${PATCHY_MODEL_PORTRAITS_DIR}")
-        file(GLOB patchy_model_portrait_files CONFIGURE_DEPENDS "${PATCHY_MODEL_PORTRAITS_DIR}/*.png" "${PATCHY_MODEL_PORTRAITS_DIR}/*.webp")
-        file(GLOB bundled_portraits CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/resources/model-portraits/*.webp")
-        foreach(portrait IN LISTS bundled_portraits)
-          get_filename_component(stem "${portrait}" NAME_WE)
-          list(REMOVE_ITEM patchy_model_portrait_files "${PATCHY_MODEL_PORTRAITS_DIR}/${stem}.png" "${PATCHY_MODEL_PORTRAITS_DIR}/${stem}.webp")
-          list(APPEND patchy_model_portrait_files "${portrait}")
-        endforeach()
-        if(patchy_model_portrait_files)
-          list(APPEND patchy_model_portrait_commands
-            COMMAND ${CMAKE_COMMAND} -E make_directory
-                    "$<TARGET_BUNDLE_CONTENT_DIR:patchy>/Resources/Model Portraits"
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${patchy_model_portrait_files}
-                    "$<TARGET_BUNDLE_CONTENT_DIR:patchy>/Resources/Model Portraits")
-        endif()
-      endif()
+      # Only stage the current default deck, its decorative overlays, and the
+      # single Studio preview. Per-user candidates are outside the bundle.
+      file(GLOB patchy_model_portrait_files CONFIGURE_DEPENDS
+           "${PROJECT_SOURCE_DIR}/resources/dealer-default-cards/*.webp"
+           "${PROJECT_SOURCE_DIR}/resources/model-portraits/front-*.webp")
+      list(APPEND patchy_model_portrait_files
+        "${PROJECT_SOURCE_DIR}/resources/model-portraits/seed-C.webp"
+        "${PROJECT_SOURCE_DIR}/resources/model-portraits/studio-welcome-share-rice.webp"
+        "${PROJECT_SOURCE_DIR}/resources/dealer-default-cards/NOTICE.md")
+      set(patchy_model_portrait_commands
+        COMMAND ${CMAKE_COMMAND} -E rm -rf "$<TARGET_BUNDLE_CONTENT_DIR:patchy>/Resources/Model Portraits"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:patchy>/Resources/Model Portraits"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${patchy_model_portrait_files}
+                "$<TARGET_BUNDLE_CONTENT_DIR:patchy>/Resources/Model Portraits")
       file(GLOB PATCHY_STUDIO_AMBIENCE_FILES CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/packaging/studio-ambience/*")
       add_custom_command(
         OUTPUT "${PATCHY_BUNDLE_RESOURCES_STAMP}"

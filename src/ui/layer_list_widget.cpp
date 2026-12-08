@@ -1594,16 +1594,45 @@ void LayerListWidget::start_drag(Qt::DropActions supported_actions, Qt::Keyboard
     const auto contains_start = [&](QWidget* region) {
       return region && region->isVisible() && region->rect().contains(region->mapFromGlobal(global_pos));
     };
+    const auto style_source = static_cast<LayerId>(origin->data(kLayerIdRole).toULongLong());
     if (contains_start(row->findChild<QWidget*>(QStringLiteral("layerEffectsRow"))) ||
         contains_start(row->findChild<QWidget*>(QStringLiteral("layerFxBadgeButton")))) {
+      dragged_style_ = StyleDrag{style_source, drag_source_session_id_, std::nullopt};
+    } else {
+      for (auto* entry : row->findChildren<QWidget*>(QStringLiteral("layerEffectEntryRow"))) {
+        if (!contains_start(entry)) {
+          continue;
+        }
+        // The threshold-crossing event carries Alt (Option on macOS).
+        // An individual effect drag is copy-only, even if Alt is released later.
+        if (!modifiers.testFlag(Qt::AltModifier)) {
+          drag_anchor_layer_id_.reset();
+          pending_single_select_on_release_ = false;
+          return;
+        }
+        dragged_style_ = StyleDrag{
+            style_source, drag_source_session_id_,
+            static_cast<LayerStyleEffect>(entry->property("layerEffectKind").toInt()),
+            static_cast<std::size_t>(entry->property("layerEffectIndex").toULongLong())};
+        break;
+      }
+    }
+    if (dragged_style_) {
       drag_anchor_layer_id_.reset();
       pending_single_select_on_release_ = false;
-      dragged_style_ = origin->data(kLayerIdRole).toULongLong();
-      auto* mime = new QMimeData;
+      auto mime = std::make_unique<QMimeData>();
       mime->setData("application/x-patchy-layer-style", QByteArrayLiteral("1"));
-      QDrag drag(this);
-      drag.setMimeData(mime);
-      drag.exec(Qt::MoveAction | Qt::CopyAction, Qt::MoveAction);
+      if (style_drag_driver_for_testing_) {
+        style_drag_driver_for_testing_(mime.get());
+      } else {
+        QDrag drag(this);
+        drag.setMimeData(mime.release());
+        if (dragged_style_->effect) {
+          drag.exec(Qt::CopyAction);
+        } else {
+          drag.exec(Qt::MoveAction | Qt::CopyAction, Qt::MoveAction);
+        }
+      }
       dragged_style_.reset();
       stop_auto_scroll();
       clear_drop_preview();
@@ -1693,7 +1722,8 @@ void LayerListWidget::dragEnterEvent(QDragEnterEvent* event) {
       event->ignore();
       return;
     }
-    event->setDropAction(event->modifiers().testFlag(Qt::AltModifier) ? Qt::CopyAction : Qt::MoveAction);
+    const bool copy = dragged_style_->effect.has_value() || event->modifiers().testFlag(Qt::AltModifier);
+    event->setDropAction(copy ? Qt::CopyAction : Qt::MoveAction);
     event->accept();
     return;
   }
@@ -1748,16 +1778,13 @@ void LayerListWidget::dragMoveEvent(QDragMoveEvent* event) {
     }
     const auto position = drop_viewport_position(*event);
     update_auto_scroll(position);
-    const auto* row = itemAt(position);
-    const auto target = row ? row->data(kLayerIdRole).toULongLong() : 0;
-    if (!target || target == *dragged_style_) {
-      clear_drop_preview();
+    update_drop_preview(position);
+    if (!drop_preview_) {
       event->ignore();
       return;
     }
-    drop_preview_ = DropTarget{target, LayerDropPosition::OnItem};
-    update_drop_preview_widgets();
-    event->setDropAction(event->modifiers().testFlag(Qt::AltModifier) ? Qt::CopyAction : Qt::MoveAction);
+    const bool copy = dragged_style_->effect.has_value() || event->modifiers().testFlag(Qt::AltModifier);
+    event->setDropAction(copy ? Qt::CopyAction : Qt::MoveAction);
     event->accept();
     return;
   }
@@ -1815,6 +1842,48 @@ void LayerListWidget::dragLeaveEvent(QDragLeaveEvent* event) {
   event->accept();
 }
 
+LayerId LayerListWidget::style_drop_target_at(QPoint viewport_position) const {
+  const auto* row = itemAt(viewport_position);
+  const auto target = row ? row->data(kLayerIdRole).toULongLong() : 0;
+  if (!dragged_style_ || dragged_style_->session != drag_source_session_id_ ||
+      !target || target == dragged_style_->source) {
+    return 0;
+  }
+  if (const auto effect = dragged_style_->effect;
+      effect && (!can_copy_style_effect_ || !can_copy_style_effect_(target, *effect))) {
+    return 0;
+  }
+  return target;
+}
+
+void LayerListWidget::drop_layer_style(QDropEvent* event, const QObject* source_widget) {
+  if (source_widget != this || !dragged_style_) {
+    event->ignore();
+    return;
+  }
+  const auto target = style_drop_target_at(drop_viewport_position(*event));
+  if (!target) {
+    event->ignore();
+    return;
+  }
+  const auto style = *dragged_style_;
+  const bool copy = style.effect.has_value() || event->modifiers().testFlag(Qt::AltModifier);
+  QTimer::singleShot(0, this, [this, style, target, copy] {
+    if (style.session != drag_source_session_id_) {
+      return;
+    }
+    if (style.effect) {
+      if (copy_style_effect_) {
+        copy_style_effect_(style.source, target, *style.effect, style.index);
+      }
+    } else if (transfer_style_) {
+      transfer_style_(style.source, target, copy);
+    }
+  });
+  event->setDropAction(copy ? Qt::CopyAction : Qt::MoveAction);
+  event->accept();
+}
+
 void LayerListWidget::drop_smart_filter(QDropEvent* event, const QObject* source_widget) {
   if (source_widget != this || !dragged_smart_filter_) {
     event->ignore();
@@ -1848,24 +1917,7 @@ void LayerListWidget::dropEvent(QDropEvent* event) {
   stop_auto_scroll();
   clear_drop_preview();
   if (event->mimeData()->hasFormat("application/x-patchy-layer-style")) {
-    if (event->source() != this || !dragged_style_) {
-      event->ignore();
-      return;
-    }
-    const auto* row = itemAt(drop_viewport_position(*event));
-    const auto target = row ? row->data(kLayerIdRole).toULongLong() : 0;
-    if (!target || target == *dragged_style_) {
-      event->ignore();
-      return;
-    }
-    const auto source = *dragged_style_;
-    const auto owner = drag_source_session_id_;
-    const bool copy = event->modifiers().testFlag(Qt::AltModifier);
-    QTimer::singleShot(0, this, [this, owner, source, target, copy] {
-      if (transfer_style_ && owner == drag_source_session_id_) transfer_style_(source, target, copy);
-    });
-    event->setDropAction(event->modifiers().testFlag(Qt::AltModifier) ? Qt::CopyAction : Qt::MoveAction);
-    event->accept();
+    drop_layer_style(event, event->source());
     return;
   }
   if (event->mimeData()->hasFormat("application/x-patchy-smart-filter")) {
@@ -2069,7 +2121,17 @@ bool LayerListWidget::item_accepts_on_drop(QListWidgetItem* item) const {
 
 void LayerListWidget::update_drop_preview(QPoint viewport_position) {
   last_drag_viewport_position_ = viewport_position;
-  const auto target = drop_target_at(viewport_position);
+  auto target = DropTarget{};
+  if (dragged_style_) {
+    const auto id = style_drop_target_at(viewport_position);
+    if (!id) {
+      clear_drop_preview();
+      return;
+    }
+    target = DropTarget{id, LayerDropPosition::OnItem};
+  } else {
+    target = drop_target_at(viewport_position);
+  }
   if (drop_preview_.has_value() && drop_preview_->layer_id == target.layer_id &&
       drop_preview_->position == target.position) {
     return;

@@ -2,6 +2,8 @@
 // reference file reader, and the dialog end to end against a local stand-in for the API.
 // Nothing here reaches the network or the system key store.
 #include "formats/gif_document_io.hpp"
+#include "formats/miniz/miniz.h"
+#include "ui/dealer_card_artwork.hpp"
 #include "test_harness.hpp"
 #include "test_scratch_remove.hpp"
 #include "ui/edit_conversions.hpp"
@@ -17,10 +19,12 @@
 #include "unicode_path_names.hpp"
 #include "ui/ui_text_size.hpp"
 #include "ui/theme_manager.hpp"
+#include "canvas_assistant_composer_tests.hpp"
 
 #include <QAction>
 #include <QApplication>
 #include <QBuffer>
+#include <QTemporaryDir>
 #include <QCheckBox>
 #include <QClipboard>
 #include <QComboBox>
@@ -45,6 +49,7 @@
 #include <QMimeData>
 #include <QSlider>
 #include <QSpinBox>
+#include <QStyleOptionSlider>
 #include <QTabWidget>
 #include <QTest>
 #include <QToolButton>
@@ -1799,6 +1804,146 @@ void ui_ai_expansion_and_remembered_key() {
 
 }
 
+// Sample the real QSS subcontrols, not the template or Qt palette. A stale or overridden
+// stylesheet can resolve to valid tokens yet paint the wrong rail after a live theme change.
+void check_panel_slider_colors(QSlider& slider, const patchy::ui::ThemePalette& palette,
+                               const QString& theme_name) {
+  CHECK(slider.isVisible() && slider.isEnabled());
+  QStyleOptionSlider option;
+  option.initFrom(&slider);
+  option.orientation = slider.orientation();
+  option.minimum = slider.minimum();
+  option.maximum = slider.maximum();
+  option.sliderPosition = slider.sliderPosition();
+  option.sliderValue = slider.value();
+  option.upsideDown = slider.invertedAppearance() != (slider.layoutDirection() == Qt::RightToLeft);
+  option.direction = Qt::LeftToRight;
+  const auto rect = [&](QStyle::SubControl control) {
+    return slider.style()->subControlRect(QStyle::CC_Slider, &option, control, &slider);
+  };
+  const QRect groove = rect(QStyle::SC_SliderGroove);
+  const QRect handle = rect(QStyle::SC_SliderHandle);
+  CHECK(groove.isValid() && handle.isValid());
+  CHECK(handle.left() - groove.left() >= 6 && groove.right() - handle.right() >= 6);
+  const QPoint left((groove.left() + handle.left()) / 2, groove.center().y());
+  const QPoint right((groove.right() + handle.right()) / 2, groove.center().y());
+
+  QImage image(slider.size(), QImage::Format_ARGB32_Premultiplied);
+  image.fill(Qt::transparent);
+  slider.render(&image);
+  const auto expect_color = [&](const QPoint& point, const QColor& color, const char* role) {
+    CHECK(image.rect().contains(point));
+    const auto actual = image.pixelColor(point);
+    if (actual.rgb() != color.rgb() || actual.alpha() != 255) {
+      const auto label = slider.objectName().isEmpty() ? slider.accessibleName() : slider.objectName();
+      throw std::runtime_error(QStringLiteral("%1 / %2 / %3: expected %4, rendered %5")
+                                   .arg(theme_name, label, QString::fromLatin1(role), color.name(),
+                                        actual.name(QColor::HexArgb)).toStdString());
+    }
+  };
+  expect_color(option.upsideDown ? right : left, palette.accent, "filled rail");
+  expect_color(option.upsideDown ? left : right, palette.slider_groove_bg, "unfilled rail");
+  expect_color(handle.center(), palette.slider_handle_bg, "handle");
+}
+
+void ui_panel_sliders_follow_every_builtin_theme() {
+  using namespace patchy::ui;
+  SettingsGroupRestorer ai_settings(QStringLiteral("openAiImages"));
+  app_settings().remove(QStringLiteral("openAiImages/edgeBlend"));
+  const auto stored = std::make_shared<QString>();
+  openai::set_key_store_factory_for_testing([stored] { return std::make_unique<MemoryKeyStore>(stored); });
+  const auto restore_store = qScopeGuard([] { openai::set_key_store_factory_for_testing(nullptr); });
+
+  auto& manager = ThemeManager::instance();
+  const auto old_preference = manager.preference();
+  const auto old_id = manager.active_custom_theme_id();
+  const auto old_theme = old_id ? load_theme_by_id(*old_id) : ThemeLoadResult{};
+  const auto restore_theme = qScopeGuard([&] {
+    manager.set_preference(old_preference, false);
+    if (old_id && old_theme.theme) manager.set_custom_theme(*old_id, *old_theme.theme, false);
+  });
+  manager.set_preference(ColorSchemePreference::Dark, false);
+
+  MainWindow window;
+  patchy::Document document(80, 60, patchy::PixelFormat::rgba8());
+  document.add_pixel_layer("Base", solid_pixels(80, 60, patchy::PixelFormat::rgba8(), Qt::white));
+  window.add_document_session(std::move(document), QStringLiteral("Slider themes"));
+  show_window(window);
+  auto* properties = window.findChild<QDockWidget*>(QStringLiteral("studio.figmaPropertiesDock"));
+  auto* master_action = window.findChild<QAction*>(QStringLiteral("layerNewColorMasterAction"));
+  auto* vibrance_action = window.findChild<QAction*>(QStringLiteral("layerNewVibranceAdjustmentAction"));
+  CHECK(properties && master_action && vibrance_action);
+  OpenAiImagesDialog dock(&window, nullptr, true);
+  dock.resize(480, 750);
+  dock.show();
+  dock.show_operation(OpenAiImagesDialog::EditTab);
+  QApplication::processEvents();
+  auto* edge = dock.findChild<QSlider*>(QStringLiteral("openAiImagesEdgeBlendSlider"));
+  CHECK(edge && edge->minimum() == 0 && edge->maximum() == 100 && edge->value() == 80);
+
+  // The dealer has its own widgets bound to the AI pane. Open it once and keep all
+  // the controls alive across the switches below.
+  auto* canvas = MainWindowTestAccess::canvas(window);
+  patchy::PixelBuffer mask(30, 20, patchy::PixelFormat::gray8());
+  std::fill(mask.data().begin(), mask.data().end(), std::uint8_t{255});
+  canvas->set_selection_from_coverage({1, 4, 30, 20}, mask);
+  auto* dealer_button = dock.findChild<QPushButton*>(QStringLiteral("imageDispatchModels"));
+  CHECK(dealer_button);
+  dealer_button->click();
+  auto* board = dock.findChild<QDialog*>(QStringLiteral("studioDealer"));
+  CHECK(board && board->isVisible());
+  QSlider* dealer_edge = nullptr;
+  for (auto* slider : board->findChildren<QSlider*>()) {
+    if (slider->value() == edge->value()) dealer_edge = slider;
+  }
+  CHECK(dealer_edge && dealer_edge->minimum() == 0 && dealer_edge->maximum() == 100);
+  dealer_edge->setValue(50);
+  CHECK(edge->value() == 50);
+  properties->show();
+  properties->raise();
+  master_action->trigger();
+  QApplication::processEvents();
+  auto* panel = properties->findChild<QWidget*>(QStringLiteral("studioAdjustmentProperties"));
+  CHECK(panel && panel->isVisible());
+  const auto adjustment_sliders = panel->findChildren<QSlider*>();
+  CHECK(adjustment_sliders.size() == 9);
+  for (auto* slider : adjustment_sliders) CHECK(slider->isVisible() && slider->value() == 0 && !slider->hasTracking());
+
+  const auto check_colors = [&](const QString& name, const ThemePalette& palette) {
+    QApplication::processEvents();
+    CHECK(dealer_edge->value() == 50 && edge->value() == 50);
+    check_panel_slider_colors(*edge, palette, name);
+    check_panel_slider_colors(*dealer_edge, palette, name);
+    for (auto* slider : adjustment_sliders) {
+      CHECK(slider->value() == 0);
+      check_panel_slider_colors(*slider, palette, name);
+    }
+  };
+  check_colors(QStringLiteral("Dark"), dark_palette());
+  manager.set_preference(ColorSchemePreference::Light, false);
+  check_colors(QStringLiteral("Light"), light_palette());
+  for (const auto& file : bundled_theme_file_names()) {
+    const auto id = kBundledThemeIdPrefix + file;
+    const auto loaded = load_theme_by_id(id);
+    CHECK(loaded.theme.has_value());
+    manager.set_custom_theme(id, *loaded.theme, false);
+    check_colors(id, loaded.theme->palette);
+  }
+  manager.set_preference(ColorSchemePreference::Dark, false);
+  check_colors(QStringLiteral("Dark (restored)"), dark_palette());
+
+  vibrance_action->trigger();
+  QApplication::processEvents();
+  int visible_sliders = 0;
+  for (auto* slider : adjustment_sliders) {
+    if (!slider->isVisible()) continue;
+    ++visible_sliders;
+    CHECK(slider->minimum() == -100 && slider->maximum() == 100 && slider->value() == 0);
+    check_panel_slider_colors(*slider, dark_palette(), QStringLiteral("Vibrance / Dark"));
+  }
+  CHECK(visible_sliders == 2);
+}
+
 void ui_openai_images_dialog_adds_generated_layers() {
   SettingsGroupRestorer settings_restore(QStringLiteral("openAiImages"));
   // At a text size other than 100% dialogs grow to their layout's height after each layout
@@ -1852,18 +1997,158 @@ void ui_openai_key_storage_note_names_the_platform_store() {
   CHECK(note.contains(QStringLiteral("settings file")));
 }
 
+QByteArray synthetic_dealer_zip(const std::vector<std::pair<QString, QByteArray>>& entries) {
+  mz_zip_archive zip{};
+  CHECK(mz_zip_writer_init_heap(&zip, 0, 0) == MZ_TRUE);
+  const auto cleanup = qScopeGuard([&] { mz_zip_writer_end(&zip); });
+  for (const auto& [path, data] : entries) {
+    CHECK(mz_zip_writer_add_mem(&zip, path.toUtf8().constData(), data.constData(), data.size(), MZ_NO_COMPRESSION) == MZ_TRUE);
+  }
+  void* raw = nullptr;
+  std::size_t size = 0;
+  CHECK(mz_zip_writer_finalize_heap_archive(&zip, &raw, &size) == MZ_TRUE);
+  const auto release = qScopeGuard([&] { mz_free(raw); });
+  return QByteArray(static_cast<const char*>(raw), size);
+}
+
+void ui_dealer_supplemental_pack_zip_and_folder() {
+  namespace artwork = patchy::ui::dealer_card;
+  const QString seed = QStringLiteral("图包/01 豆包 Seedream/C 绒布剪影/旧版/seed-C.png");
+  const QString gpt = QStringLiteral("图包/02 GPT/A/openai-A.png");
+  QImage image(20, 28, QImage::Format_ARGB32);
+  image.fill(qRgba(11, 22, 33, 255));
+  QByteArray png;
+  QBuffer raster(&png);
+  CHECK(raster.open(QIODevice::WriteOnly));
+  CHECK(image.save(&raster, "PNG"));
+  const std::vector<std::pair<QString, QByteArray>> entries{
+      {seed, png}, {gpt, png}, {QStringLiteral("图包/02 GPT/A/openai.gif"), "ignored"},
+      {QStringLiteral("图包/04 Wrong Claude/A/claude.png"), png},
+      {QStringLiteral("图包/16 DeepSeek 与 Claude 合影/deepseek.png"), png},
+      {QStringLiteral("图包/17 发牌手与创作台动图/openai.png"), png},
+      {QStringLiteral("图包/18 创作台横图/welcome.png"), png},
+      {QStringLiteral("图包/打开卡牌总览.html"), "<img src='https://example.invalid/never'>"}};
+  const auto zip = synthetic_dealer_zip(entries);
+  artwork::CardPack validation(zip);
+  CHECK(validation.verify_zip_cards());
+  artwork::CardPack packed(zip);
+  QTemporaryDir folder;
+  CHECK(folder.isValid());
+  for (const auto& [path, bytes] : entries) {
+    QFile file(QDir(folder.path()).filePath(path));
+    CHECK(QDir().mkpath(QFileInfo(file).absolutePath()));
+    CHECK(file.open(QIODevice::WriteOnly));
+    CHECK(file.write(bytes) == bytes.size());
+  }
+  artwork::CardPack loose(folder.path());
+  artwork::CardPack selected_root(QDir(folder.path()).filePath(QStringLiteral("图包")));
+  CHECK(packed.paths_for("seed") == QStringList{seed});
+  CHECK(loose.paths_for("seed") == packed.paths_for("seed"));
+  CHECK(selected_root.paths_for("seed") == QStringList{seed.section(u'/', 1)});
+  CHECK(packed.paths_for("openai") == QStringList{gpt});
+  CHECK(loose.paths_for("openai") == packed.paths_for("openai"));
+  CHECK(packed.paths_for("claude").isEmpty());
+  CHECK(packed.paths_for("deepseek").isEmpty());
+  CHECK(packed.paths_for(QString()).isEmpty());
+  const auto from_zip = packed.preview(seed);
+  const auto from_folder = loose.preview(seed);
+  CHECK(from_zip.size() == image.size());
+  CHECK(!from_folder.isNull());
+  CHECK(from_zip.pixel(0, 0) == from_folder.pixel(0, 0));
+  CHECK(packed.preview(QStringLiteral("图包/打开卡牌总览.html")).isNull());
+
+  // Saving a verified library saves exactly its ZIP, not a card or extracted member.
+  const auto path = artwork::library_path(folder.path());
+  CHECK(!QFileInfo::exists(path));
+  CHECK(artwork::save_library(path, zip));
+  CHECK(artwork::read_local_payload(path, artwork::max_pack_bytes) == zip);
+  CHECK(!QFileInfo::exists(artwork::custom_path(folder.path(), QStringLiteral("seat"))));
+}
+
+void ui_dealer_supplemental_pack_rejects_unsafe_zip() {
+  namespace artwork = patchy::ui::dealer_card;
+  const auto throws_on_scan = [](const QByteArray& bytes) {
+    try {
+      artwork::CardPack pack(bytes);
+    } catch (const std::runtime_error&) {
+      return true;
+    }
+    return false;
+  };
+  const auto safe = synthetic_dealer_zip({{QStringLiteral("root/aa/ignored.html"), "ignored"}});
+  auto traversal = safe;
+  traversal.replace("/aa/", "/../");
+  CHECK(throws_on_scan(traversal));
+  auto embedded_nul = safe;
+  embedded_nul.replace("/aa/", QByteArray("/a\0/", 4));
+  CHECK(throws_on_scan(embedded_nul));
+  auto invalid_utf8 = safe;
+  invalid_utf8.replace("/aa/", QByteArray("/a\xff/", 4));
+  CHECK(throws_on_scan(invalid_utf8));
+  CHECK(throws_on_scan(synthetic_dealer_zip({{QString(1025, u'a'), "x"}})));
+  std::vector<std::pair<QString, QByteArray>> too_many;
+  for (std::size_t i = 0; i <= artwork::max_pack_entries; ++i)
+    too_many.emplace_back(QString::number(static_cast<qulonglong>(i)) + QStringLiteral(".html"), "x");
+  CHECK(throws_on_scan(synthetic_dealer_zip(too_many)));
+
+  const auto member = QStringLiteral("01 豆包 Seedream/C/oversized.png");
+  artwork::CardPack oversized(synthetic_dealer_zip({{member, QByteArray(artwork::max_bytes + 1, 'x')}}));
+  CHECK(oversized.paths_for("seed") == QStringList{member});
+  CHECK(oversized.preview(member).isNull());
+
+  auto corrupt = synthetic_dealer_zip({{QStringLiteral("01 豆包 Seedream/C/bad.bmp"), "BM-unique-payload"}});
+  corrupt.replace("BM-unique-payload", "BM-broken-payload");
+  artwork::CardPack damaged(corrupt);
+  bool rejected = false;
+  try {
+    rejected = !damaged.verify_zip_cards();
+  } catch (const std::runtime_error&) {
+    rejected = true;
+  }
+  CHECK(rejected);
+}
+
+void ui_dealer_supplemental_assets_github_redirect() {
+  namespace artwork = patchy::ui::dealer_card;
+  const auto from = artwork::download_url(QStringLiteral("https://github.com/owner/repo/releases/download/v1/cards.zip"));
+  const auto target = artwork::download_url(QStringLiteral(
+      "https://release-assets.githubusercontent.com/github-production-release-asset/123/ab12-cd34?sig=asset"));
+  CHECK(!target.isEmpty());
+  CHECK(artwork::github_asset_redirect(from, target, 0) == target);
+  CHECK(artwork::github_asset_redirect(from, target, 1).isEmpty());
+  CHECK(artwork::github_asset_redirect(QUrl("https://example.com/owner/repo/releases/download/v1/cards.zip"), target, 0).isEmpty());
+  CHECK(artwork::github_asset_redirect(QUrl("https://github.com/owner/repo/archive/v1.zip"), target, 0).isEmpty());
+  for (const auto& rejected : {"http://release-assets.githubusercontent.com/github-production-release-asset/123/abcd",
+                               "https://release-assets.githubusercontent.com.evil.test/github-production-release-asset/123/abcd",
+                               "https://release-assets.githubusercontent.com:8443/github-production-release-asset/123/abcd",
+                               "https://user@release-assets.githubusercontent.com/github-production-release-asset/123/abcd",
+                               "https://release-assets.githubusercontent.com/github-production-release-asset/123/abcd#fragment",
+                               "https://release-assets.githubusercontent.com/other/path", "/github-production-release-asset/123/abcd"}) {
+    CHECK(artwork::github_asset_redirect(from, QUrl(QString::fromLatin1(rejected)), 0).isEmpty());
+  }
+}
+
 }  // namespace
 
 std::vector<patchy::test::TestCase> openai_images_tests() {
+  using namespace patchy::test::assistant_composer;
   return {
+      {"ui_canvas_assistant_composer_wraps_coalesces_and_shrinks", wraps_coalesces_and_shrinks},
+      {"ui_canvas_assistant_composer_long_paste_stays_editable_in_a_short_canvas",
+       long_paste_stays_editable_in_a_short_canvas},
+      {"ui_canvas_assistant_composer_ime_newline_and_send_keep_the_draft", ime_newline_and_send_keep_the_draft},
       {"ui_openai_request_size_follows_the_canvas_within_api_limits",
        ui_openai_request_size_follows_the_canvas_within_api_limits},
       {"ui_openai_request_bodies_send_references_without_a_mask", ui_openai_request_bodies_send_references_without_a_mask},
       {"ui_openai_responses_keep_alpha_usage_and_errors", ui_openai_responses_keep_alpha_usage_and_errors},
       {"ui_openai_reference_files_open_from_unicode_paths", ui_openai_reference_files_open_from_unicode_paths},
       {"ui_openai_cny_reference_cost", ui_openai_cny_reference_cost},
+      {"ui_dealer_supplemental_pack_zip_and_folder", ui_dealer_supplemental_pack_zip_and_folder},
+      {"ui_dealer_supplemental_pack_rejects_unsafe_zip", ui_dealer_supplemental_pack_rejects_unsafe_zip},
+      {"ui_dealer_supplemental_assets_github_redirect", ui_dealer_supplemental_assets_github_redirect},
       {"ui_ai_first_submission_timestamp", ui_ai_first_submission_timestamp},
       {"ui_ai_expansion_and_remembered_key", ui_ai_expansion_and_remembered_key},
+      {"ui_panel_sliders_follow_every_builtin_theme", ui_panel_sliders_follow_every_builtin_theme},
       {"ui_openai_images_dialog_adds_generated_layers", ui_openai_images_dialog_adds_generated_layers},
       {"ui_openai_key_storage_note_names_the_platform_store", ui_openai_key_storage_note_names_the_platform_store},
       {"ui_openai_masked_edit_images_follow_the_selection", ui_openai_masked_edit_images_follow_the_selection},

@@ -229,6 +229,129 @@
     </message>
 </context>
 <context>
+    <name>DealerCards</name>
+    <message>
+        <source>Card artwork</source>
+        <translation>카드 이미지</translation>
+    </message>
+    <message>
+        <source>Could not restore the default card.</source>
+        <translation>기본 카드 이미지로 복원할 수 없습니다.</translation>
+    </message>
+    <message>
+        <source>Continue to file selection</source>
+        <translation>파일 선택으로 이동</translation>
+    </message>
+    <message>
+        <source>This card comes from your local candidate folder. Do not use it without authorization.</source>
+        <translation>이 카드 이미지는 로컬 후보 폴더에 있습니다. 허가 없이 사용하지 마세요.</translation>
+    </message>
+    <message>
+        <source>Apply card</source>
+        <translation>카드 이미지 적용</translation>
+    </message>
+    <message>
+        <source>Choose a readable PNG, JPEG, WebP or BMP still image (at most 12 MiB, 4096 pixels per side and 12 million pixels).</source>
+        <translation>열 수 있는 PNG, JPEG, WebP 또는 BMP 정지 이미지를 선택하세요(최대 12 MiB, 가로·세로 각각 최대 4096픽셀, 총 1200만 픽셀 이하).</translation>
+    </message>
+    <message>
+        <source>Could not save the card image.</source>
+        <translation>카드 이미지를 저장할 수 없습니다.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>취소</translation>
+    </message>
+    <message>
+        <source>Add custom card…</source>
+        <translation>사용자 지정 카드 이미지 추가…</translation>
+    </message>
+    <message>
+        <source>08 Seed · Original C Revised (local only)…</source>
+        <translation>08 Seed · Original C Revised(로컬 전용)…</translation>
+    </message>
+    <message>
+        <source>Restore default card</source>
+        <translation>기본 카드 이미지 복원</translation>
+    </message>
+    <message>
+        <source>Only use images or packs you own or have permission to use. The selected card stays on this device.</source>
+        <translation>소유하거나 사용 허가를 받은 이미지 또는 팩만 사용하세요. 선택한 카드 이미지는 이 기기에만 저장됩니다.</translation>
+    </message>
+    <message>
+        <source>Images and ZIP packs</source>
+        <translation>이미지 및 ZIP 팩</translation>
+    </message>
+    <message>
+        <source>This pack has no artwork for this card’s model.</source>
+        <translation>이 팩에는 이 카드의 모델에 해당하는 이미지가 없습니다.</translation>
+    </message>
+    <message>
+        <source>The artwork pack is unreadable, unsafe, or exceeds the size limits.</source>
+        <translation>이미지 팩을 읽을 수 없거나, 안전하지 않거나, 크기 제한을 초과했습니다.</translation>
+    </message>
+    <message>
+        <source>Preview a matching image, then apply it to this card only.</source>
+        <translation>일치하는 이미지를 미리 본 후 이 카드에만 적용하세요.</translation>
+    </message>
+    <message>
+        <source>This image could not be previewed.</source>
+        <translation>이 이미지를 미리 볼 수 없습니다.</translation>
+    </message>
+    <message>
+        <source>Supplemental assets</source>
+        <translation>추가 소재</translation>
+    </message>
+    <message>
+        <source>No default download is configured. Enter a trusted HTTPS address for a ZIP artwork pack:</source>
+        <translation>기본 다운로드 주소가 설정되어 있지 않습니다. 신뢰할 수 있는 ZIP 이미지 팩의 HTTPS 주소를 입력하세요:</translation>
+    </message>
+    <message>
+        <source>Enter a valid HTTPS ZIP address without credentials or a fragment.</source>
+        <translation>인증 정보나 프래그먼트가 없는 유효한 ZIP 파일의 HTTPS 주소를 입력하세요.</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source and replaces any previously downloaded supplemental pack on this device. No cards are changed automatically.</source>
+        <translation>출처: %1
+
+사용 허가를 받은 이미지만 다운로드하세요. Patchy는 라이선스를 확인할 수 없습니다. 계속하면 이 출처에 연결되며, 이 기기에 이전에 다운로드한 추가 소재 팩이 있으면 교체됩니다. 카드 이미지는 자동으로 변경되지 않습니다.</translation>
+    </message>
+    <message>
+        <source>Download ZIP</source>
+        <translation>ZIP 다운로드</translation>
+    </message>
+    <message>
+        <source>Downloading supplemental assets…</source>
+        <translation>추가 소재 다운로드 중…</translation>
+    </message>
+    <message>
+        <source>Could not download the ZIP. Check the HTTPS address. Only GitHub Release asset redirects are allowed.</source>
+        <translation>ZIP을 다운로드할 수 없습니다. HTTPS 주소를 확인하세요. GitHub 릴리스 에셋으로의 리디렉션만 허용됩니다.</translation>
+    </message>
+    <message>
+        <source>The downloaded ZIP is unsafe, exceeds the limits, or contains no recognized card artwork.</source>
+        <translation>다운로드한 ZIP이 안전하지 않거나, 제한을 초과했거나, 인식할 수 있는 카드 이미지가 없습니다.</translation>
+    </message>
+    <message>
+        <source>Could not save the supplemental pack on this device.</source>
+        <translation>이 기기에 추가 소재 팩을 저장할 수 없습니다.</translation>
+    </message>
+    <message>
+        <source>Supplemental pack saved. To use it, right-click a card and choose from supplemental assets. No cards were changed.</source>
+        <translation>추가 소재 팩을 저장했습니다. 사용하려면 카드를 마우스 오른쪽 버튼으로 클릭하고 ‘추가 소재에서 선택…’을 선택하세요. 변경된 카드 이미지는 없습니다.</translation>
+    </message>
+    <message>
+        <source>Choose local artwork folder…</source>
+        <translation>로컬 소재 폴더 선택…</translation>
+    </message>
+    <message>
+        <source>Choose from supplemental assets…</source>
+        <translation>추가 소재에서 선택…</translation>
+    </message>
+</context>
+<context>
     <name>FillDialog</name>
     <message>
         <source>Foreground Color</source>
@@ -17245,6 +17368,10 @@ Disk space available: %5</source>
         <comment>suggested font and reason</comment>
         <extracomment>Missing Fonts dialog, under the font list after &quot;Suggested:&quot;. %1 is the suggested font, %2 why it is suggested (&quot;similar design&quot;, &quot;same character widths&quot;).</extracomment>
         <translation>%1(%2)</translation>
+    </message>
+    <message>
+        <source>Large two columns</source>
+        <translation>큰 미리 보기 2열</translation>
     </message>
 </context>
 <context>
@@ -39020,6 +39147,10 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Save Beside Reference</source>
         <translation>참조 이미지 옆에 저장</translation>
+    </message>
+    <message>
+        <source>Supplemental assets…</source>
+        <translation>추가 소재…</translation>
     </message>
 </context>
 <context>

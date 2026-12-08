@@ -22,6 +22,7 @@
 #include "ui/filter_workflows.hpp"
 #include "ui/dialog_utils.hpp"
 #include "ui/qt_geometry.hpp"
+#include "ui/theme_qss.hpp"
 
 #include "ui/localization.hpp"
 #include <QDockWidget>
@@ -301,6 +302,7 @@ void MainWindow::reveal_color_properties() {
 
 QWidget* MainWindow::build_color_properties() {
   auto* panel = new QWidget;
+  panel->setObjectName(QStringLiteral("studioAdjustmentProperties"));
   auto* layout = new QVBoxLayout(panel);
   layout->setContentsMargins(0, 0, 0, 0);
   layout->setSpacing(3);
@@ -354,7 +356,7 @@ QWidget* MainWindow::build_color_properties() {
       auto* line = new QHBoxLayout;
       auto* slider = new DragOnlyControl<QSlider>(Qt::Horizontal);
       slider->setTracking(false);
-      slider->setStyleSheet("QSlider{background:transparent;border:0;}QSlider::groove:horizontal{height:4px;background:palette(mid);border-radius:2px}QSlider::sub-page:horizontal{background:palette(highlight);border-radius:2px}QSlider::handle:horizontal{width:12px;margin:-5px 0;border-radius:6px;background:palette(button);border:1px solid palette(dark)}");
+      set_panel_slider_style(*slider);
       auto* field = new DragOnlyControl<QSpinBox>;
       field->setFixedWidth(field->fontMetrics().horizontalAdvance("−180") + 28);
       slider->setRange(lo, hi);

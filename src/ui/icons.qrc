@@ -52,6 +52,8 @@
     <file alias="1.48.70-en.md">../../docs/releases/studio-v1.48.70-en.md</file>
     <file alias="1.49.71.md">../../docs/releases/studio-v1.49.71-zh-CN.md</file>
     <file alias="1.49.71-en.md">../../docs/releases/studio-v1.49.71-en.md</file>
+    <file alias="1.49.72.md">../../docs/releases/studio-v1.49.72-zh-CN.md</file>
+    <file alias="1.49.72-en.md">../../docs/releases/studio-v1.49.72-en.md</file>
     <file alias="images/studio70-f7-group-style.png">../../docs/releases/images/studio70-f7-group-style.png</file>
     <file alias="images/studio68-dealer-results.png">../../docs/releases/images/studio68-dealer-results.png</file>
     <file alias="images/studio68-tile-layouts.png">../../docs/releases/images/studio68-tile-layouts.png</file>
@@ -304,8 +306,8 @@
     <file alias="tool-flyout-corner.svg">icons/tool-flyout-corner.svg</file>
   </qresource>
   <qresource prefix="/studio/loading">
-    <file alias="openai.gif">../../resources/model-portraits/loading/openai.gif</file>
-    <file alias="seed.gif">../../resources/model-portraits/loading/seed.gif</file>
-    <file alias="grok.gif">../../resources/model-portraits/loading/grok.gif</file>
+    <file alias="openai.gif">../../resources/dealer-default-cards/loading/openai.gif</file>
+    <file alias="seed.gif">../../resources/dealer-default-cards/loading/seed.gif</file>
+    <file alias="grok.gif">../../resources/dealer-default-cards/loading/grok.gif</file>
   </qresource>
 </RCC>

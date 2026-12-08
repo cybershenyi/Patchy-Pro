@@ -1,5 +1,6 @@
 #include "ui/text_render.hpp"
 #include "ui/qt_paths.hpp"
+#include "ui/dealer_card_artwork.hpp"
 #include "../unicode_path_names.hpp"
 #include "ui/edit_conversions.hpp"
 #include "ui/zoomable_image_preview.hpp"
@@ -2632,28 +2633,32 @@ public:
     require(panel->findChild<QFrame*>("imageStudioComposer") &&
             panel->findChild<QFrame*>("imageStudioResults"), "the studio has separate prompt and output columns");
     auto* preview = panel->findChild<QWidget*>("imageStudioPreview");
-    auto* rotation = preview ? preview->findChild<QTimer*>("imageStudioIdleRotation") : nullptr;
-    require(rotation && rotation->isActive() && rotation->interval() == 60000,
-            "idle preview rotates two bundled portraits once a minute");
+    require(preview && !preview->findChild<QTimer*>("imageStudioIdleRotation"), "idle artwork is no longer rotated");
     const auto captureDir = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
     for (const auto scheme : {ColorSchemePreference::Light, ColorSchemePreference::Dark}) {
       ThemeManager::instance().set_preference(scheme, false);
-      panel->resize(scheme == ColorSchemePreference::Light ? 1300 : 1090, 670);
+      panel->resize(scheme == ColorSchemePreference::Light ? 1300 : 1090, captureDir.isEmpty() ? 670 : 844);
       QApplication::processEvents();
-      const auto first = preview->grab().toImage();
-      require(QMetaObject::invokeMethod(rotation, "timeout", Qt::DirectConnection), "advance the idle slideshow");
-      const auto second = preview->grab().toImage();
-      require(first != second, "idle preview switches artwork");
-      const auto image_covers_preview = [](const QImage& image) {
-        const auto y = image.height() / 2;
-        return image.pixelColor(8, y) != image.pixelColor(8, y - 11) &&
-               image.pixelColor(image.width() - 9, y) != image.pixelColor(image.width() - 9, y - 11);
-      };
-      require(image_covers_preview(first) && image_covers_preview(second), "artwork covers both side edges");
+      const auto blank = preview->grab().toImage();
+      const auto y = blank.height() / 2;
+      require(!blank.isNull() && blank.pixelColor(8, y) == blank.pixelColor(blank.width() - 9, y - 11),
+              "the idle preview starts in a solid color");
       if (!captureDir.isEmpty()) {
-        const auto prefix = captureDir + (scheme == ColorSchemePreference::Light ? "/idle-light-" : "/idle-dark-");
-        require(first.save(prefix + "first.png") && second.save(prefix + "second.png"), "capture both idle artworks");
+        const auto name = scheme == ColorSchemePreference::Light ? "/studio-readme-light.png" : "/studio-readme-dark.png";
+        require(panel->grab().save(captureDir + name), "capture the current blank Image Studio UI");
       }
+      const auto double_click = [&] {
+        const auto pos = preview->rect().center();
+        QMouseEvent event(QEvent::MouseButtonDblClick, QPointF(pos), QPointF(preview->mapToGlobal(pos)),
+                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(preview, &event);
+        QApplication::processEvents();
+      };
+      double_click();
+      const auto revealed = preview->grab().toImage();
+      require(revealed != blank, "double-click reveals the remaining welcome artwork");
+      double_click();
+      require(preview->grab().toImage() == blank, "a second double-click restores the solid background");
     }
     auto* studioPages = panel->findChild<QStackedWidget*>("imageStudioPages");
     window.open_image_generation_accounts();
@@ -4088,14 +4093,14 @@ public:
           QTimer::singleShot(240,&wait,&QEventLoop::quit);
           wait.exec();
         };
-        for (int slot : {0,1,1,0,0,1}) {
-          const int mode=slot==0 ? 0 : 2;
+        for (int slot : {0,1,2,0,2,1}) {
+          const int mode=slot==0 ? 0 : slot==1 ? 2 : 3;
           bool chosen=false;
           QTimer::singleShot(0,list,[&] {
             auto* popup=qobject_cast<QMenu*>(QApplication::activePopupWidget());
             if (!popup) return;
             auto* layouts=popup->actions().front()->menu();
-            if (layouts && layouts->actions().size()==2) {
+            if (layouts && layouts->actions().size()==3) {
               layouts->actions()[slot]->trigger();
               chosen=true;
             }
@@ -4108,8 +4113,9 @@ public:
                   "thumbnail right-click selection and saved mode agree");
           settle();
           require((mode==2)==(list->width()<regularWidth), "small single column is narrow");
-          require(!list->isWrapping() && list->flow()==QListView::TopToBottom,
-                  "thumbnail layouts stay in one column");
+          require((mode!=3 || list->width()>regularWidth) && list->isWrapping()==(mode==3) &&
+                  list->flow()==(mode==3 ? QListView::LeftToRight : QListView::TopToBottom),
+                  "only the large two-column layout wraps left to right");
           auto* close = list->findChild<QToolButton*>("oneStepClose");
           require(close && close->isVisible() && close->y() > list->viewport()->geometry().bottom(),
                   "close button stays below the scroll area");
@@ -4955,7 +4961,66 @@ public:
     require(qwen->isChecked(),"removal recalls Qwen");
     std::cout<<"PASS named accounts execute independently"<<std::endl;
   }
+  static void check_dealer_card_files(const QString& dir) {
+    using namespace dealer_card;
+    require(default_filename("seed") == "seed-C.webp" && front_filename("seed") == "front-seed.png",
+            "Doubao has one fixed C card and retains its existing control-side frame");
+    for (const QString id : {"openai", "grok", "claude", "deepseek", "mimo", "qwen", "hunyuan", "gemini",
+                             "kimi", "glm", "minimax", "flux", "baidu", "relay"}) {
+      require(default_filename(id) == "dealer-default-" + id + ".webp", "each model has a fixed package filename");
+      require(candidate_path(dir, id).isEmpty(), "no other model discovers the Doubao candidate");
+    }
+    require(front_filename("relay") == "front-relay-C.png", "relay front ornament is fixed, not taken from a back variant");
+    const auto local = QDir(dir).filePath(to_qstring(std::filesystem::path(patchy::test::kUnicodeDirName)));
+    require(QDir().mkpath(local), "create Unicode folder for dealer images");
+    const auto candidate = candidate_path(local, "seed");
+    require(candidate == local + "/dealer-card-candidates/seed/original-seed-C-revised.webp" &&
+            candidate_path({}, "seed").isEmpty() && read_local(candidate).isNull(),
+            "Doubao candidate is only discovered under explicit app data, not from the package");
+    const auto seat = custom_path(local, "account/seed");
+    const auto otherSeat = custom_path(local, "account/openai");
+    const auto source = QDir(local).filePath(to_qstring(std::filesystem::path(patchy::test::kUnicodeCombinedStem)) + ".png");
+    QImage original(68, 95, QImage::Format_ARGB32);
+    original.fill(Qt::blue);
+    require(original.save(source, "PNG"), "write Unicode card fixture");
+    const auto payload = read_local_payload(source);
+    const auto imported = read_local(source);
+    require(!payload.isEmpty() && imported == decode_single_image(payload) &&
+            imported.size() == original.size() && imported.pixelColor(0, 0) == Qt::blue,
+            "Unicode file import uses the same byte decoder as HTTPS and preserves the printed edge");
+    require(save_custom(seat, imported) && read_local(seat).pixelColor(0, 0) == Qt::blue &&
+            read_local(otherSeat).isNull() && !save_custom(seat, {}) && !read_local(seat).isNull(),
+            "only the chosen seat receives an atomic local override; invalid input leaves it unchanged");
+    require(QDir().mkpath(QFileInfo(candidate).absolutePath()) && original.save(candidate, "WEBP") &&
+            !read_local(candidate).isNull() && restore_custom(seat) && read_local(seat).isNull() &&
+            restore_custom(seat) && !read_local(candidate).isNull(),
+            "restore removes only the override and never the optional candidate");
+    const auto encodePng = [](const QSize size) {
+      QImage image(size, QImage::Format_RGB32);
+      image.fill(Qt::white);
+      QByteArray bytes;
+      QBuffer buffer(&bytes);
+      buffer.open(QIODevice::WriteOnly);
+      image.save(&buffer, "PNG");
+      return bytes;
+    };
+    require(decode_single_image(encodePng(QSize(16, 16))).size() == QSize(16, 16) &&
+            decode_single_image(encodePng(QSize(max_edge + 1, 1))).isNull() &&
+            decode_single_image(encodePng(QSize(max_edge, 3000))).isNull() &&
+            decode_single_image(QByteArray(max_bytes + 1, '\0')).isNull() &&
+            decode_single_image("<svg xmlns=\"http://www.w3.org/2000/svg\"/>").isNull() &&
+            decode_single_image("PK\x03\x04").isNull(),
+            "card data is content-validated and bounded by bytes, side and total pixels");
+    require(download_url(" https://cards.example:8443/image?token=sample ").host() == "cards.example" &&
+            download_url("http://cards.example/a").isEmpty() && download_url("file:///card.png").isEmpty() &&
+            download_url("https://user:secret@cards.example/a").isEmpty() &&
+            download_url("https://cards.example/a#part").isEmpty() && download_url({}).isEmpty(),
+            "only an explicit, credential-free direct HTTPS address is accepted");
+    std::puts("PASS dealer card names, private candidate, Unicode import, reset, decode limits and HTTPS policy");
+  }
+
   static void check_unconfigured_card(const QString& dir) {
+    check_dealer_card_files(dir);
     qunsetenv("OPENAI_API_KEY");
     qunsetenv("ARK_API_KEY");
     MainWindow window;
@@ -4970,6 +5035,10 @@ public:
     auto* board = panel.findChild<QDialog*>("studioDealer");
     require(board && board->isVisible(), "open dealer with no API keys");
     auto* submit = board->findChild<QPushButton*>("dealerSubmit");
+    require(!board->findChild<QPushButton*>("dealerStyle_") && !board->findChild<QPushButton*>("dealerStyle_junior"),
+            "legacy theme-following card style controls are gone");
+    QImage artwork;
+    QString seatId;
     for (auto theme : {ColorSchemePreference::Light, ColorSchemePreference::Dark}) {
       ThemeManager::instance().set_preference(theme, false);
       QApplication::processEvents();
@@ -4978,19 +5047,19 @@ public:
         auto* check = card->findChild<QCheckBox*>();
         auto* back = card->findChild<QWidget*>("dealerCardBack");
         if (!card->isVisible() || !back || !back->isVisible() || check->isEnabled()) continue;
-        const auto selectStyle = [&](const QString& series) {
-          auto* button = board->findChild<QPushButton*>("dealerStyle_" + series);
-          require(button && button->isVisible(), "deck style is visible on toolbar");
-          button->click();
-          require(button->isChecked(), "active deck style is selected");
-        };
-        selectStyle("C");
-        const auto previousBack = back->grab().toImage();
-        selectStyle("junior");
-        require(app_settings().value("imageServices/deckSeries").toString() == "junior",
-                "global junior style is remembered");
-        require(back->isVisible() && back->grab().toImage() != previousBack,
-                "choosing junior replaces the illustrated back on the board");
+        const auto id = card->property("dealerSeatId").toString();
+        const auto sample = back->grab().toImage();
+        const auto interior = sample.copy(sample.rect().adjusted(sample.width()/5, sample.height()/5,
+                                                                 -sample.width()/5, -sample.height()/5));
+        require(!interior.isNull(), "grab artwork inside its theme-painted margins");
+        if (artwork.isNull()) {
+          artwork = interior;
+          seatId = id;
+          app_settings().setValue("imageServices/deckSeries", "junior");
+          app_settings().setValue("imageServices/dealerStyle/" + id, "original-seed-C-revised");
+        } else {
+          require(seatId == id && artwork == interior, "theme switches and old style settings cannot replace the same card back");
+        }
         for (bool front : {true, false}) {
           const QPoint point(card->width()/2, card->height()/16);
           auto* target = card->childAt(point);

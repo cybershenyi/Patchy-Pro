@@ -24,6 +24,9 @@
 #include <QNetworkReply>
 #include <QJsonDocument>
 #include <QRegularExpression>
+#include <QScopedValueRollback>
+#include <QTextBlock>
+#include <QTextDocument>
 #include <QElapsedTimer>
 #include <QtMath>
 #include <algorithm>
@@ -98,6 +101,21 @@ class PromptEdit final : public QPlainTextEdit {
 public:
   std::function<void(QImage)> attach;
   std::function<void()> send;
+  std::function<void()> compositionChanged;
+
+  int fittedHeight(int minimum, int limit) const {
+    // Use the editor’s actual wrapping (including IME preedit), not a second
+    // layout of the whole draft. QTextBlock geometry is in pixels; the plain
+    // text document’s height is a line count. Stop once the viewport is full.
+    constexpr int padding = 4;
+    qreal height = padding;
+    for (auto block = document()->firstBlock(); block.isValid(); block = block.next()) {
+      height += blockBoundingRect(block).height();
+      if (height >= limit) return limit;
+    }
+    return std::clamp(qCeil(height), minimum, limit);
+  }
+
   void keyPressEvent(QKeyEvent* event) override {
     const bool enter = event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter;
     const auto modifiers = event->modifiers() & ~Qt::KeypadModifier;
@@ -114,11 +132,16 @@ public:
   }
   void inputMethodEvent(QInputMethodEvent* event) override {
     setPlaceholderText(event->preeditString().isEmpty() ? idlePlaceholder_ : QString{});
+    const bool preedit = !event->preeditString().isEmpty();
     QPlainTextEdit::inputMethodEvent(event);
+    if ((preedit || preeditActive_) && compositionChanged) compositionChanged();
+    preeditActive_ = preedit;
   }
   void focusOutEvent(QFocusEvent* event) override {
     QPlainTextEdit::focusOutEvent(event);
     setPlaceholderText(idlePlaceholder_);
+    if (preeditActive_ && compositionChanged) compositionChanged();
+    preeditActive_ = false;
   }
   void insertFromMimeData(const QMimeData* data) override {
     if (data->hasImage() && attach) { attach(qvariant_cast<QImage>(data->imageData())); return; }
@@ -133,6 +156,7 @@ public:
   }
 private:
   QString idlePlaceholder_;
+  bool preeditActive_{};
 };
 class VoiceTrace final : public QWidget {
  public:
@@ -556,6 +580,7 @@ public:
   }
   void organizeLayers() {renameDocumentLayers(false,true);}
   PromptEdit* prompt() const {return words;}
+  std::function<void()> syncCanvasDraft;
   QComboBox* modelPicker() const { return provider; }
   QString modelName() const {
     const int index = provider->currentIndex();
@@ -663,6 +688,7 @@ public:
   }
 protected:
   void showEvent(QShowEvent* event) override {
+    if (syncCanvasDraft) syncCanvasDraft();
     QDialog::showEvent(event);
     if (pages->currentIndex() == 0) fitResult();
   }
@@ -978,7 +1004,11 @@ private:
       if(voiceChanged)voiceChanged(false,0,0);cancelMic->hide();meter->hide();timer.stop();voice->stop();voice.reset();mic->setText({});lock(false);
       QFile f(tmp.filePath("voice.wav"));if(!f.open(QIODevice::ReadOnly)||f.size()>6000000){status->setText(assistant_text("录音读取失败", "Could not read the recording."));return;}
       QJsonArray audio{QJsonObject{{"type","input_audio"},{"input_audio",QJsonObject{{"data","data:audio/wav;base64,"+QString::fromLatin1(f.readAll().toBase64())}}}}};
-      request(0,{{"model","qwen3-asr-flash"},{"messages",QJsonArray{QJsonObject{{"role","user"},{"content",audio}}}}},[this](QString text){words->insertPlainText(text);status->setText(assistant_text("可校对转写文字后提交", "Review the transcript before sending."));});return;
+      request(0,{{"model","qwen3-asr-flash"},{"messages",QJsonArray{QJsonObject{{"role","user"},{"content",audio}}}}},[this](QString text){
+        if (syncCanvasDraft) syncCanvasDraft();
+        words->insertPlainText(text);
+        status->setText(assistant_text("可校对转写文字后提交", "Review the transcript before sending."));
+      });return;
     }
     lock(true);meter->reset();if(voiceChanged)voiceChanged(true,-1,0);cancelMic->show();seconds=0;const int generation=++voiceGeneration;status->setText(assistant_text("正在打开麦克风…", "Opening microphone…"));QPointer<Assistant> owner(this);
     voice=start_assistant_voice(tmp.filePath("voice.wav"),[owner,generation](QString error){
@@ -1113,6 +1143,7 @@ private:
   }
 
   void submit(){
+    if (syncCanvasDraft) syncCanvasDraft();
     intentTimer.stop();
     if (mode->currentIndex() == ask_mode_) { submit_chat(); return; }
     invalidate();revision=access_.revision();
@@ -1570,7 +1601,9 @@ class MistSurface final : public QWidget {
     setAttribute(Qt::WA_OpaquePaintEvent,false);
     setAutoFillBackground(false);
   }
-  void paintEvent(QPaintEvent*) override { paint_mist_surface(*this,dynamic_cast<CanvasWidget*>(parentWidget()),pos()); }
+  // Editing repaints the translucent parent behind the caret and glyphs.
+  // Keep the themed glaze, but do not resample canvas pixels on that path.
+  void paintEvent(QPaintEvent*) override { paint_mist_surface(*this,nullptr,pos()); }
 };
 class GlassButton : public QPushButton {
 public:
@@ -1636,6 +1669,9 @@ public:
     entry->document()->setDocumentMargin(0);
     entry->setWordWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
     entry->setFrameShape(QFrame::NoFrame);
+    // The scrollbar still has a range for wheel, cursor and keyboard scrolling.
+    entry->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    entry->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     entry->viewport()->setAutoFillBackground(false);
     entry->installEventFilter(this);
     entry->viewport()->installEventFilter(this);
@@ -1670,17 +1706,34 @@ public:
       position();
     };
     entry->attach=[this](QImage image){panel->addReference(image);};
-    connect(entry,&QPlainTextEdit::textChanged,this,[this]{
-      if (panel->prompt()->toPlainText()!=entry->toPlainText()) panel->prompt()->setPlainText(entry->toPlainText());
-      position();
+    inputUpdate.setSingleShot(true);
+    inputUpdate.setInterval(16);
+    connect(&inputUpdate,&QTimer::timeout,this,[this]{
+      position(true);
+      if (panel && panel->isVisible()) flushDraft();
     });
-    connect(panel->prompt(),&QPlainTextEdit::textChanged,this,[this]{if(entry->toPlainText()!=panel->prompt()->toPlainText()){QSignalBlocker block(entry);entry->setPlainText(panel->prompt()->toPlainText());position();}});
+    entry->compositionChanged=[this]{queueInputUpdate();};
+    connect(entry,&QPlainTextEdit::textChanged,this,[this]{
+      draftPending=true;
+      queueInputUpdate();
+    });
+    panel->syncCanvasDraft=[owner=QPointer<Launcher>(this)]{if(owner)owner->flushDraft();};
+    connect(panel->prompt(),&QPlainTextEdit::textChanged,this,[this]{
+      if (syncingDraft) return;
+      draftPending=false;
+      const auto text=panel->prompt()->toPlainText();
+      if (entry->toPlainText()==text) return;
+      const QSignalBlocker blocker(entry);
+      entry->setPlainText(text);
+      queueInputUpdate();
+    });
     micButton=new QPushButton(composer);
     micButton->setObjectName("canvasAssistantMicrophone");
     micButton->setIcon(themed_svg_icon(QStringLiteral("assistant-microphone")));
     micButton->setIconSize({18,18});
     micButton->setToolTip(assistant_text("语音输入", "Voice input"));micButton->setAccessibleName(micButton->toolTip());
     sendButton=new QPushButton(assistant_text("发送", "Send"),composer);
+    sendButton->setObjectName("canvasAssistantSend");
     const auto sendShortcut = QKeySequence(Qt::CTRL | Qt::Key_Return).toString(QKeySequence::NativeText);
     sendButton->setToolTip(assistant_text("发送 · %1", "Send · %1").arg(sendShortcut));
     entry->send = [this]{ sendButton->click(); };
@@ -1724,8 +1777,6 @@ public:
     connect(this,&QPushButton::clicked,this,[this]{
       if(expanded)open();else expand(true);
     });
-    animation.setDuration(165);animation.setEasingCurve(QEasingCurve::OutCubic);
-    connect(&animation,&QVariantAnimation::valueChanged,this,[this](const QVariant& v){progress=v.toReal();position();});
     connect(&ThemeManager::instance(),&ThemeManager::color_scheme_changed,this,[this]{restyle();});
     restyle();
     if (qobject_cast<CanvasWidget*>(canvas)) {
@@ -1739,8 +1790,9 @@ public:
       milestones->start();
     }
     canvas->installEventFilter(this);
+    if (auto* host=canvas->window(); host!=canvas) host->installEventFilter(this);
     if(auto* documentCanvas=qobject_cast<CanvasWidget*>(canvas))
-      connect(documentCanvas,&CanvasWidget::rulers_visibility_changed,this,&Launcher::position);
+      connect(documentCanvas,&CanvasWidget::rulers_visibility_changed,this,[this]{position();});
     retranslate_launcher_ = [this, refreshAvatar, sendShortcut] {
       setText(assistant_text("✦  AI 助手", "✦  AI Assistant"));
       setAccessibleName(assistant_text("AI 助手", "AI Assistant"));
@@ -1764,7 +1816,6 @@ public:
       position();
     };
     expanded = app_settings().value("assistant/canvasExpanded", false).toBool();
-    progress = expanded ? 1.0 : 0.0;
     restyle();
     retranslate_launcher_();
   }
@@ -1797,7 +1848,6 @@ public:
     hoverColor.setAlpha(27);
     const auto hover=QStringLiteral("rgba(%1,%2,%3,%4)").arg(hoverColor.red()).arg(hoverColor.green()).arg(hoverColor.blue()).arg(hoverColor.alpha());
     const QString base=QString("color:%1; margin:0; padding:0;").arg(ink);
-    integrated=expanded;
     for (QWidget* widget : QList<QWidget*>{this,critique,composer}) {
       widget->setAutoFillBackground(false);
       widget->setAttribute(Qt::WA_StyledBackground,false);
@@ -1816,12 +1866,12 @@ public:
     if(expanded==value || (!value && (recordingUI||transcribing)))return;
     expanded=value;
     app_settings().setValue("assistant/canvasExpanded", value);
-    animation.stop();animation.setStartValue(progress);animation.setEndValue(value?1.:0.);
-    restyle();position();animation.start();
+    position();
     if(value)entry->setFocus(Qt::MouseFocusReason);
     else parentWidget()->setFocus(Qt::OtherFocusReason);
   }
   void open() {
+    flushDraft();
     if (photoDock_) {photoDock_->show();photoDock_->raise();}
     const bool firstShow = panel->isWindow() && !panel->isVisible();
     if (firstShow) placePanelBelowLauncher();
@@ -1872,32 +1922,66 @@ public:
       host->tabifyDockWidget(properties,dock);
     open();
   }
-  void position(){
-    const auto* canvas=qobject_cast<CanvasWidget*>(parentWidget());
-    const QRectF content=canvas?canvas->view_content_rect():QRectF(parentWidget()->rect());
+  void queueInputUpdate(){
+    inputDirty=true;
+    if (!inputUpdate.isActive()) inputUpdate.start();
+  }
+
+  void flushDraft(){
+    if (!panel || !draftPending) return;
+    draftPending=false;
+    // Keep the collapsed/hidden dialog out of the keystroke path. Its draft
+    // is flushed on open, send or before appending a voice transcript.
+    const QScopedValueRollback<bool> guard(syncingDraft,true);
+    panel->prompt()->setPlainText(entry->toPlainText());
+  }
+
+  void position(bool inputOnly=false){
+    auto* host=parentWidget();
+    if (inputOnly && (!expanded || !host->isVisible())) return;
+    const auto* canvas=qobject_cast<CanvasWidget*>(host);
+    QRectF content=canvas?canvas->view_content_rect():QRectF(host->rect());
+    if (const auto* display=host->screen()) {
+      const auto workArea=display->availableGeometry();
+      content=content.intersected(QRectF(host->mapFromGlobal(workArea.topLeft()),workArea.size()));
+    }
     const int left=qCeil(content.left())+6;
-    const int right=qFloor(content.right())-10;
+    const int edge=qFloor(content.right())-10;
     const int top=qCeil(content.top())+10;
-    const int critiqueWidth = std::max(94, critique->fontMetrics().horizontalAdvance(critique->text()) + 14);
-    critique->setGeometry(right-critiqueWidth,top,critiqueWidth,32);
-    const int edge=right;
+    const int room=qFloor(content.bottom())-top-2;
+    constexpr int chromeHeight=63;  // header and send row, outside the editor
+    const int minInput=entry->fontMetrics().lineSpacing()+6;
     const int chipWidth=std::max(78, fontMetrics().horizontalAdvance(text()) + 14);
     const int available=expanded?edge:edge-chipWidth-6;
     const int w=std::clamp(available-left,0,expanded?316:310);
+    const bool showComposer=expanded && w>=125 && room>=chromeHeight+minInput;
     const bool recording=recordingUI||transcribing;
-    const int thumbHeight=tiles.isEmpty()?0:62;
-    const int textWidth = std::max(1,w-26);
-    const QFontMetrics metrics(entry->font());
-    const int measured = metrics.boundingRect(QRect(0,0,textWidth,10000),
-        Qt::TextWrapAnywhere | Qt::TextWordWrap, entry->toPlainText()).height() + 4;
-    const int minInput = metrics.lineSpacing() + 6;
-    const int maxInput = std::max(minInput, std::min(180, qFloor(content.height()) - 75 - thumbHeight));
-    const int input = std::clamp(measured,minInput,maxInput);
-    const int h=32+qRound(progress*(31+input+thumbHeight));
+    constexpr int referenceHeight=62;
+    const int thumbHeight=showComposer && !tiles.isEmpty() && room>=chromeHeight+minInput+referenceHeight
+        ? referenceHeight : 0;
+    int input=0;
+    if (showComposer) {
+      const int width=w-26;
+      const int limit=std::min(std::max(180,minInput),room-chromeHeight-thumbHeight);
+      // Update the viewport width first so Qt measures the same lines it draws.
+      if (entry->width()!=width) {
+        entry->resize(width,entry->height());
+        inputDirty=true;
+      }
+      input=inputDirty || inputLimit!=limit ? entry->fittedHeight(minInput,limit) : inputHeight;
+      inputDirty=false;
+      inputLimit=limit;
+    }
+    if (inputOnly && input==inputHeight) return;
+    inputHeight=input;
+    if (integrated!=showComposer) {integrated=showComposer;update();}
+    const int h=showComposer ? chromeHeight+input+thumbHeight : 32;
+    const int critiqueWidth=std::max(94,critique->fontMetrics().horizontalAdvance(critique->text())+14);
+    critique->setGeometry(edge-critiqueWidth,top,critiqueWidth,32);
     for(int i=0;i<tiles.size();++i){
       const int tileWidth=std::min(70,std::max(1,(w-26)/int(tiles.size())-3));
       tiles[i]->setGeometry(12+i*(tileWidth+3),h-93,tileWidth,56);
-      tiles[i]->setVisible(expanded);
+      tiles[i]->setVisible(thumbHeight>0);
     }
     refs->setVisible(!recording);
     refs->setText(!expanded && !tiles.isEmpty()?QString::number(tiles.size()):QString{});
@@ -1920,13 +2004,15 @@ public:
     critiquePhoto->setVisible(photoButtonsFit);
     praisePhoto->setVisible(photoButtonsFit);
     modelAvatar->setGeometry(w-34, 3, 28, 26);
-    composer->setVisible(expanded && w >= 125);
     composer->setGeometry(available-w,top,w,h);
+    composer->setVisible(showComposer);
     critique->hide();
-    setVisible(edge-chipWidth>=left || (expanded && composer->isVisible()));
-    if(expanded && composer->isVisible()){
+    setVisible(edge-chipWidth>=left || showComposer);
+    if(showComposer){
       setGeometry(composer->x()+7,top+3,chipWidth,25);
-      entry->setGeometry(13,31,std::max(1,w-26),std::max(1,h-63-thumbHeight));
+      const bool heightChanged=entry->height()!=input;
+      entry->setGeometry(13,31,w-26,input);
+      if (heightChanged && entry->hasFocus()) entry->ensureCursorVisible();
       refs->setGeometry(6,h-31,33,27);micButton->setGeometry(43,h-31,28,27);
     }else{
       setGeometry(std::max(0,edge-chipWidth),top,chipWidth,32);
@@ -1936,14 +2022,20 @@ public:
       micButton->setGeometry(w-73,2,28,28);
     }
     sendButton->setGeometry(w-47,h-30,42,28);
-    entry->setVerticalScrollBarPolicy(expanded?Qt::ScrollBarAsNeeded:Qt::ScrollBarAlwaysOff);
-    composer->raise();raise();critique->raise();
+    if (!inputOnly) {composer->raise();raise();critique->raise();}
   }
   bool eventFilter(QObject* obj,QEvent* e) override {
     if(obj==parentWidget()){
-      if(e->type()==QEvent::Resize||e->type()==QEvent::Show){ position();positionMilestone(); }
+      if(e->type()==QEvent::Resize||e->type()==QEvent::Show||e->type()==QEvent::Move){ position();positionMilestone(); }
       if(e->type()==QEvent::Hide && panel){if(panel->recording())panel->discardRecording();if(photoDock_)photoDock_->hide();else panel->close();}
       if(e->type()==QEvent::MouseButtonPress && expanded)expand(false);
+    }
+    // A top-level move can change the visible work area without resizing the canvas.
+    if (obj!=parentWidget() && obj==parentWidget()->window() && e->type()==QEvent::Move) position();
+    if (obj==entry && (e->type()==QEvent::Show || e->type()==QEvent::FontChange)) queueInputUpdate();
+    if (obj==entry->viewport() && e->type()==QEvent::Resize) {
+      const auto* resize=static_cast<QResizeEvent*>(e);
+      if (resize->size().width()!=resize->oldSize().width()) queueInputUpdate();
     }
     if(obj==entry || obj==entry->viewport()){
       if(e->type()==QEvent::MouseButtonPress || (e->type()==QEvent::FocusIn &&
@@ -1968,9 +2060,9 @@ private:
   QPushButton *cancelRecording,*finishRecording;
   bool recordingUI{},transcribing{};
   QTimer voicePoll;
-  QVariantAnimation animation;
-  bool expanded{};
-  qreal progress{};
+  QTimer inputUpdate;
+  int inputHeight{},inputLimit{};
+  bool expanded{},inputDirty{true},draftPending{},syncingDraft{};
 
 };
 }

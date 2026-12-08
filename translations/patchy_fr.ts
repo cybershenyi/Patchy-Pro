@@ -229,6 +229,129 @@
     </message>
 </context>
 <context>
+    <name>DealerCards</name>
+    <message>
+        <source>Card artwork</source>
+        <translation>Illustration de la carte</translation>
+    </message>
+    <message>
+        <source>Could not restore the default card.</source>
+        <translation>Impossible de restaurer la carte par défaut.</translation>
+    </message>
+    <message>
+        <source>Continue to file selection</source>
+        <translation>Passer à la sélection du fichier</translation>
+    </message>
+    <message>
+        <source>This card comes from your local candidate folder. Do not use it without authorization.</source>
+        <translation>Cette carte provient de votre dossier local de cartes candidates. Ne l’utilisez pas sans autorisation.</translation>
+    </message>
+    <message>
+        <source>Apply card</source>
+        <translation>Appliquer la carte</translation>
+    </message>
+    <message>
+        <source>Choose a readable PNG, JPEG, WebP or BMP still image (at most 12 MiB, 4096 pixels per side and 12 million pixels).</source>
+        <translation>Choisissez une image fixe lisible au format PNG, JPEG, WebP ou BMP (12 Mio, 4 096 pixels par côté et 12 millions de pixels au total au maximum).</translation>
+    </message>
+    <message>
+        <source>Could not save the card image.</source>
+        <translation>Impossible d’enregistrer l’image de la carte.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuler</translation>
+    </message>
+    <message>
+        <source>Add custom card…</source>
+        <translation>Ajouter une carte personnalisée…</translation>
+    </message>
+    <message>
+        <source>08 Seed · Original C Revised (local only)…</source>
+        <translation>08 Seed · Version révisée du modèle d’origine C (en local uniquement)…</translation>
+    </message>
+    <message>
+        <source>Restore default card</source>
+        <translation>Restaurer la carte par défaut</translation>
+    </message>
+    <message>
+        <source>Only use images or packs you own or have permission to use. The selected card stays on this device.</source>
+        <translation>N’utilisez que des images ou des packs qui vous appartiennent ou que vous êtes autorisé à utiliser. La carte sélectionnée reste sur cet appareil.</translation>
+    </message>
+    <message>
+        <source>Images and ZIP packs</source>
+        <translation>Images et packs ZIP</translation>
+    </message>
+    <message>
+        <source>This pack has no artwork for this card’s model.</source>
+        <translation>Ce pack ne contient aucune illustration pour le modèle de cette carte.</translation>
+    </message>
+    <message>
+        <source>The artwork pack is unreadable, unsafe, or exceeds the size limits.</source>
+        <translation>Le pack d’illustrations est illisible, présente un risque ou dépasse les limites de taille.</translation>
+    </message>
+    <message>
+        <source>Preview a matching image, then apply it to this card only.</source>
+        <translation>Prévisualisez une image correspondant au modèle, puis appliquez-la uniquement à cette carte.</translation>
+    </message>
+    <message>
+        <source>This image could not be previewed.</source>
+        <translation>Impossible d’afficher l’aperçu de cette image.</translation>
+    </message>
+    <message>
+        <source>Supplemental assets</source>
+        <translation>Illustrations supplémentaires</translation>
+    </message>
+    <message>
+        <source>No default download is configured. Enter a trusted HTTPS address for a ZIP artwork pack:</source>
+        <translation>Aucun téléchargement par défaut n’est configuré. Saisissez l’adresse HTTPS d’un pack ZIP d’illustrations provenant d’une source fiable :</translation>
+    </message>
+    <message>
+        <source>Enter a valid HTTPS ZIP address without credentials or a fragment.</source>
+        <translation>Saisissez une adresse HTTPS valide pour un fichier ZIP, sans identifiants ni fragment d’URL.</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source and replaces any previously downloaded supplemental pack on this device. No cards are changed automatically.</source>
+        <translation>Source : %1
+
+Ne téléchargez que des illustrations que vous êtes autorisé à utiliser. Patchy ne peut pas vérifier la licence. Si vous continuez, cette source sera contactée et tout pack supplémentaire précédemment téléchargé sur cet appareil sera remplacé. Aucune carte ne sera modifiée automatiquement.</translation>
+    </message>
+    <message>
+        <source>Download ZIP</source>
+        <translation>Télécharger le ZIP</translation>
+    </message>
+    <message>
+        <source>Downloading supplemental assets…</source>
+        <translation>Téléchargement des illustrations supplémentaires…</translation>
+    </message>
+    <message>
+        <source>Could not download the ZIP. Check the HTTPS address. Only GitHub Release asset redirects are allowed.</source>
+        <translation>Impossible de télécharger le ZIP. Vérifiez l’adresse HTTPS. Seules les redirections vers des fichiers joints à une version publiée sur GitHub (Release) sont autorisées.</translation>
+    </message>
+    <message>
+        <source>The downloaded ZIP is unsafe, exceeds the limits, or contains no recognized card artwork.</source>
+        <translation>Le ZIP téléchargé présente un risque, dépasse les limites ou ne contient aucune illustration de carte reconnue.</translation>
+    </message>
+    <message>
+        <source>Could not save the supplemental pack on this device.</source>
+        <translation>Impossible d’enregistrer le pack supplémentaire sur cet appareil.</translation>
+    </message>
+    <message>
+        <source>Supplemental pack saved. To use it, right-click a card and choose from supplemental assets. No cards were changed.</source>
+        <translation>Pack supplémentaire enregistré. Pour l’utiliser, faites un clic droit sur une carte et sélectionnez « Choisir parmi les illustrations supplémentaires… ». Aucune carte n’a été modifiée.</translation>
+    </message>
+    <message>
+        <source>Choose local artwork folder…</source>
+        <translation>Choisir un dossier local d’illustrations…</translation>
+    </message>
+    <message>
+        <source>Choose from supplemental assets…</source>
+        <translation>Choisir parmi les illustrations supplémentaires…</translation>
+    </message>
+</context>
+<context>
     <name>FillDialog</name>
     <message>
         <source>Foreground Color</source>
@@ -17305,6 +17428,10 @@ Espace disponible : %5</translation>
         <comment>suggested font and reason</comment>
         <extracomment>Missing Fonts dialog, under the font list after &quot;Suggested:&quot;. %1 is the suggested font, %2 why it is suggested (&quot;similar design&quot;, &quot;same character widths&quot;).</extracomment>
         <translation>%1 (%2)</translation>
+    </message>
+    <message>
+        <source>Large two columns</source>
+        <translation>Grandes vignettes sur deux colonnes</translation>
     </message>
 </context>
 <context>
@@ -39162,6 +39289,10 @@ Cette action est irréversible. Les fichiers eux-mêmes ne sont pas supprimés.<
     <message>
         <source>Save Beside Reference</source>
         <translation>Enregistrer près de la référence</translation>
+    </message>
+    <message>
+        <source>Supplemental assets…</source>
+        <translation>Illustrations supplémentaires…</translation>
     </message>
 </context>
 <context>

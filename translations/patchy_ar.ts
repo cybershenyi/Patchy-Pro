@@ -229,6 +229,129 @@
     </message>
 </context>
 <context>
+    <name>DealerCards</name>
+    <message>
+        <source>Card artwork</source>
+        <translation>صورة البطاقة</translation>
+    </message>
+    <message>
+        <source>Could not restore the default card.</source>
+        <translation>تعذّرت استعادة صورة البطاقة الافتراضية.</translation>
+    </message>
+    <message>
+        <source>Continue to file selection</source>
+        <translation>المتابعة إلى اختيار الملف</translation>
+    </message>
+    <message>
+        <source>This card comes from your local candidate folder. Do not use it without authorization.</source>
+        <translation>صورة هذه البطاقة من مجلد الصور المرشّحة المحلي لديك. لا تستخدمها دون إذن.</translation>
+    </message>
+    <message>
+        <source>Apply card</source>
+        <translation>تطبيق صورة البطاقة</translation>
+    </message>
+    <message>
+        <source>Choose a readable PNG, JPEG, WebP or BMP still image (at most 12 MiB, 4096 pixels per side and 12 million pixels).</source>
+        <translation>اختر صورة ثابتة يمكن فتحها بتنسيق PNG أو JPEG أو WebP أو BMP (بحد أقصى 12 ميبيبايت و4096 بكسل لكل بُعد و12 مليون بكسل إجمالًا).</translation>
+    </message>
+    <message>
+        <source>Could not save the card image.</source>
+        <translation>تعذّر حفظ صورة البطاقة.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>Add custom card…</source>
+        <translation>إضافة صورة مخصّصة للبطاقة…</translation>
+    </message>
+    <message>
+        <source>08 Seed · Original C Revised (local only)…</source>
+        <translation>08 Seed · Original C Revised (محلي فقط)…</translation>
+    </message>
+    <message>
+        <source>Restore default card</source>
+        <translation>استعادة صورة البطاقة الافتراضية</translation>
+    </message>
+    <message>
+        <source>Only use images or packs you own or have permission to use. The selected card stays on this device.</source>
+        <translation>لا تستخدم إلا الصور أو الحزم التي تملكها أو لديك إذن باستخدامها. تبقى صورة البطاقة المحددة على هذا الجهاز فقط.</translation>
+    </message>
+    <message>
+        <source>Images and ZIP packs</source>
+        <translation>الصور وحزم ZIP</translation>
+    </message>
+    <message>
+        <source>This pack has no artwork for this card’s model.</source>
+        <translation>لا تحتوي هذه الحزمة على صورة لطراز هذه البطاقة.</translation>
+    </message>
+    <message>
+        <source>The artwork pack is unreadable, unsafe, or exceeds the size limits.</source>
+        <translation>يتعذّر قراءة حزمة الصور، أو أنها غير آمنة أو تتجاوز حدود الحجم.</translation>
+    </message>
+    <message>
+        <source>Preview a matching image, then apply it to this card only.</source>
+        <translation>عاين صورة مطابقة، ثم طبّقها على هذه البطاقة فقط.</translation>
+    </message>
+    <message>
+        <source>This image could not be previewed.</source>
+        <translation>تعذّرت معاينة هذه الصورة.</translation>
+    </message>
+    <message>
+        <source>Supplemental assets</source>
+        <translation>مواد إضافية</translation>
+    </message>
+    <message>
+        <source>No default download is configured. Enter a trusted HTTPS address for a ZIP artwork pack:</source>
+        <translation>لم يُضبط عنوان تنزيل افتراضي. أدخل عنوان HTTPS موثوقًا لحزمة صور بتنسيق ZIP:</translation>
+    </message>
+    <message>
+        <source>Enter a valid HTTPS ZIP address without credentials or a fragment.</source>
+        <translation>أدخل عنوان HTTPS صالحًا لملف ZIP لا يتضمن بيانات اعتماد أو جزءًا محددًا بالرمز #.</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source and replaces any previously downloaded supplemental pack on this device. No cards are changed automatically.</source>
+        <translation>المصدر: %1
+
+لا تنزّل إلا الصور التي لديك إذن باستخدامها. لا يمكن لـ Patchy التحقق من الترخيص. إذا تابعت، فسيجري الاتصال بهذا المصدر واستبدال أي حزمة مواد إضافية سبق تنزيلها على هذا الجهاز. لن تتغير أي صور بطاقات تلقائيًا.</translation>
+    </message>
+    <message>
+        <source>Download ZIP</source>
+        <translation>تنزيل ملف ZIP</translation>
+    </message>
+    <message>
+        <source>Downloading supplemental assets…</source>
+        <translation>جارٍ تنزيل المواد الإضافية…</translation>
+    </message>
+    <message>
+        <source>Could not download the ZIP. Check the HTTPS address. Only GitHub Release asset redirects are allowed.</source>
+        <translation>تعذّر تنزيل ملف ZIP. تحقّق من عنوان HTTPS. لا يُسمح بإعادة التوجيه إلا إلى ملفات إصدارات GitHub.</translation>
+    </message>
+    <message>
+        <source>The downloaded ZIP is unsafe, exceeds the limits, or contains no recognized card artwork.</source>
+        <translation>ملف ZIP الذي نُزّل غير آمن أو يتجاوز الحدود أو لا يحتوي على صور بطاقات يمكن التعرّف عليها.</translation>
+    </message>
+    <message>
+        <source>Could not save the supplemental pack on this device.</source>
+        <translation>تعذّر حفظ حزمة المواد الإضافية على هذا الجهاز.</translation>
+    </message>
+    <message>
+        <source>Supplemental pack saved. To use it, right-click a card and choose from supplemental assets. No cards were changed.</source>
+        <translation>حُفظت حزمة المواد الإضافية. لاستخدامها، انقر بزر الفأرة الأيمن على بطاقة واختر «الاختيار من المواد الإضافية…». لم تتغير أي صور بطاقات.</translation>
+    </message>
+    <message>
+        <source>Choose local artwork folder…</source>
+        <translation>اختيار مجلد الصور المحلي…</translation>
+    </message>
+    <message>
+        <source>Choose from supplemental assets…</source>
+        <translation>الاختيار من المواد الإضافية…</translation>
+    </message>
+</context>
+<context>
     <name>FillDialog</name>
     <message>
         <source>Foreground Color</source>
@@ -17545,6 +17668,10 @@ Disk space available: %5</translation>
         <comment>suggested font and reason</comment>
         <extracomment>Missing Fonts dialog, under the font list after &quot;Suggested:&quot;. %1 is the suggested font, %2 why it is suggested (&quot;similar design&quot;, &quot;same character widths&quot;).</extracomment>
         <translation>%1 (%2)</translation>
+    </message>
+    <message>
+        <source>Large two columns</source>
+        <translation>صور مصغّرة كبيرة في عمودين</translation>
     </message>
 </context>
 <context>
@@ -39730,6 +39857,10 @@ Y: %2
     <message>
         <source>Save Beside Reference</source>
         <translation>حفظ بجوار الصورة المرجعية</translation>
+    </message>
+    <message>
+        <source>Supplemental assets…</source>
+        <translation>مواد إضافية…</translation>
     </message>
 </context>
 <context>

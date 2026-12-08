@@ -229,6 +229,129 @@
     </message>
 </context>
 <context>
+    <name>DealerCards</name>
+    <message>
+        <source>Card artwork</source>
+        <translation>カード画像</translation>
+    </message>
+    <message>
+        <source>Could not restore the default card.</source>
+        <translation>既定のカード画像に戻せませんでした。</translation>
+    </message>
+    <message>
+        <source>Continue to file selection</source>
+        <translation>ファイル選択に進む</translation>
+    </message>
+    <message>
+        <source>This card comes from your local candidate folder. Do not use it without authorization.</source>
+        <translation>このカード画像はローカルの候補フォルダーにあります。無断で使用しないでください。</translation>
+    </message>
+    <message>
+        <source>Apply card</source>
+        <translation>カード画像を適用</translation>
+    </message>
+    <message>
+        <source>Choose a readable PNG, JPEG, WebP or BMP still image (at most 12 MiB, 4096 pixels per side and 12 million pixels).</source>
+        <translation>読み込み可能な PNG、JPEG、WebP、BMP のいずれかの静止画像を選択してください（最大 12 MiB、縦横それぞれ最大 4096 ピクセル、総画素数最大 1200 万ピクセル）。</translation>
+    </message>
+    <message>
+        <source>Could not save the card image.</source>
+        <translation>カード画像を保存できませんでした。</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+    <message>
+        <source>Add custom card…</source>
+        <translation>カスタムカード画像を追加…</translation>
+    </message>
+    <message>
+        <source>08 Seed · Original C Revised (local only)…</source>
+        <translation>08 Seed · Original C Revised（ローカルのみ）…</translation>
+    </message>
+    <message>
+        <source>Restore default card</source>
+        <translation>既定のカード画像に戻す</translation>
+    </message>
+    <message>
+        <source>Only use images or packs you own or have permission to use. The selected card stays on this device.</source>
+        <translation>権利を保有しているか、使用許可を得ている画像やパックのみを使用してください。選択したカード画像はこのデバイスにのみ保存されます。</translation>
+    </message>
+    <message>
+        <source>Images and ZIP packs</source>
+        <translation>画像と ZIP パック</translation>
+    </message>
+    <message>
+        <source>This pack has no artwork for this card’s model.</source>
+        <translation>このパックには、このカードのモデルに対応する画像がありません。</translation>
+    </message>
+    <message>
+        <source>The artwork pack is unreadable, unsafe, or exceeds the size limits.</source>
+        <translation>画像パックを読み込めない、安全性に問題がある、またはサイズ制限を超えています。</translation>
+    </message>
+    <message>
+        <source>Preview a matching image, then apply it to this card only.</source>
+        <translation>対応する画像をプレビューしてから、このカードにのみ適用してください。</translation>
+    </message>
+    <message>
+        <source>This image could not be previewed.</source>
+        <translation>この画像をプレビューできませんでした。</translation>
+    </message>
+    <message>
+        <source>Supplemental assets</source>
+        <translation>追加素材</translation>
+    </message>
+    <message>
+        <source>No default download is configured. Enter a trusted HTTPS address for a ZIP artwork pack:</source>
+        <translation>既定のダウンロード先が設定されていません。信頼できる ZIP 画像パックの HTTPS URL を入力してください：</translation>
+    </message>
+    <message>
+        <source>Enter a valid HTTPS ZIP address without credentials or a fragment.</source>
+        <translation>認証情報やフラグメントを含まない有効な ZIP の HTTPS URL を入力してください。</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source and replaces any previously downloaded supplemental pack on this device. No cards are changed automatically.</source>
+        <translation>提供元：%1
+
+使用許可を得ている素材のみをダウンロードしてください。Patchy はライセンスを確認できません。続行するとこの提供元にアクセスし、このデバイスにダウンロード済みの追加素材パックがあれば置き換えます。カード画像が自動で変更されることはありません。</translation>
+    </message>
+    <message>
+        <source>Download ZIP</source>
+        <translation>ZIP をダウンロード</translation>
+    </message>
+    <message>
+        <source>Downloading supplemental assets…</source>
+        <translation>追加素材をダウンロード中…</translation>
+    </message>
+    <message>
+        <source>Could not download the ZIP. Check the HTTPS address. Only GitHub Release asset redirects are allowed.</source>
+        <translation>ZIP をダウンロードできませんでした。HTTPS URL を確認してください。リダイレクトは GitHub リリースのアセットへのものに限り許可されます。</translation>
+    </message>
+    <message>
+        <source>The downloaded ZIP is unsafe, exceeds the limits, or contains no recognized card artwork.</source>
+        <translation>ダウンロードした ZIP は、安全性に問題がある、制限を超えている、または認識できるカード画像を含んでいません。</translation>
+    </message>
+    <message>
+        <source>Could not save the supplemental pack on this device.</source>
+        <translation>追加素材パックをこのデバイスに保存できませんでした。</translation>
+    </message>
+    <message>
+        <source>Supplemental pack saved. To use it, right-click a card and choose from supplemental assets. No cards were changed.</source>
+        <translation>追加素材パックを保存しました。使用するには、カードを右クリックして「追加素材から選択…」を選んでください。カード画像は変更されていません。</translation>
+    </message>
+    <message>
+        <source>Choose local artwork folder…</source>
+        <translation>ローカルの素材フォルダーを選択…</translation>
+    </message>
+    <message>
+        <source>Choose from supplemental assets…</source>
+        <translation>追加素材から選択…</translation>
+    </message>
+</context>
+<context>
     <name>FillDialog</name>
     <message>
         <source>Foreground Color</source>
@@ -17245,6 +17368,10 @@ Disk space available: %5</source>
         <comment>suggested font and reason</comment>
         <extracomment>Missing Fonts dialog, under the font list after &quot;Suggested:&quot;. %1 is the suggested font, %2 why it is suggested (&quot;similar design&quot;, &quot;same character widths&quot;).</extracomment>
         <translation>%1 (%2)</translation>
+    </message>
+    <message>
+        <source>Large two columns</source>
+        <translation>大きいサムネイル（2 列）</translation>
     </message>
 </context>
 <context>
@@ -39020,6 +39147,10 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Save Beside Reference</source>
         <translation>参照画像と同じ場所に保存</translation>
+    </message>
+    <message>
+        <source>Supplemental assets…</source>
+        <translation>追加素材…</translation>
     </message>
 </context>
 <context>

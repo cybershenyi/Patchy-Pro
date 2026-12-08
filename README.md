@@ -22,7 +22,7 @@
 
 **柔边圆笔刷**按 Photoshop 的 800 px 单点样本校准，并优化连续拖动。硬度范围为 0–100%。超大号笔刷连续涂抹时仍可能掉帧，流畅度和 Photoshop 还有差距，本版暂未解决。
 
-本版更新了发牌手中自定义 API 接口的角色美术，带来四款合影卡面。豆包采用单侧刘海，Grok 的黑金服装加入酒红色点缀。
+发牌手的默认卡面不随界面主题切换。每张卡都可单独更换，也可恢复默认。
 
 ![Patchy Pro 中文工作区，展示发牌手的 UFO 返图和 AI 照片评分](docs/images/studio-overview/workspace-zh.png)
 
@@ -49,12 +49,7 @@
 
 ## AI 图像工具与发牌手
 
-<table>
-  <tr>
-    <td width="50%" align="center"><a href="docs/releases/images/studio63-image-studio-dark.png"><img src="docs/releases/images/studio63-image-studio-dark.png" alt="AI 图像工具" width="100%"></a><br><strong>AI 图像工具</strong></td>
-    <td width="50%" align="center"><a href="docs/releases/images/studio63-dealer-dark.png"><img src="docs/releases/images/studio63-dealer-dark.png" alt="发牌手" width="100%"></a><br><strong>发牌手</strong></td>
-  </tr>
-</table>
+![Patchy Pro 1.49.72：AI 创作台默认空白预览与发牌手新卡面并排展示](docs/images/studio-overview/image-studio-and-dealer-14972.webp)
 
 使用自己的 API 密钥连接服务，生成费用由所选服务商收取。
 

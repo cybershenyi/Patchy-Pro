@@ -4,7 +4,7 @@
 
 当前批次见 [1.48.69 之后的需求与验收](studio-worklist-2026-12-09.md)。
 
-上游集成：[1.49.71（未发布）](releases/studio-v1.49.71-zh-CN.md) · [English](releases/studio-v1.49.71-en.md)。
+本地试用：[1.49.72 验收](studio-worklist-1.49.72.md) · [中文日志](releases/studio-v1.49.72-zh-CN.md) · [English](releases/studio-v1.49.72-en.md)。
 
 ## 1.47.63 后续验证记录（历史快照）
 

@@ -24,7 +24,7 @@ struct ZipReaderMessages {
 
 struct ZipReaderLimits {
   std::uint64_t max_entry_bytes{0};      // one extracted entry
-  std::uint64_t max_total_extracted{0};  // everything extracted through one reader
+  std::uint64_t max_total_extracted{0};  // cumulative bytes budgeted for extraction (including damaged entries)
   std::size_t max_entries{0};
 };
 
@@ -40,6 +40,13 @@ public:
   [[nodiscard]] std::string first_entry_name();
   // Every file entry's name in directory order (directories left out).
   [[nodiscard]] std::vector<std::string> entry_names();
+  struct DirectoryEntry {
+    std::string name;  // raw, untruncated bytes, including any embedded NUL
+    bool is_directory;
+    bool is_unix_special;
+  };
+  // Strict enumeration for callers that validate names, including ignored directories.
+  [[nodiscard]] std::vector<DirectoryEntry> directory_entries(std::size_t max_name_bytes);
   // nullopt when the entry is missing or a directory; throws when it is damaged or past
   // `limit` or the reader's caps.
   [[nodiscard]] std::optional<std::vector<std::uint8_t>> extract(const std::string& name, std::uint64_t limit);

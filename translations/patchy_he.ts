@@ -229,6 +229,129 @@
     </message>
 </context>
 <context>
+    <name>DealerCards</name>
+    <message>
+        <source>Card artwork</source>
+        <translation>תמונת הכרטיס</translation>
+    </message>
+    <message>
+        <source>Could not restore the default card.</source>
+        <translation>לא ניתן לשחזר את תמונת ברירת המחדל של הכרטיס.</translation>
+    </message>
+    <message>
+        <source>Continue to file selection</source>
+        <translation>המשך לבחירת קובץ</translation>
+    </message>
+    <message>
+        <source>This card comes from your local candidate folder. Do not use it without authorization.</source>
+        <translation>תמונת הכרטיס מגיעה מתיקיית התמונות המועמדות במכשיר שלך. אין להשתמש בה ללא אישור.</translation>
+    </message>
+    <message>
+        <source>Apply card</source>
+        <translation>החלת תמונת הכרטיס</translation>
+    </message>
+    <message>
+        <source>Choose a readable PNG, JPEG, WebP or BMP still image (at most 12 MiB, 4096 pixels per side and 12 million pixels).</source>
+        <translation>יש לבחור תמונה סטטית שניתן לפתוח בפורמט PNG, JPEG, WebP או BMP (עד 12 MiB, עד 4,096 פיקסלים בכל ממד ועד 12 מיליון פיקסלים בסך הכול).</translation>
+    </message>
+    <message>
+        <source>Could not save the card image.</source>
+        <translation>לא ניתן לשמור את תמונת הכרטיס.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>ביטול</translation>
+    </message>
+    <message>
+        <source>Add custom card…</source>
+        <translation>הוספת תמונה מותאמת אישית לכרטיס…</translation>
+    </message>
+    <message>
+        <source>08 Seed · Original C Revised (local only)…</source>
+        <translation>08 Seed · Original C Revised (מקומי בלבד)…</translation>
+    </message>
+    <message>
+        <source>Restore default card</source>
+        <translation>שחזור תמונת ברירת המחדל של הכרטיס</translation>
+    </message>
+    <message>
+        <source>Only use images or packs you own or have permission to use. The selected card stays on this device.</source>
+        <translation>יש להשתמש רק בתמונות או בחבילות שבבעלותך או שיש לך אישור להשתמש בהן. תמונת הכרטיס שנבחרה נשמרת במכשיר זה בלבד.</translation>
+    </message>
+    <message>
+        <source>Images and ZIP packs</source>
+        <translation>תמונות וחבילות ZIP</translation>
+    </message>
+    <message>
+        <source>This pack has no artwork for this card’s model.</source>
+        <translation>בחבילה זו אין תמונה שמתאימה לדגם של הכרטיס הזה.</translation>
+    </message>
+    <message>
+        <source>The artwork pack is unreadable, unsafe, or exceeds the size limits.</source>
+        <translation>לא ניתן לקרוא את חבילת התמונות, היא אינה בטוחה או שהיא חורגת ממגבלות הגודל.</translation>
+    </message>
+    <message>
+        <source>Preview a matching image, then apply it to this card only.</source>
+        <translation>יש להציג תצוגה מקדימה של תמונה תואמת ואז להחיל אותה על הכרטיס הזה בלבד.</translation>
+    </message>
+    <message>
+        <source>This image could not be previewed.</source>
+        <translation>לא ניתן להציג תצוגה מקדימה של התמונה הזו.</translation>
+    </message>
+    <message>
+        <source>Supplemental assets</source>
+        <translation>חומרים נוספים</translation>
+    </message>
+    <message>
+        <source>No default download is configured. Enter a trusted HTTPS address for a ZIP artwork pack:</source>
+        <translation>לא הוגדרה כתובת ברירת מחדל להורדה. יש להזין כתובת HTTPS מהימנה לחבילת תמונות בפורמט ZIP:</translation>
+    </message>
+    <message>
+        <source>Enter a valid HTTPS ZIP address without credentials or a fragment.</source>
+        <translation>יש להזין כתובת HTTPS תקינה לקובץ ZIP, ללא פרטי הזדהות או מקטע שמתחיל בסימן #.</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source and replaces any previously downloaded supplemental pack on this device. No cards are changed automatically.</source>
+        <translation>מקור: %1
+
+יש להוריד רק תמונות שיש לך אישור להשתמש בהן. Patchy לא יכולה לאמת את הרישיון. בחירה בהמשך תיצור חיבור למקור זה ותחליף כל חבילת חומרים נוספים שכבר הורדה למכשיר הזה. תמונות הכרטיסים לא ישתנו אוטומטית.</translation>
+    </message>
+    <message>
+        <source>Download ZIP</source>
+        <translation>הורדת קובץ ZIP</translation>
+    </message>
+    <message>
+        <source>Downloading supplemental assets…</source>
+        <translation>החומרים הנוספים בהורדה…</translation>
+    </message>
+    <message>
+        <source>Could not download the ZIP. Check the HTTPS address. Only GitHub Release asset redirects are allowed.</source>
+        <translation>לא ניתן להוריד את קובץ ה-ZIP. יש לבדוק את כתובת ה-HTTPS. מותרות רק הפניות לקבצים של מהדורות GitHub.</translation>
+    </message>
+    <message>
+        <source>The downloaded ZIP is unsafe, exceeds the limits, or contains no recognized card artwork.</source>
+        <translation>קובץ ה-ZIP שהורד אינו בטוח, חורג מהמגבלות או שאינו מכיל תמונות כרטיסים שניתן לזהות.</translation>
+    </message>
+    <message>
+        <source>Could not save the supplemental pack on this device.</source>
+        <translation>לא ניתן לשמור את חבילת החומרים הנוספים במכשיר זה.</translation>
+    </message>
+    <message>
+        <source>Supplemental pack saved. To use it, right-click a card and choose from supplemental assets. No cards were changed.</source>
+        <translation>חבילת החומרים הנוספים נשמרה. כדי להשתמש בה, יש ללחוץ לחיצה ימנית על כרטיס ולבחור באפשרות ״בחירה מתוך החומרים הנוספים…״. תמונות הכרטיסים לא השתנו.</translation>
+    </message>
+    <message>
+        <source>Choose local artwork folder…</source>
+        <translation>בחירת תיקיית תמונות מקומית…</translation>
+    </message>
+    <message>
+        <source>Choose from supplemental assets…</source>
+        <translation>בחירה מתוך החומרים הנוספים…</translation>
+    </message>
+</context>
+<context>
     <name>FillDialog</name>
     <message>
         <source>Foreground Color</source>
@@ -17305,6 +17428,10 @@ Disk space available: %5</translation>
         <comment>suggested font and reason</comment>
         <extracomment>Missing Fonts dialog, under the font list after &quot;Suggested:&quot;. %1 is the suggested font, %2 why it is suggested (&quot;similar design&quot;, &quot;same character widths&quot;).</extracomment>
         <translation>%1 (%2)</translation>
+    </message>
+    <message>
+        <source>Large two columns</source>
+        <translation>תמונות ממוזערות גדולות בשתי עמודות</translation>
     </message>
 </context>
 <context>
@@ -39162,6 +39289,10 @@ Y: %2
     <message>
         <source>Save Beside Reference</source>
         <translation>שמירה לצד תמונת הייחוס</translation>
+    </message>
+    <message>
+        <source>Supplemental assets…</source>
+        <translation>חומרים נוספים…</translation>
     </message>
 </context>
 <context>

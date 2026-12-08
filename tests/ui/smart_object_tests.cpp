@@ -45,6 +45,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
+#include <QItemSelectionModel>
 #include <QLabel>
 #include <QListWidget>
 #include <QJsonArray>
@@ -925,6 +926,138 @@ void ui_smart_object_export_contents_writes_unicode_path_atomically() {
     }
   }
   CHECK(leftovers == 0U);
+}
+
+void ui_one_step_large_two_columns_use_live_smart_object_sessions() {
+  const QString mode_key = QStringLiteral("studio/oneStepThumbnailMode");
+  const QString open_key = QStringLiteral("studio/oneStepOpen");
+  const SettingsValueRestorer restore_mode(mode_key);
+  const SettingsValueRestorer restore_open(open_key);
+  patchy::ui::app_settings().setValue(open_key, true);
+  patchy::ui::app_settings().setValue(mode_key, 1);  // Retired small two-column mode.
+
+  patchy::ui::MainWindow window;
+  show_window_empty(window);
+  auto* list = window.findChild<QListWidget*>(QStringLiteral("studioOneStepProjects"));
+  auto* tabs = window.findChild<QTabWidget*>(QStringLiteral("documentTabs"));
+  CHECK(list != nullptr && tabs != nullptr);
+  CHECK(list->property("thumbnailMode").toInt() == 2);
+  CHECK(!list->isWrapping());
+
+  auto add_document = [&](const QString& title, bool with_layers) {
+    patchy::Document doc(180, 108, patchy::PixelFormat::rgba8());
+    doc.add_pixel_layer("Base", solid_pixels(180, 108, patchy::PixelFormat::rgba8(), Qt::white));
+    if (with_layers) {
+      doc.add_layer(patchy::Layer(doc.allocate_layer_id(), "First",
+                                solid_pixels(35, 90, patchy::PixelFormat::rgba8(), Qt::red)));
+      doc.add_layer(patchy::Layer(doc.allocate_layer_id(), "Second",
+                                solid_pixels(40, 25, patchy::PixelFormat::rgba8(), Qt::blue)));
+    }
+    window.add_document_session(std::move(doc), title);
+  };
+  add_document(QStringLiteral("Independent.psd"), false);
+  add_document(QStringLiteral("Parent.psd"), true);
+  auto* parent_canvas = tabs->currentWidget();
+  auto* layer_list = window.findChild<QListWidget*>(QStringLiteral("layerList"));
+  CHECK(layer_list != nullptr);
+  for (const QString& name : {QStringLiteral("First"), QStringLiteral("Second")}) {
+    const auto rows = layer_list->findItems(name, Qt::MatchExactly);
+    CHECK(rows.size() == 1);
+    layer_list->clearSelection();
+    layer_list->setCurrentItem(rows.front(), QItemSelectionModel::ClearAndSelect);
+    QApplication::processEvents();
+    auto* convert = require_action(window, "layerConvertSmartObjectAction");
+    CHECK(convert->isEnabled());
+    convert->trigger();
+    QApplication::processEvents();
+  }
+  auto edit_contents = [&](const char* name) {
+    tabs->setCurrentWidget(parent_canvas);
+    auto& parent = patchy::ui::MainWindowTestAccess::document(window);
+    const auto& layers = std::as_const(parent).layers();
+    const auto layer = std::find_if(layers.begin(), layers.end(), [&](const auto& item) {
+      return item.name() == name;
+    });
+    CHECK(layer != layers.end() && patchy::layer_is_smart_object(*layer));
+    parent.set_active_layer(layer->id());
+    patchy::ui::MainWindowTestAccess::open_smart_object_contents(window);
+    CHECK(patchy::ui::MainWindowTestAccess::active_session_is_smart_object_child(window));
+  };
+  edit_contents("First");
+  auto* child_canvas = tabs->currentWidget();
+  add_document(QStringLiteral("First.psb"), false);  // Same title, but not a child session.
+
+  auto choose_layout = [&](int action_index) {
+    bool chosen = false;
+    QTimer::singleShot(0, list, guarded([&] {
+      auto* popup = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+      CHECK(popup != nullptr);
+      auto* layouts = popup->actions().front()->menu();
+      CHECK(layouts != nullptr && layouts->actions().size() == 3);
+      layouts->actions().at(action_index)->trigger();
+      chosen = true;
+      popup->close();
+    }));
+    list->customContextMenuRequested(QPoint(5, 5));
+    CHECK(chosen);
+    process_events_for(240);  // Finish the existing width transition.
+  };
+  choose_layout(0);
+  CHECK(list->property("thumbnailMode").toInt() == 0);
+  CHECK(list->count() == 4);
+  CHECK(list->item(0)->text() == QStringLiteral("Independent.psd"));
+  CHECK(list->item(1)->text() == QStringLiteral("Parent.psd"));
+  CHECK(list->item(2)->text() == QStringLiteral("First.psb"));
+  CHECK(list->item(3)->text() == list->item(2)->text());
+  const int single_width = list->width();
+  const auto parent_single = list->visualItemRect(list->item(1));
+  const auto child_single = list->visualItemRect(list->item(2));
+
+  choose_layout(2);
+  CHECK(patchy::ui::app_settings().value(mode_key).toInt() == 3);
+  CHECK(list->isWrapping() && list->flow() == QListView::LeftToRight);
+  CHECK(std::abs(list->width() - 2 * single_width) <= 32);
+  CHECK(list->count() == 5);
+  CHECK(list->item(0)->text() == QStringLiteral("Independent.psd"));
+  CHECK(list->item(1)->flags() == Qt::NoItemFlags);
+  CHECK(list->item(2)->text() == QStringLiteral("Parent.psd"));
+  list->scrollToTop();
+  const auto independent_rect = list->visualItemRect(list->item(0));
+  const auto parent_rect = list->visualItemRect(list->item(2));
+  const auto child_rect = list->visualItemRect(list->item(3));
+  const auto unrelated_rect = list->visualItemRect(list->item(4));
+  CHECK(independent_rect.left() == parent_rect.left());
+  CHECK(independent_rect.bottom() < parent_rect.top());
+  CHECK(parent_rect.top() == child_rect.top() && parent_rect.right() < child_rect.left());
+  CHECK(parent_single.height() == parent_rect.height() && child_single.height() == child_rect.height());
+  CHECK(unrelated_rect.left() == parent_rect.left() && unrelated_rect.top() > child_rect.bottom());
+  const auto blank = QPoint(child_rect.center().x(), independent_rect.center().y());
+  auto* before_click = tabs->currentWidget();
+  click_widget_like_a_user(*list->viewport(), blank);
+  CHECK(tabs->currentWidget() == before_click);
+  click_widget_like_a_user(*list->viewport(), child_rect.center());
+  CHECK(tabs->currentWidget() == child_canvas);
+
+  edit_contents("Second");
+  choose_layout(2);  // Sync the newly opened PSB without waiting for the polling timer.
+  CHECK(list->count() == 5);
+  CHECK(list->item(0)->text() == QStringLiteral("Independent.psd"));
+  CHECK(list->item(1)->text() == QStringLiteral("Parent.psd"));
+  CHECK(list->item(2)->text() == QStringLiteral("First.psb"));
+  CHECK(list->item(3)->text() == QStringLiteral("Second.psb"));
+  CHECK(list->item(4)->text() == QStringLiteral("First.psb"));
+  const auto first = list->visualItemRect(list->item(0));
+  const auto second = list->visualItemRect(list->item(1));
+  const auto third = list->visualItemRect(list->item(2));
+  const auto fourth = list->visualItemRect(list->item(3));
+  CHECK(first.top() == second.top() && first.right() < second.left());
+  CHECK(third.top() == fourth.top() && third.right() < fourth.left());
+  CHECK(third.left() == first.left() && third.top() > first.bottom());
+
+  patchy::ui::MainWindow reopened;
+  show_window_empty(reopened);
+  auto* reopened_list = reopened.findChild<QListWidget*>(QStringLiteral("studioOneStepProjects"));
+  CHECK(reopened_list != nullptr && reopened_list->property("thumbnailMode").toInt() == 3);
 }
 
 void ui_smart_object_edit_contents_commit_rerenders_parent() {
@@ -4433,6 +4566,8 @@ void ui_smart_object_photoshop_linked_capture_resolves_if_available() {
 
 std::vector<patchy::test::TestCase> smart_object_tests() {
   return {
+      {"ui_one_step_large_two_columns_use_live_smart_object_sessions",
+       ui_one_step_large_two_columns_use_live_smart_object_sessions},
       {"ui_cmyk_smart_object_content_edits_keep_native_saves", ui_cmyk_smart_object_content_edits_keep_native_saves},
       {"ui_layer_fx_and_smart_badges_stay_visible_in_narrow_panel",
        ui_layer_fx_and_smart_badges_stay_visible_in_narrow_panel},

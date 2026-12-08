@@ -18,6 +18,7 @@
 #include <QString>
 
 class QLabel;
+class QSlider;
 class QWidget;
 
 namespace patchy::ui {
@@ -90,6 +91,10 @@ void set_themed_style(QWidget& widget, const QString& qss_template);
 inline void set_themed_style(QWidget& widget, const ThemedQss& qss_template) {
   set_themed_style(widget, qss_template.text());
 }
+
+// Applies the compact horizontal rail shared by the adjustment inspectors and AI blend controls.
+// The caller still owns sizing, value mapping and input behavior.
+void set_panel_slider_style(QSlider& slider);
 
 // Sets a QLabel's text from a token-bearing template.
 void set_themed_label_text(QLabel& label, const QString& text_template);

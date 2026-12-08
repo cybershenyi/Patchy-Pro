@@ -229,6 +229,129 @@
     </message>
 </context>
 <context>
+    <name>DealerCards</name>
+    <message>
+        <source>Card artwork</source>
+        <translation>Иллюстрация карточки</translation>
+    </message>
+    <message>
+        <source>Could not restore the default card.</source>
+        <translation>Не удалось восстановить карточку по умолчанию.</translation>
+    </message>
+    <message>
+        <source>Continue to file selection</source>
+        <translation>Перейти к выбору файла</translation>
+    </message>
+    <message>
+        <source>This card comes from your local candidate folder. Do not use it without authorization.</source>
+        <translation>Эта карточка взята из локальной папки с вариантами карточек. Не используйте её без разрешения.</translation>
+    </message>
+    <message>
+        <source>Apply card</source>
+        <translation>Применить карточку</translation>
+    </message>
+    <message>
+        <source>Choose a readable PNG, JPEG, WebP or BMP still image (at most 12 MiB, 4096 pixels per side and 12 million pixels).</source>
+        <translation>Выберите статическое изображение в формате PNG, JPEG, WebP или BMP, которое можно открыть (не более 12 МиБ, 4096 пикселей по любой стороне и 12 миллионов пикселей всего).</translation>
+    </message>
+    <message>
+        <source>Could not save the card image.</source>
+        <translation>Не удалось сохранить изображение карточки.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Add custom card…</source>
+        <translation>Добавить свою карточку…</translation>
+    </message>
+    <message>
+        <source>08 Seed · Original C Revised (local only)…</source>
+        <translation>08 Seed · Исходный вариант C, доработанный (только локально)…</translation>
+    </message>
+    <message>
+        <source>Restore default card</source>
+        <translation>Восстановить карточку по умолчанию</translation>
+    </message>
+    <message>
+        <source>Only use images or packs you own or have permission to use. The selected card stays on this device.</source>
+        <translation>Используйте только изображения и наборы, которые вам принадлежат или которые вам разрешено использовать. Выбранная карточка остаётся на этом устройстве.</translation>
+    </message>
+    <message>
+        <source>Images and ZIP packs</source>
+        <translation>Изображения и ZIP-наборы</translation>
+    </message>
+    <message>
+        <source>This pack has no artwork for this card’s model.</source>
+        <translation>В этом наборе нет иллюстраций для модели этой карточки.</translation>
+    </message>
+    <message>
+        <source>The artwork pack is unreadable, unsafe, or exceeds the size limits.</source>
+        <translation>Набор иллюстраций не удаётся прочитать, он небезопасен или превышает ограничения по размеру.</translation>
+    </message>
+    <message>
+        <source>Preview a matching image, then apply it to this card only.</source>
+        <translation>Просмотрите подходящее изображение, а затем примените его только к этой карточке.</translation>
+    </message>
+    <message>
+        <source>This image could not be previewed.</source>
+        <translation>Не удалось показать предварительный просмотр этого изображения.</translation>
+    </message>
+    <message>
+        <source>Supplemental assets</source>
+        <translation>Дополнительные иллюстрации</translation>
+    </message>
+    <message>
+        <source>No default download is configured. Enter a trusted HTTPS address for a ZIP artwork pack:</source>
+        <translation>Источник скачивания по умолчанию не настроен. Введите надёжный HTTPS-адрес ZIP-набора иллюстраций:</translation>
+    </message>
+    <message>
+        <source>Enter a valid HTTPS ZIP address without credentials or a fragment.</source>
+        <translation>Введите действительный HTTPS-адрес ZIP-файла без учётных данных и фрагмента URL.</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source and replaces any previously downloaded supplemental pack on this device. No cards are changed automatically.</source>
+        <translation>Источник: %1
+
+Скачивайте только те иллюстрации, которые вам разрешено использовать. Patchy не может проверить лицензию. Если продолжить, приложение обратится к этому источнику и заменит ранее скачанный дополнительный набор на этом устройстве. Карточки не будут изменены автоматически.</translation>
+    </message>
+    <message>
+        <source>Download ZIP</source>
+        <translation>Скачать ZIP</translation>
+    </message>
+    <message>
+        <source>Downloading supplemental assets…</source>
+        <translation>Скачивание дополнительных иллюстраций…</translation>
+    </message>
+    <message>
+        <source>Could not download the ZIP. Check the HTTPS address. Only GitHub Release asset redirects are allowed.</source>
+        <translation>Не удалось скачать ZIP-файл. Проверьте HTTPS-адрес. Разрешены только перенаправления на файлы релизов GitHub.</translation>
+    </message>
+    <message>
+        <source>The downloaded ZIP is unsafe, exceeds the limits, or contains no recognized card artwork.</source>
+        <translation>Скачанный ZIP-файл небезопасен, превышает ограничения или не содержит распознанных иллюстраций для карточек.</translation>
+    </message>
+    <message>
+        <source>Could not save the supplemental pack on this device.</source>
+        <translation>Не удалось сохранить дополнительный набор на этом устройстве.</translation>
+    </message>
+    <message>
+        <source>Supplemental pack saved. To use it, right-click a card and choose from supplemental assets. No cards were changed.</source>
+        <translation>Дополнительный набор сохранён. Чтобы использовать его, щёлкните карточку правой кнопкой мыши и выберите «Выбрать из дополнительных иллюстраций…». Ни одна карточка не была изменена.</translation>
+    </message>
+    <message>
+        <source>Choose local artwork folder…</source>
+        <translation>Выбрать локальную папку с иллюстрациями…</translation>
+    </message>
+    <message>
+        <source>Choose from supplemental assets…</source>
+        <translation>Выбрать из дополнительных иллюстраций…</translation>
+    </message>
+</context>
+<context>
     <name>FillDialog</name>
     <message>
         <source>Foreground Color</source>
@@ -17365,6 +17488,10 @@ Disk space available: %5</source>
         <comment>suggested font and reason</comment>
         <extracomment>Missing Fonts dialog, under the font list after &quot;Suggested:&quot;. %1 is the suggested font, %2 why it is suggested (&quot;similar design&quot;, &quot;same character widths&quot;).</extracomment>
         <translation>%1 (%2)</translation>
+    </message>
+    <message>
+        <source>Large two columns</source>
+        <translation>Крупные миниатюры в два столбца</translation>
     </message>
 </context>
 <context>
@@ -39304,6 +39431,10 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Save Beside Reference</source>
         <translation>Сохранить рядом с референсом</translation>
+    </message>
+    <message>
+        <source>Supplemental assets…</source>
+        <translation>Дополнительные иллюстрации…</translation>
     </message>
 </context>
 <context>

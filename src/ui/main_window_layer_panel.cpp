@@ -2396,10 +2396,9 @@ QWidget* make_layer_row_widget(const Layer& layer, QListWidgetItem* item, QWidge
   // the height, indent, eye button style and tooltip plumbing.
   constexpr int kNestedRowHeight = 26;
   constexpr int kNestedRowSpacing = 5;
-  // Every nested eye but the Layer Styles header's sits this far in: past that header's
-  // disclosure arrow slot (kLayerDisclosureSlotWidth) and the row spacing. So all
-  // the Smart Filter and effect eyes share one column and their names line up (issues 256, 349).
-  constexpr int kNestedEyeIndent = kLayerDisclosureSlotWidth + kNestedRowSpacing;
+  // Align the two sets of child eyes and labels, one tree level beyond their
+  // headers' eyes (which follow the disclosure arrow and spacing).
+  constexpr int kNestedEntryIndent = kLayerDisclosureSlotWidth + kNestedRowSpacing + kLayerChildIndent;
   const auto nested_button_style = QStringLiteral(
       "QToolButton { background: transparent; border: 1px solid transparent; border-radius: 3px; padding: 0; "
       "min-width: 20px; max-width: 20px; min-height: 20px; max-height: 20px; } "
@@ -2658,7 +2657,7 @@ QWidget* make_layer_row_widget(const Layer& layer, QListWidgetItem* item, QWidge
       const auto& entry = smart_filters->entries[execution_index];
       const bool entry_modeled = entry.kind != SmartFilterKind::Unsupported;
       auto [entry_row, entry_layout] =
-          make_nested_row(QStringLiteral("layerSmartFilterEntryRow"), kNestedEyeIndent, nested_row_tooltip);
+          make_nested_row(QStringLiteral("layerSmartFilterEntryRow"), kNestedEntryIndent, nested_row_tooltip);
       entry_row->setProperty("smartFilterExecutionIndex",
                              QVariant::fromValue<qulonglong>(
                                  static_cast<qulonglong>(execution_index)));
@@ -3202,7 +3201,7 @@ QWidget* make_layer_row_widget(const Layer& layer, QListWidgetItem* item, QWidge
     // Effect entries are children of the header; keep the trailing edit control aligned.
     for (const auto& effect_row : effects_expanded ? effect_rows : std::vector<LayerEffectRow>{}) {
       auto [entry_row, entry_layout] =
-          make_nested_row(QStringLiteral("layerEffectEntryRow"), kNestedEyeIndent + kLayerChildIndent, row_tooltip);
+          make_nested_row(QStringLiteral("layerEffectEntryRow"), kNestedEntryIndent, row_tooltip);
       entry_row->setProperty("layerEffectKind", static_cast<int>(effect_row.effect));
       entry_row->setProperty("layerEffectIndex",
                              QVariant::fromValue<qulonglong>(static_cast<qulonglong>(effect_row.index)));

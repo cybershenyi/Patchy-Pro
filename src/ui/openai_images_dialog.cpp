@@ -1,5 +1,8 @@
 #include <QInputDialog>
+#include "ui/dealer_card_artwork.hpp"
+#include "ui/dealer_supplemental_assets.hpp"
 #include "ui/model_portraits.hpp"
+#include "ui/network_link_trust.hpp"
 #include "ui/image_reference_drop.hpp"
 #include "ui/theme_manager.hpp"
 #include <QDrag>
@@ -47,8 +50,10 @@
 #include <QImageReader>
 #include <QFileDialog>
 #include <QMessageBox>
-#include <QSaveFile>
-#include <QCryptographicHash>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QProgressDialog>
+#include <QPointer>
 #include <QLabel>
 #include <QRadioButton>
 #include <QInputMethodEvent>
@@ -100,18 +105,7 @@ namespace {
 QSlider* make_blend_slider(QWidget* parent) {
   auto* slider = new QSlider(Qt::Horizontal, parent);
   slider->setFixedHeight(20);
-  set_themed_style(*slider, QStringLiteral(R"(
-    QSlider { background: transparent; border: none; padding: 0; }
-    QSlider::groove:horizontal {
-      height: 4px; background: @slider_groove_bg; border-radius: 2px;
-    }
-    QSlider::sub-page:horizontal { background: @accent; border-radius: 2px; }
-    QSlider::handle:horizontal {
-      width: 10px; margin: -4px 0; background: @slider_handle_bg;
-      border: 1px solid @slider_handle_border; border-radius: 6px;
-    }
-    QSlider:focus::handle:horizontal { border-color: @accent; }
-  )"));
+  set_panel_slider_style(*slider);
   return slider;
 }
 
@@ -262,11 +256,23 @@ class DealerDeckScroll final : public QScrollArea {
   }
 };
 
-QString dealer_style_name(const QString& series) {
-  if (series == "junior") return panel_text("Junior Chibi", "幼年 Q 版");
-  if (series == "A") return panel_text("Heterochromia Tarot", "异色瞳塔罗");
-  if (series == "C") return panel_text("Velvet Silhouette", "绒布剪影");
-  return panel_text("Iridescent Foil", "虹膜幻闪");
+QString dealer_card_text(const char* en, const char* zh) {
+  const auto translated = QCoreApplication::translate("DealerCards", en);
+  return translated != QString::fromUtf8(en) ? translated : panel_text(en, zh);
+}
+
+QString dealer_card_title() {
+  return dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Card artwork"), "卡牌图片");
+}
+
+bool confirm_dealer_art(QWidget* parent, const QString& text, const QString& button, const QImage& preview = {}) {
+  QMessageBox box(QMessageBox::Warning, dealer_card_title(), text, QMessageBox::Cancel, parent);
+  box.setTextFormat(Qt::PlainText);
+  if (!preview.isNull()) box.setIconPixmap(QPixmap::fromImage(preview.scaled(144, 196, Qt::KeepAspectRatio, Qt::SmoothTransformation)));
+  auto* proceed = box.addButton(button, QMessageBox::AcceptRole);
+  box.setDefaultButton(QMessageBox::Cancel);
+  box.exec();
+  return box.clickedButton() == proceed;
 }
 
 class DealerCheckBox final : public QCheckBox {
@@ -339,7 +345,6 @@ static QRect dealerCardBody(const QWidget& card) {
 
 class DealerOutline final : public QWidget {
  public:
-  void setArtwork(const QPixmap& art, const QString& id) { artwork_=art; id_=id; setVisible(!art.isNull()); update(); }
   DealerOutline(QWidget* parent, QPixmap artwork, const QString& id) : QWidget(parent), artwork_(std::move(artwork)), id_(id) {
     setAttribute(Qt::WA_TransparentForMouseEvents);
     setAttribute(Qt::WA_NoSystemBackground);
@@ -427,7 +432,7 @@ class DealerCover final : public QWidget {
   qreal progress = 0;
   bool turning = false;
   bool showingFace = false;
-  bool iridescent = false;
+  bool fitBack = false;
 
  protected:
   void paintEvent(QPaintEvent*) override {
@@ -442,20 +447,19 @@ class DealerCover final : public QWidget {
     painter.translate(target.center().x(), 0);
     painter.scale(factor, 1);
     painter.translate(-target.center().x(), 0);
-    if (backImage) target = dealerCardBody(*this);
     if (backImage) {
-      painter.save();
+      target = dealerCardBody(*this);
       QPainterPath silhouette;
       silhouette.addRoundedRect(target, 8, 8);
       painter.setClipPath(silhouette);
+      if (fitBack && !image.isNull()) {
+        const QSizeF fit = QSizeF(image.size()).scaled(target.size(), Qt::KeepAspectRatio);
+        const auto center = target.center();
+        target.setSize(fit);
+        target.moveCenter(center);
+      }
     }
     painter.drawPixmap(target, image, image.rect());
-    if (backImage) painter.restore();
-    if (iridescent && &image == &back) {
-      painter.setBrush(Qt::NoBrush);
-      painter.setPen(QPen(theme().accent, 1.5));
-      painter.drawRoundedRect(target.adjusted(1, 1, -1, -1), 7, 7);
-    }
   }
 };
 
@@ -474,10 +478,10 @@ class DealerModelCard final : public QFrame {
   }
 
   void setArtwork(const QString& identity) {
-    const auto brand = model_brand(property("dealerCustomGateway").toBool() ? app_settings().value(characterKey(), identity).toString() : identity);
-    if (!brand.id) return;
-    artworkId_ = QString::fromLatin1(brand.id);
-    const auto border = load_model_artwork(QStringLiteral("front-") + (artworkId_=="relay" ? activeArtwork() : artworkId_) + QStringLiteral(".png"));
+    const auto brand = model_brand(identity);
+    packModelId_ = brand.id ? QString::fromLatin1(brand.id) : QString();
+    artworkId_ = packModelId_.isEmpty() ? QStringLiteral("relay") : packModelId_;
+    const auto border = load_model_artwork(dealer_card::front_filename(artworkId_));
     if (!border.isNull() && !outline_) {
       outline_ = new DealerOutline(this, border, artworkId_);
       outline_->setGeometry(rect());
@@ -508,7 +512,7 @@ class DealerModelCard final : public QFrame {
       });
       connect(choice, &QCheckBox::clicked, this, [this]{activated_=true;});
       connect(choice, &QCheckBox::toggled, this, &DealerModelCard::showFace);
-      connect(&ThemeManager::instance(), &ThemeManager::color_scheme_changed, this, [this] { refreshArtwork(); });
+      connect(&ThemeManager::instance(), &ThemeManager::color_scheme_changed, cover_, [this] { cover_->update(); });
     }
     refreshArtwork();
     const int top = qRound(height() * .115);
@@ -516,70 +520,62 @@ class DealerModelCard final : public QFrame {
                                 qRound(width() * (artworkId_=="qwen" ? .15 : .12)), qRound(height() * .105));
   }
 
-  QString characterKey() const { return "imageServices/dealerCharacter/" + property("dealerSeatId").toString(); }
   QString localBackPath() const {
-    const auto key = QCryptographicHash::hash(property("dealerSeatId").toString().toUtf8(), QCryptographicHash::Sha256).toHex();
-    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/dealer-card-backs/" + QString::fromLatin1(key) + ".png";
+    return dealer_card::custom_path(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation),
+                                    property("dealerSeatId").toString());
   }
-  void selectCharacter(const QString& id) {
-    app_settings().setValue(characterKey(),id);
-    app_settings().remove(styleKey());
-    setArtwork(id);
+
+  QString localCandidatePath() const {
+    return dealer_card::candidate_path(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation), artworkId_);
   }
-  void changeLocalBack(bool reset) {
-    const auto path = localBackPath();
-    if (reset) {
-      if (!QFile::remove(path)) return;
-    } else {
-      const auto file = QFileDialog::getOpenFileName(this, panel_text("Choose card image","选择卡牌图片"), {}, panel_text("Images (*.png *.jpg *.jpeg *.webp *.bmp)","图片 (*.png *.jpg *.jpeg *.webp *.bmp)"));
-      if (file.isEmpty()) return;
-      QImageReader reader(file);
-      reader.setAutoTransform(true);
-      const auto image = reader.read();
-      if (image.isNull()) { QMessageBox::warning(this, windowTitle(), reader.errorString()); return; }
-      const auto scaled = image.scaled(700,980,Qt::KeepAspectRatioByExpanding,Qt::SmoothTransformation);
-      QSaveFile output(path);
-      if (!QDir().mkpath(QFileInfo(path).absolutePath()) || !output.open(QIODevice::WriteOnly) ||
-          !scaled.copy((scaled.width()-700)/2,(scaled.height()-980)/2,700,980).save(&output,"PNG") || !output.commit()) {
-        QMessageBox::warning(this,windowTitle(),panel_text("Could not save the card image.","无法保存卡牌图片。"));
-        return;
-      }
+
+  void restoreDefault() {
+    if (!dealer_card::restore_custom(localBackPath())) {
+      QMessageBox::warning(this, dealer_card_title(), dealer_card_text(
+          QT_TRANSLATE_NOOP("DealerCards", "Could not restore the default card."), "无法恢复默认卡牌。"));
+      return;
     }
-    currentArtwork_.clear();
     refreshArtwork();
   }
-  QString styleKey() const { return "imageServices/dealerStyle/" + property("dealerSeatId").toString(); }
-  QString activeArtwork() const {
-    const auto settings = app_settings();
-    const QString override = settings.value(styleKey()).toString();
-    if (!override.isEmpty()) return override;
-    QString series = settings.value("imageServices/deckSeries").toString();
-    if (series.isEmpty()) {
-      const auto custom = ThemeManager::instance().active_custom_theme_id();
-      const auto id = custom ? QFileInfo(custom->section(u':', -1)).baseName().toLower() : QString();
-      series = id == "darkest" || id == "medium-gray" ? "D" :
-          !id.isEmpty() || active_color_scheme()!=ColorScheme::Light ? "C" : "A";
-    }
-    if (artworkId_ == "mimo" && series != "junior") return QStringLiteral("mimo-C");
-    return artworkId_ + '-' + series;
+
+  bool confirmLocalSource() {
+    return confirm_dealer_art(this, dealer_card_text(
+        QT_TRANSLATE_NOOP("DealerCards", "Only use images or packs you own or have permission to use. The selected card stays on this device."),
+        "只可使用您拥有权利或已获授权的图片或素材包。选中的卡牌仅保存在本机。"),
+        dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Continue to file selection"), "继续选择"));
   }
-  void selectArtwork(const QString& name) {
-    if (name.isEmpty()) app_settings().remove(styleKey());
-    else app_settings().setValue(styleKey(),name);
-    refreshArtwork();
+
+  void chooseLocalCard() {
+    if (!confirmLocalSource()) return;
+    const auto file = QFileDialog::getOpenFileName(this, dealer_card_title(), {},
+        dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Images and ZIP packs"), "图片和 ZIP 素材包") +
+        QStringLiteral(" (*.png *.jpg *.jpeg *.webp *.bmp *.zip)"));
+    if (file.isEmpty()) return;
+    if (!network_link_path_allowed(file, {}, nullptr)) { invalidArtwork(); return; }
+    if (QFileInfo(file).suffix().compare(QStringLiteral("zip"), Qt::CaseInsensitive) == 0) choosePack(file, false);
+    else applyCard(dealer_card::read_local(file));
   }
-  QStringList artworkChoices() const {
-    QStringList patterns{artworkId_+"-*.png"};
-    if (artworkId_=="seed") patterns << "original-seed-*.png";
-    if (artworkId_=="deepseek" || artworkId_=="claude") patterns << "duo-deepseek-claude-*.png";
-    const auto pngPatterns = patterns;
-    for (auto pattern : pngPatterns) patterns << pattern.replace(".png", ".webp");
-    QStringList choices;
-    for (const auto& file:model_artwork_directory().entryList(patterns,QDir::Files,QDir::Name))
-      choices << QFileInfo(file).completeBaseName();
-    choices.removeDuplicates();
-    return choices;
+
+  void chooseLocalFolder() {
+    if (!confirmLocalSource()) return;
+    const auto folder = QFileDialog::getExistingDirectory(this, dealer_card_title());
+    if (!folder.isEmpty()) choosePack(folder, true);
   }
+
+  QString libraryPath() const {
+    return dealer_card::library_path(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+  }
+
+  void chooseLibraryCard() { choosePack(libraryPath(), false); }
+
+  void chooseLocalCandidate() {
+    if (!confirm_dealer_art(this, dealer_card_text(
+        QT_TRANSLATE_NOOP("DealerCards", "This card comes from your local candidate folder. Do not use it without authorization."),
+        "此卡牌来自本机候选目录，未经授权请勿使用。"),
+        dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Apply card"), "应用卡牌"))) return;
+    applyCard(dealer_card::read_local(localCandidatePath()));
+  }
+
   QPixmap dispatchArt() const { return cover_ ? cover_->back : QPixmap(); }
   bool hasOrnament() const { return outline_ != nullptr; }
 
@@ -636,16 +632,105 @@ class DealerModelCard final : public QFrame {
     surface_->lower();
   }
 
+  void choosePack(const QString& source, bool directory) {
+    QStringList paths;
+    std::unique_ptr<dealer_card::CardPack> pack;
+    if (network_link_path_allowed(source, {}, nullptr)) {
+      try {
+        pack = directory ? std::make_unique<dealer_card::CardPack>(source)
+                         : std::make_unique<dealer_card::CardPack>(dealer_card::read_local_payload(source, dealer_card::max_pack_bytes));
+        paths = pack->paths_for(packModelId_);
+      } catch (const std::runtime_error&) {
+        pack.reset();
+      }
+    }
+    if (!pack || paths.isEmpty()) {
+      QMessageBox::warning(this, dealer_card_title(), pack
+          ? dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "This pack has no artwork for this card’s model."), "此素材包没有当前卡牌模型的图片。")
+          : dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "The artwork pack is unreadable, unsafe, or exceeds the size limits."), "素材包无法读取、不安全或超出大小限制。"));
+      return;
+    }
+    QImage selected;
+    QDialog picker(this);
+    picker.setWindowTitle(dealer_card_title());
+    picker.resize(720, 420);
+    auto* layout = new QVBoxLayout(&picker);
+    auto* note = new QLabel(dealer_card_text(
+        QT_TRANSLATE_NOOP("DealerCards", "Preview a matching image, then apply it to this card only."), "预览匹配图片后，可仅应用到当前卡牌。"), &picker);
+    note->setWordWrap(true);
+    layout->addWidget(note);
+    auto* row = new QHBoxLayout;
+    auto* list = new QListWidget(&picker);
+    list->setObjectName("dealerPackPaths");
+    for (const auto& path : paths) {
+      auto* item = new QListWidgetItem(path, list);
+      item->setToolTip(path);  // Pack paths cannot contain markup delimiters.
+    }
+    row->addWidget(list, 1);
+    auto* preview = new QLabel(&picker);
+    preview->setTextFormat(Qt::PlainText);
+    preview->setFixedSize(192, 268);
+    preview->setWordWrap(true);
+    preview->setAlignment(Qt::AlignCenter);
+    row->addWidget(preview);
+    layout->addLayout(row, 1);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, &picker);
+    auto* apply = buttons->addButton(dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Apply card"), "应用卡牌"),
+                                     QDialogButtonBox::AcceptRole);
+    buttons->button(QDialogButtonBox::Cancel)->setDefault(true);
+    apply->setAutoDefault(false);
+    apply->setEnabled(false);
+    layout->addWidget(buttons);
+    connect(list, &QListWidget::currentRowChanged, &picker, [&](int index) {
+      selected = index >= 0 ? pack->preview(paths.at(index)) : QImage();
+      apply->setEnabled(!selected.isNull());
+      if (selected.isNull()) {
+        preview->setText(dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "This image could not be previewed."), "无法预览此图片。"));
+      } else {
+        preview->setPixmap(QPixmap::fromImage(selected.scaled(preview->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation)));
+      }
+    });
+    connect(buttons, &QDialogButtonBox::rejected, &picker, &QDialog::reject);
+    connect(apply, &QPushButton::clicked, &picker, &QDialog::accept);
+    list->setCurrentRow(0);
+    if (picker.exec() == QDialog::Accepted && !selected.isNull()) applyCard(selected);
+  }
+
+  void invalidArtwork() {
+    QMessageBox::warning(this, dealer_card_title(), dealer_card_text(
+        QT_TRANSLATE_NOOP("DealerCards", "Choose a readable PNG, JPEG, WebP or BMP still image (at most 12 MiB, 4096 pixels per side and 12 million pixels)."),
+        "请选择可读取的 PNG、JPEG、WebP 或 BMP 静态图片（不超过 12 MiB、每边 4096 像素、总计 1200 万像素）。"));
+  }
+
+  void applyCard(const QImage& image) {
+    if (image.isNull()) { invalidArtwork(); return; }
+    if (!dealer_card::save_custom(localBackPath(), image)) {
+      QMessageBox::warning(this, dealer_card_title(), dealer_card_text(
+          QT_TRANSLATE_NOOP("DealerCards", "Could not save the card image."), "无法保存卡牌图片。"));
+      return;
+    }
+    refreshArtwork();
+  }
+
   void refreshArtwork() {
     if (!cover_) return;
-    const QString style = activeArtwork();
-    cover_->iridescent = false;
-    if (style == currentArtwork_) return;
-    currentArtwork_ = style;
-    if (outline_) outline_->setArtwork(load_model_artwork("front-"+(artworkId_=="relay" ? style : artworkId_)+".png"), artworkId_);
-    cover_->back = QPixmap(localBackPath());
-    if (cover_->back.isNull()) cover_->back = normalizeDealerBack(load_model_artwork(style + QStringLiteral(".png")));
-    cover_->setVisible((!face_ || cover_->turning) && !cover_->back.isNull());
+    cover_->back = QPixmap::fromImage(dealer_card::read_local(localBackPath()));
+    cover_->fitBack = !cover_->back.isNull();
+    if (cover_->back.isNull()) {
+      cover_->back = normalizeDealerBack(load_model_artwork(dealer_card::default_filename(artworkId_)));
+      if (cover_->back.isNull()) {
+        // Keep a usable flip side on installs without optional artwork.
+        cover_->back = QPixmap(250, 350);
+        const auto accent = model_brand_accent(artworkId_, artworkId_);
+        cover_->back.fill(accent.darker(240));
+        QPainter painter(&cover_->back);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(QPen(accent, 2));
+        painter.drawRoundedRect(QRect(12, 12, 225, 325), 12, 12);
+        painter.drawText(cover_->back.rect(), Qt::AlignCenter, artworkId_.toUpper());
+      }
+    }
+    cover_->setVisible(!face_ || cover_->turning);
     cover_->raise();
     cover_->update();
   }
@@ -722,7 +807,8 @@ class DealerModelCard final : public QFrame {
   bool pressing_ = false;
   bool face_ = false;
   bool activated_ = false;
-  QString artworkId_, currentArtwork_;
+  QString artworkId_;
+  QString packModelId_;
   QFrame* surface_ = nullptr;
   DealerOutline* outline_ = nullptr;
   DealerCover* cover_ = nullptr;
@@ -1087,6 +1173,144 @@ void select_data(QComboBox& combo, const QString& value) {
 }
 
 }  // namespace
+
+void show_dealer_supplemental_assets(QWidget* parent) {
+  const auto title = dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Supplemental assets"), "补充素材");
+  bool ok = false;
+  const auto address = QInputDialog::getText(parent, title, dealer_card_text(
+      QT_TRANSLATE_NOOP("DealerCards", "No default download is configured. Enter a trusted HTTPS address for a ZIP artwork pack:"),
+      "未配置默认下载地址。请输入可信的 ZIP 素材包 HTTPS 地址："), QLineEdit::Normal, {}, &ok);
+  if (!ok || address.trimmed().isEmpty()) return;
+  const auto url = dealer_card::download_url(address);
+  if (url.isEmpty()) {
+    QMessageBox::warning(parent, title, dealer_card_text(
+        QT_TRANSLATE_NOOP("DealerCards", "Enter a valid HTTPS ZIP address without credentials or a fragment."),
+        "请输入有效的 HTTPS ZIP 地址，不要包含账号凭据或片段。"));
+    return;
+  }
+  QMessageBox consent(QMessageBox::Warning, title, dealer_card_text(
+      QT_TRANSLATE_NOOP("DealerCards", "Source: %1\n\nDownload only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source and replaces any previously downloaded supplemental pack on this device. No cards are changed automatically."),
+      "来源：%1\n\n请仅下载您有权使用的图片。Patchy 无法核实授权。继续后会访问该来源，并替换此设备上先前下载的补充素材包。不会自动更换任何卡牌。")
+      .arg(url.authority(QUrl::FullyEncoded)), QMessageBox::Cancel, parent);
+  consent.setTextFormat(Qt::PlainText);
+  auto* download = consent.addButton(dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Download ZIP"), "下载 ZIP"),
+                                     QMessageBox::AcceptRole);
+  consent.setDefaultButton(QMessageBox::Cancel);
+  consent.exec();
+  if (consent.clickedButton() != download) return;
+
+  auto* progress = new QProgressDialog(dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Downloading supplemental assets…"), "正在下载补充素材…"),
+      dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Cancel"), "取消"), 0, 0, parent);
+  progress->setWindowTitle(title);
+  progress->setWindowModality(Qt::WindowModal);
+  progress->setAutoClose(false);
+  progress->setAutoReset(false);
+  progress->setMinimumDuration(0);
+  auto* manager = new QNetworkAccessManager(progress);
+  auto* timeout = new QTimer(progress);
+  timeout->setSingleShot(true);
+  struct Transfer {
+    QPointer<QNetworkReply> active;
+    QByteArray bytes;
+    int redirects = 0;
+    bool invalid = false;
+  };
+  auto transfer = std::make_shared<Transfer>();
+  const auto abort = [transfer] { if (transfer->active) transfer->active->abort(); };
+  QObject::connect(progress, &QProgressDialog::canceled, progress, abort);
+  QObject::connect(timeout, &QTimer::timeout, progress, abort);
+  const auto body_limit = [](QNetworkReply* reply) -> qint64 {
+    return reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200
+        ? dealer_card::max_pack_bytes : 64 * 1024;
+  };
+  const auto consume = [transfer, body_limit](QNetworkReply* reply) {
+    const auto limit = body_limit(reply);
+    const auto remaining = limit + 1 - transfer->bytes.size();
+    if (remaining > 0 && reply->bytesAvailable() > 0) transfer->bytes += reply->read(remaining);
+    const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    transfer->invalid |= transfer->bytes.size() > limit ||
+        (status == 200 && transfer->bytes.size() >= 4 && !dealer_card::zip_payload(transfer->bytes));
+  };
+  const auto send = [manager, progress, transfer, consume, body_limit](const QUrl& address) {
+    QNetworkRequest request(address);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+    request.setAttribute(QNetworkRequest::AuthenticationReuseAttribute, QNetworkRequest::Manual);
+    request.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
+    request.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
+    request.setRawHeader("Accept", "application/zip, application/octet-stream");
+    request.setRawHeader("Accept-Encoding", "identity");
+    auto* reply = manager->get(request);
+    transfer->active = reply;
+    reply->setReadBufferSize(64 * 1024);
+    QObject::connect(reply, &QNetworkReply::metaDataChanged, progress, [reply, transfer, body_limit] {
+      if (reply->header(QNetworkRequest::ContentLengthHeader).toLongLong() > body_limit(reply)) {
+        transfer->invalid = true;
+        reply->abort();
+      }
+    });
+    QObject::connect(reply, &QIODevice::readyRead, progress, [reply, transfer, consume] {
+      consume(reply);
+      if (transfer->invalid) reply->abort();
+    });
+  };
+  QObject::connect(manager, &QNetworkAccessManager::finished, progress,
+      [parent = QPointer<QWidget>(parent), progress, timeout, title, transfer, send, consume](QNetworkReply* reply) {
+    reply->deleteLater();
+    transfer->active = nullptr;
+    if (reply->isOpen()) consume(reply);
+    const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    const bool succeeded = reply->error() == QNetworkReply::NoError;
+    const bool canceled = progress->wasCanceled();
+    if (!canceled && !transfer->invalid && succeeded &&
+        (status == 301 || status == 302 || status == 303 || status == 307 || status == 308)) {
+      const auto target = dealer_card::github_asset_redirect(reply->url(),
+          reply->attribute(QNetworkRequest::RedirectionTargetAttribute).toUrl(), transfer->redirects);
+      if (!target.isEmpty()) {
+        ++transfer->redirects;
+        transfer->bytes.clear();
+        send(target);  // Fresh GET; do not forward headers, cookies or original query parameters.
+        return;
+      }
+    }
+    timeout->stop();
+    progress->hide();
+    progress->deleteLater();
+    if (canceled) return;
+    if (!transfer->invalid && (!succeeded || status != 200)) {
+      QMessageBox::warning(parent.data(), title, dealer_card_text(
+          QT_TRANSLATE_NOOP("DealerCards", "Could not download the ZIP. Check the HTTPS address. Only GitHub Release asset redirects are allowed."),
+          "无法下载 ZIP。请检查 HTTPS 地址。仅允许跳转至 GitHub Release 发行资产。"));
+      return;
+    }
+    bool verified = false;
+    if (!transfer->invalid) {
+      try {
+        dealer_card::CardPack pack(transfer->bytes);
+        verified = pack.verify_zip_cards();
+      } catch (const std::runtime_error&) {
+        // Treat malformed directories and corrupt or oversized card entries alike.
+      }
+    }
+    if (!verified) {
+      QMessageBox::warning(parent.data(), title, dealer_card_text(
+          QT_TRANSLATE_NOOP("DealerCards", "The downloaded ZIP is unsafe, exceeds the limits, or contains no recognized card artwork."),
+          "下载的 ZIP 不安全、超出限制或不含可识别的卡牌图片。"));
+      return;
+    }
+    const auto path = dealer_card::library_path(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+    if (!dealer_card::save_library(path, transfer->bytes)) {
+      QMessageBox::warning(parent.data(), title, dealer_card_text(
+          QT_TRANSLATE_NOOP("DealerCards", "Could not save the supplemental pack on this device."), "无法在本机保存补充素材包。"));
+      return;
+    }
+    QMessageBox::information(parent.data(), title, dealer_card_text(
+        QT_TRANSLATE_NOOP("DealerCards", "Supplemental pack saved. To use it, right-click a card and choose from supplemental assets. No cards were changed."),
+        "已保存补充素材包。如需使用，请右键单击一张卡牌并从补充素材选择。未更换任何卡牌。"));
+  });
+  timeout->start(30'000);
+  progress->show();
+  send(url);
+}
 
 OpenAiExpandFrameView::OpenAiExpandFrameView(QWidget* parent) : QWidget(parent) {
   setObjectName(QStringLiteral("openAiImagesExpandView"));
@@ -4584,20 +4808,6 @@ void OpenAiImagesDialog::dispatch_models() {
   config->setObjectName("dealerApiSettings");
   config->setAutoDefault(false);
   config->setProperty("dealerLock", true);
-  auto* styleGroup = new QButtonGroup(board);
-  const QStringList seriesOptions{QString(), "A", "junior", "C", "D"};
-  const auto currentSeries = app_settings().value("imageServices/deckSeries").toString();
-  for (const auto& series : seriesOptions) {
-    const auto label = series.isEmpty() ? panel_text("Follow theme","跟随主题") : dealer_style_name(series);
-    auto* button = new QPushButton(label, board);
-    button->setObjectName("dealerStyle_" + series);
-    button->setAutoDefault(false);
-    button->setCheckable(true);
-    button->setChecked(series == currentSeries);
-    set_themed_style(*button, QStringLiteral("QPushButton {border:2px solid transparent;padding:3px 5px;} QPushButton:checked:enabled {border:2px solid @accent;background:@field_bg_large;color:@text_primary;} QPushButton:hover {background:@button_hover_bg;}"));
-    styleGroup->addButton(button, seriesOptions.indexOf(series));
-    titleRow->addWidget(button);
-  }
   auto* seatCount = new QComboBox(board);
   seatCount->setObjectName("dealerSeatCount");
   seatCount->setAccessibleName(panel_text("Seats", "席位数"));
@@ -4741,6 +4951,7 @@ void OpenAiImagesDialog::dispatch_models() {
     const auto addBlend=[&](const QString& title,QSlider* source) {
       auto* label=new QLabel;
       auto* slider=new QSlider(Qt::Horizontal);
+      set_panel_slider_style(*slider);
       slider->setRange(0,100);
       slider->setValue(source->value());
       const auto update=[label,title](int v){label->setText(title+" · "+QString::number(v)+"%");};
@@ -4915,9 +5126,12 @@ void OpenAiImagesDialog::dispatch_models() {
     const auto providerName = index < 0 ? model : provider_combo_->itemText(index);
     const auto color = model_brand_accent(providerName, model);
     card->setProperty("dealerBrandAccent",color);
-    const auto artworkIdentity = index >= 0 && index < artAccounts.size() ? artAccounts[index].artwork_identity() : model+" "+providerName;
-    card->setProperty("brandIdentity",artworkIdentity);
-    card->setProperty("dealerCustomGateway",index >= 0 && index < artAccounts.size() && artAccounts[index].custom_gateway());
+    const bool hasAccount = index >= 0 && index < artAccounts.size();
+    const auto portraitIdentity = hasAccount ? artAccounts[index].artwork_identity() : model + ' ' + providerName;
+    // Account avatar overrides do not change the model's dealer default or front ornament.
+    const auto artworkIdentity = hasAccount && artAccounts[index].custom_gateway() ? QStringLiteral("relay")
+        : model_brand(model).id ? model : providerName;
+    card->setProperty("brandIdentity", artworkIdentity);
     auto* face = card->createFace();
     auto* content = new QWidget(card);
     content->setObjectName("dealerFaceContent");
@@ -5010,7 +5224,7 @@ void OpenAiImagesDialog::dispatch_models() {
     auto* avatar = new QLabel(card);
     avatar->setObjectName("dealerModelPortrait");
     avatar->setAttribute(Qt::WA_TransparentForMouseEvents);
-    avatar->setPixmap(model_portrait(artworkIdentity).pixmap(QSize(defaultCardWidth,defaultCardWidth)*.15,card->devicePixelRatioF()));
+    avatar->setPixmap(model_portrait(portraitIdentity).pixmap(QSize(defaultCardWidth,defaultCardWidth)*.15,card->devicePixelRatioF()));
     identity->addWidget(avatar,0,Qt::AlignTop | Qt::AlignRight);
     column->addLayout(identity);
     auto* versions = modelRow->version;
@@ -5426,40 +5640,33 @@ void OpenAiImagesDialog::dispatch_models() {
     QMenu menu(board);
     QMenu* replacements=&menu;
     if (previous) {
-      auto* styles=menu.addMenu(panel_text("Card style","卡牌样式"));
-      for(const auto& name:previous->artworkChoices()) {
-        if (name.startsWith("duo-deepseek-claude-")) {
-          auto label = name.endsWith("-rice") ? panel_text("Share a Spoonful","分你一勺") :
-                       name.endsWith("-key") ? panel_text("A Key in the Book","把钥匙藏进书里") :
-                       name.endsWith("-window") ? panel_text("An Open Window","一扇开着的窗") :
-                                                  panel_text("Moonlit Conservatory","月下温室");
-          auto* item = styles->addAction(panel_text("DeepSeek & Claude","DeepSeek 与克劳德") + " · " + label);
-          item->setCheckable(true);
-          item->setChecked(previous->activeArtwork() == name);
-          connect(item,&QAction::triggered,board,[=]{previous->selectArtwork(name);});
-          continue;
-        }
-        const auto family=name.startsWith("original-seed-")?panel_text("Seed plush","Seed 抱枕"):
-                          name.startsWith("seed-")?panel_text("Miss Doubao","豆姐"):
-                          name.startsWith("deepseek-rice-")?panel_text("Rice time","开饭啦"):QString();
-        auto* item=styles->addAction((family.isEmpty()?QString():family+" · ")+(name.endsWith("-junior") ? dealer_style_name("junior") : name.endsWith("-revised") ? panel_text("Revised silhouette","绒布剪影修订款") : name.endsWith("-axe") ? dealer_style_name(name.section('-',-2,-2)) + panel_text(" · Axe"," · 双刃斧") : dealer_style_name(name.section('-',-1))));
-        item->setCheckable(true);item->setChecked(previous->activeArtwork()==name);
-        connect(item,&QAction::triggered,board,[=]{previous->selectArtwork(name);});
+      auto* local = menu.addAction(dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Add custom card…"), "添加自定义卡牌…"));
+      local->setObjectName("dealerAddCustomCard");
+      connect(local, &QAction::triggered, board, [previous] { previous->chooseLocalCard(); });
+      const auto candidatePath = previous->localCandidatePath();
+      if (!candidatePath.isEmpty() && QFileInfo(candidatePath).isFile()) {
+        auto* candidate = menu.addAction(dealer_card_text(
+            QT_TRANSLATE_NOOP("DealerCards", "08 Seed · Original C Revised (local only)…"), "08 豆包 · 原设 C 修订（仅本机）…"));
+        candidate->setObjectName("dealerUseLocalSeedCandidate");
+        connect(candidate, &QAction::triggered, board, [previous] { previous->chooseLocalCandidate(); });
       }
-      if (previous->property("dealerCustomGateway").toBool()) {
-        auto* characters = menu.addMenu(panel_text("Card character","更换角色卡牌"));
-        for (const auto* name : {"relay","openai","seed","grok","qwen","hunyuan","flux","gemini","minimax","deepseek","glm","claude","kimi","mimo","baidu"}) {
-          const QString id = QString::fromLatin1(name);
-          auto* action = characters->addAction(model_portrait(id),id=="relay" ? panel_text("Group portrait","中转站合影") : id);
-          connect(action,&QAction::triggered,board,[previous,id]{ previous->selectCharacter(id); });
-        }
+      auto* folder = menu.addAction(dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Choose local artwork folder…"), "选择本地素材文件夹…"));
+      folder->setObjectName("dealerChooseLocalArtworkFolder");
+      connect(folder, &QAction::triggered, board, [previous] { previous->chooseLocalFolder(); });
+      const auto libraryPath = previous->libraryPath();
+      if (!libraryPath.isEmpty() && QFileInfo(libraryPath).isFile()) {
+        auto* library = menu.addAction(dealer_card_text(
+            QT_TRANSLATE_NOOP("DealerCards", "Choose from supplemental assets…"), "从补充素材选择…"));
+        library->setObjectName("dealerChooseSupplementalCard");
+        connect(library, &QAction::triggered, board, [previous] { previous->chooseLibraryCard(); });
       }
-      auto* local = menu.addAction(panel_text("Use local card image…","使用本地卡牌图片…"));
-      connect(local,&QAction::triggered,board,[previous]{ previous->changeLocalBack(false); });
-      if (QFileInfo::exists(previous->localBackPath())) {
-        auto* restore = menu.addAction(panel_text("Restore illustrated card","恢复角色卡面"));
-        connect(restore,&QAction::triggered,board,[previous]{ previous->changeLocalBack(true); });
+      const auto backPath = previous->localBackPath();
+      if (!backPath.isEmpty() && QFileInfo::exists(backPath)) {
+        auto* restore = menu.addAction(dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Restore default card"), "恢复统一默认卡牌"));
+        restore->setObjectName("dealerRestoreDefaultCard");
+        connect(restore, &QAction::triggered, board, [previous] { previous->restoreDefault(); });
       }
+      menu.addSeparator();
       auto* remove = menu.addAction(panel_text("Remove card", "移除卡牌"));
       remove->setEnabled(seatCount->currentIndex() > 0);
       connect(remove, &QAction::triggered, board, [=] {
@@ -5515,10 +5722,6 @@ void OpenAiImagesDialog::dispatch_models() {
   });
   connect(addModel, &QPushButton::clicked, board, [=] {
     chooseModel(nullptr, addModel->mapToGlobal(addModel->rect().bottomLeft()));
-  });
-  connect(styleGroup, &QButtonGroup::idClicked, board, [=](int id) {
-    app_settings().setValue("imageServices/deckSeries", seriesOptions.at(id));
-    for (const auto& row : rows) row.card->selectArtwork({});
   });
   arrangeDeck();
   auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Close);

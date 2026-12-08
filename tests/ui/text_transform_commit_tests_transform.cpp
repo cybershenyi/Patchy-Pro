@@ -794,6 +794,11 @@ void ui_text_box_commit_renders_paragraph_alignment() {
   show_window(window);
   auto* canvas = require_canvas(window);
 
+  // Keep both text frames in view even when the Studio workspace docks
+  // leave less room than the stock workspace around the test canvas.
+  canvas->center_view_on_document_point(QPointF(190, 165), 0.85);
+  QApplication::processEvents();
+
   require_action_by_text(window, QStringLiteral("Type"))->trigger();
   canvas->set_primary_color(QColor(Qt::black));
   const QPoint box_top_left(40, 90);

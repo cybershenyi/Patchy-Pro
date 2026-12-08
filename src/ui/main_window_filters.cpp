@@ -1987,7 +1987,7 @@ void MainWindow::editable_smart_filter_dialog(
   const auto dialog_spec = editable_smart_filter_dialog_spec(kind);
   const auto settings = request_filter_settings(
       this, dialog_spec, preview_changed, std::move(initial_invocation),
-      nullptr, &blending_settings);
+      nullptr, &blending_settings, {}, nullptr, adding);
   close_async_pixel_preview(preview_state);
   layer = doc.find_layer(layer_id);
   if (layer == nullptr) {

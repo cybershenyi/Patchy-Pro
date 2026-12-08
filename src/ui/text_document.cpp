@@ -348,8 +348,11 @@ void apply_text_smoothing_to_document(QTextDocument& document, int anti_alias) {
       if (!fragment.isValid() || fragment.length() <= 0) {
         continue;
       }
-      ranges.push_back(FormatRange{fragment.position(), fragment.length(),
-                                    text_format_with_smoothing(fragment.charFormat(), anti_alias)});
+      const auto current = fragment.charFormat();
+      auto smoothed = text_format_with_smoothing(current, anti_alias);
+      if (smoothed != current) {
+        ranges.push_back(FormatRange{fragment.position(), fragment.length(), std::move(smoothed)});
+      }
     }
   }
 

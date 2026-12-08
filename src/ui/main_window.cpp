@@ -482,6 +482,7 @@ std::vector<QRect> text_editor_viewport_selection_rects(const QTextEdit& editor,
 double text_editor_metric_scale(const QTextEdit& editor);
 bool text_editor_uses_photoshop_layout(const QTextEdit& editor);
 double text_editor_size_display_scale(const QTextEdit& editor);
+bool step_text_spacing(QTextEdit& editor, int key, double leading_unit, bool inline_edit);
 int text_editor_document_size_for_points(const QTextEdit& editor, double points, const Document& document);
 
 bool layer_text_is_vertical(const Layer& layer);
@@ -6957,6 +6958,37 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
     start_panel_->setGeometry(home_rect_with_project_sidebar(*document_tabs_));
   }
 
+  if ((event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress) &&
+      canvas_ != nullptr && !shutting_down_ && has_active_document() &&
+      !preview_dialog_edit_locked() && !canvas_->pointer_gesture_active()) {
+    auto* key_event = static_cast<QKeyEvent*>(event);
+    const int key = key_event->key();
+    if ((key_event->modifiers() & ~Qt::KeypadModifier) == Qt::AltModifier &&
+        (key == Qt::Key_Left || key == Qt::Key_Right || key == Qt::Key_Up || key == Qt::Key_Down)) {
+      auto* editor = canvas_->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor"));
+      const bool inline_edit = editor != nullptr && !editor->property(kTextEditorFinishedProperty).toBool() &&
+                               !editor->isReadOnly() && (watched == editor || watched == editor->viewport());
+      const bool selected_text = canvas_->tool() == CanvasTool::Text &&
+                                 (watched == canvas_ || watched == layer_list_ ||
+                                  (layer_list_ != nullptr && watched == layer_list_->viewport())) &&
+                                 !text_character_target_layer_ids().empty();
+      if (inline_edit || selected_text) {
+        if (event->type() == QEvent::KeyPress) {
+          const double unit = app_settings().value("studio/typePoints", false).toBool()
+                                  ? text_size_ppi(document()) / 72.0 : 1.0;
+          const bool repeated = key_event->isAutoRepeat();
+          apply_text_character_edit([this, key, unit, inline_edit, repeated](QTextEdit& target) {
+            target.setProperty(kTextEditorPreviewNowProperty, repeated);
+            return step_text_spacing(target, key, unit * canvas_->zoom() / text_editor_size_display_scale(target),
+                                     inline_edit);
+          });
+        }
+        key_event->accept();
+        return true;
+      }
+    }
+  }
+
   if (event->type() == QEvent::ShortcutOverride && canvas_key_command_yields(*static_cast<QKeyEvent*>(event))) {
     // The focused field or list takes the key itself (GitHub issue 584).
     event->accept();
@@ -10549,6 +10581,53 @@ double character_format_scale_property(const QTextCharFormat& format, int proper
   return 1.0;
 }
 
+void set_text_format_tracking(QTextCharFormat& format, double tracking) {
+  format.setProperty(kTextTrackingFormatProperty, tracking);
+  const auto horizontal = character_format_scale_property(format, kTextHorizontalScaleFormatProperty);
+  auto font = format.font();
+  font.setLetterSpacing(QFont::AbsoluteSpacing, tracking / 1000.0 * character_format_size_basis(format) * horizontal);
+  format.setFont(font);
+}
+
+bool step_text_spacing(QTextEdit& editor, int key, double leading_unit, bool inline_edit) {
+  const bool tracking = key == Qt::Key_Left || key == Qt::Key_Right;
+  const auto original = editor.textCursor();
+  auto range = original;
+  // Tracking is also stored on the character before the caret to adjust just that gap.
+  const bool caret_gap = tracking && inline_edit && !range.hasSelection() && !editor.document()->isEmpty();
+  if (caret_gap) {
+    if (range.atBlockStart() || range.atBlockEnd() ||
+        !range.movePosition(QTextCursor::PreviousCharacter, QTextCursor::KeepAnchor)) {
+      return false;
+    }
+  }
+  range.beginEditBlock();
+  if (caret_gap) editor.setTextCursor(range);
+  if (tracking) {
+    const double delta = key == Qt::Key_Left ? -20.0 : 20.0;
+    mutate_text_editor_character_formats(editor, [delta](QTextCharFormat& format) {
+      const auto current = format.property(kTextTrackingFormatProperty).toDouble();
+      set_text_format_tracking(format, std::clamp((std::isfinite(current) ? current : 0.0) + delta,
+                                                 -1000.0, 1000.0));
+    }, editor.document()->isEmpty());
+  } else {
+    const double delta = (key == Qt::Key_Up ? -2.0 : 2.0) * leading_unit;
+    mutate_text_editor_character_formats(editor, [delta, leading_unit](QTextCharFormat& format) {
+      const auto fixed = format.property(kTextLeadingFormatProperty).toDouble();
+      const bool automatic = format.property(kTextAutoLeadingFormatProperty).toBool();
+      const auto current = !automatic && std::isfinite(fixed) && fixed > 0.0
+                               ? fixed : 1.2 * character_format_size_basis(format);
+      format.setProperty(kTextAutoLeadingFormatProperty, false);
+      format.setProperty(kTextLeadingFormatProperty, std::clamp(current + delta, 0.01 * leading_unit,
+                                                                10000.0 * leading_unit));
+    }, editor.document()->isEmpty());
+    editor.setProperty("patchy.textLayoutMode", QString::fromLatin1(kTextLayoutModePhotoshop));
+  }
+  if (caret_gap) editor.setTextCursor(original);
+  range.endEditBlock();
+  return true;
+}
+
 }  // namespace
 
 namespace {
@@ -11787,14 +11866,7 @@ void MainWindow::apply_text_character_tracking_to_active_editor() {
   const auto tracking = static_cast<double>(text_character_tracking_spin_->value());
   apply_text_character_edit([tracking](QTextEdit& editor) {
     mutate_text_editor_character_formats(editor, [tracking](QTextCharFormat& format) {
-      format.setProperty(kTextTrackingFormatProperty, tracking);
-      // Photoshop tracking: 1/1000 em of the FontSize basis, scaled by the horizontal glyph
-      // scale (the whole advance scales with H; V never affects it).
-      const auto size_basis = character_format_size_basis(format);
-      const auto horizontal = character_format_scale_property(format, kTextHorizontalScaleFormatProperty);
-      auto font = format.font();
-      font.setLetterSpacing(QFont::AbsoluteSpacing, tracking / 1000.0 * size_basis * horizontal);
-      format.setFont(font);
+      set_text_format_tracking(format, tracking);
     });
     return true;
   });

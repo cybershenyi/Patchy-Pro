@@ -481,7 +481,18 @@ std::optional<FilterInvocation> request_filter_settings(
     QWidget* parent, const FilterDialogSpec& spec, const std::function<void(FilterPreviewSettings)>& preview_changed,
     FilterInvocation initial, const FilterDialogPreviewSource* preview_source,
     SmartFilterBlendingSettings* blending, const std::function<QString(const FilterInvocation&)>& notice,
-    FilterDialogSelectionLink* selection_link) {
+    FilterDialogSelectionLink* selection_link, bool use_remembered_radius) {
+  constexpr auto radius_key = "filters/lastGaussianBlurRadius";
+  const bool gaussian_blur = spec.identifier == QStringLiteral("patchy.filters.gaussian_blur") ||
+                             spec.identifier == QStringLiteral("patchy.smart_filters.gaussian_blur");
+  if (gaussian_blur && use_remembered_radius) {
+    bool valid = false;
+    const double radius = app_settings().value(radius_key).toDouble(&valid);
+    if (valid && std::isfinite(radius)) {
+      initial.parameters["radius"] = radius;
+    }
+  }
+
   QDialog dialog(parent);
   dialog.setObjectName(QStringLiteral("patchyFilterDialog"));
   dialog.setProperty("patchy.filterIdentifier", spec.identifier);
@@ -930,10 +941,24 @@ std::optional<FilterInvocation> request_filter_settings(
   if (blending != nullptr) {
     append_themed_style(dialog, dialog_spinbox_button_style());
   }
-  QTimer::singleShot(0, &dialog, [&dialog, &flush_preview, buttons] {
+  QAbstractSpinBox* initial_spin = nullptr;
+  if (gaussian_blur || blending != nullptr) {
+    const auto spins = panel->findChildren<QAbstractSpinBox*>();
+    const auto first_editable = std::find_if(spins.begin(), spins.end(), [](const auto* spin) {
+      return spin->isEnabled() && !spin->isReadOnly() && !spin->isHidden();
+    });
+    if (first_editable != spins.end()) {
+      initial_spin = *first_editable;
+      initial_spin->setFocus(Qt::OtherFocusReason);
+    }
+  }
+  QTimer::singleShot(0, &dialog, [&dialog, &flush_preview, buttons, initial_spin] {
     // Again once the theme's button padding is applied.
     match_ok_cancel_widths(*buttons);
     if (dialog.isVisible()) {
+      if (initial_spin != nullptr && dialog.focusWidget() == initial_spin) {
+        initial_spin->selectAll();
+      }
       flush_preview();
     }
   });
@@ -943,7 +968,16 @@ std::optional<FilterInvocation> request_filter_settings(
     return std::nullopt;
   }
 
+  if (initial_spin != nullptr) {
+    initial_spin->interpretText();
+  }
   auto settings = build_settings();
+  if (gaussian_blur) {
+    const auto radius = settings.invocation.parameters.find("radius");
+    if (radius != settings.invocation.parameters.end()) {
+      app_settings().setValue(radius_key, numeric_filter_value(radius->second));
+    }
+  }
   if (blending != nullptr && settings.blending.has_value()) {
     *blending = *settings.blending;
   }

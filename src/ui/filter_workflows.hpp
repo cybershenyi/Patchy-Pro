@@ -208,7 +208,9 @@ void blend_by_selection_coverage(PixelBuffer& result, const PixelBuffer& origina
     // Optional: a line the dialog shows above its controls for the current
     // settings (empty hides it), re-read on every change.
     const std::function<QString(const FilterInvocation&)>& notice = {},
-    FilterDialogSelectionLink* selection_link = nullptr);
+    FilterDialogSelectionLink* selection_link = nullptr,
+    // Existing Gaussian Smart Filters keep their own stored radius when opened.
+    bool use_remembered_radius = true);
 // `hooks` drives the black, gray and white eyedroppers (set_canvas_mode and
 // clear_canvas_mode; without them the eyedroppers are disabled) and the clipping view an
 // Alt+drag of the black or white input handle shows (clipping_changed; GitHub issue 687).

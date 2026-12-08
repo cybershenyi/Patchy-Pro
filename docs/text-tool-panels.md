@@ -4,6 +4,8 @@ Split from [text-tool.md](text-tool.md): options-bar and Character panel edits t
 
 The Character panel’s **Baseline shift** field accepts points. Positive values raise the lettering and negative values lower it. Select characters to shift a range, place the caret to shift newly typed text, or select text layers to shift their contents. Zero restores the original baseline. PSD and PSB store this per character run.
 
+With the Type tool, use Alt on Windows or Option on macOS with the arrow keys to adjust spacing. Left and Right tighten or loosen character spacing by 20/1000 em within the selection, or at the gap before the caret. Up and Down tighten or loosen line spacing by 2 px or 2 pt in the current text unit. With selected text layers and no open editor, the shortcuts apply to the selected layers.
+
 ## No session: every selected text layer (GitHub issue 31)
 
 - **Family, size, face, anti-alias, alignment, color, the bar's toggles and the Character panel

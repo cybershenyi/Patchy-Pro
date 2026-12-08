@@ -55,6 +55,7 @@ The floating AI Assistant grows with the prompt. OneStep opens by default, shows
 
 ## Commands, shortcuts and appearance
 
+- Alt on Windows or Option on macOS with Left or Right adjusts character spacing, and Up or Down adjusts line spacing.
 - Help > Search Commands (Ctrl+F, or the magnifier after Help): find and run any command, tool or key by name, menu or description, switch to an open document or open a recent file or folder by its name; each result shows an icon for its kind. F1 opens the [feature list](features.md)
 - Select > Save Selection to Alpha Channel... stores a soft selection in an alpha channel. Select > Load Selection from Alpha Channel... restores it or combines it with the current selection.
 - View > Show > Content Outside Canvas previews layer content beyond the canvas, dimmed against the pasteboard.

@@ -61,6 +61,7 @@
 #include "ui/studio_workspace_backup.hpp"
 #include "ui/text_document.hpp"
 #include "ui/text_font_service.hpp"
+#include "ui/text_layout.hpp"
 #include <QRawFont>
 #include "ui/theme_manager.hpp"
 #include "ui/photo_critique.hpp"
@@ -6053,6 +6054,125 @@ public:
     std::cout << "PASS SimSun at 13, 15.83, 16 and 18 px, regular and faux bold, with Windows-style PSD round trip" << std::endl;
   }
 
+  static void check_text_spacing_shortcuts() {
+    MainWindow w;
+    Document doc(640, 480, PixelFormat::rgba8());
+    doc.add_pixel_layer("Base", PixelBuffer(640, 480, PixelFormat::rgba8()));
+    w.add_document_session(std::move(doc), "Text spacing");
+    w.show();
+    w.activate_tool(CanvasTool::Text);
+    w.add_text_at({60, 70});
+    auto* editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    require(editor != nullptr, "inline spacing editor");
+    editor->selectAll();
+    editor->insertPlainText(QStringLiteral("ABCDE\nSecond line"));
+    const auto set_range = [&editor](int start, int end) {
+      auto cursor = editor->textCursor();
+      cursor.setPosition(start);
+      cursor.setPosition(end, QTextCursor::KeepAnchor);
+      editor->setTextCursor(cursor);
+    };
+    const auto format_at = [&editor](int index) {
+      auto cursor = editor->textCursor();
+      cursor.setPosition(index + 1);
+      return cursor.charFormat();
+    };
+    const auto tracking_at = [&](int index) {
+      return format_at(index).property(kTextTrackingFormatProperty).toDouble();
+    };
+    const auto leading_at = [&] {
+      return format_at(0).property(kTextLeadingFormatProperty).toDouble();
+    };
+    const auto press = [](QWidget* receiver, Qt::Key key, Qt::KeyboardModifiers modifiers) {
+      QKeyEvent event(QEvent::KeyPress, key, modifiers);
+      QApplication::sendEvent(receiver, &event);
+    };
+
+    set_range(1, 3);
+    press(editor, Qt::Key_Left, Qt::AltModifier);
+    require(tracking_at(0) == 0.0 && tracking_at(1) == -20.0 && tracking_at(2) == -20.0 &&
+            tracking_at(3) == 0.0, "Alt+Left tightens only selected characters");
+    press(editor, Qt::Key_Right, Qt::AltModifier);
+    require(tracking_at(1) == 0.0 && tracking_at(2) == 0.0, "Alt+Right increases tracking");
+    set_range(2, 2);
+    press(editor, Qt::Key_Right, Qt::AltModifier);
+    require(tracking_at(0) == 0.0 && tracking_at(1) == 20.0 && tracking_at(2) == 0.0 &&
+            !editor->textCursor().hasSelection() && editor->textCursor().position() == 2,
+            "caret shortcut adjusts a single gap and keeps cursor in place");
+    press(editor, Qt::Key_Right, Qt::NoModifier);
+    require(editor->textCursor().position() == 3 && tracking_at(1) == 20.0,
+            "ordinary arrows still move the caret");
+    editor->undo();
+    require(tracking_at(1) == 0.0, "one undo restores spacing");
+
+    editor->selectAll();
+    press(editor, Qt::Key_Down, Qt::AltModifier);
+    const double wider_leading = leading_at();
+    require(wider_leading > 0.0 && !format_at(0).property(kTextAutoLeadingFormatProperty).toBool(),
+            "Alt+Down activates and increases fixed leading");
+    press(editor, Qt::Key_Up, Qt::AltModifier);
+    require(leading_at() < wider_leading && leading_at() > 0.0, "Alt+Up decreases leading");
+
+    w.commit_active_text_editor();
+    const auto layer_id = w.document().active_layer_id().value();
+    press(w.canvas_, Qt::Key_Right, Qt::AltModifier);
+    w.edit_text_layer(layer_id);
+    editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    require(editor && tracking_at(0) == 20.0 && tracking_at(4) == 20.0,
+            "shortcut formats the selected text layer without editing");
+    std::cout << "PASS text spacing shortcuts, caret, selection, undo, and selected layer\n";
+  }
+
+  static void check_filter_initial_values() {
+    MainWindow w;
+    Document doc(80, 64, PixelFormat::rgba8());
+    PixelBuffer pixels(80, 64, PixelFormat::rgba8());
+    pixels.clear(255);
+    const auto pixel = doc.add_pixel_layer("Pixels", pixels).id();
+    const auto source = doc.add_pixel_layer("Smart source", pixels).id();
+    w.add_document_session(std::move(doc), "Filter inputs");
+    w.show();
+    w.select_layers_in_layer_list({source}, source);
+    require(w.convert_layers_to_smart_object({source}), "make filter test Smart Object");
+    const auto smart = w.document().active_layer_id().value();
+
+    const auto interact = [&](const char* name, const QString& expected, const QString& replacement,
+                              bool accept, const auto& open) {
+      bool checked = false;
+      QTimer::singleShot(40, &w, [&] {
+        auto* dialog = w.findChild<QDialog*>("patchyFilterDialog");
+        if (!dialog || !dialog->isVisible()) return;
+        auto* spin = dialog->findChild<QAbstractSpinBox*>(name);
+        auto* field = spin ? spin->findChild<QLineEdit*>() : nullptr;
+        checked = field && dialog->focusWidget() == spin && field->selectedText() == expected;
+        if (checked && !replacement.isEmpty()) {
+          field->insert(replacement);
+        }
+        dialog->done(checked && accept ? QDialog::Accepted : QDialog::Rejected);
+      });
+      open();
+      const auto message = QStringLiteral("initial focus and numeric selection: %1 (%2)")
+                               .arg(QString::fromLatin1(name), expected);
+      require(checked, message.toStdString().c_str());
+    };
+    ThemeManager::instance().set_preference(ColorSchemePreference::Light, false);
+    const auto gaussian = [&] { w.gaussian_smart_filter_dialog(smart); };
+    interact("filterRadiusSpin", "2.00", "0.3", true, gaussian);
+    const auto& stored = std::as_const(w).document().find_layer(smart)->smart_filter_stack()->entries;
+    require(std::get<GaussianBlurSmartFilter>(stored.front().parameters).radius_pixels == 0.3,
+            "typed fractional radius was applied");
+    ThemeManager::instance().set_preference(ColorSchemePreference::Dark, false);
+    interact("filterRadiusSpin", "0.30", "4.5", false, gaussian);
+    interact("filterRadiusSpin", "0.30", {}, false, gaussian);
+    app_settings().setValue("filters/lastGaussianBlurRadius", 2.5);
+    interact("filterRadiusSpin", "0.30", {}, false, [&] { w.edit_smart_filter(smart, 0); });
+    interact("filterRadiusSpin", "10.00", {}, false, [&] { w.high_pass_smart_filter_dialog(smart); });
+
+    w.select_layers_in_layer_list({pixel}, pixel);
+    interact("filterRadiusSpin", "2.5", {}, false, [&] { w.apply_filter("patchy.filters.gaussian_blur"); });
+    std::cout << "PASS filter focus in light and dark, fractional radius, Cancel and existing filter values\n";
+  }
+
   static void check_review_alignment() {
     MainWindow w;
     Document d(640,240,PixelFormat::rgba8());
@@ -7620,6 +7740,14 @@ int main(int argc, char **argv) {
     if(argc==2 && QByteArray(argv[1])=="--check-big-bang-copy-editor"){patchy::ui::StudioActionTest::check_big_bang_copy_editor();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-picker-style-ux"){patchy::ui::StudioActionTest::check_picker_drag_and_layer_styles();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-simsun-mono"){patchy::ui::StudioActionTest::check_simsun_mono(tmp.path());return 0;}
+    if (argc == 2 && QByteArray(argv[1]) == "--check-text-spacing-shortcuts") {
+      patchy::ui::StudioActionTest::check_text_spacing_shortcuts();
+      return 0;
+    }
+    if (argc == 2 && QByteArray(argv[1]) == "--check-filter-initial-values") {
+      patchy::ui::StudioActionTest::check_filter_initial_values();
+      return 0;
+    }
     if(argc==2 && QByteArray(argv[1])=="--check-review-alignment"){patchy::ui::StudioActionTest::check_review_alignment();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-organizer-reply"){patchy::ui::StudioActionTest::check_image_intent(true);return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-mixed-digits"){patchy::ui::StudioActionTest::check_mixed_digits();return 0;}

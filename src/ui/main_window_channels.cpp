@@ -22,6 +22,7 @@
 #include "ui/layer_list_widget.hpp"
 #include "ui/localization.hpp"
 #include "ui/tile_preview_window.hpp"
+#include "ui/transparency_checkerboard.hpp"
 #include "ui/vector_operations.hpp"
 
 #include <QAction>
@@ -121,8 +122,22 @@ QPixmap framed_channel_thumbnail(const QImage& scaled) {
   result.fill(theme().channel_thumbnail_bg);
   QPainter painter(&result);
   if (!scaled.isNull()) {
-    painter.drawImage(QPoint((result.width() - scaled.width()) / 2, (result.height() - scaled.height()) / 2),
-                      scaled);
+    const QRect image_rect(QPoint((result.width() - scaled.width()) / 2,
+                                  (result.height() - scaled.height()) / 2), scaled.size());
+    if (scaled.hasAlphaChannel()) {
+      constexpr int square = 3;
+      painter.save();
+      painter.setClipRect(image_rect);
+      painter.fillRect(image_rect, checkerboard_light_square());
+      for (int y = 0; y < image_rect.height(); y += square) {
+        for (int x = (y / square) % 2 * square; x < image_rect.width(); x += 2 * square) {
+          painter.fillRect(QRect(image_rect.x() + x, image_rect.y() + y, square, square),
+                           checkerboard_dark_square());
+        }
+      }
+      painter.restore();
+    }
+    painter.drawImage(image_rect.topLeft(), scaled);
   }
   painter.setPen(theme().channel_thumbnail_border);
   painter.drawRect(result.rect().adjusted(0, 0, -1, -1));
@@ -151,10 +166,8 @@ QPixmap grayscale_channel_thumbnail(const PixelBuffer& pixels) {
 }
 
 // The derived rows' thumbnails (Composite, Red, Green, Blue, then the four ink plates when
-// `space` is set) from the canvas composite. Each thumbnail pixel averages a 3x3 grid of
-// composite samples over white, the values Load as Selection reads, so the cost is fixed
-// whatever the document size. The composite is the canvas's display image, already encoded
-// to 8 bits for 16/32-bit documents.
+// `space` is set) from 3x3 grids on the display-encoded canvas composite. RGB rows
+// average premultiplied samples over transparency. Proof plates separate on white paper.
 std::array<QPixmap, 8> derived_channel_thumbnail_pixmaps(const QImage& composite, const CmykWorkingSpace* space) {
   std::array<QPixmap, 8> result;
   if (composite.isNull()) {
@@ -169,42 +182,46 @@ std::array<QPixmap, 8> derived_channel_thumbnail_pixmaps(const QImage& composite
     const auto denominator = static_cast<std::int64_t>(cells) * kSamples * 2;
     return std::clamp(static_cast<int>(numerator * extent / denominator), 0, extent - 1);
   };
-  std::vector<std::uint8_t> rgba(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4U);
+  QImage color(width, height, QImage::Format_ARGB32_Premultiplied);
+  auto components = std::array{QImage(width, height, color.format()), QImage(width, height, color.format()),
+                               QImage(width, height, color.format())};
+  std::vector<std::uint8_t> paper;
+  if (space != nullptr) {
+    paper.resize(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4U);
+  }
   for (int y = 0; y < height; ++y) {
+    auto* color_row = reinterpret_cast<QRgb*>(color.scanLine(y));
+    const auto gray_rows = std::array{reinterpret_cast<QRgb*>(components[0].scanLine(y)),
+                                      reinterpret_cast<QRgb*>(components[1].scanLine(y)),
+                                      reinterpret_cast<QRgb*>(components[2].scanLine(y))};
     for (int x = 0; x < width; ++x) {
       std::array<int, 3> sum{};
+      int sum_alpha = 0;
       for (int sub_y = 0; sub_y < kSamples; ++sub_y) {
         const auto source_y = sample_position(y, sub_y, height, composite.height());
         for (int sub_x = 0; sub_x < kSamples; ++sub_x) {
           const auto source_x = sample_position(x, sub_x, width, composite.width());
-          const auto color = composite.pixelColor(source_x, source_y).rgba();
-          const auto alpha = static_cast<std::uint8_t>(qAlpha(color));
-          sum[0] += white_backed_component(static_cast<std::uint8_t>(qRed(color)), alpha);
-          sum[1] += white_backed_component(static_cast<std::uint8_t>(qGreen(color)), alpha);
-          sum[2] += white_backed_component(static_cast<std::uint8_t>(qBlue(color)), alpha);
+          const auto sample = qPremultiply(composite.pixelColor(source_x, source_y).rgba());
+          sum[0] += qRed(sample);
+          sum[1] += qGreen(sample);
+          sum[2] += qBlue(sample);
+          sum_alpha += qAlpha(sample);
         }
       }
-      auto* out = rgba.data() + (static_cast<std::size_t>(y) * static_cast<std::size_t>(width) +
-                                 static_cast<std::size_t>(x)) * 4U;
       constexpr int kCount = kSamples * kSamples;
+      const auto average = [](int value) { return (value + kCount / 2) / kCount; };
+      const int alpha = average(sum_alpha);
+      color_row[x] = qRgba(average(sum[0]), average(sum[1]), average(sum[2]), alpha);
       for (std::size_t channel = 0; channel < 3; ++channel) {
-        out[channel] = static_cast<std::uint8_t>((sum[channel] + kCount / 2) / kCount);
+        const int value = average(sum[channel]);
+        gray_rows[channel][x] = qRgba(value, value, value, alpha);
       }
-      out[3] = 255;
-    }
-  }
-  QImage color(width, height, QImage::Format_RGB888);
-  std::array<QImage, 3> components{QImage(width, height, QImage::Format_Grayscale8),
-                                   QImage(width, height, QImage::Format_Grayscale8),
-                                   QImage(width, height, QImage::Format_Grayscale8)};
-  for (int y = 0; y < height; ++y) {
-    auto* color_row = color.scanLine(y);
-    for (int x = 0; x < width; ++x) {
-      const auto* pixel = rgba.data() + (static_cast<std::size_t>(y) * static_cast<std::size_t>(width) +
-                                         static_cast<std::size_t>(x)) * 4U;
-      for (std::size_t channel = 0; channel < 3; ++channel) {
-        color_row[static_cast<std::size_t>(x) * 3U + channel] = pixel[channel];
-        components[channel].scanLine(y)[x] = pixel[channel];
+      if (!paper.empty()) {
+        auto* out = paper.data() + (static_cast<std::size_t>(y) * width + x) * 4U;
+        for (std::size_t channel = 0; channel < 3; ++channel) {
+          out[channel] = static_cast<std::uint8_t>(average(sum[channel] + kCount * 255 - sum_alpha));
+        }
+        out[3] = 255;
       }
     }
   }
@@ -214,7 +231,7 @@ std::array<QPixmap, 8> derived_channel_thumbnail_pixmaps(const QImage& composite
   }
   if (space != nullptr) {
     // A plate is dark where it prints ink, like the plate view on the canvas.
-    const auto inks = space->separate_rgba8(rgba);
+    const auto inks = space->separate_rgba8(paper);
     for (std::size_t plate = 0; plate < 4; ++plate) {
       QImage gray(width, height, QImage::Format_Grayscale8);
       for (int y = 0; y < height; ++y) {

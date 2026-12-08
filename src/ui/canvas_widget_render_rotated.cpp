@@ -130,7 +130,12 @@ void CanvasWidget::paint_rotated_document(QPainter& painter, QRect exposed_rect,
     }
   };
 
-  if (draw_transform_overlay) {
+  const bool show_component = shows_single_rgb_component();
+  if (show_component) {
+    if (const auto* component = mask_display_overlay_image()) {
+      painter.drawImage(document_rect, *component, QRectF(component->rect()));
+    }
+  } else if (draw_transform_overlay) {
     draw_full(transform_base_cache_);
     for (const auto& patch : transform_preview_patches_) {
       draw_patch(patch, false);
@@ -210,8 +215,10 @@ void CanvasWidget::paint_rotated_document(QPainter& painter, QRect exposed_rect,
       painter.fillRect(document_rect, QColor(shown(0), shown(1), shown(2)));
       painter.restore();
     }
-    if (const auto* mask_image = mask_display_overlay_image(); mask_image != nullptr) {
-      painter.drawImage(document_rect, *mask_image, QRectF(mask_image->rect()));
+    if (!show_component) {
+      if (const auto* mask_image = mask_display_overlay_image()) {
+        painter.drawImage(document_rect, *mask_image, QRectF(mask_image->rect()));
+      }
     }
   }
   painter.restore();

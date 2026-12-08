@@ -1523,7 +1523,10 @@ void CanvasWidget::paintEvent(QPaintEvent* event) {
     painter.save();
     painter.setClipRect(target_rect);
     painter.setRenderHint(QPainter::SmoothPixmapTransform, uses_smooth_display_scaling(view_zoom(), deep_pixel_renderer));
-    if (draw_transform_overlay) {
+    const bool show_component = shows_single_rgb_component();
+    if (show_component) {
+      draw_mask_display_overlay(painter, target_rect, pixel_aligned_view, pixel_aligned_target_rect);
+    } else if (draw_transform_overlay) {
       // Base excludes the transformed layer; the composited-preview patches
       // (when the layer needs one) draw the transformed result over it, so no
       // checkerboard wipe is needed under them.
@@ -1682,7 +1685,9 @@ void CanvasWidget::paintEvent(QPaintEvent* event) {
         painter.fillRect(target_rect.intersected(QRectF(exposed_rect)), QColor(shown(0), shown(1), shown(2)));
         painter.restore();
       }
-      draw_mask_display_overlay(painter, target_rect, pixel_aligned_view, pixel_aligned_target_rect);
+      if (!show_component) {
+        draw_mask_display_overlay(painter, target_rect, pixel_aligned_view, pixel_aligned_target_rect);
+      }
     }
     draw_type_mask_overlay(painter, target_rect);
     painter.restore();
@@ -3926,6 +3931,10 @@ void CanvasWidget::refresh_mask_display_image(QRegion document_region) {
   const bool component_preview =
       !quick_mask_active_ &&
       (CanvasWidget::is_component_preview(layer_edit_target_));
+  if (component_preview && render_cache_.size() != document_size) {
+    mask_display_image_ = QImage();
+    return;
+  }
   const bool smart_filter_mask_target =
       !quick_mask_active_ && layer_edit_target_ == LayerEditTarget::SmartFilterMask;
   const bool smart_filter_mask = smart_filter_mask_target && editing_smart_filter_mask();
@@ -3980,9 +3989,6 @@ void CanvasWidget::refresh_mask_display_image(QRegion document_region) {
   }
 
   if (component_preview) {
-    if (render_cache_.isNull() || render_cache_.size() != document_size) {
-      return;
-    }
     if (is_cmyk_plate(layer_edit_target_)) {
       // An ink plate (docs/cmyk.md): the composite over white paper, separated once per
       // composite and working space, drawn dark where the plate prints ink.
@@ -4077,8 +4083,9 @@ void CanvasWidget::refresh_mask_display_image(QRegion document_region) {
         const auto* source_row = source.constScanLine(y);
         auto* row = reinterpret_cast<QRgb*>(mask_display_image_.scanLine(y));
         for (int x = rect.left(); x <= rect.right(); ++x) {
-          const auto value = source_row[static_cast<std::size_t>(x) * 4U + static_cast<std::size_t>(component)];
-          row[x] = qRgb(value, value, value);
+          const auto* pixel = source_row + static_cast<std::size_t>(x) * 4U;
+          const auto value = pixel[component];
+          row[x] = qPremultiply(qRgba(value, value, value, pixel[3]));
         }
       }
     }
@@ -4217,6 +4224,13 @@ void CanvasWidget::draw_type_mask_overlay(QPainter& painter, const QRectF& targe
     painter.drawImage(to_target(hole_bounds), type_mask_hole_cache_.image);
   }
   painter.restore();
+}
+
+bool CanvasWidget::shows_single_rgb_component() const noexcept {
+  return !quick_mask_active_ && !curves_clipping_mode_.has_value() &&
+         mask_display_mode_ == MaskDisplayMode::Grayscale &&
+         is_component_preview(layer_edit_target_) && !is_cmyk_plate(layer_edit_target_) &&
+         channel_view_visible_count(channel_view_) == 1;
 }
 
 void CanvasWidget::draw_mask_display_overlay(QPainter& painter, const QRectF& target_rect, bool pixel_aligned_view,

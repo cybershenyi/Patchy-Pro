@@ -10,6 +10,7 @@
 #include "ui/main_window.hpp"
 #include "ui/app_settings.hpp"
 #include "ui/tool_cursors.hpp"
+#include "ui/transparency_checkerboard.hpp"
 #include "render/compositor.hpp"
 #include "test_harness.hpp"
 #include <QAction>
@@ -1075,6 +1076,64 @@ QImage wait_for_channel_thumbnail(patchy::ui::ChannelPanel& panel, int row, qint
   return panel.row_thumbnail(row).toImage();
 }
 
+void ui_rgb_channel_previews_preserve_composite_alpha() {
+  ColorSchemeRestorer restore;
+  const auto dark = patchy::ui::checkerboard_dark_square();
+  const auto light = patchy::ui::checkerboard_light_square();
+  patchy::Document document(96, 64, patchy::PixelFormat::rgba8());
+  auto pixels = solid_pixels(96, 64, patchy::PixelFormat::rgba8(), QColor(0, 0, 0, 0));
+  fill_pixel_rect(pixels, QRect(32, 0, 32, 64), QColor(220, 60, 130, 128));
+  fill_pixel_rect(pixels, QRect(64, 0, 32, 64), QColor(210, 30, 100));
+  document.add_pixel_layer("Transparency", std::move(pixels));
+  patchy::ui::MainWindow window;
+  window.add_document_session(std::move(document), QStringLiteral("Transparency"));
+  show_window(window);
+  show_channels_tab(window);
+  auto* canvas = require_canvas(window);
+  canvas->set_zoom(1.0);
+  auto* panel = window.findChild<patchy::ui::ChannelPanel*>(QStringLiteral("channelPanel"));
+  CHECK(panel != nullptr);
+
+  const auto check_checker = [&](QColor color) { CHECK(color == dark || color == light); };
+  qint64 previous_composite = 0;
+  for (const auto scheme : {patchy::ui::ColorSchemePreference::Dark, patchy::ui::ColorSchemePreference::Light}) {
+    ColorSchemeRestorer::apply(scheme);
+    for (int row = 0; row < 4; ++row) {
+      const auto thumbnail = wait_for_channel_thumbnail(*panel, row, row == 0 ? previous_composite : 0);
+      CHECK(!thumbnail.isNull());
+      const auto first = thumbnail.pixelColor(4, 9);
+      const auto second = thumbnail.pixelColor(7, 9);
+      check_checker(first);
+      check_checker(second);
+      CHECK(first != second);
+    }
+    const auto key = panel->row_thumbnail(0).cacheKey();
+    CHECK(key != previous_composite);
+    previous_composite = key;
+  }
+
+  const std::array shortcut_ids{QStringLiteral("channel.view_first"), QStringLiteral("channel.view_second"),
+                                 QStringLiteral("channel.view_third")};
+  const std::array soft_values{220, 60, 130};
+  const std::array opaque_values{210, 30, 100};
+  for (const auto rotation : {0.0, 27.0}) {
+    canvas->set_view_rotation(rotation);
+    for (std::size_t channel = 0; channel < shortcut_ids.size(); ++channel) {
+      require_hotkey_action(window, shortcut_ids[channel])->trigger();
+      QApplication::processEvents();
+      check_checker(canvas_pixel_center(*canvas, QPoint(19, 25)));
+      const auto soft = canvas_pixel_center(*canvas, QPoint(50, 25));
+      const auto blended = [&](int background) {
+        const auto gray = (soft_values[channel] * 128 + background * 127 + 127) / 255;
+        return QColor(gray, gray, gray);
+      };
+      CHECK(color_close(soft, blended(dark.red()), 2) || color_close(soft, blended(light.red()), 2));
+      const auto value = opaque_values[channel];
+      CHECK(color_close(canvas_pixel_center(*canvas, QPoint(78, 29)), QColor(value, value, value), 2));
+    }
+  }
+}
+
 // Channel visibility (GitHub issue 412; docs/channels.md, "Channel visibility"): the eyes,
 // the composite rules, the canvas view mask, Ctrl+2 to Ctrl+6 and the real thumbnails.
 void ui_channel_eyes_view_mask_shortcuts_and_thumbnails() {
@@ -1690,6 +1749,7 @@ std::vector<patchy::test::TestCase> channels_panel_tests() {
       {"ui_channel_rows_ctrl_hover_show_selection_cursors_and_combine",
        ui_channel_rows_ctrl_hover_show_selection_cursors_and_combine},
       {"ui_channel_eyes_view_mask_shortcuts_and_thumbnails", ui_channel_eyes_view_mask_shortcuts_and_thumbnails},
+      {"ui_rgb_channel_previews_preserve_composite_alpha", ui_rgb_channel_previews_preserve_composite_alpha},
       {"ui_channel_view_issue_412_shots", ui_channel_view_issue_412_shots},
       {"ui_channel_rows_show_their_shortcuts", ui_channel_rows_show_their_shortcuts},
       {"ui_channel_eye_clicks_never_select_hidden", ui_channel_eye_clicks_never_select_hidden},

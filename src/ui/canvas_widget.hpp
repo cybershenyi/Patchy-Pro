@@ -2653,6 +2653,7 @@ private:
   [[nodiscard]] bool editing_grayscale_target() const noexcept;
   void refresh_mask_display_image(QRegion document_region);
   // The mask/channel display overlay image, refreshed when stale, or nullptr when none shows.
+  [[nodiscard]] bool shows_single_rgb_component() const noexcept;
   [[nodiscard]] const QImage* mask_display_overlay_image();
   void draw_type_mask_overlay(QPainter& painter, const QRectF& target_rect);
   void draw_mask_display_overlay(QPainter& painter, const QRectF& target_rect, bool pixel_aligned_view,

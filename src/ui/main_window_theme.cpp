@@ -1558,6 +1558,7 @@ void MainWindow::apply_color_scheme() {
   //    painting the old scheme forever.
   layer_thumbnail_cache_.clear();
   channel_thumbnail_cache_.clear();
+  derived_channel_thumbnails_ = {};
   path_thumbnail_cache_.clear();
   // The shape and text color swatches bake theme().swatch_border into their outline.
   update_vector_swatch_icons();

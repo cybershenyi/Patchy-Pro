@@ -1,3 +1,4 @@
+#include "core/layer_tree.hpp"
 #include "ui/studio_dock_columns.hpp"
 #include "ui/studio_workspace_backup.hpp"
 #include <QSaveFile>
@@ -265,11 +266,43 @@ ImageSaveOptions restore_save_choices(const QVariantMap &fields) {
   }
   return options;
 }
+QVariantMap action_layer_reference(const Layer& layer) {
+  return {{"id", QVariant::fromValue<qulonglong>(layer.id())},
+          {"name", QString::fromStdString(layer.name())}};
+}
+
+std::optional<LayerId> resolve_action_layer(const Document& document, const QVariantMap& reference) {
+  const auto id = static_cast<LayerId>(reference.value("id").toULongLong());
+  const auto name = reference.value("name").toString().toStdString();
+  if (const auto* original = document.find_layer(id); original && original->name() == name) {
+    return id;
+  }
+  std::vector<LayerId> matches;
+  const auto visit = [&](auto&& self, const std::vector<Layer>& layers) -> void {
+    for (const auto& layer : layers) {
+      if (layer.name() == name) matches.push_back(layer.id());
+      self(self, layer.children());
+    }
+  };
+  visit(visit, document.layers());
+  return matches.size() == 1 ? std::optional(matches.front()) : std::nullopt;
+}
+
 QString step_title(const QVariantMap &step) {
   const auto kind = step.value("kind").toString();
   if (kind == "command")
     return step.value("label", step.value("id")).toString();
   if (kind == "selectLayers") return caption("Select layers", "选择图层");
+  if (kind == "moveLayer") {
+    return step.value("direction").toInt() > 0 ? caption("Move layer up", "上移图层")
+                                              : caption("Move layer down", "下移图层");
+  }
+  if (kind == "moveLayerToEnd") {
+    return step.value("front").toBool() ? caption("Bring to front", "置顶图层")
+                                        : caption("Send to back", "置底图层");
+  }
+  if (kind == "moveLayerOutOfFolder") return caption("Move layer out of folder", "移出编组");
+  if (kind == "moveLayerByDrop") return caption("Reorder layers", "拖拽调整图层顺序");
   if (kind == "solid")
     return caption("Solid color layer", "纯色填充图层");
   if (kind == "editText")
@@ -1053,6 +1086,26 @@ void MainWindow::record_step(QString kind, QVariantMap values) {
     item->setExpanded(true);
   }
 }
+void MainWindow::record_layer_drop_move(const LayerDropRequest& request) {
+  if (recording_name_.isEmpty() || playing_action_) return;
+  const auto& doc = std::as_const(document());
+  QVariantList sources;
+  for (const auto id : request.layer_ids_top_to_bottom) {
+    const auto* layer = doc.find_layer(id);
+    if (!layer) return;
+    auto reference = action_layer_reference(*layer);
+    if (doc.active_layer_id() == id) reference.insert("active", true);
+    sources.append(reference);
+  }
+  QVariantMap step{{"layers", sources}, {"position", static_cast<int>(request.position)}};
+  if (request.target_layer_id) {
+    const auto* target = doc.find_layer(*request.target_layer_id);
+    if (!target) return;
+    step.insert("target", action_layer_reference(*target));
+  }
+  record_step("moveLayerByDrop", std::move(step));
+}
+
 void MainWindow::record_layer_template(QString kind, const Layer &layer) {
   if (recording_name_.isEmpty() || playing_action_)
     return;
@@ -1104,27 +1157,46 @@ bool MainWindow::replay_step(const QVariantMap &s) {
     std::optional<LayerId> active;
     for (const auto& raw : s.value("layers").toList()) {
       const auto member = raw.toMap();
-      auto id = static_cast<LayerId>(member.value("id").toULongLong());
-      const auto name = member.value("name").toString().toStdString();
-      const auto& doc = std::as_const(document());
-      const auto* same = doc.find_layer(id);
-      if (!same || same->name() != name) {
-        std::vector<LayerId> matches;
-        const auto visit = [&](auto&& self, const std::vector<Layer>& layers) -> void {
-          for (const auto& layer : layers) {
-            if (layer.name() == name) matches.push_back(layer.id());
-            self(self, layer.children());
-          }
-        };
-        visit(visit, doc.layers());
-        if (matches.size() != 1) return false;
-        id = matches.front();
-      }
-      ids.push_back(id);
+      const auto id = resolve_action_layer(std::as_const(document()), member);
+      if (!id) return false;
+      ids.push_back(*id);
       if (member.value("active").toBool()) active = id;
     }
     if (ids.empty()) return false;
     select_layers_in_layer_list(ids, active.value_or(ids.front()));
+  } else if (kind == "moveLayer") {
+    move_active_layer(s.value("direction").toInt());
+  } else if (kind == "moveLayerToEnd") {
+    arrange_selected_layers_to_end(s.value("front").toBool());
+  } else if (kind == "moveLayerOutOfFolder") {
+    move_selected_layers_out_of_folder(s.value("above").toBool());
+  } else if (kind == "moveLayerByDrop") {
+    const auto& doc = std::as_const(document());
+    const auto skip = [this] {
+      show_status_error(caption("Layer move skipped: source or destination unavailable",
+                                "已跳过图层移动：找不到来源或目标"));
+      return true;
+    };
+    LayerDropRequest request;
+    const auto position = s.value("position", -1).toInt();
+    if (position < static_cast<int>(LayerDropPosition::OnItem) ||
+        position > static_cast<int>(LayerDropPosition::OnViewport)) return skip();
+    request.position = static_cast<LayerDropPosition>(position);
+    for (const auto& raw : s.value("layers").toList()) {
+      const auto source = raw.toMap();
+      const auto id = source.value("active").toBool()
+                          ? doc.active_layer_id() : resolve_action_layer(doc, source);
+      if (!id || !doc.find_layer(*id)) return skip();
+      request.layer_ids_top_to_bottom.push_back(*id);
+    }
+    if (s.contains("target")) {
+      request.target_layer_id = resolve_action_layer(doc, s.value("target").toMap());
+      if (!request.target_layer_id) return skip();
+    } else if (request.position != LayerDropPosition::OnViewport) {
+      return skip();
+    }
+    if (request.layer_ids_top_to_bottom.empty()) return skip();
+    apply_layer_drop_move(request);
   } else if (kind == "command") {
     const auto *command =
         hotkey_registry_.find_command(s.value("id").toString());
@@ -1194,6 +1266,7 @@ bool MainWindow::replay_step(const QVariantMap &s) {
       target = document().find_layer(*id);
       clear_layer_psd_style_source(*target);
       target->layer_style() = layer.layer_style();
+      reveal_layer_effects(*id);
     } else if (kind == "editText") {
       const auto id = document().active_layer_id();
       if (!id)

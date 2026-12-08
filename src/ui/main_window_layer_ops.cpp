@@ -4079,6 +4079,51 @@ void MainWindow::copy_active_layer_style() {
   refresh_layer_style_action_states();
 }
 
+void MainWindow::transfer_layer_style(LayerId source_id, LayerId target_id, bool copy) {
+  if (!has_active_document() || source_id == target_id) return;
+  if (preview_dialog_edit_locked()) {
+    show_preview_dialog_edit_lock_message();
+    return;
+  }
+  const auto& doc = std::as_const(document());
+  const auto* source = doc.find_layer(source_id);
+  const auto* target = doc.find_layer(target_id);
+  if (!source || !target || source->layer_style().effect_count() == 0) return;
+  if (layer_is_effectively_locked(doc.layers(), source_id) ||
+      layer_is_effectively_locked(doc.layers(), target_id)) {
+    show_status_error(tr("Layer is locked."));
+    return;
+  }
+  if (layer_is_document_background(target_id)) {
+    show_status_error(tr("The Background layer cannot have layer styles"));
+    return;
+  }
+  // Keep the advanced blending options on their own layers, including mask behavior.
+  const auto preserve_blending_options = [](LayerStyle& style, const LayerStyle& original) {
+    style.layer_mask_hides_effects = original.layer_mask_hides_effects;
+    style.vector_mask_hides_effects = original.vector_mask_hides_effects;
+    style.blend_interior_elements = original.blend_interior_elements;
+    style.blend_clipped_elements = original.blend_clipped_elements;
+  };
+  auto style = source->layer_style();
+  preserve_blending_options(style, target->layer_style());
+  LayerStyle cleared;
+  preserve_blending_options(cleared, source->layer_style());
+  push_undo_snapshot(tr("Layer style"));
+  auto* destination = document().find_layer(target_id);
+  clear_layer_psd_style_source(*destination);
+  destination->layer_style() = std::move(style);
+  if (!copy) {
+    auto* original = document().find_layer(source_id);
+    clear_layer_psd_style_source(*original);
+    original->layer_style() = std::move(cleared);
+  }
+  reveal_layer_effects(target_id);
+  refresh_layer_list();
+  refresh_layer_controls();
+  canvas_->document_changed();
+}
+
 void MainWindow::paste_layer_style_to_selected_layers() {
   if (!has_active_document() || !layer_style_clipboard_.has_value()) {
     refresh_layer_style_action_states();
@@ -4776,6 +4821,7 @@ void MainWindow::move_active_layer(int direction) {
   if (!changed || refuse_background_stack_change(moved_document.layers())) {
     return;
   }
+  record_step("moveLayer", {{"direction", direction}});
   push_undo_snapshot(tr("Move layer"));
   document() = std::move(moved_document);
   refresh_layer_list();
@@ -4810,6 +4856,7 @@ void MainWindow::arrange_selected_layers_to_end(bool front) {
       refuse_background_stack_change(trial_layers)) {
     return;
   }
+  record_step("moveLayerToEnd", {{"front", front}});
   push_undo_snapshot(front ? tr("Bring to front") : tr("Send to back"));
   doc.layers() = std::move(trial_layers);
   refresh_layer_list();
@@ -4863,6 +4910,7 @@ void MainWindow::move_selected_layers_out_of_folder(bool above) {
   if (refuse_background_stack_change(trial_layers)) {
     return;
   }
+  record_step("moveLayerOutOfFolder", {{"above", above}});
   push_undo_snapshot(tr("Move layer out of folder"));
   doc.layers() = std::move(trial_layers);
   refresh_layer_list();

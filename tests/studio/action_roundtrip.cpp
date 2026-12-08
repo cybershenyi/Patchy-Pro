@@ -2566,7 +2566,8 @@ public:
             panel->findChild<QFrame*>("imageStudioResults"), "the studio has separate prompt and output columns");
     auto* preview = panel->findChild<QWidget*>("imageStudioPreview");
     auto* rotation = preview ? preview->findChild<QTimer*>("imageStudioIdleRotation") : nullptr;
-    require(rotation && rotation->isActive(), "idle preview rotates two bundled portraits");
+    require(rotation && rotation->isActive() && rotation->interval() == 60000,
+            "idle preview rotates two bundled portraits once a minute");
     const auto captureDir = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
     for (const auto scheme : {ColorSchemePreference::Light, ColorSchemePreference::Dark}) {
       ThemeManager::instance().set_preference(scheme, false);
@@ -2694,10 +2695,11 @@ public:
     editor->selectAll();
     auto* library = panel->findChild<QPushButton*>("imageStudioPromptLibrary");
     require(library && library->menu()->actions().size() == 5, "prompt library categories available");
-    library->menu()->actions().first()->menu()->actions().first()->trigger();
-    auto* insertPhrase = panel->findChild<QPushButton*>("insertStudioPhrase");
-    require(insertPhrase && editor->toPlainText()=="A green square", "preview precedes phrase insertion");
-    insertPhrase->click();
+    auto* composition = library->menu()->actions().first()->menu();
+    auto* phraseMenu = composition->actions().first()->menu();
+    require(phraseMenu && phraseMenu->actions().size() == 1 &&
+            editor->toPlainText() == "A green square", "the third menu previews the complete phrase");
+    phraseMenu->actions().first()->trigger();
     require(editor->toPlainText().startsWith("A green square\nKeep the subject"), "append preserves selected original text");
     editor->undo();
     require(editor->toPlainText() == "A green square", "one undo removes only the inserted phrase");
@@ -2847,6 +2849,17 @@ public:
     auto* studioGenerate=studio->findChild<QPushButton*>("imageStudioGenerate");
     auto* studioPrompt=studio->findChild<QPlainTextEdit*>("imageStudioPrompt");
     studioPrompt->setPlainText("draft 草稿");
+    auto* library = studio->findChild<QPushButton*>("imageStudioPromptLibrary");
+    const auto first_phrase = [&] {
+      auto* category = library->menu()->actions().first()->menu();
+      return category->actions().first()->menu();
+    };
+    require(first_phrase() && first_phrase()->title() == QStringLiteral("背景虚化"), "Chinese prompt submenu");
+    first_phrase()->actions().first()->trigger();
+    require(studioPrompt->toPlainText().endsWith(QStringLiteral("主体清晰对焦，背景逐渐虚化，远处光点形成柔和散景。")),
+            "the Chinese leaf appends its complete phrase");
+    studioPrompt->undo();
+
     OpenAiImagesDialog panel(&window, &window, true);
     panel.show_operation(OpenAiImagesDialog::EditTab, false);
     auto* edit = panel.findChild<QToolButton*>("openAiOperation1");
@@ -2858,6 +2871,8 @@ public:
     target->setCurrentIndex(1);
     require(language.set_language("en", false), "switch to English");
     for (int i = 0; i < 4; ++i) QApplication::processEvents();
+    require(first_phrase() && first_phrase()->title() == QStringLiteral("Shallow depth of field"),
+            "the open Studio submenu switches to English");
     require(studioGenerate->text()=="Generate" && studioPrompt->placeholderText()=="Enter a prompt" &&
             studioPrompt->toPlainText()=="draft 草稿", "open studio updates English and preserves draft");
     require(edit->text() == "Edit" && dealer->text() == "Poker Dealer" &&
@@ -2867,6 +2882,8 @@ public:
             "language switch preserves the prompt and selected operation");
     require(language.set_language("zh_CN", false), "switch back to Chinese");
     for (int i = 0; i < 4; ++i) QApplication::processEvents();
+    require(first_phrase() && first_phrase()->title() == QStringLiteral("背景虚化"),
+            "the open Studio submenu switches back to Chinese");
     require(studioGenerate->text()=="生成" && studioPrompt->placeholderText()=="输入提示词" &&
             studio->windowTitle()=="AI创作台" && studioPrompt->toPlainText()=="draft 草稿", "open studio switches back to Chinese");
     require(edit->text() != "Edit" && target->currentIndex() == 1, "return to Chinese without changing the selection");
@@ -6494,6 +6511,150 @@ public:
     std::cout << "PASS filter focus in light and dark, fractional radius, Cancel and existing filter values\n";
   }
 
+  static void check_recorded_layer_moves() {
+    MainWindow w;
+    Document doc(64, 48, PixelFormat::rgba8());
+    const auto first = doc.add_pixel_layer("Base artwork", PixelBuffer(64, 48, doc.format())).id();
+    const auto source = doc.add_pixel_layer("Moving artwork", PixelBuffer(64, 48, doc.format())).id();
+    const auto target = doc.add_pixel_layer("Target artwork", PixelBuffer(64, 48, doc.format())).id();
+    w.add_document_session(std::move(doc), "Recorded layer moves");
+    w.show();
+    w.select_layers_in_layer_list({source}, source);
+    w.recording_name_ = "Layer movement QA";
+    w.move_active_layer(1);
+    w.arrange_selected_layers_to_end(false);
+    require(w.apply_layer_drop_move({{source}, target, LayerDropPosition::AboveItem}),
+            "drop moves the layer relative to a named target");
+    w.recording_name_.clear();
+    const auto steps = w.recorded_actions_.value("Layer movement QA").toList();
+    require(steps.size() == 3 && steps[0].toMap().value("kind") == "moveLayer" &&
+            steps[1].toMap().value("kind") == "moveLayerToEnd" &&
+            steps[2].toMap().value("kind") == "moveLayerByDrop", "arrangements record their own steps");
+    require(std::as_const(w).document().layers().back().id() == source, "drag reaches the requested destination");
+    w.undo();
+    require(std::as_const(w).document().layers().front().id() == source, "one undo reverts drag");
+    require(w.replay_step(steps[2].toMap()) && std::as_const(w).document().layers().back().id() == source,
+            "replay uses the relative destination");
+    auto missing = steps[2].toMap();
+    missing.insert("target", QVariantMap{{"name", "Missing target"}});
+    require(w.replay_step(missing) && std::as_const(w).document().layers().back().id() == source,
+            "a missing destination leaves the stack alone");
+
+    auto* styled = w.document().find_layer(source);
+    styled->layer_style().color_overlays.push_back({true, BlendMode::Normal, {255, 0, 0}, 1});
+    w.recording_name_ = "Layer style QA";
+    w.record_layer_template("style", *styled);
+    w.recording_name_.clear();
+    const auto style_step = w.recorded_actions_.value("Layer style QA").toList().front().toMap();
+    w.select_layers_in_layer_list({target}, target);
+    require(w.replay_step(style_step) && w.session().expanded_layer_effects.contains(target),
+            "applying recorded effects opens the list");
+    w.transfer_layer_style(source, first, true);
+    const auto count = [&](LayerId id) { return std::as_const(w).document().find_layer(id)->layer_style().effect_count(); };
+    require(count(source) == 1 && count(first) == 1, "Alt-copy leaves both effect stacks");
+    w.transfer_layer_style(source, target, false);
+    require(count(source) == 0 && count(target) == 1, "move transfers the effect stack");
+    w.undo();
+    require(count(source) == 1 && count(target) == 1, "one undo restores the source");
+    w.redo();
+    require(count(source) == 0 && count(target) == 1, "redo performs the move");
+    const auto bytes = psd::DocumentIo::write_layered_rgb8(w.session().document_for_write());
+    const auto reopened = psd::DocumentIo::read(bytes);
+    const auto saved_target = std::find_if(reopened.layers().begin(), reopened.layers().end(),
+                                           [](const Layer& layer) { return layer.name() == "Target artwork"; });
+    std::set<LayerId> expanded, collapsed;
+    collect_initial_layer_fx_disclosure(reopened.layers(), expanded, collapsed);
+    require(saved_target != reopened.layers().end() && saved_target->layer_style().effect_count() == 1 &&
+            expanded.contains(saved_target->id()), "effects and their disclosure survive PSD reopen");
+    w.document().find_layer(first)->set_lock_flags(kLayerLockAll);
+    w.transfer_layer_style(target, first, false);
+    require(count(target) == 1 && count(first) == 1, "locked targets cannot consume the source style");
+    w.document().find_layer(first)->set_lock_flags(kLayerLockNone);
+    w.create_layer_folder_from_layers({source, first});
+    const auto group_id = w.document().active_layer_id().value();
+    w.select_layers_in_layer_list({source}, source);
+    w.recording_name_ = "Move out of group QA";
+    w.move_selected_layers_out_of_folder(true);
+    w.recording_name_.clear();
+    const auto out = w.recorded_actions_.value("Move out of group QA").toList();
+    require(out.size() == 1 && out.front().toMap().value("kind") == "moveLayerOutOfFolder",
+            "moving out of a group records the direction");
+    w.undo();
+    require(layer_contains_descendant(*std::as_const(w).document().find_layer(group_id), source),
+            "undo puts the layer inside its group");
+    w.select_layers_in_layer_list({source}, source);
+    require(w.replay_step(out.front().toMap()) &&
+            !layer_contains_descendant(*std::as_const(w).document().find_layer(group_id), source),
+            "replay moves the selected layer out of its group");
+    std::cout << "PASS recorded layer moves, style disclosure, copy and move with history\n";
+  }
+
+  static void check_styled_text_move_preview() {
+    constexpr int width = 1800, height = 1440;
+    Document doc(width, height, PixelFormat::rgba8());
+    PixelBuffer background(width, height, doc.format());
+    background.clear(255);
+    doc.add_pixel_layer("White", std::move(background));
+    PixelBuffer ink(1150, 960, doc.format());
+    ink.clear(255);
+    Layer text(doc.allocate_layer_id(), "Styled text preview fixture", std::move(ink));
+    const auto id = text.id();
+    text.metadata()[kLayerMetadataText] = "Preview fixture";
+    text.set_bounds(Rect{250, 180, 1150, 960});
+    text.layer_style().color_overlays.push_back({true, BlendMode::Normal, {150, 40, 70}, 1});
+    doc.add_layer(std::move(text));
+    CanvasWidget canvas;
+    canvas.resize(840, 640);
+    canvas.set_document(&doc);
+    canvas.set_tool(CanvasTool::Move);
+    canvas.set_show_transform_controls(false);
+    canvas.set_auto_select_layer(false);
+    canvas.set_snap_enabled(false);
+    canvas.set_selected_layer_ids({id});
+    canvas.show();
+    const auto send = [&](QEvent::Type type, const QPoint point, Qt::MouseButton button, Qt::MouseButtons buttons) {
+      const auto local = canvas.widget_position_for_document_point(point);
+      QMouseEvent event(type, local, canvas.mapToGlobal(local), button, buttons, Qt::NoModifier);
+      QApplication::sendEvent(&canvas, &event);
+      QApplication::processEvents();
+    };
+    const auto until = [](const auto& ready) {
+      QElapsedTimer timeout;
+      timeout.start();
+      while (!ready() && timeout.elapsed() < 5000) {
+        QApplication::processEvents();
+        QThread::msleep(5);
+      }
+      return ready();
+    };
+    for (const auto zoom : {1.0, 1.5}) {
+      const QPoint start(1000, 700);
+      canvas.center_view_on_document_point(start, zoom);
+      QApplication::processEvents();
+      const QPoint delta(-90, 35);
+      require(canvas.rect().contains(canvas.widget_position_for_document_point(start)), "drag starts within the view");
+      const auto before = canvas.render_cache_diagnostics().move_proxy_previews;
+      send(QEvent::MouseButtonPress, start, Qt::LeftButton, Qt::LeftButton);
+      send(QEvent::MouseMove, start + delta, Qt::NoButton, Qt::LeftButton);
+      require(until([&] { return canvas.render_cache_diagnostics().move_proxy_previews > before; }),
+              "styled text uses the translated preview at this zoom");
+      const auto sample = canvas.widget_position_for_document_point(start + QPoint(-48, -70));
+      const auto mid = canvas.grab().toImage();
+      const auto bounds = std::as_const(doc).find_layer(id)->bounds();
+      send(QEvent::MouseButtonRelease, start + delta, Qt::LeftButton, Qt::NoButton);
+      require(until([&] { return canvas.render_settled(); }), "styled move settles");
+      const auto moved = std::as_const(doc).find_layer(id)->bounds();
+      require(moved.x - bounds.x == delta.x() && moved.y - bounds.y == delta.y(),
+              "committed move matches the drag");
+      const auto after = canvas.grab().toImage();
+      const auto dpr = mid.devicePixelRatio();
+      const auto color = mid.pixelColor(qRound(sample.x() * dpr), qRound(sample.y() * dpr));
+      require(color == after.pixelColor(qRound(sample.x() * dpr), qRound(sample.y() * dpr)) && color.red() > color.green(),
+              "the overlay color is the same in the preview and final image");
+    }
+    std::cout << "PASS styled text drag preview and final overlay at 100% and 150%\n";
+  }
+
   static void check_review_alignment() {
     MainWindow w;
     Document d(640,240,PixelFormat::rgba8());
@@ -6533,6 +6694,16 @@ public:
       return layer->bounds().x + box.x + box.width;
     };
     const int rightBefore = rightEdge();
+    auto* tracking = w.findChild<QSpinBox*>("textCharacterTrackingSpin");
+    require(tracking, "character tracking control exists");
+    const auto check_tracking = [&](const auto& right_edge) {
+      const auto before = right_edge();
+      for (const int amount : {200, -80, 0}) {
+        tracking->setValue(amount);
+        require(std::abs(right_edge() - before) <= 1, "tracking leaves the right guide fixed");
+      }
+    };
+    check_tracking(rightEdge);
     w.edit_text_layer(id);
     editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
     require(editor, "reopen right-aligned point text");
@@ -6618,17 +6789,36 @@ public:
     const int left = boxInkX();
     w.findChild<QToolButton*>("characterLayerAlign2")->click();
     require(boxInkX() > left + 100, "right-align moves the glyphs across a wide text frame");
+    const auto boxRight = [&] {
+      const auto* layer = std::as_const(w).document().find_layer(boxId);
+      const auto inkRect = visible_alpha_local_bounds(*layer).value();
+      return layer->bounds().x + inkRect.x + inkRect.width;
+    };
+    check_tracking(boxRight);
+    w.findChild<QToolButton*>("characterLayerAlign5")->click();
+    check_tracking(boxRight);
+
     w.findChild<QToolButton*>("characterLayerAlign0")->click();
     require(std::abs(boxInkX() - left) <= 1, "left-align restores glyphs inside the same frame");
     w.edit_text_layer(boxId);
     editor=w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
     const QRect frame=editor->geometry();
     const QStringList modes{"left","center","right","justify","justifyCenter","justifyRight","justifyAll"};
-    for (int repeat=0;repeat<3;++repeat) for (int i : {4,1,5,2,6,3,0}) {
-      auto* button=w.findChild<QToolButton*>(QString("characterLayerAlign%1").arg(i));
-      require(button && button->isEnabled(),"box supports all seven modes");
-      button->click(); QApplication::processEvents();
-      require(editor->geometry()==frame && w.current_text_alignment_name()==modes[i],"seven modes keep frame fixed");
+    for (const auto scheme : {ColorSchemePreference::Dark, ColorSchemePreference::Light}) {
+      ThemeManager::instance().set_preference(scheme, false);
+      for (int i : {4, 1, 5, 2, 6, 3, 0}) {
+        auto* button = w.findChild<QToolButton*>(QString("characterLayerAlign%1").arg(i));
+        require(button && button->isEnabled(), "box supports all seven modes");
+        button->click();
+        QApplication::processEvents();
+        require(editor->geometry() == frame && w.current_text_alignment_name() == modes[i],
+                "seven modes keep the frame fixed in both themes");
+        if (const auto capture = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR"); !capture.isEmpty()) {
+          const QString theme_name = scheme == ColorSchemePreference::Dark ? "dark" : "light";
+          require(w.grab().save(capture + QString("/alignment-box-%1-%2.png").arg(theme_name, modes[i])),
+                  "capture the seven paragraph modes in the app window");
+        }
+      }
     }
     w.commit_active_text_editor();
     std::cout<<"PASS 30 character panel alignment changes at invariant ink origin "<<anchor.x()<<","<<anchor.y()<<std::endl;
@@ -8072,6 +8262,14 @@ int main(int argc, char **argv) {
     }
     if (argc == 2 && QByteArray(argv[1]) == "--check-filter-initial-values") {
       patchy::ui::StudioActionTest::check_filter_initial_values();
+      return 0;
+    }
+    if (argc == 2 && QByteArray(argv[1]) == "--check-recorded-layer-moves") {
+      patchy::ui::StudioActionTest::check_recorded_layer_moves();
+      return 0;
+    }
+    if (argc == 2 && QByteArray(argv[1]) == "--check-styled-text-move-preview") {
+      patchy::ui::StudioActionTest::check_styled_text_move_preview();
       return 0;
     }
     if(argc==2 && QByteArray(argv[1])=="--check-review-alignment"){patchy::ui::StudioActionTest::check_review_alignment();return 0;}

@@ -1033,6 +1033,14 @@ bool LayerListWidget::eventFilter(QObject* watched, QEvent* event) {
     auto* widget = qobject_cast<QWidget*>(watched);
     end_visibility_sweep();
     if (widget != nullptr && mouse_event->button() == Qt::LeftButton &&
+        widget->objectName() == QLatin1String("layerFxBadgeButton") &&
+        (mouse_event->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier)) == 0) {
+      // Keep the button's click, and arm the same threshold used by the row label.
+      drag_start_position_ = viewport()->mapFromGlobal(mouse_event->globalPosition().toPoint());
+      row_widget_drag_candidate_ = true;
+      return QListWidget::eventFilter(watched, event);
+    }
+    if (widget != nullptr && mouse_event->button() == Qt::LeftButton &&
         handle_clip_boundary_press(viewport()->mapFromGlobal(widget->mapToGlobal(mouse_event->pos())),
                                    mouse_event->modifiers())) {
       event->accept();
@@ -1160,6 +1168,9 @@ bool LayerListWidget::eventFilter(QObject* watched, QEvent* event) {
       const auto viewport_pos = viewport()->mapFromGlobal(widget->mapToGlobal(mouse_event->pos()));
       if ((viewport_pos - drag_start_position_).manhattanLength() >= QApplication::startDragDistance()) {
         row_widget_drag_candidate_ = false;
+        if (widget->objectName() == QLatin1String("layerFxBadgeButton")) {
+          if (auto* button = qobject_cast<QAbstractButton*>(widget)) button->setDown(false);
+        }
         startDrag(Qt::MoveAction);
         event->accept();
         return true;
@@ -1562,6 +1573,24 @@ void LayerListWidget::startDrag(Qt::DropActions supported_actions) {
   auto* origin = itemAt(drag_start_position_);
   if (auto* row = origin ? itemWidget(origin) : nullptr) {
     const auto global_pos = viewport()->mapToGlobal(drag_start_position_);
+    const auto contains_start = [&](QWidget* region) {
+      return region && region->isVisible() && region->rect().contains(region->mapFromGlobal(global_pos));
+    };
+    if (contains_start(row->findChild<QWidget*>(QStringLiteral("layerEffectsRow"))) ||
+        contains_start(row->findChild<QWidget*>(QStringLiteral("layerFxBadgeButton")))) {
+      drag_anchor_layer_id_.reset();
+      pending_single_select_on_release_ = false;
+      dragged_style_ = origin->data(kLayerIdRole).toULongLong();
+      auto* mime = new QMimeData;
+      mime->setData("application/x-patchy-layer-style", QByteArrayLiteral("1"));
+      QDrag drag(this);
+      drag.setMimeData(mime);
+      drag.exec(Qt::MoveAction | Qt::CopyAction, Qt::MoveAction);
+      dragged_style_.reset();
+      stop_auto_scroll();
+      clear_drop_preview();
+      return;
+    }
     for (auto* entry : row->findChildren<QWidget*>(QStringLiteral("layerSmartFilterEntryRow"))) {
       if (!entry->isVisible() || !entry->rect().contains(entry->mapFromGlobal(global_pos))) {
         continue;
@@ -1635,6 +1664,15 @@ void LayerListWidget::dragEnterEvent(QDragEnterEvent* event) {
     event->ignore();
     return;
   }
+  if (event->mimeData()->hasFormat("application/x-patchy-layer-style")) {
+    if (event->source() != this || !dragged_style_) {
+      event->ignore();
+      return;
+    }
+    event->setDropAction(event->modifiers().testFlag(Qt::AltModifier) ? Qt::CopyAction : Qt::MoveAction);
+    event->accept();
+    return;
+  }
   if (event->mimeData()->hasFormat("application/x-patchy-smart-filter")) {
     if (event->source() != this || !dragged_smart_filter_) {
       event->ignore();
@@ -1677,6 +1715,26 @@ void LayerListWidget::dragEnterEvent(QDragEnterEvent* event) {
 void LayerListWidget::dragMoveEvent(QDragMoveEvent* event) {
   if (drag_blocked_) {
     event->ignore();
+    return;
+  }
+  if (event->mimeData()->hasFormat("application/x-patchy-layer-style")) {
+    if (event->source() != this || !dragged_style_) {
+      event->ignore();
+      return;
+    }
+    const auto position = drop_viewport_position(*event);
+    update_auto_scroll(position);
+    const auto* row = itemAt(position);
+    const auto target = row ? row->data(kLayerIdRole).toULongLong() : 0;
+    if (!target || target == *dragged_style_) {
+      clear_drop_preview();
+      event->ignore();
+      return;
+    }
+    drop_preview_ = DropTarget{target, LayerDropPosition::OnItem};
+    update_drop_preview_widgets();
+    event->setDropAction(event->modifiers().testFlag(Qt::AltModifier) ? Qt::CopyAction : Qt::MoveAction);
+    event->accept();
     return;
   }
   if (event->mimeData()->hasFormat("application/x-patchy-smart-filter")) {
@@ -1742,6 +1800,27 @@ void LayerListWidget::dropEvent(QDropEvent* event) {
   }
   stop_auto_scroll();
   clear_drop_preview();
+  if (event->mimeData()->hasFormat("application/x-patchy-layer-style")) {
+    if (event->source() != this || !dragged_style_) {
+      event->ignore();
+      return;
+    }
+    const auto* row = itemAt(drop_viewport_position(*event));
+    const auto target = row ? row->data(kLayerIdRole).toULongLong() : 0;
+    if (!target || target == *dragged_style_) {
+      event->ignore();
+      return;
+    }
+    const auto source = *dragged_style_;
+    const auto owner = drag_source_session_id_;
+    const bool copy = event->modifiers().testFlag(Qt::AltModifier);
+    QTimer::singleShot(0, this, [this, owner, source, target, copy] {
+      if (transfer_style_ && owner == drag_source_session_id_) transfer_style_(source, target, copy);
+    });
+    event->setDropAction(event->modifiers().testFlag(Qt::AltModifier) ? Qt::CopyAction : Qt::MoveAction);
+    event->accept();
+    return;
+  }
   if (event->mimeData()->hasFormat("application/x-patchy-smart-filter")) {
     if (event->source() != this || !dragged_smart_filter_) {
       event->ignore();
@@ -2025,7 +2104,8 @@ void LayerListWidget::update_drop_preview_widgets() {
     return;
   }
 
-  if (drop_preview_->position == LayerDropPosition::OnItem && item_accepts_on_drop(target_item)) {
+  if (drop_preview_->position == LayerDropPosition::OnItem &&
+      (dragged_style_.has_value() || item_accepts_on_drop(target_item))) {
     folder_highlight->setGeometry(rect.adjusted(2, 2, -3, -3));
     folder_highlight->raise();
     folder_highlight->show();
@@ -2489,7 +2569,8 @@ void LayerListWidget::paintEvent(QPaintEvent* event) {
   painter.setRenderHint(QPainter::Antialiasing);
   const auto& colors = theme();
   const auto indicator = colors.drop_indicator_bg;
-  if (drop_preview_->position == LayerDropPosition::OnItem && item_accepts_on_drop(target_item)) {
+  if (drop_preview_->position == LayerDropPosition::OnItem &&
+      (dragged_style_.has_value() || item_accepts_on_drop(target_item))) {
     painter.setPen(QPen(indicator, 2));
     auto wash = indicator;
     wash.setAlpha(36);

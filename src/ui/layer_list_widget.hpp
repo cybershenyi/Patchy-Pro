@@ -76,6 +76,9 @@ public:
   void set_mask_transfer_callback(std::function<void(LayerId, LayerId, bool)> callback) {
     transfer_mask_ = std::move(callback);
   }
+  void set_style_transfer_callback(std::function<void(LayerId, LayerId, bool)> callback) {
+    transfer_style_ = std::move(callback);
+  }
   void set_drop_finished_callback(std::function<void()> callback);
   // Stamped on every drag's mime data (kLayerDragSourceSessionMimeType) so a
   // drop on another document can resolve the ids; 0 means no document.
@@ -306,6 +309,8 @@ private:
   std::optional<std::pair<LayerId, std::size_t>> dragged_smart_filter_;
   std::function<void(LayerId, LayerId, bool)> transfer_mask_;
   std::optional<LayerId> dragged_mask_;
+  std::optional<LayerId> dragged_style_;
+  std::function<void(LayerId, LayerId, bool)> transfer_style_;
   std::int64_t drag_source_session_id_{0};
   std::optional<DropTarget> drop_preview_;
   QWidget* insertion_indicator_{nullptr};

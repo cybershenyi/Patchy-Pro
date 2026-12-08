@@ -2,6 +2,8 @@
 
 本清单维护在 `studio` 分支。开工前看本页和根目录 [AGENTS.md](../AGENTS.md)，从远端最新的 `studio` 开任务分支。发布基线为 [1.48.64](releases/studio-v1.48.64-zh-CN.md)。完整已交付能力见[分支功能清单](studio-feature-inventory.md)。
 
+当前批次见 [1.48.69 之后的需求与验收](studio-worklist-2026-12-09.md)。
+
 ## 1.47.63 后续验证记录（历史快照）
 
 | 编号 | 状态 | 负责人 | 需求与验收 | 分支 / PR |

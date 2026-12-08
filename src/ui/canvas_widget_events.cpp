@@ -2788,11 +2788,52 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
                  .toAlignedRect()
                  .adjusted(-2, -2, 2, 2));
     }
-    const bool accurateMove = std::any_of(moving_layers_.begin(), moving_layers_.end(), [this](const auto& item) {
-      const auto* layer = std::as_const(*document_).find_layer(item.id);
-      return item.expensive_style || (layer && (layer->blend_mode()!=BlendMode::Normal ||
-          (layer->layer_style().effects_visible && !layer->layer_style().empty())));
-    });
+    const auto& stack = std::as_const(*document_).layers();
+    const auto top = std::find_if(stack.rbegin(), stack.rend(),
+                                  [](const Layer& layer) { return layer.visible(); });
+    // A topmost text layer whose effects use normal blending and move with
+    // the layer can translate over the cached base. Backdrop-dependent effects
+    // still need the composited patches at the current pointer position.
+    const auto can_translate_styled_text = [&] {
+      if (moving_layers_.size() != 1 || top == stack.rend() ||
+          top->id() != moving_layers_.front().id || !layer_is_text(*top) ||
+          top->clipped() || top->blend_mode() != BlendMode::Normal ||
+          !blend_if_is_identity(top->blend_if()) || top->restricted_channels() != 0 ||
+          layer_knockout_setting(*top).value_or(0) != 0) {
+        return false;
+      }
+      const auto& style = top->layer_style();
+      if (!style.effects_visible || style.empty() || !style.bevels.empty() || !style.satins.empty()) {
+        return false;
+      }
+      const auto normal = [](const auto& effect) { return !effect.enabled || effect.blend_mode == BlendMode::Normal; };
+      const auto normal_solid_glow = [&](const auto& effect) {
+        return !effect.enabled || (normal(effect) && !effect.gradient && effect.noise == 0.0F);
+      };
+      const auto normal_shadow = [&](const auto& effect) {
+        return !effect.enabled || (normal(effect) && effect.noise == 0.0F);
+      };
+      return std::ranges::all_of(style.color_overlays, normal) &&
+             std::ranges::all_of(style.gradient_fills, [&](const auto& effect) {
+               return !effect.enabled || (normal(effect) && effect.gradient.align_with_layer);
+             }) &&
+             std::ranges::all_of(style.pattern_overlays, [&](const auto& effect) {
+               return !effect.enabled || (normal(effect) && effect.link_with_layer);
+             }) &&
+             std::ranges::all_of(style.strokes, [&](const auto& effect) {
+               return !effect.enabled || (normal(effect) && !effect.uses_gradient);
+             }) &&
+             std::ranges::all_of(style.drop_shadows, normal_shadow) &&
+             std::ranges::all_of(style.inner_shadows, normal_shadow) &&
+             std::ranges::all_of(style.outer_glows, normal_solid_glow) &&
+             std::ranges::all_of(style.inner_glows, normal_solid_glow);
+    }();
+    const bool accurateMove = !can_translate_styled_text &&
+        std::ranges::any_of(moving_layers_, [this](const auto& item) {
+          const auto* layer = std::as_const(*document_).find_layer(item.id);
+          return item.expensive_style || (layer && (layer->blend_mode() != BlendMode::Normal ||
+              (layer->layer_style().effects_visible && !layer->layer_style().empty())));
+        });
     if (accurateMove) {
       moving_layers_use_outline_preview_ = false;
       move_drag_uses_proxy_preview_ = false;
@@ -2808,7 +2849,8 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
       move_preview_patches_delta_.reset();
     }
     if (!accurateMove && !moving_layers_use_outline_preview_ && !move_drag_uses_proxy_preview_ &&
-        (move_live_frame_slow_ || moving_layers_should_use_outline_preview(old_delta, move_preview_delta_))) {
+        ((can_translate_styled_text && !move_proxy_image_.isNull()) || move_live_frame_slow_ ||
+         moving_layers_should_use_outline_preview(old_delta, move_preview_delta_))) {
       move_preview_patches_.clear();
       move_preview_patches_delta_.reset();
       // Heavy drags latch onto the translated-snapshot proxy for the rest of

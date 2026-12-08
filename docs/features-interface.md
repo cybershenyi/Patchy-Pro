@@ -74,10 +74,11 @@ The floating AI Assistant grows with the prompt. OneStep opens by default, shows
 ## Local Studio edition
 
 The Actions dock records new pixel layers, text layers and their edits, grouping,
-solid color fills, layer styles, selected editing commands, saves and exports.
+solid color fills, layer styles, stack moves, selected editing commands, saves and exports. Replayed style steps open the layer's effects list.
 Choose Record, name the action, work on a document, then choose Stop. Select it
 and press Play on another document. Playback uses the active layer or selection.
 Saved files use the current document name and a numbered suffix if needed.
+Drag the Layer Styles heading or fx badge to transfer the effect stack to another layer. Hold Alt to copy it.
 Recorded actions can receive shortcuts in Preferences. Actions live in the Studio
 settings folder. Character is a dock with font and size controls. On macOS the
 title-bar language button switches between Simplified Chinese and English. The Studio main window
@@ -122,6 +123,6 @@ OneStep reserves space beside the document ruler. The color picker supports repe
 Studio offers six workspace presets in Preferences and the Window menu. Backup and Migration exports selected groups of settings to a portable backup and restores those groups at the next launch.
 
 - The image studio's API accounts workbench places account selection, credential editing, and official provider resources in three columns, with shared entry points from AI Image Tools and Poker Dealer.
-- AI Studio can save a selected result as a new PNG alongside its local reference file. Its idle preview rotates two portraits, starts with either portrait at random, and fills the available area.
+- AI Studio can save a selected result as a new PNG alongside its local reference file. Its idle preview rotates two portraits, starts with either portrait at random, and fills the available area. The preview switches artwork once a minute. Prompt library entries open in a third menu and append the complete phrase when selected.
 
 Pinned references reuse their display image while moving. Click the red pin or right-click the photo to lift the pin and send the sheet drifting away. Dragging the pin moves the reference.

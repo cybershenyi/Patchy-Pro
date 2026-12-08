@@ -2380,6 +2380,7 @@ private:
   // `reveal_layer_effects` (an effect added this session) marks it open. Saved with the file
   // (PSD flags bit 5, issue 361); a toggle is not an edit.
   void toggle_layer_effects_expanded(LayerId layer_id);
+  void transfer_layer_style(LayerId source_id, LayerId target_id, bool copy);
   void reveal_layer_effects(LayerId layer_id);
   // The Smart Filter rows' disclosure state (issue 361): open by default; adding a filter opens it.
   void toggle_layer_smart_filters_expanded(LayerId layer_id);
@@ -3014,6 +3015,8 @@ private:
   // their folder, just above or below it; one undo step.
   void move_selected_layers_out_of_folder(bool above);
   void handle_layer_drop();
+  bool apply_layer_drop_move(const LayerDropRequest& request);
+  void record_layer_drop_move(const LayerDropRequest& request);
   // The Alt-drop branch of handle_layer_drop: clones the dragged roots and
   // moves the clones to the drop position, leaving the originals in place.
   void duplicate_layers_for_drop(const LayerDropRequest& request);

@@ -2220,7 +2220,8 @@ public:
     setFocusPolicy(Qt::StrongFocus);
     connect(&movie, &QMovie::frameChanged, this, [this]{ update(); });
     welcome_timer_.setObjectName("imageStudioIdleRotation");
-    welcome_timer_.setInterval(8000);
+    welcome_timer_.setTimerType(Qt::PreciseTimer);
+    welcome_timer_.setInterval(60'000);
     connect(&welcome_timer_, &QTimer::timeout, this, [this] {
       welcome_index_ = 1 - welcome_index_;
       update();
@@ -2631,15 +2632,10 @@ void MainWindow::open_image_generation_studio() {
   library->setMenu(libraryMenu);
   set_themed_style(*library, "QPushButton {padding:4px 23px 4px 8px;} QPushButton::menu-indicator {subcontrol-origin:padding;subcontrol-position:center right;right:6px;}");
   left->addWidget(library, 0, Qt::AlignLeft);
-  const auto addPhrase = [prompt,l](QMenu* menu, const QString& label, const QString& phrase) {
-    auto* action = menu->addAction(label);
-    QObject::connect(action, &QAction::triggered, prompt, [prompt, phrase, label, l] {
-      auto* dialog = new QMessageBox(QMessageBox::NoIcon, label, phrase, QMessageBox::Cancel, prompt->window());
-      dialog->setAttribute(Qt::WA_DeleteOnClose);
-      dialog->setTextFormat(Qt::PlainText);
-      auto* insert = dialog->addButton(l("添加到提示词", "Add to prompt"), QMessageBox::AcceptRole);
-      insert->setObjectName("insertStudioPhrase");
-      QObject::connect(insert, &QPushButton::clicked, prompt, [prompt, phrase] {
+  const auto addPhrase = [prompt](QMenu* category, const QString& label, const QString& phrase) {
+    auto* phrases = category->addMenu(label);
+    auto* action = phrases->addAction(phrase);
+    QObject::connect(action, &QAction::triggered, prompt, [prompt, phrase] {
       auto cursor = prompt->textCursor();
       cursor.movePosition(QTextCursor::End);
       cursor.beginEditBlock();
@@ -2647,9 +2643,7 @@ void MainWindow::open_image_generation_studio() {
       cursor.insertText(phrase);
       cursor.endEditBlock();
       prompt->setTextCursor(cursor);
-      prompt->setFocus();
-      });
-      dialog->show();
+      prompt->setFocus(Qt::PopupFocusReason);
     });
   };
   const auto populateLibrary = [=] {

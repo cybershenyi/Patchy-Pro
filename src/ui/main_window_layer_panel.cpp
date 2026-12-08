@@ -3581,31 +3581,38 @@ void MainWindow::handle_layer_drop() {
     return;
   }
 
-  auto& doc = document();
   if (request->copy) {
     duplicate_layers_for_drop(*request);
     return;
   }
-  auto trial_layers = doc.layers();
-  const auto before_signature = layer_tree_signature(doc.layers());
-  if (!move_layers_for_drop(trial_layers, *request) || layer_tree_signature(trial_layers) == before_signature ||
+  apply_layer_drop_move(*request);
+}
+
+bool MainWindow::apply_layer_drop_move(const LayerDropRequest& request) {
+  auto& doc = document();
+  const auto& layers = std::as_const(doc).layers();
+  auto trial_layers = layers;
+  if (!move_layers_for_drop(trial_layers, request) ||
+      layer_tree_signature(trial_layers) == layer_tree_signature(layers) ||
       refuse_background_stack_change(trial_layers)) {
     refresh_layer_list();
-    return;
+    return false;
   }
 
+  record_layer_drop_move(request);
   push_undo_snapshot(tr("Reorder layers"));
   doc.layers() = std::move(trial_layers);
-  if (request->position == LayerDropPosition::OnItem && request->target_layer_id.has_value()) {
-    if (const auto* target = doc.find_layer(*request->target_layer_id);
+  if (request.position == LayerDropPosition::OnItem && request.target_layer_id.has_value()) {
+    if (const auto* target = std::as_const(doc).find_layer(*request.target_layer_id);
         target != nullptr && target->kind() == LayerKind::Group) {
-      session().collapsed_layer_groups.erase(*request->target_layer_id);
+      session().collapsed_layer_groups.erase(*request.target_layer_id);
     }
   }
   refresh_layer_list();
   refresh_layer_controls();
   canvas_->document_changed();
   statusBar()->showMessage(tr("Reordered layers"));
+  return true;
 }
 
 void MainWindow::duplicate_layers_for_drop(const LayerDropRequest& request) {
@@ -3737,6 +3744,34 @@ void MainWindow::reorder_layers_from_list() {
     show_status_error(tr("The Background layer stays at the bottom of the stack"));
     refresh_layer_list();
     return;
+  }
+  // A list-model reorder can arrive without the explicit drop request.
+  // Record it only when the final order matches one relative move of the
+  // selection, so the action does not rearrange unrelated layers on replay.
+  if (!recording_name_.isEmpty() && !playing_action_) {
+    const auto ids = selected_or_active_layer_ids();
+    const std::set<LayerId> selected(ids.begin(), ids.end());
+    const auto first = std::find_if(top_to_bottom.begin(), top_to_bottom.end(),
+                                    [&](LayerId id) { return selected.contains(id); });
+    if (first != top_to_bottom.end()) {
+      const auto after = std::find_if(first, top_to_bottom.end(),
+                                      [&](LayerId id) { return !selected.contains(id); });
+      LayerDropRequest drop;
+      drop.layer_ids_top_to_bottom.assign(first, after);
+      if (after != top_to_bottom.end()) {
+        drop.target_layer_id = *after;
+        drop.position = LayerDropPosition::AboveItem;
+      } else if (first != top_to_bottom.begin()) {
+        drop.target_layer_id = *std::prev(first);
+        drop.position = LayerDropPosition::BelowItem;
+      }
+      auto trial = layers;
+      if (drop.target_layer_id && move_layers_for_drop(trial, drop) &&
+          std::equal(trial.rbegin(), trial.rend(), top_to_bottom.begin(), top_to_bottom.end(),
+                     [](const Layer& layer, LayerId id) { return layer.id() == id; })) {
+        record_layer_drop_move(drop);
+      }
+    }
   }
   push_undo_snapshot(tr("Reorder layers"));
   auto old_layers = std::move(layers);

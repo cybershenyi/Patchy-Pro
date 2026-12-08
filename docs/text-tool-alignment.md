@@ -1,5 +1,9 @@
 # Text alignment and justify modes
 
+Right-aligned native text frames and paragraphs with a right-aligned last line
+exclude the final glyph's tracking gap when positioning that line. The frame
+renderer and the inline caret use the same adjustment.
+
 Split from [text-tool.md](text-tool.md): Photoshop's justify modes, how a paragraph's alignment is
 stored, and what the options bar, Type > Alignment and the Paragraph panel show and set. The
 controls themselves are in [text-tool-panels.md](text-tool-panels.md); right-to-left layout is in

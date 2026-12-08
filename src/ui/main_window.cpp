@@ -16187,6 +16187,7 @@ void MainWindow::apply_text_alignment_to_active_editor(const QString& alignment)
     if (editor->property("patchy.textPreviewPending").toBool())
       update_text_editor_preview(editor);
     apply_shown_text_alignment_to_editor(*editor, alignment);
+    relayout_text_editor(editor, true);
     sync_text_alignment_buttons_from_editor();
     update_text_editor_preview(editor);
     return;
@@ -16248,6 +16249,13 @@ void MainWindow::apply_shown_text_alignment_to_editor(QTextEdit& editor, const Q
     QTextCursor(block).mergeBlockFormat(format);
   }
   edit.endEditBlock();
+  if (flow == TextAlignmentFlow::Point || alignment == QStringLiteral("right") ||
+      alignment == QStringLiteral("justifyRight")) {
+    // The inline widget aligns against its hit box. Use the same glyph
+    // placement as the committed layer for the live proof and its caret.
+    editor.setProperty(kTextEditorForceBakedPreviewProperty, true);
+    editor.setProperty(kTextEditorPreviewEnabledProperty, true);
+  }
   mark_text_editor_changed(&editor);
 }
 

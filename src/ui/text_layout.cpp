@@ -185,6 +185,15 @@ double justified_last_line_shift(const QTextBlock& block, const QTextLine& line)
 
 namespace {
 
+// Qt's absolute spacing includes a gap after the final glyph. Native frame
+// text must put its final glyph at the right guide just like PSD text does.
+double natural_box_line_shift(const QTextBlock& block, const QTextLine& line) {
+  const auto justify_shift = justified_last_line_shift(block, line);
+  return photoshop_alignment_fraction(block, line, true) == 1.0
+             ? justify_shift + photoshop_line_trailing_tracking(block, line)
+             : justify_shift;
+}
+
 // Scripts whose letters Qt justifies before their word spaces (qt_getJustificationOpportunities
 // in qtextengine.cpp): the cursive ones, where slack between letters breaks the joins.
 bool block_has_cursive_script(const QTextBlock& block) {
@@ -541,7 +550,7 @@ std::vector<BoxTextLineRenderItem> boxed_text_line_render_items(const QTextDocum
       }
       items.push_back(BoxTextLineRenderItem{
           line,
-          block_rect.topLeft() + QPointF(justified_last_line_shift(block, line), 0.0),
+          block_rect.topLeft() + QPointF(natural_box_line_shift(block, line), 0.0),
           QRectF(gate_rect.left() - horizontal_bleed,
                  line_top - top_bleed,
                  gate_rect.width() + horizontal_bleed * 2.0,
@@ -1392,7 +1401,7 @@ TextLineGeometry TextLineGeometry::build(const QTextDocument& document, bool box
         continue;
       }
       // Box text draws through the boxed plan, which places a Justify Last line itself.
-      const auto shift = boxed ? justified_last_line_shift(block, line) : 0.0;
+      const auto shift = boxed ? natural_box_line_shift(block, line) : 0.0;
       natural.push_back(BoxTextLineRenderItem{line, block_origin + QPointF(shift, 0.0), QRectF(), block.position()});
     }
   }

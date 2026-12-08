@@ -4520,10 +4520,10 @@ void ui_update_prompt_skip_version_silences_until_a_newer_one() {
 }
 
 void ui_gui_scale_preference_persists_setting() {
-  SettingsValueRestorer restore_gui_scale(QStringLiteral("preferences/guiScalePercent"));
+  SettingsValueRestorer restore_gui_scale(QStringLiteral("studio/guiScalePercentV3"));
   {
     auto settings = patchy::ui::app_settings();
-    settings.setValue(QStringLiteral("preferences/guiScalePercent"), 100);
+    settings.setValue(QStringLiteral("studio/guiScalePercentV3"), 100);
     settings.sync();
   }
 
@@ -4693,10 +4693,10 @@ void ui_toolbar_icon_size_preference_scales_tool_palette() {
 // The values below 100% are what let a browser tab match the desktop build's apparent
 // size, so keep one of them exercised end to end, picked from the preset list.
 void ui_gui_scale_preference_persists_step_below_full_size() {
-  SettingsValueRestorer restore_gui_scale(QStringLiteral("preferences/guiScalePercent"));
+  SettingsValueRestorer restore_gui_scale(QStringLiteral("studio/guiScalePercentV3"));
   {
     auto settings = patchy::ui::app_settings();
-    settings.setValue(QStringLiteral("preferences/guiScalePercent"), 100);
+    settings.setValue(QStringLiteral("studio/guiScalePercentV3"), 100);
     settings.sync();
   }
 
@@ -4712,10 +4712,10 @@ void ui_gui_scale_preference_persists_step_below_full_size() {
 // GitHub issue 333: a stored value that is not a preset shows as typed text, and accepting
 // without touching it writes nothing and raises no notice.
 void ui_gui_scale_preference_shows_stored_value_off_the_list() {
-  SettingsValueRestorer restore_gui_scale(QStringLiteral("preferences/guiScalePercent"));
+  SettingsValueRestorer restore_gui_scale(QStringLiteral("studio/guiScalePercentV3"));
   {
     auto settings = patchy::ui::app_settings();
-    settings.setValue(QStringLiteral("preferences/guiScalePercent"), 113);
+    settings.setValue(QStringLiteral("studio/guiScalePercentV3"), 113);
     settings.sync();
   }
 
@@ -4732,10 +4732,10 @@ void ui_gui_scale_preference_shows_stored_value_off_the_list() {
 // A value typed below the range is held short of acceptable and clamps up to the minimum
 // when the dialog is accepted, as a stored one would.
 void ui_gui_scale_preference_clamps_typed_value_below_range() {
-  SettingsValueRestorer restore_gui_scale(QStringLiteral("preferences/guiScalePercent"));
+  SettingsValueRestorer restore_gui_scale(QStringLiteral("studio/guiScalePercentV3"));
   {
     auto settings = patchy::ui::app_settings();
-    settings.setValue(QStringLiteral("preferences/guiScalePercent"), 100);
+    settings.setValue(QStringLiteral("studio/guiScalePercentV3"), 100);
     settings.sync();
   }
 
@@ -4754,10 +4754,10 @@ void ui_gui_scale_preference_clamps_typed_value_below_range() {
 // dialog (test-artifacts/preferences-gui-scale-field.png) and the open preset list
 // (test-artifacts/preferences-gui-scale-list.png) for review.
 void ui_gui_scale_preference_lists_presets_and_takes_typed_values() {
-  SettingsValueRestorer restore_gui_scale(QStringLiteral("preferences/guiScalePercent"));
+  SettingsValueRestorer restore_gui_scale(QStringLiteral("studio/guiScalePercentV3"));
   {
     auto settings = patchy::ui::app_settings();
-    settings.setValue(QStringLiteral("preferences/guiScalePercent"), 100);
+    settings.setValue(QStringLiteral("studio/guiScalePercentV3"), 100);
     settings.sync();
   }
   patchy::ui::MainWindow window;
@@ -4892,16 +4892,18 @@ void ui_gui_scale_preference_lists_presets_and_takes_typed_values() {
 // default. The combo shows the value startup applies, and accepting without touching
 // it writes nothing and raises no notice.
 void ui_gui_scale_preference_falls_back_for_unknown_step() {
-  SettingsValueRestorer restore_gui_scale(QStringLiteral("preferences/guiScalePercent"));
+  SettingsValueRestorer restore_gui_scale(QStringLiteral("studio/guiScalePercentV3"));
+  patchy::ui::app_settings().remove(QStringLiteral("studio/guiScalePercentV3"));
+  CHECK(patchy::ui::stored_gui_scale_percent() == 100);
   {
     auto settings = patchy::ui::app_settings();
-    settings.setValue(QStringLiteral("preferences/guiScalePercent"), QStringLiteral("large"));
+    settings.setValue(QStringLiteral("studio/guiScalePercentV3"), QStringLiteral("large"));
     settings.sync();
   }
   CHECK(patchy::ui::stored_gui_scale_percent() == patchy::ui::kDefaultGuiScalePercent);
   {
     auto settings = patchy::ui::app_settings();
-    settings.setValue(QStringLiteral("preferences/guiScalePercent"), 30);
+    settings.setValue(QStringLiteral("studio/guiScalePercentV3"), 30);
     settings.sync();
   }
   CHECK(patchy::ui::stored_gui_scale_percent() == patchy::ui::kMinGuiScalePercent);

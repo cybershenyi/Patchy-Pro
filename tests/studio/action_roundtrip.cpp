@@ -6576,7 +6576,7 @@ public:
             && copied.value("data").toByteArray() == binary, "action color and binary template round-trip");
     require(!workspace_backup_key("plugins/openai/apiKey") && !decode_workspace_backup("broken", restored),
             "workspace keys and format restricted");
-    require(stored_gui_scale_percent() == 135, "default UI scale");
+    require(stored_gui_scale_percent() == 100, "default desktop UI scale");
     auto& theme = ThemeManager::instance();
     app_settings().setValue("preferences/colorScheme", "system");
     theme.load_saved_preference();

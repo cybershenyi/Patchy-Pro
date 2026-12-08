@@ -8,4 +8,4 @@
 - Document tiling keeps headers compact, RGB channel previews retain transparency, and Image Studio can export next to its reference. The default desktop UI scale is 100%.
 - Reopening Poker Dealer restores results for the current document and operation. Replacing styled text keeps faux bold.
 
-I’m taking a break from frequent updates unless a critical bug comes up. (I actually ran out of quota ミ●﹏☉ミ)
+I’m taking a break from frequent updates unless a critical bug comes up. (My token balance is running on empty ミ●﹏☉ミ)

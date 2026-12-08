@@ -40133,6 +40133,70 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>Inspired by SmartisanOS</source>
         <translation>SmartisanOS에서 영감을 받음</translation>
     </message>
+    <message>
+        <source>✓ Returned · %1 s</source>
+        <translation>✓ 생성 완료 · %1초</translation>
+    </message>
+    <message>
+        <source>Rank %1</source>
+        <translation>%1위</translation>
+    </message>
+    <message>
+        <source>Shared reference area</source>
+        <translation>공통 참조 영역</translation>
+    </message>
+    <message>
+        <source>All dealers share this reference area.</source>
+        <translation>모든 딜러가 이 참조 영역을 공유합니다.</translation>
+    </message>
+    <message>
+        <source>Small</source>
+        <translation>작게</translation>
+    </message>
+    <message>
+        <source>Large</source>
+        <translation>크게</translation>
+    </message>
+    <message>
+        <source>Full</source>
+        <translation>전체</translation>
+    </message>
+    <message>
+        <source>Solid · selection
+Dotted · edit bounds
+Dashed · reference</source>
+        <translation>실선 · 선택 영역
+점선 · 편집 범위
+파선 · 참조 영역</translation>
+    </message>
+    <message>
+        <source>Preview result</source>
+        <translation>결과 미리 보기</translation>
+    </message>
+    <message>
+        <source>Show results</source>
+        <translation>결과 보기</translation>
+    </message>
+    <message>
+        <source>%1 returned</source>
+        <translation>%1장 생성</translation>
+    </message>
+    <message>
+        <source>Insert as layer</source>
+        <translation>레이어로 삽입</translation>
+    </message>
+    <message>
+        <source>Reference: %1 × %2 px</source>
+        <translation>참조 영역: %1 × %2 px</translation>
+    </message>
+    <message>
+        <source>Back to model settings</source>
+        <translation>모델 설정으로 돌아가기</translation>
+    </message>
+    <message>
+        <source>Submit again</source>
+        <translation>다시 제출</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

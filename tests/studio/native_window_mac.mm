@@ -45,6 +45,7 @@
 #include <QEventLoop>
 #include <QDockWidget>
 #include <QImage>
+#include <QMovie>
 #include <QFontInfo>
 #include <QProcess>
 #include <QTimer>
@@ -255,6 +256,12 @@ static QRect visibleDealerBack(QWidget& cover) {
 
 void check_native_dealer(const QString& temp) {
   QApplication::setStyle(new AppStyle);
+  for (auto brand : {"openai", "seed", "grok"}) {
+    QMovie loading(QStringLiteral(":/studio/loading/%1.gif").arg(QString::fromLatin1(brand)));
+    if (!loading.jumpToFrame(0) || loading.frameCount() != 6 || loading.loopCount() != -1 ||
+        loading.currentImage().size() != QSize(384, 384) || loading.currentImage().pixelColor(0, 0).alpha() != 0)
+      throw std::runtime_error("bundled pixel loading GIF must keep six frames, a transparent canvas and its loop");
+  }
   app_settings().remove("studio/dealerFlipTutorialSeen");
   qputenv("OPENAI_API_KEY", "patchy-fixture-no-network");
   qunsetenv("ARK_API_KEY");
@@ -278,12 +285,14 @@ void check_native_dealer(const QString& temp) {
   loop.exec();
   auto* expansion=board->findChild<QButtonGroup*>("dealerSelectionExpansion");
   const auto scopes=board->findChildren<QButtonGroup*>("dealerReferenceScope");
-  if (!expansion || expansion->checkedId()!=2 || scopes.size()<2)
-    throw std::runtime_error("dealer inherits expansion");
-  for (auto* scope : scopes) if (scope->checkedId()!=3) throw std::runtime_error("dealer inherits whole-image reference");
-  scopes.front()->button(0)->click();
-  if (scopes.back()->checkedId()!=3 || parent_scope->checkedId()!=2)
-    throw std::runtime_error("dealer per-model overrides are independent");
+  if (!expansion || expansion->checkedId()!=2 || scopes.size()!=1)
+    throw std::runtime_error("dealer inherits expansion and shows one shared reference scope");
+  auto* scope = scopes.front();
+  if (scope->checkedId()!=3 || !board->findChild<QFrame*>("dealerSourceFrame")->isAncestorOf(scope->button(3)))
+    throw std::runtime_error("shared whole-image scope belongs to the selection sidebar");
+  scope->button(0)->click();
+  if (scope->checkedId()!=0 || parent_scope->checkedId()!=2)
+    throw std::runtime_error("board scope remains independent of the tools panel");
   auto* frame=board->findChild<QFrame*>("dealerReferenceFrame");
   auto* add=board->findChild<QPushButton*>("dealerAddReference");
   auto* paste=board->findChild<QPushButton*>("dealerPasteReference");

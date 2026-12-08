@@ -40278,6 +40278,70 @@ Y: %2
         <source>Inspired by SmartisanOS</source>
         <translation>בהשראת SmartisanOS</translation>
     </message>
+    <message>
+        <source>✓ Returned · %1 s</source>
+        <translation>✓ הושלם · %1 שנ׳</translation>
+    </message>
+    <message>
+        <source>Rank %1</source>
+        <translation>מקום %1</translation>
+    </message>
+    <message>
+        <source>Shared reference area</source>
+        <translation>אזור ייחוס משותף</translation>
+    </message>
+    <message>
+        <source>All dealers share this reference area.</source>
+        <translation>כל הדילרים משתמשים באזור ייחוס זה.</translation>
+    </message>
+    <message>
+        <source>Small</source>
+        <translation>קטן</translation>
+    </message>
+    <message>
+        <source>Large</source>
+        <translation>גדול</translation>
+    </message>
+    <message>
+        <source>Full</source>
+        <translation>מלא</translation>
+    </message>
+    <message>
+        <source>Solid · selection
+Dotted · edit bounds
+Dashed · reference</source>
+        <translation>רציף · בחירה
+מנוקד · גבולות עריכה
+מקווקו · ייחוס</translation>
+    </message>
+    <message>
+        <source>Preview result</source>
+        <translation>תצוגה מקדימה של התוצאה</translation>
+    </message>
+    <message>
+        <source>Show results</source>
+        <translation>הצגת התוצאות</translation>
+    </message>
+    <message>
+        <source>%1 returned</source>
+        <translation>התקבלו %1</translation>
+    </message>
+    <message>
+        <source>Insert as layer</source>
+        <translation>הוספה כשכבה</translation>
+    </message>
+    <message>
+        <source>Reference: %1 × %2 px</source>
+        <translation>ייחוס: %1 × %2 פיקסלים</translation>
+    </message>
+    <message>
+        <source>Back to model settings</source>
+        <translation>להגדרות המודל</translation>
+    </message>
+    <message>
+        <source>Submit again</source>
+        <translation>שליחה חוזרת</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

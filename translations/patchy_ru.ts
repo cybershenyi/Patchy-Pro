@@ -40423,6 +40423,70 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>Inspired by SmartisanOS</source>
         <translation>По мотивам SmartisanOS</translation>
     </message>
+    <message>
+        <source>✓ Returned · %1 s</source>
+        <translation>✓ Готово · %1 с</translation>
+    </message>
+    <message>
+        <source>Rank %1</source>
+        <translation>Место %1</translation>
+    </message>
+    <message>
+        <source>Shared reference area</source>
+        <translation>Общая область образца</translation>
+    </message>
+    <message>
+        <source>All dealers share this reference area.</source>
+        <translation>Все дилеры используют эту область образца.</translation>
+    </message>
+    <message>
+        <source>Small</source>
+        <translation>Малая</translation>
+    </message>
+    <message>
+        <source>Large</source>
+        <translation>Большая</translation>
+    </message>
+    <message>
+        <source>Full</source>
+        <translation>Вся</translation>
+    </message>
+    <message>
+        <source>Solid · selection
+Dotted · edit bounds
+Dashed · reference</source>
+        <translation>Сплошная · выделение
+Точки · границы правки
+Штрихи · образец</translation>
+    </message>
+    <message>
+        <source>Preview result</source>
+        <translation>Просмотр результата</translation>
+    </message>
+    <message>
+        <source>Show results</source>
+        <translation>Показать результаты</translation>
+    </message>
+    <message>
+        <source>%1 returned</source>
+        <translation>Получено: %1</translation>
+    </message>
+    <message>
+        <source>Insert as layer</source>
+        <translation>Вставить как слой</translation>
+    </message>
+    <message>
+        <source>Reference: %1 × %2 px</source>
+        <translation>Образец: %1 × %2 пикс.</translation>
+    </message>
+    <message>
+        <source>Back to model settings</source>
+        <translation>К настройкам модели</translation>
+    </message>
+    <message>
+        <source>Submit again</source>
+        <translation>Отправить снова</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

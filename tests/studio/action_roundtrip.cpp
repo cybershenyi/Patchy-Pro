@@ -4637,59 +4637,107 @@ public:
     timer.start();
     while (panel.busy() && timer.elapsed()<10000) QApplication::processEvents(QEventLoop::AllEvents,50);
     require(!panel.busy() && std::as_const(window).document().layers().size()==before+2,"one result for each named account");
-    QListWidget* results = nullptr;
-    QApplication::processEvents();
-    int singles=0;
-    for (auto* list : board->findChildren<QListWidget*>("dealerModelPreviews")) {
-      if (!list->count()) continue;
-      if (list->count()==2) results=list;
-      else if (list->count()==1) ++singles;
-      auto* content=list->parentWidget();
-      auto* settings=content->findChild<QPushButton*>("dealerCompactSettings");
-      auto* receipt=content->findChild<QLabel*>("dealerResultStatus");
-      require(list->height()>=54 && settings && receipt && list->geometry().bottom()<settings->y() &&
-              settings->geometry().bottom()<receipt->y() && receipt->geometry().bottom()<content->height(),
-              "one and two previews leave settings and receipt unobstructed");
-    }
-    require(singles==1,"second account returns one result");
-    if (const auto path=qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR"); !path.isEmpty()) {
-      for (auto style : {ColorSchemePreference::Light,ColorSchemePreference::Dark}) {
-        ThemeManager::instance().set_preference(style,false);
-        QApplication::processEvents();
-        QEventLoop settle;
-        QTimer::singleShot(650,&settle,&QEventLoop::quit);
-        settle.exec();
-        board->grab().save(path+(style==ColorSchemePreference::Light?"/results-light.png":"/results-dark.png"));
-      }
-    }
-    require(results, "dealer exposes returned images");
-    results->doItemsLayout();
-    require(results->count()==2, "configured account returns both variations");
-    const auto left = results->visualItemRect(results->item(0));
-    const auto right = results->visualItemRect(results->item(1));
-    qInfo() << "result tile bounds" << results->viewport()->rect() << left << right << results->gridSize();
-    require(left.top()==right.top() && left.right()<right.left() && results->viewport()->rect().contains(right),
-            "two results fit side by side within the card viewport");
-    auto* item = results->item(0);
-    const auto waitClick = [&] {
-      QEventLoop wait;
-      QTimer::singleShot(QApplication::doubleClickInterval() + 80, &wait, &QEventLoop::quit);
-      wait.exec();
+    const auto waitForResults = [&] {
+      QElapsedTimer timer;
+      timer.start();
+      while (panel.busy() && timer.elapsed()<10000) QApplication::processEvents(QEventLoop::AllEvents,50);
+      require(!panel.busy(),"dealer requests completed");
+      QApplication::processEvents();
     };
-    results->itemClicked(item);
-    results->itemDoubleClicked(item);
-    waitClick();
+    const auto checkGallery = [&](int expectedCount) {
+      for (auto* list : board->findChildren<QListWidget*>("dealerModelPreviews")) {
+        if (list->count() != expectedCount) continue;
+        auto* card = list->parentWidget();
+        auto* main = card->findChild<QPushButton*>("dealerMainPreview");
+        auto* actions = card->findChild<QWidget*>("dealerResultActions");
+        auto* settings = card->findChild<QPushButton*>("dealerCompactSettings");
+        auto* receipt = card->findChild<QLabel*>("dealerResultStatus");
+        require(main->isVisible() && actions->isVisible() && receipt->isVisible() &&
+                (expectedCount > 1) == list->isVisible() &&
+                main->geometry().bottom() < actions->y() &&
+                actions->mapTo(main->parentWidget(), actions->rect().center()).x() ==
+                  main->geometry().center().x() &&
+                receipt->mapTo(card, receipt->rect().bottomLeft()).y() < main->y(),
+                "main preview, centered actions and receipt fit on the card");
+        if (expectedCount > 1) {
+          list->doItemsLayout();
+          const auto first = list->visualItemRect(list->item(0));
+          const auto last = list->visualItemRect(list->item(expectedCount - 1));
+          require(first.top()==last.top() && first.right()<last.left() &&
+                  list->viewport()->rect().contains(last), "all thumbnails fit side by side");
+        }
+        settings->click();
+        require(!main->isVisible() && card->findChild<QWidget*>("dealerModelSettings")->isVisible(),
+                "back to settings reveals the controls and hides the gallery");
+        settings->click();
+        require(main->isVisible(), "existing results can be shown again");
+        return list;
+      }
+      throw std::runtime_error("missing result gallery");
+    };
+    auto* results = checkGallery(2);
+    auto* single = checkGallery(1);
+    const auto checkAlignment = [board, single](QListWidget* other) {
+      QApplication::processEvents();
+      const auto bounds = [board](QListWidget* list, const char* name) {
+        const auto* widget = list->parentWidget()->findChild<QWidget*>(name);
+        return QRect(widget->mapTo(board, QPoint()), widget->size());
+      };
+      for (const auto* name : {"dealerMainPreview", "dealerResultActions", "dealerResultStatus"}) {
+        const auto left = bounds(other, name);
+        const auto right = bounds(single, name);
+        if (left.top() != right.top() || left.height() != right.height())
+          throw std::runtime_error(QStringLiteral("%1 must align: y=%2/%3, height=%4/%5")
+              .arg(QString::fromLatin1(name)).arg(left.top()).arg(right.top())
+              .arg(left.height()).arg(right.height()).toStdString());
+      }
+    };
+    checkAlignment(results);
+    const auto rankOf = [](QListWidget* list) { return list->parentWidget()->findChild<QLabel*>("dealerResultRank"); };
+    require(rankOf(results)->isVisible(), "simultaneous results show a rank");
+    const auto capture = [&](const QString& name) {
+      const auto path = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+      if (path.isEmpty()) return;
+      for (auto style : {ColorSchemePreference::Light, ColorSchemePreference::Dark}) {
+        ThemeManager::instance().set_preference(style,false);
+        QEventLoop settle;
+        QTimer::singleShot(470,&settle,&QEventLoop::quit);
+        settle.exec();
+        board->grab().save(path + "/" + name + (style==ColorSchemePreference::Light ? "-light.png" : "-dark.png"));
+      }
+    };
+    capture("results-two");
+    results->setCurrentRow(1);
+    results->parentWidget()->findChild<QPushButton*>("dealerMainPreview")->click();
     auto* preview = dynamic_cast<ZoomableImagePreview*>(board->findChild<QWidget*>("dealerResultImage"));
-    require(preview && preview->isVisible() && !preview->image().isNull(), "double click displays full result");
-    require(std::as_const(window).document().layers().size() == before + 2, "double click previews without inserting");
-    preview->window()->close();
-    results->itemClicked(item);
-    waitClick();
-    require(item->checkState() == Qt::Checked && std::as_const(window).document().layers().size() == before + 3,
-            "single click checks and inserts one layer");
-    results->itemClicked(item);
-    waitClick();
-    require(std::as_const(window).document().layers().size() == before + 3, "repeat click does not duplicate");
+    require(preview && preview->isVisible() &&
+            preview->image() == results->item(1)->data(Qt::UserRole + 1).value<QImage>(),
+            "main image opens the selected full-resolution result on click");
+    require(std::as_const(window).document().layers().size() == before + 2, "selecting a thumbnail and previewing do not insert layers");
+    preview->window()->findChild<QPushButton*>("dealerInsertPreview")->click();
+    require(std::as_const(window).document().layers().size() == before + 3, "explicit insertion adds one selected result layer");
+    if (qEnvironmentVariableIsSet("PATCHY_TEST_DEALER_EXTENDED")) {
+      require(rankOf(results)->text().contains('2'), "rank follows receipt order");
+      for (int count : {3, 4}) {
+        auto* card = results->parentWidget();
+        auto* settings = card->findChild<QPushButton*>("dealerCompactSettings");
+        settings->click();
+        for (auto* group : card->findChildren<QButtonGroup*>())
+          if (group->button(4) && group->button(2)) group->button(count)->click();
+        card->findChild<QPushButton*>("dealerResubmit")->click();
+        waitForResults();
+        results = checkGallery(count);
+        require(!rankOf(results)->isVisible(), "single resubmission has no competition rank");
+        checkAlignment(results);
+        capture(QStringLiteral("results-%1").arg(count));
+      }
+      single->parentWidget()->findChild<QCheckBox*>()->setChecked(false);
+      board->findChild<QPushButton*>("dealerSubmit")->click();
+      waitForResults();
+      results = checkGallery(4);
+      require(!rankOf(results)->isVisible() && !rankOf(single)->isVisible(),
+              "one eligible card in a new deal has no rank and clears old competition badges");
+    }
     board->close();
     panel.show_operation(OpenAiImagesDialog::EditTab);
     add->menu()->actions().at(3)->trigger();

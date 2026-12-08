@@ -40278,6 +40278,70 @@ Dies kann nicht rückgängig gemacht werden. Die Dateien selbst werden nicht gel
         <source>Inspired by SmartisanOS</source>
         <translation>Inspiriert von SmartisanOS</translation>
     </message>
+    <message>
+        <source>✓ Returned · %1 s</source>
+        <translation>✓ Fertig · %1 s</translation>
+    </message>
+    <message>
+        <source>Rank %1</source>
+        <translation>Platz %1</translation>
+    </message>
+    <message>
+        <source>Shared reference area</source>
+        <translation>Gemeinsamer Referenzbereich</translation>
+    </message>
+    <message>
+        <source>All dealers share this reference area.</source>
+        <translation>Alle Dealer verwenden diesen Referenzbereich.</translation>
+    </message>
+    <message>
+        <source>Small</source>
+        <translation>Klein</translation>
+    </message>
+    <message>
+        <source>Large</source>
+        <translation>Groß</translation>
+    </message>
+    <message>
+        <source>Full</source>
+        <translation>Ganz</translation>
+    </message>
+    <message>
+        <source>Solid · selection
+Dotted · edit bounds
+Dashed · reference</source>
+        <translation>Durchgezogen · Auswahl
+Gepunktet · Bearbeitungsgrenzen
+Gestrichelt · Referenz</translation>
+    </message>
+    <message>
+        <source>Preview result</source>
+        <translation>Ergebnisvorschau</translation>
+    </message>
+    <message>
+        <source>Show results</source>
+        <translation>Ergebnisse zeigen</translation>
+    </message>
+    <message>
+        <source>%1 returned</source>
+        <translation>%1 erhalten</translation>
+    </message>
+    <message>
+        <source>Insert as layer</source>
+        <translation>Als Ebene einfügen</translation>
+    </message>
+    <message>
+        <source>Reference: %1 × %2 px</source>
+        <translation>Referenz: %1 × %2 px</translation>
+    </message>
+    <message>
+        <source>Back to model settings</source>
+        <translation>Zurück zum Modell</translation>
+    </message>
+    <message>
+        <source>Submit again</source>
+        <translation>Erneut senden</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

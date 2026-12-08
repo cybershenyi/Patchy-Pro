@@ -40278,6 +40278,70 @@ Esta acción no se puede deshacer. Los archivos en sí no se eliminan.</translat
         <source>Inspired by SmartisanOS</source>
         <translation>Inspirado en SmartisanOS</translation>
     </message>
+    <message>
+        <source>✓ Returned · %1 s</source>
+        <translation>✓ Completado · %1 s</translation>
+    </message>
+    <message>
+        <source>Rank %1</source>
+        <translation>Puesto %1</translation>
+    </message>
+    <message>
+        <source>Shared reference area</source>
+        <translation>Área de referencia común</translation>
+    </message>
+    <message>
+        <source>All dealers share this reference area.</source>
+        <translation>Todos los repartidores usan esta área de referencia.</translation>
+    </message>
+    <message>
+        <source>Small</source>
+        <translation>Pequeña</translation>
+    </message>
+    <message>
+        <source>Large</source>
+        <translation>Grande</translation>
+    </message>
+    <message>
+        <source>Full</source>
+        <translation>Toda</translation>
+    </message>
+    <message>
+        <source>Solid · selection
+Dotted · edit bounds
+Dashed · reference</source>
+        <translation>Continua · selección
+Punteada · límites de edición
+Discontinua · referencia</translation>
+    </message>
+    <message>
+        <source>Preview result</source>
+        <translation>Vista previa del resultado</translation>
+    </message>
+    <message>
+        <source>Show results</source>
+        <translation>Ver resultados</translation>
+    </message>
+    <message>
+        <source>%1 returned</source>
+        <translation>%1 recibidas</translation>
+    </message>
+    <message>
+        <source>Insert as layer</source>
+        <translation>Insertar como capa</translation>
+    </message>
+    <message>
+        <source>Reference: %1 × %2 px</source>
+        <translation>Referencia: %1 × %2 px</translation>
+    </message>
+    <message>
+        <source>Back to model settings</source>
+        <translation>Ajustes del modelo</translation>
+    </message>
+    <message>
+        <source>Submit again</source>
+        <translation>Reenviar</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

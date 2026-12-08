@@ -40423,6 +40423,70 @@ Tej operacji nie można cofnąć. Same pliki nie zostaną usunięte.</translatio
         <source>Inspired by SmartisanOS</source>
         <translation>Inspiracja: SmartisanOS</translation>
     </message>
+    <message>
+        <source>✓ Returned · %1 s</source>
+        <translation>✓ Gotowe · %1 s</translation>
+    </message>
+    <message>
+        <source>Rank %1</source>
+        <translation>Miejsce %1</translation>
+    </message>
+    <message>
+        <source>Shared reference area</source>
+        <translation>Wspólny obszar odniesienia</translation>
+    </message>
+    <message>
+        <source>All dealers share this reference area.</source>
+        <translation>Wszyscy krupierzy używają tego obszaru odniesienia.</translation>
+    </message>
+    <message>
+        <source>Small</source>
+        <translation>Mały</translation>
+    </message>
+    <message>
+        <source>Large</source>
+        <translation>Duży</translation>
+    </message>
+    <message>
+        <source>Full</source>
+        <translation>Cały</translation>
+    </message>
+    <message>
+        <source>Solid · selection
+Dotted · edit bounds
+Dashed · reference</source>
+        <translation>Ciągła · zaznaczenie
+Kropki · granice edycji
+Kreski · odniesienie</translation>
+    </message>
+    <message>
+        <source>Preview result</source>
+        <translation>Podgląd wyniku</translation>
+    </message>
+    <message>
+        <source>Show results</source>
+        <translation>Pokaż wyniki</translation>
+    </message>
+    <message>
+        <source>%1 returned</source>
+        <translation>Odebrano %1</translation>
+    </message>
+    <message>
+        <source>Insert as layer</source>
+        <translation>Wstaw jako warstwę</translation>
+    </message>
+    <message>
+        <source>Reference: %1 × %2 px</source>
+        <translation>Odniesienie: %1 × %2 px</translation>
+    </message>
+    <message>
+        <source>Back to model settings</source>
+        <translation>Do ustawień modelu</translation>
+    </message>
+    <message>
+        <source>Submit again</source>
+        <translation>Wyślij ponownie</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

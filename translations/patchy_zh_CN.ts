@@ -40133,6 +40133,70 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>Inspired by SmartisanOS</source>
         <translation>灵感源自SmartisanOS</translation>
     </message>
+    <message>
+        <source>✓ Returned · %1 s</source>
+        <translation>✓ 返图成功 · %1 秒</translation>
+    </message>
+    <message>
+        <source>Rank %1</source>
+        <translation>第 %1 名</translation>
+    </message>
+    <message>
+        <source>Shared reference area</source>
+        <translation>参考选区周围像素</translation>
+    </message>
+    <message>
+        <source>All dealers share this reference area.</source>
+        <translation>所有牌手共用此参考范围。</translation>
+    </message>
+    <message>
+        <source>Small</source>
+        <translation>小</translation>
+    </message>
+    <message>
+        <source>Large</source>
+        <translation>大</translation>
+    </message>
+    <message>
+        <source>Full</source>
+        <translation>全图</translation>
+    </message>
+    <message>
+        <source>Solid · selection
+Dotted · edit bounds
+Dashed · reference</source>
+        <translation>实线&#x3000;原选区
+点线&#x3000;扩展外框
+虚线&#x3000;参考范围</translation>
+    </message>
+    <message>
+        <source>Preview result</source>
+        <translation>预览返图</translation>
+    </message>
+    <message>
+        <source>Show results</source>
+        <translation>查看结果</translation>
+    </message>
+    <message>
+        <source>%1 returned</source>
+        <translation>已返回 %1 张</translation>
+    </message>
+    <message>
+        <source>Insert as layer</source>
+        <translation>插入为图层</translation>
+    </message>
+    <message>
+        <source>Reference: %1 × %2 px</source>
+        <translation>参考区域 %1 × %2 px</translation>
+    </message>
+    <message>
+        <source>Back to model settings</source>
+        <translation>返回模型设置</translation>
+    </message>
+    <message>
+        <source>Submit again</source>
+        <translation>再次提交</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

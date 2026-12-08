@@ -40858,6 +40858,70 @@ Y: %2
         <source>Inspired by SmartisanOS</source>
         <translation>مستوحى من SmartisanOS</translation>
     </message>
+    <message>
+        <source>✓ Returned · %1 s</source>
+        <translation>✓ اكتمل · %1 ث</translation>
+    </message>
+    <message>
+        <source>Rank %1</source>
+        <translation>المركز %1</translation>
+    </message>
+    <message>
+        <source>Shared reference area</source>
+        <translation>منطقة مرجعية مشتركة</translation>
+    </message>
+    <message>
+        <source>All dealers share this reference area.</source>
+        <translation>يستخدم جميع الموزعين هذه المنطقة المرجعية.</translation>
+    </message>
+    <message>
+        <source>Small</source>
+        <translation>صغيرة</translation>
+    </message>
+    <message>
+        <source>Large</source>
+        <translation>كبيرة</translation>
+    </message>
+    <message>
+        <source>Full</source>
+        <translation>كاملة</translation>
+    </message>
+    <message>
+        <source>Solid · selection
+Dotted · edit bounds
+Dashed · reference</source>
+        <translation>متصل · التحديد
+منقّط · حدود التحرير
+متقطع · المرجع</translation>
+    </message>
+    <message>
+        <source>Preview result</source>
+        <translation>معاينة النتيجة</translation>
+    </message>
+    <message>
+        <source>Show results</source>
+        <translation>عرض النتائج</translation>
+    </message>
+    <message>
+        <source>%1 returned</source>
+        <translation>تم استلام %1</translation>
+    </message>
+    <message>
+        <source>Insert as layer</source>
+        <translation>إدراج كطبقة</translation>
+    </message>
+    <message>
+        <source>Reference: %1 × %2 px</source>
+        <translation>المرجع: %1 × %2 بكسل</translation>
+    </message>
+    <message>
+        <source>Back to model settings</source>
+        <translation>إعدادات النموذج</translation>
+    </message>
+    <message>
+        <source>Submit again</source>
+        <translation>إرسال مجددًا</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::PaintMode</name>

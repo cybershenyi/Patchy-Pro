@@ -2149,6 +2149,20 @@ void psd_smart_object_layers_get_layer_ids_on_save() {
   CHECK(!plain_id.has_value());  // only smart-object layers need ids
 }
 
+void psd_writer_omits_smart_source_without_placement_record() {
+  using namespace patchy;
+  Document document(4, 2, PixelFormat::rgb8());
+  auto& raster_only = document.add_pixel_layer("No placement block", solid_rgb(4, 2, 70, 80, 90));
+  raster_only.metadata()[kLayerMetadataSmartObject] = "orphan";
+  auto embedded = std::make_shared<const std::vector<std::uint8_t>>(odd_composite_mini_psb());
+  document.metadata().smart_objects.add_embedded("orphan", "o.psb", "8BPB", std::move(embedded));
+  const auto saved = psd::DocumentIo::read(psd::DocumentIo::write_layered_rgb8(document));
+  CHECK(saved.layers().size() == 1);
+  CHECK(!layer_is_smart_object(saved.layers().front()));
+  CHECK(saved.metadata().smart_objects.empty());
+  CHECK(document.metadata().smart_objects.find("orphan") != nullptr);
+}
+
 // Photoshop 2026 refuses to open a PSD whose lnk2 holds an element no layer
 // references, whoever wrote it ("program error"; September 2026 probes).
 // The writer leaves such elements out while the store keeps them; referenced
@@ -2433,6 +2447,7 @@ std::vector<patchy::test::TestCase> smart_objects_warp_tests() {
        psd_composite_rle_rows_are_even_for_photoshop_embeds},
       {"psd_smart_object_embed_odd_composite_normalized_on_save",
        psd_smart_object_embed_odd_composite_normalized_on_save},
+      {"psd_writer_omits_smart_source_without_placement_record", psd_writer_omits_smart_source_without_placement_record},
       {"psd_writer_omits_unreferenced_smart_object_sources",
        psd_writer_omits_unreferenced_smart_object_sources},
       {"psd_smart_object_layers_get_layer_ids_on_save",

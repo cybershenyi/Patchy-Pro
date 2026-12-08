@@ -3545,6 +3545,105 @@ public:
     require(!item->data(2,Qt::UserRole).value<QColor>().isValid(),"swatch can clear color");
     std::cout<<"PASS inline rename and color menu"<<std::endl;
   }
+  static void check_feathered_mask(const QString& path = {}) {
+    const bool fixture = !path.isEmpty();
+    Document doc = fixture ? psd::DocumentIo::read_file(path.toStdString())
+                           : Document(640, 480, PixelFormat::rgba8());
+    if (!fixture) {
+      QImage pixels(640, 480, QImage::Format_RGBA8888);
+      pixels.fill(Qt::white);
+      doc.add_pixel_layer("Backdrop", pixels_from_image_native(pixels));
+      pixels.fill(Qt::blue);
+      doc.add_pixel_layer("Ink", pixels_from_image_native(pixels));
+    }
+    require(!doc.layers().empty(), "document has a layer to paint");
+    const auto center = fixture ? QPoint(993, 2019) : QPoint(320, 240);
+    auto id = doc.layers().back().id();
+    MainWindow w;
+    w.add_document_session(std::move(doc), QStringLiteral("Feathered mask"));
+    if (!fixture) {
+      require(w.convert_layers_to_smart_object({id}), "convert the blue layer to a smart object");
+      id = *w.document().active_layer_id();
+      LayerMask mask;
+      mask.bounds = Rect{-16, -16, 400, 528};
+      mask.pixels = PixelBuffer(mask.bounds.width, mask.bounds.height, PixelFormat::gray8());
+      mask.pixels.clear(255);
+      mask.feather = 30.0;
+      auto* layer = w.document().find_layer(id);
+      require(layer && layer_is_smart_object(*layer), "brush target is a smart object");
+      layer->set_mask(std::move(mask));
+      w.canvas_->document_changed();
+    }
+    require(std::as_const(w.document()).find_layer(id)->mask().has_value(), "top layer has its pixel mask");
+    w.show();
+    QApplication::processEvents();
+    w.select_layers_in_layer_list({id}, id);
+    w.activate_tool(CanvasTool::Brush);
+    auto* canvas = w.canvas_;
+    canvas->fit_to_view();
+    w.refresh_layer_list();
+    auto* row = w.layer_list_->itemWidget(w.layer_list_->currentItem());
+    auto* thumbnail = row ? row->findChild<QLabel*>("layerMaskThumbnail") : nullptr;
+    require(thumbnail, "selected layer has a mask thumbnail to target");
+    for (int i = 0; i < 2; ++i) {
+      const auto pos = thumbnail->rect().center();
+      for (const auto type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+        QMouseEvent click(type, pos, thumbnail->mapToGlobal(pos), Qt::LeftButton,
+                          type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(thumbnail, &click);
+      }
+      require(canvas->layer_edit_target() == CanvasWidget::LayerEditTarget::Mask,
+              "each click on the same thumbnail keeps the mask selected");
+    }
+    canvas->set_primary_color(Qt::black);
+    canvas->set_brush_size(105);
+    canvas->set_brush_softness(0);
+    canvas->set_brush_opacity(100);
+    canvas->set_brush_flow(100);
+    QApplication::processEvents();
+    const auto mask_value = [&] {
+      const auto& mask = *std::as_const(w.document()).find_layer(id)->mask();
+      return *mask.pixels.pixel(center.x() - mask.bounds.x, center.y() - mask.bounds.y);
+    };
+    const auto pixel = [&] { return canvas->current_composite().pixelColor(center); };
+    const auto before = pixel();
+    const auto before_mask = mask_value();
+    const auto send = [&](QEvent::Type type, QPoint pos) {
+      const auto at = canvas->widget_position_for_document_point(pos);
+      QMouseEvent event(type, at, canvas->mapToGlobal(at),
+                        type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                        type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
+      QElapsedTimer timer;
+      timer.start();
+      QApplication::sendEvent(canvas, &event);
+      canvas->repaint();
+      return timer.nsecsElapsed() / 1e6;
+    };
+    const auto press = send(QEvent::MouseButtonPress, center);
+    const auto after_press = pixel();
+    std::cout << "press " << press << " ms, raw " << static_cast<int>(before_mask) << " -> "
+              << static_cast<int>(mask_value()) << ", preview "
+              << before.name(QColor::HexArgb).toStdString() << " -> "
+              << after_press.name(QColor::HexArgb).toStdString() << std::endl;
+    require(after_press.isValid() && after_press != before, "a single dab updates the feathered preview");
+    std::vector<double> moves;
+    for (int step = 1; step <= 28; ++step) {
+      moves.push_back(send(QEvent::MouseMove, center + QPoint(step * 6, 0)));
+    }
+    send(QEvent::MouseButtonRelease, center + QPoint(168, 0));
+    std::sort(moves.begin(), moves.end());
+    std::cout << "move median " << moves[moves.size() / 2] << " ms, p95 " << moves[26] << " ms" << std::endl;
+    require(mask_value() < before_mask, "black brush must write the targeted raster mask");
+    require(pixel() != before, "the composite updates after painting on the feathered mask");
+    if (!fixture) {
+      const auto& mask = *std::as_const(w.document()).find_layer(id)->mask();
+      require(mask.bounds.x == -16 && mask.bounds.y == -16 && mask.bounds.width > 400,
+              "mask growth preserves bounds beyond the canvas");
+    }
+    w.undo();
+    require(mask_value() == before_mask, "undo restores the original feathered mask");
+  }
+
   static void check_one_step_and_phrases() {
     {
       app_settings().remove("studio/oneStepThumbnailMode");
@@ -7346,6 +7445,10 @@ int main(int argc, char **argv) {
     if(argc==2 && QByteArray(argv[1])=="--check-focus-tools"){patchy::ui::StudioActionTest::check_focus_tools(tmp.path());return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-release-workspace-features"){patchy::ui::StudioActionTest::check_release_workspace_features();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-action-row-edits"){patchy::ui::StudioActionTest::check_action_row_edits();return 0;}
+    if ((argc == 2 || argc == 3) && QByteArray(argv[1]) == "--check-feathered-mask") {
+      patchy::ui::StudioActionTest::check_feathered_mask(argc == 3 ? QString::fromLocal8Bit(argv[2]) : QString());
+      return 0;
+    }
     if(argc==2 && QByteArray(argv[1])=="--check-one-step-phrases"){patchy::ui::StudioActionTest::check_one_step_and_phrases();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-assistant-themes"){patchy::ui::StudioActionTest::check_assistant_themes();return 0;}
     if (argc == 3 && QByteArray(argv[1]) == "--check-bill-fonts") {

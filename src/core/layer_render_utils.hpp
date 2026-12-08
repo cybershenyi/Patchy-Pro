@@ -126,6 +126,9 @@ struct FeatheredLayerMask {
   PixelBuffer pixels{};  // gray8
 };
 [[nodiscard]] std::shared_ptr<const FeatheredLayerMask> feathered_layer_mask(const Layer& layer);
+// Reuses an already cached feather plane after a brush edit with known damage.
+void refresh_feathered_layer_mask_region(const Layer& layer, std::uint64_t previous_revision,
+                                        Rect dirty);
 // Points every feathered raster mask in the subtree at `canvas` (no revision
 // bump when nothing changes).
 void sync_layer_mask_feather_canvas(Layer& layer, Rect canvas);

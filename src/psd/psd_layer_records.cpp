@@ -204,13 +204,6 @@ std::vector<std::uint8_t> section_divider_payload(std::uint32_t type, BlendMode 
   return payload.bytes();
 }
 
-// Per-layer smart object blocks reference embedded sources stored in the document-global
-// 'lnk2'/'lnkD' blocks. Photoshop opens a file where those references dangle, but its
-// save pipeline fails ("disk error (-1)"), so they must never be written without the data.
-bool is_smart_object_reference_block(std::string_view key) {
-  return key == "PlLd" || key == "plLd" || key == "SoLd" || key == "SoLE";
-}
-
 const UnknownPsdBlock* find_layer_block(const Layer& layer, std::string_view key);
 
 bool should_skip_layer_block(const EncodedLayer& encoded, const UnknownPsdBlock& block, bool generated_text_block,

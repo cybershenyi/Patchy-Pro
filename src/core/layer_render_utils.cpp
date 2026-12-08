@@ -180,7 +180,8 @@ void mask_feather_blur(std::vector<std::uint16_t>& plane, std::int32_t width, st
 
 namespace {
 
-std::shared_ptr<const FeatheredLayerMask> compute_feathered_layer_mask(const LayerMask& mask) {
+std::shared_ptr<const FeatheredLayerMask> compute_feathered_layer_mask(
+    const LayerMask& mask, std::optional<Rect> window = std::nullopt) {
   const auto radii = mask_feather_box_radii(mask.feather);
   const auto reach = radii[0] + radii[1] + radii[2];
   if (reach <= 0) {
@@ -191,6 +192,9 @@ std::shared_ptr<const FeatheredLayerMask> compute_feathered_layer_mask(const Lay
   auto domain = outset_rect(mask.bounds, reach);
   if (!mask.feather_canvas.empty()) {
     domain = intersect_rect(domain, mask.feather_canvas);
+  }
+  if (window) {
+    domain = intersect_rect(domain, *window);
   }
   if (domain.empty()) {
     return nullptr;
@@ -239,6 +243,33 @@ std::shared_ptr<const FeatheredLayerMask> compute_feathered_layer_mask(const Lay
   return result;
 }
 
+// A box pass only depends on pixels within its radius. Keep the sum of all
+// the radii around both the edited pixels and the output patch.
+std::shared_ptr<const FeatheredLayerMask> patch_feathered_layer_mask(
+    const LayerMask& mask, const FeatheredLayerMask& previous, Rect dirty) {
+  const auto radii = mask_feather_box_radii(mask.feather);
+  const auto reach = radii[0] + radii[1] + radii[2];
+  const Rect domain{mask.bounds.x + previous.offset_x, mask.bounds.y + previous.offset_y,
+                    previous.pixels.width(), previous.pixels.height()};
+  const auto output = intersect_rect(outset_rect(dirty, reach), domain);
+  if (output.empty()) {
+    return std::make_shared<FeatheredLayerMask>(previous);
+  }
+  const auto input = intersect_rect(outset_rect(output, reach), domain);
+  if (input == domain) {
+    return compute_feathered_layer_mask(mask);
+  }
+  const auto patch = compute_feathered_layer_mask(mask, input);
+  auto result = std::make_shared<FeatheredLayerMask>(previous);
+  const auto pixel_size = bytes_per_pixel(result->pixels.format());
+  for (int y = output.y; y < output.y + output.height; ++y) {
+    const auto from = patch->pixels.row(y - input.y).data() + (output.x - input.x) * pixel_size;
+    auto* to = result->pixels.row(y - domain.y).data() + (output.x - domain.x) * pixel_size;
+    std::memcpy(to, from, static_cast<std::size_t>(output.width) * pixel_size);
+  }
+  return result;
+}
+
 // content_revision changes on every mask edit; the geometry fields cover the
 // render-revision-only translate_linked_mask, which moves the plane against
 // the clamp canvas without touching content.
@@ -259,8 +290,24 @@ struct FeatheredMaskKey {
 
 class FeatheredMaskCache {
 public:
-  [[nodiscard]] std::shared_ptr<const FeatheredLayerMask> fetch_or_compute(const FeatheredMaskKey& key,
-                                                                          const LayerMask& mask) {
+  void update_region(const FeatheredMaskKey& key, const LayerMask& mask,
+                     std::uint64_t previous_revision, Rect dirty) {
+    auto previous_key = key;
+    previous_key.revision = previous_revision;
+    std::shared_ptr<const FeatheredLayerMask> previous;
+    {
+      const std::scoped_lock lock(mutex_);
+      const auto entry = std::find_if(entries_.begin(), entries_.end(),
+                                      [&](const Node& node) { return node.key == previous_key; });
+      if (entry == entries_.end()) return;
+      previous = entry->value;
+    }
+    (void)fetch_or_compute(key, mask, previous.get(), dirty);
+  }
+
+  [[nodiscard]] std::shared_ptr<const FeatheredLayerMask> fetch_or_compute(
+      const FeatheredMaskKey& key, const LayerMask& mask,
+      const FeatheredLayerMask* previous = nullptr, Rect dirty = {}) {
     // Per-pixel callers hit the same layer repeatedly; skip the lock for them.
     thread_local FeatheredMaskKey last_key;
     thread_local std::shared_ptr<const FeatheredLayerMask> last_value;
@@ -284,7 +331,8 @@ public:
     lock.unlock();
     // Tiles of the same frame share one blur. Other masks can still render concurrently.
     try {
-      auto value = compute_feathered_layer_mask(mask);
+      auto value = previous ? patch_feathered_layer_mask(mask, *previous, dirty)
+                            : compute_feathered_layer_mask(mask);
       lock.lock();
       if (value) {
         entries_.push_front(Node{key, value});
@@ -1041,6 +1089,18 @@ std::shared_ptr<const FeatheredLayerMask> feathered_layer_mask(const Layer& laye
   }
   return feathered_mask_cache().fetch_or_compute(
       FeatheredMaskKey{layer.content_revision(), mask->feather, mask->bounds, mask->feather_canvas}, *mask);
+}
+
+void refresh_feathered_layer_mask_region(const Layer& layer, std::uint64_t previous_revision,
+                                        Rect dirty) {
+  const auto& mask = layer.mask();
+  if (dirty.empty() || !mask || mask->disabled || mask->feather <= 0.05 || mask->pixels.empty() ||
+      mask->pixels.format().channels != 1) {
+    return;
+  }
+  feathered_mask_cache().update_region(
+      FeatheredMaskKey{layer.content_revision(), mask->feather, mask->bounds, mask->feather_canvas},
+      *mask, previous_revision, dirty);
 }
 
 namespace {

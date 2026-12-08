@@ -14,6 +14,7 @@
 #include "core/brush_tip.hpp"
 #include "core/clone_source_transform.hpp"
 #include "core/layer.hpp"
+#include "core/layer_render_utils.hpp"
 #include "core/palette.hpp"
 #include "core/pixel_buffer.hpp"
 #include "core/pixel_depth.hpp"
@@ -3687,6 +3688,21 @@ QRect CanvasWidget::draw_mask_brush_segment(QPointF from, QPointF to, bool erase
     return {};
   }
 
+  const auto& document = std::as_const(*document_);
+  const auto layer_id = !quick_mask_active_ && layer_edit_target_ == LayerEditTarget::Mask &&
+                                active_mask_is_feathered()
+                            ? document.active_layer_id()
+                            : std::nullopt;
+  const auto previous_revision = layer_id ? document.find_layer(*layer_id)->content_revision() : 0;
+  const auto refresh_feather = [&](QRect dirty) {
+    if (layer_id && !dirty.isEmpty()) {
+      if (const auto* layer = document.find_layer(*layer_id)) {
+        refresh_feathered_layer_mask_region(*layer, previous_revision,
+                                            Rect{dirty.x(), dirty.y(), dirty.width(), dirty.height()});
+      }
+    }
+  };
+
   const auto brush = effective_brush_input();
   const auto nominal_radius = std::max(1, brush.size) / 2;
   const bool calibrated = uses_calibrated_soft_round(brush);
@@ -3741,6 +3757,7 @@ QRect CanvasWidget::draw_mask_brush_segment(QPointF from, QPointF to, bool erase
     if (mask_stroke_dirty_collecting_) {
       mask_stroke_dirty_bounds_ = united_dirty_rect(mask_stroke_dirty_bounds_, dirty);
     }
+    refresh_feather(dirty);
     return dirty;
   }
 
@@ -3901,6 +3918,7 @@ QRect CanvasWidget::draw_mask_brush_segment(QPointF from, QPointF to, bool erase
   }
   render_cache_diagnostics_.mask_brush_segment_ms +=
       std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+  refresh_feather(dirty);
   return dirty;
 }
 

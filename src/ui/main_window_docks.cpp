@@ -1872,18 +1872,18 @@ void MainWindow::create_docks() {
       return;
     }
     const auto id = static_cast<LayerId>(item->data(kLayerIdRole).toULongLong());
-    auto* layer = document().find_layer(id);
+    const auto* layer = std::as_const(document()).find_layer(id);
     if (layer == nullptr) {
       return;
     }
     if (target == LayerCtrlClickTarget::MaskThumbnail && (modifiers & Qt::ShiftModifier) != 0) {
-      const auto disabled = std::as_const(*layer).mask().has_value() && std::as_const(*layer).mask()->disabled;
+      const auto disabled = layer->mask().has_value() && layer->mask()->disabled;
       document().set_active_layer(id);
       set_active_layer_mask_disabled(!disabled, MaskCommandScope::ActiveLayer);
       return;
     }
     if (target == LayerCtrlClickTarget::VectorMaskThumbnail && (modifiers & Qt::ShiftModifier) != 0) {
-      const auto* mask = std::as_const(*layer).vector_mask();
+      const auto* mask = layer->vector_mask();
       if (mask != nullptr) {
         document().set_active_layer(id);
         set_active_layer_vector_mask_disabled(!mask->disabled, MaskCommandScope::ActiveLayer);
@@ -1892,7 +1892,7 @@ void MainWindow::create_docks() {
     }
     if (target == LayerCtrlClickTarget::SmartFilterMaskThumbnail &&
         (modifiers & Qt::ShiftModifier) != 0) {
-      const auto* stack = std::as_const(*layer).smart_filter_stack();
+      const auto* stack = layer->smart_filter_stack();
       if (stack != nullptr) {
         document().set_active_layer(id);
         set_smart_filter_mask_enabled(id, !stack->mask.enabled);
@@ -1964,18 +1964,16 @@ void MainWindow::create_docks() {
       // targets it, so a toggle made the natural first click turn editing off and the Pen
       // drew a work path. The content thumbnail returns to the pixels.
       set_layer_edit_target_ui(CanvasWidget::LayerEditTarget::VectorMask, false);
-      const auto* mask = std::as_const(*layer).vector_mask();
+      const auto* mask = layer->vector_mask();
       statusBar()->showMessage(
           mask != nullptr && mask->path.subpaths.empty()
               ? tr("Editing the vector mask: draw a path or shape with the Pen or a shape tool to mask the layer")
               : tr("Editing the vector mask path with the pen and path tools"));
       return;
     }
-    const auto editing_mask_already =
-        was_active && canvas_->layer_edit_target() == CanvasWidget::LayerEditTarget::Mask;
     const bool paint_mask = target == LayerCtrlClickTarget::ContentThumbnail && layer->mask() &&
         layer_is_smart_object(*layer) && (current_tool_ == CanvasTool::Brush || current_tool_ == CanvasTool::Fill);
-    set_layer_edit_target_ui(paint_mask || (target == LayerCtrlClickTarget::MaskThumbnail && !editing_mask_already)
+    set_layer_edit_target_ui(paint_mask || target == LayerCtrlClickTarget::MaskThumbnail
                                  ? CanvasWidget::LayerEditTarget::Mask
                                  : CanvasWidget::LayerEditTarget::Content,
                              true);
@@ -2093,8 +2091,6 @@ void MainWindow::create_docks() {
       return;
     }
     const bool vector_mask = target == LayerCtrlClickTarget::VectorMaskThumbnail;
-    // The double-click's first click toggles a targeted layer mask back to the pixels;
-    // the mask is the target while its properties are open.
     if (document().active_layer_id() != layer_id) {
       document().set_active_layer(layer_id);
     }

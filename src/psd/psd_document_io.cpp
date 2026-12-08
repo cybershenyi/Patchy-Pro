@@ -3201,25 +3201,22 @@ std::vector<std::uint8_t> DocumentIo::write_layered_rgb8(const Document& documen
     // pruning off, since it might reference any element.
     std::set<std::string> referenced_sources;
     bool sources_fully_known = true;
-    const auto collect_sources = [&](const std::vector<Layer>& layers, const auto& recurse) -> void {
-      for (const auto& layer : layers) {
-        if (layer_is_smart_object(layer)) {
-          auto uuid = smart_object_source_uuid(layer);
-          if (uuid.empty()) {
-            sources_fully_known = false;
-          } else {
-            referenced_sources.insert(std::move(uuid));
-          }
-        } else if (std::any_of(layer.unknown_psd_blocks().begin(), layer.unknown_psd_blocks().end(),
-                               [](const UnknownPsdBlock& block) {
-                                 return block.key == "SoLd" || block.key == "SoLE" || block.key == "PlLd";
-                               })) {
-          sources_fully_known = false;
-        }
-        recurse(layer.children(), recurse);
+    for (const auto& encoded : encoded_layers) {
+      if (encoded.layer == nullptr) continue;
+      const auto& layer = *encoded.layer;
+      const auto& blocks = layer.unknown_psd_blocks();
+      if (std::none_of(blocks.begin(), blocks.end(), [](const UnknownPsdBlock& block) {
+            return is_smart_object_reference_block(block.key);
+          })) {
+        continue;  // Metadata alone does not emit a placed-layer reference.
       }
-    };
-    collect_sources(document.layers(), collect_sources);
+      auto uuid = smart_object_source_uuid(layer);
+      if (uuid.empty()) {
+        sources_fully_known = false;
+      } else {
+        referenced_sources.insert(std::move(uuid));
+      }
+    }
     std::vector<bool> link_block_written(store.blocks.size(), true);
     std::vector<std::vector<std::uint8_t>> link_payloads(store.blocks.size());
     for (std::size_t i = 0; i < store.blocks.size(); ++i) {

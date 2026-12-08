@@ -1,6 +1,8 @@
 #include <string_view>
 #include "core/document.hpp"
 #include "core/layer_metadata.hpp"
+#include "core/layer_render_utils.hpp"
+#include "core/pixel_depth.hpp"
 #include "formats/acv_curves_io.hpp"
 #include "formats/bmp_document_io.hpp"
 #include "formats/aseprite_document_io.hpp"
@@ -51,6 +53,39 @@ using patchy::test::psd_layer_block_payload;
 using patchy::test::rgb_diff_metrics;
 using patchy::test::solid_rgb;
 using patchy::test::solid_rgba;
+
+void feathered_mask_brush_patch_matches_full_blur() {
+  using namespace patchy;
+  for (const auto depth : {BitDepth::UInt8, BitDepth::UInt16, BitDepth::Float32}) {
+    Layer layer(1, "Feathered mask", solid_rgba(1, 1, 255, 255, 255, 255));
+    LayerMask mask;
+    mask.bounds = Rect{-20, -10, 880, 680};
+    mask.feather_canvas = Rect::from_size(820, 640);
+    mask.feather = 30.0;
+    mask.pixels = PixelBuffer(mask.bounds.width, mask.bounds.height,
+                              with_bit_depth(PixelFormat::gray8(), depth));
+    layer.set_mask(std::move(mask));
+    CHECK(feathered_layer_mask(layer) != nullptr);
+    for (const auto dirty : {Rect{0, 0, 19, 15}, Rect{314, 236, 32, 12}, Rect{781, 630, 39, 10}}) {
+      const auto revision = layer.content_revision();
+      auto& edited = *layer.mask();
+      const auto left = dirty.x - edited.bounds.x;
+      const auto top = dirty.y - edited.bounds.y;
+      const std::vector<float> white(dirty.width, 255.0F);
+      for (int y = top; y < top + dirty.height; ++y) {
+        store_coverage_row(edited.pixels, y, left, dirty.width, white);
+      }
+      refresh_feathered_layer_mask_region(layer, revision, dirty);
+      const auto patched = feathered_layer_mask(layer);
+      Layer full(2, "Full render", solid_rgba(1, 1, 255, 255, 255, 255));
+      full.set_mask(*std::as_const(layer).mask());
+      const auto expected = feathered_layer_mask(full);
+      CHECK(patched != nullptr && expected != nullptr);
+      CHECK(patched->offset_x == expected->offset_x && patched->offset_y == expected->offset_y);
+      CHECK(std::ranges::equal(patched->pixels.data(), expected->pixels.data()));
+    }
+  }
+}
 
 void layer_mask_shapes_effects_regardless_of_link() {
   // Photoshop shapes layer effects with the layer mask whether or not the mask
@@ -1444,6 +1479,7 @@ void psd_bad_stroke_text_has_no_stroke_nubs_if_available() {
 
 std::vector<patchy::test::TestCase> stroke_mask_effects_tests() {
   return {
+      {"feathered_mask_brush_patch_matches_full_blur", feathered_mask_brush_patch_matches_full_blur},
       {"layer_mask_shapes_effects_regardless_of_link", layer_mask_shapes_effects_regardless_of_link},
       {"psd_layer_mask_hides_effects_round_trip", psd_layer_mask_hides_effects_round_trip},
       {"psd_vector_mask_hides_effects_round_trip", psd_vector_mask_hides_effects_round_trip},

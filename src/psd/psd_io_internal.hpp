@@ -814,6 +814,11 @@ std::optional<std::vector<std::uint8_t>> layer_effects_with_global_light(std::sp
 void merge_missing_layer_style_effects(LayerStyle& target, LayerStyle source);
 std::optional<LayerStyle> parse_patchy_layer_style(std::span<const std::uint8_t> payload);
 
+// Placed-layer records are the on-disk references to the global link store.
+inline bool is_smart_object_reference_block(std::string_view key) {
+  return key == "PlLd" || key == "plLd" || key == "SoLd" || key == "SoLE";
+}
+
 // Layer-record codec: the per-layer record read (bounds/channels/blend/flags/
 // mask/blending-ranges/name and the tagged-block walk) and the write/encode
 // pipeline for the layer info section (definitions in psd_layer_records.cpp).

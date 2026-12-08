@@ -276,8 +276,10 @@ bool expand_mask_to_include_rect(LayerMask& mask, QRect document_rect, QSize can
   const QRect growth(QPoint(document_rect.left() / block * block, document_rect.top() / block * block),
                      QPoint((document_rect.right() / block + 1) * block - 1,
                             (document_rect.bottom() / block + 1) * block - 1));
-  const auto expanded = (mask.pixels.empty() ? growth : current.united(growth))
-                            .intersected(QRect(QPoint(), canvas_size));
+  // Imported or moved masks can carry pixels beyond the canvas. Limit the new
+  // paintable area, but keep those pixels for a subsequent move or PSD save.
+  const auto paintable_growth = growth.intersected(QRect(QPoint(), canvas_size));
+  const auto expanded = mask.pixels.empty() ? paintable_growth : current.united(paintable_growth);
   if (expanded.isEmpty()) {
     return false;
   }

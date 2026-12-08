@@ -204,10 +204,11 @@ void ui_layer_mask_target_paints_inverts_disables_and_applies() {
   CHECK(color_close(canvas_pixel(*canvas, QPoint(32, 32)), QColor(220, 30, 30), 8));
   CHECK(color_close(canvas_pixel(*canvas, QPoint(8, 8)), QColor(255, 255, 255), 8));
 
-  // Adding the mask targets it automatically; clicking the mask thumbnail
-  // toggles mask editing off and back on.
+  // The mask stays targeted when clicked again. Clicking the content thumbnail exits mask editing.
   CHECK(canvas->layer_edit_target() == patchy::ui::CanvasWidget::LayerEditTarget::Mask);
   click_layer_row_thumbnail(*layers, QStringLiteral("Red Fill"), QStringLiteral("layerMaskThumbnail"));
+  CHECK(canvas->layer_edit_target() == patchy::ui::CanvasWidget::LayerEditTarget::Mask);
+  click_layer_row_thumbnail(*layers, QStringLiteral("Red Fill"), QStringLiteral("layerContentThumbnail"));
   CHECK(canvas->layer_edit_target() == patchy::ui::CanvasWidget::LayerEditTarget::Content);
   click_layer_row_thumbnail(*layers, QStringLiteral("Red Fill"), QStringLiteral("layerMaskThumbnail"));
 

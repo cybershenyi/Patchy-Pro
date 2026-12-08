@@ -1,6 +1,6 @@
 # Patchy Pro 需求与交接清单
 
-本清单维护在 `studio` 分支。开工前看本页和根目录 [AGENTS.md](../AGENTS.md)，从远端最新的 `studio` 开任务分支。发布基线为 [1.48.64](releases/studio-v1.48.64-zh-CN.md)。完整已交付能力见[分支功能清单](studio-feature-inventory.md)。
+本清单维护在 `studio` 分支。开工前看本页和根目录 [AGENTS.md](../AGENTS.md)，从远端最新的 `studio` 开任务分支。当前发版为 [1.48.70](releases/studio-v1.48.70-zh-CN.md)，保留 [1.48.69](releases/studio-v1.48.69-zh-CN.md) 作为回退基线。完整已交付能力见[分支功能清单](studio-feature-inventory.md)。
 
 当前批次见 [1.48.69 之后的需求与验收](studio-worklist-2026-12-09.md)。
 

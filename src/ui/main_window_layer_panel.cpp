@@ -2658,6 +2658,7 @@ QWidget* make_layer_row_widget(const Layer& layer, QListWidgetItem* item, QWidge
       const bool entry_modeled = entry.kind != SmartFilterKind::Unsupported;
       auto [entry_row, entry_layout] =
           make_nested_row(QStringLiteral("layerSmartFilterEntryRow"), kNestedEntryIndent, nested_row_tooltip);
+      entry_row->setProperty("layerEntryReorderEnabled", stack_changeable && stack_supported);
       entry_row->setProperty("smartFilterExecutionIndex",
                              QVariant::fromValue<qulonglong>(
                                  static_cast<qulonglong>(execution_index)));
@@ -3202,6 +3203,8 @@ QWidget* make_layer_row_widget(const Layer& layer, QListWidgetItem* item, QWidge
     for (const auto& effect_row : effects_expanded ? effect_rows : std::vector<LayerEffectRow>{}) {
       auto [entry_row, entry_layout] =
           make_nested_row(QStringLiteral("layerEffectEntryRow"), kNestedEntryIndent, row_tooltip);
+      entry_row->setProperty("layerEntryReorderEnabled", effects_editable && !background_row &&
+                                                           effect_row.effect != LayerStyleEffect::BevelEmboss);
       entry_row->setProperty("layerEffectKind", static_cast<int>(effect_row.effect));
       entry_row->setProperty("layerEffectIndex",
                              QVariant::fromValue<qulonglong>(static_cast<qulonglong>(effect_row.index)));

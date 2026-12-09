@@ -63,6 +63,13 @@ struct SmartFilterDescriptorEdit {
 [[nodiscard]] std::optional<PlacedLayerInfo> parse_placed_layer_block(std::string_view key,
                                                                       std::span<const std::uint8_t> payload);
 
+// Portable Smart Filter action payload (descriptor v16, with entry settings only).
+// It deliberately carries no layer placement, source, or mask pixels.
+[[nodiscard]] std::optional<std::vector<std::uint8_t>> encode_smart_filter_action_entries(
+    std::span<const SmartFilterEntry> entries);
+[[nodiscard]] std::optional<std::vector<SmartFilterEntry>> decode_smart_filter_action_entries(
+    std::span<const std::uint8_t> payload);
+
 // Parses a global linked-file block payload into sources (with verbatim element spans
 // attached). Returns nullopt when any element fails to parse — the caller then keeps
 // the whole block opaque.

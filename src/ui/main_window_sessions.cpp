@@ -829,9 +829,15 @@ bool MainWindow::close_document_session(DocumentSession& target_session, CloseCo
     auto* refreshed = session_with_id(target_id);
     return refreshed != nullptr && close_document_session(*refreshed, confirmation);
   }
-  if (confirmation == CloseConfirmation::Ask && !confirm_close_session(*live_session)) {
+  const bool record_contents_close = return_parent && !recording_name_.isEmpty() && !playing_action_ &&
+      live_embedded_smart_object_child(*live_session);
+  bool saved_contents = false;
+  if (confirmation == CloseConfirmation::Ask &&
+      !confirm_close_session(*live_session, record_contents_close ? &saved_contents : nullptr)) {
     return false;
   }
+  live_session = session_with_id(target_id);
+  if (live_session == nullptr) return false;
   // The Home Screen grid's picture of this file, taken while the canvas still exists: for an
   // open whose first render came after add_recent_file's tries, or a file opened before the
   // grid was turned on. A document with discarded edits is skipped there (it no longer shows
@@ -916,6 +922,9 @@ bool MainWindow::close_document_session(DocumentSession& target_session, CloseCo
     statusBar()->showMessage(tr("No document"));
   }
   fire_theme_event(ThemeSoundEvent::DocumentClosed);
+  if (record_contents_close && has_active_document() && session().session_id == return_parent) {
+    record_step("smartObjectClose", {{"save", saved_contents}});
+  }
   return true;
 }
 
@@ -1937,7 +1946,7 @@ MainWindow::CloseBatchScope::~CloseBatchScope() {
   }
 }
 
-bool MainWindow::confirm_close_session(DocumentSession& target_session) {
+bool MainWindow::confirm_close_session(DocumentSession& target_session, bool* saved_smart_object) {
   if (target_session.script_copy_return_session || !session_is_modified(target_session)) {
     return true;
   }
@@ -2095,22 +2104,27 @@ bool MainWindow::confirm_close_session(DocumentSession& target_session) {
       leave_batch(session_id);
       return true;
     }
-    if (auto* saving = session_with_id(session_id); saving != nullptr && maybe_save_session(*saving)) {
+    if (auto* saving = session_with_id(session_id);
+        saving != nullptr && maybe_save_session(*saving, saved_smart_object == nullptr)) {
+      if (saved_smart_object) *saved_smart_object = true;
       leave_batch(session_id);
       return true;
     }
   }
 }
 
-bool MainWindow::maybe_save_session(DocumentSession& target_session) {
+bool MainWindow::maybe_save_session(DocumentSession& target_session, bool record_smart_object_save) {
   if (!sessions_.contains(target_session)) {
     return false;
   }
 
   // save_document() saves the ACTIVE session, so the target must be activated
   // first (raising its float window when it lives in one).
+  const auto id = target_session.session_id;
   activate_document_session(target_session);
-  return save_document() && !session_is_modified(target_session);
+  if (!has_active_document() || session().session_id != id || !save_document_impl(record_smart_object_save)) return false;
+  const auto* saved = session_with_id(id);
+  return saved != nullptr && !session_is_modified(*saved);
 }
 
 bool MainWindow::session_is_modified(const DocumentSession& target_session) const noexcept {

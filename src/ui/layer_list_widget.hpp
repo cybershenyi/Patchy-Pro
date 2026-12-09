@@ -86,6 +86,13 @@ public:
     can_copy_style_effect_ = std::move(can_copy);
     copy_style_effect_ = std::move(copy);
   }
+  void set_smart_filter_reorder_callback(std::function<void(LayerId, std::size_t, std::size_t)> callback) {
+    reorder_smart_filter_ = std::move(callback);
+  }
+  void set_layer_effect_reorder_callback(
+      std::function<void(LayerId, LayerStyleEffect, std::size_t, LayerStyleEffect, std::size_t)> callback) {
+    reorder_layer_effect_ = std::move(callback);
+  }
   void set_drop_finished_callback(std::function<void()> callback);
   // Stamped on every drag's mime data (kLayerDragSourceSessionMimeType) so a
   // drop on another document can resolve the ids; 0 means no document.
@@ -196,6 +203,17 @@ private:
   friend class LayerListWidgetTestAccess;
 
   void start_drag(Qt::DropActions supported_actions, Qt::KeyboardModifiers modifiers);
+  bool arm_entry_reorder(QPoint position);
+  void start_entry_reorder(QWidget* entry, QListWidgetItem* item);
+  void move_entry_reorder(QDragMoveEvent* event, const QObject* source_widget);
+  void drop_entry_reorder(QDropEvent* event, const QObject* source_widget);
+  bool update_entry_reorder_preview(QPoint position);
+  void clear_entry_reorder_preview();
+  struct EntryReorderTarget {
+    std::size_t index;
+    QRect marker;
+  };
+  [[nodiscard]] std::optional<EntryReorderTarget> entry_reorder_target_at(QPoint position) const;
   void drop_smart_filter(QDropEvent* event, const QObject* source_widget);
   void drop_layer_style(QDropEvent* event, const QObject* source_widget);
   [[nodiscard]] LayerId style_drop_target_at(QPoint viewport_position) const;
@@ -324,6 +342,20 @@ private:
   std::function<bool(LayerId)> can_paste_smart_filter_;
   std::function<void(LayerId, std::size_t, LayerId)> copy_smart_filter_;
   std::optional<std::pair<LayerId, std::size_t>> dragged_smart_filter_;
+  // An engaged null candidate means the pressed row was rebuilt before the drag started.
+  std::optional<QPointer<QWidget>> entry_reorder_candidate_;
+  struct EntryReorderDrag {
+    LayerId layer;
+    std::int64_t session;
+    QPointer<QWidget> row;
+    QPointer<QWidget> entry;
+    std::optional<LayerStyleEffect> effect;
+    std::size_t index;
+  };
+  std::optional<EntryReorderDrag> entry_reorder_drag_;
+  std::function<void(LayerId, std::size_t, std::size_t)> reorder_smart_filter_;
+  std::function<void(LayerId, LayerStyleEffect, std::size_t, LayerStyleEffect, std::size_t)> reorder_layer_effect_;
+  std::function<void(const QMimeData*)> entry_reorder_drag_driver_for_testing_;
   // Offscreen tests replace only the native drag loop.
   std::function<void(const QMimeData*)> smart_filter_drag_driver_for_testing_;
   std::function<void(LayerId, LayerId, bool)> transfer_mask_;

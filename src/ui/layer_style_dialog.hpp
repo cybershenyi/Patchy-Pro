@@ -41,18 +41,18 @@ struct LayerStyleSettings {
 };
 
 // The effect pages the dialog can open on (the Layers panel footer's Layer
-// Styles menu), in the dialog's category order.
+// Styles menu), in the dialog's category order. Values are saved in action steps.
 enum class LayerStyleEffect {
-  BevelEmboss,
-  Stroke,
-  InnerShadow,
-  InnerGlow,
-  Satin,
-  ColorOverlay,
-  GradientOverlay,
-  PatternOverlay,
-  OuterGlow,
-  DropShadow
+  BevelEmboss = 0,
+  Stroke = 1,
+  InnerShadow = 2,
+  InnerGlow = 3,
+  Satin = 4,
+  ColorOverlay = 5,
+  GradientOverlay = 6,
+  PatternOverlay = 7,
+  OuterGlow = 8,
+  DropShadow = 9
 };
 
 // Forgets every effect's Save as Default values (the layerStyle/effectDefaults

@@ -2,6 +2,7 @@
 #include "test_harness.hpp"
 #include "test_fonts.hpp"
 #include "ui/app_settings.hpp"
+#include "ui/background_workers.hpp"
 #include "ui/localization.hpp"
 #include "ui/openai_images.hpp"
 #include <QApplication>
@@ -40,5 +41,8 @@ int main(int argc, char** argv) {
       ++failures;
     }
   }
+  // Thumbnail workers can still post to QApplication after the last test's
+  // window closes. Match the UI runner and drain them before app teardown.
+  patchy::ui::wait_for_tracked_background_workers();
   return failures == 0 ? 0 : 1;
 }

@@ -39294,6 +39294,18 @@ Dies kann nicht rückgängig gemacht werden. Die Dateien selbst werden nicht gel
         <source>Supplemental assets…</source>
         <translation>Zusätzliche Motive…</translation>
     </message>
+    <message>
+        <source>Select an editable Smart Object to replay this action</source>
+        <translation>Zum Abspielen dieser Aktion ein bearbeitbares Smartobjekt auswählen</translation>
+    </message>
+    <message>
+        <source>Add Smart Filters</source>
+        <translation>Smartfilter hinzufügen</translation>
+    </message>
+    <message>
+        <source>Added Smart Filters</source>
+        <translation>Smartfilter hinzugefügt</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

@@ -2309,6 +2309,65 @@ std::optional<PlacedLayerInfo> parse_placed_layer_block(std::string_view key,
   return std::nullopt;
 }
 
+namespace {
+constexpr std::size_t kMaxActionFilterEntries = 64;
+constexpr std::size_t kMaxActionFilterPayload = 1024 * 1024;
+
+bool native_smart_filter_action_entry(const SmartFilterEntry& entry) {
+  // Mesh edits depend on the input geometry, and an unsupported filter or an
+  // imported Gallery entry cannot be authored as a new native list item.
+  return entry.kind != SmartFilterKind::Unsupported &&
+         entry.kind != SmartFilterKind::Liquify &&
+         entry.kind != SmartFilterKind::FilterGallery;
+}
+}  // namespace
+
+std::optional<std::vector<std::uint8_t>> encode_smart_filter_action_entries(
+    std::span<const SmartFilterEntry> entries) {
+  if (entries.empty() || entries.size() > kMaxActionFilterEntries ||
+      !std::all_of(entries.begin(), entries.end(), native_smart_filter_action_entry)) {
+    return std::nullopt;
+  }
+  try {
+    SmartFilterStack stack;
+    stack.mask.linked = false;
+    stack.support = SmartFilterStackSupport::Supported;
+    stack.entries.assign(entries.begin(), entries.end());
+    auto effects = make_smart_filter_descriptor(stack);
+    if (!effects) return std::nullopt;
+    DescriptorObject root;
+    root.class_id = "null";
+    add_smart_filter_value(root, "filterFX", true, std::move(*effects));
+    BigEndianWriter writer;
+    writer.write_u32(16);
+    write_descriptor(writer, root);
+    if (writer.bytes().size() > kMaxActionFilterPayload) return std::nullopt;
+    return writer.bytes();
+  } catch (const std::exception&) {
+    return std::nullopt;
+  }
+}
+
+std::optional<std::vector<SmartFilterEntry>> decode_smart_filter_action_entries(
+    std::span<const std::uint8_t> payload) {
+  if (payload.size() > kMaxActionFilterPayload) return std::nullopt;
+  try {
+    BigEndianReader reader(payload);
+    if (reader.read_u32() != 16) return std::nullopt;
+    const auto root = read_descriptor(reader);
+    if (reader.remaining() != 0) return std::nullopt;
+    auto stack = smart_filter_stack_from_descriptor(root);
+    if (!stack || stack->support != SmartFilterStackSupport::Supported ||
+        stack->entries.size() > kMaxActionFilterEntries ||
+        !std::all_of(stack->entries.begin(), stack->entries.end(), native_smart_filter_action_entry)) {
+      return std::nullopt;
+    }
+    return std::move(stack->entries);
+  } catch (const std::exception&) {
+    return std::nullopt;
+  }
+}
+
 std::optional<std::vector<SmartObjectSource>> parse_linked_layer_block(std::span<const std::uint8_t> payload) {
   try {
     BigEndianReader reader(payload);

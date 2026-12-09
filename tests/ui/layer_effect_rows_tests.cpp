@@ -28,6 +28,7 @@
 #include <QComboBox>
 #include <QColor>
 #include <QDialog>
+#include <QDragMoveEvent>
 #include <QDropEvent>
 #include <QImage>
 #include <QLabel>
@@ -77,6 +78,18 @@ public:
 
   static void drop_layer_style(LayerListWidget& list, QDropEvent& event) {
     list.drop_layer_style(&event, &list);
+  }
+
+  static void drive_entry_reorder(LayerListWidget& list, std::function<void(const QMimeData*)> driver) {
+    list.entry_reorder_drag_driver_for_testing_ = std::move(driver);
+  }
+
+  static void move_entry_reorder(LayerListWidget& list, QDragMoveEvent& event) {
+    list.move_entry_reorder(&event, &list);
+  }
+
+  static void drop_entry_reorder(LayerListWidget& list, QDropEvent& event) {
+    list.drop_entry_reorder(&event, &list);
   }
 };
 
@@ -625,6 +638,184 @@ void ui_layer_smart_filter_eyes_align_with_layer_style_eyes() {
   CHECK(layer()->smart_filter_stack()->entries[0].enabled);
 }
 
+// Send a press-drag to the real Qt receiver, independent of the Studio workspace layout.
+// The offscreen native dock stack can park a Layers panel outside the window (while its
+// viewport still has valid local geometry), so window-coordinate QTest input can miss it.
+void send_entry_reorder_gesture(QListWidget& list, QWidget& label, QWidget& receiver, QPoint target) {
+  auto* viewport = list.viewport();
+  const auto start = label.mapTo(viewport, label.rect().center());
+  CHECK(viewport->rect().contains(start));
+  CHECK(viewport->rect().contains(target));
+  CHECK((target - start).manhattanLength() >= QApplication::startDragDistance());
+  const auto send = [&](QEvent::Type type, QPoint point, Qt::MouseButton button, Qt::MouseButtons buttons) {
+    const auto global = viewport->mapToGlobal(point);
+    QMouseEvent event(type, QPointF(receiver.mapFromGlobal(global)), QPointF(global), button, buttons, Qt::NoModifier);
+    QApplication::sendEvent(&receiver, &event);
+  };
+  send(QEvent::MouseButtonPress, start, Qt::LeftButton, Qt::LeftButton);
+  send(QEvent::MouseMove, target, Qt::NoButton, Qt::LeftButton);
+  send(QEvent::MouseButtonRelease, target, Qt::LeftButton, Qt::NoButton);
+  QApplication::processEvents();
+}
+
+QPoint entry_reorder_point(QListWidget& list, QWidget& entry, bool before) {
+  return entry.mapTo(list.viewport(), QPoint(entry.width() / 2, before ? 3 : entry.height() - 4));
+}
+
+void check_entry_reorder_drop(patchy::ui::LayerListWidget& list, const QMimeData* mime,
+                              QPoint position, bool expected, bool commit = true) {
+  using patchy::ui::LayerListWidgetTestAccess;
+  QDragMoveEvent move(position, Qt::MoveAction, mime, Qt::LeftButton, Qt::NoModifier);
+  LayerListWidgetTestAccess::move_entry_reorder(list, move);
+  CHECK(move.isAccepted() == expected);
+  auto* marker = list.findChild<QWidget*>(QStringLiteral("layerDropInsertionIndicator"));
+  CHECK((marker != nullptr && marker->isVisible()) == expected);
+  if (expected) {
+    CHECK(move.dropAction() == Qt::MoveAction);
+    CHECK(std::abs(marker->geometry().center().y() - position.y()) <= 4);
+  }
+  if (commit) {
+    QDropEvent drop(QPointF(position), Qt::MoveAction, mime, Qt::LeftButton, Qt::NoModifier);
+    LayerListWidgetTestAccess::drop_entry_reorder(list, drop);
+    CHECK(drop.isAccepted() == expected);
+    if (expected) CHECK(drop.dropAction() == Qt::MoveAction);
+    CHECK(marker == nullptr || !marker->isVisible());
+  }
+}
+
+void ui_layer_smart_filter_plain_drag_reorders_execution_without_selecting() {
+  using patchy::ui::LayerListWidgetTestAccess;
+  using patchy::ui::MainWindowTestAccess;
+  const auto source_name = QStringLiteral("Applied Median then Gaussian");
+  const auto other_name = QStringLiteral("Gaussian radius 2.0");
+  patchy::ui::MainWindow window;
+  show_window(window);
+  MainWindowTestAccess::panel_column(window)->set_panel_expanded(QStringLiteral("colorDock"), false);
+  MainWindowTestAccess::open_document_path(window, patchy::ui::to_qstring(
+      patchy::test::committed_psd_fixture_path("photoshop-smart-filter-model.psd")));
+  QApplication::processEvents();
+  const auto source_id = select_named_layer(window, source_name);
+  const auto other_id = select_named_layer(window, other_name);
+  auto* list = static_cast<patchy::ui::LayerListWidget*>(window.findChild<QListWidget*>(QStringLiteral("layerList")));
+  CHECK(list != nullptr);
+  auto* source_item = require_layer_item(*list, source_name);
+  list->scrollToItem(source_item, QAbstractItemView::PositionAtCenter);
+  QApplication::processEvents();
+  const auto entry = [&](std::size_t index) -> QWidget* {
+    auto* row = list->itemWidget(require_layer_item(*list, source_name));
+    for (auto* child : row->findChildren<QWidget*>(QStringLiteral("layerSmartFilterEntryRow"))) {
+      if (child->property("smartFilterExecutionIndex").toULongLong() == index) return child;
+    }
+    return nullptr;
+  };
+  const auto& doc = MainWindowTestAccess::document(window);
+  const auto entries = [&]() -> const std::vector<patchy::SmartFilterEntry>& {
+    return doc.find_layer(source_id)->smart_filter_stack()->entries;
+  };
+  CHECK(entries().size() == 2U);
+  CHECK(entries()[1].kind == patchy::SmartFilterKind::GaussianBlur);
+  const auto original = entries();
+  const auto undo_before = MainWindowTestAccess::active_session_undo_depth(window);
+  CHECK(entry(0) != nullptr && entry(1) != nullptr);
+  auto* label = entry(1)->findChild<QLabel*>(QStringLiteral("layerSmartFilterEntryLabel"));
+  CHECK(label != nullptr);
+  const auto no_op = entry_reorder_point(*list, *entry(0), true);
+  const auto swap = entry_reorder_point(*list, *entry(0), false);
+  CHECK(no_op.y() > entry(1)->mapTo(list->viewport(), QPoint()).y());
+  int drags = 0;
+  LayerListWidgetTestAccess::drive_entry_reorder(*list, [&](const QMimeData* mime) {
+    ++drags;
+    check_entry_reorder_drop(*list, mime, no_op, false, false);
+    // Leaving a legal insertion slot hides its marker without changing any model state.
+    check_entry_reorder_drop(*list, mime, swap, true, false);
+    check_entry_reorder_drop(*list, mime, QPoint(-1, swap.y()), false, false);
+    check_entry_reorder_drop(*list, mime, swap, true);
+  });
+  send_entry_reorder_gesture(*list, *label, *list->viewport(), swap);
+  CHECK(drags == 1);
+  CHECK(doc.active_layer_id() == other_id);
+  CHECK(list->selectedItems().size() == 1 && list->selectedItems().front() == require_layer_item(*list, other_name));
+  CHECK(entries().size() == 2U && entries()[0].kind == original[1].kind && entries()[1].kind == original[0].kind);
+  CHECK(entries()[0].parameters == original[1].parameters && entries()[1].parameters == original[0].parameters);
+  CHECK(MainWindowTestAccess::active_session_undo_depth(window) == undo_before + 1);
+  MainWindowTestAccess::undo(window);
+  CHECK(entries()[0].kind == original[0].kind && entries()[1].kind == original[1].kind);
+  MainWindowTestAccess::redo(window);
+  CHECK(entries()[0].kind == original[1].kind && entries()[1].kind == original[0].kind);
+}
+
+void ui_layer_effect_plain_drag_reorders_only_same_kind_and_layer() {
+  using patchy::ui::LayerListWidgetTestAccess;
+  using patchy::ui::MainWindowTestAccess;
+  const auto source_name = QStringLiteral("Badge");
+  const auto other_name = QStringLiteral("Background");
+  auto document = styled_document(true);
+  const auto source_id = document.layers().back().id();
+  auto& overlays = document.find_layer(source_id)->layer_style().color_overlays;
+  auto second = overlays.front();
+  second.color = patchy::RgbColor{240, 185, 30};
+  overlays.push_back(second);
+  CHECK(overlays.size() == 2U);
+  const auto original = overlays;
+  patchy::ui::MainWindow window;
+  show_window(window);
+  MainWindowTestAccess::panel_column(window)->set_panel_expanded(QStringLiteral("colorDock"), false);
+  window.add_document_session(std::move(document), QStringLiteral("Reorder Layer Effects"));
+  QApplication::processEvents();
+  const auto other_id = select_named_layer(window, other_name);
+  auto* list = static_cast<patchy::ui::LayerListWidget*>(window.findChild<QListWidget*>(QStringLiteral("layerList")));
+  CHECK(list != nullptr);
+  if (!effect_entry_row(*badge_row(*list), QStringLiteral("Stroke"))) expand_effects(*list);
+  const auto center_before = composite_pixel(window, 32, 24);
+  auto* source_item = require_layer_item(*list, source_name);
+  list->scrollToItem(source_item, QAbstractItemView::PositionAtTop);
+  QApplication::processEvents();
+  auto* row = list->itemWidget(source_item);
+  auto* stroke = effect_entry_row(*row, QStringLiteral("Stroke"));
+  CHECK(stroke != nullptr);
+  // The two overlays have the same displayed name but distinct category indices.
+  std::array<QWidget*, 2> entries{};
+  for (auto* child : row->findChildren<QWidget*>(QStringLiteral("layerEffectEntryRow"))) {
+    if (child->property("layerEffectKind") == stroke->property("layerEffectKind")) continue;
+    entries.at(static_cast<std::size_t>(child->property("layerEffectIndex").toULongLong())) = child;
+  }
+  CHECK(entries[0] != nullptr && entries[1] != nullptr);
+  auto* label = entries[1]->findChild<QLabel*>(QStringLiteral("layerEffectEntryLabel"));
+  CHECK(label != nullptr);
+  const auto invalid_kind = entry_reorder_point(*list, *stroke, true);
+  const auto swap = entry_reorder_point(*list, *entries[0], true);
+  const auto invalid_layer = list->visualItemRect(require_layer_item(*list, other_name)).center();
+  CHECK(list->viewport()->rect().contains(invalid_layer));
+  CHECK(swap.y() < entries[1]->mapTo(list->viewport(), QPoint()).y());
+  const auto& doc = MainWindowTestAccess::document(window);
+  const auto style = [&]() -> const patchy::LayerStyle& { return doc.find_layer(source_id)->layer_style(); };
+  const auto undo_before = MainWindowTestAccess::active_session_undo_depth(window);
+  int drags = 0;
+  LayerListWidgetTestAccess::drive_entry_reorder(*list, [&](const QMimeData* mime) {
+    ++drags;
+    check_entry_reorder_drop(*list, mime, invalid_kind, false);
+    check_entry_reorder_drop(*list, mime, invalid_layer, false);
+    check_entry_reorder_drop(*list, mime, swap, true);
+  });
+  send_entry_reorder_gesture(*list, *label, *label, swap);
+  CHECK(drags == 1);
+  CHECK(doc.active_layer_id() == other_id);
+  CHECK(list->selectedItems().size() == 1 && list->selectedItems().front() == require_layer_item(*list, other_name));
+  CHECK(style().color_overlays.size() == 2U && style().color_overlays[0].color == original[1].color &&
+        style().color_overlays[1].color == original[0].color);
+  CHECK(style().strokes.size() == 1U);
+  CHECK(MainWindowTestAccess::active_session_undo_depth(window) == undo_before + 1);
+  auto* canvas = require_canvas(window);
+  CHECK(process_events_until([&] {
+    const auto frame = canvas->current_composite();
+    return !frame.isNull() && frame.pixelColor(32, 24) != center_before;
+  }));
+  MainWindowTestAccess::undo(window);
+  CHECK(style().color_overlays[0].color == original[0].color && style().color_overlays[1].color == original[1].color);
+  MainWindowTestAccess::redo(window);
+  CHECK(style().color_overlays[0].color == original[1].color && style().color_overlays[1].color == original[0].color);
+}
+
 void ui_layer_smart_filter_alt_drag_copies_entry_and_parameters() {
   using patchy::ui::LayerListWidgetTestAccess;
   using patchy::ui::MainWindowTestAccess;
@@ -691,6 +882,8 @@ void ui_layer_smart_filter_alt_drag_copies_entry_and_parameters() {
     QApplication::processEvents();
   };
 
+  // A plain press-drag is now a distinct same-layer gesture, never a copy.
+  LayerListWidgetTestAccess::drive_entry_reorder(*list, [](const QMimeData*) {});
   drag(true, Qt::NoModifier);
   drag(false, Qt::NoModifier);
   CHECK(copies == 0);
@@ -808,6 +1001,7 @@ void ui_layer_effect_alt_drag_appends_one_instance_across_layer_types() {
     CHECK(result.satins.size() == 1U && result.strokes.empty() && result.color_overlays.empty());
     CHECK(!result.blend_clipped_elements);
   };
+  LayerListWidgetTestAccess::drive_entry_reorder(*list, [](const QMimeData*) {});
   drag(false, Qt::NoModifier);
   CHECK(drops == 0 && MainWindowTestAccess::active_session_undo_depth(window) == undo_before);
   drag(false, Qt::AltModifier);
@@ -2196,6 +2390,10 @@ std::vector<patchy::test::TestCase> layer_effect_rows_tests() {
       {"ui_layer_effect_rows_grey_eyes_under_master_off", ui_layer_effect_rows_grey_eyes_under_master_off},
       {"ui_layer_effect_rows_align_under_the_layer_styles_eye", ui_layer_effect_rows_align_under_the_layer_styles_eye},
       {"ui_layer_smart_filter_eyes_align_with_layer_style_eyes", ui_layer_smart_filter_eyes_align_with_layer_style_eyes},
+      {"ui_layer_smart_filter_plain_drag_reorders_execution_without_selecting",
+       ui_layer_smart_filter_plain_drag_reorders_execution_without_selecting},
+      {"ui_layer_effect_plain_drag_reorders_only_same_kind_and_layer",
+       ui_layer_effect_plain_drag_reorders_only_same_kind_and_layer},
       {"ui_layer_smart_filter_alt_drag_copies_entry_and_parameters",
        ui_layer_smart_filter_alt_drag_copies_entry_and_parameters},
       {"ui_layer_smart_filter_rows_collapse_and_save_state", ui_layer_smart_filter_rows_collapse_and_save_state},

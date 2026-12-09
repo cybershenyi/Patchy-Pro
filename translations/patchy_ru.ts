@@ -39436,6 +39436,18 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>Supplemental assets…</source>
         <translation>Дополнительные иллюстрации…</translation>
     </message>
+    <message>
+        <source>Select an editable Smart Object to replay this action</source>
+        <translation>Выберите редактируемый смарт-объект для воспроизведения этой операции</translation>
+    </message>
+    <message>
+        <source>Add Smart Filters</source>
+        <translation>Добавить смарт-фильтры</translation>
+    </message>
+    <message>
+        <source>Added Smart Filters</source>
+        <translation>Смарт-фильтры добавлены</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

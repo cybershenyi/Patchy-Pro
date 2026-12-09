@@ -31,15 +31,18 @@
 #include <QDialog>
 #include <QDoubleSpinBox>
 #include <QFileInfo>
+#include <QInputDialog>
 #include <QItemSelectionModel>
 #include <QLabel>
 #include <QListWidget>
 #include <QMouseEvent>
 #include <QMessageBox>
+#include <QPushButton>
 #include <QSlider>
 #include <QTest>
 #include <QTimer>
 #include <QToolButton>
+#include <QTreeWidget>
 #include <QWidget>
 #include <algorithm>
 #include <atomic>
@@ -1655,6 +1658,139 @@ void ui_smart_filter_authored_psd_reopens_with_native_stack_and_cache() {
   CHECK(edit != nullptr && edit->isEnabled());
 }
 
+void ui_smart_filter_actions_append_and_replay_on_selected_object() {
+  const QString library_key = QStringLiteral("customActions/library");
+  const QString action_name = QStringLiteral("Smart Filter portable append regression");
+  SettingsValueRestorer library_setting(library_key);
+  SettingsValueRestorer notes_setting(QStringLiteral("imports/showPsdWarningsAndInfo"));
+  patchy::ui::app_settings().remove(library_key);
+  patchy::ui::app_settings().remove(QStringLiteral("imports/showPsdWarningsAndInfo"));
+  patchy::ui::MainWindow window;
+  show_window(window);
+  const auto source_id = open_smart_object_fixture(window);
+  const auto add_radius = [&](double radius, bool accept = true, bool blended = false) {
+    bool drove_dialog = false;
+    when_dialog_visible(QStringLiteral("patchyFilterDialog"), [&](QDialog& dialog) {
+      auto* spin = dialog.findChild<QDoubleSpinBox*>(QStringLiteral("filterRadiusSpin"));
+      CHECK(spin != nullptr);
+      spin->setValue(radius);
+      if (blended) {
+        auto* mode = dialog.findChild<QComboBox*>(QStringLiteral("smartFilterBlendModeCombo"));
+        auto* opacity = dialog.findChild<QDoubleSpinBox*>(QStringLiteral("smartFilterOpacitySpin"));
+        CHECK(mode != nullptr && opacity != nullptr);
+        const auto multiply = mode->findData(static_cast<int>(patchy::BlendMode::Multiply));
+        CHECK(multiply >= 0);
+        mode->setCurrentIndex(multiply);
+        opacity->setValue(37.0);
+      }
+      drove_dialog = true;
+      if (accept) dialog.accept();
+      else dialog.reject();
+    });
+    require_action(window, "filterAction_patchy_filters_gaussian_blur")->trigger();
+    QApplication::processEvents();
+    CHECK(drove_dialog);
+  };
+  const auto stack = [&](patchy::LayerId id) -> const patchy::SmartFilterStack& {
+    const auto& doc = std::as_const(patchy::ui::MainWindowTestAccess::document(window));
+    const auto* layer = doc.find_layer(id);
+    CHECK(layer != nullptr && layer->smart_filter_stack() != nullptr);
+    return *layer->smart_filter_stack();
+  };
+  const auto radius = [](const patchy::SmartFilterEntry& entry) {
+    return std::get<patchy::GaussianBlurSmartFilter>(entry.parameters).radius_pixels;
+  };
+  auto* tree = window.findChild<QTreeWidget*>(QStringLiteral("studioActionList"));
+  auto* record = window.findChild<QPushButton*>(QStringLiteral("actionRecordButton"));
+  auto* stop = window.findChild<QPushButton*>(QStringLiteral("actionStopButton"));
+  auto* play = window.findChild<QPushButton*>(QStringLiteral("actionPlayButton"));
+  CHECK(tree && record && stop && play);
+  tree->setCurrentItem(nullptr);
+  when_dialog_visible(QString(), [&](QDialog& dialog) {
+    auto* input = qobject_cast<QInputDialog*>(&dialog);
+    CHECK(input != nullptr);
+    input->setTextValue(action_name);
+    input->accept();
+  });
+  record->click();
+  CHECK(stop->isEnabled());
+  add_radius(99.0, false);  // A canceled settings dialog is not a step.
+  add_radius(2.5);
+  add_radius(7.5, true, true);
+  CHECK(stack(source_id).entries.size() == 2U);
+
+  const auto row = [&] {
+    auto* list = window.findChild<QListWidget*>(QStringLiteral("layerList"));
+    CHECK(list != nullptr);
+    auto* widget = list->itemWidget(require_layer_item(*list, QStringLiteral("small")));
+    CHECK(widget != nullptr);
+    return widget;
+  };
+  const auto find_entry_control = [](const auto& controls, qulonglong index) {
+    const auto it = std::find_if(controls.cbegin(), controls.cend(), [index](const auto* control) {
+      return control->property("smartFilterExecutionIndex").toULongLong() == index;
+    });
+    CHECK(it != controls.cend());
+    return *it;
+  };
+  find_entry_control(row()->findChildren<QToolButton*>(QStringLiteral("layerSmartFilterVisibilityButton")), 0)->click();
+  CHECK(process_events_until([&] { return !stack(source_id).entries[0].enabled; }));
+  find_entry_control(row()->findChildren<QAction*>(QStringLiteral("layerSmartFilterMoveDownAction")), 1)->trigger();
+  CHECK(process_events_until([&] { return radius(stack(source_id).entries[0]) == 7.5; }));
+  auto* stack_eye = row()->findChild<QToolButton*>(QStringLiteral("layerSmartFiltersVisibilityButton"));
+  CHECK(stack_eye != nullptr);
+  stack_eye->click();
+  CHECK(process_events_until([&] { return !stack(source_id).enabled; }));
+  stop->click();
+  const auto steps = patchy::ui::app_settings().value(library_key).toMap().value(action_name).toList();
+  CHECK(steps.size() == 5);
+  const QStringList expected_kinds = {QStringLiteral("smartFilterAppend"), QStringLiteral("smartFilterAppend"),
+      QStringLiteral("smartFilterVisibility"), QStringLiteral("smartFilterReorder"), QStringLiteral("smartFilterStackVisibility")};
+  for (qsizetype i = 0; i < steps.size(); ++i) {
+    CHECK(steps.at(i).toMap().value("kind").toString() == expected_kinds.at(i));
+  }
+  CHECK(!steps.at(2).toMap().value("enabled", true).toBool());
+  CHECK(!steps.at(4).toMap().value("enabled", true).toBool());
+
+  // Replay from a separate document with a different id, name and geometry.
+  // Existing filters include an identical radius, to prove the newly appended
+  // occurrence is edited rather than the first filter or its old row index.
+  patchy::Document target(40, 28, patchy::PixelFormat::rgba8());
+  const auto plain_id = target.add_pixel_layer("Not a Smart Object",
+      solid_pixels(40, 28, patchy::PixelFormat::rgba8(), QColor(0, 0, 0, 0))).id();
+  auto target_id = target.allocate_layer_id();
+  if (target_id == source_id) target_id = target.allocate_layer_id();
+  target.add_layer(patchy::Layer(target_id, "Replay destination",
+      solid_pixels(40, 28, patchy::PixelFormat::rgba8(), QColor(40, 80, 150, 255))));
+  target.set_active_layer(target_id);
+  window.add_document_session(std::move(target), QStringLiteral("Smart Filter replay target"));
+  QApplication::processEvents();
+  require_action(window, "filterConvertForSmartFiltersAction")->trigger();
+  QApplication::processEvents();
+  add_radius(2.5);
+  add_radius(11.0);
+  auto& target_doc = patchy::ui::MainWindowTestAccess::document(window);
+  const auto mask = stack(target_id).mask.pixels;
+  const auto matches = tree->findItems(action_name, Qt::MatchExactly, 0);
+  CHECK(matches.size() == 1);
+  tree->setCurrentItem(matches.front());
+  target_doc.set_active_layer(plain_id);
+  play->click();
+  CHECK(stack(target_id).entries.size() == 2U);
+  target_doc.set_active_layer(target_id);
+  play->click();
+  const auto& result = stack(target_id);
+  CHECK(result.entries.size() == 4U && !result.enabled);
+  CHECK(radius(result.entries[0]) == 2.5 && result.entries[0].enabled);
+  CHECK(radius(result.entries[1]) == 11.0 && result.entries[1].enabled);
+  CHECK(radius(result.entries[2]) == 7.5 && result.entries[2].enabled);
+  CHECK(result.entries[2].blend_mode == patchy::BlendMode::Multiply);
+  CHECK(std::abs(result.entries[2].opacity - 0.37) < 0.000001);
+  CHECK(radius(result.entries[3]) == 2.5 && !result.entries[3].enabled);
+  CHECK(result.mask.pixels.data().data() == mask.data().data());
+  CHECK(patchy::ui::app_settings().value(library_key).toMap().value(action_name).toList() == steps);
+}
+
 void ui_smart_filter_multiple_gaussian_duplicate_reorder_delete_roundtrip() {
   SettingsValueRestorer notes_setting(
       QStringLiteral("imports/showPsdWarningsAndInfo"));
@@ -1895,6 +2031,8 @@ std::vector<patchy::test::TestCase> smart_filter_tests_part1() {
        ui_smart_filter_entry_row_double_click_opens_settings},
       {"ui_smart_filter_authored_psd_reopens_with_native_stack_and_cache",
        ui_smart_filter_authored_psd_reopens_with_native_stack_and_cache},
+      {"ui_smart_filter_actions_append_and_replay_on_selected_object",
+       ui_smart_filter_actions_append_and_replay_on_selected_object},
       {"ui_smart_filter_multiple_gaussian_duplicate_reorder_delete_roundtrip",
        ui_smart_filter_multiple_gaussian_duplicate_reorder_delete_roundtrip},
   };

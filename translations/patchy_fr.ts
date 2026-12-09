@@ -39294,6 +39294,18 @@ Cette action est irréversible. Les fichiers eux-mêmes ne sont pas supprimés.<
         <source>Supplemental assets…</source>
         <translation>Illustrations supplémentaires…</translation>
     </message>
+    <message>
+        <source>Select an editable Smart Object to replay this action</source>
+        <translation>Sélectionnez un objet dynamique modifiable pour rejouer cette action</translation>
+    </message>
+    <message>
+        <source>Add Smart Filters</source>
+        <translation>Ajouter des filtres dynamiques</translation>
+    </message>
+    <message>
+        <source>Added Smart Filters</source>
+        <translation>Filtres dynamiques ajoutés</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

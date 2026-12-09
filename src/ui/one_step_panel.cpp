@@ -337,21 +337,18 @@ void OneStepPanel::sync() {
   QHash<qint64, qint64> paired_children;
   QList<qint64> cells;
   if (is_two_column(*this)) {
-    // Pair only a complete two-session family, even when other children are hidden.
-    QHash<qint64, int> live_child_counts;
-    for (const auto& doc : docs) {
-      if (doc.parent_id != 0) ++live_child_counts[doc.parent_id];
-    }
-    for (const auto id : visible) {
-      const auto doc = live.value(id);
-      const auto direct = children.value(id);
-      if (doc.parent_id == 0 && doc.title.endsWith(QStringLiteral(".psd"), Qt::CaseInsensitive) &&
-          live_child_counts.value(id) == 1 && direct.size() == 1 && live.value(direct.front()).psb &&
-          live_child_counts.value(direct.front()) == 0) {
-        if (cells.size() % 2 != 0) cells.append(0);  // Leave the preceding row's right slot empty.
-        paired_children.insert(id, direct.front());
-      }
-      cells.append(id);
+    for (qsizetype first = 0; first < visible.size();) {
+      const auto root = visible[first];
+      auto last = first + 1;
+      while (last < visible.size() && depths.value(visible[last]) > 0) ++last;
+      const bool family = last > first + 1;
+      // A family starts in the left column, even when an unrelated document
+      // leaves a gap. Its children (including nested ones) keep the existing
+      // session order and never share the family's last row with another root.
+      if (family && cells.size() % 2 != 0) cells.append(0);
+      if (family) paired_children.insert(root, visible[first + 1]);
+      for (; first < last; ++first) cells.append(visible[first]);
+      if (family && first < visible.size() && cells.size() % 2 != 0) cells.append(0);
     }
   } else {
     cells = visible;

@@ -53,6 +53,7 @@
 #include <QRegion>
 #include <QRgb>
 #include <QScopeGuard>
+#include <QScopedValueRollback>
 #include <QSignalBlocker>
 #include <QSlider>
 #include <QSpinBox>
@@ -108,6 +109,7 @@
 #include "formats/css_layer_export.hpp"
 #include "formats/gif_document_io.hpp"
 #include "formats/svg_document_io.hpp"
+#include "psd/psd_document_io.hpp"
 #include "ui/action_icons.hpp"
 #include "ui/app_settings.hpp"
 #include <QBuffer>
@@ -3576,6 +3578,83 @@ void ensure_patterns_for_style(Document& doc, const LayerStyle& style,
   }
 }
 
+// Layer style actions use effect-local indices. Keep these in dialog/list order,
+// independently of the fixed cross-kind rendering order.
+constexpr std::array kActionStyleEffects{
+    LayerStyleEffect::BevelEmboss, LayerStyleEffect::Stroke, LayerStyleEffect::InnerShadow,
+    LayerStyleEffect::InnerGlow, LayerStyleEffect::Satin, LayerStyleEffect::ColorOverlay,
+    LayerStyleEffect::GradientOverlay, LayerStyleEffect::PatternOverlay, LayerStyleEffect::OuterGlow,
+    LayerStyleEffect::DropShadow};
+
+template <typename F>
+bool visit_style_effect(LayerStyleEffect effect, F&& fn) {
+  switch (effect) {
+    case LayerStyleEffect::BevelEmboss: return fn(&LayerStyle::bevels);
+    case LayerStyleEffect::Stroke: return fn(&LayerStyle::strokes);
+    case LayerStyleEffect::InnerShadow: return fn(&LayerStyle::inner_shadows);
+    case LayerStyleEffect::InnerGlow: return fn(&LayerStyle::inner_glows);
+    case LayerStyleEffect::Satin: return fn(&LayerStyle::satins);
+    case LayerStyleEffect::ColorOverlay: return fn(&LayerStyle::color_overlays);
+    case LayerStyleEffect::GradientOverlay: return fn(&LayerStyle::gradient_fills);
+    case LayerStyleEffect::PatternOverlay: return fn(&LayerStyle::pattern_overlays);
+    case LayerStyleEffect::OuterGlow: return fn(&LayerStyle::outer_glows);
+    case LayerStyleEffect::DropShadow: return fn(&LayerStyle::drop_shadows);
+  }
+  return false;
+}
+
+constexpr std::array kActionStyleOptions{
+    std::pair{"layerMaskHidesEffects", &LayerStyle::layer_mask_hides_effects},
+    std::pair{"vectorMaskHidesEffects", &LayerStyle::vector_mask_hides_effects},
+    std::pair{"blendInteriorElements", &LayerStyle::blend_interior_elements},
+    std::pair{"blendClippedElements", &LayerStyle::blend_clipped_elements}};
+
+QByteArray encode_action_effect(const Document& source, LayerStyle isolated) {
+  // Reuse the PSD descriptor codecs for effect parameters and embed referenced
+  // tiles. The 1x1 carrier also preserves PSD-backed Patchy extensions (e.g. long shadow).
+  Document carrier(1, 1, PixelFormat::rgba8());
+  carrier.metadata().global_light = source.metadata().global_light;
+  std::vector<std::string> ids;
+  collect_referenced_pattern_ids(isolated, ids);
+  for (const auto& id : ids) {
+    if (const auto* pattern = source.metadata().patterns.find(id)) {
+      auto resource = *pattern;
+      resource.provenance = PatternProvenance::Authored;
+      carrier.metadata().patterns.adopt(resource);
+    }
+  }
+  Layer layer(carrier.allocate_layer_id(), "Effect", PixelBuffer(1, 1, PixelFormat::rgba8()));
+  layer.layer_style() = std::move(isolated);
+  carrier.add_layer(std::move(layer));
+  const auto bytes = psd::DocumentIo::write_layered_rgb8(carrier);
+  return QByteArray(reinterpret_cast<const char*>(bytes.data()), static_cast<qsizetype>(bytes.size()));
+}
+
+// The destination can already use the same external pattern ID for a different
+// tile. Give the incoming tile its own ID rather than changing an unrelated style.
+PatternStore prepare_action_patterns(LayerStyle& isolated, const PatternStore& recorded,
+                                    const PatternStore& destination) {
+  PatternStore imports;
+  const auto prepare = [&](std::string& id) {
+    const auto* pattern = recorded.find(id);
+    if (!pattern || pattern_tile_is_unrenderable(pattern->tile)) return;
+    auto resource = *pattern;
+    if (const auto* existing = destination.find(id); existing && !pattern_tile_is_unrenderable(existing->tile)) {
+      if (existing->tile.width() == pattern->tile.width() && existing->tile.height() == pattern->tile.height() &&
+          existing->tile.format() == pattern->tile.format() && std::ranges::equal(existing->tile.data(), pattern->tile.data())) return;
+      do {
+        id = generate_pattern_uuid();
+      } while (destination.find(id) || imports.find(id));
+      resource.id = id;
+    }
+    resource.provenance = PatternProvenance::Authored;
+    imports.adopt(resource);
+  };
+  for (auto& overlay : isolated.pattern_overlays) prepare(overlay.pattern_id);
+  for (auto& bevel : isolated.bevels) prepare(bevel.texture.pattern_id);
+  return imports;
+}
+
 // The layers whose style names one of the patterns, and the shapes painted with one.
 void collect_layers_using_patterns(const std::vector<Layer>& layers, std::span<const std::string> pattern_ids,
                                    std::vector<LayerId>& styled, std::vector<LayerId>& shapes) {
@@ -3667,6 +3746,110 @@ void MainWindow::adopt_library_patterns_in_open_documents() {
   if (active_changed) {
     refresh_layer_thumbnails();
   }
+}
+
+void MainWindow::record_layer_style_changes(LayerId layer_id, const LayerStyle& before, const LayerStyle& after) {
+  if (recording_name_.isEmpty() || playing_action_) return;
+  std::vector<std::pair<QString, QVariantMap>> steps;
+  QVariantMap options;
+  for (const auto& [key, member] : kActionStyleOptions) {
+    if (before.*member != after.*member) options.insert(QString::fromLatin1(key), after.*member);
+  }
+  if (!options.isEmpty()) steps.emplace_back(QStringLiteral("setLayerStyleOptions"), std::move(options));
+  if (before.effects_visible != after.effects_visible) {
+    steps.emplace_back(QStringLiteral("setLayerStylesVisible"), QVariantMap{{"enabled", after.effects_visible}});
+  }
+  try {
+    for (const auto effect : kActionStyleEffects) {
+      visit_style_effect(effect, [&](auto member) {
+        const auto& old_effects = before.*member;
+        const auto& new_effects = after.*member;
+        if (old_effects == new_effects) return true;
+        const auto fields = [effect](std::size_t index) {
+          return QVariantMap{{"effect", static_cast<int>(effect)}, {"index", static_cast<qulonglong>(index)}};
+        };
+        const auto save = [&](const QString& kind, std::size_t index) {
+          LayerStyle isolated;
+          (isolated.*member).push_back(new_effects[index]);
+          auto values = fields(index);
+          values.insert("data", encode_action_effect(std::as_const(document()), std::move(isolated)));
+          steps.emplace_back(kind, std::move(values));
+        };
+        const auto span = [&](std::size_t old_start, std::size_t old_end,
+                              std::size_t new_start, std::size_t new_end) {
+          const auto common = std::min(old_end - old_start, new_end - new_start);
+          for (std::size_t i = 0; i < common; ++i) {
+            auto previous = old_effects[old_start + i];
+            const auto index = new_start + i;
+            const auto& current = new_effects[index];
+            if (previous == current) continue;
+            previous.enabled = current.enabled;
+            if (previous == current) {
+              auto values = fields(index);
+              values.insert("enabled", current.enabled);
+              steps.emplace_back(QStringLiteral("setLayerEffectEnabled"), std::move(values));
+            } else {
+              save(QStringLiteral("editLayerEffect"), index);
+            }
+          }
+          for (auto i = old_end - old_start; i > common; --i) {
+            steps.emplace_back(QStringLiteral("deleteLayerEffect"), fields(new_start + i - 1));
+          }
+          for (auto i = new_start + common; i < new_end; ++i) save(QStringLiteral("addLayerEffect"), i);
+        };
+        if (old_effects.size() == new_effects.size()) {
+          span(0, old_effects.size(), 0, new_effects.size());
+          return true;
+        }
+        // Align untouched instances after a dialog insertion/removal. Otherwise
+        // a + on the first row would overwrite each following effect in turn.
+        const auto prefix = static_cast<std::size_t>(std::mismatch(old_effects.begin(), old_effects.end(),
+            new_effects.begin(), new_effects.end()).first - old_effects.begin());
+        auto old_end = old_effects.size();
+        auto new_end = new_effects.size();
+        while (old_end > prefix && new_end > prefix && old_effects[old_end - 1] == new_effects[new_end - 1]) {
+          --old_end;
+          --new_end;
+        }
+        const auto rows = old_end - prefix + 1;
+        const auto cols = new_end - prefix + 1;
+        // A native style has few instances. Bound diff work on unusually large
+        // imported lists rather than guessing which unrelated effect to replace.
+        constexpr std::size_t max_diff_cells = 65536;
+        if (rows == 1 || cols == 1) {
+          span(prefix, old_end, prefix, new_end);
+          return true;
+        }
+        if (rows > max_diff_cells / cols) throw std::runtime_error("Layer effect list is too large to record");
+        std::vector<std::size_t> matches(rows * cols);
+        const auto at = [&](std::size_t i, std::size_t j) -> std::size_t& { return matches[i * cols + j]; };
+        for (auto i = rows - 1; i-- > 0;) {
+          for (auto j = cols - 1; j-- > 0;) {
+            at(i, j) = old_effects[prefix + i] == new_effects[prefix + j] ? 1 + at(i + 1, j + 1)
+                       : std::max(at(i + 1, j), at(i, j + 1));
+          }
+        }
+        std::size_t old_start = prefix, new_start = prefix;
+        for (std::size_t i = 0, j = 0; i + 1 < rows && j + 1 < cols;) {
+          if (old_effects[prefix + i] == new_effects[prefix + j]) {
+            span(old_start, prefix + i, new_start, prefix + j);
+            old_start = prefix + ++i;
+            new_start = prefix + ++j;
+          } else if (at(i + 1, j) >= at(i, j + 1)) {
+            ++i;
+          } else {
+            ++j;
+          }
+        }
+        span(old_start, old_end, new_start, new_end);
+        return true;
+      });
+    }
+  } catch (const std::exception& e) {
+    show_status_error(QString::fromUtf8(e.what()));
+    return;
+  }
+  for (auto& [kind, fields] : steps) record_layer_style_action(layer_id, std::move(kind), std::move(fields));
 }
 
 void MainWindow::edit_active_layer_style(std::optional<LayerStyleEffect> start_effect, std::size_t start_index,
@@ -3846,9 +4029,26 @@ void MainWindow::edit_active_layer_style(std::optional<LayerStyleEffect> start_e
   if (changed) {
     canvas_->document_changed();
     refresh_layer_list();
-    select_layers_in_layer_list(selected, active.value_or(ids.front()));
-    if (auto* styled = std::as_const(doc).find_layer(active.value_or(ids.front()))) record_layer_template("style", *styled);
+    {
+      // Restoring the pre-dialog selection is not a user action. A recorded
+      // selectLayers here would look for the source artwork on another document.
+      const QScopedValueRollback<bool> suppress_selection_recording(playing_action_, true);
+      select_layers_in_layer_list(selected, active.value_or(ids.front()));
+    }
     statusBar()->showMessage(tr("Updated layer style"));
+    if (!recording_name_.isEmpty() && !playing_action_) {
+      const auto light = std::as_const(doc).metadata().global_light;
+      if (light != original_light) {
+        record_step("setLayerStyleGlobalLight", {{"angle", light.angle}, {"altitude", light.altitude}});
+      }
+      for (const auto& original : originals) {
+        if (const auto* styled = std::as_const(doc).find_layer(original.id())) {
+          auto before = original.layer_style();
+          before.apply_global_light(light);
+          record_layer_style_changes(original.id(), before, styled->layer_style());
+        }
+      }
+    }
   } else if (took_library_patterns) {
     canvas_->document_changed();
   }
@@ -3859,7 +4059,8 @@ void MainWindow::edit_active_layer_style(std::optional<LayerStyleEffect> start_e
 
 bool MainWindow::apply_layer_effect_row_edit(LayerId layer_id, const QString& undo_text, const QString& status_text,
                                              const std::function<bool(LayerStyle&)>& edit, LayerEffectRowEdit kind,
-                                             std::uint64_t edit_run_token, const QString& run_undo_text) {
+                                             std::uint64_t edit_run_token, const QString& run_undo_text,
+                                             const PatternStore* imported_patterns, bool expand) {
   if (!has_active_document() || canvas_ == nullptr) {
     return false;
   }
@@ -3897,15 +4098,18 @@ bool MainWindow::apply_layer_effect_row_edit(LayerId layer_id, const QString& un
   // Read here, after the snapshot: taking it can commit a pending edit into this layer.
   const auto masks_revision_before = style_mask_cache_revision(std::as_const(*target));
   const auto pixels_before = std::as_const(*target).pixel_revision();
+  if (imported_patterns) {
+    for (const auto& pattern : imported_patterns->patterns) doc.metadata().patterns.adopt(pattern);
+  }
   target->layer_style() = std::move(next);
-  record_layer_template("style", *target);
-  // The preserved lfx2 bytes no longer describe the style; the writer regenerates it.
+  // The preserved lfx2/lmfx bytes no longer describe the style; the writer regenerates it.
   clear_layer_psd_style_source(*target);
   if (kind == LayerEffectRowEdit::Visibility && std::as_const(*target).pixel_revision() == pixels_before) {
     // Every mask the layer's effects need is already computed; only which of them are
     // drawn changed. Without this each eye click recomputed them all (local-063).
     carry_style_masks_across_effect_visibility_edit(masks_revision_before, std::as_const(*target));
   }
+  if (expand) reveal_layer_effects(layer_id);
   canvas_->document_changed();
   refresh_layer_list();
   refresh_layer_thumbnails();
@@ -3915,15 +4119,15 @@ bool MainWindow::apply_layer_effect_row_edit(LayerId layer_id, const QString& un
 }
 
 void MainWindow::set_layer_effects_visible(LayerId layer_id, bool visible) {
-  apply_layer_effect_row_edit(layer_id, visible ? tr("Show Layer Styles") : tr("Hide Layer Styles"),
-                              visible ? tr("Layer styles shown") : tr("Layer styles hidden"),
-                              [visible](LayerStyle& style) {
-    if (style.effects_visible == visible) {
-      return false;
-    }
+  if (apply_layer_effect_row_edit(layer_id, visible ? tr("Show Layer Styles") : tr("Hide Layer Styles"),
+                                  visible ? tr("Layer styles shown") : tr("Layer styles hidden"),
+                                  [visible](LayerStyle& style) {
+    if (style.effects_visible == visible) return false;
     style.effects_visible = visible;
     return true;
-  }, LayerEffectRowEdit::Visibility);
+  }, LayerEffectRowEdit::Visibility)) {
+    record_layer_style_action(layer_id, "setLayerStylesVisible", {{"enabled", visible}});
+  }
 }
 
 void MainWindow::set_layer_effect_enabled(LayerId layer_id, LayerStyleEffect effect, std::size_t index,
@@ -3936,25 +4140,132 @@ void MainWindow::sweep_layer_effect_enabled(LayerId layer_id, LayerStyleEffect e
   const auto name = layer_effect_display_name(effect);
   // The top bit keeps a sweep's token apart from the canvas's own edit runs (a held nudge).
   constexpr std::uint64_t kEffectSweepRun = std::uint64_t{1} << 63;
-  apply_layer_effect_row_edit(layer_id, enabled ? tr("Show %1").arg(name) : tr("Hide %1").arg(name),
-                              enabled ? tr("%1 shown").arg(name) : tr("%1 hidden").arg(name),
-                              [effect, index, enabled](LayerStyle& style) {
+  if (apply_layer_effect_row_edit(layer_id, enabled ? tr("Show %1").arg(name) : tr("Hide %1").arg(name),
+                                  enabled ? tr("%1 shown").arg(name) : tr("%1 hidden").arg(name),
+                                  [effect, index, enabled](LayerStyle& style) {
     auto* flag = layer_effect_enabled_flag(style, effect, index);
-    if (flag == nullptr || *flag == enabled) {
-      return false;
-    }
+    if (flag == nullptr || *flag == enabled) return false;
     *flag = enabled;
     return true;
   }, LayerEffectRowEdit::Visibility, gesture != 0 ? (kEffectSweepRun | gesture) : 0,
-     enabled ? tr("Show Effects") : tr("Hide Effects"));
+     enabled ? tr("Show Effects") : tr("Hide Effects"))) {
+    record_layer_style_action(layer_id, "setLayerEffectEnabled",
+                              {{"effect", static_cast<int>(effect)}, {"index", static_cast<qulonglong>(index)},
+                               {"enabled", enabled}});
+  }
 }
 
 void MainWindow::delete_layer_effect(LayerId layer_id, LayerStyleEffect effect, std::size_t index) {
   const auto name = layer_effect_display_name(effect);
-  apply_layer_effect_row_edit(layer_id, tr("Delete %1").arg(name), tr("%1 deleted").arg(name),
-                              [effect, index](LayerStyle& style) {
+  if (apply_layer_effect_row_edit(layer_id, tr("Delete %1").arg(name), tr("%1 deleted").arg(name),
+                                  [effect, index](LayerStyle& style) {
     return remove_layer_effect_instance(style, effect, index);
-  });
+  })) {
+    record_layer_style_action(layer_id, "deleteLayerEffect",
+                              {{"effect", static_cast<int>(effect)}, {"index", static_cast<qulonglong>(index)}});
+  }
+}
+
+bool MainWindow::reorder_layer_effect(LayerId layer_id, LayerStyleEffect effect, std::size_t from_instance,
+                                      LayerStyleEffect target_effect, std::size_t to_instance) {
+  if (effect != target_effect || effect == LayerStyleEffect::BevelEmboss ||
+      from_instance == to_instance || !layer_accepts_style(layer_id)) return false;
+  if (!apply_layer_effect_row_edit(layer_id, tr("Layer style"), tr("Updated layer style"), [&](LayerStyle& style) {
+    return visit_style_effect(effect, [&](auto member) {
+      auto& effects = style.*member;
+      if (std::max(from_instance, to_instance) >= effects.size()) return false;
+      const auto from = effects.begin() + static_cast<std::ptrdiff_t>(from_instance);
+      const auto to = effects.begin() + static_cast<std::ptrdiff_t>(to_instance);
+      if (from < to) std::rotate(from, from + 1, to + 1);
+      else std::rotate(to, from, from + 1);
+      return true;
+    });
+  })) return false;
+  record_layer_style_action(layer_id, "reorderLayerEffect",
+                            {{"effect", static_cast<int>(effect)}, {"index", static_cast<qulonglong>(from_instance)},
+                             {"to", static_cast<qulonglong>(to_instance)}});
+  return true;
+}
+
+bool MainWindow::replay_layer_style_action(LayerId layer_id, const QVariantMap& step) {
+  if (preview_dialog_edit_locked() || !layer_accepts_style(layer_id)) return false;
+  const auto& doc = std::as_const(document());
+  if (layer_is_effectively_locked(doc.layers(), layer_id)) return false;
+  const auto& current = doc.find_layer(layer_id)->layer_style();
+  const auto kind = step.value("kind").toString();
+  if (kind == "setLayerStylesVisible") {
+    if (!step.contains("enabled")) return false;
+    const auto enabled = step.value("enabled").toBool();
+    if (current.effects_visible != enabled) set_layer_effects_visible(layer_id, enabled);
+    return true;
+  }
+  if (kind == "setLayerStyleOptions") {
+    const auto update = [&](LayerStyle& style) {
+      bool changed = false;
+      for (const auto& [key, member] : kActionStyleOptions) {
+        const auto value = step.constFind(QString::fromLatin1(key));
+        if (value != step.cend() && style.*member != value->toBool()) {
+          style.*member = value->toBool();
+          changed = true;
+        }
+      }
+      return changed;
+    };
+    auto next = current;
+    return !update(next) || apply_layer_effect_row_edit(layer_id, tr("Layer style"), tr("Updated layer style"), update);
+  }
+  bool valid_effect = false, valid_index = false;
+  const auto effect = static_cast<LayerStyleEffect>(step.value("effect").toInt(&valid_effect));
+  const auto index = step.value("index").toInt(&valid_index);
+  if (!valid_effect || !valid_index || index < 0 ||
+      std::find(kActionStyleEffects.begin(), kActionStyleEffects.end(), effect) == kActionStyleEffects.end()) return false;
+  const auto slot = static_cast<std::size_t>(index);
+  const auto exists = visit_style_effect(effect, [&](auto member) { return slot < (current.*member).size(); });
+  if (kind == "setLayerEffectEnabled") {
+    if (!exists || !step.contains("enabled")) return false;
+    const auto enabled = step.value("enabled").toBool();
+    const auto unchanged = visit_style_effect(effect, [&](auto member) { return (current.*member)[slot].enabled == enabled; });
+    if (!unchanged) set_layer_effect_enabled(layer_id, effect, slot, enabled);
+    return true;
+  }
+  if (kind == "deleteLayerEffect") {
+    if (!exists) return false;
+    delete_layer_effect(layer_id, effect, slot);
+    return true;
+  }
+  if (kind == "reorderLayerEffect") {
+    bool valid_destination = false;
+    const auto to = step.value("to").toInt(&valid_destination);
+    return valid_destination && to >= 0 &&
+           reorder_layer_effect(layer_id, effect, slot, effect, static_cast<std::size_t>(to));
+  }
+  const bool adding = kind == "addLayerEffect";
+  if (!adding && (kind != "editLayerEffect" || !exists)) return false;
+  const auto data = step.value("data").toByteArray();
+  if (data.isEmpty()) return false;
+  const auto carrier = psd::DocumentIo::read({reinterpret_cast<const std::uint8_t*>(data.constData()),
+                                               static_cast<std::size_t>(data.size())});
+  if (carrier.layers().size() != 1) return false;
+  auto isolated = carrier.layers().front().layer_style();
+  if (isolated.effect_count() != 1 ||
+      !visit_style_effect(effect, [&](auto member) { return !(isolated.*member).empty(); })) return false;
+  isolated.apply_global_light(doc.metadata().global_light);
+  const auto imports = prepare_action_patterns(isolated, carrier.metadata().patterns, doc.metadata().patterns);
+  return apply_layer_effect_row_edit(layer_id, tr("Layer style"), tr("Updated layer style"), [&](LayerStyle& style) {
+    return visit_style_effect(effect, [&](auto member) {
+      auto& effects = style.*member;
+      const auto& incoming = (isolated.*member).front();
+      if (adding && (effect != LayerStyleEffect::BevelEmboss || effects.empty())) {
+        const auto insertion = static_cast<std::ptrdiff_t>(std::min(slot, effects.size()));
+        effects.insert(effects.begin() + insertion, incoming);
+      } else {
+        // Bevel & Emboss is a singleton, so adding it updates only that one effect.
+        const auto target = adding ? std::size_t{0} : slot;
+        effects[target] = incoming;
+      }
+      return true;
+    });
+  }, LayerEffectRowEdit::Structure, 0, {}, &imports, true);
 }
 
 void MainWindow::toggle_layer_effects_expanded(LayerId layer_id) {
@@ -4150,35 +4461,19 @@ void MainWindow::copy_layer_effect_to(LayerId source_id, LayerId target_id, Laye
   }
   // Only append the dragged instance. Blending options, the master eye, and all
   // existing effects belong to the destination and must not change.
-  auto next = doc.find_layer(target_id)->layer_style();
-  const auto append = [&](auto member) {
+  const auto original = doc.find_layer(target_id)->layer_style();
+  auto next = original;
+  if (!visit_style_effect(effect, [&](auto member) {
     const auto& instances = source->layer_style().*member;
-    if (index >= instances.size()) {
-      return false;
-    }
+    if (index >= instances.size()) return false;
     (next.*member).push_back(instances[index]);
     return true;
-  };
-  bool copied = false;
-  switch (effect) {
-    case LayerStyleEffect::BevelEmboss: copied = append(&LayerStyle::bevels); break;
-    case LayerStyleEffect::Stroke: copied = append(&LayerStyle::strokes); break;
-    case LayerStyleEffect::InnerShadow: copied = append(&LayerStyle::inner_shadows); break;
-    case LayerStyleEffect::InnerGlow: copied = append(&LayerStyle::inner_glows); break;
-    case LayerStyleEffect::Satin: copied = append(&LayerStyle::satins); break;
-    case LayerStyleEffect::ColorOverlay: copied = append(&LayerStyle::color_overlays); break;
-    case LayerStyleEffect::GradientOverlay: copied = append(&LayerStyle::gradient_fills); break;
-    case LayerStyleEffect::PatternOverlay: copied = append(&LayerStyle::pattern_overlays); break;
-    case LayerStyleEffect::OuterGlow: copied = append(&LayerStyle::outer_glows); break;
-    case LayerStyleEffect::DropShadow: copied = append(&LayerStyle::drop_shadows); break;
-  }
-  if (!copied) {
-    return;
-  }
+  })) return;
   push_undo_snapshot(tr("Layer style"));
   auto* target = document().find_layer(target_id);
   clear_layer_psd_style_source(*target);  // Stale lmfx would take precedence over authored effects in PSD.
   target->layer_style() = std::move(next);
+  record_layer_style_changes(target_id, original, std::as_const(*target).layer_style());
   reveal_layer_effects(target_id);
   refresh_layer_list();
   refresh_layer_thumbnails();
@@ -7863,14 +8158,16 @@ void MainWindow::crop_to_selection() {
     show_status_error(tr("Make a rectangular selection before cropping"));
     return;
   }
-  if (refuse_crop_with_artboards() || refuse_document_geometry_change()) {
-    return;
-  }
+  (void)crop_document_to_selection_rect(*selection);
+}
+
+bool MainWindow::crop_document_to_selection_rect(QRect selection) {
+  if (selection.isEmpty() || refuse_crop_with_artboards() || refuse_document_geometry_change()) return false;
 
   auto& doc = document();
   auto cropped_document = doc;
-  if (!patchy::crop_document(cropped_document, to_core_rect(*selection))) {
-    return;
+  if (!patchy::crop_document(cropped_document, to_core_rect(selection))) {
+    return false;
   }
   push_undo_snapshot(tr("Crop"));
   doc = std::move(cropped_document);
@@ -7888,6 +8185,10 @@ void MainWindow::crop_to_selection() {
   refresh_layer_controls();
   refresh_document_info();
   statusBar()->showMessage(tr("Cropped to selection"));
+  if (!recording_name_.isEmpty() && !playing_action_ && live_embedded_smart_object_child(session())) {
+    record_step("smartObjectCrop", {{"frame", selection}, {"mode", "selection"}});
+  }
+  return true;
 }
 
 bool MainWindow::refuse_crop_with_artboards() {
@@ -7899,28 +8200,33 @@ bool MainWindow::refuse_crop_with_artboards() {
 }
 
 void MainWindow::commit_crop_rect(QRect rect, double angle_degrees) {
-  if (rect.isEmpty()) {
-    return;
-  }
+  if (!canvas_ || rect.isEmpty()) return;
+  const auto fill_choice = app_settings().value("studio/cropFill", 0).toInt();
+  auto fill = fill_choice == 1 ? canvas_->secondary_color()
+            : fill_choice == 2 ? canvas_->primary_color() : QColor(Qt::transparent);
+  // Match edit_color's minimum alpha for foreground/background choices.
+  if (fill_choice == 1 || fill_choice == 2) fill.setAlpha(std::max(1, fill.alpha()));
+  (void)commit_crop_rect_impl(rect, angle_degrees, fill, current_crop_delete_pixels_, current_crop_delete_layers_);
+}
+
+bool MainWindow::commit_crop_rect_impl(QRect rect, double angle_degrees, QColor fill,
+                                       bool delete_pixels, bool delete_layers) {
+  if (rect.isEmpty()) return false;
   // A refusal leaves the crop session alive so the user can still adjust or Esc.
   const bool rotated = std::abs(angle_degrees) >= 0.01;
   if (refuse_crop_with_artboards() ||
       (document_contains_unparsed_smart_objects(document()) &&
        refuse_document_geometry_change())) {
-    return;
+    return false;
   }
 
   auto& doc = document();
   auto cropped_document = doc;
-  const auto fillChoice = app_settings().value("studio/cropFill", 0).toInt();
-  const auto extension_color =
-      fillChoice == 1   ? edit_color(canvas_->secondary_color())
-      : fillChoice == 2 ? edit_color(canvas_->primary_color())
-                        : EditColor{0, 0, 0, 0};
+  const auto extension_color = fill.alpha() == 0 ? EditColor{0, 0, 0, 0} : edit_color(fill);
   const auto frame = to_core_rect(rect);
 
   std::size_t deleted_layers = 0;
-  if (current_crop_delete_layers_) {
+  if (delete_layers) {
     // Canvas Size's "delete layers fully off the canvas". It runs against the
     // frame BEFORE the crop (the crop empties off-frame layers, which would
     // then no longer test as outside). For a rotated box the axis-aligned rect
@@ -7929,24 +8235,21 @@ void MainWindow::commit_crop_rect(QRect rect, double angle_degrees) {
   }
   if (rotated) {
     if (!rotate_crop_frame(cropped_document, frame, angle_degrees,
-                           extension_color, current_crop_delete_pixels_))
-      return;
-  } else if (current_crop_delete_pixels_) {
+                           extension_color, delete_pixels))
+      return false;
+  } else if (delete_pixels) {
     // Delete Cropped Pixels (the default, as in Photoshop): the expansion
     // fills with the background color under a "Background" layer, transparent
     // elsewhere; a rotated box straightens on commit. `crop_document` crops
     // every layer to the box (tight buffers); the rotated path always does.
     if (!patchy::crop_document(cropped_document, frame, angle_degrees, extension_color)) {
-      return;
+      return false;
     }
   } else {
     // Delete Cropped Pixels off: the same frame resize as Canvas Size, so
     // layers keep their pixels beyond the new canvas and a later canvas
     // extension or move brings them back. A Background left with pixels beyond
     // the canvas becomes "Layer 0" (GitHub issue 701).
-    if (frame.empty()) {
-      return;
-    }
     patchy::resize_canvas_to_frame(cropped_document, frame, extension_color, false, layer_from_background_name());
   }
   if (document_contains_smart_filters(cropped_document)) {
@@ -7976,7 +8279,7 @@ void MainWindow::commit_crop_rect(QRect rect, double angle_degrees) {
                     "该智能滤镜或其源文件无法重新渲染。原文档已保留。")
               : QStringLiteral("Cannot render this Smart Filter or its source. "
                                "The document is unchanged."));
-      return;
+      return false;
     }
   }
   QRegion margin;
@@ -8025,13 +8328,15 @@ void MainWindow::commit_crop_rect(QRect rect, double angle_degrees) {
   statusBar()->showMessage(deleted_layers > 0
                                ? tr("Cropped, off-canvas layers deleted: %1").arg(deleted_layers)
                                : tr("Cropped"));
+  if (!recording_name_.isEmpty() && !playing_action_ && live_embedded_smart_object_child(session())) {
+    record_step("smartObjectCrop", {{"frame", rect}, {"angle", angle_degrees}, {"fill", fill},
+        {"deletePixels", delete_pixels}, {"deleteLayers", delete_layers}});
+  }
+  return true;
 }
 
 void MainWindow::commit_perspective_crop_quad(const std::array<QPointF, 4>& quad) {
-  // A refusal leaves the corners in place so the user can still adjust or Esc.
-  if (refuse_crop_with_artboards() || refuse_document_geometry_change()) {
-    return;
-  }
+  if (!canvas_) return;
   const std::array<double, 8> corners{quad[0].x(), quad[0].y(), quad[1].x(), quad[1].y(),
                                       quad[2].x(), quad[2].y(), quad[3].x(), quad[3].y()};
   const auto auto_size = patchy::perspective_crop_auto_size(corners);
@@ -8044,12 +8349,19 @@ void MainWindow::commit_perspective_crop_quad(const std::array<QPointF, 4>& quad
   const auto resolution =
       perspective_crop_resolution_spin_ != nullptr ? perspective_crop_resolution_spin_->value() : 0.0;
 
+  (void)commit_perspective_crop_impl(corners, width, height, resolution, canvas_->secondary_color());
+}
+
+bool MainWindow::commit_perspective_crop_impl(const std::array<double, 8>& corners, int width, int height,
+                                              double resolution, QColor fill) {
+  // A refusal leaves the corners in place so the user can still adjust or Esc.
+  if (refuse_crop_with_artboards() || refuse_document_geometry_change()) return false;
   auto& doc = document();
   auto cropped_document = doc;
   if (!patchy::perspective_crop_document(cropped_document, corners, width, height,
-                                         edit_color(canvas_->secondary_color()))) {
+                                         edit_color(fill))) {
     show_status_error(tr("The corners must form a convex shape"));
-    return;
+    return false;
   }
   if (resolution > 0.0) {
     cropped_document.print_settings().horizontal_ppi = resolution;
@@ -8071,6 +8383,13 @@ void MainWindow::commit_perspective_crop_quad(const std::array<QPointF, 4>& quad
   refresh_document_info();
   refresh_options_bar();
   statusBar()->showMessage(tr("Cropped and straightened"));
+  if (!recording_name_.isEmpty() && !playing_action_ && live_embedded_smart_object_child(session())) {
+    QVariantList quad;
+    for (const auto coordinate : corners) quad.push_back(coordinate);
+    record_step("smartObjectCrop", {{"mode", "perspective"}, {"quad", quad}, {"width", width},
+        {"height", height}, {"resolution", resolution}, {"fill", fill}});
+  }
+  return true;
 }
 
 void MainWindow::straighten_with_ruler(bool whole_image) {

@@ -39294,6 +39294,18 @@ Esta ação não pode ser desfeita. Os arquivos em si não são excluídos.</tra
         <source>Supplemental assets…</source>
         <translation>Ilustrações adicionais…</translation>
     </message>
+    <message>
+        <source>Select an editable Smart Object to replay this action</source>
+        <translation>Selecione um objeto inteligente editável para reproduzir esta ação</translation>
+    </message>
+    <message>
+        <source>Add Smart Filters</source>
+        <translation>Adicionar filtros inteligentes</translation>
+    </message>
+    <message>
+        <source>Added Smart Filters</source>
+        <translation>Filtros inteligentes adicionados</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

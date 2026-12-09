@@ -39152,6 +39152,18 @@ This cannot be undone. The files themselves are not deleted.</source>
         <source>Supplemental assets…</source>
         <translation>补充素材…</translation>
     </message>
+    <message>
+        <source>Select an editable Smart Object to replay this action</source>
+        <translation>选择可编辑的智能对象以回放此动作</translation>
+    </message>
+    <message>
+        <source>Add Smart Filters</source>
+        <translation>添加智能滤镜</translation>
+    </message>
+    <message>
+        <source>Added Smart Filters</source>
+        <translation>已添加智能滤镜</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

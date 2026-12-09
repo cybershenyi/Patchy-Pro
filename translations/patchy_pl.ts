@@ -39436,6 +39436,18 @@ Tej operacji nie można cofnąć. Same pliki nie zostaną usunięte.</translatio
         <source>Supplemental assets…</source>
         <translation>Dodatkowe ilustracje…</translation>
     </message>
+    <message>
+        <source>Select an editable Smart Object to replay this action</source>
+        <translation>Wybierz edytowalny obiekt inteligentny, aby odtworzyć tę operację</translation>
+    </message>
+    <message>
+        <source>Add Smart Filters</source>
+        <translation>Dodaj filtry inteligentne</translation>
+    </message>
+    <message>
+        <source>Added Smart Filters</source>
+        <translation>Dodano filtry inteligentne</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

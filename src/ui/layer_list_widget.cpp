@@ -56,6 +56,7 @@ namespace patchy::ui {
 namespace {
 
 constexpr auto kLayerScrollBarContainerFilterProperty = "patchy.layerScrollBarContainerFilter";
+constexpr auto kLayerEntryReorderMimeType = "application/x-patchy-layer-entry-reorder";
 
 #ifdef Q_OS_WIN
 QPointer<LayerListWidget> active_drag_wheel_target;
@@ -344,6 +345,7 @@ void LayerListWidget::set_visibility_only(bool visibility_only) {
   visibility_only_ = visibility_only;
   // Nothing half-started (a drag candidate, a pending selection) survives the switch.
   end_visibility_sweep();
+  entry_reorder_candidate_.reset();
   row_widget_drag_candidate_ = false;
   pending_single_select_on_release_ = false;
   drag_anchor_layer_id_.reset();
@@ -1037,6 +1039,7 @@ bool LayerListWidget::eventFilter(QObject* watched, QEvent* event) {
     auto* mouse_event = static_cast<QMouseEvent*>(event);
     auto* widget = qobject_cast<QWidget*>(watched);
     end_visibility_sweep();
+    entry_reorder_candidate_.reset();
     if (widget != nullptr && mouse_event->button() == Qt::LeftButton &&
         widget->objectName() == QLatin1String("layerFxBadgeButton") &&
         (mouse_event->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier)) == 0) {
@@ -1109,6 +1112,10 @@ bool LayerListWidget::eventFilter(QObject* watched, QEvent* event) {
                !layer_row_button_owns_clicks(widget->objectName()) &&
                !widget->property("layerBackgroundBadge").toBool()) {
       const auto viewport_pos = viewport()->mapFromGlobal(widget->mapToGlobal(mouse_event->pos()));
+      if (mouse_event->modifiers() == Qt::NoModifier && arm_entry_reorder(viewport_pos)) {
+        event->accept();
+        return true;
+      }
       if (auto* item = itemAt(viewport_pos); item != nullptr) {
         begin_single_drag_item(item);
         if (const auto target = ctrl_click_target(item, viewport_pos); target.has_value() && thumbnail_click_callback_) {
@@ -1184,9 +1191,15 @@ bool LayerListWidget::eventFilter(QObject* watched, QEvent* event) {
   } else if (event->type() == QEvent::MouseButtonRelease) {
     end_visibility_sweep();
     row_widget_drag_candidate_ = false;
+    const bool pressed_entry = entry_reorder_candidate_.has_value();
+    entry_reorder_candidate_.reset();
     suppress_drag_select_until_release_ = false;
     finish_pending_single_select();
     drag_anchor_layer_id_.reset();
+    if (pressed_entry) {
+      event->accept();
+      return true;
+    }
   } else if (event->type() == QEvent::Leave) {
     if (!clip_cursor_widget_.isNull() && watched == clip_cursor_widget_) {
       clear_clip_boundary_cursor();
@@ -1247,6 +1260,10 @@ bool LayerListWidget::viewportEvent(QEvent* event) {
       event->type() == QEvent::WindowDeactivate ||
       (event->type() == QEvent::EnabledChange && !viewport()->isEnabled())) {
     end_visibility_sweep();
+    if (entry_reorder_candidate_) {
+      entry_reorder_candidate_.reset();
+      row_widget_drag_candidate_ = false;
+    }
   }
   switch (event->type()) {
     case QEvent::MouseButtonPress:
@@ -1273,6 +1290,7 @@ bool LayerListWidget::viewportEvent(QEvent* event) {
   if (event->type() == QEvent::MouseButtonPress) {
     auto* mouse_event = static_cast<QMouseEvent*>(event);
     end_visibility_sweep();
+    entry_reorder_candidate_.reset();
     if (mouse_event->button() == Qt::LeftButton && mouse_event->modifiers() == Qt::NoModifier &&
         itemAt(mouse_event->pos()) == nullptr) {
       suppress_drag_select_until_release_ = true;
@@ -1314,6 +1332,10 @@ bool LayerListWidget::viewportEvent(QEvent* event) {
       }
     } else if (mouse_event->button() == Qt::LeftButton &&
                (mouse_event->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier)) == 0) {
+      if (mouse_event->modifiers() == Qt::NoModifier && arm_entry_reorder(mouse_event->pos())) {
+        event->accept();
+        return true;
+      }
       if (auto* item = itemAt(mouse_event->pos()); item != nullptr) {
         begin_single_drag_item(item);
         if (const auto target = ctrl_click_target(item, mouse_event->pos()); target.has_value() &&
@@ -1358,15 +1380,22 @@ bool LayerListWidget::viewportEvent(QEvent* event) {
   } else if (event->type() == QEvent::MouseButtonRelease) {
     end_visibility_sweep();
     row_widget_drag_candidate_ = false;
+    const bool pressed_entry = entry_reorder_candidate_.has_value();
+    entry_reorder_candidate_.reset();
     suppress_drag_select_until_release_ = false;
     finish_pending_single_select();
     drag_anchor_layer_id_.reset();
+    if (pressed_entry) {
+      event->accept();
+      return true;
+    }
   } else if (event->type() == QEvent::Leave) {
     // Off the list: the Ctrl key no longer matters here.
     selection_load_cursor_.watch_modifier_keys(false);
     selection_load_cursor_.clear();
     if ((QApplication::mouseButtons() & Qt::LeftButton) == 0) {
       end_visibility_sweep();
+      entry_reorder_candidate_.reset();
       row_widget_drag_candidate_ = false;
       suppress_drag_select_until_release_ = false;
       pending_single_select_on_release_ = false;
@@ -1576,6 +1605,7 @@ void LayerListWidget::startDrag(Qt::DropActions supported_actions) {
 }
 
 void LayerListWidget::start_drag(Qt::DropActions supported_actions, Qt::KeyboardModifiers modifiers) {
+  const auto entry_candidate = std::exchange(entry_reorder_candidate_, std::nullopt);
   if (drag_blocked_) {
     // Both row-widget mouse paths call start_drag directly, so this gate
     // covers every initiation path, not just Qt's dragEnabled one.
@@ -1589,6 +1619,18 @@ void LayerListWidget::start_drag(Qt::DropActions supported_actions, Qt::Keyboard
     return;
   }
   auto* origin = itemAt(drag_start_position_);
+  if (entry_candidate) {
+    auto* entry = entry_candidate->data();
+    auto* row = origin ? itemWidget(origin) : nullptr;
+    if (!entry || !row || !row->isAncestorOf(entry) || !entry->isVisible()) {
+      return;  // The source changed since the press; never drag the layer selection instead.
+    }
+    if (!modifiers.testFlag(Qt::AltModifier)) {
+      if (modifiers == Qt::NoModifier) start_entry_reorder(entry, origin);
+      return;
+    }
+    // Option pressed before crossing the drag threshold: use the existing copy path.
+  }
   if (auto* row = origin ? itemWidget(origin) : nullptr) {
     const auto global_pos = viewport()->mapToGlobal(drag_start_position_);
     const auto contains_start = [&](QWidget* region) {
@@ -1712,9 +1754,156 @@ void LayerListWidget::start_drag(Qt::DropActions supported_actions, Qt::Keyboard
   drag_anchor_layer_id_.reset();
 }
 
+bool LayerListWidget::arm_entry_reorder(QPoint position) {
+  auto* origin = itemAt(position);
+  auto* row = origin ? itemWidget(origin) : nullptr;
+  if (!row) return false;
+  auto* entry = row->childAt(row->mapFrom(viewport(), position));
+  // The receiver can be the label, the row, or the viewport. Determine the entry
+  // by position in all cases, but never steal an eye, edit or menu button's press.
+  for (auto* child = entry; child && child != row; child = child->parentWidget()) {
+    if (layer_row_button_owns_clicks(child->objectName())) return false;
+    if (child->objectName() == QLatin1String("layerSmartFilterEntryRow") ||
+        child->objectName() == QLatin1String("layerEffectEntryRow")) {
+      entry_reorder_candidate_.emplace(child);
+      editor_click_selection_.clear();
+      drag_start_position_ = position;
+      row_widget_drag_candidate_ = true;
+      pending_single_select_on_release_ = false;
+      drag_anchor_layer_id_.reset();
+      return true;
+    }
+  }
+  return false;
+}
+
+void LayerListWidget::start_entry_reorder(QWidget* entry, QListWidgetItem* item) {
+  if (!entry->property("layerEntryReorderEnabled").toBool()) return;
+  const bool is_effect = entry->objectName() == QLatin1String("layerEffectEntryRow");
+  if (is_effect ? !reorder_layer_effect_ : !reorder_smart_filter_) return;
+  const auto effect = is_effect
+      ? std::optional{static_cast<LayerStyleEffect>(entry->property("layerEffectKind").toInt())}
+      : std::nullopt;
+  const auto index = entry->property(is_effect ? "layerEffectIndex" : "smartFilterExecutionIndex").toULongLong();
+  entry_reorder_drag_ = EntryReorderDrag{static_cast<LayerId>(item->data(kLayerIdRole).toULongLong()),
+                                         drag_source_session_id_, itemWidget(item), entry,
+                                         effect, static_cast<std::size_t>(index)};
+  auto mime = std::make_unique<QMimeData>();
+  mime->setData(kLayerEntryReorderMimeType, QByteArrayLiteral("1"));
+  if (entry_reorder_drag_driver_for_testing_) {
+    entry_reorder_drag_driver_for_testing_(mime.get());
+  } else {
+    QDrag drag(this);
+    drag.setMimeData(mime.release());
+    drag.exec(Qt::MoveAction);
+  }
+  entry_reorder_drag_.reset();
+  stop_auto_scroll();
+  clear_entry_reorder_preview();
+}
+
+std::optional<LayerListWidget::EntryReorderTarget> LayerListWidget::entry_reorder_target_at(QPoint position) const {
+  if (!entry_reorder_drag_ || !viewport()->rect().contains(position)) return std::nullopt;
+  const auto& source = *entry_reorder_drag_;
+  auto* item = itemAt(position);
+  if (!item || !source.entry || !source.row || itemWidget(item) != source.row.data() ||
+      source.session != drag_source_session_id_) {
+    return std::nullopt;
+  }
+  const bool is_effect = source.effect.has_value();
+  for (auto* entry : source.row->findChildren<QWidget*>(is_effect ? QStringLiteral("layerEffectEntryRow")
+                                                                  : QStringLiteral("layerSmartFilterEntryRow"))) {
+    if (!entry->isVisible()) continue;
+    const QRect rect(entry->mapTo(viewport(), QPoint()), entry->size());
+    if (!rect.contains(position)) continue;
+    // PSD fixes cross-category composition order. A different effect kind is not a target.
+    if (is_effect && entry->property("layerEffectKind").toInt() != static_cast<int>(*source.effect)) break;
+    const auto hovered = static_cast<std::size_t>(
+        entry->property(is_effect ? "layerEffectIndex" : "smartFilterExecutionIndex").toULongLong());
+    const bool visually_before = position.y() - rect.top() < rect.height() / 2;
+    // Effects in one category display in index order; filters display last-to-first.
+    // Compute an insertion boundary, then account for the removal of the source entry.
+    const bool insert_after_index = is_effect ? !visually_before : visually_before;
+    const auto boundary = hovered + (insert_after_index ? 1U : 0U);
+    const auto index = boundary - (source.index < boundary ? 1U : 0U);
+    if (index == source.index) break;
+    const auto y = visually_before ? rect.top() : rect.bottom() + 1;
+    const auto left = std::max(6, rect.left() + 6);
+    const auto right = std::min(viewport()->width() - 6, rect.right());
+    return EntryReorderTarget{index, QRect(left, y - 2, std::max(1, right - left), 5)};
+  }
+  return std::nullopt;
+}
+
+bool LayerListWidget::update_entry_reorder_preview(QPoint position) {
+  if (const auto target = entry_reorder_target_at(position)) {
+    auto* marker = ensure_insertion_indicator();
+    marker->setGeometry(target->marker);
+    marker->raise();
+    marker->show();
+    return true;
+  }
+  clear_entry_reorder_preview();
+  return false;
+}
+
+void LayerListWidget::clear_entry_reorder_preview() {
+  if (insertion_indicator_) insertion_indicator_->hide();
+}
+
+void LayerListWidget::move_entry_reorder(QDragMoveEvent* event, const QObject* source_widget) {
+  if (source_widget == this && entry_reorder_drag_ && !drag_blocked_ && isEnabled() && !visibility_only_) {
+    const auto position = drop_viewport_position(*event);
+    update_auto_scroll(position);
+    if (update_entry_reorder_preview(position)) {
+      event->setDropAction(Qt::MoveAction);
+      event->accept();
+      return;
+    }
+  } else {
+    stop_auto_scroll();
+    clear_entry_reorder_preview();
+  }
+  event->ignore();
+}
+
+void LayerListWidget::drop_entry_reorder(QDropEvent* event, const QObject* source_widget) {
+  stop_auto_scroll();
+  clear_entry_reorder_preview();
+  const auto target = source_widget == this && !drag_blocked_ && isEnabled() && !visibility_only_
+      ? entry_reorder_target_at(drop_viewport_position(*event)) : std::nullopt;
+  if (!target) {
+    event->ignore();
+    return;
+  }
+  const auto source = *entry_reorder_drag_;
+  QTimer::singleShot(0, this, [this, source, index = target->index] {
+    // A rebuild between drop and commit invalidates the old indices even in the same document.
+    auto* item = item_for_layer_id(source.layer);
+    if (source.session != drag_source_session_id_ || !source.entry || !source.row ||
+        !item || itemWidget(item) != source.row.data() || !isEnabled() || visibility_only_ || drag_blocked_) return;
+    if (source.effect) {
+      if (reorder_layer_effect_) reorder_layer_effect_(source.layer, *source.effect, source.index, *source.effect, index);
+    } else if (reorder_smart_filter_) {
+      reorder_smart_filter_(source.layer, source.index, index);
+    }
+  });
+  event->setDropAction(Qt::MoveAction);
+  event->accept();
+}
+
 void LayerListWidget::dragEnterEvent(QDragEnterEvent* event) {
   if (drag_blocked_) {
     event->ignore();
+    return;
+  }
+  if (event->mimeData()->hasFormat(kLayerEntryReorderMimeType)) {
+    if (event->source() != this || !entry_reorder_drag_ || !isEnabled() || visibility_only_) {
+      event->ignore();
+      return;
+    }
+    event->setDropAction(Qt::MoveAction);
+    event->accept();
     return;
   }
   if (event->mimeData()->hasFormat("application/x-patchy-layer-style")) {
@@ -1767,6 +1956,10 @@ void LayerListWidget::dragEnterEvent(QDragEnterEvent* event) {
 }
 
 void LayerListWidget::dragMoveEvent(QDragMoveEvent* event) {
+  if (event->mimeData()->hasFormat(kLayerEntryReorderMimeType)) {
+    move_entry_reorder(event, event->source());
+    return;
+  }
   if (drag_blocked_) {
     event->ignore();
     return;
@@ -1836,6 +2029,7 @@ void LayerListWidget::dragMoveEvent(QDragMoveEvent* event) {
 
 void LayerListWidget::dragLeaveEvent(QDragLeaveEvent* event) {
   file_drag_paths_.clear();
+  if (entry_reorder_drag_) clear_entry_reorder_preview();
   keep_drag_anchor_selected();
   stop_auto_scroll();
   clear_drop_preview();
@@ -1908,6 +2102,10 @@ void LayerListWidget::drop_smart_filter(QDropEvent* event, const QObject* source
 }
 
 void LayerListWidget::dropEvent(QDropEvent* event) {
+  if (event->mimeData()->hasFormat(kLayerEntryReorderMimeType)) {
+    drop_entry_reorder(event, event->source());
+    return;
+  }
   if (drag_blocked_) {
     // The empty-ids fallback below reorders from the selection, so an external
     // drop while filtered must be refused outright.
@@ -2269,6 +2467,10 @@ void LayerListWidget::apply_auto_scroll_step() {
     sweep_visibility_to(visibility_sweep_pointer_);
     return;
   }
+  if (entry_reorder_drag_) {
+    update_entry_reorder_preview(last_drag_viewport_position_);
+    return;
+  }
   update_drop_preview(last_drag_viewport_position_);
   update_drop_preview_widgets();
 }
@@ -2362,7 +2564,9 @@ bool LayerListWidget::scroll_by_wheel_delta(int primary_delta, bool pixel_delta)
     return false;
   }
   scroll_bar->setValue(std::clamp(scroll_bar->value() - wheel_units, scroll_bar->minimum(), scroll_bar->maximum()));
-  if (drop_preview_.has_value()) {
+  if (entry_reorder_drag_) {
+    update_entry_reorder_preview(last_drag_viewport_position_);
+  } else if (drop_preview_.has_value()) {
     update_drop_preview(last_drag_viewport_position_);
   }
   return true;
@@ -2427,6 +2631,7 @@ bool LayerListWidget::handle_item_double_click(QListWidgetItem* item, QPoint vie
   }
 
   row_widget_drag_candidate_ = false;
+  entry_reorder_candidate_.reset();
   pending_single_select_on_release_ = false;
   drag_anchor_layer_id_.reset();
   const auto layer_id = static_cast<LayerId>(item->data(kLayerIdRole).toULongLong());

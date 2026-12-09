@@ -7012,13 +7012,21 @@ QString MainWindow::duplicate_document_title(const DocumentSession& source) cons
 }
 
 bool MainWindow::save_document() {
+  return save_document_impl(true);
+}
+
+bool MainWindow::save_document_impl(bool record_smart_object_save) {
   if (!has_active_document()) {
     show_status_error(tr("No document"));
     return false;
   }
   finish_active_text_editor();
+  const bool record_contents = record_smart_object_save && !recording_name_.isEmpty() && !playing_action_ &&
+      live_embedded_smart_object_child(session());
   MainWindowSaveHost host(*this);
-  return DocumentSaveCoordinator(host).save(session().session_id);
+  const bool saved = DocumentSaveCoordinator(host).save(session().session_id);
+  if (saved && record_contents) record_step("smartObjectSave");
+  return saved;
 }
 
 bool MainWindow::save_document_as() {

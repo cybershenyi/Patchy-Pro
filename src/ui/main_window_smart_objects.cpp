@@ -34,6 +34,7 @@
 #include "ui/localization.hpp"
 #include "ui/missing_links_dialog.hpp"
 #include "ui/network_link_trust.hpp"
+#include "ui/qt_geometry.hpp"
 #include "ui/qt_paths.hpp"
 #include "support/atomic_file_write.hpp"
 #include "ui/smart_object_render.hpp"
@@ -310,12 +311,23 @@ void MainWindow::export_smart_object_contents() {
 }
 
 void MainWindow::open_smart_object_contents() {
+  if (!has_active_document()) return;
+  const auto parent_id = session().session_id;
+  open_smart_object_contents_impl(false);
+  if (!recording_name_.isEmpty() && has_active_document() && session().smart_object_link &&
+      session().smart_object_link->parent_session_id == parent_id && live_embedded_smart_object_child(session())) {
+    record_step("smartObjectOpen");
+  }
+}
+
+void MainWindow::open_smart_object_contents_impl(bool embedded_action_only) {
   if (!has_active_document()) {
     return;
   }
-  select_only_layer_if_none_active();
-  const auto active = document().active_layer_id();
-  const auto* layer = active.has_value() ? document().find_layer(*active) : nullptr;
+  if (!embedded_action_only) select_only_layer_if_none_active();
+  const auto& doc = std::as_const(document());
+  const auto active = doc.active_layer_id();
+  const auto* layer = active.has_value() ? doc.find_layer(*active) : nullptr;
   if (layer == nullptr || !layer_is_smart_object(*layer)) {
     show_status_error(tr("Select a smart object layer first"));
     return;
@@ -334,7 +346,8 @@ void MainWindow::open_smart_object_contents() {
     return;
   }
   auto uuid = smart_object_source_uuid(*layer);
-  const auto* source = document().metadata().smart_objects.find(uuid);
+  const auto* source = doc.metadata().smart_objects.find(uuid);
+  if (embedded_action_only && (source == nullptr || source->kind != SmartObjectSourceKind::Embedded)) return;
   auto& parent_session = session();
   const auto parent_session_id = parent_session.session_id;
   const auto cmp = studio_layer_settings(*layer, "pcmp");
@@ -343,6 +356,8 @@ void MainWindow::open_smart_object_contents() {
     if (child->smart_object_link->source_uuid == uuid &&
         child->canvas->property("componentEditLayer").toULongLong() ==
             (instanceContents ? *active : 0)) {
+      // Replaying a close must not discard somebody's preexisting edits.
+      if (embedded_action_only && session_is_modified(*child)) return;
       activate_document_session(*child);
       return;
     }
@@ -384,7 +399,7 @@ void MainWindow::open_smart_object_contents() {
       contents_format != SmartObjectContentsFormat::QtImage) {
     // Contents Patchy can render but not write back (SVG and the like) can still be
     // edited in the system's app for their type (GitHub issue 620).
-    if (contents_format == SmartObjectContentsFormat::ReadOnly && !cli_automation_mode_) {
+    if (contents_format == SmartObjectContentsFormat::ReadOnly && !cli_automation_mode_ && !embedded_action_only) {
       offer_external_smart_object_edit(uuid);
       return;
     }
@@ -416,6 +431,90 @@ void MainWindow::open_smart_object_contents() {
   statusBar()->showMessage(
       resolve_modifier_names(tr("Editing smart object contents. Save (%CTRL%+S) applies them back to %1"))
           .arg(parent_title));
+}
+
+bool MainWindow::live_embedded_smart_object_child(const DocumentSession& child) {
+  if (!child.smart_object_link || child.smart_object_link->external || !child.canvas) return false;
+  const auto& link = *child.smart_object_link;
+  const auto* parent = session_with_id(link.parent_session_id);
+  if (!parent) return false;
+  const auto* source = parent->document.metadata().smart_objects.find(link.source_uuid);
+  if (!source || source->kind != SmartObjectSourceKind::Embedded || !source->file_bytes) return false;
+  const auto private_id = child.canvas->property("componentEditLayer").toULongLong();
+  const auto references_source = [&](const Layer& layer) {
+    return layer_is_smart_object(layer) && smart_object_source_uuid(layer) == link.source_uuid;
+  };
+  if (private_id) {
+    const auto* instance = parent->document.find_layer(private_id);
+    return instance && references_source(*instance);
+  }
+  const auto contains_source = [&](auto&& self, const std::vector<Layer>& layers) -> bool {
+    return std::ranges::any_of(layers, [&](const Layer& layer) {
+      return references_source(layer) || self(self, layer.children());
+    });
+  };
+  return contains_source(contains_source, parent->document.layers());
+}
+
+std::optional<bool> MainWindow::replay_smart_object_step(const QString& kind, const QVariantMap& step) {
+  if (kind != "smartObjectOpen" && kind != "smartObjectClose" && kind != "smartObjectSave" &&
+      kind != "smartObjectCrop" && kind != "smartObjectCanvasSize") return std::nullopt;
+  if (!has_active_document()) return false;
+  if (kind == "smartObjectOpen") {
+    const auto parent_id = session().session_id;
+    // Resolve against the selected layer of the current document, never the
+    // recording's layer, UUID or path. Do not open externally linked files.
+    if (session().smart_object_link && !live_embedded_smart_object_child(session())) return false;
+    open_smart_object_contents_impl(true);
+    return has_active_document() && session().session_id != parent_id &&
+        live_embedded_smart_object_child(session()) && session().smart_object_link->parent_session_id == parent_id;
+  }
+  if (!live_embedded_smart_object_child(session())) return false;
+  if (kind == "smartObjectSave") return save_document_impl(false);
+  if (kind == "smartObjectClose") {
+    const auto child_id = session().session_id;
+    const auto parent_id = session().smart_object_link->parent_session_id;
+    // Closing a child with open descendants would prompt and could act on a
+    // different tab. A recorded sequence must close its innermost child first.
+    if (preview_dialog_edit_locked() || !open_smart_object_child_sessions(child_id).empty() ||
+        !step.contains("save")) return false;
+    if (step.value("save").toBool() && !save_document_impl(false)) return false;
+    if (!has_active_document() || session().session_id != child_id ||
+        !live_embedded_smart_object_child(session())) return false;
+    return close_document_session(session(), CloseConfirmation::AlreadyConfirmed) &&
+        has_active_document() && session().session_id == parent_id;
+  }
+
+  const auto fill = step.value("fill").value<QColor>();
+  const auto mode = step.value("mode").toString();
+  if (kind == "smartObjectCrop" && mode == "perspective") {
+    const auto quad = step.value("quad").toList();
+    const int width = step.value("width").toInt();
+    const int height = step.value("height").toInt();
+    const double resolution = step.value("resolution").toDouble();
+    if (quad.size() != 8 || width <= 0 || height <= 0 || !std::isfinite(resolution) || !fill.isValid()) return false;
+    std::array<double, 8> corners{};
+    for (qsizetype i = 0; i < quad.size(); ++i) {
+      bool ok = false;
+      const auto coordinate = quad[i].toDouble(&ok);
+      if (!ok || !std::isfinite(coordinate)) return false;
+      corners[static_cast<std::size_t>(i)] = coordinate;
+    }
+    return commit_perspective_crop_impl(corners, width, height, resolution, fill);
+  }
+  const auto frame = step.value("frame").toRect();
+  if (frame.isEmpty()) return false;
+  if (kind == "smartObjectCanvasSize") {
+    if (!fill.isValid()) return false;
+    return apply_canvas_size(to_core_rect(frame), fill, step.value("cropLayers").toBool(),
+                             step.value("deleteLayers").toBool(), tr("Canvas size"));
+  }
+  if (mode == "selection") return crop_document_to_selection_rect(frame);
+  bool angle_valid = false;
+  const auto angle = step.value("angle").toDouble(&angle_valid);
+  if (!mode.isEmpty() || !fill.isValid() || !angle_valid || !std::isfinite(angle)) return false;
+  return commit_crop_rect_impl(frame, angle, fill, step.value("deletePixels").toBool(),
+                               step.value("deleteLayers").toBool());
 }
 
 void MainWindow::prompt_paint_on_smart_object(CanvasWidget* canvas, LayerId layer_id) {

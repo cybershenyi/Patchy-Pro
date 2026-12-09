@@ -75,8 +75,12 @@ The floating AI Assistant grows with the prompt. OneStep opens by default, shows
 
 The Actions dock records new pixel layers, text layers and their edits, grouping,
 solid color fills, layer styles, stack moves, Convert to Smart Object, selected editing commands, saves and exports.
-Replayed style steps open the layer's effects list. Convert to Smart Object wraps the layers or groups
-selected at playback, not the layers from the recording document.
+New layer style steps add or edit individual effects with their settings, show or hide the whole style
+or one effect, and move repeated effects of the same kind. They leave other effects alone. Adding or
+editing opens the effects list on playback. Convert to Smart Object wraps the layers or groups
+selected at playback, not the layers from the recording document. Actions can also enter the selected
+embedded Smart Object, crop or resize its canvas, and close it with or without saving. Nested contents
+return to their own parent one level at a time.
 Choose Record, name the action, work on a document, then choose Stop. Select it
 and press Play on another document. Playback uses the active layer or selection.
 Saved files use the current document name and a numbered suffix if needed.

@@ -956,7 +956,8 @@ void ui_one_step_large_two_columns_use_live_smart_object_sessions() {
     window.add_document_session(std::move(doc), title);
   };
   add_document(QStringLiteral("Independent.psd"), false);
-  add_document(QStringLiteral("Parent.psd"), true);
+  // A JPEG parent is still paired with its real Smart Object child.
+  add_document(QStringLiteral("Parent.jpg"), true);
   auto* parent_canvas = tabs->currentWidget();
   auto* layer_list = window.findChild<QListWidget*>(QStringLiteral("layerList"));
   CHECK(layer_list != nullptr);
@@ -971,8 +972,8 @@ void ui_one_step_large_two_columns_use_live_smart_object_sessions() {
     convert->trigger();
     QApplication::processEvents();
   }
-  auto edit_contents = [&](const char* name) {
-    tabs->setCurrentWidget(parent_canvas);
+  auto edit_contents = [&](QWidget* parent_widget, const char* name) {
+    tabs->setCurrentWidget(parent_widget);
     auto& parent = patchy::ui::MainWindowTestAccess::document(window);
     const auto& layers = std::as_const(parent).layers();
     const auto layer = std::find_if(layers.begin(), layers.end(), [&](const auto& item) {
@@ -983,7 +984,7 @@ void ui_one_step_large_two_columns_use_live_smart_object_sessions() {
     patchy::ui::MainWindowTestAccess::open_smart_object_contents(window);
     CHECK(patchy::ui::MainWindowTestAccess::active_session_is_smart_object_child(window));
   };
-  edit_contents("First");
+  edit_contents(parent_canvas, "First");
   auto* child_canvas = tabs->currentWidget();
   add_document(QStringLiteral("First.psb"), false);  // Same title, but not a child session.
 
@@ -1006,7 +1007,7 @@ void ui_one_step_large_two_columns_use_live_smart_object_sessions() {
   CHECK(list->property("thumbnailMode").toInt() == 0);
   CHECK(list->count() == 4);
   CHECK(list->item(0)->text() == QStringLiteral("Independent.psd"));
-  CHECK(list->item(1)->text() == QStringLiteral("Parent.psd"));
+  CHECK(list->item(1)->text() == QStringLiteral("Parent.jpg"));
   CHECK(list->item(2)->text() == QStringLiteral("First.psb"));
   CHECK(list->item(3)->text() == list->item(2)->text());
   const int single_width = list->width();
@@ -1020,7 +1021,7 @@ void ui_one_step_large_two_columns_use_live_smart_object_sessions() {
   CHECK(list->count() == 5);
   CHECK(list->item(0)->text() == QStringLiteral("Independent.psd"));
   CHECK(list->item(1)->flags() == Qt::NoItemFlags);
-  CHECK(list->item(2)->text() == QStringLiteral("Parent.psd"));
+  CHECK(list->item(2)->text() == QStringLiteral("Parent.jpg"));
   list->scrollToTop();
   const auto independent_rect = list->visualItemRect(list->item(0));
   const auto parent_rect = list->visualItemRect(list->item(2));
@@ -1038,21 +1039,21 @@ void ui_one_step_large_two_columns_use_live_smart_object_sessions() {
   click_widget_like_a_user(*list->viewport(), child_rect.center());
   CHECK(tabs->currentWidget() == child_canvas);
 
-  edit_contents("Second");
+  edit_contents(parent_canvas, "Second");
   choose_layout(2);  // Sync the newly opened PSB without waiting for the polling timer.
-  CHECK(list->count() == 5);
+  CHECK(list->count() == 7);
   CHECK(list->item(0)->text() == QStringLiteral("Independent.psd"));
-  CHECK(list->item(1)->text() == QStringLiteral("Parent.psd"));
-  CHECK(list->item(2)->text() == QStringLiteral("First.psb"));
-  CHECK(list->item(3)->text() == QStringLiteral("Second.psb"));
-  CHECK(list->item(4)->text() == QStringLiteral("First.psb"));
-  const auto first = list->visualItemRect(list->item(0));
-  const auto second = list->visualItemRect(list->item(1));
-  const auto third = list->visualItemRect(list->item(2));
-  const auto fourth = list->visualItemRect(list->item(3));
-  CHECK(first.top() == second.top() && first.right() < second.left());
-  CHECK(third.top() == fourth.top() && third.right() < fourth.left());
-  CHECK(third.left() == first.left() && third.top() > first.bottom());
+  CHECK(list->item(1)->flags() == Qt::NoItemFlags);
+  CHECK(list->item(2)->text() == QStringLiteral("Parent.jpg"));
+  CHECK(list->item(3)->text() == QStringLiteral("First.psb"));
+  CHECK(list->item(4)->text() == QStringLiteral("Second.psb"));
+  CHECK(list->item(5)->flags() == Qt::NoItemFlags);
+  CHECK(list->item(6)->text() == QStringLiteral("First.psb"));
+  const auto root = list->visualItemRect(list->item(2));
+  const auto first_child = list->visualItemRect(list->item(3));
+  const auto second_child = list->visualItemRect(list->item(4));
+  CHECK(root.top() == first_child.top() && root.right() < first_child.left());
+  CHECK(second_child.left() == root.left() && second_child.top() > root.bottom());
 
   patchy::ui::MainWindow reopened;
   show_window_empty(reopened);

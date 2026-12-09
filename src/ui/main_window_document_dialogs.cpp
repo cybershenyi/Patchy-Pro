@@ -1795,28 +1795,29 @@ void MainWindow::crop_to_selection_advanced() {
                     settings->delete_off_canvas_layers, tr("Crop"));
 }
 
-void MainWindow::apply_canvas_size(Rect frame, QColor extension_color, bool crop_layers,
+bool MainWindow::apply_canvas_size(Rect frame, QColor extension_color, bool crop_layers,
                                    bool delete_off_canvas_layers, const QString& history_label) {
   auto& doc = document();
   const auto frame_is_canvas =
       frame.x == 0 && frame.y == 0 && frame.width == doc.width() && frame.height == doc.height();
-  if (frame_is_canvas && !crop_layers && !delete_off_canvas_layers) {
-    return;
-  }
-  if (refuse_document_geometry_change()) {
-    return;
-  }
+  if (frame_is_canvas && !crop_layers && !delete_off_canvas_layers) return true;
+  if (frame.empty() || refuse_document_geometry_change()) return false;
 
   push_undo_snapshot(history_label);
   const auto deleted_layers = resize_canvas_without_history(frame, extension_color, crop_layers, delete_off_canvas_layers);
+  if (!recording_name_.isEmpty() && !playing_action_ && live_embedded_smart_object_child(session())) {
+    record_step("smartObjectCanvasSize", {{"frame", QRect(frame.x, frame.y, frame.width, frame.height)},
+        {"fill", extension_color}, {"cropLayers", crop_layers}, {"deleteLayers", delete_off_canvas_layers}});
+  }
   if (deleted_layers > 0) {
     statusBar()->showMessage(tr("Canvas %1 x %2, off-canvas layers deleted: %3")
                                  .arg(frame.width)
                                  .arg(frame.height)
                                  .arg(static_cast<int>(deleted_layers)));
-    return;
+  } else {
+    statusBar()->showMessage(tr("Canvas %1 x %2").arg(doc.width()).arg(doc.height()));
   }
-  statusBar()->showMessage(tr("Canvas %1 x %2").arg(doc.width()).arg(doc.height()));
+  return true;
 }
 
 std::size_t MainWindow::resize_canvas_without_history(Rect frame, QColor extension_color, bool crop_layers,

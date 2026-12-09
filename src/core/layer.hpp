@@ -450,6 +450,8 @@ struct LayerDropShadow {
   // Quality > Noise (descriptor 'Nose', percent 0..100): a per-pixel offset on the effect's
   // coverage before Opacity (effect_noise_coverage, render/layer_style_mask_ops.hpp).
   float noise{0.0F};
+
+  friend bool operator==(const LayerDropShadow&, const LayerDropShadow&) = default;
 };
 
 struct LayerInnerShadow {
@@ -467,6 +469,8 @@ struct LayerInnerShadow {
   // Quality > Noise (descriptor 'Nose', percent 0..100): a per-pixel offset on the effect's
   // coverage before Opacity (effect_noise_coverage, render/layer_style_mask_ops.hpp).
   float noise{0.0F};
+
+  friend bool operator==(const LayerInnerShadow&, const LayerInnerShadow&) = default;
 };
 
 // Photoshop's outer-glow Technique ('GlwT' BETE enum): Softer blurs the
@@ -496,6 +500,8 @@ struct LayerOuterGlow {
   // coverage before Opacity (effect_noise_coverage, render/layer_style_mask_ops.hpp).
   float noise{0.0F};
   std::optional<LayerStyleGradient> gradient;
+
+  friend bool operator==(const LayerOuterGlow&, const LayerOuterGlow&) = default;
 };
 
 enum class LayerInnerGlowSource {
@@ -526,6 +532,8 @@ struct LayerInnerGlow {
   // Fill: a gradient instead of the color (GitHub issue 746). Its first stop sits where the
   // glow is strongest: at the edge for an Edge glow, in the middle for a Center glow.
   std::optional<LayerStyleGradient> gradient;
+
+  friend bool operator==(const LayerInnerGlow&, const LayerInnerGlow&) = default;
 };
 
 struct LayerColorOverlay {
@@ -533,6 +541,8 @@ struct LayerColorOverlay {
   BlendMode blend_mode{BlendMode::Normal};
   RgbColor color{255, 0, 0};
   float opacity{1.0F};
+
+  friend bool operator==(const LayerColorOverlay&, const LayerColorOverlay&) = default;
 };
 
 struct LayerGradientFill {
@@ -540,6 +550,8 @@ struct LayerGradientFill {
   BlendMode blend_mode{BlendMode::Normal};
   float opacity{1.0F};
   LayerStyleGradient gradient;
+
+  friend bool operator==(const LayerGradientFill&, const LayerGradientFill&) = default;
 };
 
 enum class LayerStrokePosition {
@@ -561,6 +573,8 @@ struct LayerStroke {
   // knocks out the layer's own content and blends against the layers below.
   // On: the stroke blends over the layer's own content.
   bool overprint{false};
+
+  friend bool operator==(const LayerStroke&, const LayerStroke&) = default;
 };
 
 // Bevel & Emboss "Contour" sub-option (ebbl useShape/MpgS/AntA/Inpr).
@@ -569,6 +583,8 @@ struct LayerBevelContour {
   StyleContour contour;
   bool anti_aliased{false};
   float range{0.5F};  // Inpr percent / 100; Photoshop default 50%
+
+  friend bool operator==(const LayerBevelContour&, const LayerBevelContour&) = default;
 };
 
 // Bevel & Emboss "Texture" sub-option (ebbl useTexture + pattern keys). The
@@ -583,6 +599,8 @@ struct LayerBevelTexture {
   bool link_with_layer{true};  // Algn: anchor to the layer's fxrp reference point
   float phase_x{0.0F};         // phase Pnt, document pixels
   float phase_y{0.0F};
+
+  friend bool operator==(const LayerBevelTexture&, const LayerBevelTexture&) = default;
 };
 
 // Append-only: combo item data and the PSD enum maps ride the existing order.
@@ -622,6 +640,8 @@ struct LayerBevelEmboss {
   bool gloss_anti_aliased{false};  // antialiasGloss
   LayerBevelContour contour;
   LayerBevelTexture texture;
+
+  friend bool operator==(const LayerBevelEmboss&, const LayerBevelEmboss&) = default;
 };
 
 struct LayerSatin {
@@ -635,6 +655,8 @@ struct LayerSatin {
   bool invert{true};
   StyleContour contour;
   bool anti_aliased{false};
+
+  friend bool operator==(const LayerSatin&, const LayerSatin&) = default;
 };
 
 struct LayerPatternOverlay {
@@ -648,6 +670,8 @@ struct LayerPatternOverlay {
   bool link_with_layer{true};  // Algn: anchor to the layer's fxrp reference point
   float phase_x{0.0F};         // phase Pnt, document pixels
   float phase_y{0.0F};
+
+  friend bool operator==(const LayerPatternOverlay&, const LayerPatternOverlay&) = default;
 };
 
 struct GlobalLight {

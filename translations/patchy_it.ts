@@ -39294,6 +39294,18 @@ L&apos;operazione non può essere annullata. I file stessi non vengono eliminati
         <source>Supplemental assets…</source>
         <translation>Illustrazioni supplementari…</translation>
     </message>
+    <message>
+        <source>Select an editable Smart Object to replay this action</source>
+        <translation>Seleziona un oggetto avanzato modificabile per riprodurre questa azione</translation>
+    </message>
+    <message>
+        <source>Add Smart Filters</source>
+        <translation>Aggiungi filtri avanzati</translation>
+    </message>
+    <message>
+        <source>Added Smart Filters</source>
+        <translation>Filtri avanzati aggiunti</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

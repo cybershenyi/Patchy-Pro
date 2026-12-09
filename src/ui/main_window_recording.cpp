@@ -303,7 +303,21 @@ QString step_title(const QVariantMap &step) {
   }
   if (kind == "moveLayerOutOfFolder") return caption("Move layer out of folder", "移出编组");
   if (kind == "moveLayerByDrop") return caption("Reorder layers", "拖拽调整图层顺序");
+  if (kind == "smartObjectOpen") return MainWindow::tr("Edit Smart Object Contents");
+  if (kind == "smartObjectCrop") return MainWindow::tr("Crop");
+  if (kind == "smartObjectCanvasSize") return MainWindow::tr("Canvas size");
+  if (kind == "smartObjectSave") return caption("Save Smart Object Contents", "保存智能对象内容");
+  if (kind == "smartObjectClose")
+    return step.value("save").toBool() ? caption("Save and Close Smart Object Contents", "保存并关闭智能对象内容")
+                                      : caption("Close Smart Object Contents Without Saving", "关闭智能对象内容（不保存）");
   if (kind == "convertToSmartObject") return MainWindow::tr("Convert to Smart Object");
+  if (kind == "smartFilterAppend")
+    return step.value("label", MainWindow::tr("Add Smart Filters")).toString();
+  if (kind == "smartFilterStackVisibility")
+    return step.value("enabled").toBool() ? MainWindow::tr("Show Smart Filters") : MainWindow::tr("Hide Smart Filters");
+  if (kind == "smartFilterVisibility")
+    return step.value("enabled").toBool() ? MainWindow::tr("Show Smart Filter") : MainWindow::tr("Hide Smart Filter");
+  if (kind == "smartFilterReorder") return MainWindow::tr("Reorder Smart Filters");
   if (kind == "solid")
     return caption("Solid color layer", "纯色填充图层");
   if (kind == "editText")
@@ -314,6 +328,17 @@ QString step_title(const QVariantMap &step) {
     return caption("Create text layer", "添加文本图层");
   if (kind == "style")
     return caption("Apply layer style", "应用图层样式");
+  if (kind == "setLayerStylesVisible")
+    return step.value("enabled").toBool() ? MainWindow::tr("Show Layer Styles") : MainWindow::tr("Hide Layer Styles");
+  if (kind == "setLayerStyleGlobalLight") return caption("Set global light", "设置全局光");
+  if (kind == "setLayerStyleOptions") return caption("Set layer style options", "设置图层样式选项");
+  const auto effect = [&] { return layer_effect_display_name(static_cast<LayerStyleEffect>(step.value("effect").toInt())); };
+  if (kind == "addLayerEffect") return caption("Add %1", "添加%1").arg(effect());
+  if (kind == "editLayerEffect") return caption("Edit %1", "编辑%1").arg(effect());
+  if (kind == "deleteLayerEffect") return MainWindow::tr("Delete %1").arg(effect());
+  if (kind == "reorderLayerEffect") return caption("Reorder %1", "调整%1顺序").arg(effect());
+  if (kind == "setLayerEffectEnabled")
+    return (step.value("enabled").toBool() ? MainWindow::tr("Show %1") : MainWindow::tr("Hide %1")).arg(effect());
   if (kind == "group")
     return caption("Group selected layers", "将选中图层编组");
   if (kind == "fill")
@@ -496,13 +521,27 @@ void MainWindow::create_action_panel() {
       return;
     finish_active_text_editor();
     const auto steps = recorded_actions_.value(selected()->text(0)).toList();
-    const auto session_id = session().session_id;
+    auto expected_session_id = session().session_id;
     try {
       for (qsizetype i = 0; i < steps.size(); ++i) {
         const auto step = steps[i].toMap();
+        const auto kind = step.value("kind").toString();
         const auto replayed = [&] {
           QScopedValueRollback<bool> guard(playing_action_, true);
-          return has_active_document() && session().session_id == session_id && replay_step(step);
+          if (!has_active_document() || session().session_id != expected_session_id) return false;
+          const auto return_parent = kind == "smartObjectClose" && session().smart_object_link
+              ? session().smart_object_link->parent_session_id : std::int64_t{0};
+          if (!replay_step(step)) return false;
+          if (kind == "smartObjectOpen") {
+            if (!has_active_document()) return false;
+            const auto& child_link = session().smart_object_link;
+            if (!child_link || child_link->parent_session_id != expected_session_id) return false;
+            expected_session_id = session().session_id;
+          } else if (kind == "smartObjectClose") {
+            if (!return_parent || !has_active_document() || session().session_id != return_parent) return false;
+            expected_session_id = return_parent;
+          }
+          return true;
         }();
         if (!replayed) {
           show_status_error(
@@ -1107,6 +1146,17 @@ void MainWindow::record_layer_drop_move(const LayerDropRequest& request) {
   record_step("moveLayerByDrop", std::move(step));
 }
 
+void MainWindow::record_layer_style_action(LayerId layer_id, QString kind, QVariantMap fields) {
+  if (recording_name_.isEmpty() || playing_action_) return;
+  const auto& doc = std::as_const(document());
+  const auto* layer = doc.find_layer(layer_id);
+  if (!layer) return;
+  auto reference = action_layer_reference(*layer);
+  if (doc.active_layer_id() == layer_id) reference.insert("active", true);
+  fields.insert("target", std::move(reference));
+  record_step(std::move(kind), std::move(fields));
+}
+
 void MainWindow::record_layer_template(QString kind, const Layer &layer) {
   if (recording_name_.isEmpty() || playing_action_)
     return;
@@ -1141,6 +1191,7 @@ void MainWindow::record_file_step(const QString &path,
 }
 bool MainWindow::replay_step(const QVariantMap &s) {
   const auto kind = s.value("kind").toString();
+  if (const auto result = replay_smart_object_step(kind, s); result.has_value()) return *result;
   if (kind == "layer") {
     NewLayerSettings n;
     n.name = s.value("name").toString();
@@ -1200,6 +1251,9 @@ bool MainWindow::replay_step(const QVariantMap &s) {
     apply_layer_drop_move(request);
   } else if (kind == "convertToSmartObject") {
     return convert_to_smart_object();
+  } else if (kind == "smartFilterAppend" || kind == "smartFilterStackVisibility" ||
+             kind == "smartFilterVisibility" || kind == "smartFilterReorder") {
+    return replay_smart_filter_step(s);
   } else if (kind == "command") {
     const auto *command =
         hotkey_registry_.find_command(s.value("id").toString());
@@ -1250,6 +1304,20 @@ bool MainWindow::replay_step(const QVariantMap &s) {
     b.preserve_transparency = s.value("preserve").toBool();
     fill_active_layer_with_color(s.value("color").value<QColor>(), tr("Fill"),
                                  b, s.value("intensity").toDouble());
+  } else if (kind == "setLayerStyleGlobalLight") {
+    if (!s.contains("angle") || !s.contains("altitude")) return false;
+    const GlobalLight light{s.value("angle").toInt(), s.value("altitude").toInt()};
+    if (std::as_const(document()).metadata().global_light != light) {
+      push_undo_snapshot(tr("Layer style"));
+      document().set_global_light(light);
+    }
+  } else if (kind == "setLayerStylesVisible" || kind == "setLayerEffectEnabled" ||
+             kind == "addLayerEffect" || kind == "editLayerEffect" || kind == "deleteLayerEffect" ||
+             kind == "reorderLayerEffect" || kind == "setLayerStyleOptions") {
+    const auto& doc = std::as_const(document());
+    const auto target = s.value("target").toMap();
+    const auto id = target.value("active").toBool() ? doc.active_layer_id() : resolve_action_layer(doc, target);
+    return id && replay_layer_style_action(*id, s);
   } else if (kind == "style" || kind == "text" || kind == "editText") {
     const auto data = s.value("data").toByteArray();
     const auto sample = psd::DocumentIo::read(

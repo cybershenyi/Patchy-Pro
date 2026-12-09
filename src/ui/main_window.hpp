@@ -1090,7 +1090,7 @@ private:
   // Tabs in place of Float in Window for a floated document. Every entry acts on that
   // session, found by id when it runs.
   void populate_document_context_menu(QMenu& menu, std::int64_t session_id);
-  [[nodiscard]] bool confirm_close_session(DocumentSession& target_session);
+  [[nodiscard]] bool confirm_close_session(DocumentSession& target_session, bool* saved_smart_object = nullptr);
   // A close that walks several documents (quit, Close All, Close Others) runs inside a
   // batch: while two or more of its documents still have unsaved changes, the Save
   // changes prompt adds No to All, which discards every document still waiting in the
@@ -1111,7 +1111,8 @@ private:
     bool owns_ = false;
   };
   std::optional<CloseBatch> close_batch_;
-  [[nodiscard]] bool maybe_save_session(DocumentSession& target_session);
+  [[nodiscard]] bool maybe_save_session(DocumentSession& target_session,
+                                        bool record_smart_object_save = true);
   void refresh_document_tab_titles();
   void refresh_document_window_title();
   // Sets documentTabsInactive on the document tab bar when the current tab's
@@ -1231,7 +1232,7 @@ private:
   void trim_canvas_dialog();
   // Shared apply for Canvas Size and the advanced crop: `frame` is the new canvas in
   // current document coordinates (core `resize_canvas_to_frame`).
-  void apply_canvas_size(Rect frame, QColor extension_color, bool crop_layers, bool delete_off_canvas_layers,
+  bool apply_canvas_size(Rect frame, QColor extension_color, bool crop_layers, bool delete_off_canvas_layers,
                          const QString& history_label);
   // apply_canvas_size's work without its history step or status line (the caller pushes the
   // undo snapshot; OpenAI Expand folds it into one step with its layers). Returns the layers
@@ -1620,6 +1621,7 @@ private:
   // Status-bar summary for a font/zip drop (both the desktop and wasm paths).
   void show_user_font_drop_result(const user_fonts::AddFontsResult& result);
   bool save_document();
+  bool save_document_impl(bool record_smart_object_save);
   bool save_document_as();
   // How a save to a path may interact with the user and the session. An aggregate with
   // no member initializers on purpose: `{}` value-initializes every flag to false, and a
@@ -2009,9 +2011,12 @@ private:
       LayerId layer_id, SmartFilterKind kind,
       std::optional<std::size_t> execution_index = std::nullopt);
   void edit_smart_filter(LayerId layer_id, std::size_t execution_index);
-  void set_smart_filter_stack_enabled(LayerId layer_id, bool enabled);
-  void set_smart_filter_enabled(LayerId layer_id, std::size_t execution_index,
+  bool set_smart_filter_stack_enabled(LayerId layer_id, bool enabled);
+  bool set_smart_filter_enabled(LayerId layer_id, std::size_t execution_index,
                                 bool enabled);
+  bool replay_smart_filter_step(const QVariantMap& step);
+  bool apply_smart_filter_reorder(LayerId layer_id, std::size_t source_execution_index,
+                                  std::size_t target_execution_index);
   void set_smart_filter_mask_enabled(LayerId layer_id, bool enabled);
   enum class SmartFilterCacheEdit {
     Preserve,
@@ -2039,11 +2044,17 @@ private:
   std::vector<SmartFilterEntry> copied_smart_filters_;
   bool can_paste_smart_filters(LayerId target) const;
   void paste_smart_filters(LayerId target, std::span<const SmartFilterEntry> entries);
+  bool append_smart_filters(LayerId target, std::span<const SmartFilterEntry> entries,
+                            const QString& undo_text, const QString& status_text,
+                            bool use_selection);
   void copy_smart_filter_to_layer(LayerId source, std::size_t index, LayerId target);
   void duplicate_smart_filter(LayerId layer_id,
                               std::size_t execution_index);
   void move_smart_filter(LayerId layer_id, std::size_t execution_index,
                          int visual_direction);
+  // The target is the final execution index, not an insertion slot.
+  void reorder_smart_filter(LayerId layer_id, std::size_t source_execution_index,
+                            std::size_t target_execution_index);
   void delete_smart_filter(LayerId layer_id, std::size_t execution_index);
   void delete_smart_filter_stack(LayerId layer_id);
   // With `repeat` (Filter > Last Filter) the Look is applied without opening the gallery.
@@ -2372,6 +2383,12 @@ private:
   void sweep_layer_effect_enabled(LayerId layer_id, LayerStyleEffect effect, std::size_t index, bool enabled,
                                   std::uint64_t gesture);
   void edit_layer_effect(LayerId layer_id, LayerStyleEffect effect, std::size_t index);
+  // Same-kind instances only. Both indices are zero-based; `to_instance` is the final index.
+  bool reorder_layer_effect(LayerId layer_id, LayerStyleEffect source, std::size_t from_instance,
+                            LayerStyleEffect target, std::size_t to_instance);
+  void record_layer_style_action(LayerId layer_id, QString kind, QVariantMap fields);
+  void record_layer_style_changes(LayerId layer_id, const LayerStyle& before, const LayerStyle& after);
+  bool replay_layer_style_action(LayerId layer_id, const QVariantMap& step);
   // Removes that effect instance (one undo step; the saved PSD drops it).
   void delete_layer_effect(LayerId layer_id, LayerStyleEffect effect, std::size_t index);
   // The effect row's own right-click menu: Edit, Hide/Show, Delete.
@@ -2396,7 +2413,8 @@ private:
   bool apply_layer_effect_row_edit(LayerId layer_id, const QString& undo_text, const QString& status_text,
                                    const std::function<bool(LayerStyle&)>& edit,
                                    LayerEffectRowEdit kind = LayerEffectRowEdit::Structure,
-                                   std::uint64_t edit_run_token = 0, const QString& run_undo_text = QString());
+                                   std::uint64_t edit_run_token = 0, const QString& run_undo_text = QString(),
+                                   const PatternStore* imported_patterns = nullptr, bool expand = false);
   void copy_active_layer_style();
   void paste_layer_style_to_selected_layers();
   void delete_selected_layer_styles();
@@ -2891,6 +2909,9 @@ private:
   bool paste_svg_from_clipboard();
   void export_smart_object_contents();
   void open_smart_object_contents();
+  void open_smart_object_contents_impl(bool embedded_action_only);
+  [[nodiscard]] bool live_embedded_smart_object_child(const DocumentSession& child);
+  std::optional<bool> replay_smart_object_step(const QString& kind, const QVariantMap& step);
   // A paint tool pressed on smart-object pixels (CanvasWidget's paint-prompt
   // callback): offer Edit Contents / Rasterize / Cancel. The press itself was
   // consumed by the canvas, so Rasterize leaves the user to stroke again.
@@ -3256,6 +3277,11 @@ private:
   // Commit of the Crop tool's pending rect; may expand the canvas, and a
   // nonzero box angle straightens the rotated box.
   void commit_crop_rect(QRect rect, double angle_degrees);
+  bool commit_crop_rect_impl(QRect rect, double angle_degrees, QColor fill,
+                             bool delete_pixels, bool delete_layers);
+  bool crop_document_to_selection_rect(QRect selection);
+  bool commit_perspective_crop_impl(const std::array<double, 8>& corners, int width, int height,
+                                    double resolution, QColor fill);
   // Perspective Crop commit (GitHub issue 328): rectifies the quad (document space, TL,
   // TR, BR, BL) onto the options bar's W x H (blank: the quad's own edge lengths) and sets
   // its Resolution when one is given. One undo step.

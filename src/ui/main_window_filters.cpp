@@ -43,8 +43,10 @@
 #include "ui/update_checker.hpp"
 #include "ui/visual_filter_gallery_dialog.hpp"
 
+#include <QByteArray>
 #include <QColor>
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QFileInfo>
 #include <QMessageBox>
 #include <QMetaObject>
@@ -58,6 +60,7 @@
 #include <QString>
 #include <QStringLiteral>
 #include <QTimer>
+#include <QVariantMap>
 #include <Qt>
 #include <QtGlobal>
 
@@ -1371,6 +1374,75 @@ bool filter_applies_without_settings_dialog(const std::string& identifier) {
          identifier == "patchy.filters.auto_color";
 }
 
+QByteArray action_filter_bytes(std::span<const std::uint8_t> bytes) {
+  return QByteArray(reinterpret_cast<const char*>(bytes.data()),
+                    static_cast<qsizetype>(bytes.size()));
+}
+
+std::optional<std::size_t> appended_filter_start(
+    std::size_t existing_count, std::size_t candidate_count,
+    std::span<const std::optional<std::size_t>> sources) {
+  if (candidate_count <= existing_count || sources.size() != candidate_count) {
+    return std::nullopt;
+  }
+  for (std::size_t i = 0; i < sources.size(); ++i) {
+    if (i < existing_count ? sources[i] != i : sources[i].has_value()) {
+      return std::nullopt;
+    }
+  }
+  return existing_count;
+}
+
+QVariantMap smart_filter_action_identity(const SmartFilterEntry& entry) {
+  // Match modeled parameters without depending on state mutated by other
+  // steps, or on the localized/native row label. Never use a bare row index.
+  if (entry.kind != SmartFilterKind::Unsupported &&
+      entry.kind != SmartFilterKind::FilterGallery &&
+      entry.kind != SmartFilterKind::Liquify) {
+    auto settings = entry;
+    settings.native_name.clear();
+    settings.enabled = true;
+    settings.has_options = false;
+    settings.opacity = 1.0;
+    settings.blend_mode = BlendMode::Normal;
+    settings.foreground = {};
+    settings.background = {255, 255, 255};
+    if (const auto encoded = psd::encode_smart_filter_action_entries(std::span(&settings, 1)); encoded) {
+      return {{"settingsV1", QString::fromLatin1(QCryptographicHash::hash(
+                  action_filter_bytes(*encoded), QCryptographicHash::Sha256).toHex())}};
+    }
+  }
+  return {{"nativeClass", QString::fromStdString(entry.native_class_id)},
+          {"nativeId", entry.native_filter_id},
+          {"nativeName", QString::fromStdString(entry.native_name)}};
+}
+
+QVariantMap smart_filter_action_selector(const SmartFilterStack& stack, std::size_t index) {
+  const auto identity = smart_filter_action_identity(stack.entries[index]);
+  qulonglong occurrence = 0;
+  for (std::size_t i = index + 1; i < stack.entries.size(); ++i) {
+    if (smart_filter_action_identity(stack.entries[i]) == identity) ++occurrence;
+  }
+  return {{"identity", identity}, {"fromVisualTop", occurrence}};
+}
+
+std::optional<std::size_t> resolve_smart_filter_action_selector(
+    const SmartFilterStack& stack, const QVariantMap& selector) {
+  const auto identity = selector.value("identity").toMap();
+  bool ok = false;
+  auto occurrence = selector.value("fromVisualTop").toULongLong(&ok);
+  if (identity.isEmpty() || !ok || occurrence >= stack.entries.size()) {
+    return std::nullopt;
+  }
+  for (std::size_t i = stack.entries.size(); i > 0; --i) {
+    if (smart_filter_action_identity(stack.entries[i - 1]) == identity) {
+      if (occurrence == 0) return i - 1;
+      --occurrence;
+    }
+  }
+  return std::nullopt;
+}
+
 }  // namespace
 
 SmartFilterMask new_smart_filter_stack_mask(const Document& document,
@@ -1537,6 +1609,11 @@ bool MainWindow::commit_smart_filter_stack_edit(
                                ? psd::SmartFilterDescriptorAction::Replace
                                : psd::SmartFilterDescriptorAction::Remove;
   descriptor_edit.stack = candidate.has_value() ? &*candidate : nullptr;
+  const auto existing_count = current != nullptr ? current->entries.size() : 0U;
+  const auto recorded_append = canvas_ == target_canvas && !before_mutation &&
+                                       !recording_name_.isEmpty() && !playing_action_ && candidate
+                                   ? appended_filter_start(existing_count, candidate->entries.size(), entry_sources)
+                                   : std::nullopt;
   descriptor_edit.entry_sources = std::move(entry_sources);
   std::vector<std::pair<std::size_t, std::vector<std::uint8_t>>>
       regenerated_blocks;
@@ -1584,6 +1661,13 @@ bool MainWindow::commit_smart_filter_stack_edit(
     return false;
   }
 
+  QString recorded_entries;
+  if (recorded_append) {
+    if (const auto payload = psd::encode_smart_filter_action_entries(
+            std::span(candidate->entries).subspan(*recorded_append)); payload) {
+      recorded_entries = QString::fromLatin1(action_filter_bytes(*payload).toBase64());
+    }
+  }
   const auto old_bounds = layer->bounds();
   if (before_mutation) {
     if (!before_mutation()) {
@@ -1605,7 +1689,7 @@ bool MainWindow::commit_smart_filter_stack_edit(
   }
   doc.metadata().smart_filter_effects = std::move(filter_effects);
   if (candidate.has_value()) {
-    if (current == nullptr || candidate->entries.size() > current->entries.size()) {
+    if (creating_stack || candidate->entries.size() > existing_count) {
       // A filter added to a closed list opens it, so the new row shows (issue 361).
       target_session.collapsed_smart_filters.erase(layer_id);
     }
@@ -1634,6 +1718,9 @@ bool MainWindow::commit_smart_filter_stack_edit(
       to_qrect(old_bounds).united(to_qrect(new_bounds)));
   if (!status_text.isEmpty()) {
     statusBar()->showMessage(status_text);
+  }
+  if (!recorded_entries.isEmpty()) {
+    record_step("smartFilterAppend", {{"label", undo_text}, {"entries", std::move(recorded_entries)}});
   }
   return true;
 }
@@ -2164,77 +2251,82 @@ void MainWindow::edit_smart_filter(LayerId layer_id,
   }
 }
 
-void MainWindow::set_smart_filter_stack_enabled(LayerId layer_id,
-                                                bool enabled) {
+bool MainWindow::set_smart_filter_stack_enabled(LayerId layer_id, bool enabled) {
   if (!has_active_document() || canvas_ == nullptr) {
-    return;
+    return false;
   }
   if (layer_id_locks_image_pixels(layer_id)) {
     show_status_error(tr("Layer pixels are locked."));
     refresh_layer_list();
-    return;
+    return false;
   }
-  auto& doc = document();
-  auto* layer = doc.find_layer(layer_id);
+  const auto* layer = std::as_const(document()).find_layer(layer_id);
   const auto* current = layer != nullptr ? layer->smart_filter_stack() : nullptr;
-  if (layer == nullptr || current == nullptr || !current->native_shape_supported ||
-      current->enabled == enabled ||
+  if (current == nullptr || !current->native_shape_supported ||
       !smart_object_lock_allows_smart_filter_edits(smart_object_lock_reason(*layer))) {
-    return;
+    return false;
   }
+  if (current->enabled == enabled) return true;
   auto candidate = *current;
   candidate.enabled = enabled;
   if (smart_filter_stack_support(candidate) != SmartFilterStackSupport::Supported) {
     show_status_error(smart_filter_unmodeled_show_message());
     refresh_layer_list();
-    return;
+    return false;
   }
   if (!commit_smart_filter_stack_edit(
           layer_id, std::move(candidate), {},
           enabled ? tr("Show Smart Filters") : tr("Hide Smart Filters"),
           enabled ? tr("Smart Filters shown") : tr("Smart Filters hidden"))) {
-    show_status_error(
-        tr("This Smart Filter descriptor cannot be edited safely"));
+    show_status_error(tr("This Smart Filter descriptor cannot be edited safely"));
     refresh_layer_list();
+    return false;
   }
+  record_step("smartFilterStackVisibility", {{"enabled", enabled}});
+  return true;
 }
 
-void MainWindow::set_smart_filter_enabled(LayerId layer_id,
+bool MainWindow::set_smart_filter_enabled(LayerId layer_id,
                                           std::size_t execution_index,
                                           bool enabled) {
   if (!has_active_document() || canvas_ == nullptr) {
-    return;
+    return false;
   }
   if (layer_id_locks_image_pixels(layer_id)) {
     show_status_error(tr("Layer pixels are locked."));
     refresh_layer_list();
-    return;
+    return false;
   }
-  auto& doc = document();
-  auto* layer = doc.find_layer(layer_id);
+  const auto* layer = std::as_const(document()).find_layer(layer_id);
   const auto* current = layer != nullptr ? layer->smart_filter_stack() : nullptr;
-  if (layer == nullptr || current == nullptr || !current->native_shape_supported ||
+  if (current == nullptr || !current->native_shape_supported ||
       execution_index >= current->entries.size() ||
-      current->entries[execution_index].enabled == enabled ||
       !smart_object_lock_allows_smart_filter_edits(smart_object_lock_reason(*layer))) {
-    return;
+    return false;
   }
+  if (current->entries[execution_index].enabled == enabled) return true;
   auto candidate = *current;
   candidate.entries[execution_index].enabled = enabled;
   if (smart_filter_stack_support(candidate) != SmartFilterStackSupport::Supported) {
     show_status_error(enabled ? smart_filter_unmodeled_show_message()
                               : smart_filter_unmodeled_left_running_message());
     refresh_layer_list();
-    return;
+    return false;
   }
+  const auto selector = !recording_name_.isEmpty() && !playing_action_
+      ? smart_filter_action_selector(*current, execution_index) : QVariantMap{};
   if (!commit_smart_filter_stack_edit(
           layer_id, std::move(candidate), {},
           enabled ? tr("Show Smart Filter") : tr("Hide Smart Filter"),
           enabled ? tr("Smart Filter shown") : tr("Smart Filter hidden"))) {
-    show_status_error(
-        tr("This Smart Filter descriptor cannot be edited safely"));
+    show_status_error(tr("This Smart Filter descriptor cannot be edited safely"));
     refresh_layer_list();
+    return false;
   }
+  if (!selector.isEmpty()) {
+    record_step("smartFilterVisibility", {{"filter", selector}, {"enabled", enabled}});
+  }
+  return true;
 }
 
 void MainWindow::set_smart_filter_mask_enabled(LayerId layer_id,
@@ -2318,21 +2410,27 @@ bool MainWindow::can_paste_smart_filters(LayerId target) const {
 }
 
 void MainWindow::paste_smart_filters(LayerId target, std::span<const SmartFilterEntry> entries) {
+  append_smart_filters(target, entries, tr("Paste Smart Filters"), tr("Pasted Smart Filters"), false);
+}
+
+bool MainWindow::append_smart_filters(LayerId target, std::span<const SmartFilterEntry> entries,
+                                      const QString& undo_text, const QString& status_text,
+                                      bool use_selection) {
   if (entries.empty() || !can_paste_smart_filters(target)) {
-    return;
+    return false;
   }
   const auto* current = std::as_const(document()).find_layer(target)->smart_filter_stack();
   SmartFilterStack candidate;
   if (current) {
     candidate = *current;
   } else {
-    candidate.mask = new_smart_filter_stack_mask(document(), nullptr);
+    candidate.mask = new_smart_filter_stack_mask(document(), use_selection ? canvas_ : nullptr);
   }
   const auto existing_count = candidate.entries.size();
   constexpr std::size_t max_entries = 64;
-  if (existing_count + entries.size() > max_entries) {
+  if (entries.size() > max_entries || existing_count > max_entries - entries.size()) {
     show_status_error(tr("Too many Smart Filters"));
-    return;
+    return false;
   }
   candidate.entries.insert(candidate.entries.end(), entries.begin(), entries.end());
   std::vector<std::optional<std::size_t>> sources(candidate.entries.size());
@@ -2340,9 +2438,11 @@ void MainWindow::paste_smart_filters(LayerId target, std::span<const SmartFilter
     sources[index] = index;
   }
   if (!commit_smart_filter_stack_edit(target, std::move(candidate), std::move(sources),
-                                     tr("Paste Smart Filters"), tr("Pasted Smart Filters"))) {
+                                     undo_text, status_text)) {
     show_status_error(tr("This Smart Filter descriptor cannot be edited safely"));
+    return false;
   }
+  return true;
 }
 
 void MainWindow::copy_smart_filter_to_layer(LayerId source, std::size_t index, LayerId target) {
@@ -2412,24 +2512,102 @@ void MainWindow::move_smart_filter(LayerId layer_id,
                           : execution_index == 0U
                                 ? current->entries.size()
                                 : execution_index - 1U;
-  if (target >= current->entries.size()) {
-    return;
+  reorder_smart_filter(layer_id, execution_index, target);
+}
+
+void MainWindow::reorder_smart_filter(LayerId layer_id, std::size_t source_execution_index,
+                                     std::size_t target_execution_index) {
+  apply_smart_filter_reorder(layer_id, source_execution_index, target_execution_index);
+}
+
+bool MainWindow::apply_smart_filter_reorder(LayerId layer_id, std::size_t source,
+                                           std::size_t target) {
+  if (!has_active_document()) return false;
+  const auto* layer = std::as_const(document()).find_layer(layer_id);
+  const auto* current = layer != nullptr ? layer->smart_filter_stack() : nullptr;
+  if (current == nullptr || current->support != SmartFilterStackSupport::Supported ||
+      source >= current->entries.size() || target >= current->entries.size()) {
+    return false;
   }
+  if (source == target) return true;
   auto candidate = *current;
-  std::swap(candidate.entries[execution_index], candidate.entries[target]);
   std::vector<std::optional<std::size_t>> sources;
   sources.reserve(current->entries.size());
   for (std::size_t index = 0; index < current->entries.size(); ++index) {
     sources.emplace_back(index);
   }
-  std::swap(sources[execution_index], sources[target]);
+  const auto rotate_entry = [source, target](auto& list) {
+    const auto from = list.begin() + static_cast<std::ptrdiff_t>(source);
+    const auto to = list.begin() + static_cast<std::ptrdiff_t>(target);
+    if (source < target) {
+      std::rotate(from, from + 1, to + 1);
+    } else {
+      std::rotate(to, from, from + 1);
+    }
+  };
+  rotate_entry(candidate.entries);
+  rotate_entry(sources);
+  QVariantMap step;
+  if (!recording_name_.isEmpty() && !playing_action_) {
+    step = {{"filter", smart_filter_action_selector(*current, source)},
+            {"anchor", smart_filter_action_selector(*current, target)},
+            {"after", source < target}};
+  }
   if (!commit_smart_filter_stack_edit(
           layer_id, std::move(candidate), std::move(sources),
           tr("Reorder Smart Filters"), tr("Reordered Smart Filters"))) {
-    show_status_error(
-        tr("This Smart Filter descriptor cannot be edited safely"));
+    show_status_error(tr("This Smart Filter descriptor cannot be edited safely"));
     refresh_layer_list();
+    return false;
   }
+  if (!step.isEmpty()) record_step("smartFilterReorder", std::move(step));
+  return true;
+}
+
+bool MainWindow::replay_smart_filter_step(const QVariantMap& step) {
+  if (!has_active_document() || canvas_ == nullptr || preview_dialog_edit_locked()) return false;
+  const auto& doc = std::as_const(document());
+  const auto id = doc.active_layer_id();
+  const auto* layer = id ? doc.find_layer(*id) : nullptr;
+  if (layer == nullptr || !layer_is_smart_object(*layer)) {
+    show_status_error(tr("Select an editable Smart Object to replay this action"));
+    return false;
+  }
+  const auto kind = step.value("kind").toString();
+  if (kind == "smartFilterAppend") {
+    const auto edit_target = canvas_->layer_edit_target();
+    if (canvas_->quick_mask_active() || edit_target == CanvasWidget::LayerEditTarget::DocumentChannel ||
+        CanvasWidget::is_component_preview(edit_target)) return false;
+    const auto encoded = step.value("entries").toString();
+    if (encoded.size() > 4 * ((1024 * 1024 + 2) / 3)) return false;
+    const auto bytes = QByteArray::fromBase64Encoding(encoded.toLatin1(), QByteArray::AbortOnBase64DecodingErrors);
+    if (!bytes) return false;
+    const auto entries = psd::decode_smart_filter_action_entries(std::span(
+        reinterpret_cast<const std::uint8_t*>(bytes.decoded.constData()),
+        static_cast<std::size_t>(bytes.decoded.size())));
+    return entries && append_smart_filters(*id, *entries, tr("Add Smart Filters"),
+                                           tr("Added Smart Filters"), true);
+  }
+  const auto* stack = layer->smart_filter_stack();
+  if (stack == nullptr) return false;
+  if (kind == "smartFilterStackVisibility") {
+    return step.contains("enabled") && set_smart_filter_stack_enabled(*id, step.value("enabled").toBool());
+  }
+  const auto source = resolve_smart_filter_action_selector(*stack, step.value("filter").toMap());
+  if (!source) return false;
+  if (kind == "smartFilterVisibility") {
+    return step.contains("enabled") && set_smart_filter_enabled(*id, *source, step.value("enabled").toBool());
+  }
+  if (kind == "smartFilterReorder" && step.contains("after")) {
+    const auto anchor = resolve_smart_filter_action_selector(*stack, step.value("anchor").toMap());
+    if (!anchor || *anchor == *source) return false;
+    // Removing the source first shifts the anchor if it was later in execution
+    // order; then insert before/after without changing other entries' order.
+    const auto target = *anchor - (*source < *anchor ? 1U : 0U) +
+                        (step.value("after").toBool() ? 1U : 0U);
+    return apply_smart_filter_reorder(*id, *source, target);
+  }
+  return false;
 }
 
 void MainWindow::delete_smart_filter(LayerId layer_id,

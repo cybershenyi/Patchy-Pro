@@ -39862,6 +39862,18 @@ Y: %2
         <source>Supplemental assets…</source>
         <translation>مواد إضافية…</translation>
     </message>
+    <message>
+        <source>Select an editable Smart Object to replay this action</source>
+        <translation>حدد كائنًا ذكيًا قابلاً للتحرير لتشغيل هذا الإجراء</translation>
+    </message>
+    <message>
+        <source>Add Smart Filters</source>
+        <translation>إضافة عوامل تصفية ذكية</translation>
+    </message>
+    <message>
+        <source>Added Smart Filters</source>
+        <translation>أُضيفت عوامل التصفية الذكية</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

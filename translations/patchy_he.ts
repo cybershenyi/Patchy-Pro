@@ -39294,6 +39294,18 @@ Y: %2
         <source>Supplemental assets…</source>
         <translation>חומרים נוספים…</translation>
     </message>
+    <message>
+        <source>Select an editable Smart Object to replay this action</source>
+        <translation>יש לבחור אובייקט חכם הניתן לעריכה כדי להפעיל פעולה זו</translation>
+    </message>
+    <message>
+        <source>Add Smart Filters</source>
+        <translation>הוספת מסננים חכמים</translation>
+    </message>
+    <message>
+        <source>Added Smart Filters</source>
+        <translation>המסננים החכמים נוספו</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>

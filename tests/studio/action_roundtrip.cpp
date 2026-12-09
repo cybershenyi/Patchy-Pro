@@ -37,7 +37,9 @@
 #include "core/vector_shape.hpp"
 #include "psd/psd_document_io.hpp"
 #include "psd/psd_text_runs.hpp"
+#include "render/compositor.hpp"
 #include "ui/app_settings.hpp"
+#include <algorithm>
 #include "ui/hotkey_editor.hpp"
 #include "ui/hotkey_sets.hpp"
 #include "ui/appearance_properties.hpp"
@@ -1978,6 +1980,120 @@ public:
     (void)file;
 #endif
   }
+  static void check_recorded_smart_object_child_sessions() {
+    MainWindow w;
+    w.show();
+    const auto make_parent = [&](const QString& title, int depth) {
+      Document parent(64, 48, PixelFormat::rgba8());
+      PixelBuffer pixels(64, 48, parent.format());
+      pixels.clear(255);
+      const auto id = parent.add_pixel_layer(title.toStdString(), std::move(pixels)).id();
+      w.add_document_session(std::move(parent), title);
+      w.select_layers_in_layer_list({id}, id);
+      for (int level = 0; level < depth; ++level) {
+        require(w.convert_to_smart_object(), "make embedded PSB level");
+      }
+      return w.session().session_id;
+    };
+    const auto open_child = [&](std::int64_t parent_id) {
+      w.open_smart_object_contents();
+      require(w.session().session_id != parent_id && w.session().smart_object_link &&
+                  w.session().smart_object_link->parent_session_id == parent_id,
+              "Edit Contents activates a real child of the current session");
+      return w.session().session_id;
+    };
+    const auto close_child = [&](std::int64_t parent_id, QMessageBox::StandardButton answer) {
+      bool answered = false;
+      QTimer confirm;
+      QObject::connect(&confirm, &QTimer::timeout, &w, [&] {
+        if (auto* prompt = w.findChild<QMessageBox*>("saveChangesMessageBox"); prompt && prompt->isVisible()) {
+          if (auto* button = prompt->button(answered ? QMessageBox::Cancel : answer)) {
+            answered = true;
+            button->click();
+          }
+        }
+      });
+      confirm.start(5);
+      require(w.close_active_document() && answered && w.session().session_id == parent_id,
+              "confirmed close returns to the immediate live parent");
+    };
+    const auto original_id = make_parent("Record nested child action", 2);
+    auto* tree = w.findChild<QTreeWidget*>("studioActionList");
+    auto* record = w.findChild<QPushButton*>("actionRecordButton");
+    auto* stop = w.findChild<QPushButton*>("actionStopButton");
+    auto* play = w.findChild<QPushButton*>("actionPlayButton");
+    require(tree && record && stop && play, "Actions dock controls");
+    const QString name = QStringLiteral("Nested embedded contents QA");
+    tree->setCurrentItem(nullptr);
+    QTimer::singleShot(0, &w, [name] {
+      if (auto* dialog = qobject_cast<QInputDialog*>(QApplication::activeModalWidget())) {
+        dialog->setTextValue(name);
+        dialog->accept();
+      }
+    });
+    record->click();
+    require(w.recording_name_ == name, "start nested recording");
+    const auto outer_id = open_child(original_id);
+    (void)open_child(outer_id);
+    w.commit_crop_rect(QRect(2, 3, 40, 30), 0.0);
+    require(w.apply_canvas_size(Rect{-1, -2, 44, 34}, QColor(Qt::white), false, false,
+                                MainWindow::tr("Canvas size")), "expand the cropped child");
+    close_child(outer_id, QMessageBox::Save);
+    (void)open_child(outer_id);
+    require(w.document().width() == 44 && w.document().height() == 34, "save committed crop and expansion");
+    w.commit_crop_rect(QRect(0, 0, 15, 12), 0.0);
+    close_child(outer_id, QMessageBox::Discard);
+    require(w.save_document() && !w.session_is_modified(w.session()), "explicit Save commits the outer contents");
+    require(w.close_active_document() && w.session().session_id == original_id, "clean close goes back to root");
+    stop->click();
+
+    auto* action_item = tree->currentItem();
+    const auto steps = w.recorded_actions_.value(name).toList();
+    require(action_item && action_item->childCount() == 10 && steps.size() == 10, "ten scoped steps recorded");
+    require(steps[0].toMap() == QVariantMap{{"kind", "smartObjectOpen"}} &&
+                steps[1].toMap() == steps[0].toMap() &&
+                steps[4].toMap() == QVariantMap{{"kind", "smartObjectClose"}, {"save", true}} &&
+                steps[7].toMap() == QVariantMap{{"kind", "smartObjectClose"}, {"save", false}} &&
+                steps[8].toMap() == QVariantMap{{"kind", "smartObjectSave"}} &&
+                steps[9].toMap() == steps[7].toMap(),
+            "session transitions contain no persisted IDs, paths or source UUIDs");
+    const auto playback_id = make_parent("Play on independent nested objects", 2);
+    const auto undo_count = w.session().history.undo_stack().size();
+    tree->setCurrentItem(action_item);
+    play->click();
+    require(w.session().session_id == playback_id && w.document().width() == 64 && w.document().height() == 48 &&
+                w.session().history.undo_stack().size() == undo_count + 1 &&
+                w.open_smart_object_child_sessions(playback_id).empty(),
+            "playback commits to the correct parent and leaves the parent canvas unchanged");
+    const auto replay_outer_id = open_child(playback_id);
+    const auto replay_inner_id = open_child(replay_outer_id);
+    require(w.document().width() == 44 && w.document().height() == 34,
+            "the re-encoded nested PSB has the saved size, not the discarded size");
+    w.commit_crop_rect(QRect(0, 0, 10, 8), 0.0);
+    auto* playback_parent = w.session_with_id(playback_id);
+    require(playback_parent, "playback parent stays open");
+    w.activate_document_session(*playback_parent);
+    play->click();
+    const auto* dirty_open_child = w.session_with_id(replay_inner_id);
+    require(w.session().session_id == replay_outer_id && dirty_open_child &&
+                w.session_is_modified(*dirty_open_child) && dirty_open_child->document.width() == 10,
+            "playback never takes over and discards a preexisting dirty child");
+
+    const auto shallow_id = make_parent("Nested target is missing", 1);
+    tree->setCurrentItem(action_item);
+    play->click();
+    require(w.session().smart_object_link && w.session().smart_object_link->parent_session_id == shallow_id &&
+                !w.session_is_modified(w.session()) && w.document().width() == 64 && w.document().height() == 48,
+            "missing nested Smart Object stops before crop, resize or close touches the wrong tab");
+    const auto raster_id = make_parent("No Smart Object selection", 0);
+    tree->setCurrentItem(action_item);
+    play->click();
+    require(w.session().session_id == raster_id && w.open_smart_object_child_sessions(raster_id).empty() &&
+                !w.replay_step(steps[2].toMap()) && !w.replay_step(steps[4].toMap()),
+            "missing entry and orphaned child steps leave the current raster document alone");
+    std::cout << "PASS recorded nested Smart Object contents, crop, canvas expansion, save and discard\n";
+  }
+
   static void check_smart_edges(const QString& dir) {
     QImage input(40,36,QImage::Format_RGBA8888);
     input.fill(QColor(255,255,255,0));
@@ -6647,6 +6763,130 @@ public:
     std::cout << "PASS filter focus in light and dark, fractional radius, Cancel and existing filter values\n";
   }
 
+  static void check_recorded_layer_style_actions() {
+    MainWindow w;
+    const auto pixel_format = PixelFormat::rgba8();
+    const std::string pattern_id = "ca6b20ac-76ac-4471-810e-240f30248efe";
+    PixelBuffer pixels(24, 24, pixel_format);
+    pixels.clear(255);
+    PixelBuffer recorded_tile(2, 2, pixel_format);
+    recorded_tile.clear(255);
+    Document source(24, 24, pixel_format);
+    const auto artwork = source.add_pixel_layer("Record here", pixels).id();
+    const auto palette = source.add_pixel_layer("Effect palette", pixels).id();
+    auto& palette_style = source.find_layer(palette)->layer_style();
+    const RgbColor blue{20, 50, 220};
+    palette_style.color_overlays.push_back({true, BlendMode::Normal, blue, 1.0F});
+    LayerPatternOverlay overlay;
+    overlay.enabled = true;
+    overlay.pattern_name = "Recorded tile";
+    overlay.pattern_id = pattern_id;
+    overlay.scale = 1.5F;
+    palette_style.pattern_overlays.push_back(overlay);
+    source.metadata().patterns.adopt({pattern_id, overlay.pattern_name, recorded_tile});
+    w.add_document_session(std::move(source), "Record effect actions");
+    w.show();
+    w.select_layers_in_layer_list({artwork}, artwork);
+    w.recording_name_ = "Layer effect actions QA";
+    const auto dialog_edit = [&](LayerStyleEffect effect, const char* control, int value, bool accept = true) {
+      bool found = false;
+      QTimer::singleShot(0, &w, [&] {
+        auto* dialog = w.findChild<QDialog*>("patchyLayerStyleDialog");
+        if (!dialog) return;
+        auto* spin = dialog->findChild<QSpinBox*>(QString::fromLatin1(control));
+        found = spin != nullptr;
+        if (spin) spin->setValue(value);
+        dialog->done(found && accept ? QDialog::Accepted : QDialog::Rejected);
+      });
+      w.edit_active_layer_style(effect);
+      require(found, control);
+    };
+    dialog_edit(LayerStyleEffect::Stroke, "layerStyleStrokeSizeSpin", 14, false);
+    dialog_edit(LayerStyleEffect::Stroke, "layerStyleStrokeSizeSpin", 9);
+    dialog_edit(LayerStyleEffect::DropShadow, "layerStyleDropShadowDistanceSpin", 21);
+    dialog_edit(LayerStyleEffect::ColorOverlay, "layerStyleColorOverlayOpacitySpin", 61);
+    w.copy_layer_effect_to(palette, artwork, LayerStyleEffect::ColorOverlay, 0);
+    w.copy_layer_effect_to(palette, artwork, LayerStyleEffect::PatternOverlay, 0);
+    w.set_layer_effects_visible(artwork, false);
+    w.set_layer_effects_visible(artwork, false); // no-op
+    w.set_layer_effects_visible(artwork, true);
+    w.set_layer_effect_enabled(artwork, LayerStyleEffect::Stroke, 0, false);
+    w.set_layer_effect_enabled(artwork, LayerStyleEffect::Stroke, 0, true);
+    require(!w.reorder_layer_effect(artwork, LayerStyleEffect::ColorOverlay, 0, LayerStyleEffect::Stroke, 0),
+            "cross-kind reorder refused");
+    require(w.reorder_layer_effect(artwork, LayerStyleEffect::ColorOverlay, 0, LayerStyleEffect::ColorOverlay, 1),
+            "move a real repeated effect");
+    w.recording_name_.clear();
+    const auto steps = w.recorded_actions_.value("Layer effect actions QA").toList();
+    QStringList kinds;
+    for (const auto& step : steps) kinds.push_back(step.toMap().value("kind").toString());
+    const auto step_list = QStringLiteral("Expected 10 style-only steps (no implicit selection, cancel or no-op); recorded: %1")
+                               .arg(kinds.join(QStringLiteral(", "))).toStdString();
+    require(steps.size() == 10, step_list.c_str());
+    for (int i = 0; i < 5; ++i) {
+      require(steps[i].toMap().value("kind") == "addLayerEffect" && !steps[i].toMap().value("data").toByteArray().isEmpty(),
+              "each add has its own effect payload");
+    }
+    require(steps[5].toMap().value("kind") == "setLayerStylesVisible" &&
+            steps[7].toMap().value("kind") == "setLayerEffectEnabled" &&
+            steps[9].toMap().value("kind") == "reorderLayerEffect" &&
+            !steps[5].toMap().contains("data") && !steps[7].toMap().contains("data") && !steps[9].toMap().contains("data"),
+            "eyes and reorder do not carry a replacement stack");
+
+    Document destination(24, 24, pixel_format);
+    const auto target = destination.add_pixel_layer("Different playback layer", pixels).id();
+    auto& initial = destination.find_layer(target)->layer_style();
+    const LayerColorOverlay unrelated{true, BlendMode::Normal, {30, 190, 80}, 0.25F};
+    initial.color_overlays.push_back(unrelated);
+    initial.vector_mask_hides_effects = true;
+    PixelBuffer existing_tile(2, 2, pixel_format);
+    existing_tile.clear(0);
+    for (int y = 0; y < 2; ++y) for (int x = 0; x < 2; ++x) existing_tile.pixel(x, y)[3] = 255;
+    // An unrelated pattern overlay owns this ID, but has different pixels.
+    auto existing_overlay = overlay;
+    existing_overlay.enabled = false;
+    initial.pattern_overlays.push_back(existing_overlay);
+    destination.metadata().patterns.adopt({pattern_id, "Different tile", existing_tile});
+    w.add_document_session(std::move(destination), "Replay effect actions");
+    w.select_layers_in_layer_list({target}, target);
+    const auto style = [&]() -> const LayerStyle& { return std::as_const(w).document().find_layer(target)->layer_style(); };
+    for (qsizetype i = 0; i < steps.size() - 1; ++i) {
+      require(w.replay_step(steps[i].toMap()), "play individual style action");
+      if (i == 5) require(!style().effects_visible && style().strokes[0].enabled, "master hide leaves effect flags alone");
+      if (i == 7) require(style().effects_visible && !style().strokes[0].enabled, "effect hide leaves the master on");
+    }
+    require(style().strokes.size() == 1 && style().strokes[0].size == 9 && style().strokes[0].enabled &&
+            style().drop_shadows.size() == 1 && style().drop_shadows[0].distance == 21 &&
+            style().color_overlays.size() == 3 && std::abs(style().color_overlays[0].opacity - 0.61F) < 0.001F,
+            "dialog parameters round trip without losing the destination overlay");
+    require(style().pattern_overlays.size() == 2 && style().pattern_overlays[0].scale == 1.5F &&
+            style().pattern_overlays[0].pattern_id != pattern_id && style().pattern_overlays[1] == existing_overlay,
+            "recorded pattern is imported without replacing a colliding tile");
+    const auto& patterns = std::as_const(w).document().metadata().patterns;
+    const auto* imported = patterns.find(style().pattern_overlays[0].pattern_id);
+    require(imported && std::ranges::equal(imported->tile.data(), std::as_const(recorded_tile).data()) &&
+            std::ranges::equal(patterns.find(pattern_id)->tile.data(), std::as_const(existing_tile).data()),
+            "original and recorded pattern pixels both survive");
+    require(style().vector_mask_hides_effects && style().color_overlays.back() == unrelated,
+            "unrelated blending options and effects are unchanged");
+
+    const auto composite_before = Compositor{}.flatten_rgb8(std::as_const(w).document());
+    require(w.replay_step(steps.last().toMap()) && style().color_overlays.front().color == blue,
+            "reorder moves the destination's same-kind instance, not a snapshot from recording");
+    const auto composite_after = Compositor{}.flatten_rgb8(std::as_const(w).document());
+    require(!std::ranges::equal(composite_before.data(), composite_after.data()), "same-kind order affects rendering");
+    w.undo();
+    require(style().color_overlays[1].color == blue, "reorder has a single undo step");
+    w.redo();
+    const auto reopened = psd::DocumentIo::read(psd::DocumentIo::write_layered_rgb8(w.session().document_for_write()));
+    require(reopened.layers().size() == 1 && reopened.layers()[0].layer_style().color_overlays.size() == 3 &&
+            reopened.layers()[0].layer_style().color_overlays.front().color == blue,
+            "same-kind reorder survives PSD reopen");
+    const auto composite_reopened = Compositor{}.flatten_rgb8(reopened);
+    require(std::ranges::equal(composite_after.data(), composite_reopened.data()), "reopened document renders in the saved order");
+    std::cout << "PASS layer effect action parameters, eyes, pattern imports and repeated effect order\n";
+  }
+
   static void check_recorded_layer_moves() {
     MainWindow w;
     Document doc(64, 48, PixelFormat::rgba8());
@@ -8468,6 +8708,10 @@ int main(int argc, char **argv) {
     if(argc==2 && QByteArray(argv[1])=="--check-ocr-bursts"){patchy::ui::StudioActionTest::check_ocr_bursts();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-release-panels"){patchy::ui::StudioActionTest::check_release_panels();return 0;}
     if(argc==3 && QByteArray(argv[1])=="--check-calibrated-amount"){patchy::ui::StudioActionTest::check_calibrated_amount(QString::fromLocal8Bit(argv[2]));return 0;}
+    if (argc == 2 && QByteArray(argv[1]) == "--check-recorded-smart-object-child-sessions") {
+      patchy::ui::StudioActionTest::check_recorded_smart_object_child_sessions();
+      return 0;
+    }
     if(argc==2 && QByteArray(argv[1])=="--check-smart-edges"){patchy::ui::StudioActionTest::check_smart_edges(tmp.path());return 0;}
 #ifdef Q_OS_MACOS
     if (argc == 2 && QByteArray(argv[1]) == "--check-dropped-image-rename-lifetime") {
@@ -8539,6 +8783,10 @@ int main(int argc, char **argv) {
     }
     if (argc == 2 && QByteArray(argv[1]) == "--check-filter-initial-values") {
       patchy::ui::StudioActionTest::check_filter_initial_values();
+      return 0;
+    }
+    if (argc == 2 && QByteArray(argv[1]) == "--check-recorded-layer-style-actions") {
+      patchy::ui::StudioActionTest::check_recorded_layer_style_actions();
       return 0;
     }
     if (argc == 2 && QByteArray(argv[1]) == "--check-recorded-layer-moves") {

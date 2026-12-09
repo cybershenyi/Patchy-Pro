@@ -36,6 +36,8 @@
 
 ## 1.49.75 之后的待办
 
+本节即下一版构建范围：用户口述记录的需求在下次明确下令构建时一并做进去，不漏项。当前仅 ASSET-URL-01。
+
 | 编号 | 状态 | 负责人 | 需求与验收 | 实现入口 |
 | --- | --- | --- | --- | --- |
 | ASSET-URL-01 | 待实现 | Cherry Studio | 用户原话（2026-12-10）：「帮我把这个素材zip的下载链接，预填在这界面下吧，这个弹窗页面，做个能选的链接列表，暂时只放这一个链接让用户选，链接我发你 https://github.com/cybershenyi/Patchy-Pro/releases/download/studio-v1.49.74/studio-assets-02.zip 」。补充素材弹窗改为可选链接列表，当前仅列 studio-assets-02.zip 一条（已核实挂在 1.49.74 公开 Release，64,593,881 字节）；选中后无需手输地址即进入既有确认下载流程；保留手动输入 HTTPS 与本地导入入口；下载仍需用户确认、ZIP 校验通过才导入、不自动换卡面。列表与提示文案进翻译目录（13 语言），原「不会预填下载地址」措辞同步改掉。约束：该包是可选下载美术，不得进安装包（[legal-licensing.md](legal-licensing.md) 内置美术规则）；包内授权未逐项核准的事实保留，确认弹窗「请仅下载您有权使用的图片」不删除。 | `src/ui/openai_images_dialog.cpp:1298` `show_dealer_supplemental_assets`（1301 行 `QInputDialog::getText` 与「不会预填下载地址」文案）、`dealer_card::download_url` 校验 |

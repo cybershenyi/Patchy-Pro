@@ -373,10 +373,6 @@ Apply this artwork to this card only. Use it only if you have permission.</sourc
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Enter a trusted HTTPS link to a ZIP pack or a GitHub Release attachment. No download address is prefilled:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Card themes…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -408,6 +404,30 @@ Download only artwork you have permission to use. Continuing downloads, validate
     </message>
     <message>
         <source>Import complete. Right-click a card and choose Replace card face to use this artwork.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pick a pack to download, or enter your own trusted HTTPS link:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>https://… ZIP pack or GitHub Release attachment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Use software icons for avatars</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Avatar style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Avatar style changed. Reopen the dealer board to see the update.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -39073,10 +39093,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation>Replace these settings on the next launch?</translation>
     </message>
     <message>
-        <source>Restart Patchy Pro to finish restoring the backup.</source>
-        <translation>Restart Patchy Pro to finish restoring the backup.</translation>
-    </message>
-    <message>
         <source>The restore could not be scheduled.</source>
         <translation>The restore could not be scheduled.</translation>
     </message>
@@ -39294,6 +39310,10 @@ This cannot be undone. The files themselves are not deleted.</source>
     </message>
     <message>
         <source>Previous sessions (on this device)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restart Patchy Super to finish restoring the backup.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -43292,10 +43312,6 @@ Dashed · reference</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 additional features</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Back to parent folder</source>
         <translation>Back to parent folder</translation>
     </message>
@@ -43340,10 +43356,6 @@ Dashed · reference</source>
     <message>
         <source>Could not move the file to Trash.</source>
         <translation>Could not move the file to Trash.</translation>
-    </message>
-    <message>
-        <source>%1 pain points addressed · %2 workflow improvements</source>
-        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

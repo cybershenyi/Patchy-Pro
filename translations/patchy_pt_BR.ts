@@ -375,10 +375,6 @@ Apply this artwork to this card only. Use it only if you have permission.</sourc
 Aplique esta ilustração somente a esta carta. Use-a apenas se tiver permissão.</translation>
     </message>
     <message>
-        <source>Enter a trusted HTTPS link to a ZIP pack or a GitHub Release attachment. No download address is prefilled:</source>
-        <translation>Insira um link HTTPS confiável para um pacote ZIP ou um anexo de uma versão publicada no GitHub. Nenhum endereço de download foi preenchido:</translation>
-    </message>
-    <message>
         <source>Card themes…</source>
         <translation>Temas de cartas…</translation>
     </message>
@@ -413,6 +409,30 @@ Baixe apenas imagens que você tem permissão para usar. Ao continuar, o ZIP ser
     <message>
         <source>Import complete. Right-click a card and choose Replace card face to use this artwork.</source>
         <translation>Importação concluída. Clique na carta com o botão direito e escolha substituir a imagem.</translation>
+    </message>
+    <message>
+        <source>Pick a pack to download, or enter your own trusted HTTPS link:</source>
+        <translation>Escolha um pacote para baixar ou insira seu próprio link HTTPS confiável:</translation>
+    </message>
+    <message>
+        <source>https://… ZIP pack or GitHub Release attachment</source>
+        <translation>https://… pacote ZIP ou anexo de uma versão do GitHub</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Continuar</translation>
+    </message>
+    <message>
+        <source>Use software icons for avatars</source>
+        <translation>Usar ícones de software para os avatares</translation>
+    </message>
+    <message>
+        <source>Avatar style</source>
+        <translation>Estilo do avatar</translation>
+    </message>
+    <message>
+        <source>Avatar style changed. Reopen the dealer board to see the update.</source>
+        <translation>Estilo do avatar alterado. Reabra o painel do dealer para ver a atualização.</translation>
     </message>
 </context>
 <context>
@@ -39167,10 +39187,6 @@ Esta ação não pode ser desfeita. Os arquivos em si não são excluídos.</tra
         <translation>Replace these settings on the next launch?</translation>
     </message>
     <message>
-        <source>Restart Patchy Pro to finish restoring the backup.</source>
-        <translation>Restart Patchy Pro to finish restoring the backup.</translation>
-    </message>
-    <message>
         <source>The restore could not be scheduled.</source>
         <translation>The restore could not be scheduled.</translation>
     </message>
@@ -39389,6 +39405,10 @@ Esta ação não pode ser desfeita. Os arquivos em si não são excluídos.</tra
     <message>
         <source>Previous sessions (on this device)</source>
         <translation>Sessões anteriores (neste dispositivo)</translation>
+    </message>
+    <message>
+        <source>Restart Patchy Super to finish restoring the backup.</source>
+        <translation>Reinicie o Patchy Super para concluir a restauração do backup.</translation>
     </message>
 </context>
 <context>
@@ -43388,10 +43408,6 @@ Tracejada · referência</translation>
         <translation>Fork Studio: %1</translation>
     </message>
     <message>
-        <source>%1 additional features</source>
-        <translation>%1 recursos adicionais</translation>
-    </message>
-    <message>
         <source>Back to parent folder</source>
         <translation>Voltar à pasta superior</translation>
     </message>
@@ -43436,10 +43452,6 @@ Tracejada · referência</translation>
     <message>
         <source>Could not move the file to Trash.</source>
         <translation>Não foi possível mover o arquivo para a lixeira.</translation>
-    </message>
-    <message>
-        <source>%1 pain points addressed · %2 workflow improvements</source>
-        <translation>%1 dificuldades resolvidas · %2 melhorias no fluxo de trabalho</translation>
     </message>
 </context>
 <context>

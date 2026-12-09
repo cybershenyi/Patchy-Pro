@@ -8033,6 +8033,7 @@ class QuickExportCard final : public QFrame {
     const QRect dustOrigin = geometry();
     setEnabled(false);
     hide();
+    restack();
     transition_=new ExportCardMotion(parentWidget(),dust,dustOrigin,{},{},ExportCardEffect::Dust,[self=QPointer(this)] {
       if (self) self->deleteLater();
     });
@@ -8045,7 +8046,27 @@ class QuickExportCard final : public QFrame {
     hide();
     expiry_.stop();
     hoverMotion_.stop();
+    restack();
     if (!dragging_ && !renaming_) deleteLater();
+  }
+
+  const QString& source_key() const { return source_key_; }
+  void set_source_key(const QString& key) { source_key_ = key; }
+  void set_stack_index(int index) {
+    stack_index_ = index;
+    reposition();
+  }
+  void restack() {
+    auto* window = parentWidget();
+    if (!window) return;
+    QList<QuickExportCard*> live;
+    for (auto* frame : window->findChildren<QFrame*>(QStringLiteral("quickExportCard"), Qt::FindDirectChildrenOnly)) {
+      auto* sibling = static_cast<QuickExportCard*>(frame);
+      if (sibling->retired_ || sibling->dissolving_) continue;
+      live.append(sibling);
+    }
+    // Newest sits at the anchor on top; older cards fan out behind it.
+    for (int i = 0; i < live.size(); ++i) live[i]->set_stack_index(live.size() - 1 - i);
   }
 
  protected:
@@ -8075,7 +8096,17 @@ class QuickExportCard final : public QFrame {
     if (!QFileInfo::exists(path_)) { deleteLater(); return; }
     dragging_ = true;
     auto* mime = new QMimeData;
-    mime->setUrls({QUrl::fromLocalFile(path_)});
+    // A stack drags as one bundle: every live card travels with the grabbed one.
+    QList<QUrl> urls{QUrl::fromLocalFile(path_)};
+    if (auto* window = parentWidget()) {
+      for (auto* frame : window->findChildren<QFrame*>(QStringLiteral("quickExportCard"), Qt::FindDirectChildrenOnly)) {
+        auto* sibling = static_cast<QuickExportCard*>(frame);
+        if (sibling == this || sibling->retired_ || sibling->dissolving_) continue;
+        const auto url = QUrl::fromLocalFile(sibling->path_);
+        if (!urls.contains(url)) urls.append(url);
+      }
+    }
+    mime->setUrls(urls);
     QPointer<QDrag> drag = new QDrag(this);
     drag->setMimeData(mime);
     drag->setPixmap(thumb_);
@@ -8213,10 +8244,15 @@ class QuickExportCard final : public QFrame {
     const double phase = lift_ * 2.0 * std::acos(-1.0);
     const int dx = qRound(5 * std::sin(3 * phase) + 2 * std::sin(7 * phase));
     const int dy = qRound(7 * std::sin(4 * phase) - 3 * std::sin(phase));
-    move(std::max(0, parentWidget()->width() - width() - 8 + dx), 48 + dy);
+    const int x = std::max(0, parentWidget()->width() - width() - 8 - 18 * stack_index_ + dx);
+    const int y = std::min(48 + 16 * stack_index_ + dy,
+                           std::max(0, parentWidget()->height() - height() - 8));
+    move(x, y);
   }
   QString path_;
   QString psd_path_;
+  QString source_key_;
+  int stack_index_{};
   std::function<void(const QString&, const QString&)> adopt_path_;
   QPixmap thumb_;
   QImage rename_preview_;
@@ -8316,6 +8352,7 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
   QPointer<CanvasWidget> target(canvas_);
   finish_active_text_editor();
   const QFileInfo source(session().path);
+  const QString sourceKey = QString::number(session().session_id);
   auto stem = source.completeBaseName();
   if (stem.isEmpty()) stem = QFileInfo(session().title).completeBaseName();
   if (stem.isEmpty()) stem = tr("Untitled");
@@ -8362,11 +8399,14 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
     const auto mapped = [this](QRect rect) { return QRect(canvas_->mapTo(this, rect.topLeft()), rect.size()); };
     return std::pair(mapped(bounds), mapped(bounds.intersected(canvas_->visibleRegion().boundingRect())));
   };
-  const auto startCard = [this](const QString& path, const QPixmap& preview, QRect bounds, QRect visible,
+  const auto startCard = [this, sourceKey](const QString& path, const QPixmap& preview, QRect bounds, QRect visible,
                                 const QString& psdPath, std::function<void()> landed = {}) {
-    if (auto* old = dynamic_cast<QuickExportCard*>(findChild<QFrame*>("quickExportCard", Qt::FindDirectChildrenOnly)))
-      old->retire();
-    return new QuickExportCard(this, path, preview, bounds, visible, psdPath,
+    // Re-exporting the same document replaces its card; another document joins the stack.
+    for (auto* frame : findChildren<QFrame*>(QStringLiteral("quickExportCard"), Qt::FindDirectChildrenOnly)) {
+      auto* old = static_cast<QuickExportCard*>(frame);
+      if (old->source_key() == sourceKey) old->retire();
+    }
+    auto* fresh = new QuickExportCard(this, path, preview, bounds, visible, psdPath,
         [this](const QString& old_path, const QString& new_path) {
       adopt_renamed_document_path(old_path, new_path);
       for (auto* open : findChildren<QDialog*>("quickExportPreview", Qt::FindDirectChildrenOnly)) {
@@ -8375,6 +8415,10 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
         open->setWindowTitle(QFileInfo(new_path).fileName());
       }
     }, std::move(landed));
+    fresh->set_source_key(sourceKey);
+    fresh->restack();
+    fresh->raise();
+    return fresh;
   };
   // Reserve each new name exclusively so concurrent exports cannot replace an earlier file.
   int exportedQuality = -1;

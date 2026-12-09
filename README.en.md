@@ -1,8 +1,8 @@
-# Patchy Pro
+# Patchy Super
 
-[中文](README.md) · [Downloads](https://github.com/ikun2027/Patchy-Pro/releases) · [1.49.74 release notes](docs/releases/studio-v1.49.74-en.md)
+[中文](README.md) · [Downloads](https://github.com/cybershenyi/Patchy-Super/releases) · [1.49.77 release notes](docs/releases/studio-v1.49.77-en.md)
 
-**Patchy Pro is an open-source PSD editor for macOS and Windows. I maintain it independently as a fork of Seth A. Robinson’s Patchy.**
+**Patchy Super is an open-source PSD editor for macOS and Windows. I maintain it independently as a fork of Seth A. Robinson’s Patchy.**
 
 I've made **101 improvements** to the original. Some fix things that used to drive me up the wall. Others are there for the sheer pleasure of using them. A lot of the work is in the details, but a few features earned names of their own, like Poker Dealer, Big Bang, and OneStep. (Yep, a lot of the inspiration came from SmartisanOS.)
 
@@ -24,7 +24,7 @@ Thanks to the open-source community. And to Luo Yonghao's underpants.
 
 Poker Dealer uses the same default cards in every theme. You can customize or reset each card independently.
 
-![Patchy Pro workspace showing UFO results in Poker Dealer and a photo critique in AI Assistant](docs/images/studio-overview/workspace-en.png)
+![Patchy Super workspace showing UFO results in Poker Dealer and a photo critique in AI Assistant](docs/images/studio-overview/workspace-en.png)
 
 ## 🏠 Welcome screen
 
@@ -40,7 +40,7 @@ The cumulative update adds effect and Smart Filter reordering and actions, OneSt
 
 ## Install
 
-On Apple silicon, open the DMG and drag Patchy Pro into Applications. On 64-bit Windows, extract the entire ZIP before running patchy.exe. The Mac build is locally signed.
+On Apple silicon, open the DMG and drag Patchy Super into Applications. On 64-bit Windows, extract the entire ZIP before running patchy.exe. The Mac build is locally signed.
 
 The Properties panel brings together fills, strokes, corner radii and typography, drawing on Figma’s Inspect and Properties panels.
 
@@ -50,7 +50,7 @@ The Properties panel brings together fills, strokes, corner radii and typography
 
 ## AI image tools and Poker Dealer
 
-![Patchy Pro 1.49.72: Image Studio’s blank preview and the new Poker Dealer cards side by side](docs/images/studio-overview/image-studio-and-dealer-14972.webp)
+![Patchy Super 1.49.72: Image Studio’s blank preview and the new Poker Dealer cards side by side](docs/images/studio-overview/image-studio-and-dealer-14972.webp)
 
 Make a canvas selection, open Poker Dealer and configure your image accounts. Add references and a prompt, flip the cards you want to use, then deal. Each selected model returns its results to separate layers. API charges are handled by your chosen provider.
 
@@ -63,7 +63,7 @@ Choose one to eight seats at the top of Poker Dealer. Hold and drag a card to mo
 
 ## Other editor features
 
-- **🏷️ Automatic file naming (macOS).** Drag an image with a random-looking filename into the editor as a new document. Patchy Pro reads the title and keywords on your Mac and suggests a name beside the document tab. Choose **Rename** to update both the tab and the file on disk, keeping its folder and extension. Choose **Ignore** or let the suggestion fade to keep the original name.
+- **🏷️ Automatic file naming (macOS).** Drag an image with a random-looking filename into the editor as a new document. Patchy Super reads the title and keywords on your Mac and suggests a name beside the document tab. Choose **Rename** to update both the tab and the file on disk, keeping its folder and extension. Choose **Ignore** or let the suggestion fade to keep the original name.
 
 - **Batch document naming (macOS).** With several images open, right-click a document tab to generate names from the contents of each canvas. Edit the suggestions row by row and apply just the ones you select.
 - **🗂️ Organize layers with AI.** Open the tool beside the layer locks to preview suggested names and groups of adjacent layers. Apply the changes together, or undo the whole operation in one step.

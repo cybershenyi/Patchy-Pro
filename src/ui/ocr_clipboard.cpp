@@ -222,6 +222,13 @@ public:
    return true;
  }
  int count() const { return cells_.size(); }
+ // The split already happened in the background. Keep the tiles hidden until
+ // the burst starts so the first open reads as an unboxing, not a finished list.
+ void arm_reveal() {
+   armed_ = true;
+   for (auto& cell : cells_) cell.button->hide();
+ }
+ bool armed_{};
  void reveal() {
    if (!isVisible() || cells_.isEmpty()) return;
    flow_->activate();
@@ -233,6 +240,8 @@ public:
      overflow->deleteLater();
    });
    setGraphicsEffect(effect);
+   armed_ = false;
+   for (auto& cell : cells_) cell.button->show();
    auto* anim = new QVariantAnimation(this);
    anim->setDuration(830);
    anim->setStartValue(0.);
@@ -268,6 +277,7 @@ private:
    button->setProperty("ocrIndex", index);
    cells_.push_back({button, token, separator});
    flow_->addWidget(button);
+   if (armed_) button->hide();
    button->installEventFilter(this);
    connect(button, &QPushButton::clicked, this, [this,button] {
      begin(button->property("ocrIndex").toInt());
@@ -691,8 +701,10 @@ public:
                       (retry_scan || current->property("bigBangRetryImage").isValid()));
     retry->setText(recognizing ? (zh ? QStringLiteral("识别中…") : QStringLiteral("Recognizing…"))
                               : (zh ? QStringLiteral("重新识别") : QStringLiteral("Recognize again")));
-    if (animate && !lines.isEmpty())
+    if (animate && !lines.isEmpty()) {
+      words->arm_reveal();
       QTimer::singleShot(0,words,[tiles=words] { tiles->reveal(); });
+    }
     all->setEnabled(!lines.isEmpty());
     words->setToolTip(QObject::tr("Click to copy. Drag across words to copy them together."));
   }
@@ -755,7 +767,10 @@ public:
     raise();
     if (isFloating()) activateWindow();
     setFocus(Qt::OtherFocusReason);
-    if (animate) QTimer::singleShot(0, words, [tiles = words] { tiles->reveal(); });
+    if (animate && words) {
+      words->arm_reveal();
+      QTimer::singleShot(0, words, [tiles = words] { tiles->reveal(); });
+    }
   }
   QWidget* panel{};
   QScrollArea* scroll{};

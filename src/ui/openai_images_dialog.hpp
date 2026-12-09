@@ -121,6 +121,7 @@ class OpenAiImagesDialog final : public QDialog {
   // the document.
   bool eventFilter(QObject* watched, QEvent* event) override;
   void changeEvent(QEvent* event) override;
+  void keyPressEvent(QKeyEvent* event) override;
 
  public:
 
@@ -133,6 +134,14 @@ class OpenAiImagesDialog final : public QDialog {
   // Adds the clipboard's image (or its copied image files) as references. False when it
   // holds none. Paste and Ctrl+V outside the text fields call it.
   bool paste_references_from_clipboard();
+  // True while the Poker Dealer board is open and visible. MainWindow asks this
+  // before a canvas paste: while the board is up, an image paste belongs in its
+  // shared reference area instead of on the canvas.
+  [[nodiscard]] bool dealer_board_open() const;
+  // Routes a clipboard image into the open dealer board's references. Returns
+  // false (so the caller falls through to the canvas) when the board is closed
+  // or the clipboard holds no image/reference files.
+  bool paste_into_open_dealer_board();
   // The platform's note on where a remembered key is kept (the info mark beside Remember).
   [[nodiscard]] static QString key_storage_note();
   [[nodiscard]] bool busy() const;
@@ -251,6 +260,13 @@ class OpenAiImagesDialog final : public QDialog {
   QPushButton* selection_history_{};
   QPointer<QWidget> history_dialog_;
   std::int64_t history_session_{-1};
+  // The reference/result zoom popup. Tracked so a preview close can never
+  // bubble a reject/done back into this dialog and hide the dealer dock.
+  QPointer<QDialog> preview_dialog_;
+  // Creates a QDialog parented to the neutral main window (never `this`), so
+  // closing it cannot chain into OpenAiImagesDialog::done(). Installs a
+  // WindowShortcut Space->close and centralizes the popup lifecycle.
+  QDialog* make_preview_popup(QWidget* popup_parent, const QString& object_name);
   void open_selection_history();
   void remove_selection_group(int id);
   int recalled_group_{};
@@ -295,6 +311,7 @@ class OpenAiImagesDialog final : public QDialog {
   [[nodiscard]] int first_reference_number() const;
   [[nodiscard]] std::vector<QImage> reference_images(int max) const;
   void remove_reference(int row);
+  void show_reference_preview(int row);
   void add_reference_from_layer();
   void add_reference_from_visible();
   void add_reference_from_file();

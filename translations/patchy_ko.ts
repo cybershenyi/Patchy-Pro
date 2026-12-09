@@ -375,10 +375,6 @@ Apply this artwork to this card only. Use it only if you have permission.</sourc
 이 이미지는 이 카드에만 적용됩니다. 사용 권한이 있는 경우에만 사용하세요.</translation>
     </message>
     <message>
-        <source>Enter a trusted HTTPS link to a ZIP pack or a GitHub Release attachment. No download address is prefilled:</source>
-        <translation>ZIP 팩 또는 GitHub 릴리스 첨부 파일의 신뢰할 수 있는 HTTPS 링크를 입력하세요. 다운로드 주소는 미리 입력되어 있지 않습니다:</translation>
-    </message>
-    <message>
         <source>Card themes…</source>
         <translation>카드 테마…</translation>
     </message>
@@ -413,6 +409,30 @@ Download only artwork you have permission to use. Continuing downloads, validate
     <message>
         <source>Import complete. Right-click a card and choose Replace card face to use this artwork.</source>
         <translation>가져왔습니다. 카드를 우클릭하고 카드 그림 바꾸기를 선택하세요.</translation>
+    </message>
+    <message>
+        <source>Pick a pack to download, or enter your own trusted HTTPS link:</source>
+        <translation>다운로드할 팩을 선택하거나 신뢰할 수 있는 HTTPS 링크를 입력하세요:</translation>
+    </message>
+    <message>
+        <source>https://… ZIP pack or GitHub Release attachment</source>
+        <translation>https://… ZIP 팩 또는 GitHub Release 첨부 파일</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>계속</translation>
+    </message>
+    <message>
+        <source>Use software icons for avatars</source>
+        <translation>아바타에 소프트웨어 아이콘 사용</translation>
+    </message>
+    <message>
+        <source>Avatar style</source>
+        <translation>아바타 스타일</translation>
+    </message>
+    <message>
+        <source>Avatar style changed. Reopen the dealer board to see the update.</source>
+        <translation>아바타 스타일이 변경되었습니다. 딜러 보드를 다시 열면 업데이트가 표시됩니다.</translation>
     </message>
 </context>
 <context>
@@ -39027,10 +39047,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation>Replace these settings on the next launch?</translation>
     </message>
     <message>
-        <source>Restart Patchy Pro to finish restoring the backup.</source>
-        <translation>Restart Patchy Pro to finish restoring the backup.</translation>
-    </message>
-    <message>
         <source>The restore could not be scheduled.</source>
         <translation>The restore could not be scheduled.</translation>
     </message>
@@ -39247,6 +39263,10 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Previous sessions (on this device)</source>
         <translation>이전 세션(이 기기)</translation>
+    </message>
+    <message>
+        <source>Restart Patchy Super to finish restoring the backup.</source>
+        <translation>백업 복원을 완료하려면 Patchy Super를 다시 시작하세요.</translation>
     </message>
 </context>
 <context>
@@ -43241,10 +43261,6 @@ Dashed · reference</source>
         <translation>Studio 포크: %1</translation>
     </message>
     <message>
-        <source>%1 additional features</source>
-        <translation>추가 기능 %1개</translation>
-    </message>
-    <message>
         <source>Back to parent folder</source>
         <translation>상위 폴더로 돌아가기</translation>
     </message>
@@ -43289,10 +43305,6 @@ Dashed · reference</source>
     <message>
         <source>Could not move the file to Trash.</source>
         <translation>파일을 휴지통으로 옮길 수 없습니다.</translation>
-    </message>
-    <message>
-        <source>%1 pain points addressed · %2 workflow improvements</source>
-        <translation>%1개 불편 사항 해결 · %2개 작업 흐름 개선</translation>
     </message>
 </context>
 <context>

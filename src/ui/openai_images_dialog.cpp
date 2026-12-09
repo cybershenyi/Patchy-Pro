@@ -1,4 +1,5 @@
 #include <QInputDialog>
+#include <limits>
 #include "ui/dealer_card_artwork.hpp"
 #include "ui/dealer_supplemental_assets.hpp"
 #include "ui/model_portraits.hpp"
@@ -36,6 +37,7 @@
 #include <QCheckBox>
 #include <QClipboard>
 #include <QComboBox>
+#include <QCursor>
 #include <QShortcut>
 #include <QPersistentModelIndex>
 #include <QRegularExpression>
@@ -1297,11 +1299,47 @@ void select_data(QComboBox& combo, const QString& value) {
 
 void show_dealer_supplemental_assets(QWidget* parent) {
   const auto title = dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Supplemental assets"), "补充素材");
-  bool ok = false;
-  const auto address = QInputDialog::getText(parent, title, dealer_card_text(
-      QT_TRANSLATE_NOOP("DealerCards", "Enter a trusted HTTPS link to a ZIP pack or a GitHub Release attachment. No download address is prefilled:"),
-      "请输入可信的 ZIP 素材包 HTTPS 链接或 GitHub Release 附件链接。不会预填下载地址："), QLineEdit::Normal, {}, &ok);
-  if (!ok || address.trimmed().isEmpty()) return;
+  const auto studio_pack = QStringLiteral("https://github.com/cybershenyi/Patchy-Super/releases/download/studio-v1.49.74/studio-assets-02.zip");
+  // The address field must be freely editable: the official pack is only a
+  // suggestion, and users routinely need to paste their own HTTPS link. Use a
+  // real dialog with an editable combo box instead of a read-only getItem list,
+  // and give the field extra height so long URLs are comfortable to read.
+  QDialog picker(parent);
+  picker.setObjectName(QStringLiteral("dealerSupplementalAssetsPicker"));
+  picker.setWindowTitle(title);
+  auto* picker_layout = new QVBoxLayout(&picker);
+  auto* hint = new QLabel(dealer_card_text(
+      QT_TRANSLATE_NOOP("DealerCards", "Pick a pack to download, or enter your own trusted HTTPS link:"),
+      "选择要下载的素材包，或输入你自己的可信 HTTPS 链接："), &picker);
+  hint->setWordWrap(true);
+  picker_layout->addWidget(hint);
+  auto* address_combo = new QComboBox(&picker);
+  address_combo->setObjectName(QStringLiteral("dealerSupplementalAddress"));
+  address_combo->setEditable(true);
+  address_combo->addItem(studio_pack);
+  address_combo->setCurrentIndex(0);
+  if (auto* line = address_combo->lineEdit()) {
+    line->setObjectName(QStringLiteral("dealerSupplementalAddressEdit"));
+    line->setPlaceholderText(dealer_card_text(
+        QT_TRANSLATE_NOOP("DealerCards", "https://… ZIP pack or GitHub Release attachment"),
+        "https://… ZIP 素材包或 GitHub Release 附件"));
+    line->setMinimumHeight(34);
+  }
+  address_combo->setMinimumHeight(38);
+  address_combo->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+  picker_layout->addWidget(address_combo);
+  auto* picker_buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, &picker);
+  auto* confirm = picker_buttons->addButton(
+      dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Continue"), "继续"), QDialogButtonBox::AcceptRole);
+  picker_buttons->button(QDialogButtonBox::Cancel)->setDefault(true);
+  picker_layout->addWidget(picker_buttons);
+  QObject::connect(picker_buttons, &QDialogButtonBox::accepted, &picker, &QDialog::accept);
+  QObject::connect(picker_buttons, &QDialogButtonBox::rejected, &picker, &QDialog::reject);
+  (void)confirm;
+  picker.resize(560, picker.sizeHint().height());
+  if (picker.exec() != QDialog::Accepted) return;
+  const QString address = address_combo->currentText().trimmed();
+  if (address.isEmpty()) return;
   const auto url = dealer_card::download_url(address);
   if (url.isEmpty()) {
     QMessageBox::warning(parent, title, dealer_card_text(
@@ -1352,7 +1390,7 @@ void show_dealer_supplemental_assets(QWidget* parent) {
     transfer->invalid |= transfer->bytes.size() > limit ||
         (status == 200 && transfer->bytes.size() >= 4 && !dealer_card::zip_payload(transfer->bytes));
   };
-  const auto send = [manager, progress, transfer, consume, body_limit](const QUrl& address) {
+  const auto send = [manager, progress, timeout, transfer, consume, body_limit](const QUrl& address) {
     QNetworkRequest request(address);
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     request.setAttribute(QNetworkRequest::AuthenticationReuseAttribute, QNetworkRequest::Manual);
@@ -1363,10 +1401,25 @@ void show_dealer_supplemental_assets(QWidget* parent) {
     auto* reply = manager->get(request);
     transfer->active = reply;
     reply->setReadBufferSize(64 * 1024);
-    QObject::connect(reply, &QNetworkReply::metaDataChanged, progress, [reply, transfer, body_limit] {
-      if (reply->header(QNetworkRequest::ContentLengthHeader).toLongLong() > body_limit(reply)) {
+    QObject::connect(reply, &QNetworkReply::metaDataChanged, progress, [reply, progress, transfer, body_limit] {
+      const auto length = reply->header(QNetworkRequest::ContentLengthHeader).toLongLong();
+      if (length > body_limit(reply)) {
         transfer->invalid = true;
         reply->abort();
+      } else if (length > 0) {
+        // Real, determinate progress once the server tells us the pack size.
+        progress->setRange(0, static_cast<int>(std::min<qint64>(length, std::numeric_limits<int>::max())));
+      }
+    });
+    // Drive the progress bar from bytes actually received, and treat the
+    // timeout as an *idle* timer: any network activity restarts it, so a slow
+    // 64 MB download is no longer killed after a fixed 30 s.
+    QObject::connect(reply, &QNetworkReply::downloadProgress, progress,
+        [progress, timeout, body_limit, reply](qint64 received, qint64 total) {
+      timeout->start(120'000);
+      if (total > 0 && total <= body_limit(reply)) {
+        progress->setRange(0, static_cast<int>(std::min<qint64>(total, std::numeric_limits<int>::max())));
+        progress->setValue(static_cast<int>(std::min<qint64>(received, total)));
       }
     });
     QObject::connect(reply, &QIODevice::readyRead, progress, [reply, transfer, consume] {
@@ -1389,6 +1442,8 @@ void show_dealer_supplemental_assets(QWidget* parent) {
       if (!target.isEmpty()) {
         ++transfer->redirects;
         transfer->bytes.clear();
+        progress->setRange(0, 0);  // Back to indeterminate until the redirected GET reports a size.
+        timeout->start(120'000);
         send(target);  // Fresh GET; do not forward headers, cookies or original query parameters.
         return;
       }
@@ -1426,7 +1481,7 @@ void show_dealer_supplemental_assets(QWidget* parent) {
           "导入成功。右键点击卡牌，选择「替换卡面」即可使用。"));
     }
   });
-  timeout->start(30'000);
+  timeout->start(120'000);
   progress->show();
   send(url);
 }
@@ -2234,6 +2289,12 @@ void OpenAiImagesDialog::build_ui() {
   }));
   references_label->setBuddy(references_list_);
   connect(references_list_, &QListWidget::itemSelectionChanged, this, &OpenAiImagesDialog::update_reference_buttons);
+  connect(references_list_, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) {
+    if (!item) return;
+    const auto rect = references_list_->visualItemRect(item);
+    if (ReferenceDelegate::close_rect(rect).contains(references_list_->viewport()->mapFromGlobal(QCursor::pos()))) return;
+    show_reference_preview(references_list_->row(item));
+  });
   references_layout->addWidget(references_list_);
 
   // Add: one menu button for the three sources, so the buttons share the label's row.
@@ -5030,6 +5091,10 @@ void OpenAiImagesDialog::dispatch_models() {
   seatCount->setMinimumWidth(seatCount->fontMetrics().horizontalAdvance(seatCount->itemText(7))+56);
   seatCount->view()->setMinimumWidth(seatCount->minimumWidth());
   seatCount->setCurrentIndex(std::clamp(app_settings().value("imageServices/dealerSeatCount", 8).toInt(), 1, 8) - 1);
+  // Restore the avatar-style preference into the in-process mirror before the
+  // model rows below are built, so reopening the board applies the choice.
+  patchy::ui::portrait_use_artwork().store(
+      app_settings().value(QStringLiteral("imageServices/portraitUseArtwork"), true).toBool());
   titleRow->addWidget(seatCount);
   auto* cardThemes = new QPushButton(dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Card themes…"), "卡牌主题…"), board);
   cardThemes->setObjectName("dealerCardThemes");
@@ -5046,6 +5111,23 @@ void OpenAiImagesDialog::dispatch_models() {
       QT_TRANSLATE_NOOP("DealerCards", "Download from GitHub Release or HTTPS…"), "从 GitHub Release 或 HTTPS 下载…"));
   downloadTheme->setObjectName("dealerDownloadCardTheme");
   connect(downloadTheme, &QAction::triggered, board, [board] { show_dealer_supplemental_assets(board); });
+  // Let users switch model avatars back to the software/product icons even
+  // after an artwork pack has been installed.
+  themeSources->addSeparator();
+  auto* useIcons = themeSources->addAction(dealer_card_text(
+      QT_TRANSLATE_NOOP("DealerCards", "Use software icons for avatars"), "头像使用软件图标"));
+  useIcons->setObjectName(QStringLiteral("dealerUseSoftwareIcons"));
+  useIcons->setCheckable(true);
+  useIcons->setChecked(!app_settings().value(QStringLiteral("imageServices/portraitUseArtwork"), true).toBool());
+  connect(useIcons, &QAction::toggled, board, [board](bool useSoftwareIcons) {
+    app_settings().setValue(QStringLiteral("imageServices/portraitUseArtwork"), !useSoftwareIcons);
+    patchy::ui::portrait_use_artwork().store(!useSoftwareIcons);
+    QMessageBox::information(board,
+        dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Avatar style"), "头像样式"),
+        dealer_card_text(QT_TRANSLATE_NOOP("DealerCards",
+            "Avatar style changed. Reopen the dealer board to see the update."),
+            "头像样式已更改。重新打开发牌手即可看到更新。"));
+  });
   cardThemes->setMenu(themeSources);
   titleRow->addWidget(cardThemes);
   titleRow->addWidget(addModel);
@@ -5262,6 +5344,10 @@ void OpenAiImagesDialog::dispatch_models() {
   refs->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
   refs->setModel(references_list_->model());
   refs->setItemDelegate(new ReferenceDelegate(refs, [this](int row) { remove_reference(row); }));
+  connect(refs, &QListView::clicked, this, [this, refs](const QModelIndex& index) {
+    if (ReferenceDelegate::close_rect(refs->visualRect(index)).contains(refs->viewport()->mapFromGlobal(QCursor::pos()))) return;
+    show_reference_preview(index.row());
+  });
   const auto addDropped = [this](const QMimeData* mime) { add_references_from_mime(mime); };
   new ImageReferenceDrop(*referenceBox, addDropped);
   new ImageReferenceDrop(*refs->viewport(), addDropped);
@@ -5278,6 +5364,26 @@ void OpenAiImagesDialog::dispatch_models() {
   connect(refs->model(), &QAbstractItemModel::rowsInserted, board, fitReferences);
   connect(refs->model(), &QAbstractItemModel::rowsRemoved, board, fitReferences);
   connect(QApplication::clipboard(), &QClipboard::dataChanged, board, fitReferences);
+  // Patchy writes copied images with QSignalBlocker on the clipboard, so no
+  // dataChanged fires when the user copies a canvas image. Refresh the Paste
+  // button whenever the board is shown or regains focus, so it is not stuck
+  // grey after switching back from the editor with an image ready to paste.
+  class BoardPasteRefresh final : public QObject {
+   public:
+    BoardPasteRefresh(QObject* parent, std::function<void()> refresh)
+        : QObject(parent), refresh_(std::move(refresh)) {}
+   protected:
+    bool eventFilter(QObject* watched, QEvent* event) override {
+      if (watched == parent() && (event->type() == QEvent::Show ||
+          event->type() == QEvent::WindowActivate || event->type() == QEvent::FocusIn)) {
+        refresh_();
+      }
+      return QObject::eventFilter(watched, event);
+    }
+   private:
+    std::function<void()> refresh_;
+  };
+  board->installEventFilter(new BoardPasteRefresh(board, fitReferences));
   connect(addReference, &QPushButton::clicked, this, &OpenAiImagesDialog::add_reference_from_file);
   connect(pasteReference, &QPushButton::clicked, this, &OpenAiImagesDialog::paste_or_report);
   fitReferences();
@@ -5596,8 +5702,8 @@ void OpenAiImagesDialog::dispatch_models() {
       if (!item) return;
       const auto image = item->data(Qt::UserRole + 1).value<QImage>();
       if (image.isNull()) return;
-      auto* popup = new QDialog(board);
-      popup->setAttribute(Qt::WA_DeleteOnClose);
+      QWidget* preview_parent = window_ ? static_cast<QWidget*>(window_.data()) : static_cast<QWidget*>(board);
+      auto* popup = make_preview_popup(preview_parent, QStringLiteral("dealerResultPreview"));
       popup->setWindowTitle(item->text());
       auto* layout = new QVBoxLayout(popup);
       auto* view = new ZoomableImagePreview(popup);
@@ -5619,6 +5725,8 @@ void OpenAiImagesDialog::dispatch_models() {
       });
       popup->resize(board->screen()->availableGeometry().size() * .75);
       popup->open();
+      popup->activateWindow();
+      view->setFocus(Qt::OtherFocusReason);
     };
     connect(tiles, &QListWidget::itemDoubleClicked, tiles, previewResult);
     connect(mainPreview, &QPushButton::clicked, card, [=] { previewResult(tiles->currentItem()); });
@@ -6839,6 +6947,72 @@ void OpenAiImagesDialog::remove_reference(int row) {
   update_reference_buttons();
 }
 
+QDialog* OpenAiImagesDialog::make_preview_popup(QWidget* popup_parent, const QString& object_name) {
+  // The preview is a QDialog parented to the neutral main window, never to
+  // this dealer dialog (which reimplements done() to hide its dock). Track it
+  // so a stray Esc while it is open is routed to the preview instead of
+  // rejecting the dealer and dropping the user back to the editor.
+  auto* popup = new QDialog(popup_parent);
+  popup->setObjectName(object_name);
+  popup->setAttribute(Qt::WA_DeleteOnClose);
+  preview_dialog_ = popup;  // QPointer clears itself when the popup is destroyed.
+  // The dealer board is a separate floating window parented to this dialog;
+  // after a preview (parented to the main window) closes, macOS can leave the
+  // board underneath the main window. Bring it back to the front on close so
+  // returning from a preview shows the board the user came from.
+  // The dealer board is a separate floating window parented to this dialog;
+  // after a preview (parented to the main window) closes, macOS can leave the
+  // board underneath the main window. Bring it back to the front on close so
+  // returning from a preview shows the board the user came from.
+  QObject::connect(popup, &QDialog::finished, this, [this](int) {
+    if (!docked_ || !dispatch_results_) return;
+    QPointer<QDialog> board = dispatch_results_;
+    // Defer until the popup has fully closed, then lift the dealer board
+    // above the main window so the user lands back on the board they left.
+    QTimer::singleShot(0, this, [board] {
+      if (!board || !board->isVisible()) return;
+      board->show();
+      board->raise();
+      board->activateWindow();
+    });
+  });
+  return popup;
+}
+
+void OpenAiImagesDialog::show_reference_preview(int row) {
+  if (row < 0 || row >= references_list_->count()) return;
+  auto* item = references_list_->item(row);
+  const auto image = item->data(Qt::UserRole).value<QImage>();
+  if (image.isNull()) return;
+  if (preview_dialog_ && preview_dialog_->isVisible() &&
+      preview_dialog_->property("referenceRow").toInt() == row) {
+    preview_dialog_->raise();
+    preview_dialog_->activateWindow();
+    return;
+  }
+  QWidget* preview_parent = window_ ? static_cast<QWidget*>(window_.data()) : static_cast<QWidget*>(this);
+  auto* popup = make_preview_popup(preview_parent, QStringLiteral("referencePreview"));
+  popup->setProperty("referenceRow", row);
+  popup->setWindowTitle(item->data(kReferenceLabelRole).toString());
+  auto* layout = new QVBoxLayout(popup);
+  auto* view = new ZoomableImagePreview(popup);
+  view->setObjectName(QStringLiteral("referencePreviewImage"));
+  view->set_image(image);
+  layout->addWidget(view, 1);
+  auto* close = new QShortcut(QKeySequence(Qt::Key_Space), popup);
+  close->setContext(Qt::WindowShortcut);
+  QObject::connect(close, &QShortcut::activated, popup, &QDialog::close);
+  const QRect available = screen()->availableGeometry();
+  popup->resize(std::min(900, qRound(available.width() * .7)), qRound(available.height() * .7));
+  view->zoom_to_fit();
+  popup->open();
+  // Give the popup keyboard focus so Esc/Space go to it, not to the dealer
+  // dialog behind it. Without this, key events can land on the dealer and
+  // QDialog's default Esc->reject() hides the whole dock.
+  popup->activateWindow();
+  view->setFocus(Qt::OtherFocusReason);
+}
+
 void OpenAiImagesDialog::add_reference_from_layer() {
   if (window_ == nullptr) {
     return;
@@ -6928,6 +7102,17 @@ bool OpenAiImagesDialog::paste_references_from_clipboard() {
   return add_references_from_mime(clipboard != nullptr ? clipboard->mimeData() : nullptr);
 }
 
+bool OpenAiImagesDialog::dealer_board_open() const {
+  return dispatch_results_ != nullptr && dispatch_results_->isVisible();
+}
+
+bool OpenAiImagesDialog::paste_into_open_dealer_board() {
+  if (!dealer_board_open()) return false;
+  const auto* clipboard = QApplication::clipboard();
+  if (clipboard == nullptr || !mime_offers_reference(clipboard->mimeData())) return false;
+  return paste_references_from_clipboard();
+}
+
 bool OpenAiImagesDialog::add_references_from_mime(const QMimeData* mime) {
   if (mime == nullptr) {
     return false;
@@ -7013,8 +7198,25 @@ void OpenAiImagesDialog::update_reference_buttons() {
   if (docked_) remove_reference_button_->setVisible(!references_list_->selectedItems().isEmpty());
 }
 
+void OpenAiImagesDialog::keyPressEvent(QKeyEvent* event) {
+  // While a zoom preview is open, keys belong to the preview (it is a
+  // WindowModal dialog). If focus ever lands back on the dealer, Esc would
+  // hit QDialog::reject() -> done() and hide the dock. Route it to the popup
+  // instead so closing a preview can never close the dealer board.
+  if (docked_ && preview_dialog_ && event->key() == Qt::Key_Escape) {
+    preview_dialog_->reject();
+    event->accept();
+    return;
+  }
+  QDialog::keyPressEvent(event);
+}
+
 void OpenAiImagesDialog::done(int result) {
   if (docked_) {
+    // A preview close must not take the dealer panel with it. If a preview is
+    // still alive when done() is reached, ignore it (the popup is closing and
+    // its WA_DeleteOnClose will clear preview_dialog_ momentarily).
+    if (preview_dialog_) return;
     for (auto* host = parentWidget(); host; host = host->parentWidget()) {
       if (auto* dock = qobject_cast<QDockWidget*>(host)) { dock->hide(); break; }
     }

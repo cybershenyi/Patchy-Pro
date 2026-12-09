@@ -1,11 +1,14 @@
 #pragma once
 
+#include "ui/dealer_card_artwork.hpp"
 #include "ui/theme_palette.hpp"
 #include <QIcon>
 #include <QCoreApplication>
 #include <QDir>
+#include <QFileInfo>
 #include <QPainter>
 #include <QPainterPath>
+#include <QStandardPaths>
 
 namespace patchy::ui {
 
@@ -74,15 +77,68 @@ inline QPixmap load_model_artwork(const QString& name) {
 
 inline QString model_avatar_filename(const QString& identity) {
   const auto brand = model_brand(identity);
-  return brand.id ? QStringLiteral("avatar-") + QString::fromLatin1(brand.id) + QStringLiteral(".webp") : QString();
+  return brand.id ? QString::fromLatin1(brand.id) + QStringLiteral(".webp") : QString();
+}
+
+inline QString model_icon_filename(const QString& identity) {
+  const auto brand = model_brand(identity);
+  return brand.id ? QStringLiteral("icon-") + QString::fromLatin1(brand.id) + QStringLiteral(".png") : QString();
+}
+
+inline QString model_app_icon_filename(const QString& identity) {
+  const auto brand = model_brand(identity);
+  return brand.id ? QStringLiteral("appicon-") + QString::fromLatin1(brand.id) + QStringLiteral(".png") : QString();
+}
+
+#include <atomic>
+
+// Character art stays opt-in: it shows only after the user imports a
+// supplemental artwork pack. Without one, a model shows its product icon.
+// Users can also force the product icons back at any time (even with a pack
+// installed) via the "Use software icons for avatars" toggle in Card themes.
+// The UI restores this flag from persistent settings at startup and writes it
+// back on toggle; this atomic is the in-process mirror that model_portrait()
+// consults. Default true keeps existing installs' anime avatars unchanged.
+inline std::atomic<bool>& portrait_use_artwork() {
+  static std::atomic<bool> enabled{true};
+  return enabled;
+}
+
+inline bool supplemental_artwork_installed() {
+  if (!portrait_use_artwork().load()) return false;
+  const auto path = dealer_card::library_path(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+  return !path.isEmpty() && QFileInfo::exists(path);
+}
+
+inline QPixmap tinted_icon(const QPixmap& mask, const QColor& color) {
+  QPixmap result(mask.size());
+  result.fill(Qt::transparent);
+  QPainter painter(&result);
+  painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+  painter.drawPixmap(result.rect(), mask);
+  painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+  painter.fillRect(result.rect(), color);
+  return result;
 }
 
 inline QIcon model_portrait(const QString& identity) {
   const auto brand = model_brand(identity);
-  // The identity already reflects any saved account override. Never fall back
-  // to old, unverified portrait files, even if present in an older installation.
-  const auto filename = model_avatar_filename(identity);
-  const auto source = filename.isEmpty() ? QPixmap() : load_model_artwork(filename);
+  QPixmap source;
+  QPixmap icon;
+  if (brand.id) {
+    if (supplemental_artwork_installed()) {
+      const auto filename = model_avatar_filename(identity);
+      if (!filename.isEmpty()) source = load_model_artwork(filename);
+    }
+    if (source.isNull()) {
+      const auto app_icon = model_app_icon_filename(identity);
+      if (!app_icon.isEmpty()) source = load_model_artwork(app_icon);
+    }
+    if (source.isNull()) {
+      const auto filename = model_icon_filename(identity);
+      if (!filename.isEmpty()) icon = load_model_artwork(filename);
+    }
+  }
   QPixmap result(96, 96);
   result.fill(Qt::transparent);
   QPainter painter(&result);
@@ -92,6 +148,9 @@ inline QIcon model_portrait(const QString& identity) {
   painter.setClipPath(clip);
   if (!source.isNull()) {
     painter.drawPixmap(result.rect(), source);
+  } else if (!icon.isNull()) {
+    painter.fillRect(result.rect(), theme().tab_selected_bg);
+    painter.drawPixmap(QRect(25,25,46,46), tinted_icon(icon, QColor::fromRgb(brand.accent)));
   } else if (brand.id) {
     // An original illustrated mascot for models without a local portrait.
     const auto accent = QColor::fromRgb(brand.accent);

@@ -375,10 +375,6 @@ Apply this artwork to this card only. Use it only if you have permission.</sourc
 この画像はこのカードにのみ適用されます。使用許可がある場合に限り使用してください。</translation>
     </message>
     <message>
-        <source>Enter a trusted HTTPS link to a ZIP pack or a GitHub Release attachment. No download address is prefilled:</source>
-        <translation>ZIP パックまたは GitHub リリースの添付ファイルへの信頼できる HTTPS リンクを入力してください。ダウンロード先の URL はあらかじめ入力されていません：</translation>
-    </message>
-    <message>
         <source>Card themes…</source>
         <translation>カードテーマ…</translation>
     </message>
@@ -413,6 +409,30 @@ Download only artwork you have permission to use. Continuing downloads, validate
     <message>
         <source>Import complete. Right-click a card and choose Replace card face to use this artwork.</source>
         <translation>読み込みが完了しました。カードを右クリックし、カード画像の変更を選択してください。</translation>
+    </message>
+    <message>
+        <source>Pick a pack to download, or enter your own trusted HTTPS link:</source>
+        <translation>ダウンロードするパックを選択するか、信頼できる HTTPS リンクを入力してください：</translation>
+    </message>
+    <message>
+        <source>https://… ZIP pack or GitHub Release attachment</source>
+        <translation>https://… ZIP パックまたは GitHub Release 添付ファイル</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>続行</translation>
+    </message>
+    <message>
+        <source>Use software icons for avatars</source>
+        <translation>アバターにソフトウェアアイコンを使用</translation>
+    </message>
+    <message>
+        <source>Avatar style</source>
+        <translation>アバターのスタイル</translation>
+    </message>
+    <message>
+        <source>Avatar style changed. Reopen the dealer board to see the update.</source>
+        <translation>アバターのスタイルを変更しました。発牌ボードを開き直すと更新が反映されます。</translation>
     </message>
 </context>
 <context>
@@ -39027,10 +39047,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation>Replace these settings on the next launch?</translation>
     </message>
     <message>
-        <source>Restart Patchy Pro to finish restoring the backup.</source>
-        <translation>Restart Patchy Pro to finish restoring the backup.</translation>
-    </message>
-    <message>
         <source>The restore could not be scheduled.</source>
         <translation>The restore could not be scheduled.</translation>
     </message>
@@ -39247,6 +39263,10 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Previous sessions (on this device)</source>
         <translation>過去のセッション（この端末）</translation>
+    </message>
+    <message>
+        <source>Restart Patchy Super to finish restoring the backup.</source>
+        <translation>Patchy Super を再起動してバックアップの復元を完了してください。</translation>
     </message>
 </context>
 <context>
@@ -43241,10 +43261,6 @@ Dashed · reference</source>
         <translation>Studio 派生版：%1</translation>
     </message>
     <message>
-        <source>%1 additional features</source>
-        <translation>追加機能 %1 件</translation>
-    </message>
-    <message>
         <source>Back to parent folder</source>
         <translation>上のフォルダーに戻る</translation>
     </message>
@@ -43289,10 +43305,6 @@ Dashed · reference</source>
     <message>
         <source>Could not move the file to Trash.</source>
         <translation>ファイルをゴミ箱に入れられませんでした。</translation>
-    </message>
-    <message>
-        <source>%1 pain points addressed · %2 workflow improvements</source>
-        <translation>%1 件の課題を解消 · %2 件の作業効率化</translation>
     </message>
 </context>
 <context>

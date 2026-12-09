@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.26)
 
 project(
   Patchy
-  VERSION 1.49.75
+  VERSION 1.49.77
   DESCRIPTION "A native, PSD-oriented image editor foundation"
   LANGUAGES CXX
 )
@@ -2535,7 +2535,7 @@ exec \"$(dirname \"$(readlink -f \"$0\")\")/patchy\" --mcp-connector \"$@\"
       set_target_properties(patchy PROPERTIES
         OUTPUT_NAME "Patchy"
         MACOSX_BUNDLE_INFO_PLIST "${PROJECT_SOURCE_DIR}/packaging/macos/Info.plist.in"
-        MACOSX_BUNDLE_BUNDLE_NAME "Patchy Pro"
+        MACOSX_BUNDLE_BUNDLE_NAME "Patchy Super"
         MACOSX_BUNDLE_GUI_IDENTIFIER "local.patchy.studio"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
@@ -2634,11 +2634,19 @@ exec \"$(dirname \"$(readlink -f \"$0\")\")/patchy\" --mcp-connector \"$@\"
       # single Studio preview. Per-user candidates are outside the bundle.
       file(GLOB patchy_model_portrait_files CONFIGURE_DEPENDS
            "${PROJECT_SOURCE_DIR}/resources/dealer-default-cards/*.webp"
-           "${PROJECT_SOURCE_DIR}/resources/model-portraits/front-*.webp")
+           "${PROJECT_SOURCE_DIR}/resources/model-portraits/front-*.webp"
+           "${PROJECT_SOURCE_DIR}/resources/model-icons/icon-*.png"
+           "${PROJECT_SOURCE_DIR}/resources/model-icons/appicon-*.png")
       list(APPEND patchy_model_portrait_files
         "${PROJECT_SOURCE_DIR}/resources/model-portraits/seed-C.webp"
         "${PROJECT_SOURCE_DIR}/resources/model-portraits/studio-welcome-share-rice.webp"
-        "${PROJECT_SOURCE_DIR}/resources/dealer-default-cards/NOTICE.md")
+        "${PROJECT_SOURCE_DIR}/resources/dealer-default-cards/NOTICE.md"
+        "${PROJECT_SOURCE_DIR}/resources/model-icons/NOTICE.md")
+      # Character portraits are shown only after a supplemental pack is imported.
+      foreach(patchy_model_id openai seed grok claude deepseek mimo qwen hunyuan gemini kimi glm minimax flux baidu relay)
+        list(APPEND patchy_model_portrait_files
+             "${PROJECT_SOURCE_DIR}/resources/model-portraits/${patchy_model_id}.webp")
+      endforeach()
       set(patchy_model_portrait_commands
         COMMAND ${CMAKE_COMMAND} -E rm -rf "$<TARGET_BUNDLE_CONTENT_DIR:patchy>/Resources/Model Portraits"
         COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:patchy>/Resources/Model Portraits"

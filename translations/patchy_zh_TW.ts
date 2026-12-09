@@ -375,10 +375,6 @@ Apply this artwork to this card only. Use it only if you have permission.</sourc
 這張圖片只會套用到目前這張卡牌。請在取得使用授權後再使用。</translation>
     </message>
     <message>
-        <source>Enter a trusted HTTPS link to a ZIP pack or a GitHub Release attachment. No download address is prefilled:</source>
-        <translation>請輸入指向 ZIP 素材包或 GitHub Release 附件的可信任 HTTPS 連結。下載網址未預先填入：</translation>
-    </message>
-    <message>
         <source>Card themes…</source>
         <translation>卡牌主題…</translation>
     </message>
@@ -413,6 +409,30 @@ Download only artwork you have permission to use. Continuing downloads, validate
     <message>
         <source>Import complete. Right-click a card and choose Replace card face to use this artwork.</source>
         <translation>匯入成功。以右鍵點擊卡牌並選擇「替換卡面」即可使用。</translation>
+    </message>
+    <message>
+        <source>Pick a pack to download, or enter your own trusted HTTPS link:</source>
+        <translation>選擇要下載的素材包，或手動輸入可信的 HTTPS 連結：</translation>
+    </message>
+    <message>
+        <source>https://… ZIP pack or GitHub Release attachment</source>
+        <translation>https://… ZIP 素材包或 GitHub Release 附件</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>繼續</translation>
+    </message>
+    <message>
+        <source>Use software icons for avatars</source>
+        <translation>頭像使用軟體圖示</translation>
+    </message>
+    <message>
+        <source>Avatar style</source>
+        <translation>頭像樣式</translation>
+    </message>
+    <message>
+        <source>Avatar style changed. Reopen the dealer board to see the update.</source>
+        <translation>頭像樣式已變更。重新開啟發牌手即可看到更新。</translation>
     </message>
 </context>
 <context>
@@ -39027,10 +39047,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation>下次啟動時取代以下設定？</translation>
     </message>
     <message>
-        <source>Restart Patchy Pro to finish restoring the backup.</source>
-        <translation>重新啟動 Patchy Pro 即可完成還原。</translation>
-    </message>
-    <message>
         <source>The restore could not be scheduled.</source>
         <translation>無法安排還原。</translation>
     </message>
@@ -39247,6 +39263,10 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Previous sessions (on this device)</source>
         <translation>歷次工作階段（本機）</translation>
+    </message>
+    <message>
+        <source>Restart Patchy Super to finish restoring the backup.</source>
+        <translation>重新啟動 Patchy Super 以完成備份還原。</translation>
     </message>
 </context>
 <context>
@@ -43241,10 +43261,6 @@ Dashed · reference</source>
         <translation>自訂分支：%1</translation>
     </message>
     <message>
-        <source>%1 additional features</source>
-        <translation>比原版新增 %1 項功能</translation>
-    </message>
-    <message>
         <source>Back to parent folder</source>
         <translation>返回上一層</translation>
     </message>
@@ -43289,10 +43305,6 @@ Dashed · reference</source>
     <message>
         <source>Could not move the file to Trash.</source>
         <translation>無法將檔案移到垃圾桶。</translation>
-    </message>
-    <message>
-        <source>%1 pain points addressed · %2 workflow improvements</source>
-        <translation>解決 %1 項痛點 · %2 項爽點</translation>
     </message>
 </context>
 <context>

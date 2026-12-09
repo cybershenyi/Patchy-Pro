@@ -375,10 +375,6 @@ Apply this artwork to this card only. Use it only if you have permission.</sourc
 Appliquez cette illustration uniquement à cette carte. Ne l’utilisez que si vous en avez l’autorisation.</translation>
     </message>
     <message>
-        <source>Enter a trusted HTTPS link to a ZIP pack or a GitHub Release attachment. No download address is prefilled:</source>
-        <translation>Saisissez un lien HTTPS de confiance vers un pack ZIP ou un fichier joint à une version publiée sur GitHub. Aucune adresse de téléchargement n’est préremplie :</translation>
-    </message>
-    <message>
         <source>Card themes…</source>
         <translation>Thèmes de cartes…</translation>
     </message>
@@ -413,6 +409,30 @@ Téléchargez uniquement les images que vous êtes autorisé à utiliser. En con
     <message>
         <source>Import complete. Right-click a card and choose Replace card face to use this artwork.</source>
         <translation>Importation terminée. Faites un clic droit sur une carte et choisissez de remplacer son illustration.</translation>
+    </message>
+    <message>
+        <source>Pick a pack to download, or enter your own trusted HTTPS link:</source>
+        <translation>Choisissez un pack à télécharger, ou saisissez votre propre lien HTTPS de confiance :</translation>
+    </message>
+    <message>
+        <source>https://… ZIP pack or GitHub Release attachment</source>
+        <translation>https://… pack ZIP ou pièce jointe d'une version GitHub</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Continuer</translation>
+    </message>
+    <message>
+        <source>Use software icons for avatars</source>
+        <translation>Utiliser les icônes logicielles pour les avatars</translation>
+    </message>
+    <message>
+        <source>Avatar style</source>
+        <translation>Style de l'avatar</translation>
+    </message>
+    <message>
+        <source>Avatar style changed. Reopen the dealer board to see the update.</source>
+        <translation>Style de l'avatar modifié. Rouvrez le tableau du donneur pour voir la mise à jour.</translation>
     </message>
 </context>
 <context>
@@ -39167,10 +39187,6 @@ Cette action est irréversible. Les fichiers eux-mêmes ne sont pas supprimés.<
         <translation>Replace these settings on the next launch?</translation>
     </message>
     <message>
-        <source>Restart Patchy Pro to finish restoring the backup.</source>
-        <translation>Restart Patchy Pro to finish restoring the backup.</translation>
-    </message>
-    <message>
         <source>The restore could not be scheduled.</source>
         <translation>The restore could not be scheduled.</translation>
     </message>
@@ -39389,6 +39405,10 @@ Cette action est irréversible. Les fichiers eux-mêmes ne sont pas supprimés.<
     <message>
         <source>Previous sessions (on this device)</source>
         <translation>Sessions précédentes (sur cet appareil)</translation>
+    </message>
+    <message>
+        <source>Restart Patchy Super to finish restoring the backup.</source>
+        <translation>Redémarrez Patchy Super pour terminer la restauration de la sauvegarde.</translation>
     </message>
 </context>
 <context>
@@ -43388,10 +43408,6 @@ Tirets · référence</translation>
         <translation>Branche Studio : %1</translation>
     </message>
     <message>
-        <source>%1 additional features</source>
-        <translation>%1 fonctionnalités supplémentaires</translation>
-    </message>
-    <message>
         <source>Back to parent folder</source>
         <translation>Revenir au dossier parent</translation>
     </message>
@@ -43436,10 +43452,6 @@ Tirets · référence</translation>
     <message>
         <source>Could not move the file to Trash.</source>
         <translation>Impossible de placer le fichier dans la corbeille.</translation>
-    </message>
-    <message>
-        <source>%1 pain points addressed · %2 workflow improvements</source>
-        <translation>%1 difficultés résolues · %2 améliorations du flux de travail</translation>
     </message>
 </context>
 <context>

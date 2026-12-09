@@ -667,7 +667,7 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   auto* title = new OneLineFirstLabel(tr("Patchy Image Editor"), column);
   bind_translated_text(title, QT_TR_NOOP("Patchy Image Editor"), "patchy::ui::StartPanel");
   retranslation_callbacks_.push_back([title] {
-    title->setText(project_ledger::label("Patchy Pro 图像编辑器","Patchy Pro Image Editor"));
+    title->setText(project_ledger::label("Patchy Super 图像编辑器","Patchy Super Image Editor"));
   });
   title->setObjectName(QStringLiteral("startPanelTitle"));
   title->installEventFilter(this);
@@ -736,12 +736,11 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   header_text->addSpacing(4);
   header_text->addWidget(home_row);
   const auto fork_link = QStringLiteral("<a style=\"color:@link_text; text-decoration:none;\" "
-                                        "href=\"https://github.com/ikun2027/Patchy-Pro\">ikun2027/Patchy-Pro</a>");
+                                        "href=\"https://github.com/cybershenyi/Patchy-Super\">cybershenyi/Patchy-Super</a>");
   const auto fork_credit = make_credit_label("startPanelFork", QT_TR_NOOP("Studio fork: %1"),
                                               fork_link);
   retranslation_callbacks_.push_back([fork_credit, fork_link] {
-    set_themed_label_text(*fork_credit, tr("Studio fork: %1").arg(fork_link) + QStringLiteral(" · ") +
-                          tr("%1 additional features").arg(PATCHY_STUDIO_FEATURE_COUNT));
+    set_themed_label_text(*fork_credit, tr("Studio fork: %1").arg(fork_link));
   });
   header_text->addWidget(fork_credit);
   auto* feature_counts = new QLabel(column);
@@ -749,8 +748,9 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   feature_counts->setWordWrap(true);
   set_themed_style(*feature_counts, QStringLiteral("color:@start_panel_muted_text;background:transparent;"));
   retranslation_callbacks_.push_back([feature_counts] {
-    feature_counts->setText(tr("%1 pain points addressed · %2 workflow improvements")
-        .arg(PATCHY_STUDIO_PAIN_COUNT).arg(PATCHY_STUDIO_DELIGHT_COUNT) + (LocalizationManager::instance().current_language().startsWith("zh") ? QStringLiteral("  ·  欢迎私信或留言，一起加速迭代。") : QStringLiteral("  ·  Send a message or leave a comment.")));
+    feature_counts->setText(LocalizationManager::instance().current_language().startsWith("zh")
+        ? QStringLiteral("相比原版新增数十项功能，解决了许多痛点，欢迎私信或留言，加速 Patchy Super 的迭代。")
+        : QStringLiteral("Dozens of new features over the original, many pain points solved. Send a message or leave a comment to speed up Patchy Super's iteration."));
   });
   header_text->addWidget(feature_counts);
   struct ProfileLink {
@@ -760,9 +760,10 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   };
   const ProfileLink profile_links[] = {
       {"Telegram", "profile-telegram", "https://t.me/+Cu4dl7qod5sxYzhl"},
-      {"GitHub", "profile-github", "https://github.com/ikun2027/Patchy-Pro"},
+      {"GitHub", "profile-github", "https://github.com/cybershenyi/Patchy-Super"},
       {"小红书", "profile-rednote", "https://www.xiaohongshu.com/user/profile/62ef3ebd000000001f0050bc"},
-      {"哔哩哔哩", "profile-bilibili", "https://space.bilibili.com/10446131"},
+      // Bilibili profile hidden until an intro video is published; re-add a
+      // {"哔哩哔哩", "profile-bilibili", "https://space.bilibili.com/10446131"}, entry then.
   };
   auto* profiles = new QHBoxLayout;
   profiles->setContentsMargins(0, 0, 0, 0);

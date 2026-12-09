@@ -375,10 +375,6 @@ Apply this artwork to this card only. Use it only if you have permission.</sourc
 Aplica esta ilustración solo a esta carta. Úsala únicamente si tienes permiso.</translation>
     </message>
     <message>
-        <source>Enter a trusted HTTPS link to a ZIP pack or a GitHub Release attachment. No download address is prefilled:</source>
-        <translation>Introduce un enlace HTTPS de confianza a un paquete ZIP o a un archivo adjunto de una versión de GitHub. No se ha rellenado ninguna dirección de descarga:</translation>
-    </message>
-    <message>
         <source>Card themes…</source>
         <translation>Temas de cartas…</translation>
     </message>
@@ -413,6 +409,30 @@ Descarga solo imágenes que tengas permiso para usar. Al continuar se descarga, 
     <message>
         <source>Import complete. Right-click a card and choose Replace card face to use this artwork.</source>
         <translation>Importación terminada. Haz clic derecho en una carta y elige reemplazar su imagen.</translation>
+    </message>
+    <message>
+        <source>Pick a pack to download, or enter your own trusted HTTPS link:</source>
+        <translation>Elija un paquete para descargar o introduzca su propio enlace HTTPS de confianza:</translation>
+    </message>
+    <message>
+        <source>https://… ZIP pack or GitHub Release attachment</source>
+        <translation>https://… paquete ZIP o archivo adjunto de una versión de GitHub</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Continuar</translation>
+    </message>
+    <message>
+        <source>Use software icons for avatars</source>
+        <translation>Usar iconos de software para los avatares</translation>
+    </message>
+    <message>
+        <source>Avatar style</source>
+        <translation>Estilo de avatar</translation>
+    </message>
+    <message>
+        <source>Avatar style changed. Reopen the dealer board to see the update.</source>
+        <translation>Estilo de avatar cambiado. Vuelve a abrir el panel del repartidor para ver el cambio.</translation>
     </message>
 </context>
 <context>
@@ -39167,10 +39187,6 @@ Esta acción no se puede deshacer. Los archivos en sí no se eliminan.</translat
         <translation>Replace these settings on the next launch?</translation>
     </message>
     <message>
-        <source>Restart Patchy Pro to finish restoring the backup.</source>
-        <translation>Restart Patchy Pro to finish restoring the backup.</translation>
-    </message>
-    <message>
         <source>The restore could not be scheduled.</source>
         <translation>The restore could not be scheduled.</translation>
     </message>
@@ -39389,6 +39405,10 @@ Esta acción no se puede deshacer. Los archivos en sí no se eliminan.</translat
     <message>
         <source>Previous sessions (on this device)</source>
         <translation>Sesiones anteriores (en este dispositivo)</translation>
+    </message>
+    <message>
+        <source>Restart Patchy Super to finish restoring the backup.</source>
+        <translation>Reinicia Patchy Super para terminar de restaurar la copia de seguridad.</translation>
     </message>
 </context>
 <context>
@@ -43388,10 +43408,6 @@ Discontinua · referencia</translation>
         <translation>Bifurcación Studio: %1</translation>
     </message>
     <message>
-        <source>%1 additional features</source>
-        <translation>%1 funciones adicionales</translation>
-    </message>
-    <message>
         <source>Back to parent folder</source>
         <translation>Volver a la carpeta superior</translation>
     </message>
@@ -43436,10 +43452,6 @@ Discontinua · referencia</translation>
     <message>
         <source>Could not move the file to Trash.</source>
         <translation>No se pudo mover el archivo a la papelera.</translation>
-    </message>
-    <message>
-        <source>%1 pain points addressed · %2 workflow improvements</source>
-        <translation>%1 problemas resueltos · %2 mejoras del flujo de trabajo</translation>
     </message>
 </context>
 <context>

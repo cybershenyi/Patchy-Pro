@@ -1,6 +1,6 @@
-# Patchy Pro
+# Patchy Super
 
-**Patchy Pro 是基于 Seth A. Robinson 的 Patchy 深度改进的开源 PSD 图像编辑器，由我独立维护，适用于 macOS 和 Windows。**
+**Patchy Super 是基于 Seth A. Robinson 的 Patchy 深度改进的开源 PSD 图像编辑器，由我独立维护，适用于 macOS 和 Windows。**
 
 我在 Patchy 原版基础上做了 **101 项改进**，解决了不少修图时反复碰到的痛点，也加了不少我自己用着特别爽的功能。很多优化藏在操作细节里，有些功能则有了它的名字，比如「发牌手」「大爆炸」和 OneStep（没错，大量灵感来源于SmartisanOS）。
 
@@ -14,7 +14,7 @@
 
 感谢开源社区，感谢老罗的裤衩。
 
-[English](README.en.md) · [下载已发布版本](https://github.com/ikun2027/Patchy-Pro/releases) · [1.49.74 中文更新日志](docs/releases/studio-v1.49.74-zh-CN.md) · [English release notes](docs/releases/studio-v1.49.74-en.md) · [完整功能清单](docs/studio-feature-inventory.md)
+[English](README.en.md) · [下载已发布版本](https://github.com/cybershenyi/Patchy-Super/releases) · [1.49.77 中文更新日志](docs/releases/studio-v1.49.77-zh-CN.md) · [English release notes](docs/releases/studio-v1.49.77-en.md) · [完整功能清单](docs/studio-feature-inventory.md)
 
 **宋体低像素渲染**修复了 macOS 上 小字号（例如 16 像素）的数字断笔，覆盖常规与仿粗体。「仿 Windows 无抗锯齿」也会收去部分汉字的单像素笔尾。
 
@@ -24,7 +24,7 @@
 
 发牌手的默认卡面不随界面主题切换。每张卡都可单独更换，也可恢复默认。
 
-![Patchy Pro 中文工作区，展示发牌手的 UFO 返图和 AI 照片评分](docs/images/studio-overview/workspace-zh.png)
+![Patchy Super 中文工作区，展示发牌手的 UFO 返图和 AI 照片评分](docs/images/studio-overview/workspace-zh.png)
 
 ## 功能总览
 
@@ -51,7 +51,7 @@
 
 ## AI 图像工具与发牌手
 
-![Patchy Pro 1.49.72：AI 创作台默认空白预览与发牌手新卡面并排展示](docs/images/studio-overview/image-studio-and-dealer-14972.webp)
+![Patchy Super 1.49.72：AI 创作台默认空白预览与发牌手新卡面并排展示](docs/images/studio-overview/image-studio-and-dealer-14972.webp)
 
 使用自己的 API 密钥连接服务，生成费用由所选服务商收取。
 
@@ -126,7 +126,7 @@
 - **选区与局部处理**　按 L 使用选区画笔涂抹增减，可保存笔刷预设；内容识别填充可编辑取样区并预览。按 Shift + F11 可创建带可编辑蒙版的 JPEG 压缩副本。
 - **调色大师**　在一个可剪贴的调整图层里控制白平衡、自然饱和度、色相／饱和度、亮度／对比度，保存 PSD 后可继续编辑。
 - **印前与审稿**　一键设为 300 像素／英寸并保留像素尺寸。导出审稿图时，可用工具栏的印章按钮开关水印，在「水印设置」中调整模板、墨色和角落标记，导出前可预览效果。
-- **🏷️ 文件自动取名（macOS）**　把文件名是一串随机字符的图片拖入编辑器并作为文档打开，Patchy Pro 会在本机识别图中的标题和关键词，在文档标签旁建议新名字。点「重命名」会同时更新标签和磁盘上的文件名，保留原目录和扩展名。想沿用原名，点「忽略」或等提示自动消失即可。
+- **🏷️ 文件自动取名（macOS）**　把文件名是一串随机字符的图片拖入编辑器并作为文档打开，Patchy Super 会在本机识别图中的标题和关键词，在文档标签旁建议新名字。点「重命名」会同时更新标签和磁盘上的文件名，保留原目录和扩展名。想沿用原名，点「忽略」或等提示自动消失即可。
 - **批量给文档取名（macOS）**　同时打开多张图时，右键文档标签，可按各张画面的内容生成一组建议名。在预览表里逐行改名，只勾选满意的行，再一次应用。
 - **🗂️ AI 整理图层**　在图层面板的锁定栏打开「AI 整理图层」，先预览图层名称和相邻图层的分组建议，再应用。整次整理可以一步撤销。
 - 🔎 **拼音找字体**　在字符面板里，除了用拼音查找已安装的中文字体，还可以试试搜品牌名或常用 App 的名字。比如输入「苹果」，就能找到已安装的「苹方」和 SF Pro；输入「小米」，就能找到 MiSans。只记得在哪个 App 里见过某种字体？搜搜它的名字，说不定就能找到相关字体。刚用过的字体也可以从「最近使用」里直接找回。更多关键词，留给大家自己探索 😁
@@ -134,7 +134,7 @@
 - **工作区**　左右侧栏可独立调宽或折叠。支持界面缩放、单双列工具栏、滚轮微调、文档标签改名；Mac 标题栏可直接切换主题和缩放。
 - **存储与性能**　暂存文件和恢复副本可指定磁盘；状态栏显示文件大小、暂存占用、可用空间及进程 CPU、内存用量。
 
-[需求与交接清单](docs/studio-worklist.md) · [分支功能清单](docs/studio-feature-inventory.md) · [各版本更新日志](https://github.com/ikun2027/Patchy-Pro/releases)
+[需求与交接清单](docs/studio-worklist.md) · [分支功能清单](docs/studio-feature-inventory.md) · [各版本更新日志](https://github.com/cybershenyi/Patchy-Super/releases)
 
 ## 项目来源
 

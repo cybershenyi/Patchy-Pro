@@ -13,6 +13,7 @@
 #include "ui/fill_dialog.hpp"
 #include "ui/fill_sampling.hpp"
 #include "ui/localization.hpp"
+#include "ui/openai_images_dialog.hpp"
 #include "ui/palette_panel.hpp"
 #include "ui/studio_layout.hpp"
 #include "ui/theme_script_host.hpp"
@@ -1330,6 +1331,14 @@ void MainWindow::paste_clipboard(bool in_place) {
   if (palette_panel_ != nullptr && QApplication::focusWidget() != nullptr &&
       palette_panel_->isAncestorOf(QApplication::focusWidget())) {
     paste_clipboard_color_to_palette();
+    return;
+  }
+  // While the Poker Dealer board is open, an image paste belongs in its shared
+  // reference area, not on the canvas. The board is a separate floating window,
+  // so focus is often still in the editor here; route the image to the dealer
+  // before the canvas handles it. Text/other clipboard content falls through.
+  if (auto* dealer = qobject_cast<OpenAiImagesDialog*>(openai_images_dialog_.data());
+      dealer != nullptr && dealer->paste_into_open_dealer_board()) {
     return;
   }
   // With no document only file paths copied as text paste: they open

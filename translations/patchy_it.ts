@@ -375,10 +375,6 @@ Apply this artwork to this card only. Use it only if you have permission.</sourc
 Applica questa illustrazione solo a questa carta. Usala solo se hai l’autorizzazione.</translation>
     </message>
     <message>
-        <source>Enter a trusted HTTPS link to a ZIP pack or a GitHub Release attachment. No download address is prefilled:</source>
-        <translation>Inserisci un link HTTPS attendibile a un pacchetto ZIP o a un allegato di una versione pubblicata su GitHub. Nessun indirizzo di download è precompilato:</translation>
-    </message>
-    <message>
         <source>Card themes…</source>
         <translation>Temi delle carte…</translation>
     </message>
@@ -413,6 +409,30 @@ Scarica solo immagini che puoi usare. Continuando, lo ZIP verrà scaricato, veri
     <message>
         <source>Import complete. Right-click a card and choose Replace card face to use this artwork.</source>
         <translation>Importazione completata. Fai clic destro su una carta e scegli di sostituirne l’immagine.</translation>
+    </message>
+    <message>
+        <source>Pick a pack to download, or enter your own trusted HTTPS link:</source>
+        <translation>Scegli un pacchetto da scaricare oppure inserisci il tuo link HTTPS attendibile:</translation>
+    </message>
+    <message>
+        <source>https://… ZIP pack or GitHub Release attachment</source>
+        <translation>https://… pacchetto ZIP o allegato di una release GitHub</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Continua</translation>
+    </message>
+    <message>
+        <source>Use software icons for avatars</source>
+        <translation>Usa le icone software per gli avatar</translation>
+    </message>
+    <message>
+        <source>Avatar style</source>
+        <translation>Stile dell'avatar</translation>
+    </message>
+    <message>
+        <source>Avatar style changed. Reopen the dealer board to see the update.</source>
+        <translation>Stile dell'avatar modificato. Riaprire il pannello del dealer per vedere l'aggiornamento.</translation>
     </message>
 </context>
 <context>
@@ -39167,10 +39187,6 @@ L&apos;operazione non può essere annullata. I file stessi non vengono eliminati
         <translation>Replace these settings on the next launch?</translation>
     </message>
     <message>
-        <source>Restart Patchy Pro to finish restoring the backup.</source>
-        <translation>Restart Patchy Pro to finish restoring the backup.</translation>
-    </message>
-    <message>
         <source>The restore could not be scheduled.</source>
         <translation>The restore could not be scheduled.</translation>
     </message>
@@ -39389,6 +39405,10 @@ L&apos;operazione non può essere annullata. I file stessi non vengono eliminati
     <message>
         <source>Previous sessions (on this device)</source>
         <translation>Sessioni precedenti (su questo dispositivo)</translation>
+    </message>
+    <message>
+        <source>Restart Patchy Super to finish restoring the backup.</source>
+        <translation>Riavvia Patchy Super per completare il ripristino del backup.</translation>
     </message>
 </context>
 <context>
@@ -43388,10 +43408,6 @@ Trattini · riferimento</translation>
         <translation>Fork Studio: %1</translation>
     </message>
     <message>
-        <source>%1 additional features</source>
-        <translation>%1 funzioni aggiuntive</translation>
-    </message>
-    <message>
         <source>Back to parent folder</source>
         <translation>Torna alla cartella superiore</translation>
     </message>
@@ -43436,10 +43452,6 @@ Trattini · riferimento</translation>
     <message>
         <source>Could not move the file to Trash.</source>
         <translation>Impossibile spostare il file nel cestino.</translation>
-    </message>
-    <message>
-        <source>%1 pain points addressed · %2 workflow improvements</source>
-        <translation>%1 problemi risolti · %2 miglioramenti del flusso di lavoro</translation>
     </message>
 </context>
 <context>

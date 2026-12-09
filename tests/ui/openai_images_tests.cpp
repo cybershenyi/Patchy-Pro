@@ -48,6 +48,7 @@
 #include <QPushButton>
 #include <QScopeGuard>
 #include <QListWidget>
+#include <QListView>
 #include <QMenu>
 #include <QMessageBox>
 #include <QMimeData>
@@ -2116,15 +2117,21 @@ void ui_dealer_card_theme_menu_filters_and_previews_local_art() {
   CHECK(themes->menu()->findChild<QAction*>("dealerImportCardThemeZip"));
   auto* download = themes->menu()->findChild<QAction*>("dealerDownloadCardTheme");
   CHECK(download);
-  bool blankDownloadAddress = false;
+  bool editablePackField = false;
   QTimer::singleShot(0, board, [&] {
-    if (auto* url = qobject_cast<QInputDialog*>(QApplication::activeModalWidget())) {
-      blankDownloadAddress = url->textValue().isEmpty();
-      url->reject();
+    // The download action now uses a real dialog with an editable, taller
+    // address field (not a read-only getItem list). Verify the official pack
+    // is prefilled and the user can type their own HTTPS link.
+    auto* picker = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+    if (picker && picker->objectName() == QStringLiteral("dealerSupplementalAssetsPicker")) {
+      auto* combo = picker->findChild<QComboBox*>(QStringLiteral("dealerSupplementalAddress"));
+      editablePackField = combo && combo->isEditable() &&
+                          combo->currentText().contains(QStringLiteral("studio-assets-02.zip"));
+      picker->reject();
     }
   });
   download->trigger();
-  CHECK(blankDownloadAddress);
+  CHECK(editablePackField);
 
   const auto checkCard = [&](const QString& brand, const QString& expected, bool preview) {
     QFrame* card = nullptr;
@@ -2290,17 +2297,130 @@ void ui_dealer_small_avatars_use_model_ids_and_preserve_account_override() {
   for (const auto* brand : {"openai", "seed", "grok", "claude", "deepseek", "mimo", "qwen", "hunyuan", "gemini",
                             "kimi", "glm", "minimax", "flux", "baidu", "relay"}) {
     const auto id = QString::fromLatin1(brand);
-    CHECK(model_avatar_filename(id) == QStringLiteral("avatar-") + id + QStringLiteral(".webp"));
+    CHECK(model_avatar_filename(id) == id + QStringLiteral(".webp"));
+    CHECK(model_icon_filename(id) == QStringLiteral("icon-") + id + QStringLiteral(".png"));
+    CHECK(model_app_icon_filename(id) == QStringLiteral("appicon-") + id + QStringLiteral(".png"));
     CHECK(!model_portrait(id).pixmap(32, 32).isNull());
   }
   CHECK(model_avatar_filename(QStringLiteral("unknown model")).isEmpty());
+  CHECK(model_icon_filename(QStringLiteral("unknown model")).isEmpty());
   SettingsGroupRestorer settings(QStringLiteral("dealerAvatarTest"));
   OpenAiImagesDialog::GenerationAccount account{QStringLiteral("dealerAvatarTest/"), QStringLiteral("My account"),
       QStringLiteral("gpt-image-1"), {}, {}, openai::Provider::OpenAI};
-  CHECK(model_avatar_filename(account.artwork_identity()) == QStringLiteral("avatar-openai.webp"));
+  CHECK(model_avatar_filename(account.artwork_identity()) == QStringLiteral("openai.webp"));
   app_settings().setValue(account.id + "portraitOverride", QStringLiteral("gemini"));
-  CHECK(model_avatar_filename(account.artwork_identity()) == QStringLiteral("avatar-gemini.webp"));
+  CHECK(model_avatar_filename(account.artwork_identity()) == QStringLiteral("gemini.webp"));
+  CHECK(model_icon_filename(account.artwork_identity()) == QStringLiteral("icon-gemini.png"));
   CHECK(app_settings().value(account.id + "portraitOverride").toString() == QStringLiteral("gemini"));
+}
+
+// A3 regression: closing a reference/result zoom preview must never close the
+// docked dealer board. The board reimplements done() to hide its QDockWidget,
+// so a stray Esc routed to the dealer (instead of the preview) used to drop
+// the user back to the editor. The preview now owns keyboard focus while open
+// and the dealer forwards Esc to it; done() also refuses to hide the dock
+// while a preview is alive.
+void ui_dealer_preview_close_keeps_docked_board_open() {
+  using namespace patchy::ui;
+  patchy::ui::MainWindow window;
+  window.show();
+  auto* dock = new QDockWidget(QStringLiteral("Dealer"), &window);
+  dock->setObjectName(QStringLiteral("dealerPreviewRegressionDock"));
+  auto* dealer = new OpenAiImagesDialog(&window, dock, true);
+  dock->setWidget(dealer);
+  window.addDockWidget(Qt::RightDockWidgetArea, dock);
+  dock->show();
+  dealer->show();
+  QApplication::processEvents();
+  CHECK(dock->isVisible());
+  if (!dock->isVisible()) return;
+
+  dealer->add_reference_for_testing(half_transparent_image(), QStringLiteral("Preview Me"));
+  CHECK(dealer->reference_count() == 1);
+  auto* refs = dealer->findChild<QListWidget*>(QStringLiteral("openAiImagesReferenceList"));
+  CHECK(refs != nullptr && refs->count() == 1);
+  if (!refs || refs->count() < 1) return;
+
+  // Click the thumbnail: opens the zoom preview (show_reference_preview).
+  const QRect item_rect = refs->visualItemRect(refs->item(0));
+  QTest::mouseClick(refs->viewport(), Qt::LeftButton, {}, item_rect.center());
+  QApplication::processEvents();
+  auto* preview = dealer->findChild<QDialog*>(QStringLiteral("referencePreview"));
+  if (!preview) preview = window.findChild<QDialog*>(QStringLiteral("referencePreview"));
+  CHECK(preview != nullptr && preview->isVisible());
+  if (!preview || !preview->isVisible()) return;
+
+  // While the preview is alive, even a direct done() must not hide the dock.
+  dealer->done(QDialog::Rejected);
+  QApplication::processEvents();
+  CHECK(dock->isVisible());
+
+  // Esc delivered to the dealer must go to the preview, not reject the board.
+  // The preview closes itself on Esc (WA_DeleteOnClose), so track it with a
+  // QPointer and only close it here if it somehow survived.
+  QPointer<QDialog> live_preview = preview;
+  QTest::keyClick(dealer, Qt::Key_Escape);
+  QApplication::processEvents();
+  CHECK(dock->isVisible());
+  CHECK(!dealer->isHidden());
+  if (live_preview && live_preview->isVisible()) live_preview->close();
+  QApplication::processEvents();
+}
+
+void ui_dealer_paste_routes_into_open_board_references() {
+  using namespace patchy::ui;
+  patchy::ui::MainWindow window;
+  window.resize(1100, 750);
+  window.show();
+  {
+    patchy::Document document(72, 54, patchy::PixelFormat::rgba8());
+    document.add_pixel_layer("Base", solid_pixels(72, 54, patchy::PixelFormat::rgba8(), Qt::white));
+    window.add_document_session(std::move(document), QStringLiteral("Dealer paste"));
+  }
+  OpenAiImagesDialog dealer(&window, nullptr, true);
+  dealer.show();
+  dealer.show_operation(OpenAiImagesDialog::CreateTab);
+  QApplication::processEvents();
+
+  // With the board closed, a dealer paste must decline so the canvas handles it.
+  CHECK(!dealer.dealer_board_open());
+  auto* clipboard = QApplication::clipboard();
+  clipboard->clear();
+  clipboard->setImage(half_transparent_image());
+  QApplication::processEvents();
+  CHECK(!dealer.paste_into_open_dealer_board());
+  CHECK(dealer.reference_count() == 0);
+
+  // Open the Poker Dealer board.
+  auto* dealerButton = dealer.findChild<QPushButton*>("imageDispatchModels");
+  CHECK(dealerButton != nullptr);
+  if (!dealerButton) return;
+  dealerButton->click();
+  QApplication::processEvents();
+  auto* board = dealer.findChild<QDialog*>(QStringLiteral("studioDealer"));
+  CHECK(board != nullptr && board->isVisible());
+  if (!board) return;
+  CHECK(dealer.dealer_board_open());
+
+  // The paste button must be enabled with a copied image even though Patchy's
+  // own clipboard write blocked QClipboard::dataChanged: showing/focusing the
+  // board refreshes it.
+  auto* paste = board->findChild<QPushButton*>(QStringLiteral("dealerPasteReference"));
+  CHECK(paste != nullptr);
+  board->show();
+  QApplication::processEvents();
+  CHECK(paste->isEnabled());
+
+  // Routing a paste while the board is open adds a reference, not a canvas layer.
+  CHECK(dealer.paste_into_open_dealer_board());
+  CHECK(dealer.reference_count() == 1);
+
+  // Closing the board restores canvas-paste behaviour.
+  board->close();
+  QApplication::processEvents();
+  CHECK(!dealer.dealer_board_open());
+  CHECK(!dealer.paste_into_open_dealer_board());
+  CHECK(dealer.reference_count() == 1);
 }
 
 void ui_dealer_supplemental_pack_rejects_unsafe_zip() {
@@ -2387,6 +2507,8 @@ std::vector<patchy::test::TestCase> openai_images_tests() {
       {"ui_dealer_small_avatars_use_model_ids_and_preserve_account_override", ui_dealer_small_avatars_use_model_ids_and_preserve_account_override},
       {"ui_dealer_supplemental_pack_rejects_unsafe_zip", ui_dealer_supplemental_pack_rejects_unsafe_zip},
       {"ui_dealer_supplemental_assets_github_redirect", ui_dealer_supplemental_assets_github_redirect},
+      {"ui_dealer_preview_close_keeps_docked_board_open", ui_dealer_preview_close_keeps_docked_board_open},
+      {"ui_dealer_paste_routes_into_open_board_references", ui_dealer_paste_routes_into_open_board_references},
       {"ui_ai_first_submission_timestamp", ui_ai_first_submission_timestamp},
       {"ui_ai_expansion_and_remembered_key", ui_ai_expansion_and_remembered_key},
       {"ui_panel_sliders_follow_every_builtin_theme", ui_panel_sliders_follow_every_builtin_theme},

@@ -1012,7 +1012,7 @@ public:
     const auto capture = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
     const std::pair<const char*, const char*> profiles[] = {
         {"profile-telegram", "https://t.me/+Cu4dl7qod5sxYzhl"},
-        {"profile-github", "https://github.com/ikun2027/Patchy-Pro"},
+        {"profile-github", "https://github.com/cybershenyi/Patchy-Super"},
         {"profile-rednote", "https://www.xiaohongshu.com/user/profile/62ef3ebd000000001f0050bc"},
         {"profile-bilibili", "https://space.bilibili.com/10446131"},
     };
@@ -1119,7 +1119,7 @@ public:
             && disk->rect().contains(usage->geometry()) && capacity->geometry().bottom()<usage->y(),
             "both lines and usage bar fit inside scratch card");
     auto* github = w.findChild<QLabel*>("welcomeReleaseGitHub");
-    require(github && github->openExternalLinks() && github->text().contains("github.com/ikun2027/Patchy-Pro/releases"),
+    require(github && github->openExternalLinks() && github->text().contains("github.com/cybershenyi/Patchy-Super/releases"),
             "more releases links to fork");
     const auto capture = qEnvironmentVariable("PATCHY_HOME_CAPTURE");
     const auto thumbs = w.findChildren<QPushButton*>("releaseFigureTab");
@@ -7706,7 +7706,7 @@ public:
         QApplication::sendEvent(fileList->viewport(), &zoom);
         require(slider->value() == oldZoom + slider->singleStep(), "wheel updates this card's slider");
         const auto* fork = restored.findChild<QLabel*>("startPanelFork");
-        require(fork && fork->text().contains("https://github.com/ikun2027/Patchy-Pro") && fork->text().contains("83 additional features"), "fork credit and feature count");
+        require(fork && fork->text().contains("https://github.com/cybershenyi/Patchy-Super") && fork->text().contains("83 additional features"), "fork credit and feature count");
         slider->setValue(256);
         const int largeCell = fileList->grid_cell_size().width();
         slider->setValue(68);

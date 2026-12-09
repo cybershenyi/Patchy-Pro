@@ -958,6 +958,20 @@ void ui_one_step_large_two_columns_use_live_smart_object_sessions() {
   add_document(QStringLiteral("Independent.psd"), false);
   // A JPEG parent is still paired with its real Smart Object child.
   add_document(QStringLiteral("Parent.jpg"), true);
+  CHECK(process_events_until([&] { return list->count() == 2 && list->isVisible(); }));
+  auto reorder_first_to_second = [&] {
+    const auto first = list->visualItemRect(list->item(0)).center();
+    const auto second = list->visualItemRect(list->item(1)).center();
+    CHECK(list->viewport()->rect().contains(first) && list->viewport()->rect().contains(second));
+    send_mouse(*list->viewport(), QEvent::MouseButtonPress, first, Qt::LeftButton, Qt::LeftButton);
+    send_mouse(*list->viewport(), QEvent::MouseMove, second, Qt::NoButton, Qt::LeftButton);
+    send_mouse(*list->viewport(), QEvent::MouseButtonRelease, second, Qt::LeftButton, Qt::NoButton);
+    QApplication::processEvents();
+  };
+  reorder_first_to_second();
+  CHECK(list->item(0)->text() == QStringLiteral("Parent.jpg"));
+  reorder_first_to_second();
+  CHECK(list->item(0)->text() == QStringLiteral("Independent.psd"));
   auto* parent_canvas = tabs->currentWidget();
   auto* layer_list = window.findChild<QListWidget*>(QStringLiteral("layerList"));
   CHECK(layer_list != nullptr);
@@ -1059,6 +1073,94 @@ void ui_one_step_large_two_columns_use_live_smart_object_sessions() {
   show_window_empty(reopened);
   auto* reopened_list = reopened.findChild<QListWidget*>(QStringLiteral("studioOneStepProjects"));
   CHECK(reopened_list != nullptr && reopened_list->property("thumbnailMode").toInt() == 3);
+}
+
+void ui_one_step_thumbnail_close_uses_smart_object_save_confirmation() {
+  using Access = patchy::ui::MainWindowTestAccess;
+  const QString open_key = QStringLiteral("studio/oneStepOpen");
+  const QString mode_key = QStringLiteral("studio/oneStepThumbnailMode");
+  const SettingsValueRestorer restore_open(open_key);
+  const SettingsValueRestorer restore_mode(mode_key);
+  patchy::ui::app_settings().setValue(open_key, true);
+  patchy::ui::app_settings().setValue(mode_key, 2);
+
+  patchy::ui::MainWindow window;
+  show_window(window);
+  const auto layer_id = open_smart_object_fixture(window);
+  auto* parent = Access::canvas(window);
+  auto* list = window.findChild<QListWidget*>(QStringLiteral("studioOneStepProjects"));
+  CHECK(list);
+  auto& parent_document = Access::document(window);
+  const auto source_before = patchy::smart_object_source_uuid(*parent_document.find_layer(layer_id));
+  parent_document.set_active_layer(layer_id);
+  Access::open_smart_object_contents(window);
+  CHECK(Access::active_session_is_smart_object_child(window));
+  auto* child = Access::canvas(window);
+  const auto count = Access::session_count(window);
+  const auto child_id = Access::session_id(window, count - 1);
+  Access::push_undo_snapshot(window, QStringLiteral("Change embedded pixels"));
+  auto& child_document = Access::document(window);
+  child_document.layers().front().set_pixels(solid_pixels(
+      child_document.width(), child_document.height(), patchy::PixelFormat::rgba8(), QColor(20, 200, 40)));
+  child->document_changed();
+  CHECK(Access::active_session_is_modified(window));
+
+  QListWidgetItem* card = nullptr;
+  CHECK(process_events_until([&] {
+    for (int i = 0; i < list->count(); ++i) {
+      if (list->item(i)->data(Qt::UserRole).toLongLong() == child_id) card = list->item(i);
+    }
+    return card != nullptr;
+  }));
+  list->scrollToItem(card);
+  const auto center = list->visualItemRect(card).center();
+  CHECK(list->viewport()->rect().contains(center));
+
+  bool saw_prompt = false;
+  auto answer = QMessageBox::Cancel;
+  QTimer responder;
+  responder.setInterval(10);
+  QObject::connect(&responder, &QTimer::timeout, &window, [&] {
+    if (auto* box = qobject_cast<QMessageBox*>(find_top_level_dialog(QStringLiteral("saveChangesMessageBox")))) {
+      saw_prompt = true;
+      responder.stop();
+      box->button(answer)->click();
+    }
+  });
+  responder.start();
+  send_mouse(*list->viewport(), QEvent::MouseButtonPress, center, Qt::MiddleButton, Qt::MiddleButton);
+  send_mouse(*list->viewport(), QEvent::MouseButtonRelease, center, Qt::MiddleButton, Qt::NoButton);
+  CHECK(process_events_until([&] { return saw_prompt; }));
+  CHECK(Access::session_count(window) == count && Access::canvas(window) == child);
+  CHECK(Access::active_session_is_modified(window));
+  CHECK(patchy::smart_object_source_uuid(*parent_document.find_layer(layer_id)) == source_before);
+
+  saw_prompt = false;
+  answer = QMessageBox::Save;
+  bool chose_close = false;
+  responder.start();
+  QTimer::singleShot(0, list, guarded([&] {
+    auto* popup = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+    CHECK(popup);
+    auto* close = popup->findChild<QAction*>(QStringLiteral("oneStepCloseDocumentAction"));
+    chose_close = close != nullptr;
+    if (close) close->trigger();
+    popup->close();
+  }));
+  list->customContextMenuRequested(center);
+  CHECK(chose_close);
+  CHECK(process_events_until([&] { return saw_prompt && Access::session_count(window) == count - 1; }));
+  CHECK(Access::canvas(window) == parent);
+  const auto* layer = std::as_const(parent_document).find_layer(layer_id);
+  CHECK(layer && patchy::smart_object_source_uuid(*layer) != source_before);
+  const auto* pixel = layer->pixels().pixel(16, 12);
+  CHECK(pixel && pixel[0] < 60 && pixel[1] > 150 && pixel[2] < 80);
+
+  auto* footer = list->findChild<QToolButton*>(QStringLiteral("oneStepClose"));
+  CHECK(footer);
+  footer->click();
+  CHECK(process_events_until([&] { return list->isHidden(); }));
+  CHECK(Access::session_count(window) == count - 1 && Access::canvas(window) == parent);
 }
 
 void ui_smart_object_edit_contents_commit_rerenders_parent() {
@@ -4569,6 +4671,8 @@ std::vector<patchy::test::TestCase> smart_object_tests() {
   return {
       {"ui_one_step_large_two_columns_use_live_smart_object_sessions",
        ui_one_step_large_two_columns_use_live_smart_object_sessions},
+      {"ui_one_step_thumbnail_close_uses_smart_object_save_confirmation",
+       ui_one_step_thumbnail_close_uses_smart_object_save_confirmation},
       {"ui_cmyk_smart_object_content_edits_keep_native_saves", ui_cmyk_smart_object_content_edits_keep_native_saves},
       {"ui_layer_fx_and_smart_badges_stay_visible_in_narrow_panel",
        ui_layer_fx_and_smart_badges_stay_visible_in_narrow_panel},

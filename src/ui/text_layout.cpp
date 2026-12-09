@@ -94,12 +94,8 @@ double photoshop_alignment_fraction(const QTextBlock& block, const QTextLine& li
 // stays.
 double photoshop_line_trailing_tracking(const QTextBlock& block, const QTextLine& line) {
   const auto last = line_last_char_format(block, line);
-  if (!last.has_value() || !last->hasProperty(kTextTrackingFormatProperty) ||
+  if (!last.has_value() ||
       last->font().letterSpacingType() != QFont::AbsoluteSpacing) {
-    return 0.0;
-  }
-  const auto tracking = last->property(kTextTrackingFormatProperty).toDouble();
-  if (!std::isfinite(tracking) || std::abs(tracking) <= 0.0001) {
     return 0.0;
   }
   auto horizontal_scale = 1.0;
@@ -109,7 +105,7 @@ double photoshop_line_trailing_tracking(const QTextBlock& block, const QTextLine
       horizontal_scale = value;
     }
   }
-  const auto gap = tracking / 1000.0 * photoshop_char_exact_size(*last) * horizontal_scale;
+  const auto gap = text_format_tracking_px(*last, photoshop_char_exact_size(*last)) * horizontal_scale;
   return std::isfinite(gap) ? gap : 0.0;
 }
 
@@ -448,6 +444,13 @@ double photoshop_char_exact_size(const QTextCharFormat& format) {
 }
 
 double photoshop_char_leading(const QTextCharFormat& format, double paragraph_fraction) {
+  if (format.property(kTextNativeAutoLeadingFormatProperty).toBool()) {
+    return QFontMetricsF(format.font()).lineSpacing();
+  }
+  if (const auto percent = format.property(kTextLeadingPercentFormatProperty).toDouble();
+      std::isfinite(percent) && percent > 0.0) {
+    return percent / 100.0 * photoshop_char_exact_size(format);
+  }
   const bool auto_leading = format.hasProperty(kTextAutoLeadingFormatProperty) &&
                             format.property(kTextAutoLeadingFormatProperty).toBool();
   if (!auto_leading && format.hasProperty(kTextLeadingFormatProperty)) {
@@ -1182,10 +1185,8 @@ VerticalTextLayoutPlan vertical_text_layout_plan(const QTextDocument& document, 
                                                      0.01, 100.0)
                                         : 1.0;
         const auto em = std::max(1.0, exact_size * vertical_scale);
-        const auto tracking = format.hasProperty(kTextTrackingFormatProperty)
-                                  ? format.property(kTextTrackingFormatProperty).toDouble()
-                                  : 0.0;
-        const auto gap = std::isfinite(tracking) ? tracking / 1000.0 * exact_size : 0.0;
+        const auto spacing = text_format_tracking_px(format, exact_size);
+        const auto gap = std::isfinite(spacing) ? spacing : 0.0;
         const auto font = format.font();
         const auto letter_spacing = font.letterSpacingType() == QFont::AbsoluteSpacing ? font.letterSpacing() : 0.0;
         const auto x0 = line.cursorToX(cluster_start);

@@ -555,6 +555,33 @@ void ui_layer_smart_filter_eyes_align_with_layer_style_eyes() {
   list->scrollToItem(require_layer_item(*list, layer_name));
   QApplication::processEvents();
 
+  // Check the laid-out order, not QObject child order: the sections can be built in either order.
+  const auto check_display_order = [&] {
+    auto* current = row();
+    CHECK(current != nullptr);
+    const auto effects = current->findChildren<QWidget*>(QStringLiteral("layerEffectEntryRow"));
+    const auto filters = current->findChildren<QWidget*>(QStringLiteral("layerSmartFilterEntryRow"));
+    CHECK(effects.size() == 2 && filters.size() == 2);
+    CHECK(effects.at(0)->property("layerEffectKind").toInt() ==
+          static_cast<int>(patchy::ui::LayerStyleEffect::Stroke));
+    CHECK(effects.at(1)->property("layerEffectKind").toInt() ==
+          static_cast<int>(patchy::ui::LayerStyleEffect::ColorOverlay));
+    CHECK(filters.at(0)->property("smartFilterExecutionIndex").toULongLong() == 1U);
+    CHECK(filters.at(1)->property("smartFilterExecutionIndex").toULongLong() == 0U);
+    const std::array ordered{current->findChild<QWidget*>(QStringLiteral("layerMainRow")),
+                             current->findChild<QWidget*>(QStringLiteral("layerEffectsRow")),
+                             effects.at(0), effects.at(1),
+                             current->findChild<QWidget*>(QStringLiteral("layerSmartFiltersRow")),
+                             filters.at(0), filters.at(1)};
+    int previous_end = 0;
+    for (auto* widget : ordered) {
+      CHECK(widget != nullptr && widget->height() > 0);
+      const auto top = widget->mapTo(current, QPoint()).y();
+      CHECK(top >= previous_end);
+      previous_end = top + widget->height();
+    }
+  };
+
   // Read in each state and checked at the end, so every state's image is saved.
   const auto aligned = [&] {
     auto* current = row();
@@ -602,10 +629,12 @@ void ui_layer_smart_filter_eyes_align_with_layer_style_eyes() {
     return ok;
   };
   save_widget_artifact("issue349_smart_filter_eyes_dark", *layers_dock);
+  check_display_order();
   const bool dark_aligned = aligned();
   ColorSchemeRestorer::apply(patchy::ui::ColorSchemePreference::Light);
   QApplication::processEvents();
   save_widget_artifact("issue349_smart_filter_eyes_light", *layers_dock);
+  check_display_order();
   const bool light_aligned = aligned();
   ColorSchemeRestorer::apply(patchy::ui::ColorSchemePreference::Dark);
   QApplication::processEvents();
@@ -616,6 +645,7 @@ void ui_layer_smart_filter_eyes_align_with_layer_style_eyes() {
   list->scrollToItem(require_layer_item(*list, layer_name));
   QApplication::processEvents();
   save_widget_artifact("issue349_smart_filter_eyes_compact_dark", *layers_dock);
+  check_display_order();
   const bool compact_aligned = aligned();
   CHECK(dark_aligned);
   CHECK(light_aligned);

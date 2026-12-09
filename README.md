@@ -14,7 +14,7 @@
 
 感谢开源社区，感谢老罗的裤衩。
 
-[English](README.en.md) · [下载已发布版本](https://github.com/ikun2027/Patchy-Pro/releases) · [中文更新日志](docs/releases/studio-v1.48.69-zh-CN.md) · [英文更新日志](docs/releases/studio-v1.48.69-en.md) · [完整功能清单](docs/studio-feature-inventory.md)
+[English](README.en.md) · [下载已发布版本](https://github.com/ikun2027/Patchy-Pro/releases) · [1.49.74 中文更新日志](docs/releases/studio-v1.49.74-zh-CN.md) · [English release notes](docs/releases/studio-v1.49.74-en.md) · [完整功能清单](docs/studio-feature-inventory.md)
 
 **宋体低像素渲染**修复了 macOS 上 小字号（例如 16 像素）的数字断笔，覆盖常规与仿粗体。「仿 Windows 无抗锯齿」也会收去部分汉字的单像素笔尾。
 
@@ -36,6 +36,8 @@
 | ⚡ 快速导出 | 从浮窗拖走成品，或打开所在文件夹 |
 | 🎯 多选区修图 | 每个选区单独保留提示词和候选图 |
 | 🧳 工作区备份 | 换机时一并恢复布局、动作和快捷键 |
+
+**相较 1.48.70**　新增图层样式与智能滤镜排序和动作录制、OneStep 文档分屏联动、统一排版间距，以及本机编辑时长历史。详见上方累计更新日志。
 
 **安装**　Apple 芯片 Mac 可从 DMG 将应用拖入「应用程序」。本地验收包采用本地签名。Windows 用户请完整解压已发布的 ZIP，再运行其中的程序。
 

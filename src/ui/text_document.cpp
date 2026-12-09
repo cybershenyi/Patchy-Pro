@@ -492,22 +492,25 @@ void scale_document_font_sizes(QTextDocument& document, double scale) {
       }
       changed = true;
     }
-    if (format.hasProperty(kTextTrackingFormatProperty) && format_font.letterSpacingType() == QFont::AbsoluteSpacing) {
-      const auto tracking = format.property(kTextTrackingFormatProperty).toDouble();
-      if (std::isfinite(tracking) && std::abs(tracking) > 0.0001) {
-        const auto exact = std::isfinite(before_exact_size) && before_exact_size > 0.0
-                               ? before_exact_size * scale
-                               : static_cast<double>(format_font.pixelSize());
-        auto horizontal_glyph_scale = 1.0;
-        if (format.hasProperty(kTextHorizontalScaleFormatProperty)) {
-          const auto value = format.property(kTextHorizontalScaleFormatProperty).toDouble();
-          if (std::isfinite(value) && value > 0.01 && value < 100.0) {
-            horizontal_glyph_scale = value;
-          }
+    if (format.hasProperty(kTextTrackingPixelsFormatProperty)) {
+      format.setProperty(kTextTrackingPixelsFormatProperty,
+                         format.property(kTextTrackingPixelsFormatProperty).toDouble() * scale);
+    }
+    if ((format.hasProperty(kTextTrackingFormatProperty) || format.hasProperty(kTextTrackingPixelsFormatProperty)) &&
+        format_font.letterSpacingType() == QFont::AbsoluteSpacing) {
+      const auto exact = std::isfinite(before_exact_size) && before_exact_size > 0.0
+                             ? before_exact_size * scale
+                             : static_cast<double>(format_font.pixelSize());
+      auto horizontal_glyph_scale = 1.0;
+      if (format.hasProperty(kTextHorizontalScaleFormatProperty)) {
+        const auto value = format.property(kTextHorizontalScaleFormatProperty).toDouble();
+        if (std::isfinite(value) && value > 0.01 && value < 100.0) {
+          horizontal_glyph_scale = value;
         }
-        format_font.setLetterSpacing(QFont::AbsoluteSpacing, tracking / 1000.0 * exact * horizontal_glyph_scale);
-        changed = true;
       }
+      format_font.setLetterSpacing(QFont::AbsoluteSpacing,
+                                   text_format_tracking_px(format, exact) * horizontal_glyph_scale);
+      changed = true;
     }
     if (changed) {
       format.setFont(format_font);
@@ -697,6 +700,9 @@ QString rich_text_runs_from_document(const QTextDocument& document, const TextTo
     bool auto_leading{false};
     double leading{0.0};
     double tracking{0.0};
+    double leading_percent{0.0};
+    std::optional<double> tracking_pixels;
+    bool native_auto{false};
     double horizontal_scale{1.0};
     double vertical_scale{1.0};
     bool faux_bold{false};
@@ -777,6 +783,17 @@ QString rich_text_runs_from_document(const QTextDocument& document, const TextTo
         run.tracking = tracking;
       }
     }
+    run.leading_percent = format.property(kTextLeadingPercentFormatProperty).toDouble();
+    run.native_auto = format.property(kTextNativeAutoLeadingFormatProperty).toBool();
+    if (run.leading_percent > 0.0) {
+      run.leading = run.size * run.leading_percent / 100.0;
+      run.auto_leading = false;
+    }
+    if (format.hasProperty(kTextTrackingPixelsFormatProperty)) {
+      run.tracking_pixels = format.property(kTextTrackingPixelsFormatProperty).toDouble();
+      // Compatibility projection: the PSD engines only accept 1/1000-em tracking.
+      run.tracking = std::clamp(*run.tracking_pixels / std::max(0.01, run.size) * 1000.0, -9999.0, 9999.0);
+    }
     run.faux_bold = format.hasProperty(kTextFauxBoldFormatProperty) &&
                     format.property(kTextFauxBoldFormatProperty).toBool();
     includes_faux_bold = includes_faux_bold || run.faux_bold;
@@ -846,7 +863,13 @@ QString rich_text_runs_from_document(const QTextDocument& document, const TextTo
   if (!found_run) {
     append_run(0, document.toPlainText().size(), fallback_format);
   }
-  if (includes_character_styles) {
+  const bool includes_spacing_units = std::any_of(collected.begin(), collected.end(), [](const SerializedRun& run) {
+    return run.native_auto || run.leading_percent > 0.0 || run.tracking_pixels.has_value();
+  });
+  if (includes_spacing_units) {
+    photoshop_layout = true;  // Emit all compatibility columns, regardless of layout mode.
+    lines[0] = QStringLiteral("v10");
+  } else if (includes_character_styles) {
     lines[0] = QStringLiteral("v9");
   } else if (includes_shift) {
     lines[0] = QStringLiteral("v8");
@@ -883,7 +906,7 @@ QString rich_text_runs_from_document(const QTextDocument& document, const TextTo
       line += QStringLiteral("\t%1").arg(QString::number(run.vertical_scale, 'g', 17));
       // Column 11 is faux bold and column 12 the style name; the style column needs the faux
       // one in front of it, so a styled run emits both.
-      const bool through_shift = includes_shift || includes_character_styles;
+      const bool through_shift = includes_shift || includes_character_styles || includes_spacing_units;
       if (includes_faux_bold || includes_style || includes_faux_italic || includes_rotated || through_shift) {
         line += QStringLiteral("\t%1").arg(run.faux_bold ? 1 : 0);
       }
@@ -899,8 +922,14 @@ QString rich_text_runs_from_document(const QTextDocument& document, const TextTo
       if (through_shift) {
         line += QStringLiteral("\t%1").arg(QString::number(run.baseline_shift, 'g', 17));
       }
-      if (includes_character_styles) {
+      if (includes_character_styles || includes_spacing_units) {
         line += QStringLiteral("\t%1").arg(run.character_styles);
+      }
+      if (includes_spacing_units) {
+        line += QStringLiteral("\t%1\t%2")
+                    .arg(run.native_auto ? QStringLiteral("native") :
+                         run.leading_percent > 0.0 ? QString::number(run.leading_percent, 'g', 17) : QString{})
+                    .arg(run.tracking_pixels ? QString::number(*run.tracking_pixels, 'g', 17) : QString{});
       }
     } else if (includes_leading) {
       line += QStringLiteral("\t%1").arg(QString::number(run.leading, 'g', 17));
@@ -1209,6 +1238,24 @@ void apply_patchy_text_runs_to_document(QTextDocument& document, const QString& 
         format.setProperty(kTextTrackingFormatProperty, tracking);
         format.setFontLetterSpacingType(QFont::AbsoluteSpacing);
         format.setFontLetterSpacing(tracking / 1000.0 * scaled_exact_size * horizontal_glyph_scale);
+      }
+    }
+    // The optional tracking column may be blank and trimmed off (including by callers).
+    // Read the leading unit independently so a percent-only or native-Auto run survives.
+    if (fields.size() >= 18 && lines.front() == QStringLiteral("v10")) {
+      if (fields[17] == QStringLiteral("native")) {
+        format.setProperty(kTextNativeAutoLeadingFormatProperty, true);
+      } else if (const auto percent = fields[17].toDouble(); std::isfinite(percent) && percent > 0 && percent <= 10000) {
+        format.setProperty(kTextLeadingPercentFormatProperty, percent);
+        format.clearProperty(kTextLeadingFormatProperty);
+      }
+      bool ok = false;
+      const auto pixels = fields.value(18).toDouble(&ok);
+      if (ok && std::isfinite(pixels) && std::abs(pixels) <= 1000000.0) {
+        format.clearProperty(kTextTrackingFormatProperty);
+        format.setProperty(kTextTrackingPixelsFormatProperty, pixels * std::max(0.0, scale));
+        format.setFontLetterSpacingType(QFont::AbsoluteSpacing);
+        format.setFontLetterSpacing(text_format_tracking_px(format, scaled_exact_size) * horizontal_glyph_scale);
       }
     }
     // v4 faux bold: a flag only. The stroke and the advance it adds are applied by

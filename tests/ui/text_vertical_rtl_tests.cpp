@@ -814,30 +814,29 @@ void ui_text_character_panel_leading_unlocks_and_applies() {
   bool checks_ran = false;
   QTimer::singleShot(0, [&window, canvas, &checks_ran] {
     try {
-      auto* dialog = window.findChild<QDialog*>(QStringLiteral("textCharacterDialog"));
+      auto* dialog = window.findChild<QWidget*>(QStringLiteral("textCharacterDialog"));
       CHECK(dialog != nullptr);
       if (dialog == nullptr) {
         return;
       }
       auto* auto_leading = dialog->findChild<QCheckBox*>(QStringLiteral("textCharacterAutoLeading"));
-      auto* leading = dialog->findChild<QDoubleSpinBox*>(QStringLiteral("textCharacterLeadingSpin"));
-      auto* tracking = dialog->findChild<QSpinBox*>(QStringLiteral("textCharacterTrackingSpin"));
+      auto* leading = dialog->findChild<QLineEdit*>(QStringLiteral("textCharacterLeadingSpin"));
+      auto* tracking = dialog->findChild<QLineEdit*>(QStringLiteral("textCharacterTrackingSpin"));
       CHECK(auto_leading != nullptr && leading != nullptr && tracking != nullptr);
       if (auto_leading == nullptr || leading == nullptr || tracking == nullptr) {
-        dialog->reject();
+        dialog->hide();
         return;
       }
       CHECK(auto_leading->isChecked());
       // Never locked (Photoshop): the field shows the auto value and editing it turns Auto off.
       CHECK(leading->isEnabled());
-      CHECK(tracking->buttonSymbols() == QAbstractSpinBox::PlusMinus);
-      CHECK(!tracking->keyboardTracking());
-      leading->setValue(96.0);
+      CHECK(tracking->text() == QStringLiteral("0%"));
+      commit_text_spacing(*leading, QStringLiteral("96 px"));
       QApplication::processEvents();
       process_events_for(250);
       CHECK(!auto_leading->isChecked());
       CHECK(leading->isEnabled());
-      CHECK(std::abs(leading->value() - 96.0) < 0.01);
+      CHECK(leading->text() == QStringLiteral("96 px"));
       require_action_by_text(window, QStringLiteral("Move"))->trigger();
       QApplication::processEvents();
       process_events_for(200);
@@ -861,7 +860,7 @@ void ui_text_character_panel_leading_unlocks_and_applies() {
       CHECK(leading->isEnabled());
       CHECK(canvas->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor")) == nullptr);
       checks_ran = true;
-      dialog->reject();
+      dialog->hide();
     } catch (...) {
       patchy::ui::unwind_non_modal_dialog_loop(std::current_exception());
     }

@@ -2683,6 +2683,7 @@ void apply_text_run_to_format(MainWindow& window, QTextCharFormat& format,
     format.setProperty(QTextFormat::FontPixelSize,
                        std::max(1, static_cast<int>(std::lround(run.size_px * zoom))));
     format.setProperty(kTextExactSizeFormatProperty, run.size_px * zoom);
+    refresh_text_format_tracking(format, run.size_px * zoom);
   }
   if (run.bold.has_value()) {
     format.setFontWeight(*run.bold ? QFont::Bold : QFont::Normal);

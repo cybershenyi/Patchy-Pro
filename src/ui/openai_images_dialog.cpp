@@ -275,6 +275,132 @@ bool confirm_dealer_art(QWidget* parent, const QString& text, const QString& but
   return box.clickedButton() == proceed;
 }
 
+constexpr auto dealer_theme_folder_key = "imageServices/dealerCardThemeFolder";
+
+QString dealer_app_data() {
+  return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+}
+
+bool confirm_local_dealer_art(QWidget* parent) {
+  return confirm_dealer_art(parent, dealer_card_text(
+      QT_TRANSLATE_NOOP("DealerCards", "Only use images or packs you own or have permission to use. The selected card stays on this device."),
+      "只可使用您拥有权利或已获授权的图片或素材包。选中的卡牌仅保存在本机。"),
+      dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Continue to file selection"), "继续选择"));
+}
+
+void warn_invalid_dealer_pack(QWidget* parent) {
+  QMessageBox::warning(parent, dealer_card_title(), dealer_card_text(
+      QT_TRANSLATE_NOOP("DealerCards", "The artwork pack is unreadable, unsafe, or exceeds the size limits."),
+      "素材包无法读取、不安全或超出大小限制。"));
+}
+
+std::shared_ptr<dealer_card::CardPack> load_dealer_pack(const QString& source, bool directory) {
+  if (source.isEmpty() || !network_link_path_allowed(source, {}, nullptr) || !QFileInfo::exists(source)) return {};
+  try {
+    if (directory) return std::make_shared<dealer_card::CardPack>(source);
+    return std::make_shared<dealer_card::CardPack>(dealer_card::read_local_payload(source, dealer_card::max_pack_bytes));
+  } catch (const std::runtime_error&) {
+    return {};
+  }
+}
+
+QImage pick_dealer_art(QWidget* parent, dealer_card::CardPack& pack, const QStringList& paths,
+                       const QString& noteText, const QString& buttonText) {
+  if (paths.isEmpty()) return {};
+  QImage selected;
+  QDialog picker(parent);
+  picker.setObjectName("dealerCardArtworkPreview");
+  picker.setWindowTitle(dealer_card_title());
+  picker.resize(720, 420);
+  auto* layout = new QVBoxLayout(&picker);
+  auto* note = new QLabel(noteText, &picker);
+  note->setTextFormat(Qt::PlainText);
+  note->setWordWrap(true);
+  layout->addWidget(note);
+  auto* row = new QHBoxLayout;
+  auto* list = new QListWidget(&picker);
+  list->setObjectName("dealerPackPaths");
+  for (const auto& path : paths) {
+    auto* item = new QListWidgetItem(path, list);
+    item->setToolTip(path);  // Pack paths cannot contain markup delimiters.
+  }
+  row->addWidget(list, 1);
+  auto* preview = new QLabel(&picker);
+  preview->setTextFormat(Qt::PlainText);
+  preview->setFixedSize(192, 268);
+  preview->setWordWrap(true);
+  preview->setAlignment(Qt::AlignCenter);
+  row->addWidget(preview);
+  layout->addLayout(row, 1);
+  auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, &picker);
+  auto* apply = buttons->addButton(buttonText, QDialogButtonBox::AcceptRole);
+  buttons->button(QDialogButtonBox::Cancel)->setDefault(true);
+  apply->setAutoDefault(false);
+  apply->setEnabled(false);
+  layout->addWidget(buttons);
+  QObject::connect(list, &QListWidget::currentRowChanged, &picker, [&](int index) {
+    selected = index >= 0 ? pack.preview(paths.at(index)) : QImage();
+    apply->setEnabled(!selected.isNull());
+    if (selected.isNull()) {
+      preview->setText(dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "This image could not be previewed."), "无法预览此图片。"));
+    } else {
+      preview->setPixmap(QPixmap::fromImage(selected.scaled(preview->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation)));
+    }
+  });
+  QObject::connect(buttons, &QDialogButtonBox::rejected, &picker, &QDialog::reject);
+  QObject::connect(apply, &QPushButton::clicked, &picker, &QDialog::accept);
+  list->setCurrentRow(0);
+  if (picker.exec() == QDialog::Accepted) return selected;
+  return {};
+}
+
+bool preview_dealer_library(QWidget* parent, dealer_card::CardPack& pack, bool directory) {
+  const auto sourceNote = directory ? dealer_card_text(QT_TRANSLATE_NOOP("DealerCards",
+      "Preview the folder before adding it. The files will be read from this folder, not copied."),
+      "添加文件夹前请先预览。程序会从此文件夹读取，不会复制这些文件。") : dealer_card_text(QT_TRANSLATE_NOOP("DealerCards",
+      "Preview the pack before installing it. Installing replaces any previously installed card ZIP on this device."),
+      "安装素材包前请先预览。安装后将替换本机之前安装的卡牌 ZIP。");
+  const auto applyNote = dealer_card_text(QT_TRANSLATE_NOOP("DealerCards",
+      "No cards change when you add a pack. Right-click a card and choose Replace card face to apply artwork to it."),
+      "添加素材包不会更换卡牌。右键单击卡牌并选择替换卡面，即可应用图片。");
+  const auto button = directory ? dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Use this folder"), "使用此文件夹")
+                                : dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Install ZIP"), "安装 ZIP");
+  return !pick_dealer_art(parent, pack, pack.all_paths(), sourceNote + QStringLiteral("\n\n") + applyNote, button).isNull();
+}
+
+void save_dealer_library(QWidget* parent, const QByteArray& bytes) {
+  if (!dealer_card::save_library(dealer_card::library_path(dealer_app_data()), bytes)) {
+    QMessageBox::warning(parent, dealer_card_title(), dealer_card_text(
+        QT_TRANSLATE_NOOP("DealerCards", "Could not save the supplemental pack on this device."), "无法在本机保存补充素材包。"));
+  }
+}
+
+void import_dealer_library(QWidget* parent, bool directory) {
+  if (!confirm_local_dealer_art(parent)) return;
+  const auto source = directory ? QFileDialog::getExistingDirectory(parent, dealer_card_title())
+      : QFileDialog::getOpenFileName(parent, dealer_card_title(), {},
+            dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "ZIP artwork packs"), "ZIP 素材包") + QStringLiteral(" (*.zip)"));
+  if (source.isEmpty()) return;
+  if (directory) {
+    const auto pack = load_dealer_pack(source, true);
+    if (!pack || pack->all_paths().isEmpty()) { warn_invalid_dealer_pack(parent); return; }
+    if (preview_dealer_library(parent, *pack, true)) app_settings().setValue(dealer_theme_folder_key, source);
+    return;
+  }
+  if (!network_link_path_allowed(source, {}, nullptr)) { warn_invalid_dealer_pack(parent); return; }
+  const auto bytes = dealer_card::read_local_payload(source, dealer_card::max_pack_bytes);
+  try {
+    dealer_card::CardPack pack(bytes);
+    if (pack.verify_zip_cards()) {
+      if (preview_dealer_library(parent, pack, false)) save_dealer_library(parent, bytes);
+      return;
+    }
+  } catch (const std::runtime_error&) {
+    // Invalid directory or corrupt entries.
+  }
+  warn_invalid_dealer_pack(parent);
+}
+
 class DealerCheckBox final : public QCheckBox {
  public:
   QColor accent;
@@ -538,42 +664,78 @@ class DealerModelCard final : public QFrame {
     refreshArtwork();
   }
 
-  bool confirmLocalSource() {
-    return confirm_dealer_art(this, dealer_card_text(
-        QT_TRANSLATE_NOOP("DealerCards", "Only use images or packs you own or have permission to use. The selected card stays on this device."),
-        "只可使用您拥有权利或已获授权的图片或素材包。选中的卡牌仅保存在本机。"),
-        dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Continue to file selection"), "继续选择"));
-  }
-
   void chooseLocalCard() {
-    if (!confirmLocalSource()) return;
+    if (!confirm_local_dealer_art(this)) return;
     const auto file = QFileDialog::getOpenFileName(this, dealer_card_title(), {},
         dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Images and ZIP packs"), "图片和 ZIP 素材包") +
         QStringLiteral(" (*.png *.jpg *.jpeg *.webp *.bmp *.zip)"));
     if (file.isEmpty()) return;
     if (!network_link_path_allowed(file, {}, nullptr)) { invalidArtwork(); return; }
     if (QFileInfo(file).suffix().compare(QStringLiteral("zip"), Qt::CaseInsensitive) == 0) choosePack(file, false);
-    else applyCard(dealer_card::read_local(file));
+    else previewAndApply(dealer_card::read_local(file), QFileInfo(file).fileName());
   }
 
   void chooseLocalFolder() {
-    if (!confirmLocalSource()) return;
+    if (!confirm_local_dealer_art(this)) return;
     const auto folder = QFileDialog::getExistingDirectory(this, dealer_card_title());
     if (!folder.isEmpty()) choosePack(folder, true);
   }
 
-  QString libraryPath() const {
-    return dealer_card::library_path(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
-  }
-
-  void chooseLibraryCard() { choosePack(libraryPath(), false); }
-
-  void chooseLocalCandidate() {
-    if (!confirm_dealer_art(this, dealer_card_text(
-        QT_TRANSLATE_NOOP("DealerCards", "This card comes from your local candidate folder. Do not use it without authorization."),
-        "此卡牌来自本机候选目录，未经授权请勿使用。"),
-        dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Apply card"), "应用卡牌"))) return;
-    applyCard(dealer_card::read_local(localCandidatePath()));
+  void populateCardFaceMenu(QMenu& menu) {
+    const auto addPack = [this, &menu](const QString& source, bool directory, const QString& label) {
+      const auto pack = load_dealer_pack(source, directory);
+      if (!pack) return false;
+      const auto paths = pack->paths_for(packModelId_);
+      if (paths.isEmpty()) return false;
+      menu.addSection(label);
+      for (const auto& path : paths) {
+        const auto name = pack->candidate_label(path);
+        auto text = name;
+        text.replace(u'&', QStringLiteral("&&"));
+        auto* action = menu.addAction(text + QChar(0x2026));
+        action->setToolTip(path);
+        action->setObjectName(directory ? "dealerLocalCardCandidate" : "dealerInstalledCardCandidate");
+        action->setData(path);
+        connect(action, &QAction::triggered, this, [this, pack, path, name] { previewAndApply(pack->preview(path), name); });
+      }
+      return true;
+    };
+    const auto appData = dealer_app_data();
+    const bool installed = addPack(dealer_card::library_path(appData), false, dealer_card_text(
+        QT_TRANSLATE_NOOP("DealerCards", "Installed ZIP"), "已安装的 ZIP"));
+    const bool localFolder = addPack(app_settings().value(dealer_theme_folder_key).toString(), true, dealer_card_text(
+        QT_TRANSLATE_NOOP("DealerCards", "Local folder"), "本地文件夹"));
+    const auto seedPath = localCandidatePath();
+    const QFileInfo seedFile(seedPath);
+    const bool localSeed = !seedPath.isEmpty() && !seedFile.isSymLink() && seedFile.isFile();
+    if (localSeed) {
+      menu.addSection(dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Local candidate"), "本机候选"));
+      const auto name = dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "08 Seed · Original C Revised (local only)"),
+                                         "08 豆包 · 原设 C 修订（仅本机）");
+      auto* action = menu.addAction(name + QChar(0x2026));
+      action->setObjectName("dealerUseLocalSeedCandidate");
+      connect(action, &QAction::triggered, this, [this, seedPath, name] {
+        previewAndApply(dealer_card::read_local(seedPath), name);
+      });
+    }
+    if (!installed && !localFolder && !localSeed) {
+      menu.addAction(dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "No matching artwork. Add a pack in Card themes."),
+                                     "没有匹配卡面。可在卡牌主题中添加素材包。"))->setEnabled(false);
+    }
+    menu.addSeparator();
+    auto* local = menu.addAction(dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Add custom card…"), "添加自定义卡牌…"));
+    local->setObjectName("dealerAddCustomCard");
+    connect(local, &QAction::triggered, this, &DealerModelCard::chooseLocalCard);
+    auto* folder = menu.addAction(dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Choose local artwork folder…"), "选择本地素材文件夹…"));
+    folder->setObjectName("dealerChooseLocalArtworkFolder");
+    connect(folder, &QAction::triggered, this, &DealerModelCard::chooseLocalFolder);
+    auto* restore = menu.addAction(artworkId_ == "seed"
+        ? dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Restore default card (03 C)"), "恢复默认卡牌（03 C）")
+        : dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Restore default card"), "恢复默认卡牌"));
+    restore->setObjectName("dealerRestoreDefaultCard");
+    const auto backPath = localBackPath();
+    restore->setEnabled(!backPath.isEmpty() && QFileInfo::exists(backPath));
+    connect(restore, &QAction::triggered, this, &DealerModelCard::restoreDefault);
   }
 
   QPixmap dispatchArt() const { return cover_ ? cover_->back : QPixmap(); }
@@ -633,67 +795,26 @@ class DealerModelCard final : public QFrame {
   }
 
   void choosePack(const QString& source, bool directory) {
-    QStringList paths;
-    std::unique_ptr<dealer_card::CardPack> pack;
-    if (network_link_path_allowed(source, {}, nullptr)) {
-      try {
-        pack = directory ? std::make_unique<dealer_card::CardPack>(source)
-                         : std::make_unique<dealer_card::CardPack>(dealer_card::read_local_payload(source, dealer_card::max_pack_bytes));
-        paths = pack->paths_for(packModelId_);
-      } catch (const std::runtime_error&) {
-        pack.reset();
-      }
-    }
-    if (!pack || paths.isEmpty()) {
-      QMessageBox::warning(this, dealer_card_title(), pack
-          ? dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "This pack has no artwork for this card’s model."), "此素材包没有当前卡牌模型的图片。")
-          : dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "The artwork pack is unreadable, unsafe, or exceeds the size limits."), "素材包无法读取、不安全或超出大小限制。"));
+    const auto pack = load_dealer_pack(source, directory);
+    if (!pack) { warn_invalid_dealer_pack(this); return; }
+    const auto paths = pack->paths_for(packModelId_);
+    if (paths.isEmpty()) {
+      QMessageBox::warning(this, dealer_card_title(), dealer_card_text(
+          QT_TRANSLATE_NOOP("DealerCards", "This pack has no artwork for this card’s model."), "此素材包没有当前卡牌模型的图片。"));
       return;
     }
-    QImage selected;
-    QDialog picker(this);
-    picker.setWindowTitle(dealer_card_title());
-    picker.resize(720, 420);
-    auto* layout = new QVBoxLayout(&picker);
-    auto* note = new QLabel(dealer_card_text(
-        QT_TRANSLATE_NOOP("DealerCards", "Preview a matching image, then apply it to this card only."), "预览匹配图片后，可仅应用到当前卡牌。"), &picker);
-    note->setWordWrap(true);
-    layout->addWidget(note);
-    auto* row = new QHBoxLayout;
-    auto* list = new QListWidget(&picker);
-    list->setObjectName("dealerPackPaths");
-    for (const auto& path : paths) {
-      auto* item = new QListWidgetItem(path, list);
-      item->setToolTip(path);  // Pack paths cannot contain markup delimiters.
-    }
-    row->addWidget(list, 1);
-    auto* preview = new QLabel(&picker);
-    preview->setTextFormat(Qt::PlainText);
-    preview->setFixedSize(192, 268);
-    preview->setWordWrap(true);
-    preview->setAlignment(Qt::AlignCenter);
-    row->addWidget(preview);
-    layout->addLayout(row, 1);
-    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, &picker);
-    auto* apply = buttons->addButton(dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Apply card"), "应用卡牌"),
-                                     QDialogButtonBox::AcceptRole);
-    buttons->button(QDialogButtonBox::Cancel)->setDefault(true);
-    apply->setAutoDefault(false);
-    apply->setEnabled(false);
-    layout->addWidget(buttons);
-    connect(list, &QListWidget::currentRowChanged, &picker, [&](int index) {
-      selected = index >= 0 ? pack->preview(paths.at(index)) : QImage();
-      apply->setEnabled(!selected.isNull());
-      if (selected.isNull()) {
-        preview->setText(dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "This image could not be previewed."), "无法预览此图片。"));
-      } else {
-        preview->setPixmap(QPixmap::fromImage(selected.scaled(preview->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation)));
-      }
-    });
-    connect(buttons, &QDialogButtonBox::rejected, &picker, &QDialog::reject);
-    connect(apply, &QPushButton::clicked, &picker, &QDialog::accept);
-    list->setCurrentRow(0);
-    if (picker.exec() == QDialog::Accepted && !selected.isNull()) applyCard(selected);
+    const auto image = pick_dealer_art(this, *pack, paths, dealer_card_text(
+        QT_TRANSLATE_NOOP("DealerCards", "Preview a matching image, then apply it to this card only."), "预览匹配图片后，可仅应用到当前卡牌。"),
+        dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Apply card"), "应用卡牌"));
+    if (!image.isNull()) applyCard(image);
+  }
+
+  void previewAndApply(const QImage& image, const QString& name) {
+    if (image.isNull()) { invalidArtwork(); return; }
+    if (confirm_dealer_art(this, dealer_card_text(
+        QT_TRANSLATE_NOOP("DealerCards", "%1\n\nApply this artwork to this card only. Use it only if you have permission."),
+        "%1\n\n仅将此图片应用到当前卡牌。请仅使用已获授权的图片。").arg(name),
+        dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Apply card"), "应用卡牌"), image)) applyCard(image);
   }
 
   void invalidArtwork() {
@@ -1178,8 +1299,8 @@ void show_dealer_supplemental_assets(QWidget* parent) {
   const auto title = dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Supplemental assets"), "补充素材");
   bool ok = false;
   const auto address = QInputDialog::getText(parent, title, dealer_card_text(
-      QT_TRANSLATE_NOOP("DealerCards", "No default download is configured. Enter a trusted HTTPS address for a ZIP artwork pack:"),
-      "未配置默认下载地址。请输入可信的 ZIP 素材包 HTTPS 地址："), QLineEdit::Normal, {}, &ok);
+      QT_TRANSLATE_NOOP("DealerCards", "Enter a trusted HTTPS link to a ZIP pack or a GitHub Release attachment. No download address is prefilled:"),
+      "请输入可信的 ZIP 素材包 HTTPS 链接或 GitHub Release 附件链接。不会预填下载地址："), QLineEdit::Normal, {}, &ok);
   if (!ok || address.trimmed().isEmpty()) return;
   const auto url = dealer_card::download_url(address);
   if (url.isEmpty()) {
@@ -1189,8 +1310,8 @@ void show_dealer_supplemental_assets(QWidget* parent) {
     return;
   }
   QMessageBox consent(QMessageBox::Warning, title, dealer_card_text(
-      QT_TRANSLATE_NOOP("DealerCards", "Source: %1\n\nDownload only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source and replaces any previously downloaded supplemental pack on this device. No cards are changed automatically."),
-      "来源：%1\n\n请仅下载您有权使用的图片。Patchy 无法核实授权。继续后会访问该来源，并替换此设备上先前下载的补充素材包。不会自动更换任何卡牌。")
+      QT_TRANSLATE_NOOP("DealerCards", "Source: %1\n\nDownload only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source. You can preview the ZIP before deciding whether to install it. No cards are changed automatically."),
+      "来源：%1\n\n请仅下载您有权使用的图片。Patchy 无法核实授权。继续后会访问该来源。您可以预览 ZIP 后再决定是否安装。不会自动更换任何卡牌。")
       .arg(url.authority(QUrl::FullyEncoded)), QMessageBox::Cancel, parent);
   consent.setTextFormat(Qt::PlainText);
   auto* download = consent.addButton(dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Download ZIP"), "下载 ZIP"),
@@ -1275,37 +1396,29 @@ void show_dealer_supplemental_assets(QWidget* parent) {
     timeout->stop();
     progress->hide();
     progress->deleteLater();
-    if (canceled) return;
+    if (canceled || !parent) return;
     if (!transfer->invalid && (!succeeded || status != 200)) {
       QMessageBox::warning(parent.data(), title, dealer_card_text(
           QT_TRANSLATE_NOOP("DealerCards", "Could not download the ZIP. Check the HTTPS address. Only GitHub Release asset redirects are allowed."),
           "无法下载 ZIP。请检查 HTTPS 地址。仅允许跳转至 GitHub Release 发行资产。"));
       return;
     }
-    bool verified = false;
+    std::unique_ptr<dealer_card::CardPack> pack;
     if (!transfer->invalid) {
       try {
-        dealer_card::CardPack pack(transfer->bytes);
-        verified = pack.verify_zip_cards();
+        pack = std::make_unique<dealer_card::CardPack>(transfer->bytes);
+        if (!pack->verify_zip_cards()) pack.reset();
       } catch (const std::runtime_error&) {
-        // Treat malformed directories and corrupt or oversized card entries alike.
+        pack.reset();
       }
     }
-    if (!verified) {
+    if (!pack) {
       QMessageBox::warning(parent.data(), title, dealer_card_text(
           QT_TRANSLATE_NOOP("DealerCards", "The downloaded ZIP is unsafe, exceeds the limits, or contains no recognized card artwork."),
           "下载的 ZIP 不安全、超出限制或不含可识别的卡牌图片。"));
       return;
     }
-    const auto path = dealer_card::library_path(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
-    if (!dealer_card::save_library(path, transfer->bytes)) {
-      QMessageBox::warning(parent.data(), title, dealer_card_text(
-          QT_TRANSLATE_NOOP("DealerCards", "Could not save the supplemental pack on this device."), "无法在本机保存补充素材包。"));
-      return;
-    }
-    QMessageBox::information(parent.data(), title, dealer_card_text(
-        QT_TRANSLATE_NOOP("DealerCards", "Supplemental pack saved. To use it, right-click a card and choose from supplemental assets. No cards were changed."),
-        "已保存补充素材包。如需使用，请右键单击一张卡牌并从补充素材选择。未更换任何卡牌。"));
+    if (preview_dealer_library(parent.data(), *pack, false) && parent) save_dealer_library(parent.data(), transfer->bytes);
   });
   timeout->start(30'000);
   progress->show();
@@ -4818,6 +4931,23 @@ void OpenAiImagesDialog::dispatch_models() {
   seatCount->view()->setMinimumWidth(seatCount->minimumWidth());
   seatCount->setCurrentIndex(std::clamp(app_settings().value("imageServices/dealerSeatCount", 8).toInt(), 1, 8) - 1);
   titleRow->addWidget(seatCount);
+  auto* cardThemes = new QPushButton(dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Card themes…"), "卡牌主题…"), board);
+  cardThemes->setObjectName("dealerCardThemes");
+  cardThemes->setAutoDefault(false);
+  cardThemes->setProperty("dealerLock", true);
+  auto* themeSources = new QMenu(cardThemes);
+  auto* folderTheme = themeSources->addAction(dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Import local folder…"), "导入本地文件夹…"));
+  folderTheme->setObjectName("dealerImportCardThemeFolder");
+  connect(folderTheme, &QAction::triggered, board, [board] { import_dealer_library(board, true); });
+  auto* zipTheme = themeSources->addAction(dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Import local ZIP…"), "导入本地 ZIP…"));
+  zipTheme->setObjectName("dealerImportCardThemeZip");
+  connect(zipTheme, &QAction::triggered, board, [board] { import_dealer_library(board, false); });
+  auto* downloadTheme = themeSources->addAction(dealer_card_text(
+      QT_TRANSLATE_NOOP("DealerCards", "Download from GitHub Release or HTTPS…"), "从 GitHub Release 或 HTTPS 下载…"));
+  downloadTheme->setObjectName("dealerDownloadCardTheme");
+  connect(downloadTheme, &QAction::triggered, board, [board] { show_dealer_supplemental_assets(board); });
+  cardThemes->setMenu(themeSources);
+  titleRow->addWidget(cardThemes);
   titleRow->addWidget(addModel);
   titleRow->addWidget(config);
   auto* titleArea = new QWidget(board);
@@ -5640,32 +5770,15 @@ void OpenAiImagesDialog::dispatch_models() {
     QMenu menu(board);
     QMenu* replacements=&menu;
     if (previous) {
-      auto* local = menu.addAction(dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Add custom card…"), "添加自定义卡牌…"));
-      local->setObjectName("dealerAddCustomCard");
-      connect(local, &QAction::triggered, board, [previous] { previous->chooseLocalCard(); });
-      const auto candidatePath = previous->localCandidatePath();
-      if (!candidatePath.isEmpty() && QFileInfo(candidatePath).isFile()) {
-        auto* candidate = menu.addAction(dealer_card_text(
-            QT_TRANSLATE_NOOP("DealerCards", "08 Seed · Original C Revised (local only)…"), "08 豆包 · 原设 C 修订（仅本机）…"));
-        candidate->setObjectName("dealerUseLocalSeedCandidate");
-        connect(candidate, &QAction::triggered, board, [previous] { previous->chooseLocalCandidate(); });
-      }
-      auto* folder = menu.addAction(dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Choose local artwork folder…"), "选择本地素材文件夹…"));
-      folder->setObjectName("dealerChooseLocalArtworkFolder");
-      connect(folder, &QAction::triggered, board, [previous] { previous->chooseLocalFolder(); });
-      const auto libraryPath = previous->libraryPath();
-      if (!libraryPath.isEmpty() && QFileInfo(libraryPath).isFile()) {
-        auto* library = menu.addAction(dealer_card_text(
-            QT_TRANSLATE_NOOP("DealerCards", "Choose from supplemental assets…"), "从补充素材选择…"));
-        library->setObjectName("dealerChooseSupplementalCard");
-        connect(library, &QAction::triggered, board, [previous] { previous->chooseLibraryCard(); });
-      }
-      const auto backPath = previous->localBackPath();
-      if (!backPath.isEmpty() && QFileInfo::exists(backPath)) {
-        auto* restore = menu.addAction(dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Restore default card"), "恢复统一默认卡牌"));
-        restore->setObjectName("dealerRestoreDefaultCard");
-        connect(restore, &QAction::triggered, board, [previous] { previous->restoreDefault(); });
-      }
+      auto* artwork = menu.addMenu(dealer_card_text(QT_TRANSLATE_NOOP("DealerCards", "Replace card face"), "替换卡面"));
+      artwork->setObjectName("dealerReplaceCardFace");
+      artwork->setToolTipsVisible(true);
+      // Read installed packs only if this submenu is opened, not on every right-click.
+      artwork->addAction(dealer_card_title())->setEnabled(false);
+      connect(artwork, &QMenu::aboutToShow, artwork, [previous, artwork] {
+        artwork->clear();
+        previous->populateCardFaceMenu(*artwork);
+      });
       menu.addSeparator();
       auto* remove = menu.addAction(panel_text("Remove card", "移除卡牌"));
       remove->setEnabled(seatCount->currentIndex() > 0);

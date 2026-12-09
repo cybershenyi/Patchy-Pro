@@ -243,10 +243,6 @@
         <translation>המשך לבחירת קובץ</translation>
     </message>
     <message>
-        <source>This card comes from your local candidate folder. Do not use it without authorization.</source>
-        <translation>תמונת הכרטיס מגיעה מתיקיית התמונות המועמדות במכשיר שלך. אין להשתמש בה ללא אישור.</translation>
-    </message>
-    <message>
         <source>Apply card</source>
         <translation>החלת תמונת הכרטיס</translation>
     </message>
@@ -265,10 +261,6 @@
     <message>
         <source>Add custom card…</source>
         <translation>הוספת תמונה מותאמת אישית לכרטיס…</translation>
-    </message>
-    <message>
-        <source>08 Seed · Original C Revised (local only)…</source>
-        <translation>08 Seed · Original C Revised (מקומי בלבד)…</translation>
     </message>
     <message>
         <source>Restore default card</source>
@@ -303,20 +295,8 @@
         <translation>חומרים נוספים</translation>
     </message>
     <message>
-        <source>No default download is configured. Enter a trusted HTTPS address for a ZIP artwork pack:</source>
-        <translation>לא הוגדרה כתובת ברירת מחדל להורדה. יש להזין כתובת HTTPS מהימנה לחבילת תמונות בפורמט ZIP:</translation>
-    </message>
-    <message>
         <source>Enter a valid HTTPS ZIP address without credentials or a fragment.</source>
         <translation>יש להזין כתובת HTTPS תקינה לקובץ ZIP, ללא פרטי הזדהות או מקטע שמתחיל בסימן #.</translation>
-    </message>
-    <message>
-        <source>Source: %1
-
-Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source and replaces any previously downloaded supplemental pack on this device. No cards are changed automatically.</source>
-        <translation>מקור: %1
-
-יש להוריד רק תמונות שיש לך אישור להשתמש בהן. Patchy לא יכולה לאמת את הרישיון. בחירה בהמשך תיצור חיבור למקור זה ותחליף כל חבילת חומרים נוספים שכבר הורדה למכשיר הזה. תמונות הכרטיסים לא ישתנו אוטומטית.</translation>
     </message>
     <message>
         <source>Download ZIP</source>
@@ -339,16 +319,96 @@ Download only artwork you have permission to use. Patchy cannot verify the licen
         <translation>לא ניתן לשמור את חבילת החומרים הנוספים במכשיר זה.</translation>
     </message>
     <message>
-        <source>Supplemental pack saved. To use it, right-click a card and choose from supplemental assets. No cards were changed.</source>
-        <translation>חבילת החומרים הנוספים נשמרה. כדי להשתמש בה, יש ללחוץ לחיצה ימנית על כרטיס ולבחור באפשרות ״בחירה מתוך החומרים הנוספים…״. תמונות הכרטיסים לא השתנו.</translation>
-    </message>
-    <message>
         <source>Choose local artwork folder…</source>
         <translation>בחירת תיקיית תמונות מקומית…</translation>
     </message>
     <message>
-        <source>Choose from supplemental assets…</source>
-        <translation>בחירה מתוך החומרים הנוספים…</translation>
+        <source>Preview the folder before adding it. The files will be read from this folder, not copied.</source>
+        <translation>יש להציג תצוגה מקדימה של התיקייה לפני הוספתה. הקבצים ייקראו מהתיקייה הזו ולא יועתקו.</translation>
+    </message>
+    <message>
+        <source>Preview the pack before installing it. Installing replaces any previously installed card ZIP on this device.</source>
+        <translation>יש להציג תצוגה מקדימה של החבילה לפני התקנתה. ההתקנה תחליף כל חבילת ZIP של כרטיסים שהותקנה בעבר במכשיר הזה.</translation>
+    </message>
+    <message>
+        <source>No cards change when you add a pack. Right-click a card and choose Replace card face to apply artwork to it.</source>
+        <translation>הוספת חבילה לא משנה אף כרטיס. כדי להחיל תמונה על כרטיס, יש ללחוץ עליו בלחצן הימני ולבחור ״החלפת תמונת הכרטיס״.</translation>
+    </message>
+    <message>
+        <source>Use this folder</source>
+        <translation>שימוש בתיקייה זו</translation>
+    </message>
+    <message>
+        <source>Install ZIP</source>
+        <translation>התקנת ZIP</translation>
+    </message>
+    <message>
+        <source>ZIP artwork packs</source>
+        <translation>חבילות תמונות בפורמט ZIP</translation>
+    </message>
+    <message>
+        <source>Installed ZIP</source>
+        <translation>חבילת ZIP מותקנת</translation>
+    </message>
+    <message>
+        <source>Local folder</source>
+        <translation>תיקייה מקומית</translation>
+    </message>
+    <message>
+        <source>Local candidate</source>
+        <translation>אפשרות מקומית</translation>
+    </message>
+    <message>
+        <source>08 Seed · Original C Revised (local only)</source>
+        <translation>08 Seed · עיצוב מקורי C, גרסה מעודכנת (מקומי בלבד)</translation>
+    </message>
+    <message>
+        <source>No matching artwork. Add a pack in Card themes.</source>
+        <translation>לא נמצאה תמונה מתאימה. אפשר להוסיף חבילה דרך ״ערכות נושא לכרטיסים״.</translation>
+    </message>
+    <message>
+        <source>Restore default card (03 C)</source>
+        <translation>שחזור תמונת ברירת המחדל של הכרטיס (03 C)</translation>
+    </message>
+    <message>
+        <source>%1
+
+Apply this artwork to this card only. Use it only if you have permission.</source>
+        <translation>%1
+
+תמונה זו תוחל על הכרטיס הזה בלבד. יש להשתמש בה רק אם יש לך הרשאה לכך.</translation>
+    </message>
+    <message>
+        <source>Enter a trusted HTTPS link to a ZIP pack or a GitHub Release attachment. No download address is prefilled:</source>
+        <translation>יש להזין קישור HTTPS ממקור מהימן לחבילת ZIP או לקובץ המצורף לגרסה ב־GitHub. כתובת ההורדה אינה מוזנת מראש:</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source. You can preview the ZIP before deciding whether to install it. No cards are changed automatically.</source>
+        <translation>מקור: %1
+
+יש להוריד רק תמונות שיש לך הרשאה להשתמש בהן. Patchy לא יכול לאמת את הרישיון. המשך הפעולה ייצור קשר עם המקור הזה. אפשר להציג תצוגה מקדימה של חבילת ה־ZIP לפני שמחליטים אם להתקין אותה. אף כרטיס לא ישתנה אוטומטית.</translation>
+    </message>
+    <message>
+        <source>Card themes…</source>
+        <translation>ערכות נושא לכרטיסים…</translation>
+    </message>
+    <message>
+        <source>Import local folder…</source>
+        <translation>ייבוא תיקייה מקומית…</translation>
+    </message>
+    <message>
+        <source>Import local ZIP…</source>
+        <translation>ייבוא חבילת ZIP מקומית…</translation>
+    </message>
+    <message>
+        <source>Download from GitHub Release or HTTPS…</source>
+        <translation>הורדה מגרסה ב־GitHub או דרך HTTPS…</translation>
+    </message>
+    <message>
+        <source>Replace card face</source>
+        <translation>החלפת תמונת הכרטיס</translation>
     </message>
 </context>
 <context>
@@ -17433,6 +17493,10 @@ Disk space available: %5</translation>
         <source>Large two columns</source>
         <translation>תמונות ממוזערות גדולות בשתי עמודות</translation>
     </message>
+    <message>
+        <source>Close Document</source>
+        <translation>סגירת מסמך</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -25245,20 +25309,8 @@ Disk space available: %5</translation>
         <translation>הטיה סינתטית של הסגנון הנוכחי במקום מעבר לסגנון הנטוי של משפחת הגופנים</translation>
     </message>
     <message>
-        <source>Line spacing (Photoshop leading). Entering a value turns Auto leading off.</source>
-        <translation>המרווח בין השורות (Leading ב-Photoshop). הזנת ערך מכבה את מרווח השורות האוטומטי.</translation>
-    </message>
-    <message>
-        <source>Leading:</source>
-        <translation>מרווח שורות:</translation>
-    </message>
-    <message>
         <source>Auto leading</source>
         <translation>מרווח שורות אוטומטי</translation>
-    </message>
-    <message>
-        <source>Space between characters, in 1/1000 em (Photoshop tracking)</source>
-        <translation>המרווח בין תווים, ב-1/1000 em (ריווח אותיות של Photoshop)</translation>
     </message>
     <message>
         <source>Tracking:</source>
@@ -39305,6 +39357,34 @@ Y: %2
     <message>
         <source>Added Smart Filters</source>
         <translation>המסננים החכמים נוספו</translation>
+    </message>
+    <message>
+        <source>Line height:</source>
+        <translation>גובה שורה:</translation>
+    </message>
+    <message>
+        <source>Line height</source>
+        <translation>גובה שורה</translation>
+    </message>
+    <message>
+        <source>Tracking</source>
+        <translation>ריווח אותיות</translation>
+    </message>
+    <message>
+        <source>Auto, pixels (with or without px), or a percentage of font size.</source>
+        <translation>אוטומטי, ערך בפיקסלים (עם או בלי px), או אחוז מגודל הגופן.</translation>
+    </message>
+    <message>
+        <source>Pixels (with or without px), or a percentage of font size. Negative values tighten spacing.</source>
+        <translation>ערך בפיקסלים (עם או בלי px), או אחוז מגודל הגופן. ערכים שליליים מצמצמים את הריווח.</translation>
+    </message>
+    <message>
+        <source>View editing history and splits</source>
+        <translation>הצגת היסטוריית העריכה וזמני הביניים</translation>
+    </message>
+    <message>
+        <source>Previous sessions (on this device)</source>
+        <translation>מפגשים קודמים (במכשיר זה)</translation>
     </message>
 </context>
 <context>

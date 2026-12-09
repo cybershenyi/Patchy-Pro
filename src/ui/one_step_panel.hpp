@@ -14,6 +14,7 @@ class QLabel;
 class QToolButton;
 namespace patchy::ui {
 class CanvasWidget;
+inline constexpr auto kOneStepDocumentSessionMimeType = "application/x-patchy-onestep-document-session";
 QRect home_rect_with_project_sidebar(const QTabWidget& tabs);
 inline QEvent::Type one_step_transfer_event() {
   static const auto type = static_cast<QEvent::Type>(QEvent::registerEventType());
@@ -32,6 +33,7 @@ public:
   std::function<std::optional<qint64>(CanvasWidget*)> source_id;
   std::function<std::vector<LayerId>()> selection;
   std::function<void()> request_close;
+  std::function<void(qint64)> close_document;
   void set_open(bool open);
 protected:
   void resizeEvent(QResizeEvent*) override;
@@ -49,6 +51,7 @@ private:
   void sync();
   void set_position(bool animate);
   bool accept_drag(QDropEvent*, bool drop);
+  void request_document_close(qint64 id);
   QToolButton* close_button_{};
   QLabel* credit_{};
   QLabel* title_{};
@@ -58,9 +61,11 @@ private:
   QPropertyAnimation* slide_;
   QPropertyAnimation* width_slide_;
   QList<qint64> order_;
+  QList<qint64> order_before_drag_;
   QSet<qint64> excluded_;
   QPoint press_;
   std::optional<qint64> pressed_;
+  std::optional<qint64> middle_pressed_;
   bool reordering_{};
   bool open_{};
 };

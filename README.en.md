@@ -1,6 +1,6 @@
 # Patchy Pro
 
-[中文](README.md) · [Downloads](https://github.com/ikun2027/Patchy-Pro/releases) · [Release notes](docs/releases/studio-v1.48.69-en.md)
+[中文](README.md) · [Downloads](https://github.com/ikun2027/Patchy-Pro/releases) · [1.49.74 release notes](docs/releases/studio-v1.49.74-en.md)
 
 **Patchy Pro is an open-source PSD editor for macOS and Windows. I maintain it independently as a fork of Seth A. Robinson’s Patchy.**
 
@@ -33,6 +33,10 @@ Poker Dealer uses the same default cards in every theme. You can customize or re
 - **🔎 Explore features up close.** Browse update screenshots by feature, open one, then scroll to zoom and drag to pan. The Welcome screen also links to the Telegram user group.
 
 You can also check how much space the scratch disk is using and how much is free.
+
+## Since 1.48.70
+
+The cumulative update adds effect and Smart Filter reordering and actions, OneStep pane assignment, shared typography spacing controls, and local editing history. See the release notes above for details.
 
 ## Install
 

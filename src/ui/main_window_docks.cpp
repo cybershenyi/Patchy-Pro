@@ -3640,46 +3640,31 @@ void MainWindow::create_docks() {
     select_character_font_face(name, style);
   });
   connect(size,&QDoubleSpinBox::valueChanged,text_size_spin_,&QDoubleSpinBox::setValue);
-  auto *tracking = new QSpinBox;
-  tracking->setRange(-1000,1000);
+  auto *tracking = new QLineEdit;
   tracking->setObjectName("studioTracking");
-  tracking->setKeyboardTracking(false);
-  auto *leading = new UnitSpinBox(SpinUnit::Points);
-  leading->setRange(0.01,10000); leading->setSuffix(" pt");
-  leading->setObjectName("studioLeading"); leading->setKeyboardTracking(false);
-  leading->setProperty("studioTypeUnit", true);
-  leading->set_context_provider([this] {
-    return UnitConversionContext{
-        has_active_document() ? text_size_ppi(document()) : 300.0, 0};
-  });
-  leading->set_display_unit(
-      app_settings().value("studio/typePoints", false).toBool()
-          ? SpinUnit::Points
-          : SpinUnit::Pixels);
+  bind_text_spacing_field(tracking, false);
+  auto *leading = new QLineEdit;
+  leading->setObjectName("studioLeading");
+  bind_text_spacing_field(leading, true);
   auto *autoLeading = new QCheckBox;
   autoLeading->setObjectName("studioAutoLeading");
   bind_widget_text(autoLeading,QT_TR_NOOP("Auto leading"));
   auto *trackingLabel = new QLabel;
   auto *leadingLabel = new QLabel;
   bind_widget_text(trackingLabel,QT_TR_NOOP("Tracking:"));
-  bind_widget_text(leadingLabel,QT_TR_NOOP("Leading:"));
+  bind_widget_text(leadingLabel,QT_TR_NOOP("Line height:"));
   typeForm->addWidget(leadingLabel,ps ? 1 : 2,ps ? 2 : 0);
   typeForm->addWidget(leading,ps ? 1 : 2,ps ? 3 : 1);
   typeForm->addWidget(autoLeading,ps ? 2 : 4,ps ? 2 : 0,1,2);
   typeForm->addWidget(trackingLabel,ps ? 2 : 3,0);
   typeForm->addWidget(tracking,ps ? 2 : 3,1);
-  for (auto* field : QList<QAbstractSpinBox*>{size,leading,tracking}) {
-    field->setButtonSymbols(QAbstractSpinBox::NoButtons);
+  size->setButtonSymbols(QAbstractSpinBox::NoButtons);
+  for (auto* field : {static_cast<QWidget*>(size), static_cast<QWidget*>(leading), static_cast<QWidget*>(tracking)}) {
     field->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
   }
-  connect(leading,&QDoubleSpinBox::valueChanged,this,[this](double v){
-    if (text_character_leading_spin_) text_character_leading_spin_->setValue(v);
-  });
-  connect(autoLeading,&QCheckBox::clicked,this,[this](bool value){
-    if (text_character_auto_leading_) text_character_auto_leading_->setChecked(value);
-  });
-  connect(tracking,&QSpinBox::valueChanged,this,[this](int v){
-    if (text_character_tracking_spin_) text_character_tracking_spin_->setValue(v);
+  connect(autoLeading, &QCheckBox::clicked, this, [this, leading](bool automatic) {
+    apply_text_spacing_to_active_editor(true, automatic ? QStringLiteral("auto") :
+        QString::number(leading->property("patchy.autoSpacingPixels").toDouble(), 'g', 15) + QStringLiteral(" px"));
   });
   auto *fill = new QPushButton;
   fill->setObjectName("studioTextFill");

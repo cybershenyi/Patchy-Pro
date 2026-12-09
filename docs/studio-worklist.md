@@ -6,6 +6,8 @@
 
 本地试用：[1.49.73 验收](studio-worklist-1.49.73.md) · [1.49.72 验收](studio-worklist-1.49.72.md) · [中文日志](releases/studio-v1.49.72-zh-CN.md) · [English](releases/studio-v1.49.72-en.md)。
 
+集成交接：[1.49.74 验收](studio-worklist-1.49.74.md)。
+
 ## 1.47.63 后续验证记录（历史快照）
 
 | 编号 | 状态 | 负责人 | 需求与验收 | 分支 / PR |

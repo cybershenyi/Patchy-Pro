@@ -958,6 +958,45 @@ void psd_writer_point_text_anchor_follows_alignment() {
   }
 }
 
+// v10 adds Patchy-only editing units after the v9 columns. The native type engines must see
+// exactly the same projected fixed leading and integer tracking, never a new EngineData key.
+void psd_writer_spacing_units_use_native_projection() {
+  auto make_document = [](bool with_units) {
+    patchy::Document document(160, 120, patchy::PixelFormat::rgb8());
+    document.add_pixel_layer("Background", solid_rgb(160, 120, 255, 255, 255));
+    patchy::Layer text(document.allocate_layer_id(), "Unit test text", solid_rgba(70, 65, 32, 32, 32, 255));
+    text.set_bounds(patchy::Rect{20, 15, 70, 65});
+    auto& meta = text.metadata();
+    meta[patchy::kLayerMetadataText] = "Ab\nAb";
+    meta[patchy::kLayerMetadataTextFont] = "Arial";
+    meta[patchy::kLayerMetadataTextSize] = "40";
+    meta[patchy::kLayerMetadataTextFlow] = "point";
+    meta[patchy::kLayerMetadataTextLayoutMode] = patchy::kTextLayoutModePhotoshop;
+    meta[patchy::kLayerMetadataTextRasterStatus] = "patchy_raster";
+    const std::string run = "0\t5\t40\t0\t0\t#202020\tArial\t50\t-31.25\t1\t1\t0\t\t0\t0\t0\t";
+    meta[patchy::kLayerMetadataTextRuns] = with_units ? "v10\n" + run + "\t125\t-1.25" : "v9\n" + run;
+    document.add_layer(std::move(text));
+    return document;
+  };
+  const auto legacy = patchy::psd::DocumentIo::write_layered_rgb8(make_document(false));
+  const auto authored = patchy::psd::DocumentIo::write_layered_rgb8(make_document(true));
+  const auto payload = psd_layer_block_payload(psd_layer_extra_data(authored, 1), "TySh");
+  CHECK(payload.has_value());
+  if (!payload) return;
+  CHECK(payload == psd_layer_block_payload(psd_layer_extra_data(legacy, 1), "TySh"));
+  const std::string engine(payload->begin(), payload->end());
+  CHECK(engine.find("/AutoLeading false /Leading 50.000000") != std::string::npos);
+  CHECK(engine.find("/Tracking -31") != std::string::npos);
+  const auto reread = patchy::psd::DocumentIo::read(authored);
+  const auto* reopened = find_layer_named(reread.layers(), "Unit test text");
+  CHECK(reopened != nullptr);
+  if (reopened) {
+    const auto& runs = reopened->metadata().at(patchy::kLayerMetadataTextRuns);
+    CHECK(!runs.starts_with("v10\n"));
+    CHECK(runs.find("\t50\t-31\t") != std::string::npos);
+  }
+}
+
 // A Qt-natural layer's recorded line pitch (kLayerMetadataTextAutoLeading, a fraction of the
 // dominant size) becomes the paragraph /AutoLeading so Photoshop's auto leading advances like
 // Qt; it round-trips through the v3 paragraph column without flipping the layer into the
@@ -3728,6 +3767,7 @@ std::vector<patchy::test::TestCase> psd_text_tests() {
       {"psd_writer_point_text_grown_raster_still_anchors_baseline",
        psd_writer_point_text_grown_raster_still_anchors_baseline},
       {"psd_writer_point_text_anchor_follows_alignment", psd_writer_point_text_anchor_follows_alignment},
+      {"psd_writer_spacing_units_use_native_projection", psd_writer_spacing_units_use_native_projection},
       {"psd_writer_qt_natural_auto_leading_fraction", psd_writer_qt_natural_auto_leading_fraction},
       {"psd_writer_writes_baseline_direction_for_vertical_type", psd_writer_writes_baseline_direction_for_vertical_type},
       {"psd_writer_writes_tracking_as_an_integer", psd_writer_writes_tracking_as_an_integer},

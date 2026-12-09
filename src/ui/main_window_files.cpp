@@ -4033,9 +4033,12 @@ bool MainWindow::open_dropped_files(QDropEvent* event, std::optional<std::int64_
             if (!error.isEmpty()) show_status_error(error);
             return;
           }
+          const auto editing_history = EditSessionClock::localDocumentId(path);
           const auto renamed=rename_file_without_replacing(path,target);
-          if (renamed.status==FileRenameStatus::Renamed) adopt_renamed_document_path(path,target);
-          else if (renamed.status==FileRenameStatus::TargetExists) show_status_error(tr("A file named %1 already exists in this folder.").arg(QFileInfo(target).fileName()));
+          if (renamed.status==FileRenameStatus::Renamed) {
+            EditSessionClock::followRename(editing_history, target);
+            adopt_renamed_document_path(path,target);
+          } else if (renamed.status==FileRenameStatus::TargetExists) show_status_error(tr("A file named %1 already exists in this folder.").arg(QFileInfo(target).fileName()));
           else show_status_error(tr("Could not rename the file: %1").arg(renamed.detail));
         });
         break;
@@ -5378,6 +5381,7 @@ void MainWindow::reopen_document_session(DocumentSession& target_session) {
     target_session.document = std::move(loaded->document);
     (void)adopt_library_patterns(target_session.document);  // as add_document_session does
     target_session.disk_stamp = disk_stamp;
+    if (auto* clock = EditSessionClock::forCanvas(target_session.canvas)) clock->reloadedFrom(path);
     target_session.content_extension = loaded->content_extension;
     target_session.import_requires_save_as = loaded->import_requires_save_as;
     target_session.import_notes = loaded->import_notices;
@@ -5471,9 +5475,11 @@ void MainWindow::rename_document_file(std::int64_t session_id, bool start_image_
                               [this](const QString& path) { return save_document_to_path(path); });
     }
     const auto new_name = QFileInfo(new_path).fileName();
+    const auto editing_history = EditSessionClock::localDocumentId(old_path);
     const auto result = rename_file_without_replacing(old_path, new_path);
     switch (result.status) {
       case FileRenameStatus::Renamed:
+        EditSessionClock::followRename(editing_history, new_path);
         adopt_renamed_document_path(old_path, new_path);
         statusBar()->showMessage(tr("Renamed to %1").arg(new_name));
         return {};
@@ -5541,12 +5547,6 @@ void MainWindow::adopt_renamed_document_path(const QString& old_path, const QStr
     }
     if (changed) {
       settings.setValue(project_ledger::kLocalOrders, QJsonDocument(orders).toJson(QJsonDocument::Compact));
-    }
-    const auto old_key = EditSessionClock::checkpointKey(old_path);
-    const auto new_key = EditSessionClock::checkpointKey(new_path);
-    if (old_key != new_key && settings.contains(old_key)) {
-      settings.setValue(new_key, settings.value(old_key));
-      settings.remove(old_key);
     }
   }
   replace_recent_file(old_path, new_path);
@@ -8124,10 +8124,13 @@ class QuickExportCard final : public QFrame {
 
   QString rename_files(const FileRenameChanges& changes) {
     FileRenameChanges moved;
+    QHash<QString, QString> editing_histories;
     for (const auto& [from, to] : changes) {
+      const auto editing_history = EditSessionClock::localDocumentId(from);
       const auto result = rename_file_without_replacing(from, to);
       if (result.status == FileRenameStatus::Renamed) {
         moved.append({from, to});
+        if (!editing_history.isEmpty()) editing_histories.insert(from, editing_history);
         continue;
       }
       QString error;
@@ -8142,13 +8145,17 @@ class QuickExportCard final : public QFrame {
       // prevents restoration, point the UI at the file's actual new location.
       for (auto it = moved.crbegin(); it != moved.crend(); ++it) {
         if (rename_file_without_replacing(it->second, it->first).status != FileRenameStatus::Renamed) {
+          EditSessionClock::followRename(editing_histories.value(it->first), it->second);
           adopt_output_name(it->first, it->second);
           error += QLatin1Char('\n') + MainWindow::tr("Renamed to %1").arg(QFileInfo(it->second).fileName());
         }
       }
       return error;
     }
-    for (const auto& [from, to] : moved) adopt_output_name(from, to);
+    for (const auto& [from, to] : moved) {
+      EditSessionClock::followRename(editing_histories.value(from), to);
+      adopt_output_name(from, to);
+    }
     return {};
   }
 

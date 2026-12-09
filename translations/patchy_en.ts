@@ -243,10 +243,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>This card comes from your local candidate folder. Do not use it without authorization.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Apply card</source>
         <translation type="unfinished"></translation>
     </message>
@@ -264,10 +260,6 @@
     </message>
     <message>
         <source>Add custom card…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>08 Seed · Original C Revised (local only)…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -303,17 +295,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>No default download is configured. Enter a trusted HTTPS address for a ZIP artwork pack:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Enter a valid HTTPS ZIP address without credentials or a fragment.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Source: %1
-
-Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source and replaces any previously downloaded supplemental pack on this device. No cards are changed automatically.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -337,15 +319,91 @@ Download only artwork you have permission to use. Patchy cannot verify the licen
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Supplemental pack saved. To use it, right-click a card and choose from supplemental assets. No cards were changed.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Choose local artwork folder…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Choose from supplemental assets…</source>
+        <source>Preview the folder before adding it. The files will be read from this folder, not copied.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preview the pack before installing it. Installing replaces any previously installed card ZIP on this device.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No cards change when you add a pack. Right-click a card and choose Replace card face to apply artwork to it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Use this folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Install ZIP</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ZIP artwork packs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Installed ZIP</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Local folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Local candidate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>08 Seed · Original C Revised (local only)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No matching artwork. Add a pack in Card themes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restore default card (03 C)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1
+
+Apply this artwork to this card only. Use it only if you have permission.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enter a trusted HTTPS link to a ZIP pack or a GitHub Release attachment. No download address is prefilled:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source. You can preview the ZIP before deciding whether to install it. No cards are changed automatically.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Card themes…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import local folder…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import local ZIP…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Download from GitHub Release or HTTPS…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replace card face</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -17409,6 +17467,10 @@ Disk space available: %5</source>
         <source>Large two columns</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Close Document</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -25030,14 +25092,6 @@ Disk space available: %5</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Leading:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Space between characters, in 1/1000 em (Photoshop tracking)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Tracking:</source>
         <translation type="unfinished"></translation>
     </message>
@@ -31487,10 +31541,6 @@ Y: %2
     </message>
     <message>
         <source>Lay Latin letters on their side along the column instead of upright (Photoshop&apos;s Standard Vertical Roman Alignment)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Line spacing (Photoshop leading). Entering a value turns Auto leading off.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -39212,6 +39262,34 @@ This cannot be undone. The files themselves are not deleted.</source>
     </message>
     <message>
         <source>Added Smart Filters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Line height:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Line height</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tracking</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto, pixels (with or without px), or a percentage of font size.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pixels (with or without px), or a percentage of font size. Negative values tighten spacing.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>View editing history and splits</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Previous sessions (on this device)</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

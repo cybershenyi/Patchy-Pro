@@ -1181,6 +1181,9 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     if (!panel) {
       panel = new OneStepPanel(document_tabs_);
       panel->request_close = [one_step]{ one_step->setChecked(false); };
+      panel->close_document = [this](qint64 id) {
+        if (auto* doc = session_with_id(id)) close_document_session(*doc);
+      };
       panel->projects = [this] {
         QList<OneStepPanel::Project> entries;
         for (const auto& doc : sessions_) {

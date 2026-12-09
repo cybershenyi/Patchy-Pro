@@ -136,7 +136,9 @@
 #include <QLatin1Char>
 #include <QLatin1String>
 #include <QLineEdit>
+#include <QLocale>
 #include <QList>
+#include <QListWidget>
 #include <QMainWindow>
 #include <QMenu>
 #include <QMessageBox>
@@ -5109,7 +5111,8 @@ QString scale_rich_text_runs(const QString& runs, double scale) {
     return runs;
   }
   auto lines = runs.split(QLatin1Char('\n'));
-  const bool double_sizes = text_runs_format_version(lines) >= 3;
+  const auto version = text_runs_format_version(lines);
+  const bool double_sizes = version >= 3;
   for (int i = 1; i < lines.size(); ++i) {
     auto fields = lines[i].split(QLatin1Char('\t'));
     if (fields.size() < 3) {
@@ -5126,6 +5129,15 @@ QString scale_rich_text_runs(const QString& runs, double scale) {
     if (fields.size() >= 8 && fields[7] != QStringLiteral("auto")) {
       if (const double leading = fields[7].toDouble(&ok); ok && std::isfinite(leading) && leading > 0.0) {
         fields[7] = QString::number(leading * scale, 'g', 17);
+      }
+    }
+    if (version == 10 && fields.size() >= 19) {
+      if (const auto pixels = fields[18].toDouble(&ok); ok && std::isfinite(pixels)) {
+        fields[18] = QString::number(pixels * scale, 'g', 17);
+        const auto size = fields[2].toDouble();
+        if (size > 0.0) {
+          fields[8] = QString::number(std::clamp(pixels * scale / size * 1000.0, -9999.0, 9999.0), 'g', 17);
+        }
       }
     }
     if (fields.size() >= 16) {
@@ -6009,13 +6021,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     auto* clock = EditSessionClock::forCanvas(canvas_);
     timing->setVisible(clock != nullptr);
     if (!clock) return;
-    bool zh = timingZh();
-    const auto started = (clock->opened ? (zh ? "打开 " : "Opened ") : (zh ? "创建 " : "Created "))
-                         + clock->start.toString("HH:mm");
-    auto total = EditSessionClock::duration(clock->elapsed());
-    timingDetails->setToolTip(started + " · " + (zh ? "查看分段计时" : "View splits"));
-    timingDetails->setText((width() >= 1150 ? started + "  ·  " : QString())
-                            + (zh ? "编辑 " : "Editing ") + total);
+    const bool zh = timingZh();
+    timingDetails->setToolTip(zh ? QStringLiteral("查看编辑历史和分段计时") : tr("View editing history and splits"));
+    timingDetails->setText((zh ? "编辑 " : "Editing ") + EditSessionClock::duration(clock->elapsed()));
     lap->setText(zh ? "打点" : "Lap");
     undoLap->setEnabled(!clock->laps.isEmpty());
     undoLap->setAccessibleName(zh?"撤销上次打点":"Undo last lap");undoLap->setToolTip(undoLap->accessibleName());
@@ -6042,15 +6050,32 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
   connect(lapMenu, &QMenu::aboutToShow, timing, [=, this] {
     lapMenu->clear();
     if (auto* clock = EditSessionClock::forCanvas(canvas_)) {
-      lapMenu->addSection((clock->opened ? (timingZh() ? "打开 " : "Opened ") : (timingZh() ? "创建 " : "Created "))
-                          + clock->start.toString("yyyy-MM-dd HH:mm:ss"));
-      lapMenu->addSection((timingZh() ? QStringLiteral("累计编辑 ") : QStringLiteral("Total editing ")) +
-                          EditSessionClock::duration(clock->total()));
-      lapMenu->addSection((timingZh() ? QStringLiteral("本次编辑 ") : QStringLiteral("This session ")) +
-                          EditSessionClock::duration(clock->elapsed()));
-      if (clock->lastSession() > 0)
-        lapMenu->addSection((timingZh() ? QStringLiteral("上次编辑 ") : QStringLiteral("Previous session ")) +
-                            EditSessionClock::duration(clock->lastSession()));
+      const bool zh = timingZh();
+      const auto history = clock->history();
+      lapMenu->addSection((zh ? QStringLiteral("累计编辑 ") : QStringLiteral("Total editing ")) +
+                          EditSessionClock::duration(history.total_ms));
+      const auto session_label = zh ? QStringLiteral("本次编辑 ") : QStringLiteral("This session ");
+      const auto format_session = [](const QDateTime& started, qint64 ms) {
+        return started.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss")) + QStringLiteral("  ·  ") +
+            EditSessionClock::duration(ms);
+      };
+      lapMenu->addSection(session_label + format_session(clock->documentStart(), clock->documentElapsed()));
+      if (!history.previous.isEmpty()) {
+        const auto label = zh ? QStringLiteral("历史会话（仅本机）") : tr("Previous sessions (on this device)");
+        lapMenu->addSection(label);
+        auto* sessions = new QListWidget(lapMenu);
+        sessions->setObjectName(QStringLiteral("editSessionHistory"));
+        sessions->setAccessibleName(label);
+        sessions->setSelectionMode(QAbstractItemView::NoSelection);
+        for (const auto& session : history.previous) {
+          sessions->addItem(format_session(session.started, session.duration_ms));
+        }
+        const auto visible_rows = static_cast<int>(std::min<qsizetype>(6, history.previous.size()));
+        sessions->setFixedHeight(visible_rows * sessions->sizeHintForRow(0) + 2 * sessions->frameWidth());
+        auto* entry = new QWidgetAction(lapMenu);
+        entry->setDefaultWidget(sessions);
+        lapMenu->addAction(entry);
+      }
       auto previous = qint64(0);
       if (!clock->laps.isEmpty()) {
         auto* table = new QWidget(lapMenu);
@@ -7737,8 +7762,9 @@ void MainWindow::closeEvent(QCloseEvent* event) {
   // close - every session was already confirmed above, and close() would run
   // the float's own close request and re-prompt.
   for (const auto& target_session : sessions_) {
-    if (const auto* clock = EditSessionClock::forCanvas(target_session->canvas)) {
-      clock->checkpoint(target_session->path);
+    if (auto* clock = EditSessionClock::forCanvas(target_session->canvas)) {
+      clock->setActive(false);
+      clock->checkpoint();
       project_ledger::updateProjectTiming(std::as_const(target_session->document).file_info(), target_session->path, *clock,
           project_ledger::countEditableTextLayers(std::as_const(target_session->document).layers()));
     }
@@ -9295,7 +9321,10 @@ void MainWindow::add_text_at(QPoint document_point, QRect requested_text_box, bo
     }
     apply_text_smoothing_to_document(*editor->document(), text_anti_alias);
     auto typing_format = text_editor_typing_format(editor_font, text_color);
-    if (const auto leading = text_leading_from_document_formats(*editor->document()); leading.has_value()) {
+    if (initial_rich_text_runs.startsWith(QStringLiteral("v10\n"))) {
+      const QTextCursor first(editor->document());
+      if (!editor->document()->isEmpty()) typing_format = first.charFormat();
+    } else if (const auto leading = text_leading_from_document_formats(*editor->document()); leading.has_value()) {
       typing_format.setProperty(kTextLeadingFormatProperty, *leading);
     }
     editor->setCurrentCharFormat(typing_format);
@@ -10570,7 +10599,7 @@ namespace {
 // typed characters inherit the change.
 void mutate_text_editor_character_formats(QTextEdit& editor,
                                           const std::function<void(QTextCharFormat&)>& mutate,
-                                          bool update_typing_format = true) {
+                                          bool update_typing_format = true, bool include_separators = false) {
   auto* document = editor.document();
   if (document == nullptr) {
     return;
@@ -10600,6 +10629,13 @@ void mutate_text_editor_character_formats(QTextEdit& editor,
       mutate(format);
       ranges.push_back(FormatRange{from, to - from, std::move(format)});
     }
+    const int separator = block.position() + block.length() - 1;
+    const auto next = block.next();
+    if (include_separators && next.isValid() && separator >= begin && separator < end) {
+      auto format = next.charFormat();
+      mutate(format);
+      ranges.push_back(FormatRange{separator, 1, std::move(format)});
+    }
   }
   for (const auto& range : ranges) {
     QTextCursor cursor(document);
@@ -10607,7 +10643,7 @@ void mutate_text_editor_character_formats(QTextEdit& editor,
     cursor.setPosition(range.position + range.length, QTextCursor::KeepAnchor);
     cursor.setCharFormat(range.format);
   }
-  if (!update_typing_format) return;
+  if (!update_typing_format || selection.hasSelection()) return;
   auto typing = editor.currentCharFormat();
   mutate(typing);
   editor.setCurrentCharFormat(typing);
@@ -10646,12 +10682,94 @@ double character_format_scale_property(const QTextCharFormat& format, int proper
   return 1.0;
 }
 
-void set_text_format_tracking(QTextCharFormat& format, double tracking) {
-  format.setProperty(kTextTrackingFormatProperty, tracking);
-  const auto horizontal = character_format_scale_property(format, kTextHorizontalScaleFormatProperty);
-  auto font = format.font();
-  font.setLetterSpacing(QFont::AbsoluteSpacing, tracking / 1000.0 * character_format_size_basis(format) * horizontal);
-  format.setFont(font);
+enum class TextSpacingUnit { Auto, Pixels, Percent };
+struct TextSpacingValue {
+  TextSpacingUnit unit;
+  double value{0.0};
+};
+
+std::optional<TextSpacingValue> parse_text_spacing(QString text, bool leading, const QString& auto_label) {
+  text = text.trimmed();
+  if (leading && (text.compare(auto_label, Qt::CaseInsensitive) == 0 ||
+                  text.compare(QStringLiteral("auto"), Qt::CaseInsensitive) == 0)) {
+    return TextSpacingValue{TextSpacingUnit::Auto};
+  }
+  auto unit = TextSpacingUnit::Pixels;
+  if (text.endsWith(QLatin1Char('%'))) {
+    text.chop(1);
+    unit = TextSpacingUnit::Percent;
+  } else if (text.endsWith(QStringLiteral("px"), Qt::CaseInsensitive)) {
+    text.chop(2);
+  }
+  auto locale = QLocale();
+  locale.setNumberOptions(QLocale::RejectGroupSeparator);
+  bool ok = false;
+  auto value = locale.toDouble(text.trimmed(), &ok);
+  if (!ok) value = text.trimmed().toDouble(&ok);
+  const double limit = !leading && unit == TextSpacingUnit::Percent ? 999.9 : 10000.0;
+  if (!ok || !std::isfinite(value) || std::abs(value) > limit || (leading && value <= 0.0)) return std::nullopt;
+  return TextSpacingValue{unit, value};
+}
+
+QString display_text_spacing(TextSpacingValue spacing, const QString& auto_label) {
+  if (spacing.unit == TextSpacingUnit::Auto) return auto_label;
+  auto locale = QLocale();
+  locale.setNumberOptions(QLocale::OmitGroupSeparator);
+  return locale.toString(spacing.value, 'g', 15) +
+         (spacing.unit == TextSpacingUnit::Percent ? QStringLiteral("%") : QStringLiteral(" px"));
+}
+
+void set_text_format_tracking(QTextCharFormat& format, TextSpacingValue spacing, double pixels_to_editor = 1.0) {
+  format.clearProperty(kTextTrackingPixelsFormatProperty);
+  format.clearProperty(kTextTrackingFormatProperty);
+  if (spacing.unit == TextSpacingUnit::Pixels) {
+    format.setProperty(kTextTrackingPixelsFormatProperty, spacing.value * pixels_to_editor);
+  } else {
+    format.setProperty(kTextTrackingFormatProperty, spacing.value * 10.0);
+  }
+  refresh_text_format_tracking(format, character_format_size_basis(format));
+}
+
+void promote_text_layout_for_spacing(QTextEdit& editor) {
+  if (text_editor_uses_photoshop_layout(editor)) return;
+  QTextCharFormat automatic;
+  automatic.setProperty(kTextNativeAutoLeadingFormatProperty, true);
+  QTextCursor all(editor.document());
+  all.select(QTextCursor::Document);
+  all.mergeCharFormat(automatic);
+  if (!editor.textCursor().hasSelection()) editor.mergeCurrentCharFormat(automatic);
+  editor.setProperty("patchy.textLayoutMode", QString::fromLatin1(kTextLayoutModePhotoshop));
+  editor.setProperty("patchy.spacingPromotedNativeLayout", true);
+}
+
+void restore_native_layout_for_all_auto_spacing(QTextEdit& editor) {
+  if (!editor.property("patchy.spacingPromotedNativeLayout").toBool()) return;
+  const auto fixed = [](const QTextCharFormat& format) {
+    return format.property(kTextLeadingFormatProperty).toDouble() > 0.0 ||
+           format.property(kTextLeadingPercentFormatProperty).toDouble() > 0.0;
+  };
+  for (auto block = editor.document()->begin(); block.isValid(); block = block.next()) {
+    if (block.text().isEmpty() && fixed(block.charFormat())) return;
+    for (auto it = block.begin(); !it.atEnd(); ++it) {
+      if (it.fragment().isValid() && fixed(it.fragment().charFormat())) return;
+    }
+  }
+  if (fixed(editor.currentCharFormat())) return;
+  editor.setProperty("patchy.textLayoutMode", QString());
+}
+
+void set_text_format_leading(QTextCharFormat& format, TextSpacingValue spacing, double pixels_to_editor = 1.0) {
+  format.clearProperty(kTextNativeAutoLeadingFormatProperty);
+  format.clearProperty(kTextLeadingPercentFormatProperty);
+  format.clearProperty(kTextLeadingFormatProperty);
+  format.setProperty(kTextAutoLeadingFormatProperty, spacing.unit == TextSpacingUnit::Auto);
+  if (spacing.unit == TextSpacingUnit::Auto) {
+    format.setProperty(kTextNativeAutoLeadingFormatProperty, true);
+  } else if (spacing.unit == TextSpacingUnit::Percent) {
+    format.setProperty(kTextLeadingPercentFormatProperty, spacing.value);
+  } else {
+    format.setProperty(kTextLeadingFormatProperty, spacing.value * pixels_to_editor);
+  }
 }
 
 bool step_text_spacing(QTextEdit& editor, int key, double leading_unit, bool inline_edit) {
@@ -10671,22 +10789,30 @@ bool step_text_spacing(QTextEdit& editor, int key, double leading_unit, bool inl
   if (tracking) {
     const double delta = key == Qt::Key_Left ? -20.0 : 20.0;
     mutate_text_editor_character_formats(editor, [delta](QTextCharFormat& format) {
-      const auto current = format.property(kTextTrackingFormatProperty).toDouble();
-      set_text_format_tracking(format, std::clamp((std::isfinite(current) ? current : 0.0) + delta,
-                                                 -1000.0, 1000.0));
+      if (format.hasProperty(kTextTrackingPixelsFormatProperty)) {
+        const auto current = format.property(kTextTrackingPixelsFormatProperty).toDouble();
+        set_text_format_tracking(format, {TextSpacingUnit::Pixels,
+                                         current + delta / 1000.0 * character_format_size_basis(format)});
+      } else {
+        const auto current = format.property(kTextTrackingFormatProperty).toDouble();
+        set_text_format_tracking(format, {TextSpacingUnit::Percent,
+                                         std::clamp(current + delta, -9999.0, 9999.0) / 10.0});
+      }
     }, editor.document()->isEmpty());
   } else {
+    promote_text_layout_for_spacing(editor);
     const double delta = (key == Qt::Key_Up ? -2.0 : 2.0) * leading_unit;
     mutate_text_editor_character_formats(editor, [delta, leading_unit](QTextCharFormat& format) {
-      const auto fixed = format.property(kTextLeadingFormatProperty).toDouble();
-      const bool automatic = format.property(kTextAutoLeadingFormatProperty).toBool();
-      const auto current = !automatic && std::isfinite(fixed) && fixed > 0.0
-                               ? fixed : 1.2 * character_format_size_basis(format);
-      format.setProperty(kTextAutoLeadingFormatProperty, false);
-      format.setProperty(kTextLeadingFormatProperty, std::clamp(current + delta, 0.01 * leading_unit,
-                                                                10000.0 * leading_unit));
-    }, editor.document()->isEmpty());
-    editor.setProperty("patchy.textLayoutMode", QString::fromLatin1(kTextLayoutModePhotoshop));
+      const auto size = character_format_size_basis(format);
+      const auto current = photoshop_char_leading(format, 1.2);
+      if (format.hasProperty(kTextLeadingPercentFormatProperty)) {
+        set_text_format_leading(format, {TextSpacingUnit::Percent,
+                                        std::clamp((current + delta) / size * 100.0, 0.01, 10000.0)});
+      } else {
+        set_text_format_leading(format, {TextSpacingUnit::Pixels,
+                                        std::clamp(current + delta, 0.01 * leading_unit, 10000.0 * leading_unit)});
+      }
+    }, editor.document()->isEmpty(), true);
   }
   if (caret_gap) editor.setTextCursor(original);
   range.endEditBlock();
@@ -11291,39 +11417,18 @@ void MainWindow::open_text_character_dialog() {
     layout->addWidget(rows, 5, 0, 1, 4);
   }
 
-  text_character_leading_spin_ = new UnitSpinBox(SpinUnit::Points, dialog);
+  text_character_leading_spin_ = new QLineEdit(dialog);
   text_character_leading_spin_->setObjectName(QStringLiteral("textCharacterLeadingSpin"));
-  text_character_leading_spin_->set_context_provider([this] {
-    return UnitConversionContext{has_active_document() ? text_size_ppi(document()) : 300.0, 0.0};
-  });
-  text_character_leading_spin_->setDecimals(2);
-  text_character_leading_spin_->setRange(0.01, 10000.0);
-  text_character_leading_spin_->setSingleStep(0.5);
-  text_character_leading_spin_->setToolTip(tr("Line spacing (Photoshop leading). Entering a value turns Auto leading off."));
-  configure_dialog_spinbox(text_character_leading_spin_);
-  configure_text_character_spin(text_character_leading_spin_);
-  text_character_leading_spin_->setProperty("studioTypeUnit", true);
-  text_character_leading_spin_->set_context_provider([this] {
-    return UnitConversionContext{
-        has_active_document() ? text_size_ppi(document()) : 300.0, 0};
-  });
-  text_character_leading_spin_->set_display_unit(
-      app_settings().value("studio/typePoints", false).toBool()
-          ? SpinUnit::Points
-          : SpinUnit::Pixels);
-  field(1,2,QStringLiteral("A↕"), tr("Leading:"), text_character_leading_spin_);
+  bind_text_spacing_field(text_character_leading_spin_, true);
+  field(1,2,QStringLiteral("A↕"), tr("Line height:"), text_character_leading_spin_);
   // Auto leading sits directly under the field it governs.
   text_character_auto_leading_ = new QCheckBox(tr("Auto leading"), dialog);
   text_character_auto_leading_->setObjectName(QStringLiteral("textCharacterAutoLeading"));
   layout->addWidget(text_character_auto_leading_, 2, 0, 1, 2);
 
-  text_character_tracking_spin_ = new QSpinBox(dialog);
+  text_character_tracking_spin_ = new QLineEdit(dialog);
   text_character_tracking_spin_->setObjectName(QStringLiteral("textCharacterTrackingSpin"));
-  text_character_tracking_spin_->setRange(-1000, 1000);
-  text_character_tracking_spin_->setSingleStep(10);
-  text_character_tracking_spin_->setToolTip(tr("Space between characters, in 1/1000 em (Photoshop tracking)"));
-  configure_dialog_spinbox(text_character_tracking_spin_);
-  configure_text_character_spin(text_character_tracking_spin_);
+  bind_text_spacing_field(text_character_tracking_spin_, false);
   field(2, 2, QStringLiteral("VA"), tr("Tracking:"),
         text_character_tracking_spin_);
 
@@ -11442,24 +11547,17 @@ void MainWindow::open_text_character_dialog() {
     choose_text_anti_alias(text_smoothing_combo_value(text_character_anti_alias_combo_));
   });
 
-  connect(text_character_auto_leading_, &QCheckBox::toggled, this,
-          [this](bool) { apply_text_character_leading_to_active_editor(); });
+  connect(text_character_auto_leading_, &QCheckBox::toggled, this, [this](bool automatic) {
+    apply_text_spacing_to_active_editor(true, automatic ? QStringLiteral("auto") :
+        QString::number(text_character_leading_spin_->property("patchy.autoSpacingPixels").toDouble(), 'g', 15) +
+        QStringLiteral(" px"));
+  });
   connect(text_character_faux_bold_, &QPushButton::toggled, this,
           [this](bool on) { apply_text_character_faux_bold_to_active_editor(on); });
   connect(text_character_faux_italic_, &QPushButton::toggled, this,
           [this](bool on) { apply_text_character_faux_italic_to_active_editor(on); });
   connect(text_character_rotate_roman_, &QCheckBox::toggled, this,
           [this](bool) { apply_text_character_rotate_roman_to_active_editor(); });
-  connect(text_character_leading_spin_, &QDoubleSpinBox::valueChanged, this, [this](double) {
-    // Photoshop's leading field is never locked: entering a value is what turns Auto off.
-    if (text_character_auto_leading_ != nullptr && text_character_auto_leading_->isChecked()) {
-      const QSignalBlocker blocker(text_character_auto_leading_);
-      text_character_auto_leading_->setChecked(false);
-    }
-    apply_text_character_leading_to_active_editor();
-  });
-  connect(text_character_tracking_spin_, &QSpinBox::valueChanged, this,
-          [this](int) { apply_text_character_tracking_to_active_editor(); });
   connect(text_character_h_scale_spin_, &QSpinBox::valueChanged, this,
           [this](int) { apply_text_character_glyph_scales_to_active_editor(); });
   connect(text_character_v_scale_spin_, &QSpinBox::valueChanged, this,
@@ -11760,8 +11858,12 @@ void MainWindow::sync_text_character_dialog_from_editor() {
   if (auto* size=text_character_dialog_->findChild<QDoubleSpinBox*>("dockCharacterSize")) {
     QSignalBlocker guard(size); size->setValue(text_size_spin_->value());
   }
-  const auto trackingFields = findChildren<QSpinBox*>("studioTracking");
-  const auto leadingFields = findChildren<QDoubleSpinBox*>("studioLeading");
+  auto trackingFields = findChildren<QLineEdit*>("studioTracking");
+  trackingFields.append(findChildren<QLineEdit*>("textParagraphTracking"));
+  auto leadingFields = findChildren<QLineEdit*>("studioLeading");
+  leadingFields.append(findChildren<QLineEdit*>("textParagraphLineHeight"));
+  leadingFields.append(text_character_leading_spin_);
+  trackingFields.append(text_character_tracking_spin_);
   const auto autoFields = findChildren<QCheckBox*>("studioAutoLeading");
   for (auto* trackingField : trackingFields) trackingField->setEnabled(enabled);
   for (auto* leadingField : leadingFields) leadingField->setEnabled(enabled);
@@ -11831,16 +11933,14 @@ void MainWindow::sync_text_character_dialog_from_editor() {
                                  ? format.property(kTextLeadingFormatProperty).toDouble()
                                  : 0.0;
   const bool has_fixed = std::isfinite(fixed_leading) && fixed_leading > 0.0;
-  const bool auto_leading = format.hasProperty(kTextAutoLeadingFormatProperty)
-                                ? format.property(kTextAutoLeadingFormatProperty).toBool()
-                                : !has_fixed;
+  const auto leading_percent = format.property(kTextLeadingPercentFormatProperty).toDouble();
+  const bool auto_leading = format.property(kTextAutoLeadingFormatProperty).toBool() ||
+                            (!has_fixed && leading_percent <= 0.0);
   QSignalBlocker block_auto(text_character_auto_leading_);
-  QSignalBlocker block_leading(text_character_leading_spin_);
   if (baseline) {
     const QSignalBlocker guard(baseline);
     baseline->setValue(to_display_pt(format.property(kTextBaselineShiftFormatProperty).toDouble()));
   }
-  QSignalBlocker block_tracking(text_character_tracking_spin_);
   QSignalBlocker block_h(text_character_h_scale_spin_);
   QSignalBlocker block_v(text_character_v_scale_spin_);
   QSignalBlocker block_faux_bold(text_character_faux_bold_);
@@ -11878,19 +11978,26 @@ void MainWindow::sync_text_character_dialog_from_editor() {
                                              format.property(kTextRotatedRomanFormatProperty).toBool());
   }
   text_character_auto_leading_->setChecked(auto_leading);
-  text_character_leading_spin_->setEnabled(true);
-  const auto leading_pt = auto_leading || !has_fixed
-                              ? to_display_pt(1.2 * character_format_size_basis(format))
-                              : to_display_pt(fixed_leading);
-  text_character_leading_spin_->setValue(std::clamp(leading_pt, text_character_leading_spin_->minimum(),
-                                                    text_character_leading_spin_->maximum()));
-  const auto tracking = format.hasProperty(kTextTrackingFormatProperty)
-                            ? format.property(kTextTrackingFormatProperty).toDouble()
-                            : 0.0;
-  text_character_tracking_spin_->setValue(
-      std::clamp(static_cast<int>(std::lround(std::isfinite(tracking) ? tracking : 0.0)), -1000, 1000));
-  for (auto* trackingField : trackingFields) { QSignalBlocker guard(trackingField); trackingField->setValue(text_character_tracking_spin_->value()); }
-  for (auto* leadingField : leadingFields) { QSignalBlocker guard(leadingField); leadingField->setValue(text_character_leading_spin_->value()); }
+  const auto pixels_from_editor = display_scale / zoom;
+  const TextSpacingValue leading_spacing = auto_leading ? TextSpacingValue{TextSpacingUnit::Auto} :
+      leading_percent > 0.0 ? TextSpacingValue{TextSpacingUnit::Percent, leading_percent} :
+                              TextSpacingValue{TextSpacingUnit::Pixels, fixed_leading * pixels_from_editor};
+  const TextSpacingValue tracking_spacing = format.hasProperty(kTextTrackingPixelsFormatProperty) ?
+      TextSpacingValue{TextSpacingUnit::Pixels,
+                       format.property(kTextTrackingPixelsFormatProperty).toDouble() * pixels_from_editor} :
+      TextSpacingValue{TextSpacingUnit::Percent, format.property(kTextTrackingFormatProperty).toDouble() / 10.0};
+  const auto sync_field = [](QLineEdit* field, TextSpacingValue value) {
+    if (!field->hasFocus() || !field->isModified()) {
+      const auto display = display_text_spacing(value, tr("Auto"));
+      if (field->text() != display) field->setText(display);
+    }
+  };
+  const auto auto_pixels = std::clamp(QFontMetricsF(format.font()).lineSpacing() * pixels_from_editor, 0.01, 10000.0);
+  for (auto* field : trackingFields) sync_field(field, tracking_spacing);
+  for (auto* field : leadingFields) {
+    field->setProperty("patchy.autoSpacingPixels", auto_pixels);
+    sync_field(field, leading_spacing);
+  }
   for (auto* autoField : autoFields) { QSignalBlocker guard(autoField); autoField->setChecked(auto_leading); }
   text_character_h_scale_spin_->setValue(std::clamp(
       static_cast<int>(std::lround(character_format_scale_property(format, kTextHorizontalScaleFormatProperty) * 100.0)),
@@ -11900,41 +12007,41 @@ void MainWindow::sync_text_character_dialog_from_editor() {
       1, 1000));
 }
 
-void MainWindow::apply_text_character_leading_to_active_editor() {
-  if (canvas_ == nullptr || text_character_auto_leading_ == nullptr || text_character_leading_spin_ == nullptr) {
-    return;
-  }
-  const bool auto_leading = text_character_auto_leading_->isChecked();
-  const auto leading_pt = text_character_leading_spin_->value();
-  apply_text_character_edit([this, auto_leading, leading_pt](QTextEdit& editor) {
-    const auto zoom = std::max(0.0001, canvas_->zoom());
-    const auto display_scale = text_editor_size_display_scale(editor);
-    const auto leading_editor_px =
-        auto_leading ? 0.0
-                     : std::max(0.0, leading_pt * text_size_ppi(document()) / 72.0 /
-                                         display_scale * zoom);
-    mutate_text_editor_character_formats(editor, [auto_leading, leading_editor_px](QTextCharFormat& format) {
-      format.setProperty(kTextAutoLeadingFormatProperty, auto_leading);
-      format.setProperty(kTextLeadingFormatProperty, leading_editor_px);
-    });
-    // Explicit leading only renders under the Photoshop layout model; a native layer edited
-    // through the panel opts in for this session, and the commit persists the marker.
-    editor.setProperty("patchy.textLayoutMode", QString::fromLatin1(kTextLayoutModePhotoshop));
-    return true;
+void MainWindow::bind_text_spacing_field(QLineEdit* field, bool leading) {
+  field->setAccessibleName(leading ? tr("Line height") : tr("Tracking"));
+  bind_tooltip(field, leading ? QT_TR_NOOP("Auto, pixels (with or without px), or a percentage of font size.") :
+                               QT_TR_NOOP("Pixels (with or without px), or a percentage of font size. Negative values tighten spacing."));
+  field->setMaxLength(48);
+  field->setMinimumWidth(0);
+  field->setProperty("patchy.textSpacingField", true);
+  field->setText(leading ? tr("Auto") : QStringLiteral("0%"));
+  const auto commit = [this, field, leading] {
+    if (!field->isModified()) return;
+    field->setModified(false);
+    apply_text_spacing_to_active_editor(leading, field->text());
+  };
+  connect(field, &QLineEdit::editingFinished, this, commit);
+  connect(field, &QLineEdit::returnPressed, this, [this, commit] {
+    commit();
+    return_keyboard_to_text_editor();
   });
 }
 
-void MainWindow::apply_text_character_tracking_to_active_editor() {
-  if (canvas_ == nullptr || text_character_tracking_spin_ == nullptr) {
-    return;
-  }
-  const auto tracking = static_cast<double>(text_character_tracking_spin_->value());
-  apply_text_character_edit([tracking](QTextEdit& editor) {
-    mutate_text_editor_character_formats(editor, [tracking](QTextCharFormat& format) {
-      set_text_format_tracking(format, tracking);
+void MainWindow::apply_text_spacing_to_active_editor(bool leading, const QString& value) {
+  const auto spacing = parse_text_spacing(value, leading, tr("Auto"));
+  if (canvas_ != nullptr && spacing) {
+    apply_text_character_edit([this, leading, spacing = *spacing](QTextEdit& editor) {
+      const auto pixels_to_editor = std::max(0.0001, canvas_->zoom()) / text_editor_size_display_scale(editor);
+      if (leading && spacing.unit != TextSpacingUnit::Auto) promote_text_layout_for_spacing(editor);
+      mutate_text_editor_character_formats(editor, [leading, spacing, pixels_to_editor](QTextCharFormat& format) {
+        if (leading) set_text_format_leading(format, spacing, pixels_to_editor);
+        else set_text_format_tracking(format, spacing, pixels_to_editor);
+      }, true, true);
+      if (leading && spacing.unit == TextSpacingUnit::Auto) restore_native_layout_for_all_auto_spacing(editor);
+      return true;
     });
-    return true;
-  });
+  }
+  sync_text_character_dialog_from_editor();
 }
 
 void MainWindow::apply_text_character_glyph_scales_to_active_editor() {
@@ -11957,13 +12064,8 @@ void MainWindow::apply_text_character_glyph_scales_to_active_editor() {
       set_stretch_for_advance_ratio(
           font, stretch_ratio,
           std::clamp(static_cast<int>(std::lround(stretch_ratio * 100.0)), 1, 400));
-      const auto tracking = format.hasProperty(kTextTrackingFormatProperty)
-                                ? format.property(kTextTrackingFormatProperty).toDouble()
-                                : 0.0;
-      if (std::isfinite(tracking) && std::abs(tracking) > 0.0001) {
-        font.setLetterSpacing(QFont::AbsoluteSpacing, tracking / 1000.0 * exact * horizontal);
-      }
       format.setFont(font);
+      refresh_text_format_tracking(format, exact);
     });
     return true;
   });
@@ -12238,10 +12340,19 @@ void MainWindow::open_text_paragraph_dialog() {
     connect(spin, &QDoubleSpinBox::valueChanged, this, [this](double) { apply_text_paragraph_metrics_to_active_editor(); });
   }
 
+  auto* line_height = new QLineEdit(dialog);
+  line_height->setObjectName(QStringLiteral("textParagraphLineHeight"));
+  bind_text_spacing_field(line_height, true);
+  layout->addRow(tr("Line height:"), line_height);
+  auto* tracking = new QLineEdit(dialog);
+  tracking->setObjectName(QStringLiteral("textParagraphTracking"));
+  bind_text_spacing_field(tracking, false);
+  layout->addRow(tr("Tracking:"), tracking);
   layout->addRow(make_cjk_paragraph_controls(dialog));
   // Sub-control gotcha: the spin-button style must land AFTER all children exist.
   append_themed_style(*dialog, dialog_spinbox_button_style());
   sync_text_paragraph_dialog_from_editor();
+  sync_text_character_dialog_from_editor();
   sync_text_orientation_controls_from_editor();
   return_keyboard_after_text_panel_edits(*dialog);
   paragraph_dock_->show();
@@ -16646,11 +16757,15 @@ void MainWindow::apply_text_size_to_editor(QTextEdit& editor, std::optional<doub
     }
   }
   const auto editor_pixel_size = std::max(8, static_cast<int>(std::round(document_text_size * canvas_->zoom())));
-  QTextCharFormat format;
-  format.setProperty(QTextFormat::FontPixelSize, editor_pixel_size);
-  format.setProperty(kTextExactSizeFormatProperty, document_text_size * canvas_->zoom());
+  const auto exact = document_text_size * canvas_->zoom();
   editor.setProperty("patchy.documentTextSize", document_text_size);
-  merge_text_char_format(editor, format);
+  mutate_text_editor_character_formats(editor, [exact, editor_pixel_size](QTextCharFormat& format) {
+    const auto vertical = character_format_scale_property(format, kTextVerticalScaleFormatProperty);
+    format.setProperty(QTextFormat::FontPixelSize,
+                       vertical == 1.0 ? editor_pixel_size : std::max(1, static_cast<int>(std::lround(exact * vertical))));
+    format.setProperty(kTextExactSizeFormatProperty, exact);
+    refresh_text_format_tracking(format, exact);
+  }, true, true);
   auto editor_font = editor.font();
   editor_font.setPixelSize(editor_pixel_size);
   editor.setFont(editor_font);
@@ -16942,7 +17057,7 @@ bool MainWindow::is_text_option_widget(QWidget* widget) const {
   if (widget == nullptr) {
     return false;
   }
-  if (widget->property("patchy.textResizeHandle").toBool()) {
+  if (widget->property("patchy.textResizeHandle").toBool() || widget->property("patchy.textSpacingField").toBool()) {
     return true;
   }
   if (widget->objectName() == QString::fromLatin1(kTransformedTextEditOverlayObjectName)) {
@@ -16972,6 +17087,8 @@ bool MainWindow::is_text_option_widget(QWidget* widget) const {
          // must not commit.
          in_named_ancestor(QStringLiteral("textCharacterDialog")) ||
          in_named_ancestor(QStringLiteral("textParagraphDialog")) ||
+         in_named_ancestor(QStringLiteral("studioAutoLeading")) ||
+         in_named_ancestor(QStringLiteral("studioInspectorSize")) ||
          // The font picker popup is a Qt::Popup window, so isAncestorOf-based ownership stops
          // at its boundary; without the name match, focusing its search box would auto-commit
          // an open inline text editor.

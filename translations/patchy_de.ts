@@ -243,10 +243,6 @@
         <translation>Weiter zur Dateiauswahl</translation>
     </message>
     <message>
-        <source>This card comes from your local candidate folder. Do not use it without authorization.</source>
-        <translation>Diese Karte stammt aus Ihrem lokalen Ordner mit Kartenvorschlägen. Verwenden Sie sie nicht ohne Erlaubnis.</translation>
-    </message>
-    <message>
         <source>Apply card</source>
         <translation>Karte anwenden</translation>
     </message>
@@ -265,10 +261,6 @@
     <message>
         <source>Add custom card…</source>
         <translation>Eigene Karte hinzufügen…</translation>
-    </message>
-    <message>
-        <source>08 Seed · Original C Revised (local only)…</source>
-        <translation>08 Seed · Originalentwurf C, überarbeitet (nur lokal)…</translation>
     </message>
     <message>
         <source>Restore default card</source>
@@ -303,20 +295,8 @@
         <translation>Zusätzliche Motive</translation>
     </message>
     <message>
-        <source>No default download is configured. Enter a trusted HTTPS address for a ZIP artwork pack:</source>
-        <translation>Es ist kein Standarddownload eingerichtet. Geben Sie eine vertrauenswürdige HTTPS-Adresse für ein ZIP-Paket mit Motiven ein:</translation>
-    </message>
-    <message>
         <source>Enter a valid HTTPS ZIP address without credentials or a fragment.</source>
         <translation>Geben Sie eine gültige HTTPS-Adresse für eine ZIP-Datei ohne Zugangsdaten oder URL-Fragment ein.</translation>
-    </message>
-    <message>
-        <source>Source: %1
-
-Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source and replaces any previously downloaded supplemental pack on this device. No cards are changed automatically.</source>
-        <translation>Quelle: %1
-
-Laden Sie nur Motive herunter, die Sie verwenden dürfen. Patchy kann die Lizenz nicht überprüfen. Wenn Sie fortfahren, wird diese Quelle aufgerufen und ein zuvor heruntergeladenes Zusatzpaket auf diesem Gerät ersetzt. Es werden keine Karten automatisch geändert.</translation>
     </message>
     <message>
         <source>Download ZIP</source>
@@ -339,16 +319,96 @@ Laden Sie nur Motive herunter, die Sie verwenden dürfen. Patchy kann die Lizenz
         <translation>Das Zusatzpaket konnte nicht auf diesem Gerät gespeichert werden.</translation>
     </message>
     <message>
-        <source>Supplemental pack saved. To use it, right-click a card and choose from supplemental assets. No cards were changed.</source>
-        <translation>Zusatzpaket gespeichert. Klicken Sie mit der rechten Maustaste auf eine Karte und wählen Sie „Aus zusätzlichen Motiven wählen…“. Es wurden keine Karten geändert.</translation>
-    </message>
-    <message>
         <source>Choose local artwork folder…</source>
         <translation>Lokalen Motivordner auswählen…</translation>
     </message>
     <message>
-        <source>Choose from supplemental assets…</source>
-        <translation>Aus zusätzlichen Motiven wählen…</translation>
+        <source>Preview the folder before adding it. The files will be read from this folder, not copied.</source>
+        <translation>Zeigen Sie den Ordner vor dem Hinzufügen in der Vorschau an. Die Dateien werden direkt aus diesem Ordner gelesen und nicht kopiert.</translation>
+    </message>
+    <message>
+        <source>Preview the pack before installing it. Installing replaces any previously installed card ZIP on this device.</source>
+        <translation>Zeigen Sie das Paket vor der Installation in der Vorschau an. Bei der Installation wird ein zuvor auf diesem Gerät installiertes ZIP-Kartenpaket ersetzt.</translation>
+    </message>
+    <message>
+        <source>No cards change when you add a pack. Right-click a card and choose Replace card face to apply artwork to it.</source>
+        <translation>Beim Hinzufügen eines Pakets bleiben alle Karten unverändert. Klicken Sie mit der rechten Maustaste auf eine Karte und wählen Sie „Kartenmotiv ersetzen“, um ihr ein Motiv zuzuweisen.</translation>
+    </message>
+    <message>
+        <source>Use this folder</source>
+        <translation>Diesen Ordner verwenden</translation>
+    </message>
+    <message>
+        <source>Install ZIP</source>
+        <translation>ZIP installieren</translation>
+    </message>
+    <message>
+        <source>ZIP artwork packs</source>
+        <translation>ZIP-Motivpakete</translation>
+    </message>
+    <message>
+        <source>Installed ZIP</source>
+        <translation>Installiertes ZIP-Paket</translation>
+    </message>
+    <message>
+        <source>Local folder</source>
+        <translation>Lokaler Ordner</translation>
+    </message>
+    <message>
+        <source>Local candidate</source>
+        <translation>Lokaler Vorschlag</translation>
+    </message>
+    <message>
+        <source>08 Seed · Original C Revised (local only)</source>
+        <translation>08 Seed · Original C überarbeitet (nur lokal)</translation>
+    </message>
+    <message>
+        <source>No matching artwork. Add a pack in Card themes.</source>
+        <translation>Kein passendes Motiv. Fügen Sie unter „Kartendesigns“ ein Paket hinzu.</translation>
+    </message>
+    <message>
+        <source>Restore default card (03 C)</source>
+        <translation>Standardkarte wiederherstellen (03 C)</translation>
+    </message>
+    <message>
+        <source>%1
+
+Apply this artwork to this card only. Use it only if you have permission.</source>
+        <translation>%1
+
+Wenden Sie dieses Motiv nur auf diese Karte an. Verwenden Sie es nur, wenn Sie dazu berechtigt sind.</translation>
+    </message>
+    <message>
+        <source>Enter a trusted HTTPS link to a ZIP pack or a GitHub Release attachment. No download address is prefilled:</source>
+        <translation>Geben Sie einen vertrauenswürdigen HTTPS-Link zu einem ZIP-Paket oder einem Anhang einer GitHub-Veröffentlichung ein. Es ist keine Download-Adresse vorgegeben:</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source. You can preview the ZIP before deciding whether to install it. No cards are changed automatically.</source>
+        <translation>Quelle: %1
+
+Laden Sie nur Motive herunter, die Sie verwenden dürfen. Patchy kann die Lizenz nicht überprüfen. Wenn Sie fortfahren, wird eine Verbindung zu dieser Quelle hergestellt. Sie können das ZIP-Paket vor der Installation in der Vorschau ansehen. Karten werden nicht automatisch geändert.</translation>
+    </message>
+    <message>
+        <source>Card themes…</source>
+        <translation>Kartendesigns…</translation>
+    </message>
+    <message>
+        <source>Import local folder…</source>
+        <translation>Lokalen Ordner importieren…</translation>
+    </message>
+    <message>
+        <source>Import local ZIP…</source>
+        <translation>Lokales ZIP importieren…</translation>
+    </message>
+    <message>
+        <source>Download from GitHub Release or HTTPS…</source>
+        <translation>Von einem GitHub-Release oder per HTTPS herunterladen…</translation>
+    </message>
+    <message>
+        <source>Replace card face</source>
+        <translation>Kartenmotiv ersetzen</translation>
     </message>
 </context>
 <context>
@@ -17433,6 +17493,10 @@ Freier Speicher: %5</translation>
         <source>Large two columns</source>
         <translation>Große Vorschauen in zwei Spalten</translation>
     </message>
+    <message>
+        <source>Close Document</source>
+        <translation>Dokument schließen</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -25054,14 +25118,6 @@ Freier Speicher: %5</translation>
         <translation>Den aktuellen Schriftschnitt synthetisch neigen, statt zum kursiven Schnitt der Schriftfamilie zu wechseln</translation>
     </message>
     <message>
-        <source>Leading:</source>
-        <translation>Zeilenabstand:</translation>
-    </message>
-    <message>
-        <source>Space between characters, in 1/1000 em (Photoshop tracking)</source>
-        <translation>Abstand zwischen Zeichen in 1/1000 Geviert (Photoshop-Laufweite)</translation>
-    </message>
-    <message>
         <source>Tracking:</source>
         <translation>Laufweite:</translation>
     </message>
@@ -31538,10 +31594,6 @@ Y: %2
     <message>
         <source>Lay Latin letters on their side along the column instead of upright (Photoshop&apos;s Standard Vertical Roman Alignment)</source>
         <translation>Lateinische Buchstaben seitlich entlang der Spalte legen statt aufrecht (Photoshops Standard Vertical Roman Alignment)</translation>
-    </message>
-    <message>
-        <source>Line spacing (Photoshop leading). Entering a value turns Auto leading off.</source>
-        <translation>Zeilenabstand (Photoshop-Zeilenabstand). Ein eingegebener Wert schaltet den automatischen Zeilenabstand aus.</translation>
     </message>
     <message>
         <source>Width of the active shape</source>
@@ -39305,6 +39357,34 @@ Dies kann nicht rückgängig gemacht werden. Die Dateien selbst werden nicht gel
     <message>
         <source>Added Smart Filters</source>
         <translation>Smartfilter hinzugefügt</translation>
+    </message>
+    <message>
+        <source>Line height:</source>
+        <translation>Zeilenhöhe:</translation>
+    </message>
+    <message>
+        <source>Line height</source>
+        <translation>Zeilenhöhe</translation>
+    </message>
+    <message>
+        <source>Tracking</source>
+        <translation>Laufweite</translation>
+    </message>
+    <message>
+        <source>Auto, pixels (with or without px), or a percentage of font size.</source>
+        <translation>Automatisch, in Pixeln (mit oder ohne px) oder als Prozentsatz der Schriftgröße.</translation>
+    </message>
+    <message>
+        <source>Pixels (with or without px), or a percentage of font size. Negative values tighten spacing.</source>
+        <translation>In Pixeln (mit oder ohne px) oder als Prozentsatz der Schriftgröße. Negative Werte verringern den Zeichenabstand.</translation>
+    </message>
+    <message>
+        <source>View editing history and splits</source>
+        <translation>Bearbeitungsverlauf und Zwischenzeiten anzeigen</translation>
+    </message>
+    <message>
+        <source>Previous sessions (on this device)</source>
+        <translation>Frühere Sitzungen (auf diesem Gerät)</translation>
     </message>
 </context>
 <context>

@@ -243,10 +243,6 @@
         <translation>Перейти к выбору файла</translation>
     </message>
     <message>
-        <source>This card comes from your local candidate folder. Do not use it without authorization.</source>
-        <translation>Эта карточка взята из локальной папки с вариантами карточек. Не используйте её без разрешения.</translation>
-    </message>
-    <message>
         <source>Apply card</source>
         <translation>Применить карточку</translation>
     </message>
@@ -265,10 +261,6 @@
     <message>
         <source>Add custom card…</source>
         <translation>Добавить свою карточку…</translation>
-    </message>
-    <message>
-        <source>08 Seed · Original C Revised (local only)…</source>
-        <translation>08 Seed · Исходный вариант C, доработанный (только локально)…</translation>
     </message>
     <message>
         <source>Restore default card</source>
@@ -303,20 +295,8 @@
         <translation>Дополнительные иллюстрации</translation>
     </message>
     <message>
-        <source>No default download is configured. Enter a trusted HTTPS address for a ZIP artwork pack:</source>
-        <translation>Источник скачивания по умолчанию не настроен. Введите надёжный HTTPS-адрес ZIP-набора иллюстраций:</translation>
-    </message>
-    <message>
         <source>Enter a valid HTTPS ZIP address without credentials or a fragment.</source>
         <translation>Введите действительный HTTPS-адрес ZIP-файла без учётных данных и фрагмента URL.</translation>
-    </message>
-    <message>
-        <source>Source: %1
-
-Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source and replaces any previously downloaded supplemental pack on this device. No cards are changed automatically.</source>
-        <translation>Источник: %1
-
-Скачивайте только те иллюстрации, которые вам разрешено использовать. Patchy не может проверить лицензию. Если продолжить, приложение обратится к этому источнику и заменит ранее скачанный дополнительный набор на этом устройстве. Карточки не будут изменены автоматически.</translation>
     </message>
     <message>
         <source>Download ZIP</source>
@@ -339,16 +319,96 @@ Download only artwork you have permission to use. Patchy cannot verify the licen
         <translation>Не удалось сохранить дополнительный набор на этом устройстве.</translation>
     </message>
     <message>
-        <source>Supplemental pack saved. To use it, right-click a card and choose from supplemental assets. No cards were changed.</source>
-        <translation>Дополнительный набор сохранён. Чтобы использовать его, щёлкните карточку правой кнопкой мыши и выберите «Выбрать из дополнительных иллюстраций…». Ни одна карточка не была изменена.</translation>
-    </message>
-    <message>
         <source>Choose local artwork folder…</source>
         <translation>Выбрать локальную папку с иллюстрациями…</translation>
     </message>
     <message>
-        <source>Choose from supplemental assets…</source>
-        <translation>Выбрать из дополнительных иллюстраций…</translation>
+        <source>Preview the folder before adding it. The files will be read from this folder, not copied.</source>
+        <translation>Просмотрите содержимое папки перед добавлением. Файлы будут считываться напрямую из этой папки и не будут копироваться.</translation>
+    </message>
+    <message>
+        <source>Preview the pack before installing it. Installing replaces any previously installed card ZIP on this device.</source>
+        <translation>Просмотрите пакет перед установкой. При установке ранее установленный на этом устройстве ZIP-пакет карточек будет заменён.</translation>
+    </message>
+    <message>
+        <source>No cards change when you add a pack. Right-click a card and choose Replace card face to apply artwork to it.</source>
+        <translation>При добавлении пакета карточки не меняются. Чтобы применить иллюстрацию, щёлкните карточку правой кнопкой мыши и выберите «Заменить иллюстрацию карточки».</translation>
+    </message>
+    <message>
+        <source>Use this folder</source>
+        <translation>Использовать эту папку</translation>
+    </message>
+    <message>
+        <source>Install ZIP</source>
+        <translation>Установить ZIP</translation>
+    </message>
+    <message>
+        <source>ZIP artwork packs</source>
+        <translation>ZIP-пакеты с иллюстрациями</translation>
+    </message>
+    <message>
+        <source>Installed ZIP</source>
+        <translation>Установленный ZIP-пакет</translation>
+    </message>
+    <message>
+        <source>Local folder</source>
+        <translation>Локальная папка</translation>
+    </message>
+    <message>
+        <source>Local candidate</source>
+        <translation>Локальный вариант</translation>
+    </message>
+    <message>
+        <source>08 Seed · Original C Revised (local only)</source>
+        <translation>08 Seed · Доработанный оригинал C (только на этом устройстве)</translation>
+    </message>
+    <message>
+        <source>No matching artwork. Add a pack in Card themes.</source>
+        <translation>Нет подходящей иллюстрации. Добавьте пакет в разделе «Темы карточек».</translation>
+    </message>
+    <message>
+        <source>Restore default card (03 C)</source>
+        <translation>Восстановить стандартную карточку (03 C)</translation>
+    </message>
+    <message>
+        <source>%1
+
+Apply this artwork to this card only. Use it only if you have permission.</source>
+        <translation>%1
+
+Примените эту иллюстрацию только к данной карточке. Используйте её только при наличии разрешения.</translation>
+    </message>
+    <message>
+        <source>Enter a trusted HTTPS link to a ZIP pack or a GitHub Release attachment. No download address is prefilled:</source>
+        <translation>Введите надёжную ссылку HTTPS на ZIP-пакет или на файл, прикреплённый к выпуску на GitHub. Адрес для скачивания не подставляется автоматически:</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source. You can preview the ZIP before deciding whether to install it. No cards are changed automatically.</source>
+        <translation>Источник: %1
+
+Скачивайте только те иллюстрации, на использование которых у вас есть разрешение. Patchy не может проверить лицензию. Если продолжить, будет установлено соединение с этим источником. Перед установкой ZIP-пакета можно просмотреть его содержимое. Карточки не меняются автоматически.</translation>
+    </message>
+    <message>
+        <source>Card themes…</source>
+        <translation>Темы карточек…</translation>
+    </message>
+    <message>
+        <source>Import local folder…</source>
+        <translation>Импортировать локальную папку…</translation>
+    </message>
+    <message>
+        <source>Import local ZIP…</source>
+        <translation>Импортировать локальный ZIP…</translation>
+    </message>
+    <message>
+        <source>Download from GitHub Release or HTTPS…</source>
+        <translation>Скачать из выпуска на GitHub или по HTTPS…</translation>
+    </message>
+    <message>
+        <source>Replace card face</source>
+        <translation>Заменить иллюстрацию карточки</translation>
     </message>
 </context>
 <context>
@@ -17493,6 +17553,10 @@ Disk space available: %5</source>
         <source>Large two columns</source>
         <translation>Крупные миниатюры в два столбца</translation>
     </message>
+    <message>
+        <source>Close Document</source>
+        <translation>Закрыть документ</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -25149,18 +25213,6 @@ Disk space available: %5</source>
     <message>
         <source>Lay Latin letters on their side along the column instead of upright (Photoshop&apos;s Standard Vertical Roman Alignment)</source>
         <translation>Повернуть латинские буквы набок вдоль столбца вместо вертикального положения (стандартное вертикальное выравнивание латиницы в Photoshop)</translation>
-    </message>
-    <message>
-        <source>Line spacing (Photoshop leading). Entering a value turns Auto leading off.</source>
-        <translation>Межстрочный интервал (интерлиньяж Photoshop). Ввод значения отключает автоматический интерлиньяж.</translation>
-    </message>
-    <message>
-        <source>Leading:</source>
-        <translation>Интерлиньяж:</translation>
-    </message>
-    <message>
-        <source>Space between characters, in 1/1000 em (Photoshop tracking)</source>
-        <translation>Интервал между символами в тысячных долях em (трекинг Photoshop)</translation>
     </message>
     <message>
         <source>Tracking:</source>
@@ -39447,6 +39499,34 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Added Smart Filters</source>
         <translation>Смарт-фильтры добавлены</translation>
+    </message>
+    <message>
+        <source>Line height:</source>
+        <translation>Высота строки:</translation>
+    </message>
+    <message>
+        <source>Line height</source>
+        <translation>Высота строки</translation>
+    </message>
+    <message>
+        <source>Tracking</source>
+        <translation>Межсимвольный интервал</translation>
+    </message>
+    <message>
+        <source>Auto, pixels (with or without px), or a percentage of font size.</source>
+        <translation>Автоматически, в пикселях (с указанием px или без него) или в процентах от размера шрифта.</translation>
+    </message>
+    <message>
+        <source>Pixels (with or without px), or a percentage of font size. Negative values tighten spacing.</source>
+        <translation>В пикселях (с указанием px или без него) или в процентах от размера шрифта. Отрицательные значения уменьшают интервал.</translation>
+    </message>
+    <message>
+        <source>View editing history and splits</source>
+        <translation>Просмотреть историю редактирования и отрезки</translation>
+    </message>
+    <message>
+        <source>Previous sessions (on this device)</source>
+        <translation>Предыдущие сеансы (на этом устройстве)</translation>
     </message>
 </context>
 <context>

@@ -47,11 +47,14 @@
 #include "ui/start_panel.hpp"
 #include "ui/one_step_panel.hpp"
 #include "ui/theme_palette.hpp"
+#include "ui/theme_qss.hpp"
 
 #include <QAction>
 #include <QApplication>
 #include <QCursor>
 #include <QDir>
+#include <QDragEnterEvent>
+#include <QMimeData>
 #include <QEvent>
 #include <QEventLoop>
 #include <QGuiApplication>
@@ -146,14 +149,7 @@ void MainWindow::add_document_session(Document document, QString title, QString 
   collect_initial_layer_fx_disclosure(session->document.layers(), session->expanded_layer_effects,
                                       session->collapsed_smart_filters);
   session->canvas = new CanvasWidget(document_tabs_);
-  const auto& xmp = std::as_const(session->document).file_info().xmp;
-  const auto packet = xmp ? metadata::parse_xmp(*xmp) : std::nullopt;
-  const auto recorded = packet ? EditSessionClock::read(*packet) : 0;
-  const auto localTime = EditSessionClock::isPsd(session->path)
-      ? app_settings().value(EditSessionClock::checkpointKey(session->path)).toList() : QVariantList{};
-  new EditSessionClock(session->canvas, !session->path.isEmpty(),
-      std::max(recorded, localTime.value(0).toLongLong()),
-      localTime.value(0).toLongLong() >= recorded ? localTime.value(1).toLongLong() : 0);
+  new EditSessionClock(session->canvas, session->path);
   session->canvas->setAcceptDrops(true);
   session->canvas->installEventFilter(this);
   configure_canvas(session->canvas);
@@ -892,7 +888,7 @@ bool MainWindow::close_document_session(DocumentSession& target_session, CloseCo
   // canvas->document_, which is owned by the session. Erasing first left a
   // narrow use-after-free window on the freed Document.
   if (const auto* clock = EditSessionClock::forCanvas(canvas)) {
-    clock->checkpoint(live_session->path);
+    clock->checkpoint();
     project_ledger::updateProjectTiming(std::as_const(live_session->document).file_info(), live_session->path, *clock,
           project_ledger::countEditableTextLayers(std::as_const(live_session->document).layers()));
   }
@@ -1171,6 +1167,109 @@ void MainWindow::float_all_documents() {
 
 namespace {
 
+// Pane hit testing belongs to the page rather than the canvases. Document
+// floats continue to handle file drags; they ignore this OneStep-only MIME.
+class DocumentTilePage final : public QWidget {
+public:
+  explicit DocumentTilePage(QWidget* parent) : QWidget(parent), highlight_(new QWidget(this)) {
+    setObjectName(QStringLiteral("documentTilePage"));
+    setAcceptDrops(true);
+    auto* grid = new QGridLayout(this);
+    grid->setContentsMargins(0, 0, 0, 0);
+    grid->setSpacing(2);
+    highlight_->setObjectName(QStringLiteral("documentTileDropHighlight"));
+    highlight_->setAttribute(Qt::WA_TransparentForMouseEvents);
+    highlight_->setAttribute(Qt::WA_StyledBackground);
+    set_themed_style(*highlight_, "QWidget#documentTileDropHighlight {"
+                                  "background:transparent;border:3px solid @drop_indicator_bg;}");
+    highlight_->hide();
+  }
+
+  std::function<bool(std::int64_t)> accepts_session;
+  std::function<void(DocumentFloatWindow*, std::int64_t)> place_session;
+
+protected:
+  void dragEnterEvent(QDragEnterEvent* event) override {
+    if (!dragged_session(*event)) {
+      event->ignore();
+      return;
+    }
+    // Accept entry over a divider too, so a later move can select a pane.
+    show_highlight(pane_at(event->position().toPoint()));
+    event->setDropAction(Qt::MoveAction);
+    event->accept();
+  }
+
+  void dragMoveEvent(QDragMoveEvent* event) override {
+    auto* pane = dragged_session(*event) ? pane_at(event->position().toPoint()) : nullptr;
+    show_highlight(pane);
+    if (!pane) {
+      event->ignore();
+      return;
+    }
+    event->setDropAction(Qt::MoveAction);
+    event->accept();
+  }
+
+  void dragLeaveEvent(QDragLeaveEvent* event) override {
+    highlight_->hide();
+    event->accept();
+  }
+
+  void hideEvent(QHideEvent* event) override {
+    highlight_->hide();
+    QWidget::hideEvent(event);
+  }
+
+  void dropEvent(QDropEvent* event) override {
+    highlight_->hide();
+    const auto id = dragged_session(*event);
+    QPointer pane = pane_at(event->position().toPoint());
+    if (!id || !pane) {
+      event->ignore();
+      return;
+    }
+    event->setDropAction(Qt::MoveAction);
+    event->accept();
+    // Moving a canvas can destroy/reparent the native drag receiver. Wait
+    // until Qt has unwound drop delivery and revalidate the pane at that point.
+    QTimer::singleShot(0, this, [this, pane, id = *id] {
+      if (pane) place_session(pane, id);
+    });
+  }
+
+private:
+  std::optional<std::int64_t> dragged_session(const QDropEvent& event) const {
+    if (!event.possibleActions().testFlag(Qt::MoveAction)) return std::nullopt;
+    bool ok = false;
+    const auto id = event.mimeData()->data(kOneStepDocumentSessionMimeType).toLongLong(&ok);
+    if (!ok || !accepts_session(id)) return std::nullopt;
+    return id;
+  }
+
+  DocumentFloatWindow* pane_at(QPoint pos) const {
+    for (int i = 0; i < layout()->count(); ++i) {
+      auto* pane = qobject_cast<DocumentFloatWindow*>(layout()->itemAt(i)->widget());
+      if (pane && pane->canvas() && pane->isVisible() && pane->geometry().contains(pos)) return pane;
+    }
+    return nullptr;
+  }
+
+  void show_highlight(const DocumentFloatWindow* pane) {
+    if (!pane) {
+      highlight_->hide();
+      return;
+    }
+    // Showing a child can activate a pending parent layout. Read the pane
+    // geometry afterwards so the outline follows the newly laid-out pane.
+    highlight_->show();
+    highlight_->setGeometry(pane->geometry());
+    highlight_->raise();
+  }
+
+  QWidget* highlight_;
+};
+
 // Places a top-level window so its FRAME fills `cell` (setGeometry positions the
 // client area; without the frame compensation, tiled windows overlap by their
 // title-bar and border widths). Offscreen platforms report no frame, so the
@@ -1195,6 +1294,103 @@ QRect MainWindow::document_workspace_global() const {
     }
   }
   return screen() != nullptr ? screen()->availableGeometry() : QRect(0, 0, 1280, 800);
+}
+
+DocumentFloatWindow* MainWindow::prepare_document_tile(DocumentSession& session, QWidget* page) {
+  if (!session.float_window) float_document_session(session);
+  auto* tile = session.float_window;
+  if (!tile) return nullptr;
+  if (tile->parentWidget() != page || tile->isWindow()) tile->setParent(page, Qt::Widget);
+  auto* title = tile->findChild<QPushButton*>("documentTileTitle");
+  if (!title) {
+    title = new QPushButton(tile);
+    title->setObjectName(QStringLiteral("documentTileTitle"));
+    title->setFlat(true);
+    title->setFocusPolicy(Qt::NoFocus);
+    title->setStyleSheet("text-align:left;padding:3px 8px");
+    auto* heading = new QWidget(tile);
+    // Keep the title row at its size hint so the canvas takes the extra height.
+    heading->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    auto* row = new QHBoxLayout(heading);
+    row->setContentsMargins(4,0,4,0);
+    row->setSpacing(3);
+    const auto id = session.session_id;
+    auto* close = new QToolButton(heading);
+    close->setObjectName("tiledDocumentClose");
+    close->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    close->setIcon(window_chrome_icon(QStringLiteral("close")));
+    close->setIconSize(QSize(16,16));
+    close->setAutoRaise(true);
+    close->setFixedSize(20,20);
+    close->setAccessibleName(tr("Close Tab"));
+    bind_tooltip(close, QT_TR_NOOP("Close Tab"));
+    connect(close,&QToolButton::clicked,tile,[this,id] {
+      if (auto* target = session_with_id(id)) close_document_session(*target);
+    });
+    row->addWidget(close, 0, Qt::AlignVCenter);
+    title->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+    row->addWidget(title,1);
+    auto* rename = new QToolButton(heading);
+    rename->setObjectName("tiledDocumentRename");
+    rename->setIcon(simple_icon(QStringLiteral("rename")));
+    rename->setIconSize(QSize(14,14));
+    rename->setAutoRaise(true);
+    rename->setFixedSize(20,20);
+    rename->setAccessibleName(tr("Rename File..."));
+    bind_tooltip(rename, QT_TR_NOOP("Rename File..."));
+    connect(rename,&QToolButton::clicked,tile,[this,id] { rename_document_file(id); });
+    row->addWidget(rename);
+    static_cast<QVBoxLayout*>(tile->layout())->insertWidget(0, heading);
+    connect(tile, &QWidget::windowTitleChanged, title, &QPushButton::setText);
+    connect(title, &QPushButton::clicked, tile, [this,tile] { handle_float_window_activated(tile); });
+    title->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(title,&QWidget::customContextMenuRequested,tile,[tile,title](QPoint p) {
+      tile->show_document_menu(title->mapToGlobal(p));
+    });
+  }
+  title->setText(session_display_title(session));
+  title->parentWidget()->show();
+  return tile;
+}
+
+void MainWindow::replace_document_tile(QWidget* page, DocumentFloatWindow* target, std::int64_t source_id) {
+  if (page != document_tabs_->currentWidget() || preview_dialog_edit_locked() ||
+      target->parentWidget() != page || !target->canvas()) return;
+  auto* source = session_with_id(source_id);
+  auto* displaced = session_for_canvas(target->canvas());
+  if (!source || !displaced || source == displaced) return;
+
+  auto* grid = static_cast<QGridLayout*>(page->layout());
+  const int target_index = grid->indexOf(target);
+  if (target_index < 0) return;
+  int row = 0, column = 0, row_span = 0, column_span = 0;
+  grid->getItemPosition(target_index, &row, &column, &row_span, &column_span);
+  const int source_index = source->float_window ? grid->indexOf(source->float_window) : -1;
+  if (source_index >= 0) {
+    int other_row = 0, other_column = 0, other_row_span = 0, other_column_span = 0;
+    grid->getItemPosition(source_index, &other_row, &other_column, &other_row_span, &other_column_span);
+    auto* tile = source->float_window;
+    grid->removeWidget(tile);
+    grid->removeWidget(target);
+    grid->addWidget(target, other_row, other_column, other_row_span, other_column_span);
+    grid->addWidget(tile, row, column, row_span, column_span);
+  } else {
+    // Reuse the live session and canvas. Dock the displaced pane as a normal
+    // tab, without closing or asking it to save; no other cells are reassigned.
+    document_tabs_->setProperty("arrangingTiles", true);
+    auto* tile = prepare_document_tile(*source, page);
+    if (tile) {
+      grid->removeWidget(target);
+      dock_document_session(*displaced);
+      grid->addWidget(tile, row, column, row_span, column_span);
+    }
+    document_tabs_->setProperty("arrangingTiles", false);
+    if (!tile) return;
+  }
+  // The slot mapping and the widget rectangles must change together; the
+  // next drag hit test must not see the pre-drop rectangles.
+  grid->activate();
+  activate_document_session(*source);
 }
 
 void MainWindow::tile_float_windows(std::size_t limit, bool stacked) {
@@ -1236,11 +1432,15 @@ void MainWindow::tile_float_windows(std::size_t limit, bool stacked) {
   }
   auto* page = document_tabs_->findChild<QWidget*>(QStringLiteral("documentTilePage"));
   if (!page) {
-    page = new QWidget(document_tabs_);
-    page->setObjectName(QStringLiteral("documentTilePage"));
-    auto* grid = new QGridLayout(page);
-    grid->setContentsMargins(0, 0, 0, 0);
-    grid->setSpacing(2);
+    auto* tile_page = new DocumentTilePage(document_tabs_);
+    tile_page->accepts_session = [this, tile_page](std::int64_t id) {
+      return document_tabs_->currentWidget() == tile_page &&
+             !preview_dialog_edit_locked() && session_with_id(id);
+    };
+    tile_page->place_session = [this, tile_page](DocumentFloatWindow* target, std::int64_t id) {
+      replace_document_tile(tile_page, target, id);
+    };
+    page = tile_page;
     const QSignalBlocker guard(document_tabs_);
     const int index = document_tabs_->addTab(page, QStringLiteral("平铺"));
     document_tabs_->setCurrentIndex(index);
@@ -1278,57 +1478,8 @@ void MainWindow::tile_float_windows(std::size_t limit, bool stacked) {
                           : stacked ? 1 : static_cast<int>(limit);
   int i = 0;
   for (auto* session : tiles) {
-    if (!session->float_window) float_document_session(*session);
-    auto* tile = session->float_window;
+    auto* tile = prepare_document_tile(*session, page);
     if (!tile) continue;
-    if (tile->isWindow()) tile->setParent(page, Qt::Widget);
-    auto* title = tile->findChild<QPushButton*>("documentTileTitle");
-    if (!title) {
-      title = new QPushButton(tile);
-      title->setObjectName(QStringLiteral("documentTileTitle"));
-      title->setFlat(true);
-      title->setFocusPolicy(Qt::NoFocus);
-      title->setStyleSheet("text-align:left;padding:3px 8px");
-      auto* heading = new QWidget(tile);
-      // Keep the title row at its size hint so the canvas takes the extra height.
-      heading->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
-      auto* row = new QHBoxLayout(heading);
-      row->setContentsMargins(4,0,4,0);
-      row->setSpacing(3);
-      const auto id = session->session_id;
-      auto* close = new QToolButton(heading);
-      close->setObjectName("tiledDocumentClose");
-      close->setText(QStringLiteral("×"));
-      close->setAutoRaise(true);
-      close->setFixedSize(18,18);
-      close->setAccessibleName(tr("Close Tab"));
-      bind_tooltip(close, QT_TR_NOOP("Close Tab"));
-      connect(close,&QToolButton::clicked,tile,[this,id] {
-        if (auto* target = session_with_id(id)) close_document_session(*target);
-      });
-      row->addWidget(close);
-      title->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
-      row->addWidget(title,1);
-      auto* rename = new QToolButton(heading);
-      rename->setObjectName("tiledDocumentRename");
-      rename->setIcon(simple_icon(QStringLiteral("rename")));
-      rename->setIconSize(QSize(14,14));
-      rename->setAutoRaise(true);
-      rename->setFixedSize(20,20);
-      rename->setAccessibleName(tr("Rename File..."));
-      bind_tooltip(rename, QT_TR_NOOP("Rename File..."));
-      connect(rename,&QToolButton::clicked,tile,[this,id] { rename_document_file(id); });
-      row->addWidget(rename);
-      static_cast<QVBoxLayout*>(tile->layout())->insertWidget(0, heading);
-      connect(tile, &QWidget::windowTitleChanged, title, &QPushButton::setText);
-      connect(title, &QPushButton::clicked, tile, [this,tile] { handle_float_window_activated(tile); });
-      title->setContextMenuPolicy(Qt::CustomContextMenu);
-      connect(title,&QWidget::customContextMenuRequested,tile,[tile,title](QPoint p) {
-        tile->show_document_menu(title->mapToGlobal(p));
-      });
-    }
-    title->setText(session_display_title(*session));
-    title->parentWidget()->show();
     grid->removeWidget(tile);
     grid->addWidget(tile, i / columns, i % columns);
     tile->show();
@@ -1781,10 +1932,12 @@ void MainWindow::populate_document_context_menu(QMenu& menu, std::int64_t sessio
         } else if(name!=source->text()){
           const auto path=doc->path;
           const auto target=QFileInfo(path).dir().absoluteFilePath(name);
+          const auto editing_history = EditSessionClock::localDocumentId(path);
           const auto result=rename_file_without_replacing(path,target);
           if(result.status!=FileRenameStatus::Renamed){
             status->setText(result.status==FileRenameStatus::TargetExists ? tr("A file named %1 already exists in this folder.").arg(name) : tr("Could not rename the file: %1").arg(result.detail));continue;
           }
+          EditSessionClock::followRename(editing_history, target);
           adopt_renamed_document_path(path,target);
         }
         table->hideRow(row);
@@ -2043,6 +2196,7 @@ bool MainWindow::confirm_close_session(DocumentSession& target_session, bool* sa
         if (!error.isEmpty()) { box.setInformativeText(error); return; }
       } else if (name != file.fileName()) {
         const QString path = file.dir().absoluteFilePath(name);
+        const auto editing_history = EditSessionClock::localDocumentId(doc->path);
         const auto result = rename_file_without_replacing(doc->path,path);
         if (result.status != FileRenameStatus::Renamed) {
           box.setInformativeText(result.status == FileRenameStatus::TargetExists
@@ -2050,6 +2204,7 @@ bool MainWindow::confirm_close_session(DocumentSession& target_session, bool* sa
           return;
         }
         const auto old = doc->path;
+        EditSessionClock::followRename(editing_history, path);
         adopt_renamed_document_path(old,path);
       }
       box.setText(tr("Save changes to \"%1\" before closing?").arg(name));

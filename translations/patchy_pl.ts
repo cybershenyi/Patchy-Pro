@@ -243,10 +243,6 @@
         <translation>Przejdź do wyboru pliku</translation>
     </message>
     <message>
-        <source>This card comes from your local candidate folder. Do not use it without authorization.</source>
-        <translation>Ta karta pochodzi z lokalnego folderu z propozycjami kart. Nie używaj jej bez zezwolenia.</translation>
-    </message>
-    <message>
         <source>Apply card</source>
         <translation>Zastosuj kartę</translation>
     </message>
@@ -265,10 +261,6 @@
     <message>
         <source>Add custom card…</source>
         <translation>Dodaj własną kartę…</translation>
-    </message>
-    <message>
-        <source>08 Seed · Original C Revised (local only)…</source>
-        <translation>08 Seed · Oryginalny projekt C po korekcie (tylko lokalnie)…</translation>
     </message>
     <message>
         <source>Restore default card</source>
@@ -303,20 +295,8 @@
         <translation>Dodatkowe ilustracje</translation>
     </message>
     <message>
-        <source>No default download is configured. Enter a trusted HTTPS address for a ZIP artwork pack:</source>
-        <translation>Nie skonfigurowano domyślnego pobierania. Wpisz zaufany adres HTTPS pakietu ZIP z ilustracjami:</translation>
-    </message>
-    <message>
         <source>Enter a valid HTTPS ZIP address without credentials or a fragment.</source>
         <translation>Wpisz prawidłowy adres HTTPS pliku ZIP bez danych logowania ani fragmentu adresu URL.</translation>
-    </message>
-    <message>
-        <source>Source: %1
-
-Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source and replaces any previously downloaded supplemental pack on this device. No cards are changed automatically.</source>
-        <translation>Źródło: %1
-
-Pobieraj tylko ilustracje, na których użycie masz zgodę. Patchy nie może zweryfikować licencji. Jeśli zdecydujesz się kontynuować, aplikacja połączy się ze źródłem i zastąpi wcześniej pobrany pakiet dodatkowy na tym urządzeniu. Żadna karta nie zostanie automatycznie zmieniona.</translation>
     </message>
     <message>
         <source>Download ZIP</source>
@@ -339,16 +319,96 @@ Pobieraj tylko ilustracje, na których użycie masz zgodę. Patchy nie może zwe
         <translation>Nie udało się zapisać pakietu dodatkowego na tym urządzeniu.</translation>
     </message>
     <message>
-        <source>Supplemental pack saved. To use it, right-click a card and choose from supplemental assets. No cards were changed.</source>
-        <translation>Zapisano pakiet dodatkowy. Aby go użyć, kliknij kartę prawym przyciskiem myszy i wybierz „Wybierz spośród dodatkowych ilustracji…”. Nie zmieniono żadnej karty.</translation>
-    </message>
-    <message>
         <source>Choose local artwork folder…</source>
         <translation>Wybierz lokalny folder z ilustracjami…</translation>
     </message>
     <message>
-        <source>Choose from supplemental assets…</source>
-        <translation>Wybierz spośród dodatkowych ilustracji…</translation>
+        <source>Preview the folder before adding it. The files will be read from this folder, not copied.</source>
+        <translation>Wyświetl podgląd folderu przed jego dodaniem. Pliki będą odczytywane bezpośrednio z tego folderu, bez kopiowania.</translation>
+    </message>
+    <message>
+        <source>Preview the pack before installing it. Installing replaces any previously installed card ZIP on this device.</source>
+        <translation>Wyświetl podgląd pakietu przed instalacją. Instalacja zastąpi pakiet ZIP kart zainstalowany wcześniej na tym urządzeniu.</translation>
+    </message>
+    <message>
+        <source>No cards change when you add a pack. Right-click a card and choose Replace card face to apply artwork to it.</source>
+        <translation>Dodanie pakietu nie zmienia żadnej karty. Aby zastosować ilustrację, kliknij kartę prawym przyciskiem myszy i wybierz „Zmień ilustrację karty”.</translation>
+    </message>
+    <message>
+        <source>Use this folder</source>
+        <translation>Użyj tego folderu</translation>
+    </message>
+    <message>
+        <source>Install ZIP</source>
+        <translation>Zainstaluj ZIP</translation>
+    </message>
+    <message>
+        <source>ZIP artwork packs</source>
+        <translation>Pakiety ZIP z ilustracjami</translation>
+    </message>
+    <message>
+        <source>Installed ZIP</source>
+        <translation>Zainstalowany pakiet ZIP</translation>
+    </message>
+    <message>
+        <source>Local folder</source>
+        <translation>Folder lokalny</translation>
+    </message>
+    <message>
+        <source>Local candidate</source>
+        <translation>Propozycja lokalna</translation>
+    </message>
+    <message>
+        <source>08 Seed · Original C Revised (local only)</source>
+        <translation>08 Seed · Poprawiony oryginał C (tylko lokalnie)</translation>
+    </message>
+    <message>
+        <source>No matching artwork. Add a pack in Card themes.</source>
+        <translation>Brak pasującej ilustracji. Dodaj pakiet w sekcji „Motywy kart”.</translation>
+    </message>
+    <message>
+        <source>Restore default card (03 C)</source>
+        <translation>Przywróć domyślną kartę (03 C)</translation>
+    </message>
+    <message>
+        <source>%1
+
+Apply this artwork to this card only. Use it only if you have permission.</source>
+        <translation>%1
+
+Zastosuj tę ilustrację tylko do tej karty. Użyj jej tylko wtedy, gdy masz na to zgodę.</translation>
+    </message>
+    <message>
+        <source>Enter a trusted HTTPS link to a ZIP pack or a GitHub Release attachment. No download address is prefilled:</source>
+        <translation>Wprowadź zaufany link HTTPS do pakietu ZIP lub załącznika do wydania w serwisie GitHub. Adres pobierania nie jest wstępnie wypełniony:</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source. You can preview the ZIP before deciding whether to install it. No cards are changed automatically.</source>
+        <translation>Źródło: %1
+
+Pobieraj tylko ilustracje, których możesz używać za zgodą uprawnionych osób. Patchy nie może zweryfikować licencji. Kontynuowanie spowoduje połączenie z tym źródłem. Przed podjęciem decyzji o instalacji możesz wyświetlić podgląd pakietu ZIP. Żadna karta nie zmieni się automatycznie.</translation>
+    </message>
+    <message>
+        <source>Card themes…</source>
+        <translation>Motywy kart…</translation>
+    </message>
+    <message>
+        <source>Import local folder…</source>
+        <translation>Importuj folder lokalny…</translation>
+    </message>
+    <message>
+        <source>Import local ZIP…</source>
+        <translation>Importuj lokalny ZIP…</translation>
+    </message>
+    <message>
+        <source>Download from GitHub Release or HTTPS…</source>
+        <translation>Pobierz z wydania w serwisie GitHub lub przez HTTPS…</translation>
+    </message>
+    <message>
+        <source>Replace card face</source>
+        <translation>Zmień ilustrację karty</translation>
     </message>
 </context>
 <context>
@@ -17493,6 +17553,10 @@ Wolne miejsce: %5</translation>
         <source>Large two columns</source>
         <translation>Duże miniatury w dwóch kolumnach</translation>
     </message>
+    <message>
+        <source>Close Document</source>
+        <translation>Zamknij dokument</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -25149,18 +25213,6 @@ Wolne miejsce: %5</translation>
     <message>
         <source>Lay Latin letters on their side along the column instead of upright (Photoshop&apos;s Standard Vertical Roman Alignment)</source>
         <translation>Obróć litery łacińskie na bok wzdłuż kolumny, zamiast ustawiać je pionowo (standardowe pionowe wyrównanie pisma łacińskiego w Photoshopie)</translation>
-    </message>
-    <message>
-        <source>Line spacing (Photoshop leading). Entering a value turns Auto leading off.</source>
-        <translation>Odstęp między wierszami (interlinia w Photoshopie). Wpisanie wartości wyłącza automatyczną interlinię.</translation>
-    </message>
-    <message>
-        <source>Leading:</source>
-        <translation>Interlinia:</translation>
-    </message>
-    <message>
-        <source>Space between characters, in 1/1000 em (Photoshop tracking)</source>
-        <translation>Odstęp między znakami w 1/1000 firetu (światło międzyznakowe w Photoshopie)</translation>
     </message>
     <message>
         <source>Tracking:</source>
@@ -39447,6 +39499,34 @@ Tej operacji nie można cofnąć. Same pliki nie zostaną usunięte.</translatio
     <message>
         <source>Added Smart Filters</source>
         <translation>Dodano filtry inteligentne</translation>
+    </message>
+    <message>
+        <source>Line height:</source>
+        <translation>Wysokość wiersza:</translation>
+    </message>
+    <message>
+        <source>Line height</source>
+        <translation>Wysokość wiersza</translation>
+    </message>
+    <message>
+        <source>Tracking</source>
+        <translation>Odstępy między znakami</translation>
+    </message>
+    <message>
+        <source>Auto, pixels (with or without px), or a percentage of font size.</source>
+        <translation>Automatycznie, w pikselach (z jednostką px lub bez niej) albo jako procent rozmiaru czcionki.</translation>
+    </message>
+    <message>
+        <source>Pixels (with or without px), or a percentage of font size. Negative values tighten spacing.</source>
+        <translation>W pikselach (z jednostką px lub bez niej) albo jako procent rozmiaru czcionki. Wartości ujemne zmniejszają odstępy.</translation>
+    </message>
+    <message>
+        <source>View editing history and splits</source>
+        <translation>Wyświetl historię edycji i czasy cząstkowe</translation>
+    </message>
+    <message>
+        <source>Previous sessions (on this device)</source>
+        <translation>Poprzednie sesje (na tym urządzeniu)</translation>
     </message>
 </context>
 <context>

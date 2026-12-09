@@ -475,9 +475,6 @@ void MainWindow::retranslate_ui() {
   if (text_size_spin_ != nullptr) {
     text_size_spin_->refresh_suffix();
   }
-  if (text_character_leading_spin_ != nullptr) {
-    text_character_leading_spin_->refresh_suffix();
-  }
   rebuild_recent_files_menu();
   refresh_vector_preview_action();
   rebuild_recent_folders_menu();

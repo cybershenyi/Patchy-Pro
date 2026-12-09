@@ -22,6 +22,12 @@ In the image studio, Save Beside Reference exports the selected result as PNG to
 
 For fine text edits, start with surrounding pixels off and edge blend at 0%. Enable surrounding pixels when the background helps reconstruct an object. Try 10–30% blend for a visible seam. After an Edit or Remove response, Patchy compares unchanged image details across the crop. When enough of them agree on the same translation and scale, it registers each result before tone matching and masking. It preserves the usual placement for whole-image edits or when evidence is insufficient.
 
+### Poker Dealer card themes
+
+Use **Card themes…** next to Seats to preview a local artwork folder or ZIP, or download a ZIP from a trusted HTTPS link, including a versioned GitHub Release attachment. No URL is prefilled, and no artwork or credentials are uploaded. Patchy remembers one local folder without copying its files and stores one installed ZIP on the device. Preview and confirm before replacing the installed ZIP. Adding a source does not change any cards.
+
+Right-click a card and choose **Replace card face** to see matching variants from those sources, preview and apply one variant to that seat, import a single image or a local pack without registering it, or restore the default. The fixed Doubao default is 03 C. Its 08 variant is a device-only candidate, shown only if the existing private candidate file is present at `dealer-card-candidates/seed/original-seed-C-revised.webp` under application data. Account portrait overrides stay separate from card faces. Small model avatars use `avatar-<brandId>.webp` in `Model Portraits` and fall back to Patchy's own drawing when the file is missing.
+
 ## Dialog
 
 - **Config tab** (`ConfigTab`, the last tab, Seth's layout, 2026-11-06): the API key, Model and Quality, with a note that they apply to every image tab and that Describe always uses its own model. It has no action button; an action started with no key switches to it and says so (`take_api_key`).

@@ -2424,7 +2424,8 @@ QWidget* make_layer_row_widget(const Layer& layer, QListWidgetItem* item, QWidge
     }
   };
   // `row_tooltip`, when set, explains why the row's controls are disabled.
-  const auto make_nested_row = [&](const QString& object_name, int extra_indent, const QString& row_tooltip) {
+  const auto make_nested_row = [&](const QString& object_name, int extra_indent,
+                                   const QString& row_tooltip, int layout_index = -1) {
     auto* nested_row = new QWidget(row);
     nested_row->setObjectName(object_name);
     nested_row->setFixedHeight(kNestedRowHeight);
@@ -2442,10 +2443,12 @@ QWidget* make_layer_row_widget(const Layer& layer, QListWidgetItem* item, QWidge
                         extra_indent;
     nested_layout->setContentsMargins(indent, 1, 8, 1);
     nested_layout->setSpacing(kNestedRowSpacing);
-    row_layout->addWidget(nested_row);
+    row_layout->insertWidget(layout_index, nested_row);
     return std::pair{nested_row, nested_layout};
   };
 
+  // Style rows are constructed below, but their whole section goes before Smart Filters.
+  int next_style_row_index = row_layout->count();
   if (const auto* smart_filters = layer.smart_filter_stack(); smart_filters != nullptr) {
     const auto stack_supported =
         smart_filters->support == SmartFilterStackSupport::Supported;
@@ -3134,7 +3137,7 @@ QWidget* make_layer_row_widget(const Layer& layer, QListWidgetItem* item, QWidge
     const bool master_on = style.effects_visible;
 
     auto [effects_header, effects_header_layout] =
-        make_nested_row(QStringLiteral("layerEffectsRow"), 0, row_tooltip);
+        make_nested_row(QStringLiteral("layerEffectsRow"), 0, row_tooltip, next_style_row_index++);
     auto* effects_disclosure = new QToolButton(effects_header);
     effects_disclosure->setObjectName(QStringLiteral("layerEffectsDisclosureButton"));
     effects_disclosure->setCheckable(true);
@@ -3202,7 +3205,7 @@ QWidget* make_layer_row_widget(const Layer& layer, QListWidgetItem* item, QWidge
     // Effect entries are children of the header; keep the trailing edit control aligned.
     for (const auto& effect_row : effects_expanded ? effect_rows : std::vector<LayerEffectRow>{}) {
       auto [entry_row, entry_layout] =
-          make_nested_row(QStringLiteral("layerEffectEntryRow"), kNestedEntryIndent, row_tooltip);
+          make_nested_row(QStringLiteral("layerEffectEntryRow"), kNestedEntryIndent, row_tooltip, next_style_row_index++);
       entry_row->setProperty("layerEntryReorderEnabled", effects_editable && !background_row &&
                                                            effect_row.effect != LayerStyleEffect::BevelEmboss);
       entry_row->setProperty("layerEffectKind", static_cast<int>(effect_row.effect));

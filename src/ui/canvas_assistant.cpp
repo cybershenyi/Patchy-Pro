@@ -242,7 +242,7 @@ public:
       "QDialog#canvasAssistantPanel QPushButton#assistantApiSettings {background:transparent;border:1px solid transparent;padding:3px;}"
       "QDialog#canvasAssistantPanel QPushButton#assistantApiSettings:hover {background:@button_hover_bg;border-color:transparent;}"
       "QDialog#canvasAssistantPanel QPushButton#assistantApiSettings:focus {border-color:@icon_accent;}"));
-    setWindowTitle(assistant_text("Patchy Pro   |   AI 助手", "Patchy Pro   |   AI Assistant"));
+    setWindowTitle(QStringLiteral("Patchy Pro   |   AI"));
     studio_dialog_title(this);
     setAcceptDrops(true);
     auto* root=new QVBoxLayout(this);root->setContentsMargins(0,0,0,0);pages=new QStackedWidget;root->addWidget(pages);auto* main=new QWidget;pages->addWidget(main);
@@ -496,7 +496,7 @@ public:
     mode->setCurrentIndex(ask_mode_);
     updateMode(mode->currentIndex());
     retranslate_panel_ = [=, this] {
-      setWindowTitle(assistant_text("Patchy Pro   |   AI 助手", "Patchy Pro   |   AI Assistant"));
+      setWindowTitle(QStringLiteral("Patchy Pro   |   AI"));
       mode->setItemText(0, assistant_text("指令编辑", "Edit by instruction"));
       mode->setItemText(1, assistant_text("夸夸这张照片", "Praise this photo"));
       mode->setItemText(2, assistant_text("锐评当前照片", "Critique this photo"));
@@ -1365,7 +1365,7 @@ QFrame* create_assistant_milestone_notice(QWidget* parent, const QString& text, 
   page->setContentsMargins(10,7,8,8);
   page->setSpacing(3);
   auto* header = new QHBoxLayout;
-  auto* title = new QLabel(model.isEmpty() ? assistant_text("AI 助手", "AI Assistant") : assistant_text("AI 助手 · ", "AI Assistant · ") + model,card);
+  auto* title = new QLabel(model.isEmpty() ? QStringLiteral("AI") : QStringLiteral("AI · ") + model,card);
   title->setTextFormat(Qt::PlainText);
   title->setObjectName("milestoneTitle");
   if (!model.isEmpty()) {
@@ -1631,7 +1631,7 @@ protected:
 };
 class Launcher final : public GlassButton {
 public:
-  Launcher(QWidget* canvas,AssistantCanvas access):GlassButton(assistant_text("✦  AI 助手", "✦  AI Assistant"),canvas){
+  Launcher(QWidget* canvas,AssistantCanvas access):GlassButton(QStringLiteral("✦  AI"),canvas){
     setObjectName("canvasAssistantLaunch");
     panel=new Assistant(canvas,access);
     auto* organize=new QAction(this);
@@ -1746,7 +1746,7 @@ public:
     critique=new GlassButton(assistant_text("☆  锐评照片", "☆  Photo review"),canvas);
     critique->setObjectName("canvasCritique");
     critique->setToolTip(assistant_text("按上次选择的模式夸夸或锐评当前照片", "Praise or critique the current photo using the last selected mode"));
-    setAccessibleName(assistant_text("AI 助手", "AI Assistant"));
+    setAccessibleName(QStringLiteral("AI"));
     for(auto* button:QList<QAbstractButton*>{this,refs,micButton,sendButton,critique,praisePhoto,critiquePhoto})
       button->setCursor(Qt::PointingHandCursor);
     wave=new VoiceTrace(composer);
@@ -1794,8 +1794,8 @@ public:
     if(auto* documentCanvas=qobject_cast<CanvasWidget*>(canvas))
       connect(documentCanvas,&CanvasWidget::rulers_visibility_changed,this,[this]{position();});
     retranslate_launcher_ = [this, refreshAvatar, sendShortcut] {
-      setText(assistant_text("✦  AI 助手", "✦  AI Assistant"));
-      setAccessibleName(assistant_text("AI 助手", "AI Assistant"));
+      setText(QStringLiteral("✦  AI"));
+      setAccessibleName(QStringLiteral("AI"));
       praisePhoto->setText(assistant_text("夸","Praise"));
       critiquePhoto->setText(assistant_text("锐评","Critique"));
       critique->setText(assistant_text("☆  锐评照片", "☆  Photo review"));
@@ -1903,7 +1903,7 @@ public:
     }
     auto* host = qobject_cast<QMainWindow*>(parentWidget()->window());
     if (!host) return;
-    auto* dock = new QDockWidget(assistant_text("AI 助手", "AI Assistant"),host);
+    auto* dock = new QDockWidget(QStringLiteral("AI"),host);
     photoDock_ = dock;
     dock->setObjectName("assistantPhotoDock");
     dock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);

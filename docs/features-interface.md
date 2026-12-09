@@ -15,6 +15,8 @@ For editing tools, files and formats, see the [full feature list](features.md).
 
 The floating AI Assistant grows with the prompt. OneStep opens by default, shows its full title in both single-column layouts and remembers when closed from the footer. The upper-right feature toolbar starts in icon-only mode. Its context menu can restore feature labels. Online Music includes the MediaStorm ambience station.
 
+Drag a OneStep thumbnail onto a highlighted pane in Window > Arrange tiled layouts to replace or swap the visible document without closing either one. Right-click a thumbnail and choose Close Document, or middle-click it, to use the same save prompts as the tab close button. The OneStep footer button only hides the sidebar.
+
 ## Platforms, privacy and updates
 
 - Cross-platform: Windows (x64, and native ARM64 without PDF import) leads, with native macOS (Apple Silicon), Linux (x86_64 Flatpak and AppImage; ARM64 Flatpak for the Raspberry Pi 5 and other ARM64 Linux) and a browser build; see the [platform support table](https://github.com/SethRobinson/Patchy#platform-support)
@@ -84,6 +86,7 @@ return to their own parent one level at a time.
 Choose Record, name the action, work on a document, then choose Stop. Select it
 and press Play on another document. Playback uses the active layer or selection.
 Saved files use the current document name and a numbered suffix if needed.
+On a layer with both sections, the Layers panel lists Layer Styles and its effects above Smart Filters and its filters.
 Drag the Layer Styles heading or fx badge to transfer the effect stack to another layer. Hold Alt to copy it.
 Recorded actions can receive shortcuts in Preferences. Actions live in the Studio
 settings folder. Character is a dock with font and size controls. On macOS the
@@ -100,7 +103,7 @@ Big Bang prepares OCR results after opening a document, shows the copied text, a
 
 The quick export card centers its actions on the thumbnail. The full-image preview opens close to the main window's height. The card can rename the exported image and its F10 PSD together or individually.
 
-The welcome-page project ledger shows CNY orders, editing durations and an estimated hourly rate. Drag the edge of a table heading to resize its column. Column widths are remembered. PSD editing time accumulates across sessions. The ambient mixer plays up to three sounds at once, with individual volume controls. On macOS, the online music shortcut can play supported NetEase public embeds. Starting either online music or ambient sound pauses the other. The shortcut editor can switch and save named presets directly.
+The welcome-page project ledger shows CNY orders, editing durations and an estimated hourly rate. Drag the edge of a table heading to resize its column. Column widths are remembered. The bottom bar shows this session's editing time and opens cumulative and per-session PSD/PSB history kept on this device. The ambient mixer plays up to three sounds at once, with individual volume controls. On macOS, the online music shortcut can play supported NetEase public embeds. Starting either online music or ambient sound pauses the other. The shortcut editor can switch and save named presets directly.
 
 Color Master is one clip-able adjustment layer. Properties shows white balance, vibrance, hue/saturation and brightness/contrast controls and a reset button. Patchy saves the combined RGB transform in a PSD Color Lookup adjustment and restores its editable controls when reopened.
 
@@ -131,6 +134,7 @@ OneStep reserves space beside the document ruler. The color picker supports repe
 Studio offers six workspace presets in Preferences and the Window menu. Backup and Migration exports selected groups of settings to a portable backup and restores those groups at the next launch.
 
 - The image studio's API accounts workbench places account selection, credential editing, and official provider resources in three columns, with shared entry points from AI Image Tools and Poker Dealer.
+- Poker Dealer's Card themes menu previews local folders and ZIP packs or downloads a pack from an HTTPS link you supply. Replace card face lists only artwork for the selected model and applies it to that card after confirmation.
 - AI Studio can save a selected result as a new PNG alongside its local reference file. Its idle preview rotates two portraits, starts with either portrait at random, and fills the available area. The preview switches artwork once a minute. Prompt library entries open in a third menu and append the complete phrase when selected.
 
 Pinned references reuse their display image while moving. Click the red pin or right-click the photo to lift the pin and send the sheet drifting away. Dragging the pin moves the reference.

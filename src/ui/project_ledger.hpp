@@ -106,7 +106,8 @@ void updateProjectTiming(const FileInfo& info, const QString& path, const EditSe
   }
   if (order["started"].toString().isEmpty()) order["started"] = clock.start.toString(Qt::ISODate);
   order["ended"] = QDateTime::currentDateTime().toString(Qt::ISODate);
-  order["editMs"] = clock.total();
+  // Keep any aggregate already recorded by an older version of the ledger.
+  order["editMs"] = std::max(order["editMs"].toInteger(), clock.total());
   if (textLayerCount) order["textLayerCount"] = *textLayerCount;
   auto list = orders();
   list[order["id"].toString()] = order;

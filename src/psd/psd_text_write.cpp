@@ -147,8 +147,8 @@ std::vector<std::string_view> split_tab_fields(std::string_view line) {
 
 }  // namespace
 
-// Whether serialized runs carry layout data only a Photoshop import can produce (fixed leading
-// or tracking; Patchy's own text UI cannot author either). Reopening a converted layer must
+// Whether serialized runs carry fixed leading or tracking in Photoshop's native units.
+// Reopening a layer with these metrics must
 // restore the Photoshop layout marker even though its regenerated TySh is Patchy-signed, while
 // reopened native text (auto-leading only) keeps native layout.
 bool serialized_runs_have_photoshop_leading_signals(std::string_view runs_text) {

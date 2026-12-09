@@ -14,7 +14,6 @@
 #include <QTcpSocket>
 #include "ui/color_panel.hpp"
 #include "ui/project_ledger.hpp"
-#include "ui/edit_session_clock.hpp"
 #include "ui/sound_effects.hpp"
 #include "ui/assistant_date_edit.hpp"
 #include <QColorSpace>
@@ -3289,6 +3288,111 @@ public:
     std::cout << "PASS explicit scoring in both styles, selection and canvas input, score card and docking" << std::endl;
   }
 
+  static void check_local_edit_history(const QString& root) {
+    const auto name = to_qstring(test::unicode_path_piece(test::kUnicodeCombinedStem)) + QStringLiteral(".psd");
+    const QDir folder(root);
+    require(folder.mkdir(QStringLiteral("other")), "make a separate folder for the same-named PSD");
+    const auto original = folder.filePath(name);
+    const auto copy = folder.filePath(QStringLiteral("other/") + name);
+    const auto renamed = folder.filePath(QStringLiteral("renamed-") + name);
+    const auto external_move = folder.filePath(QStringLiteral("moved-") + name);
+    const auto save_as = folder.filePath(QStringLiteral("new.psb"));
+    const auto legacy_key = EditSessionClock::checkpointKey(original);
+    const QVariantList legacy{qint64(900000), qint64(300000)};
+    app_settings().setValue(legacy_key, legacy);
+
+    MainWindow window;
+    window.show();
+    Document doc(32, 24, PixelFormat::rgba8());
+    doc.add_pixel_layer("Test", PixelBuffer(32, 24, PixelFormat::rgba8()));
+    window.add_document_session(std::move(doc), QStringLiteral("History check"));
+    const auto run_clock = [](MainWindow& host) {
+      auto* clock = EditSessionClock::forCanvas(host.canvas_);
+      require(clock != nullptr, "an open document owns its clock");
+      clock->setActive(true);
+      QThread::msleep(30);
+      clock->setActive(false);
+      require(clock->elapsed() >= 20, "foreground time accrued");
+      return clock;
+    };
+    auto* clock = run_clock(window);
+    require(window.save_document_to_path(original), "first PSD save attaches the local clock");
+    require(window.save_document_to_path(original), "repeat an in-place save");
+    clock->setActive(false);
+    const auto first = clock->elapsed();
+    require(clock->history().previous.isEmpty() && clock->total() == first,
+            "multiple saves do not increment the session count or double count time");
+    const auto saved = psd::DocumentIo::read_file(to_filesystem_path(original));
+    const auto& xmp = saved.file_info().xmp;
+    const auto packet = xmp ? metadata::parse_xmp(*xmp) : std::nullopt;
+    require(!packet || packet->text(EditSessionClock::xmp_namespace, EditSessionClock::xmp_property).empty(),
+            "PSD writer does not add a timing property");
+    require(window.close_document_session(window.session(), MainWindow::CloseConfirmation::AlreadyConfirmed),
+            "closing the PSD records its first session");
+    window.open_document_path(original);
+    clock = run_clock(window);
+    require(clock->history().previous.size() == 1 && clock->history().previous.front().duration_ms == first &&
+                clock->total() == first + clock->elapsed(), "reopen shows the saved session and excludes the legacy aggregate");
+    auto* button = window.findChild<QToolButton*>("editSessionTime");
+    require(button && button->menu(), "status-bar clock opens its history menu");
+    QMetaObject::invokeMethod(button->menu(), "aboutToShow");
+    auto* rows = button->menu()->findChild<QListWidget*>("editSessionHistory");
+    require(rows && rows->count() == 1, "history menu includes one row per earlier session");
+    require(window.close_document_session(window.session(), MainWindow::CloseConfirmation::AlreadyConfirmed),
+            "closing without saving still records the second session");
+    require(QFile::copy(original, copy), "copy the same-named PSD to another folder");
+    window.open_document_path(copy);
+    require(EditSessionClock::forCanvas(window.canvas_)->history().previous.isEmpty(),
+            "a byte-identical same-named copy does not share history");
+    require(window.close_document_session(window.session(), MainWindow::CloseConfirmation::AlreadyConfirmed),
+            "close the independent copy");
+
+    const auto id = EditSessionClock::localDocumentId(original);
+    require(!id.isEmpty() && QFile::rename(original, renamed), "rename source PSD in place");
+    EditSessionClock::followRename(id, renamed);
+    require(EditSessionClock::localDocumentId(renamed) == id, "Patchy rename keeps the source history identity");
+    window.open_document_path(renamed);
+    clock = run_clock(window);
+    require(clock->history().previous.size() == 2, "renamed PSD retains both prior sessions");
+    require(window.save_document_to_path(save_as), "Save As creates a separate PSB");
+    require(clock->history().previous.isEmpty() && clock->documentElapsed() <= clock->elapsed(),
+            "Save As does not transfer source history into the new PSB");
+    require(window.close(), "quit with a clean saved PSB still open");
+    MainWindow reopened;
+    reopened.open_document_path(save_as);
+    require(EditSessionClock::forCanvas(reopened.canvas_)->history().previous.size() == 1,
+            "quit updates the same session key used by Save As");
+
+    require(QFile::rename(renamed, external_move), "externally move the renamed PSD");
+    require(QFile::copy(copy, renamed), "put a different file at the old pathname");
+    QFile replacement(renamed);
+    require(replacement.open(QIODevice::ReadWrite) && replacement.setFileTime(
+                QFileInfo(external_move).lastModified().addSecs(-60), QFileDevice::FileModificationTime),
+            "give the replacement a distinguishable file stamp");
+    replacement.close();
+    require(EditSessionClock::localDocumentId(external_move) != id && EditSessionClock::localDocumentId(renamed) != id,
+            "external moves and replacements are not guessed to be the original file");
+    const auto unchanged = app_settings().value(legacy_key).toList();
+    require(unchanged.size() == 2 && unchanged[0].toLongLong() == 900000 && unchanged[1].toLongLong() == 300000,
+            "legacy local timing keys remain untouched");
+
+    Document legacy_document(32, 24, PixelFormat::rgba8());
+    legacy_document.add_pixel_layer("Test", PixelBuffer(32, 24, PixelFormat::rgba8()));
+    metadata::XmpPacket legacy_packet;
+    legacy_packet.set_simple(EditSessionClock::xmp_namespace, EditSessionClock::xmp_property, "1800000");
+    const auto legacy_xml = metadata::serialize_xmp(legacy_packet);
+    legacy_document.file_info().xmp = make_metadata_bytes({legacy_xml.begin(), legacy_xml.end()});
+    reopened.add_document_session(std::move(legacy_document), QStringLiteral("Legacy XMP"));
+    const auto legacy_path = folder.filePath(QStringLiteral("legacy-xmp.psd"));
+    require(reopened.save_document_to_path(legacy_path), "save an existing embedded timing value");
+    const auto preserved = psd::DocumentIo::read_file(to_filesystem_path(legacy_path));
+    const auto& preserved_xmp = preserved.file_info().xmp;
+    const auto preserved_packet = preserved_xmp ? metadata::parse_xmp(*preserved_xmp) : std::nullopt;
+    require(preserved_packet && preserved_packet->text(EditSessionClock::xmp_namespace, EditSessionClock::xmp_property) == "1800000",
+            "existing embedded timing value passes through untouched");
+    std::cout << "PASS local editing history, session isolation and existing PSD metadata preservation\n";
+  }
+
   static void check_focus_tools(const QString& root) {
     QSet<QByteArray> soundFiles;
     const auto scenes = {FocusSound::Rain, FocusSound::Wind, FocusSound::Surf, FocusSound::WindowRain,
@@ -3334,13 +3438,15 @@ public:
     window.add_document_session(std::move(doc),"Focus check");
     QApplication::processEvents();
     auto* clock=EditSessionClock::forCanvas(window.canvas_);
-    require(clock && clock->total()>=9500 && clock->elapsed()<clock->total(),"existing PSD total is the session baseline");
+    require(clock != nullptr, "document has a session clock");
+    clock->setActive(false);
+    require(clock->total() == clock->elapsed(), "embedded edit time does not seed local history");
     const auto path=root+"/focus-clock.psd";
-    require(window.save_document_to_path(path),"write PSD edit time");
+    require(window.save_document_to_path(path),"write PSD with existing timing metadata");
     const auto read = psd::DocumentIo::read_file(path.toStdString());
     const auto& xmp=read.file_info().xmp;
     const auto loaded=xmp ? metadata::parse_xmp(*xmp) : std::nullopt;
-    require(loaded && EditSessionClock::read(*loaded)>=9500,"PSD preserves the editing-time XMP field");
+    require(loaded && EditSessionClock::read(*loaded) == 1800000, "PSD leaves existing editing-time XMP unchanged");
     namespace ledger=project_ledger;
     const auto today=QDate::currentDate().toString(Qt::ISODate);
     auto* name=window.findChild<QLineEdit*>("projectLedgerCustomer");
@@ -7205,12 +7311,14 @@ public:
       return layer->bounds().x + box.x + box.width;
     };
     const int rightBefore = rightEdge();
-    auto* tracking = w.findChild<QSpinBox*>("textCharacterTrackingSpin");
+    auto* tracking = w.findChild<QLineEdit*>("textCharacterTrackingSpin");
     require(tracking, "character tracking control exists");
     const auto check_tracking = [&](const auto& right_edge) {
       const auto before = right_edge();
       for (const int amount : {200, -80, 0}) {
-        tracking->setValue(amount);
+        tracking->setText(QString::number(amount / 10.0) + QStringLiteral("%"));
+        tracking->setModified(true);
+        tracking->editingFinished();
         require(std::abs(right_edge() - before) <= 1, "tracking leaves the right guide fixed");
       }
     };
@@ -8809,6 +8917,7 @@ int main(int argc, char **argv) {
     if(argc==2 && QByteArray(argv[1])=="--check-organizer-reply"){patchy::ui::StudioActionTest::check_image_intent(true);return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-mixed-digits"){patchy::ui::StudioActionTest::check_mixed_digits();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-focus-tools"){patchy::ui::StudioActionTest::check_focus_tools(tmp.path());return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-local-edit-history"){patchy::ui::StudioActionTest::check_local_edit_history(tmp.path());return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-release-workspace-features"){patchy::ui::StudioActionTest::check_release_workspace_features();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-action-row-edits"){patchy::ui::StudioActionTest::check_action_row_edits();return 0;}
     if (argc == 2 && QByteArray(argv[1]) == "--check-font-associations") {

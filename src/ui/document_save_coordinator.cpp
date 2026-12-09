@@ -268,6 +268,8 @@ std::optional<DocumentSaveResult> DocumentSaveCoordinator::write_prepared(
     }
   }
   const auto& export_source = proof_copy ? *proof_copy : std::as_const(target->document);
+  const bool timing_in_place = !export_copy && EditSessionClock::isPsd(path) &&
+      EditSessionClock::isInPlaceSave(target->path, path);
   if (is_photoshop_document_extension(extension)) {
     // Linked smart objects store their path relative to the document's folder, which
     // is only known here (a never-saved document has none, and Save As can move it).
@@ -292,17 +294,6 @@ std::optional<DocumentSaveResult> DocumentSaveCoordinator::write_prepared(
     Document snapshot = std::as_const(*target).document_for_write();
     const auto order=project_ledger::forDocument(snapshot.file_info());
     if (!order.isEmpty()) project_ledger::store(snapshot.file_info(),order,false);
-    if (const auto* clock = EditSessionClock::forCanvas(target->canvas); clock && clock->total() > 0) {
-      auto& xmp = snapshot.file_info().xmp;
-      auto packet = xmp ? metadata::parse_xmp(*xmp) : std::optional<metadata::XmpPacket>{metadata::XmpPacket{}};
-      if (packet) {
-        packet->prefixes.try_emplace(std::string(EditSessionClock::xmp_namespace), "patchy");
-        packet->set_simple(EditSessionClock::xmp_namespace, EditSessionClock::xmp_property,
-                           std::to_string(clock->total()));
-        const auto xml = metadata::serialize_xmp(*packet);
-        xmp = make_metadata_bytes({xml.begin(), xml.end()});
-      }
-    }
     const bool bake = effective_image_options.bake_unsupported_blend_modes;
     host_.run_write(path, /*on_worker*/ true, !quiet,
                     [&snapshot, &path, psb, &cmyk_proof, bake, &writer_notices](SaveProgress& progress) {
@@ -400,8 +391,8 @@ std::optional<DocumentSaveResult> DocumentSaveCoordinator::write_prepared(
     return DocumentSaveResult{saved_flattened_copy, std::move(writer_notices)};
   }
   target->path = path;
-  if (const auto* clock = EditSessionClock::forCanvas(target->canvas)) {
-    clock->checkpoint(path);
+  if (auto* clock = EditSessionClock::forCanvas(target->canvas)) {
+    clock->savedTo(path, timing_in_place);
     project_ledger::updateProjectTiming(std::as_const(target->document).file_info(), path, *clock,
           project_ledger::countEditableTextLayers(std::as_const(target->document).layers()));
   }

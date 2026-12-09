@@ -3,6 +3,7 @@
 #include "ui/layer_list_widget.hpp"
 #include "ui/start_panel.hpp"
 #include <algorithm>
+#include <utility>
 #include <QApplication>
 #include "ui/app_settings.hpp"
 #include <QGraphicsOpacityEffect>
@@ -18,7 +19,9 @@
 #include "ui/localization.hpp"
 #include "ui/theme_palette.hpp"
 #include "ui/theme_manager.hpp"
+#include <QDrag>
 #include <QDragEnterEvent>
+#include <QMimeData>
 #include <QMouseEvent>
 #include <QPropertyAnimation>
 #include <QStackedWidget>
@@ -63,6 +66,7 @@ int scrollbar_reserve(const QListWidget& view) {
 }
 
 QListWidgetItem* project_at(const QListWidget& view, const QPoint& pos) {
+  if (!view.viewport()->rect().contains(pos)) return nullptr;
   auto* item = view.itemAt(pos);
   return item && item->data(Qt::UserRole).isValid() ? item : nullptr;
 }
@@ -189,6 +193,13 @@ OneStepPanel::OneStepPanel(QTabWidget* tabs) : QListWidget(tabs), tabs_(tabs), s
       action->setCheckable(true);
       action->setChecked(property("thumbnailMode").toInt()==mode);
       connect(action,&QAction::triggered,this,[this,mode]{ set_thumbnail_mode(mode,true); });
+    }
+    if (card && close_document) {
+      const auto label = QObject::tr("Close Document");
+      auto* close = menu.addAction(zh && label == QStringLiteral("Close Document")
+                                       ? QStringLiteral("关闭文档") : label);
+      close->setObjectName(QStringLiteral("oneStepCloseDocumentAction"));
+      connect(close, &QAction::triggered, this, [this, id] { request_document_close(id); });
     }
     auto* hide=card ? menu.addAction(zh ? QStringLiteral("从 OneStep 移除") : QStringLiteral("Remove from OneStep")) : nullptr;
     auto* restore=excluded_.isEmpty() ? nullptr : menu.addAction(zh ? QStringLiteral("显示已移除的工程") : QStringLiteral("Restore hidden projects"));
@@ -478,7 +489,22 @@ bool OneStepPanel::accept_drag(QDropEvent* event, bool drop) {
   event->accept();
   return true;
 }
+void OneStepPanel::request_document_close(qint64 id) {
+  QTimer::singleShot(0, this, [this, id] {
+    const QPointer guard(this);
+    if (close_document) close_document(id);
+    if (guard) sync();
+  });
+}
 void OneStepPanel::mousePressEvent(QMouseEvent* e) {
+  middle_pressed_.reset();
+  if (e->button() == Qt::MiddleButton) {
+    if (const auto* card = project_at(*this, e->position().toPoint())) {
+      middle_pressed_ = card->data(Qt::UserRole).toLongLong();
+      e->accept();
+      return;
+    }
+  }
   pressed_.reset();
   reordering_=false;
   if(e->button()==Qt::LeftButton) {
@@ -508,6 +534,25 @@ void OneStepPanel::mouseMoveEvent(QMouseEvent* e) {
   const auto pos=e->position().toPoint();
   if(pressed_ && (e->buttons() & Qt::LeftButton) &&
      (reordering_ || (pos-press_).manhattanLength() >= QApplication::startDragDistance())) {
+    // Keep the sidebar's own reorder gesture until the pointer leaves its
+    // right edge. Only the visible tile page takes a document-session drag.
+    const auto* page = tabs_->currentWidget();
+    if (viewport()->mapTo(this, pos).x() >= width() && page && page->isVisible() &&
+        page->objectName() == QStringLiteral("documentTilePage")) {
+      auto* drag = new QDrag(this);
+      auto* mime = new QMimeData;
+      mime->setData(kOneStepDocumentSessionMimeType, QByteArray::number(*pressed_));
+      drag->setMimeData(mime);
+      pressed_.reset();
+      if (reordering_) order_ = std::move(order_before_drag_);
+      reordering_ = false;
+      setState(NoState);
+      sync();
+      e->accept();
+      drag->exec(Qt::MoveAction);
+      return;
+    }
+    if (!reordering_) order_before_drag_ = order_;
     reordering_=true;
     if (pos.y()<14) scrollToItem(item(std::max(0,indexAt(pos).row()-1)));
     if (pos.y()>viewport()->height()-14) scrollToItem(item(std::min(count()-1,indexAt(pos).row()+1)));
@@ -520,8 +565,21 @@ void OneStepPanel::mouseMoveEvent(QMouseEvent* e) {
   QListWidget::mouseMoveEvent(e);
 }
 void OneStepPanel::mouseReleaseEvent(QMouseEvent* e) {
+  if (e->button() == Qt::MiddleButton && middle_pressed_) {
+    const auto id = *middle_pressed_;
+    middle_pressed_.reset();
+    if (const auto* card = project_at(*this, e->position().toPoint());
+        card && card->data(Qt::UserRole).toLongLong() == id) {
+      request_document_close(id);
+    }
+    e->accept();
+    return;
+  }
   pressed_.reset();
-  if (reordering_) { reordering_=false; setState(NoState); sync(); e->accept(); return; }
+  if (reordering_) {
+    order_before_drag_.clear();
+    reordering_=false; setState(NoState); sync(); e->accept(); return;
+  }
   QListWidget::mouseReleaseEvent(e);
 }
 void OneStepPanel::dragEnterEvent(QDragEnterEvent* e) {

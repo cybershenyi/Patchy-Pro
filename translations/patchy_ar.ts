@@ -243,10 +243,6 @@
         <translation>المتابعة إلى اختيار الملف</translation>
     </message>
     <message>
-        <source>This card comes from your local candidate folder. Do not use it without authorization.</source>
-        <translation>صورة هذه البطاقة من مجلد الصور المرشّحة المحلي لديك. لا تستخدمها دون إذن.</translation>
-    </message>
-    <message>
         <source>Apply card</source>
         <translation>تطبيق صورة البطاقة</translation>
     </message>
@@ -265,10 +261,6 @@
     <message>
         <source>Add custom card…</source>
         <translation>إضافة صورة مخصّصة للبطاقة…</translation>
-    </message>
-    <message>
-        <source>08 Seed · Original C Revised (local only)…</source>
-        <translation>08 Seed · Original C Revised (محلي فقط)…</translation>
     </message>
     <message>
         <source>Restore default card</source>
@@ -303,20 +295,8 @@
         <translation>مواد إضافية</translation>
     </message>
     <message>
-        <source>No default download is configured. Enter a trusted HTTPS address for a ZIP artwork pack:</source>
-        <translation>لم يُضبط عنوان تنزيل افتراضي. أدخل عنوان HTTPS موثوقًا لحزمة صور بتنسيق ZIP:</translation>
-    </message>
-    <message>
         <source>Enter a valid HTTPS ZIP address without credentials or a fragment.</source>
         <translation>أدخل عنوان HTTPS صالحًا لملف ZIP لا يتضمن بيانات اعتماد أو جزءًا محددًا بالرمز #.</translation>
-    </message>
-    <message>
-        <source>Source: %1
-
-Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source and replaces any previously downloaded supplemental pack on this device. No cards are changed automatically.</source>
-        <translation>المصدر: %1
-
-لا تنزّل إلا الصور التي لديك إذن باستخدامها. لا يمكن لـ Patchy التحقق من الترخيص. إذا تابعت، فسيجري الاتصال بهذا المصدر واستبدال أي حزمة مواد إضافية سبق تنزيلها على هذا الجهاز. لن تتغير أي صور بطاقات تلقائيًا.</translation>
     </message>
     <message>
         <source>Download ZIP</source>
@@ -339,16 +319,96 @@ Download only artwork you have permission to use. Patchy cannot verify the licen
         <translation>تعذّر حفظ حزمة المواد الإضافية على هذا الجهاز.</translation>
     </message>
     <message>
-        <source>Supplemental pack saved. To use it, right-click a card and choose from supplemental assets. No cards were changed.</source>
-        <translation>حُفظت حزمة المواد الإضافية. لاستخدامها، انقر بزر الفأرة الأيمن على بطاقة واختر «الاختيار من المواد الإضافية…». لم تتغير أي صور بطاقات.</translation>
-    </message>
-    <message>
         <source>Choose local artwork folder…</source>
         <translation>اختيار مجلد الصور المحلي…</translation>
     </message>
     <message>
-        <source>Choose from supplemental assets…</source>
-        <translation>الاختيار من المواد الإضافية…</translation>
+        <source>Preview the folder before adding it. The files will be read from this folder, not copied.</source>
+        <translation>عاين المجلد قبل إضافته. ستُقرأ الملفات من هذا المجلد دون نسخها.</translation>
+    </message>
+    <message>
+        <source>Preview the pack before installing it. Installing replaces any previously installed card ZIP on this device.</source>
+        <translation>عاين الحزمة قبل تثبيتها. سيحلّ التثبيت محل أي حزمة ZIP للبطاقات سبق تثبيتها على هذا الجهاز.</translation>
+    </message>
+    <message>
+        <source>No cards change when you add a pack. Right-click a card and choose Replace card face to apply artwork to it.</source>
+        <translation>لا تتغير أي بطاقة عند إضافة حزمة. لتطبيق صورة على بطاقة، انقر عليها بزر الفأرة الأيمن واختر «استبدال صورة البطاقة».</translation>
+    </message>
+    <message>
+        <source>Use this folder</source>
+        <translation>استخدام هذا المجلد</translation>
+    </message>
+    <message>
+        <source>Install ZIP</source>
+        <translation>تثبيت ZIP</translation>
+    </message>
+    <message>
+        <source>ZIP artwork packs</source>
+        <translation>حزم صور بتنسيق ZIP</translation>
+    </message>
+    <message>
+        <source>Installed ZIP</source>
+        <translation>حزمة ZIP المثبّتة</translation>
+    </message>
+    <message>
+        <source>Local folder</source>
+        <translation>مجلد محلي</translation>
+    </message>
+    <message>
+        <source>Local candidate</source>
+        <translation>خيار محلي</translation>
+    </message>
+    <message>
+        <source>08 Seed · Original C Revised (local only)</source>
+        <translation>08 Seed · التصميم الأصلي C (نسخة منقّحة، محليًا فقط)</translation>
+    </message>
+    <message>
+        <source>No matching artwork. Add a pack in Card themes.</source>
+        <translation>لا توجد صورة مطابقة. أضف حزمة من «سمات البطاقات».</translation>
+    </message>
+    <message>
+        <source>Restore default card (03 C)</source>
+        <translation>استعادة صورة البطاقة الافتراضية (03 C)</translation>
+    </message>
+    <message>
+        <source>%1
+
+Apply this artwork to this card only. Use it only if you have permission.</source>
+        <translation>%1
+
+طبّق هذه الصورة على هذه البطاقة فقط. لا تستخدمها إلا إذا كان لديك إذن بذلك.</translation>
+    </message>
+    <message>
+        <source>Enter a trusted HTTPS link to a ZIP pack or a GitHub Release attachment. No download address is prefilled:</source>
+        <translation>أدخل رابط HTTPS موثوقًا لحزمة ZIP أو لمرفق إصدار على GitHub. لا يوجد عنوان تنزيل معبّأ مسبقًا:</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source. You can preview the ZIP before deciding whether to install it. No cards are changed automatically.</source>
+        <translation>المصدر: %1
+
+لا تنزّل إلا الصور التي لديك إذن باستخدامها. لا يستطيع Patchy التحقق من الترخيص. إذا تابعت، فسيتم الاتصال بهذا المصدر. يمكنك معاينة حزمة ZIP قبل اتخاذ قرار تثبيتها. لن تتغير أي بطاقة تلقائيًا.</translation>
+    </message>
+    <message>
+        <source>Card themes…</source>
+        <translation>سمات البطاقات…</translation>
+    </message>
+    <message>
+        <source>Import local folder…</source>
+        <translation>استيراد مجلد محلي…</translation>
+    </message>
+    <message>
+        <source>Import local ZIP…</source>
+        <translation>استيراد حزمة ZIP محلية…</translation>
+    </message>
+    <message>
+        <source>Download from GitHub Release or HTTPS…</source>
+        <translation>تنزيل من إصدار GitHub أو عبر HTTPS…</translation>
+    </message>
+    <message>
+        <source>Replace card face</source>
+        <translation>استبدال صورة البطاقة</translation>
     </message>
 </context>
 <context>
@@ -17673,6 +17733,10 @@ Disk space available: %5</translation>
         <source>Large two columns</source>
         <translation>صور مصغّرة كبيرة في عمودين</translation>
     </message>
+    <message>
+        <source>Close Document</source>
+        <translation>إغلاق المستند</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -25589,20 +25653,8 @@ Disk space available: %5</translation>
         <translation>إمالة الوجه الحالي اصطناعيا بدلا من التبديل إلى الوجه المائل في عائلة الخط</translation>
     </message>
     <message>
-        <source>Line spacing (Photoshop leading). Entering a value turns Auto leading off.</source>
-        <translation>المسافة بين الأسطر (تباعد الأسطر في Photoshop). إدخال قيمة يوقف تباعد الأسطر التلقائي.</translation>
-    </message>
-    <message>
-        <source>Leading:</source>
-        <translation>تباعد الأسطر:</translation>
-    </message>
-    <message>
         <source>Auto leading</source>
         <translation>تباعد أسطر تلقائي</translation>
-    </message>
-    <message>
-        <source>Space between characters, in 1/1000 em (Photoshop tracking)</source>
-        <translation>المسافة بين الأحرف، بوحدة 1/1000 em (تتبع الأحرف في Photoshop)</translation>
     </message>
     <message>
         <source>Tracking:</source>
@@ -39873,6 +39925,34 @@ Y: %2
     <message>
         <source>Added Smart Filters</source>
         <translation>أُضيفت عوامل التصفية الذكية</translation>
+    </message>
+    <message>
+        <source>Line height:</source>
+        <translation>ارتفاع السطر:</translation>
+    </message>
+    <message>
+        <source>Line height</source>
+        <translation>ارتفاع السطر</translation>
+    </message>
+    <message>
+        <source>Tracking</source>
+        <translation>تتبع الأحرف</translation>
+    </message>
+    <message>
+        <source>Auto, pixels (with or without px), or a percentage of font size.</source>
+        <translation>تلقائي، أو قيمة بالبكسل (مع الوحدة px أو بدونها)، أو نسبة مئوية من حجم الخط.</translation>
+    </message>
+    <message>
+        <source>Pixels (with or without px), or a percentage of font size. Negative values tighten spacing.</source>
+        <translation>قيمة بالبكسل (مع الوحدة px أو بدونها)، أو نسبة مئوية من حجم الخط. تقلّل القيم السالبة التباعد.</translation>
+    </message>
+    <message>
+        <source>View editing history and splits</source>
+        <translation>عرض سجل التعديل والأوقات المرحلية</translation>
+    </message>
+    <message>
+        <source>Previous sessions (on this device)</source>
+        <translation>الجلسات السابقة (على هذا الجهاز)</translation>
     </message>
 </context>
 <context>

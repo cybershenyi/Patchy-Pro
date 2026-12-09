@@ -28,6 +28,7 @@
 #include <QTextCharFormat>
 #include <QTextFormat>
 
+#include <cmath>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -140,6 +141,27 @@ inline constexpr int kTextMiddleEasternFormatProperty = QTextFormat::UserPropert
 // when every one is at its default. A paragraph split by Return inherits it with the block
 // format; nothing renders from it (GitHub issue 683).
 inline constexpr int kTextBlockPhotoshopSettingsProperty = QTextFormat::UserProperty + 62;
+// Patchy spacing units (rich runs v10). Absolute values use the same scaled
+// text-local pixels as fixed leading; legacy tracking is still in 1/1000 em.
+inline constexpr int kTextLeadingPercentFormatProperty = QTextFormat::UserProperty + 64;
+inline constexpr int kTextTrackingPixelsFormatProperty = QTextFormat::UserProperty + 65;
+inline constexpr int kTextNativeAutoLeadingFormatProperty = QTextFormat::UserProperty + 66;
+
+inline double text_format_tracking_px(const QTextCharFormat& format, double size) {
+  return format.hasProperty(kTextTrackingPixelsFormatProperty)
+             ? format.property(kTextTrackingPixelsFormatProperty).toDouble()
+             : format.property(kTextTrackingFormatProperty).toDouble() / 1000.0 * size;
+}
+
+inline void refresh_text_format_tracking(QTextCharFormat& format, double exact_size) {
+  if (!format.hasProperty(kTextTrackingFormatProperty) && !format.hasProperty(kTextTrackingPixelsFormatProperty)) {
+    return;
+  }
+  auto horizontal = format.property(kTextHorizontalScaleFormatProperty).toDouble();
+  if (!std::isfinite(horizontal) || horizontal <= 0.01 || horizontal >= 100.0) horizontal = 1.0;
+  format.setFontLetterSpacingType(QFont::AbsoluteSpacing);
+  format.setFontLetterSpacing(text_format_tracking_px(format, exact_size) * horizontal);
+}
 
 enum class TextJustifyLastLine { Left = 0, Center = 1, Right = 2, All = 3 };
 

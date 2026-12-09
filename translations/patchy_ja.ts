@@ -243,10 +243,6 @@
         <translation>ファイル選択に進む</translation>
     </message>
     <message>
-        <source>This card comes from your local candidate folder. Do not use it without authorization.</source>
-        <translation>このカード画像はローカルの候補フォルダーにあります。無断で使用しないでください。</translation>
-    </message>
-    <message>
         <source>Apply card</source>
         <translation>カード画像を適用</translation>
     </message>
@@ -265,10 +261,6 @@
     <message>
         <source>Add custom card…</source>
         <translation>カスタムカード画像を追加…</translation>
-    </message>
-    <message>
-        <source>08 Seed · Original C Revised (local only)…</source>
-        <translation>08 Seed · Original C Revised（ローカルのみ）…</translation>
     </message>
     <message>
         <source>Restore default card</source>
@@ -303,20 +295,8 @@
         <translation>追加素材</translation>
     </message>
     <message>
-        <source>No default download is configured. Enter a trusted HTTPS address for a ZIP artwork pack:</source>
-        <translation>既定のダウンロード先が設定されていません。信頼できる ZIP 画像パックの HTTPS URL を入力してください：</translation>
-    </message>
-    <message>
         <source>Enter a valid HTTPS ZIP address without credentials or a fragment.</source>
         <translation>認証情報やフラグメントを含まない有効な ZIP の HTTPS URL を入力してください。</translation>
-    </message>
-    <message>
-        <source>Source: %1
-
-Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source and replaces any previously downloaded supplemental pack on this device. No cards are changed automatically.</source>
-        <translation>提供元：%1
-
-使用許可を得ている素材のみをダウンロードしてください。Patchy はライセンスを確認できません。続行するとこの提供元にアクセスし、このデバイスにダウンロード済みの追加素材パックがあれば置き換えます。カード画像が自動で変更されることはありません。</translation>
     </message>
     <message>
         <source>Download ZIP</source>
@@ -339,16 +319,96 @@ Download only artwork you have permission to use. Patchy cannot verify the licen
         <translation>追加素材パックをこのデバイスに保存できませんでした。</translation>
     </message>
     <message>
-        <source>Supplemental pack saved. To use it, right-click a card and choose from supplemental assets. No cards were changed.</source>
-        <translation>追加素材パックを保存しました。使用するには、カードを右クリックして「追加素材から選択…」を選んでください。カード画像は変更されていません。</translation>
-    </message>
-    <message>
         <source>Choose local artwork folder…</source>
         <translation>ローカルの素材フォルダーを選択…</translation>
     </message>
     <message>
-        <source>Choose from supplemental assets…</source>
-        <translation>追加素材から選択…</translation>
+        <source>Preview the folder before adding it. The files will be read from this folder, not copied.</source>
+        <translation>フォルダーを追加する前にプレビューしてください。ファイルはコピーされず、このフォルダーから直接読み込まれます。</translation>
+    </message>
+    <message>
+        <source>Preview the pack before installing it. Installing replaces any previously installed card ZIP on this device.</source>
+        <translation>パックをインストールする前にプレビューしてください。インストールすると、このデバイスにインストール済みのカード用 ZIP が置き換えられます。</translation>
+    </message>
+    <message>
+        <source>No cards change when you add a pack. Right-click a card and choose Replace card face to apply artwork to it.</source>
+        <translation>パックを追加しただけではカードは変わりません。画像を適用するには、カードを右クリックして「カード画像の差し替え」を選択してください。</translation>
+    </message>
+    <message>
+        <source>Use this folder</source>
+        <translation>このフォルダーを使用</translation>
+    </message>
+    <message>
+        <source>Install ZIP</source>
+        <translation>ZIP をインストール</translation>
+    </message>
+    <message>
+        <source>ZIP artwork packs</source>
+        <translation>ZIP 画像パック</translation>
+    </message>
+    <message>
+        <source>Installed ZIP</source>
+        <translation>インストール済みの ZIP</translation>
+    </message>
+    <message>
+        <source>Local folder</source>
+        <translation>ローカルフォルダー</translation>
+    </message>
+    <message>
+        <source>Local candidate</source>
+        <translation>ローカルの候補</translation>
+    </message>
+    <message>
+        <source>08 Seed · Original C Revised (local only)</source>
+        <translation>08 Seed · オリジナル C 改訂版（ローカルのみ）</translation>
+    </message>
+    <message>
+        <source>No matching artwork. Add a pack in Card themes.</source>
+        <translation>該当する画像がありません。「カードテーマ」からパックを追加してください。</translation>
+    </message>
+    <message>
+        <source>Restore default card (03 C)</source>
+        <translation>既定のカード画像に戻す（03 C）</translation>
+    </message>
+    <message>
+        <source>%1
+
+Apply this artwork to this card only. Use it only if you have permission.</source>
+        <translation>%1
+
+この画像はこのカードにのみ適用されます。使用許可がある場合に限り使用してください。</translation>
+    </message>
+    <message>
+        <source>Enter a trusted HTTPS link to a ZIP pack or a GitHub Release attachment. No download address is prefilled:</source>
+        <translation>ZIP パックまたは GitHub リリースの添付ファイルへの信頼できる HTTPS リンクを入力してください。ダウンロード先の URL はあらかじめ入力されていません：</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source. You can preview the ZIP before deciding whether to install it. No cards are changed automatically.</source>
+        <translation>取得元：%1
+
+使用許可のある画像のみダウンロードしてください。Patchy ではライセンスを確認できません。続行すると、この取得元に接続します。インストールするかどうかを決める前に ZIP をプレビューできます。カードが自動的に変更されることはありません。</translation>
+    </message>
+    <message>
+        <source>Card themes…</source>
+        <translation>カードテーマ…</translation>
+    </message>
+    <message>
+        <source>Import local folder…</source>
+        <translation>ローカルフォルダーをインポート…</translation>
+    </message>
+    <message>
+        <source>Import local ZIP…</source>
+        <translation>ローカル ZIP をインポート…</translation>
+    </message>
+    <message>
+        <source>Download from GitHub Release or HTTPS…</source>
+        <translation>GitHub リリースまたは HTTPS からダウンロード…</translation>
+    </message>
+    <message>
+        <source>Replace card face</source>
+        <translation>カード画像の差し替え</translation>
     </message>
 </context>
 <context>
@@ -17373,6 +17433,10 @@ Disk space available: %5</source>
         <source>Large two columns</source>
         <translation>大きいサムネイル（2 列）</translation>
     </message>
+    <message>
+        <source>Close Document</source>
+        <translation>ドキュメントを閉じる</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -25743,16 +25807,8 @@ Either way Patchy writes a copy; the open document keeps its layers and unsaved 
         <translation>ファミリーのイタリック書体に切り替えず、現在の書体を擬似的に傾けます</translation>
     </message>
     <message>
-        <source>Leading:</source>
-        <translation>行送り:</translation>
-    </message>
-    <message>
         <source>Tracking:</source>
         <translation>トラッキング:</translation>
-    </message>
-    <message>
-        <source>Space between characters, in 1/1000 em (Photoshop tracking)</source>
-        <translation>文字間隔（1/1000 em 単位、Photoshop のトラッキング）</translation>
     </message>
     <message>
         <source>Horizontal scale:</source>
@@ -31438,10 +31494,6 @@ Clipped to the layer below</source>
     <message>
         <source>Lay Latin letters on their side along the column instead of upright (Photoshop&apos;s Standard Vertical Roman Alignment)</source>
         <translation>欧文を立てずに行に沿って横倒しにします（Photoshop の縦中横ではなく標準の縦組み欧文回転）</translation>
-    </message>
-    <message>
-        <source>Line spacing (Photoshop leading). Entering a value turns Auto leading off.</source>
-        <translation>行送り（Photoshop の行送り）。値を入力すると自動行送りがオフになります。</translation>
     </message>
     <message>
         <source>Width of the active shape</source>
@@ -39163,6 +39215,34 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Added Smart Filters</source>
         <translation>スマートフィルターを追加しました</translation>
+    </message>
+    <message>
+        <source>Line height:</source>
+        <translation>行の高さ:</translation>
+    </message>
+    <message>
+        <source>Line height</source>
+        <translation>行の高さ</translation>
+    </message>
+    <message>
+        <source>Tracking</source>
+        <translation>トラッキング</translation>
+    </message>
+    <message>
+        <source>Auto, pixels (with or without px), or a percentage of font size.</source>
+        <translation>自動、ピクセル値（px は省略可）、またはフォントサイズに対する割合（%）を指定できます。</translation>
+    </message>
+    <message>
+        <source>Pixels (with or without px), or a percentage of font size. Negative values tighten spacing.</source>
+        <translation>ピクセル値（px は省略可）またはフォントサイズに対する割合（%）を指定できます。負の値を指定すると文字間隔が詰まります。</translation>
+    </message>
+    <message>
+        <source>View editing history and splits</source>
+        <translation>編集履歴とラップを表示</translation>
+    </message>
+    <message>
+        <source>Previous sessions (on this device)</source>
+        <translation>過去のセッション（この端末）</translation>
     </message>
 </context>
 <context>

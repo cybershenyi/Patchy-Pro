@@ -243,10 +243,6 @@
         <translation>파일 선택으로 이동</translation>
     </message>
     <message>
-        <source>This card comes from your local candidate folder. Do not use it without authorization.</source>
-        <translation>이 카드 이미지는 로컬 후보 폴더에 있습니다. 허가 없이 사용하지 마세요.</translation>
-    </message>
-    <message>
         <source>Apply card</source>
         <translation>카드 이미지 적용</translation>
     </message>
@@ -265,10 +261,6 @@
     <message>
         <source>Add custom card…</source>
         <translation>사용자 지정 카드 이미지 추가…</translation>
-    </message>
-    <message>
-        <source>08 Seed · Original C Revised (local only)…</source>
-        <translation>08 Seed · Original C Revised(로컬 전용)…</translation>
     </message>
     <message>
         <source>Restore default card</source>
@@ -303,20 +295,8 @@
         <translation>추가 소재</translation>
     </message>
     <message>
-        <source>No default download is configured. Enter a trusted HTTPS address for a ZIP artwork pack:</source>
-        <translation>기본 다운로드 주소가 설정되어 있지 않습니다. 신뢰할 수 있는 ZIP 이미지 팩의 HTTPS 주소를 입력하세요:</translation>
-    </message>
-    <message>
         <source>Enter a valid HTTPS ZIP address without credentials or a fragment.</source>
         <translation>인증 정보나 프래그먼트가 없는 유효한 ZIP 파일의 HTTPS 주소를 입력하세요.</translation>
-    </message>
-    <message>
-        <source>Source: %1
-
-Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source and replaces any previously downloaded supplemental pack on this device. No cards are changed automatically.</source>
-        <translation>출처: %1
-
-사용 허가를 받은 이미지만 다운로드하세요. Patchy는 라이선스를 확인할 수 없습니다. 계속하면 이 출처에 연결되며, 이 기기에 이전에 다운로드한 추가 소재 팩이 있으면 교체됩니다. 카드 이미지는 자동으로 변경되지 않습니다.</translation>
     </message>
     <message>
         <source>Download ZIP</source>
@@ -339,16 +319,96 @@ Download only artwork you have permission to use. Patchy cannot verify the licen
         <translation>이 기기에 추가 소재 팩을 저장할 수 없습니다.</translation>
     </message>
     <message>
-        <source>Supplemental pack saved. To use it, right-click a card and choose from supplemental assets. No cards were changed.</source>
-        <translation>추가 소재 팩을 저장했습니다. 사용하려면 카드를 마우스 오른쪽 버튼으로 클릭하고 ‘추가 소재에서 선택…’을 선택하세요. 변경된 카드 이미지는 없습니다.</translation>
-    </message>
-    <message>
         <source>Choose local artwork folder…</source>
         <translation>로컬 소재 폴더 선택…</translation>
     </message>
     <message>
-        <source>Choose from supplemental assets…</source>
-        <translation>추가 소재에서 선택…</translation>
+        <source>Preview the folder before adding it. The files will be read from this folder, not copied.</source>
+        <translation>폴더를 추가하기 전에 미리 보세요. 파일을 복사하지 않고 이 폴더에서 직접 읽습니다.</translation>
+    </message>
+    <message>
+        <source>Preview the pack before installing it. Installing replaces any previously installed card ZIP on this device.</source>
+        <translation>팩을 설치하기 전에 미리 보세요. 설치하면 이 기기에 설치된 기존 카드 ZIP을 대체합니다.</translation>
+    </message>
+    <message>
+        <source>No cards change when you add a pack. Right-click a card and choose Replace card face to apply artwork to it.</source>
+        <translation>팩을 추가해도 카드는 변경되지 않습니다. 이미지를 적용하려면 카드를 마우스 오른쪽 버튼으로 클릭하고 ‘카드 이미지 교체’를 선택하세요.</translation>
+    </message>
+    <message>
+        <source>Use this folder</source>
+        <translation>이 폴더 사용</translation>
+    </message>
+    <message>
+        <source>Install ZIP</source>
+        <translation>ZIP 설치</translation>
+    </message>
+    <message>
+        <source>ZIP artwork packs</source>
+        <translation>ZIP 이미지 팩</translation>
+    </message>
+    <message>
+        <source>Installed ZIP</source>
+        <translation>설치된 ZIP</translation>
+    </message>
+    <message>
+        <source>Local folder</source>
+        <translation>로컬 폴더</translation>
+    </message>
+    <message>
+        <source>Local candidate</source>
+        <translation>로컬 후보</translation>
+    </message>
+    <message>
+        <source>08 Seed · Original C Revised (local only)</source>
+        <translation>08 Seed · 원본 C 개정판(로컬 전용)</translation>
+    </message>
+    <message>
+        <source>No matching artwork. Add a pack in Card themes.</source>
+        <translation>일치하는 이미지가 없습니다. ‘카드 테마’에서 팩을 추가하세요.</translation>
+    </message>
+    <message>
+        <source>Restore default card (03 C)</source>
+        <translation>기본 카드 이미지 복원(03 C)</translation>
+    </message>
+    <message>
+        <source>%1
+
+Apply this artwork to this card only. Use it only if you have permission.</source>
+        <translation>%1
+
+이 이미지는 이 카드에만 적용됩니다. 사용 권한이 있는 경우에만 사용하세요.</translation>
+    </message>
+    <message>
+        <source>Enter a trusted HTTPS link to a ZIP pack or a GitHub Release attachment. No download address is prefilled:</source>
+        <translation>ZIP 팩 또는 GitHub 릴리스 첨부 파일의 신뢰할 수 있는 HTTPS 링크를 입력하세요. 다운로드 주소는 미리 입력되어 있지 않습니다:</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source. You can preview the ZIP before deciding whether to install it. No cards are changed automatically.</source>
+        <translation>출처: %1
+
+사용 권한이 있는 이미지만 다운로드하세요. Patchy는 라이선스를 확인할 수 없습니다. 계속하면 이 출처에 연결합니다. 설치 여부를 결정하기 전에 ZIP을 미리 볼 수 있습니다. 카드는 자동으로 변경되지 않습니다.</translation>
+    </message>
+    <message>
+        <source>Card themes…</source>
+        <translation>카드 테마…</translation>
+    </message>
+    <message>
+        <source>Import local folder…</source>
+        <translation>로컬 폴더 가져오기…</translation>
+    </message>
+    <message>
+        <source>Import local ZIP…</source>
+        <translation>로컬 ZIP 가져오기…</translation>
+    </message>
+    <message>
+        <source>Download from GitHub Release or HTTPS…</source>
+        <translation>GitHub 릴리스 또는 HTTPS에서 다운로드…</translation>
+    </message>
+    <message>
+        <source>Replace card face</source>
+        <translation>카드 이미지 교체</translation>
     </message>
 </context>
 <context>
@@ -17373,6 +17433,10 @@ Disk space available: %5</source>
         <source>Large two columns</source>
         <translation>큰 미리 보기 2열</translation>
     </message>
+    <message>
+        <source>Close Document</source>
+        <translation>문서 닫기</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -24979,18 +25043,6 @@ Disk space available: %5</source>
     <message>
         <source>Lay Latin letters on their side along the column instead of upright (Photoshop&apos;s Standard Vertical Roman Alignment)</source>
         <translation>로마자를 똑바로 세우지 않고 세로줄 방향으로 눕힙니다(Photoshop의 표준 세로 로마자 정렬)</translation>
-    </message>
-    <message>
-        <source>Line spacing (Photoshop leading). Entering a value turns Auto leading off.</source>
-        <translation>줄 간격(Photoshop의 행간)입니다. 값을 입력하면 자동 행간이 해제됩니다.</translation>
-    </message>
-    <message>
-        <source>Leading:</source>
-        <translation>행간:</translation>
-    </message>
-    <message>
-        <source>Space between characters, in 1/1000 em (Photoshop tracking)</source>
-        <translation>문자 사이의 간격(1/1000em 단위, Photoshop의 자간)</translation>
     </message>
     <message>
         <source>Tracking:</source>
@@ -39163,6 +39215,34 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Added Smart Filters</source>
         <translation>스마트 필터를 추가했습니다</translation>
+    </message>
+    <message>
+        <source>Line height:</source>
+        <translation>줄 높이:</translation>
+    </message>
+    <message>
+        <source>Line height</source>
+        <translation>줄 높이</translation>
+    </message>
+    <message>
+        <source>Tracking</source>
+        <translation>자간</translation>
+    </message>
+    <message>
+        <source>Auto, pixels (with or without px), or a percentage of font size.</source>
+        <translation>자동, 픽셀 값(px 생략 가능) 또는 글꼴 크기에 대한 백분율을 지정할 수 있습니다.</translation>
+    </message>
+    <message>
+        <source>Pixels (with or without px), or a percentage of font size. Negative values tighten spacing.</source>
+        <translation>픽셀 값(px 생략 가능) 또는 글꼴 크기에 대한 백분율을 지정할 수 있습니다. 음수 값은 글자 간격을 좁힙니다.</translation>
+    </message>
+    <message>
+        <source>View editing history and splits</source>
+        <translation>편집 기록 및 구간 보기</translation>
+    </message>
+    <message>
+        <source>Previous sessions (on this device)</source>
+        <translation>이전 세션(이 기기)</translation>
     </message>
 </context>
 <context>

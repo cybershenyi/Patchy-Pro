@@ -202,6 +202,15 @@ class CardPack {
     return paths;
   }
 
+  QStringList all_paths() const {
+    QStringList paths;
+    for (const auto& candidate : candidates_) paths.push_back(candidate.path);
+    return paths;
+  }
+
+  // Show variant folders and filename without a common wrapper or model group.
+  QString candidate_label(const QString& path) const { return path.section(u'/', group_index_ + 1); }
+
   // Import verifies candidate CRCs and raster signatures, not the unrelated
   // HTML/GIF/etc. Only manually selected candidates are decoded at use time.
   bool verify_zip_cards() {
@@ -257,10 +266,10 @@ class CardPack {
         std::all_of(paths_.begin(), paths_.end(), [&](const Path& path) {
           return (path.directory && path.name == top) || path.name.startsWith(top + u'/');
         });
-    const auto group_index = wrapped ? 1 : 0;
+    group_index_ = wrapped ? 1 : 0;
     for (const auto& path : paths_) {
-      if (path.directory || path.name.count(u'/') <= group_index) continue;
-      const auto model = pack_group_model(path.name.section(u'/', group_index, group_index));
+      if (path.directory || path.name.count(u'/') <= group_index_) continue;
+      const auto model = pack_group_model(path.name.section(u'/', group_index_, group_index_));
       const auto extension = QFileInfo(path.name).suffix().toLower();
       if (!model.isEmpty() && (extension == "webp" || extension == "png" || extension == "jpeg" ||
                               extension == "jpg" || extension == "bmp")) candidates_.push_back({model, path.name});
@@ -287,6 +296,7 @@ class CardPack {
   QSet<QString> seen_;
   std::vector<Path> paths_;
   std::vector<Candidate> candidates_;
+  int group_index_ = 0;
   std::size_t directory_entries_ = 0;
   qint64 local_remaining_ = max_pack_bytes;
 };

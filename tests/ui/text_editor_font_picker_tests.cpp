@@ -2332,7 +2332,7 @@ void ui_text_placeholder_survives_panels_and_warp() {
     size_popup_ok = ready();
 
     QTimer::singleShot(0, [&] {
-      auto* dialog = top_level(QStringLiteral("textCharacterDialog"));
+      auto* dialog = window.findChild<QWidget*>(QStringLiteral("textCharacterDialog"));
       if (dialog == nullptr) {
         return;
       }
@@ -2340,10 +2340,11 @@ void ui_text_placeholder_survives_panels_and_warp() {
       // A click into the panel activates its window first.
       dialog->activateWindow();
       QApplication::processEvents();
-      if (auto* tracking = dialog->findChild<QSpinBox*>(QStringLiteral("textCharacterTrackingSpin"));
+      if (auto* tracking = dialog->findChild<QLineEdit*>(QStringLiteral("textCharacterTrackingSpin"));
           tracking != nullptr) {
         tracking->setFocus(Qt::MouseFocusReason);
-        tracking->setValue(40);
+        tracking->setText(QStringLiteral("4%"));
+        tracking->setModified(true);
         send_key(*tracking, Qt::Key_Return);
         process_events_for(20);
         character_spin_ok = ready();
@@ -2361,7 +2362,7 @@ void ui_text_placeholder_survives_panels_and_warp() {
     process_events_for(20);
 
     QTimer::singleShot(0, [&] {
-      auto* dialog = top_level(QStringLiteral("textParagraphDialog"));
+      auto* dialog = window.findChild<QWidget*>(QStringLiteral("textParagraphDialog"));
       if (dialog == nullptr) {
         return;
       }

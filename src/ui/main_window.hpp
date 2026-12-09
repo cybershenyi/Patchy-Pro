@@ -1054,6 +1054,8 @@ private:
   // Photoshop's arrange semantics: both float every document first, then lay the
   // float windows out over the document workspace (grid / staggered stack).
   void tile_float_windows(std::size_t limit = 0, bool stacked = false);
+  DocumentFloatWindow* prepare_document_tile(DocumentSession& session, QWidget* page);
+  void replace_document_tile(QWidget* page, DocumentFloatWindow* target, std::int64_t source_id);
   void cascade_float_windows();
   // The region Tile/Cascade (and new floats) arrange windows over: the tab-widget
   // area in global coordinates, so the tool palette, options bar, and panels stay
@@ -3728,8 +3730,8 @@ private:
   // Mirrors `family` into the options-bar combo (signals blocked) and marks it missing there when
   // this computer lacks it (GitHub issue 652).
   void show_text_family_in_options_bar(const QString& family);
-  void apply_text_character_leading_to_active_editor();
-  void apply_text_character_tracking_to_active_editor();
+  void bind_text_spacing_field(QLineEdit* field, bool leading);
+  void apply_text_spacing_to_active_editor(bool leading, const QString& value);
   void apply_text_character_glyph_scales_to_active_editor();
   void apply_text_character_faux_bold_to_active_editor(bool faux_bold);
   void apply_text_character_faux_italic_to_active_editor(bool faux_italic);
@@ -4656,8 +4658,8 @@ private:
   QLabel* path_point_count_chip_{nullptr};
   QDoubleSpinBox* hdr_exposure_spin_{nullptr};
   QCheckBox* text_character_auto_leading_{nullptr};
-  UnitSpinBox* text_character_leading_spin_{nullptr};
-  QSpinBox* text_character_tracking_spin_{nullptr};
+  QLineEdit* text_character_leading_spin_{nullptr};
+  QLineEdit* text_character_tracking_spin_{nullptr};
   QSpinBox* text_character_h_scale_spin_{nullptr};
   QSpinBox* text_character_v_scale_spin_{nullptr};
   // Checkable buttons at the head of the first style row (text_character_style_icon 8 and 9).

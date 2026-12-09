@@ -243,10 +243,6 @@
         <translation>繼續選取檔案</translation>
     </message>
     <message>
-        <source>This card comes from your local candidate folder. Do not use it without authorization.</source>
-        <translation>此卡面來自本機的候選資料夾。請勿在未獲授權的情況下使用。</translation>
-    </message>
-    <message>
         <source>Apply card</source>
         <translation>套用卡面</translation>
     </message>
@@ -265,10 +261,6 @@
     <message>
         <source>Add custom card…</source>
         <translation>新增自訂卡面…</translation>
-    </message>
-    <message>
-        <source>08 Seed · Original C Revised (local only)…</source>
-        <translation>08 Seed · Original C Revised（僅限本機）…</translation>
     </message>
     <message>
         <source>Restore default card</source>
@@ -303,20 +295,8 @@
         <translation>補充素材</translation>
     </message>
     <message>
-        <source>No default download is configured. Enter a trusted HTTPS address for a ZIP artwork pack:</source>
-        <translation>尚未設定預設下載網址。請輸入可信的 HTTPS 卡面素材包（ZIP）網址：</translation>
-    </message>
-    <message>
         <source>Enter a valid HTTPS ZIP address without credentials or a fragment.</source>
         <translation>請輸入有效的 HTTPS ZIP 下載網址，且勿包含登入憑證或片段識別碼。</translation>
-    </message>
-    <message>
-        <source>Source: %1
-
-Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source and replaces any previously downloaded supplemental pack on this device. No cards are changed automatically.</source>
-        <translation>來源：%1
-
-請只下載你已獲准使用的素材。Patchy 無法驗證使用授權。繼續後會連線至此來源，並取代這部裝置上先前下載的補充素材包。不會自動變更任何卡面。</translation>
     </message>
     <message>
         <source>Download ZIP</source>
@@ -339,16 +319,96 @@ Download only artwork you have permission to use. Patchy cannot verify the licen
         <translation>無法在這部裝置上儲存補充素材包。</translation>
     </message>
     <message>
-        <source>Supplemental pack saved. To use it, right-click a card and choose from supplemental assets. No cards were changed.</source>
-        <translation>已儲存補充素材包。若要使用，請在卡片上按一下滑鼠右鍵，然後選擇「從補充素材選取…」。未變更任何卡面。</translation>
-    </message>
-    <message>
         <source>Choose local artwork folder…</source>
         <translation>選取本機素材資料夾…</translation>
     </message>
     <message>
-        <source>Choose from supplemental assets…</source>
-        <translation>從補充素材選取…</translation>
+        <source>Preview the folder before adding it. The files will be read from this folder, not copied.</source>
+        <translation>加入資料夾前請先預覽。檔案會直接從此資料夾讀取，不會複製。</translation>
+    </message>
+    <message>
+        <source>Preview the pack before installing it. Installing replaces any previously installed card ZIP on this device.</source>
+        <translation>安裝素材包前請先預覽。安裝後會取代這部裝置上先前安裝的卡牌 ZIP 檔。</translation>
+    </message>
+    <message>
+        <source>No cards change when you add a pack. Right-click a card and choose Replace card face to apply artwork to it.</source>
+        <translation>加入素材包不會變更任何卡面。若要套用圖片，請在卡牌上按一下滑鼠右鍵，然後選取「更換卡面」。</translation>
+    </message>
+    <message>
+        <source>Use this folder</source>
+        <translation>使用此資料夾</translation>
+    </message>
+    <message>
+        <source>Install ZIP</source>
+        <translation>安裝 ZIP</translation>
+    </message>
+    <message>
+        <source>ZIP artwork packs</source>
+        <translation>ZIP 素材包</translation>
+    </message>
+    <message>
+        <source>Installed ZIP</source>
+        <translation>已安裝的 ZIP</translation>
+    </message>
+    <message>
+        <source>Local folder</source>
+        <translation>本機資料夾</translation>
+    </message>
+    <message>
+        <source>Local candidate</source>
+        <translation>本機候選項目</translation>
+    </message>
+    <message>
+        <source>08 Seed · Original C Revised (local only)</source>
+        <translation>08 Seed · 原始設計 C 修訂版（僅限本機）</translation>
+    </message>
+    <message>
+        <source>No matching artwork. Add a pack in Card themes.</source>
+        <translation>找不到相符的圖片。請在「卡牌主題」中加入素材包。</translation>
+    </message>
+    <message>
+        <source>Restore default card (03 C)</source>
+        <translation>還原預設卡面（03 C）</translation>
+    </message>
+    <message>
+        <source>%1
+
+Apply this artwork to this card only. Use it only if you have permission.</source>
+        <translation>%1
+
+這張圖片只會套用到目前這張卡牌。請在取得使用授權後再使用。</translation>
+    </message>
+    <message>
+        <source>Enter a trusted HTTPS link to a ZIP pack or a GitHub Release attachment. No download address is prefilled:</source>
+        <translation>請輸入指向 ZIP 素材包或 GitHub Release 附件的可信任 HTTPS 連結。下載網址未預先填入：</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source. You can preview the ZIP before deciding whether to install it. No cards are changed automatically.</source>
+        <translation>來源：%1
+
+請只下載已獲准使用的圖片。Patchy 無法驗證使用授權。繼續後會連線至此來源。您可以先預覽 ZIP，再決定是否安裝。不會自動更換任何卡面。</translation>
+    </message>
+    <message>
+        <source>Card themes…</source>
+        <translation>卡牌主題…</translation>
+    </message>
+    <message>
+        <source>Import local folder…</source>
+        <translation>匯入本機資料夾…</translation>
+    </message>
+    <message>
+        <source>Import local ZIP…</source>
+        <translation>匯入本機 ZIP…</translation>
+    </message>
+    <message>
+        <source>Download from GitHub Release or HTTPS…</source>
+        <translation>從 GitHub Release 或 HTTPS 連結下載…</translation>
+    </message>
+    <message>
+        <source>Replace card face</source>
+        <translation>更換卡面</translation>
     </message>
 </context>
 <context>
@@ -17373,6 +17433,10 @@ Patchy 暫存與復原檔案 %4
         <source>Large two columns</source>
         <translation>雙欄大圖</translation>
     </message>
+    <message>
+        <source>Close Document</source>
+        <translation>關閉文件</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -24969,14 +25033,6 @@ Patchy 暫存與復原檔案 %4
         <translation>以合成方式傾斜目前的字體,而不切換到字體家族的斜體字</translation>
     </message>
     <message>
-        <source>Leading:</source>
-        <translation>行距:</translation>
-    </message>
-    <message>
-        <source>Space between characters, in 1/1000 em (Photoshop tracking)</source>
-        <translation>字元之間的間距,單位為 1/1000 em(Photoshop 的字距調整)</translation>
-    </message>
-    <message>
         <source>Tracking:</source>
         <translation>字距調整:</translation>
     </message>
@@ -31438,10 +31494,6 @@ Y：%2
     <message>
         <source>Lay Latin letters on their side along the column instead of upright (Photoshop&apos;s Standard Vertical Roman Alignment)</source>
         <translation>讓拉丁字母沿欄側躺而不是直立（Photoshop 的 Standard Vertical Roman Alignment）</translation>
-    </message>
-    <message>
-        <source>Line spacing (Photoshop leading). Entering a value turns Auto leading off.</source>
-        <translation>行距（Photoshop 行距）。輸入數值會關閉自動行距。</translation>
     </message>
     <message>
         <source>Width of the active shape</source>
@@ -39163,6 +39215,34 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Added Smart Filters</source>
         <translation>已新增智慧型濾鏡</translation>
+    </message>
+    <message>
+        <source>Line height:</source>
+        <translation>行高：</translation>
+    </message>
+    <message>
+        <source>Line height</source>
+        <translation>行高</translation>
+    </message>
+    <message>
+        <source>Tracking</source>
+        <translation>字距調整</translation>
+    </message>
+    <message>
+        <source>Auto, pixels (with or without px), or a percentage of font size.</source>
+        <translation>可設為自動、像素值（可省略 px）或字型大小的百分比。</translation>
+    </message>
+    <message>
+        <source>Pixels (with or without px), or a percentage of font size. Negative values tighten spacing.</source>
+        <translation>可設為像素值（可省略 px）或字型大小的百分比。負值會縮小字距。</translation>
+    </message>
+    <message>
+        <source>View editing history and splits</source>
+        <translation>檢視編輯歷史與打點</translation>
+    </message>
+    <message>
+        <source>Previous sessions (on this device)</source>
+        <translation>歷次工作階段（本機）</translation>
     </message>
 </context>
 <context>

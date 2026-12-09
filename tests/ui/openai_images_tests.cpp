@@ -10,6 +10,7 @@
 #include "ui/canvas_widget.hpp"
 #include "ui/companion_apps.hpp"
 #include "ui/main_window.hpp"
+#include "ui/model_portraits.hpp"
 #include "ui/openai_images.hpp"
 #include "ui/openai_images_dialog.hpp"
 #include "ui/qt_paths.hpp"
@@ -29,12 +30,14 @@
 #include <QClipboard>
 #include <QComboBox>
 #include <QElapsedTimer>
+#include <QFrame>
 #include <QUrl>
 #include <QDropEvent>
 #include <QDockWidget>
 #include <QScrollArea>
 #include <QDragEnterEvent>
 #include <QImageWriter>
+#include <QInputDialog>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -46,6 +49,7 @@
 #include <QScopeGuard>
 #include <QListWidget>
 #include <QMenu>
+#include <QMessageBox>
 #include <QMimeData>
 #include <QSlider>
 #include <QSpinBox>
@@ -2043,6 +2047,10 @@ void ui_dealer_supplemental_pack_zip_and_folder() {
   artwork::CardPack loose(folder.path());
   artwork::CardPack selected_root(QDir(folder.path()).filePath(QStringLiteral("图包")));
   CHECK(packed.paths_for("seed") == QStringList{seed});
+  CHECK((packed.all_paths() == QStringList{seed, gpt}));
+  CHECK(loose.all_paths() == packed.all_paths());
+  CHECK(packed.candidate_label(seed) == QStringLiteral("C 绒布剪影/旧版/seed-C.png"));
+  CHECK(selected_root.candidate_label(seed.section(u'/', 1)) == packed.candidate_label(seed));
   CHECK(loose.paths_for("seed") == packed.paths_for("seed"));
   CHECK(selected_root.paths_for("seed") == QStringList{seed.section(u'/', 1)});
   CHECK(packed.paths_for("openai") == QStringList{gpt});
@@ -2063,6 +2071,120 @@ void ui_dealer_supplemental_pack_zip_and_folder() {
   CHECK(artwork::save_library(path, zip));
   CHECK(artwork::read_local_payload(path, artwork::max_pack_bytes) == zip);
   CHECK(!QFileInfo::exists(artwork::custom_path(folder.path(), QStringLiteral("seat"))));
+}
+
+void ui_dealer_card_theme_menu_filters_and_previews_local_art() {
+  using namespace patchy::ui;
+  SettingsGroupRestorer studio_settings(QStringLiteral("imageServices"));
+  SettingsGroupRestorer account_settings(QStringLiteral("imageAccounts"));
+  const auto stored_key = std::make_shared<QString>();
+  openai::set_key_store_factory_for_testing([stored_key] { return std::make_unique<MemoryKeyStore>(stored_key); });
+  const auto restore_store = qScopeGuard([] { openai::set_key_store_factory_for_testing(nullptr); });
+  QTemporaryDir temp;
+  CHECK(temp.isValid());
+  const auto root = QDir(temp.path()).filePath(to_qstring(std::filesystem::path(patchy::test::kUnicodeDirName)));
+  const auto seedPath = QStringLiteral("01 豆包 Seedream/B/替代卡&测试.png");
+  const auto gptPath = QStringLiteral("02 GPT/A/Custom.png");
+  QImage art(20, 28, QImage::Format_RGB32);
+  art.fill(Qt::blue);
+  for (const auto& path : {seedPath, gptPath}) {
+    const auto full = QDir(root).filePath(path);
+    CHECK(QDir().mkpath(QFileInfo(full).absolutePath()));
+    CHECK(art.save(full, "PNG"));
+  }
+  app_settings().setValue("imageServices/dealerCardThemeFolder", root);
+
+  MainWindow window;
+  patchy::Document document(72, 54, patchy::PixelFormat::rgba8());
+  document.add_pixel_layer("Base", solid_pixels(72, 54, patchy::PixelFormat::rgba8(), Qt::white));
+  window.add_document_session(std::move(document), QStringLiteral("Dealer themes"));
+  show_window(window);
+  OpenAiImagesDialog dock(&window, nullptr, true);
+  dock.show();
+  dock.show_operation(OpenAiImagesDialog::CreateTab);
+  QApplication::processEvents();
+  auto* dealerButton = dock.findChild<QPushButton*>("imageDispatchModels");
+  CHECK(dealerButton);
+  dealerButton->click();
+  auto* board = dock.findChild<QDialog*>("studioDealer");
+  CHECK(board && board->isVisible());
+  auto* themes = board->findChild<QPushButton*>("dealerCardThemes");
+  CHECK(themes && themes->isVisible() && themes->menu());
+  CHECK(themes->menu()->findChild<QAction*>("dealerImportCardThemeFolder"));
+  CHECK(themes->menu()->findChild<QAction*>("dealerImportCardThemeZip"));
+  auto* download = themes->menu()->findChild<QAction*>("dealerDownloadCardTheme");
+  CHECK(download);
+  bool blankDownloadAddress = false;
+  QTimer::singleShot(0, board, [&] {
+    if (auto* url = qobject_cast<QInputDialog*>(QApplication::activeModalWidget())) {
+      blankDownloadAddress = url->textValue().isEmpty();
+      url->reject();
+    }
+  });
+  download->trigger();
+  CHECK(blankDownloadAddress);
+
+  const auto checkCard = [&](const QString& brand, const QString& expected, bool preview) {
+    QFrame* card = nullptr;
+    for (auto* frame : board->findChildren<QFrame*>("dealerModel")) {
+      const auto id = model_brand(frame->property("brandIdentity").toString()).id;
+      if (frame->isVisible() && id && QString::fromLatin1(id) == brand) { card = frame; break; }
+    }
+    CHECK(card);
+    bool modelMatched = false;
+    bool manualActions = false;
+    bool showedPreview = false;
+    QTimer::singleShot(0, board, [&] {
+      auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+      if (!menu) return;
+      auto* faces = menu->findChild<QMenu*>("dealerReplaceCardFace");
+      if (faces) {
+        faces->popup(menu->mapToGlobal(menu->rect().topRight()));
+        const auto local = faces->findChildren<QAction*>("dealerLocalCardCandidate");
+        modelMatched = local.size() == 1 && local.front()->data().toString() == expected;
+        const auto* restore = faces->findChild<QAction*>("dealerRestoreDefaultCard");
+        manualActions = faces->findChild<QAction*>("dealerAddCustomCard") &&
+                        faces->findChild<QAction*>("dealerChooseLocalArtworkFolder") && restore &&
+                        (brand != QStringLiteral("seed") || restore->text().contains(QStringLiteral("03 C")));
+        if (preview && modelMatched) {
+          faces->hide();
+          menu->hide();
+          QTimer::singleShot(0, board, [&] {
+            if (auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
+              showedPreview = !box->iconPixmap().isNull() && box->text().contains(QStringLiteral("替代卡&测试.png"));
+              box->reject();
+            }
+          });
+          local.front()->trigger();
+        }
+        faces->close();
+      }
+      menu->close();
+    });
+    card->customContextMenuRequested(card->rect().center());
+    CHECK(modelMatched && manualActions && (!preview || showedPreview));
+  };
+  checkCard(QStringLiteral("seed"), seedPath, true);
+  checkCard(QStringLiteral("openai"), gptPath, false);
+  board->close();
+}
+
+void ui_dealer_small_avatars_use_model_ids_and_preserve_account_override() {
+  using namespace patchy::ui;
+  for (const auto* brand : {"openai", "seed", "grok", "claude", "deepseek", "mimo", "qwen", "hunyuan", "gemini",
+                            "kimi", "glm", "minimax", "flux", "baidu", "relay"}) {
+    const auto id = QString::fromLatin1(brand);
+    CHECK(model_avatar_filename(id) == QStringLiteral("avatar-") + id + QStringLiteral(".webp"));
+    CHECK(!model_portrait(id).pixmap(32, 32).isNull());
+  }
+  CHECK(model_avatar_filename(QStringLiteral("unknown model")).isEmpty());
+  SettingsGroupRestorer settings(QStringLiteral("dealerAvatarTest"));
+  OpenAiImagesDialog::GenerationAccount account{QStringLiteral("dealerAvatarTest/"), QStringLiteral("My account"),
+      QStringLiteral("gpt-image-1"), {}, {}, openai::Provider::OpenAI};
+  CHECK(model_avatar_filename(account.artwork_identity()) == QStringLiteral("avatar-openai.webp"));
+  app_settings().setValue(account.id + "portraitOverride", QStringLiteral("gemini"));
+  CHECK(model_avatar_filename(account.artwork_identity()) == QStringLiteral("avatar-gemini.webp"));
+  CHECK(app_settings().value(account.id + "portraitOverride").toString() == QStringLiteral("gemini"));
 }
 
 void ui_dealer_supplemental_pack_rejects_unsafe_zip() {
@@ -2144,6 +2266,8 @@ std::vector<patchy::test::TestCase> openai_images_tests() {
       {"ui_openai_reference_files_open_from_unicode_paths", ui_openai_reference_files_open_from_unicode_paths},
       {"ui_openai_cny_reference_cost", ui_openai_cny_reference_cost},
       {"ui_dealer_supplemental_pack_zip_and_folder", ui_dealer_supplemental_pack_zip_and_folder},
+      {"ui_dealer_card_theme_menu_filters_and_previews_local_art", ui_dealer_card_theme_menu_filters_and_previews_local_art},
+      {"ui_dealer_small_avatars_use_model_ids_and_preserve_account_override", ui_dealer_small_avatars_use_model_ids_and_preserve_account_override},
       {"ui_dealer_supplemental_pack_rejects_unsafe_zip", ui_dealer_supplemental_pack_rejects_unsafe_zip},
       {"ui_dealer_supplemental_assets_github_redirect", ui_dealer_supplemental_assets_github_redirect},
       {"ui_ai_first_submission_timestamp", ui_ai_first_submission_timestamp},

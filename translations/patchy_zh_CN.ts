@@ -243,10 +243,6 @@
         <translation>继续选择文件</translation>
     </message>
     <message>
-        <source>This card comes from your local candidate folder. Do not use it without authorization.</source>
-        <translation>此卡面来自本地候选文件夹。请勿未经授权使用。</translation>
-    </message>
-    <message>
         <source>Apply card</source>
         <translation>应用卡面</translation>
     </message>
@@ -265,10 +261,6 @@
     <message>
         <source>Add custom card…</source>
         <translation>添加自定义卡面…</translation>
-    </message>
-    <message>
-        <source>08 Seed · Original C Revised (local only)…</source>
-        <translation>08 Seed · Original C Revised（仅本地）…</translation>
     </message>
     <message>
         <source>Restore default card</source>
@@ -303,20 +295,8 @@
         <translation>补充素材</translation>
     </message>
     <message>
-        <source>No default download is configured. Enter a trusted HTTPS address for a ZIP artwork pack:</source>
-        <translation>尚未配置默认下载地址。请输入可信的 HTTPS 卡面素材包（ZIP）地址：</translation>
-    </message>
-    <message>
         <source>Enter a valid HTTPS ZIP address without credentials or a fragment.</source>
         <translation>请输入有效的 HTTPS ZIP 下载地址，不要包含凭据或片段标识符。</translation>
-    </message>
-    <message>
-        <source>Source: %1
-
-Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source and replaces any previously downloaded supplemental pack on this device. No cards are changed automatically.</source>
-        <translation>来源：%1
-
-请仅下载你已获准使用的素材。Patchy 无法验证使用许可。继续后将访问此来源，并替换此设备上先前下载的补充素材包。不会自动更换任何卡面。</translation>
     </message>
     <message>
         <source>Download ZIP</source>
@@ -339,16 +319,96 @@ Download only artwork you have permission to use. Patchy cannot verify the licen
         <translation>无法在此设备上保存补充素材包。</translation>
     </message>
     <message>
-        <source>Supplemental pack saved. To use it, right-click a card and choose from supplemental assets. No cards were changed.</source>
-        <translation>已保存补充素材包。如需使用，请右键单击卡片并选择“从补充素材选择…”。未更换任何卡面。</translation>
-    </message>
-    <message>
         <source>Choose local artwork folder…</source>
         <translation>选择本地素材文件夹…</translation>
     </message>
     <message>
-        <source>Choose from supplemental assets…</source>
-        <translation>从补充素材选择…</translation>
+        <source>Preview the folder before adding it. The files will be read from this folder, not copied.</source>
+        <translation>添加文件夹前请先预览。文件将直接从此文件夹读取，不会被复制。</translation>
+    </message>
+    <message>
+        <source>Preview the pack before installing it. Installing replaces any previously installed card ZIP on this device.</source>
+        <translation>安装素材包前请先预览。安装后将替换此设备上之前安装的卡牌 ZIP 包。</translation>
+    </message>
+    <message>
+        <source>No cards change when you add a pack. Right-click a card and choose Replace card face to apply artwork to it.</source>
+        <translation>添加素材包不会更换任何卡面。要应用图片，请右键单击卡牌并选择「替换卡面」。</translation>
+    </message>
+    <message>
+        <source>Use this folder</source>
+        <translation>使用此文件夹</translation>
+    </message>
+    <message>
+        <source>Install ZIP</source>
+        <translation>安装 ZIP</translation>
+    </message>
+    <message>
+        <source>ZIP artwork packs</source>
+        <translation>ZIP 素材包</translation>
+    </message>
+    <message>
+        <source>Installed ZIP</source>
+        <translation>已安装的 ZIP</translation>
+    </message>
+    <message>
+        <source>Local folder</source>
+        <translation>本地文件夹</translation>
+    </message>
+    <message>
+        <source>Local candidate</source>
+        <translation>本机候选</translation>
+    </message>
+    <message>
+        <source>08 Seed · Original C Revised (local only)</source>
+        <translation>08 豆包 · 原设 C 修订版（仅本机）</translation>
+    </message>
+    <message>
+        <source>No matching artwork. Add a pack in Card themes.</source>
+        <translation>没有匹配的图片。请在「卡牌主题」中添加素材包。</translation>
+    </message>
+    <message>
+        <source>Restore default card (03 C)</source>
+        <translation>恢复默认卡面（03 C）</translation>
+    </message>
+    <message>
+        <source>%1
+
+Apply this artwork to this card only. Use it only if you have permission.</source>
+        <translation>%1
+
+此图片仅应用于当前卡牌。请仅在获得使用许可时使用。</translation>
+    </message>
+    <message>
+        <source>Enter a trusted HTTPS link to a ZIP pack or a GitHub Release attachment. No download address is prefilled:</source>
+        <translation>请输入指向 ZIP 素材包或 GitHub Release 附件的可信 HTTPS 链接。下载地址未预填：</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source. You can preview the ZIP before deciding whether to install it. No cards are changed automatically.</source>
+        <translation>来源：%1
+
+请仅下载获准使用的图片。Patchy 无法核实其使用许可。继续后将连接到此来源。你可以先预览 ZIP，再决定是否安装。不会自动更换任何卡面。</translation>
+    </message>
+    <message>
+        <source>Card themes…</source>
+        <translation>卡牌主题…</translation>
+    </message>
+    <message>
+        <source>Import local folder…</source>
+        <translation>导入本地文件夹…</translation>
+    </message>
+    <message>
+        <source>Import local ZIP…</source>
+        <translation>导入本地 ZIP…</translation>
+    </message>
+    <message>
+        <source>Download from GitHub Release or HTTPS…</source>
+        <translation>从 GitHub Release 或 HTTPS 链接下载…</translation>
+    </message>
+    <message>
+        <source>Replace card face</source>
+        <translation>替换卡面</translation>
     </message>
 </context>
 <context>
@@ -17373,6 +17433,10 @@ Patchy 临时文件和恢复文件 %4
         <source>Large two columns</source>
         <translation>双列大图</translation>
     </message>
+    <message>
+        <source>Close Document</source>
+        <translation>关闭文档</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -24969,14 +25033,6 @@ Patchy 临时文件和恢复文件 %4
         <translation>以合成方式倾斜当前字体，而不切换到该字体系列的斜体字体</translation>
     </message>
     <message>
-        <source>Leading:</source>
-        <translation>行距:</translation>
-    </message>
-    <message>
-        <source>Space between characters, in 1/1000 em (Photoshop tracking)</source>
-        <translation>字符间距，单位为 1/1000 em(Photoshop 字距调整)</translation>
-    </message>
-    <message>
         <source>Tracking:</source>
         <translation>字距调整:</translation>
     </message>
@@ -31438,10 +31494,6 @@ Y: %2
     <message>
         <source>Lay Latin letters on their side along the column instead of upright (Photoshop&apos;s Standard Vertical Roman Alignment)</source>
         <translation>让拉丁字母沿列侧躺而不是直立（Photoshop 的 Standard Vertical Roman Alignment）</translation>
-    </message>
-    <message>
-        <source>Line spacing (Photoshop leading). Entering a value turns Auto leading off.</source>
-        <translation>行距（Photoshop 行距）。输入数值会关闭自动行距。</translation>
     </message>
     <message>
         <source>Width of the active shape</source>
@@ -39163,6 +39215,34 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Added Smart Filters</source>
         <translation>已添加智能滤镜</translation>
+    </message>
+    <message>
+        <source>Line height:</source>
+        <translation>行高：</translation>
+    </message>
+    <message>
+        <source>Line height</source>
+        <translation>行高</translation>
+    </message>
+    <message>
+        <source>Tracking</source>
+        <translation>字距调整</translation>
+    </message>
+    <message>
+        <source>Auto, pixels (with or without px), or a percentage of font size.</source>
+        <translation>可设为自动、像素值（可省略 px）或字号的百分比。</translation>
+    </message>
+    <message>
+        <source>Pixels (with or without px), or a percentage of font size. Negative values tighten spacing.</source>
+        <translation>可设为像素值（可省略 px）或字号的百分比。负值会缩小字距。</translation>
+    </message>
+    <message>
+        <source>View editing history and splits</source>
+        <translation>查看编辑历史和打点</translation>
+    </message>
+    <message>
+        <source>Previous sessions (on this device)</source>
+        <translation>历次会话（本机）</translation>
     </message>
 </context>
 <context>

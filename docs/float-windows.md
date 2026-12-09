@@ -76,7 +76,12 @@ window, checks that the icon still opens the system menu and saves
   workspace. The 2-up and 3-up vertical presets place documents side by side, and
   the horizontal presets stack them. Each pane has a single title row at its
   natural height, with the canvas filling the rest. Closing the tiled view restores
-  ordinary tabs and preserves the active document.
+  ordinary tabs and preserves the active document. Drag a OneStep thumbnail out of the
+  sidebar and onto the highlighted pane to put that document there. A document already
+  in another pane swaps places; dropping onto its own pane does nothing. Otherwise the
+  displaced document returns to the tab bar with its edits and undo history intact.
+  Other pane slots stay put. The thumbnail drag uses a document-session MIME type
+  independent of the layer-copy drag; dragging within OneStep still reorders thumbnails.
 - **Window > Arrange > Float All in Windows / Cascade** creates separate windows.
   Cascade staggers them over the document workspace at 60% size, restoring a
   minimized main window first and falling back to the screen's work area if needed.

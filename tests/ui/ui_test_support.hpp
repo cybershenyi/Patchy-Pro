@@ -19,6 +19,7 @@
 #include <QDialog>
 #include <QFileDialog>
 #include <QListWidget>
+#include <QLineEdit>
 #include <QByteArray>
 #include <QColor>
 #include <QEvent>
@@ -494,6 +495,12 @@ void save_image_artifact(const std::string& name, const QImage& image);
 void send_double_click(QWidget& widget, QPoint position, Qt::KeyboardModifiers modifiers = Qt::NoModifier);
 
 void send_key(QWidget& widget, int key, Qt::KeyboardModifiers modifiers = Qt::NoModifier);
+
+inline void commit_text_spacing(QLineEdit& field, const QString& text) {
+  field.setText(text);
+  field.setModified(true);
+  field.editingFinished();
+}
 
 void send_key_press(QWidget& widget, int key, Qt::KeyboardModifiers modifiers = Qt::NoModifier);
 

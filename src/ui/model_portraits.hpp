@@ -72,9 +72,17 @@ inline QPixmap load_model_artwork(const QString& name) {
   return QPixmap(dir.filePath(name));
 }
 
+inline QString model_avatar_filename(const QString& identity) {
+  const auto brand = model_brand(identity);
+  return brand.id ? QStringLiteral("avatar-") + QString::fromLatin1(brand.id) + QStringLiteral(".webp") : QString();
+}
+
 inline QIcon model_portrait(const QString& identity) {
   const auto brand = model_brand(identity);
-  const auto source = brand.id ? load_model_artwork(QString::fromLatin1(brand.id) + QStringLiteral(".png")) : QPixmap();
+  // The identity already reflects any saved account override. Never fall back
+  // to old, unverified portrait files, even if present in an older installation.
+  const auto filename = model_avatar_filename(identity);
+  const auto source = filename.isEmpty() ? QPixmap() : load_model_artwork(filename);
   QPixmap result(96, 96);
   result.fill(Qt::transparent);
   QPainter painter(&result);

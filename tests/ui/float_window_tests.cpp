@@ -3,7 +3,10 @@
 
 #include "ui/canvas_widget.hpp"
 #include "core/layer_metadata.hpp"
+#include "ui/document_float_window.hpp"
 #include "ui/document_session_store.hpp"
+#include "ui/layer_list_widget.hpp"
+#include "ui/one_step_panel.hpp"
 #include "ui/main_window.hpp"
 #include "test_harness.hpp"
 #include <QAction>
@@ -15,6 +18,7 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QGridLayout>
 #include <QImage>
 #include <QList>
 #include <QListWidget>
@@ -25,6 +29,7 @@
 #include <QTest>
 #include <QTextEdit>
 #include <QTimer>
+#include <QToolButton>
 #include <QUrl>
 #include <QWidget>
 #include <algorithm>
@@ -753,6 +758,124 @@ void ui_window_float_all_tile_and_cascade() {
   flush_deferred_deletes();
   CHECK(tabs->count() == 3);
   CHECK(require_action(window, "windowFloatAllAction")->isEnabled());
+}
+
+void ui_one_step_document_drop_replaces_and_swaps_tile_slots() {
+  using Access = patchy::ui::MainWindowTestAccess;
+  using patchy::ui::CanvasWidget;
+  using patchy::ui::DocumentFloatWindow;
+  using patchy::ui::kOneStepDocumentSessionMimeType;
+  struct Preset { const char* action; int count; int columns; };
+  for (const auto& preset : {
+      Preset{"windowTileTwoVerticalAction", 2, 2}, Preset{"windowTileTwoHorizontalAction", 2, 1},
+      Preset{"windowTileThreeVerticalAction", 3, 3}, Preset{"windowTileThreeHorizontalAction", 3, 1},
+      Preset{"windowTileAction", 4, 2}}) {
+    patchy::ui::MainWindow window;
+    show_window_empty(window);
+    auto* tabs = window.findChild<QTabWidget*>(QStringLiteral("documentTabs"));
+    CHECK(tabs);
+    std::array<CanvasWidget*, 4> canvases{};
+    for (int i = 0; i < 4; ++i) {
+      window.add_document_session(make_float_test_document(Qt::red), QStringLiteral("Tile %1").arg(i));
+      require_action(window, "layerNewAction")->trigger(); // A real unsaved layer and undo step.
+      CHECK(Access::active_session_is_modified(window));
+      canvases[i] = Access::canvas(window);
+    }
+    require_action(window, preset.action)->trigger();
+    QApplication::processEvents();
+    auto* page = tabs->currentWidget();
+    CHECK(page && page->objectName() == QStringLiteral("documentTilePage"));
+    auto* grid = qobject_cast<QGridLayout*>(page->layout());
+    auto* highlight = page->findChild<QWidget*>(QStringLiteral("documentTileDropHighlight"));
+    CHECK(grid && highlight && grid->count() == preset.count);
+    auto at = [&](int slot) {
+      auto* entry = grid->itemAtPosition(slot / preset.columns, slot % preset.columns);
+      CHECK(entry);
+      auto* pane = qobject_cast<DocumentFloatWindow*>(entry->widget());
+      CHECK(pane && pane->canvas());
+      return pane;
+    };
+    auto id_for = [&](CanvasWidget* canvas) {
+      const auto it = std::find(canvases.begin(), canvases.end(), canvas);
+      CHECK(it != canvases.end());
+      return Access::session_id(window, static_cast<std::size_t>(it - canvases.begin()));
+    };
+    auto drag_enter = [&](DocumentFloatWindow& pane, const QMimeData& mime, Qt::DropAction action) {
+      // Deliver to the pane like Qt does. Session drags must reach its parent;
+      // the float itself only accepts file drops.
+      QDragEnterEvent enter(pane.rect().center(), action, &mime, Qt::LeftButton, Qt::NoModifier);
+      enter.ignore();
+      QApplication::sendEvent(&pane, &enter);
+      return enter.isAccepted();
+    };
+    auto drop = [&](CanvasWidget* source, int slot) {
+      QMimeData mime;
+      mime.setData(kOneStepDocumentSessionMimeType, QByteArray::number(static_cast<qlonglong>(id_for(source))));
+      CHECK(drag_enter(*at(0), mime, Qt::MoveAction));
+      CHECK(highlight->isVisible() && highlight->geometry() == at(0)->geometry());
+      const auto position = at(slot)->geometry().center();
+      QDragMoveEvent move(position, Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
+      QApplication::sendEvent(page, &move);
+      CHECK(move.isAccepted() && highlight->geometry() == at(slot)->geometry());
+      QDropEvent event(position, Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
+      QApplication::sendEvent(page, &event);
+      CHECK(event.isAccepted() && event.dropAction() == Qt::MoveAction && !highlight->isVisible());
+      QApplication::processEvents();
+    };
+
+    const int target_slot = preset.count - 1;
+    auto* first = at(0);
+    auto* target = at(target_slot);
+    auto* first_canvas = first->canvas();
+    auto* target_canvas = target->canvas();
+    std::vector<DocumentFloatWindow*> other_panes;
+    for (int i = 1; i < target_slot; ++i) other_panes.push_back(at(i));
+    QMimeData layers;
+    layers.setData(patchy::ui::kLayerDragMimeType, QByteArrayLiteral("1"));
+    layers.setData(patchy::ui::kLayerDragSourceSessionMimeType, QByteArrayLiteral("1"));
+    CHECK(!drag_enter(*first, layers, Qt::CopyAction));
+    CHECK(!highlight->isVisible());
+    QMimeData session_drag;
+    session_drag.setData(kOneStepDocumentSessionMimeType,
+                         QByteArray::number(static_cast<qlonglong>(id_for(first_canvas))));
+    CHECK(drag_enter(*first, session_drag, Qt::MoveAction));
+    QDragLeaveEvent leave;
+    QApplication::sendEvent(page, &leave);
+    CHECK(!highlight->isVisible());
+
+    drop(first_canvas, target_slot);
+    CHECK(at(0) == target && at(target_slot) == first);
+    CHECK(Access::canvas(window) == first_canvas);
+    for (int slot = 0; slot < preset.count; ++slot) {
+      auto* close = at(slot)->findChild<QToolButton*>(QStringLiteral("tiledDocumentClose"));
+      CHECK(close && close->isVisible() && !close->icon().isNull());
+      const auto button = close->geometry();
+      const auto heading = close->parentWidget()->rect();
+      // Compare twice the centers to allow half-pixel rounding for odd heights.
+      CHECK(std::abs(button.top() + button.bottom() - heading.top() - heading.bottom()) <= 1);
+    }
+    drop(target_canvas, 0); // Same pane: not even an activation change.
+    CHECK(at(0) == target && at(target_slot) == first && Access::canvas(window) == first_canvas);
+
+    if (preset.count < 4) {
+      const auto hidden = std::find_if(canvases.begin(), canvases.end(),
+                                       [&](auto* canvas) { return tabs->indexOf(canvas) >= 0; });
+      CHECK(hidden != canvases.end());
+      drop(*hidden, 0);
+      CHECK(at(0)->canvas() == *hidden && at(target_slot) == first);
+      CHECK(tabs->indexOf(target_canvas) >= 0); // Displaced, not closed.
+      CHECK(Access::canvas(window) == *hidden && Access::active_session_is_modified(window));
+      tabs->setCurrentWidget(target_canvas);
+      CHECK(Access::active_session_is_modified(window));
+      CHECK(Access::active_session_undo_depth(window) == 1);
+    }
+    for (int i = 1; i < target_slot; ++i) CHECK(at(i) == other_panes[i - 1]);
+    CHECK(grid->count() == preset.count && Access::session_count(window) == 4);
+    for (auto* canvas : canvases) {
+      const auto* doc = Access::document_for_canvas(window, canvas);
+      CHECK(doc && doc->layers().size() == 2);
+    }
+  }
 }
 
 void ui_tab_drag_out_tears_off_document() {
@@ -1507,6 +1630,8 @@ std::vector<patchy::test::TestCase> float_window_tests() {
       {"ui_window_menu_lists_open_documents", ui_window_menu_lists_open_documents},
       {"ui_layer_drag_to_float_canvas_centers_at_drop_point", ui_layer_drag_to_float_canvas_centers_at_drop_point},
       {"ui_window_float_all_tile_and_cascade", ui_window_float_all_tile_and_cascade},
+      {"ui_one_step_document_drop_replaces_and_swaps_tile_slots",
+       ui_one_step_document_drop_replaces_and_swaps_tile_slots},
       {"ui_tab_drag_out_tears_off_document", ui_tab_drag_out_tears_off_document},
       {"ui_float_drag_over_tab_bar_docks", ui_float_drag_over_tab_bar_docks},
       {"ui_float_dock_highlight_tracks_drop_zone", ui_float_dock_highlight_tracks_drop_zone},

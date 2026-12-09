@@ -54,6 +54,9 @@ struct Fixture {
     composer = canvas.findChild<QWidget*>(QStringLiteral("assistantComposer"));
     dialog = canvas.findChild<QDialog*>(QStringLiteral("canvasAssistantPanel"));
     CHECK(launch && composer && dialog);
+    CHECK(launch->text() == QStringLiteral("✦  AI"));
+    CHECK(launch->accessibleName() == QStringLiteral("AI"));
+    CHECK(dialog->windowTitle() == QStringLiteral("Patchy Pro   |   AI"));
     input = composer->findChild<QPlainTextEdit*>();
     send = composer->findChild<QPushButton*>(QStringLiteral("canvasAssistantSend"));
     CHECK(input && send);

@@ -1857,23 +1857,22 @@ void ui_text_character_panel_edits_selected_layer_without_session() {
     require_action_by_text(window, QStringLiteral("Type"))->trigger();
     const auto before = *std::as_const(document).find_layer(id);
     const auto depth = patchy::ui::MainWindowTestAccess::active_session_undo_depth(window);
-    const auto points_per_pixel = 72.0 / document.print_settings().horizontal_ppi;
-    bool drove = false;
-    QTimer::singleShot(0, [&] {
-      try {
-        auto* dialog = window.findChild<QDialog*>(QStringLiteral("textCharacterDialog"));
+    window.findChild<QPushButton*>(QStringLiteral("textCharacterButton"))->click();
+    QApplication::processEvents();
+    [&] {
+        auto* dialog = window.findChild<QWidget*>(QStringLiteral("textCharacterDialog"));
         CHECK(dialog != nullptr);
-        auto* tracking = dialog->findChild<QSpinBox*>(QStringLiteral("textCharacterTrackingSpin"));
+        auto* tracking = dialog->findChild<QLineEdit*>(QStringLiteral("textCharacterTrackingSpin"));
         auto* horizontal = dialog->findChild<QSpinBox*>(QStringLiteral("textCharacterHScaleSpin"));
         auto* vertical = dialog->findChild<QSpinBox*>(QStringLiteral("textCharacterVScaleSpin"));
         auto* automatic = dialog->findChild<QCheckBox*>(QStringLiteral("textCharacterAutoLeading"));
-        auto* leading = dialog->findChild<QDoubleSpinBox*>(QStringLiteral("textCharacterLeadingSpin"));
+        auto* leading = dialog->findChild<QLineEdit*>(QStringLiteral("textCharacterLeadingSpin"));
         auto* faux_bold = dialog->findChild<QAbstractButton*>(QStringLiteral("textCharacterFauxBold"));
         auto* faux_italic = dialog->findChild<QAbstractButton*>(QStringLiteral("textCharacterFauxItalic"));
         CHECK(tracking && horizontal && vertical && automatic && leading && faux_bold && faux_italic);
-        CHECK(tracking->isEnabled() && tracking->value() == 0);
+        CHECK(tracking->isEnabled() && tracking->text() == QStringLiteral("0%"));
         CHECK(automatic->isChecked());
-        CHECK(std::abs(leading->value() - 43.2 * points_per_pixel) < 0.05);
+        CHECK(leading->text() == QStringLiteral("Auto"));
         CHECK(canvas->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor")) == nullptr);
         CHECK(std::ranges::equal(std::as_const(document).find_layer(id)->pixels().data(), before.pixels().data()));
         CHECK(patchy::ui::MainWindowTestAccess::active_session_undo_depth(window) == depth);
@@ -1887,7 +1886,7 @@ void ui_text_character_panel_edits_selected_layer_without_session() {
         tracking->setFocus();
         QApplication::processEvents();
         CHECK(tracking->hasFocus());
-        tracking->setValue(100);
+        commit_text_spacing(*tracking, QStringLiteral("10%"));
         const bool focus_preserved = tracking->hasFocus();
         CHECK(canvas->tool() == patchy::ui::CanvasTool::Text);
         CHECK(canvas->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor")) == nullptr);
@@ -1903,13 +1902,12 @@ void ui_text_character_panel_edits_selected_layer_without_session() {
         CHECK(restored->bounds().x == before.bounds().x && restored->bounds().y == before.bounds().y);
         CHECK(restored->bounds().width == before.bounds().width && restored->bounds().height == before.bounds().height);
         CHECK(restored->metadata() == before.metadata());
-        CHECK(tracking->value() == 0);
+        CHECK(tracking->text() == QStringLiteral("0%"));
         require_action_by_text(window, QStringLiteral("Redo"))->trigger();
-        CHECK(tracking->value() == 100);
+        CHECK(tracking->text() == QStringLiteral("10%"));
         horizontal->setValue(120);
         vertical->setValue(110);
-        automatic->setChecked(false);
-        leading->setValue(60.0 * points_per_pixel);
+        commit_text_spacing(*leading, QStringLiteral("60 px"));
         faux_italic->setChecked(true);
         if (!warped) {
           faux_bold->setChecked(true);
@@ -1939,14 +1937,8 @@ void ui_text_character_panel_edits_selected_layer_without_session() {
           save_widget_artifact("ui_text_character_selected_warped_panel", *dialog);
         }
         CHECK(focus_preserved);
-        drove = true;
-        dialog->reject();
-      } catch (...) {
-        patchy::ui::unwind_non_modal_dialog_loop(std::current_exception());
-      }
-    });
-    window.findChild<QPushButton*>(QStringLiteral("textCharacterButton"))->click();
-    CHECK(drove);
+        dialog->hide();
+    }();
   }
 }
 
@@ -2235,15 +2227,15 @@ void ui_text_character_panel_edits_all_selected_layers_without_session() {
   select_layer_rows(window, {QStringLiteral("Beta"), QStringLiteral("Alpha")});
   const auto before_gamma = *std::as_const(document).find_layer(ids.gamma);
   const auto depth = patchy::ui::MainWindowTestAccess::active_session_undo_depth(window);
-  bool drove = false;
-  QTimer::singleShot(0, [&] {
-    try {
-      auto* dialog = window.findChild<QDialog*>(QStringLiteral("textCharacterDialog"));
+  window.findChild<QPushButton*>(QStringLiteral("textCharacterButton"))->click();
+  QApplication::processEvents();
+  [&] {
+      auto* dialog = window.findChild<QWidget*>(QStringLiteral("textCharacterDialog"));
       CHECK(dialog != nullptr);
-      auto* tracking = dialog->findChild<QSpinBox*>(QStringLiteral("textCharacterTrackingSpin"));
+      auto* tracking = dialog->findChild<QLineEdit*>(QStringLiteral("textCharacterTrackingSpin"));
       auto* faux_bold = dialog->findChild<QAbstractButton*>(QStringLiteral("textCharacterFauxBold"));
       CHECK(tracking != nullptr && faux_bold != nullptr);
-      tracking->setValue(100);
+      commit_text_spacing(*tracking, QStringLiteral("10%"));
       QApplication::processEvents();
       CHECK(canvas->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor")) == nullptr);
       CHECK(patchy::ui::MainWindowTestAccess::active_session_undo_depth(window) == depth + 1);
@@ -2266,14 +2258,8 @@ void ui_text_character_panel_edits_all_selected_layers_without_session() {
       CHECK(first_run_tracking(document, ids.alpha) == 0);
       CHECK(first_run_tracking(document, ids.beta) == 0);
       CHECK(!runs_metadata_uses_faux_bold(text_layer_metadata(document, ids.beta, patchy::kLayerMetadataTextRuns)));
-      drove = true;
-      dialog->reject();
-    } catch (...) {
-      patchy::ui::unwind_non_modal_dialog_loop(std::current_exception());
-    }
-  });
-  window.findChild<QPushButton*>(QStringLiteral("textCharacterButton"))->click();
-  CHECK(drove);
+      dialog->hide();
+  }();
 }
 
 void ui_text_thumbnail_double_click_selects_all_without_zoom() {

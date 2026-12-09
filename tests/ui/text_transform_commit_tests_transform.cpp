@@ -6,6 +6,8 @@
 #include "formats/ico_document_io.hpp"
 #include "formats/tga_document_io.hpp"
 #include "ui/main_window.hpp"
+#include "ui/text_layout.hpp"
+#include "ui/text_document.hpp"
 #include "psd/psd_document_io.hpp"
 #include "test_fonts.hpp"
 #include "test_harness.hpp"
@@ -1116,34 +1118,35 @@ void ui_text_character_panel_sets_leading_tracking_and_scales() {
   editor->selectAll();
   QApplication::processEvents();
 
-  // The panel runs a nested non-modal loop; drive it from a queued lambda. 100 pt at the
-  // startup document's 72 ppi = 100 document px of fixed leading.
+  // Drive the panel from a queued lambda. A bare number means document pixels.
+
   auto* character_button = window.findChild<QPushButton*>(QStringLiteral("textCharacterButton"));
   CHECK(character_button != nullptr);
   if (character_button == nullptr) {
     return;
   }
   QTimer::singleShot(0, guarded([&window] {
-    auto* dialog = window.findChild<QDialog*>(QStringLiteral("textCharacterDialog"));
+    auto* dialog = window.findChild<QWidget*>(QStringLiteral("textCharacterDialog"));
     CHECK(dialog != nullptr);
     if (dialog == nullptr) {
       return;
     }
     auto* auto_leading = dialog->findChild<QCheckBox*>(QStringLiteral("textCharacterAutoLeading"));
-    auto* leading = dialog->findChild<QDoubleSpinBox*>(QStringLiteral("textCharacterLeadingSpin"));
-    auto* tracking = dialog->findChild<QSpinBox*>(QStringLiteral("textCharacterTrackingSpin"));
+    auto* leading = dialog->findChild<QLineEdit*>(QStringLiteral("textCharacterLeadingSpin"));
+    auto* tracking = dialog->findChild<QLineEdit*>(QStringLiteral("textCharacterTrackingSpin"));
     auto* h_scale = dialog->findChild<QSpinBox*>(QStringLiteral("textCharacterHScaleSpin"));
     CHECK(auto_leading != nullptr && leading != nullptr && tracking != nullptr && h_scale != nullptr);
     if (auto_leading == nullptr || leading == nullptr || tracking == nullptr || h_scale == nullptr) {
-      dialog->reject();
+      dialog->hide();
       return;
     }
-    auto_leading->setChecked(false);
-    leading->setValue(100.0);
-    tracking->setValue(100);
+    CHECK(leading->text() == QStringLiteral("Auto"));
+    CHECK(tracking->text() == QStringLiteral("0%"));
+    commit_text_spacing(*leading, QStringLiteral("100"));
+    commit_text_spacing(*tracking, QStringLiteral("10%"));
     h_scale->setValue(120);
     QApplication::processEvents();
-    dialog->reject();
+    dialog->hide();
   }));
   character_button->click();
   QApplication::processEvents();
@@ -1200,27 +1203,109 @@ void ui_text_character_panel_sets_leading_tracking_and_scales() {
   process_events_for(200);
   CHECK(canvas->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor")) != nullptr);
   QTimer::singleShot(0, guarded([&window] {
-    auto* dialog = window.findChild<QDialog*>(QStringLiteral("textCharacterDialog"));
+    auto* dialog = window.findChild<QWidget*>(QStringLiteral("textCharacterDialog"));
     CHECK(dialog != nullptr);
     if (dialog == nullptr) {
       return;
     }
     auto* auto_leading = dialog->findChild<QCheckBox*>(QStringLiteral("textCharacterAutoLeading"));
-    auto* leading = dialog->findChild<QDoubleSpinBox*>(QStringLiteral("textCharacterLeadingSpin"));
-    auto* tracking = dialog->findChild<QSpinBox*>(QStringLiteral("textCharacterTrackingSpin"));
+    auto* leading = dialog->findChild<QLineEdit*>(QStringLiteral("textCharacterLeadingSpin"));
+    auto* tracking = dialog->findChild<QLineEdit*>(QStringLiteral("textCharacterTrackingSpin"));
     auto* h_scale = dialog->findChild<QSpinBox*>(QStringLiteral("textCharacterHScaleSpin"));
     if (auto_leading != nullptr && leading != nullptr && tracking != nullptr && h_scale != nullptr) {
       CHECK(!auto_leading->isChecked());
-      CHECK(std::abs(leading->value() - 100.0) < 0.05);
-      CHECK(tracking->value() == 100);
+      CHECK(leading->text() == QStringLiteral("100 px"));
+      CHECK(tracking->text() == QStringLiteral("10%"));
       CHECK(h_scale->value() == 120);
     }
-    dialog->reject();
+    dialog->hide();
   }));
   character_button->click();
   QApplication::processEvents();
   send_key(*canvas->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor")), Qt::Key_Escape);
   QApplication::processEvents();
+}
+
+void ui_text_spacing_keeps_percent_and_pixels_on_size_edits() {
+  using namespace patchy::ui;
+  patchy::test::register_test_fonts(patchy::test::TestFontRole::UiDefault);
+  MainWindow window;
+  show_window(window);
+  auto* canvas = require_canvas(window);
+  canvas->set_zoom(1.0);
+  require_action_by_text(window, QStringLiteral("Type"))->trigger();
+  // Dock activation can change focus on the offscreen platform. Open the docks before
+  // starting the inline session so this part of the test exercises live edits.
+  window.findChild<QPushButton*>(QStringLiteral("textCharacterButton"))->click();
+  window.findChild<QPushButton*>(QStringLiteral("textParagraphButton"))->click();
+  QApplication::processEvents();
+  MainWindowTestAccess::add_text_at(window, QPoint(65, 90));
+  auto* editor = canvas->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor"));
+  CHECK(editor != nullptr);
+  if (!editor) return;
+  editor->setPlainText(QStringLiteral("Spacing\nAnother line"));
+  editor->selectAll();
+  QApplication::processEvents();
+  CHECK(canvas->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor")) == editor);
+
+  auto* leading = window.findChild<QLineEdit*>(QStringLiteral("textCharacterLeadingSpin"));
+  auto* tracking = window.findChild<QLineEdit*>(QStringLiteral("textCharacterTrackingSpin"));
+  auto* paragraph = window.findChild<QLineEdit*>(QStringLiteral("textParagraphLineHeight"));
+  auto* size = window.findChild<QDoubleSpinBox*>(QStringLiteral("textSizeSpin"));
+  CHECK(leading && tracking && paragraph && size);
+  if (!leading || !tracking || !paragraph || !size) return;
+  CHECK(leading->text() == QStringLiteral("Auto"));
+  CHECK(tracking->text() == QStringLiteral("0%"));
+  CHECK(editor->property("patchy.textLayoutMode").toString().isEmpty());
+
+  const auto format_at_start = [&] {
+    QTextCursor first(editor->document());
+    return first.charFormat();
+  };
+  commit_text_spacing(*paragraph, QStringLiteral("150%"));
+  CHECK(leading->text() == QStringLiteral("150%"));
+  CHECK(canvas->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor")) == editor);
+  TextToolSettings settings;
+  settings.text = editor->toPlainText();
+  QTextDocument leading_only;
+  leading_only.setPlainText(settings.text);
+  const auto leading_runs = rich_text_runs_from_document(*editor->document(), settings, Qt::black);
+  apply_patchy_text_runs_to_document(leading_only, leading_runs.trimmed(), editor->font(), Qt::black, 1.0,
+                                    settings.anti_alias);
+  CHECK(QTextCursor(&leading_only).charFormat().property(kTextLeadingPercentFormatProperty).toDouble() == 150.0);
+  commit_text_spacing(*tracking, QStringLiteral("-2.375 px"));
+  auto f = format_at_start();
+  CHECK(f.property(kTextTrackingPixelsFormatProperty).isValid());
+  CHECK(std::abs(text_format_tracking_px(f, photoshop_char_exact_size(f)) + 2.375) < 0.001);
+  const double old_leading = photoshop_char_leading(f, 1.2);
+  size->setValue(size->value() * 2);
+  f = format_at_start();
+  CHECK(std::abs(photoshop_char_leading(f, 1.2) - old_leading * 2.0) <= 1.5);
+  CHECK(std::abs(f.font().letterSpacing() + 2.375) < 0.001);
+  const auto rich = rich_text_runs_from_document(*editor->document(), settings, Qt::black);
+  CHECK(rich.startsWith(QStringLiteral("v10\n")));
+  QTextDocument replay;
+  replay.setPlainText(settings.text);
+  apply_patchy_text_runs_to_document(replay, rich, editor->font(), Qt::black, 2.0, settings.anti_alias);
+  const auto restored = QTextCursor(&replay).charFormat();
+  CHECK(std::abs(restored.property(kTextLeadingPercentFormatProperty).toDouble() - 150.0) < 0.001);
+  CHECK(std::abs(restored.property(kTextTrackingPixelsFormatProperty).toDouble() + 4.75) < 0.001);
+
+  commit_text_spacing(*leading, QStringLiteral("27.5"));
+  CHECK(paragraph->text().endsWith(QStringLiteral(" px")));
+  commit_text_spacing(*tracking, QStringLiteral("-3.125%"));
+  size->setValue(size->value() * 1.25);
+  f = format_at_start();
+  CHECK(!f.hasProperty(kTextTrackingPixelsFormatProperty));
+  CHECK(std::abs(photoshop_char_leading(f, 1.2) - 27.5) < 0.001);
+  CHECK(std::abs(f.font().letterSpacing() + 0.03125 * photoshop_char_exact_size(f)) < 0.001);
+  commit_text_spacing(*paragraph, QStringLiteral("invalid px"));
+  CHECK(paragraph->text() == leading->text());
+  CHECK(std::abs(photoshop_char_leading(format_at_start(), 1.2) - 27.5) < 0.001);
+  commit_text_spacing(*paragraph, QStringLiteral("Auto"));
+  CHECK(leading->text() == QStringLiteral("Auto"));
+  CHECK(editor->property("patchy.textLayoutMode").toString().isEmpty());
+  send_key(*editor, Qt::Key_Escape);
 }
 
 void ui_text_character_panel_tracks_session_and_layer() {
@@ -1245,26 +1330,26 @@ void ui_text_character_panel_tracks_session_and_layer() {
   bool checks_ran = false;
   QTimer::singleShot(0, [&window, canvas, &checks_ran] {
     try {
-      auto* dialog = window.findChild<QDialog*>(QStringLiteral("textCharacterDialog"));
+      auto* dialog = window.findChild<QWidget*>(QStringLiteral("textCharacterDialog"));
       CHECK(dialog != nullptr);
       if (dialog == nullptr) {
         return;
       }
       auto* hint = dialog->findChild<QLabel*>(QStringLiteral("textCharacterHint"));
       auto* auto_leading = dialog->findChild<QCheckBox*>(QStringLiteral("textCharacterAutoLeading"));
-      auto* leading = dialog->findChild<QDoubleSpinBox*>(QStringLiteral("textCharacterLeadingSpin"));
-      auto* tracking = dialog->findChild<QSpinBox*>(QStringLiteral("textCharacterTrackingSpin"));
+      auto* leading = dialog->findChild<QLineEdit*>(QStringLiteral("textCharacterLeadingSpin"));
+      auto* tracking = dialog->findChild<QLineEdit*>(QStringLiteral("textCharacterTrackingSpin"));
       auto* h_scale = dialog->findChild<QSpinBox*>(QStringLiteral("textCharacterHScaleSpin"));
       auto* v_scale = dialog->findChild<QSpinBox*>(QStringLiteral("textCharacterVScaleSpin"));
       CHECK(hint != nullptr && auto_leading != nullptr && leading != nullptr && tracking != nullptr &&
             h_scale != nullptr && v_scale != nullptr);
       if (hint == nullptr || auto_leading == nullptr || leading == nullptr || tracking == nullptr ||
           h_scale == nullptr || v_scale == nullptr) {
-        dialog->reject();
+        dialog->hide();
         return;
       }
-      // Opened with no session: everything grayed, hint explains why.
-      CHECK(hint->isVisible());
+      // Opened with no session: everything is disabled.
+      CHECK(!hint->isVisible());
       CHECK(!auto_leading->isEnabled());
       CHECK(!leading->isEnabled());
       CHECK(!tracking->isEnabled());
@@ -1305,7 +1390,7 @@ void ui_text_character_panel_tracks_session_and_layer() {
       CHECK(list != nullptr);
       click_layer_row_thumbnail(*list, QString::fromStdString(document.find_layer(background_id)->name()),
                                 QStringLiteral("layerContentThumbnail"));
-      CHECK(hint->isVisible());
+      CHECK(!hint->isVisible());
       CHECK(!auto_leading->isEnabled());
       CHECK(!leading->isEnabled());
       CHECK(!tracking->isEnabled());
@@ -1321,11 +1406,11 @@ void ui_text_character_panel_tracks_session_and_layer() {
       document.find_layer(text_id)->set_lock_flags(0);
       patchy::ui::MainWindowTestAccess::refresh_layer_ui(window);
       CHECK(tracking->isEnabled());
-      tracking->setValue(50);
+      commit_text_spacing(*tracking, QStringLiteral("5%"));
       CHECK(canvas->tool() == patchy::ui::CanvasTool::Move);
       CHECK(canvas->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor")) == nullptr);
       checks_ran = true;
-      dialog->reject();
+      dialog->hide();
     } catch (...) {
       patchy::ui::unwind_non_modal_dialog_loop(std::current_exception());
     }
@@ -1429,6 +1514,7 @@ std::vector<patchy::test::TestCase> text_transform_commit_tests_part1() {
       {"ui_text_paragraph_panel_sets_indents_and_spacing", ui_text_paragraph_panel_sets_indents_and_spacing},
       {"ui_text_character_panel_sets_leading_tracking_and_scales",
        ui_text_character_panel_sets_leading_tracking_and_scales},
+      {"ui_text_spacing_keeps_percent_and_pixels_on_size_edits", ui_text_spacing_keeps_percent_and_pixels_on_size_edits},
       {"ui_text_character_panel_tracks_session_and_layer",
        ui_text_character_panel_tracks_session_and_layer},
   };

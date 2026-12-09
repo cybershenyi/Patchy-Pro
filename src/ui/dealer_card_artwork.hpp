@@ -259,12 +259,19 @@ class CardPack {
   }
 
   void index_cards() {
-    if (paths_.empty()) return;
-    const auto top = paths_.front().name.section(u'/', 0, 0);
+    const auto root_note = [](const Path& path) {
+      // Bundlers may put credits beside the wrapper; such files are neither
+      // considered image candidates nor opened by the importer.
+      return !path.directory && (path.name == QStringLiteral("CREDITS.md") ||
+          path.name == QStringLiteral("NOTICE.md") || path.name == QStringLiteral("LICENSE.txt"));
+    };
+    const auto first = std::find_if_not(paths_.begin(), paths_.end(), root_note);
+    if (first == paths_.end()) return;
+    const auto top = first->name.section(u'/', 0, 0);
     static const QRegularExpression numbered(QStringLiteral(R"(^[0-9]{2} )"));
     const bool wrapped = !numbered.match(top).hasMatch() &&
         std::all_of(paths_.begin(), paths_.end(), [&](const Path& path) {
-          return (path.directory && path.name == top) || path.name.startsWith(top + u'/');
+          return root_note(path) || (path.directory && path.name == top) || path.name.startsWith(top + u'/');
         });
     group_index_ = wrapped ? 1 : 0;
     for (const auto& path : paths_) {

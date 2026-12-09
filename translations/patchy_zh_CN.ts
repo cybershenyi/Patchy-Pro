@@ -299,10 +299,6 @@
         <translation>请输入有效的 HTTPS ZIP 下载地址，不要包含凭据或片段标识符。</translation>
     </message>
     <message>
-        <source>Download ZIP</source>
-        <translation>下载 ZIP</translation>
-    </message>
-    <message>
         <source>Downloading supplemental assets…</source>
         <translation>正在下载补充素材…</translation>
     </message>
@@ -383,14 +379,6 @@ Apply this artwork to this card only. Use it only if you have permission.</sourc
         <translation>请输入指向 ZIP 素材包或 GitHub Release 附件的可信 HTTPS 链接。下载地址未预填：</translation>
     </message>
     <message>
-        <source>Source: %1
-
-Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source. You can preview the ZIP before deciding whether to install it. No cards are changed automatically.</source>
-        <translation>来源：%1
-
-请仅下载获准使用的图片。Patchy 无法核实其使用许可。继续后将连接到此来源。你可以先预览 ZIP，再决定是否安装。不会自动更换任何卡面。</translation>
-    </message>
-    <message>
         <source>Card themes…</source>
         <translation>卡牌主题…</translation>
     </message>
@@ -409,6 +397,22 @@ Download only artwork you have permission to use. Patchy cannot verify the licen
     <message>
         <source>Replace card face</source>
         <translation>替换卡面</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Continuing downloads, validates and imports the ZIP on this device. No cards are changed automatically.</source>
+        <translation>来源：%1
+
+请仅下载您有权使用的图片。继续后将下载、校验 ZIP 并导入本机素材库，不会自动更换任何卡牌。</translation>
+    </message>
+    <message>
+        <source>Download and import</source>
+        <translation>下载并导入</translation>
+    </message>
+    <message>
+        <source>Import complete. Right-click a card and choose Replace card face to use this artwork.</source>
+        <translation>导入成功。右键点击卡牌，选择「替换卡面」即可使用。</translation>
     </message>
 </context>
 <context>

@@ -299,10 +299,6 @@
         <translation>認証情報やフラグメントを含まない有効な ZIP の HTTPS URL を入力してください。</translation>
     </message>
     <message>
-        <source>Download ZIP</source>
-        <translation>ZIP をダウンロード</translation>
-    </message>
-    <message>
         <source>Downloading supplemental assets…</source>
         <translation>追加素材をダウンロード中…</translation>
     </message>
@@ -383,14 +379,6 @@ Apply this artwork to this card only. Use it only if you have permission.</sourc
         <translation>ZIP パックまたは GitHub リリースの添付ファイルへの信頼できる HTTPS リンクを入力してください。ダウンロード先の URL はあらかじめ入力されていません：</translation>
     </message>
     <message>
-        <source>Source: %1
-
-Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source. You can preview the ZIP before deciding whether to install it. No cards are changed automatically.</source>
-        <translation>取得元：%1
-
-使用許可のある画像のみダウンロードしてください。Patchy ではライセンスを確認できません。続行すると、この取得元に接続します。インストールするかどうかを決める前に ZIP をプレビューできます。カードが自動的に変更されることはありません。</translation>
-    </message>
-    <message>
         <source>Card themes…</source>
         <translation>カードテーマ…</translation>
     </message>
@@ -409,6 +397,22 @@ Download only artwork you have permission to use. Patchy cannot verify the licen
     <message>
         <source>Replace card face</source>
         <translation>カード画像の差し替え</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Continuing downloads, validates and imports the ZIP on this device. No cards are changed automatically.</source>
+        <translation>提供元: %1
+
+使用許可のある画像のみダウンロードしてください。続行すると ZIP を取得・検証し、この端末に読み込みます。カードは自動で変更されません。</translation>
+    </message>
+    <message>
+        <source>Download and import</source>
+        <translation>ダウンロードして読み込む</translation>
+    </message>
+    <message>
+        <source>Import complete. Right-click a card and choose Replace card face to use this artwork.</source>
+        <translation>読み込みが完了しました。カードを右クリックし、カード画像の変更を選択してください。</translation>
     </message>
 </context>
 <context>

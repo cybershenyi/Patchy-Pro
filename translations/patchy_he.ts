@@ -299,10 +299,6 @@
         <translation>יש להזין כתובת HTTPS תקינה לקובץ ZIP, ללא פרטי הזדהות או מקטע שמתחיל בסימן #.</translation>
     </message>
     <message>
-        <source>Download ZIP</source>
-        <translation>הורדת קובץ ZIP</translation>
-    </message>
-    <message>
         <source>Downloading supplemental assets…</source>
         <translation>החומרים הנוספים בהורדה…</translation>
     </message>
@@ -383,14 +379,6 @@ Apply this artwork to this card only. Use it only if you have permission.</sourc
         <translation>יש להזין קישור HTTPS ממקור מהימן לחבילת ZIP או לקובץ המצורף לגרסה ב־GitHub. כתובת ההורדה אינה מוזנת מראש:</translation>
     </message>
     <message>
-        <source>Source: %1
-
-Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source. You can preview the ZIP before deciding whether to install it. No cards are changed automatically.</source>
-        <translation>מקור: %1
-
-יש להוריד רק תמונות שיש לך הרשאה להשתמש בהן. Patchy לא יכול לאמת את הרישיון. המשך הפעולה ייצור קשר עם המקור הזה. אפשר להציג תצוגה מקדימה של חבילת ה־ZIP לפני שמחליטים אם להתקין אותה. אף כרטיס לא ישתנה אוטומטית.</translation>
-    </message>
-    <message>
         <source>Card themes…</source>
         <translation>ערכות נושא לכרטיסים…</translation>
     </message>
@@ -409,6 +397,22 @@ Download only artwork you have permission to use. Patchy cannot verify the licen
     <message>
         <source>Replace card face</source>
         <translation>החלפת תמונת הכרטיס</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Continuing downloads, validates and imports the ZIP on this device. No cards are changed automatically.</source>
+        <translation>מקור: %1
+
+יש להוריד רק תמונות שיש לך רשות להשתמש בהן. ההמשך מוריד את קובץ ה-ZIP, בודק ומייבא אותו למכשיר זה. קלפים לא משתנים אוטומטית.</translation>
+    </message>
+    <message>
+        <source>Download and import</source>
+        <translation>הורדה וייבוא</translation>
+    </message>
+    <message>
+        <source>Import complete. Right-click a card and choose Replace card face to use this artwork.</source>
+        <translation>הייבוא הושלם. לחצו לחיצה ימנית על קלף ובחרו להחליף את האיור.</translation>
     </message>
 </context>
 <context>

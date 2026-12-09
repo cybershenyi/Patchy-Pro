@@ -2,6 +2,8 @@
 
 Character and both Properties inspectors offer Auto width, Auto height and Fixed size for horizontal text. Auto height keeps the line width and fits the frame to the wrapped text.
 
+In Character, Paragraph, Properties and Figma Properties, click a right-aligned Line height or Tracking field to adjust it with the wheel in pixels or percentage points. Otherwise the wheel scrolls the panel.
+
 
 On the desktop welcome screen, release highlights include offline illustrated examples. Release details and the five previous versions can be expanded in place.
 

@@ -2313,24 +2313,35 @@ private:
 }  // namespace
 
 void MainWindow::open_image_generation_accounts(QWidget* owner) {
-  open_image_generation_studio();
   auto* panel = findChild<QDialog*>("studioImageGenerationWindow", Qt::FindDirectChildrenOnly);
+  if (!panel) {
+    open_image_generation_studio();
+    panel = findChild<QDialog*>("studioImageGenerationWindow", Qt::FindDirectChildrenOnly);
+  }
   if (!panel) return;
   panel->setProperty("returnToCaller",owner != nullptr);
   auto* targetOwner = owner ? owner->windowHandle() : windowHandle();
   if (auto* handle = panel->windowHandle(); handle && handle->transientParent() != targetOwner) {
     panel->hide();
     handle->setTransientParent(targetOwner);
-    panel->show();
   }
   if (auto* pages = panel->findChild<QStackedWidget*>("imageStudioPages")) pages->setCurrentIndex(1);
   if (auto* image = panel->findChild<QToolButton*>("apiAccountsImageTab")) image->click();
+  panel->show();
   panel->raise();
   panel->activateWindow();
 }
 
 void MainWindow::open_image_generation_studio() {
   if (auto* existing = findChild<QDialog*>("studioImageGenerationWindow", Qt::FindDirectChildrenOnly)) {
+    // The account console is a page of this dialog. Opening the Studio from its
+    // own command must not reuse the last page or the caller from an API button.
+    existing->setProperty("returnToCaller", false);
+    if (auto* handle = existing->windowHandle(); handle && handle->transientParent() != windowHandle()) {
+      existing->hide();
+      handle->setTransientParent(windowHandle());
+    }
+    if (auto* pages = existing->findChild<QStackedWidget*>("imageStudioPages")) pages->setCurrentIndex(0);
     existing->show();
     existing->raise();
     existing->activateWindow();

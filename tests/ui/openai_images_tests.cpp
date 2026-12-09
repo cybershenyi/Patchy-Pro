@@ -2026,6 +2026,7 @@ void ui_dealer_supplemental_pack_zip_and_folder() {
   CHECK(raster.open(QIODevice::WriteOnly));
   CHECK(image.save(&raster, "PNG"));
   const std::vector<std::pair<QString, QByteArray>> entries{
+      {QStringLiteral("CREDITS.md"), "Artwork credits"},
       {seed, png}, {gpt, png}, {QStringLiteral("图包/02 GPT/A/openai.gif"), "ignored"},
       {QStringLiteral("图包/04 Wrong Claude/A/claude.png"), png},
       {QStringLiteral("图包/16 DeepSeek 与 Claude 合影/deepseek.png"), png},
@@ -2064,6 +2065,7 @@ void ui_dealer_supplemental_pack_zip_and_folder() {
   CHECK(!from_folder.isNull());
   CHECK(from_zip.pixel(0, 0) == from_folder.pixel(0, 0));
   CHECK(packed.preview(QStringLiteral("图包/打开卡牌总览.html")).isNull());
+  CHECK(packed.preview(QStringLiteral("CREDITS.md")).isNull());
 
   // Saving a verified library saves exactly its ZIP, not a card or extracted member.
   const auto path = artwork::library_path(folder.path());
@@ -2169,6 +2171,120 @@ void ui_dealer_card_theme_menu_filters_and_previews_local_art() {
   board->close();
 }
 
+void ui_dealer_refreshes_live_board_after_compatible_account_save() {
+  using namespace patchy::ui;
+  SettingsGroupRestorer services(QStringLiteral("imageServices"));
+  SettingsGroupRestorer profiles(QStringLiteral("imageAccounts"));
+  SettingsGroupRestorer studio(QStringLiteral("studio"));
+  const auto stored = std::make_shared<QString>(QStringLiteral("fixture-existing-key"));
+  openai::set_key_store_factory_for_testing([stored] { return std::make_unique<MemoryKeyStore>(stored); });
+  const auto restore_store = qScopeGuard([] { openai::set_key_store_factory_for_testing(nullptr); });
+
+  MainWindow window;
+  patchy::Document document(72, 54, patchy::PixelFormat::rgba8());
+  document.add_pixel_layer("Base", solid_pixels(72, 54, patchy::PixelFormat::rgba8(), Qt::white));
+  window.add_document_session(std::move(document), QStringLiteral("Dealer live accounts"));
+  show_window(window);
+  OpenAiImagesDialog dock(&window, nullptr, true);
+  OpenAiImagesDialog donor(nullptr, nullptr, true);
+  donor.set_account_page_only(true);
+  QObject::connect(&donor, &OpenAiImagesDialog::account_configuration_saved, &dock, [&] {
+    dock.sync_saved_accounts_from(donor);
+  });
+
+  dock.show();
+  dock.show_operation(OpenAiImagesDialog::CreateTab);
+  auto* dealer = dock.findChild<QPushButton*>("imageDispatchModels");
+  auto* receiver = dock.findChild<QComboBox*>("imageServiceProvider");
+  auto* preset = donor.findChild<QAction*>("imageAccountPreset2");
+  auto* save = donor.findChild<QPushButton*>("apiAccountSave");
+  auto* endpoint = donor.findChild<QLineEdit*>("imageServiceBaseUrl");
+  auto* model = donor.findChild<QLineEdit*>("imageServiceModel");
+  auto* key = donor.findChild<QLineEdit*>("openAiImagesKeyEdit");
+  CHECK(dealer && receiver && preset && save && endpoint && model && key);
+  if (!dealer || !receiver || !preset || !save || !endpoint || !model || !key) return;
+  dealer->click();
+  QPointer<QDialog> board = dock.findChild<QDialog*>("studioDealer");
+  CHECK(board && board->isVisible());
+  if (!board) return;
+  auto* prompt = board->findChild<QPlainTextEdit*>("dealerPrompt");
+  QList<QFrame*> seated;
+  for (auto* card : board->findChildren<QFrame*>("dealerModel")) if (card->isVisible()) seated.append(card);
+  CHECK(prompt && seated.size() >= 2);
+  if (!prompt || seated.size() < 2) return;
+  prompt->setPlainText(QStringLiteral("Keep this shared prompt"));
+  auto* keep = seated[0];
+  auto* replace = seated[1];
+  const auto replacedId = replace->property("dealerSeatId").toString();
+  auto* results = keep->findChild<QListWidget*>("dealerModelPreviews");
+  auto* variant = keep->findChild<QPushButton*>("dealerVersion");
+  CHECK(results && variant);
+  if (!results || !variant) return;
+  results->addItem(QStringLiteral("Local result fixture"));
+  const auto oldVariant = variant->text();
+  const int oldCount = receiver->count();
+  const int oldSelection = receiver->currentIndex();
+
+  const QString modelId = QStringLiteral("local-supplier/Exact-Image-v2");
+  preset->trigger();
+  endpoint->selectAll();
+  endpoint->insert(QStringLiteral("http://127.0.0.1:9/v1"));
+  model->selectAll();
+  model->insert(modelId);
+  key->insert(QStringLiteral("fixture-compatible-key"));
+  save->click();
+  CHECK(receiver->count() == oldCount + 1 && receiver->currentIndex() == oldSelection);
+  const auto accountId = receiver->itemData(receiver->count() - 1).toString();
+  CHECK(!accountId.isEmpty());
+  const auto accountPath = QStringLiteral("imageAccounts/") + accountId + '/';
+  const auto seatId = accountPath + modelId;
+
+  // The same board stays live. Inspect its actual right-click submenu and select
+  // the model without submitting a request or loading a system credential.
+  bool offered = false;
+  QTimer::singleShot(0, board.data(), [&] {
+    auto* candidates = board->findChild<QMenu*>("dealerReplaceModel");
+    auto* menu = candidates ? candidates->parentWidget() : QApplication::activePopupWidget();
+    if (candidates) {
+      for (auto* candidate : candidates->actions()) {
+        if (candidate->text() != modelId) continue;
+        offered = true;
+        candidate->trigger();
+        break;
+      }
+    }
+    if (menu) menu->close();
+  });
+  replace->customContextMenuRequested(replace->rect().center());
+  CHECK(offered);
+  // Distinguish the action updating the deck from the widget becoming visible.
+  const auto savedSeats = app_settings().value("imageServices/dealerSeatOrder").toStringList();
+  CHECK(savedSeats.contains(seatId) && !savedSeats.contains(replacedId));
+  QFrame* added = nullptr;
+  for (auto* card : board->findChildren<QFrame*>("dealerModel"))
+    if (card->property("dealerSeatId").toString() == seatId) added = card;
+  CHECK(added);
+  if (!added) return;
+  CHECK(!replace->isVisible());
+  CHECK(added->isVisible());
+  QCheckBox* configured = nullptr;
+  for (auto* check : added->findChildren<QCheckBox*>())
+    if (check->accessibleName() == modelId) { configured = check; break; }
+  CHECK(configured && configured->isEnabled());
+  CHECK(keep->isVisible() && results->count() == 1 && variant->text() == oldVariant);
+  CHECK(prompt->toPlainText() == QStringLiteral("Keep this shared prompt"));
+  board->hide();
+  // Another editor can update the endpoint before the in-memory key is synced.
+  // The old key must not make that changed destination ready to submit.
+  app_settings().setValue(accountPath + "url", QStringLiteral("http://127.0.0.1:10/v1"));
+  dealer->click();
+  CHECK(board && board->isVisible() && dock.findChild<QDialog*>("studioDealer") == board.data());
+  if (board) {
+    CHECK(prompt->toPlainText() == QStringLiteral("Keep this shared prompt"));
+    CHECK(configured && !configured->isEnabled());
+  }
+}
+
 void ui_dealer_small_avatars_use_model_ids_and_preserve_account_override() {
   using namespace patchy::ui;
   for (const auto* brand : {"openai", "seed", "grok", "claude", "deepseek", "mimo", "qwen", "hunyuan", "gemini",
@@ -2267,6 +2383,7 @@ std::vector<patchy::test::TestCase> openai_images_tests() {
       {"ui_openai_cny_reference_cost", ui_openai_cny_reference_cost},
       {"ui_dealer_supplemental_pack_zip_and_folder", ui_dealer_supplemental_pack_zip_and_folder},
       {"ui_dealer_card_theme_menu_filters_and_previews_local_art", ui_dealer_card_theme_menu_filters_and_previews_local_art},
+      {"ui_dealer_refreshes_live_board_after_compatible_account_save", ui_dealer_refreshes_live_board_after_compatible_account_save},
       {"ui_dealer_small_avatars_use_model_ids_and_preserve_account_override", ui_dealer_small_avatars_use_model_ids_and_preserve_account_override},
       {"ui_dealer_supplemental_pack_rejects_unsafe_zip", ui_dealer_supplemental_pack_rejects_unsafe_zip},
       {"ui_dealer_supplemental_assets_github_redirect", ui_dealer_supplemental_assets_github_redirect},

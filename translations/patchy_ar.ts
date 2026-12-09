@@ -299,10 +299,6 @@
         <translation>أدخل عنوان HTTPS صالحًا لملف ZIP لا يتضمن بيانات اعتماد أو جزءًا محددًا بالرمز #.</translation>
     </message>
     <message>
-        <source>Download ZIP</source>
-        <translation>تنزيل ملف ZIP</translation>
-    </message>
-    <message>
         <source>Downloading supplemental assets…</source>
         <translation>جارٍ تنزيل المواد الإضافية…</translation>
     </message>
@@ -383,14 +379,6 @@ Apply this artwork to this card only. Use it only if you have permission.</sourc
         <translation>أدخل رابط HTTPS موثوقًا لحزمة ZIP أو لمرفق إصدار على GitHub. لا يوجد عنوان تنزيل معبّأ مسبقًا:</translation>
     </message>
     <message>
-        <source>Source: %1
-
-Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source. You can preview the ZIP before deciding whether to install it. No cards are changed automatically.</source>
-        <translation>المصدر: %1
-
-لا تنزّل إلا الصور التي لديك إذن باستخدامها. لا يستطيع Patchy التحقق من الترخيص. إذا تابعت، فسيتم الاتصال بهذا المصدر. يمكنك معاينة حزمة ZIP قبل اتخاذ قرار تثبيتها. لن تتغير أي بطاقة تلقائيًا.</translation>
-    </message>
-    <message>
         <source>Card themes…</source>
         <translation>سمات البطاقات…</translation>
     </message>
@@ -409,6 +397,22 @@ Download only artwork you have permission to use. Patchy cannot verify the licen
     <message>
         <source>Replace card face</source>
         <translation>استبدال صورة البطاقة</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Continuing downloads, validates and imports the ZIP on this device. No cards are changed automatically.</source>
+        <translation>المصدر: %1
+
+نزّل فقط الصور التي لديك إذن لاستخدامها. يؤدي المتابعة إلى تنزيل ملف ZIP والتحقق منه واستيراده على هذا الجهاز. لن تتغيّر البطاقات تلقائيًا.</translation>
+    </message>
+    <message>
+        <source>Download and import</source>
+        <translation>تنزيل واستيراد</translation>
+    </message>
+    <message>
+        <source>Import complete. Right-click a card and choose Replace card face to use this artwork.</source>
+        <translation>اكتمل الاستيراد. انقر على البطاقة بزر الفأرة الأيمن واختر استبدال صورة البطاقة.</translation>
     </message>
 </context>
 <context>

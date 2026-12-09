@@ -10688,6 +10688,10 @@ struct TextSpacingValue {
   double value{0.0};
 };
 
+double text_spacing_limit(bool leading, TextSpacingUnit unit) {
+  return !leading && unit == TextSpacingUnit::Percent ? 999.9 : 10000.0;
+}
+
 std::optional<TextSpacingValue> parse_text_spacing(QString text, bool leading, const QString& auto_label) {
   text = text.trimmed();
   if (leading && (text.compare(auto_label, Qt::CaseInsensitive) == 0 ||
@@ -10706,7 +10710,7 @@ std::optional<TextSpacingValue> parse_text_spacing(QString text, bool leading, c
   bool ok = false;
   auto value = locale.toDouble(text.trimmed(), &ok);
   if (!ok) value = text.trimmed().toDouble(&ok);
-  const double limit = !leading && unit == TextSpacingUnit::Percent ? 999.9 : 10000.0;
+  const double limit = text_spacing_limit(leading, unit);
   if (!ok || !std::isfinite(value) || std::abs(value) > limit || (leading && value <= 0.0)) return std::nullopt;
   return TextSpacingValue{unit, value};
 }
@@ -10718,6 +10722,102 @@ QString display_text_spacing(TextSpacingValue spacing, const QString& auto_label
   return locale.toString(spacing.value, 'g', 15) +
          (spacing.unit == TextSpacingUnit::Percent ? QStringLiteral("%") : QStringLiteral(" px"));
 }
+
+// A spacing field is a line edit so it can preserve a unit or the Auto token. Unlike a
+// spin box, it only captures vertical wheel steps after a deliberate click into the field.
+class TextSpacingWheel final : public QObject {
+public:
+  TextSpacingWheel(QLineEdit* field, bool leading, std::function<void(const QString&)> apply)
+      : QObject(field), field_(field), leading_(leading), apply_(std::move(apply)) {
+    field_->installEventFilter(this);
+  }
+
+protected:
+  bool eventFilter(QObject*, QEvent* event) override {
+    switch (event->type()) {
+      case QEvent::MouseButtonPress:
+        if (static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton) {
+          armed_ = true;
+          remainder_ = 0;
+        }
+        break;
+      case QEvent::FocusOut:
+      case QEvent::Hide:
+      case QEvent::EnabledChange:
+        armed_ = false;
+        remainder_ = 0;
+        break;
+      case QEvent::Wheel:
+        if (step(*static_cast<QWheelEvent*>(event))) {
+          event->accept();
+        } else {
+          event->ignore();  // Let the inspector's scroll area handle unclaimed wheel input.
+        }
+        return true;
+      default:
+        break;
+    }
+    return false;
+  }
+
+private:
+  bool step(const QWheelEvent& wheel) {
+    if (!armed_ || !field_->hasFocus() || !field_->isEnabled() || field_->isReadOnly() ||
+        !QRectF(field_->rect()).contains(wheel.position())) {
+      remainder_ = 0;
+      return false;
+    }
+    const bool coarse = wheel.modifiers().testFlag(Qt::ShiftModifier);
+    const auto angles = wheel.angleDelta();
+    const int delta = coarse && !angles.y() ? angles.x() : angles.y();
+    if (wheel.phase() == Qt::ScrollBegin || wheel.phase() == Qt::ScrollEnd ||
+        !last_wheel_.isValid() || last_wheel_.elapsed() >= 650 || coarse != coarse_) {
+      remainder_ = 0;
+    }
+    // A trackpad fling must not continue editing or carry a partial step to the next gesture.
+    if (wheel.phase() == Qt::ScrollMomentum || wheel.phase() == Qt::ScrollEnd) {
+      remainder_ = 0;
+      return delta != 0;
+    }
+    if (!delta) return false;
+    const auto auto_label = MainWindow::tr("Auto");
+    auto spacing = parse_text_spacing(field_->text(), leading_, auto_label);
+    if (!spacing) {
+      remainder_ = 0;
+      return false;
+    }
+    if ((delta > 0 && remainder_ < 0) || (delta < 0 && remainder_ > 0)) remainder_ = 0;
+    last_wheel_.start();
+    coarse_ = coarse;
+    const auto total = static_cast<qint64>(delta) + remainder_;
+    const auto ticks = total / 120;
+    remainder_ = static_cast<int>(total % 120);
+    if (ticks == 0) return true;
+    if (spacing->unit == TextSpacingUnit::Auto) {
+      const auto pixels = field_->property("patchy.autoSpacingPixels").toDouble();
+      if (!std::isfinite(pixels) || pixels <= 0.0) return true;
+      *spacing = {TextSpacingUnit::Pixels, pixels};
+    }
+    const auto limit = text_spacing_limit(leading_, spacing->unit);
+    const auto minimum = leading_ ? std::min(0.01, spacing->value) : -limit;
+    const auto next = std::clamp(spacing->value + static_cast<double>(ticks) * (coarse ? 10.0 : 1.0),
+                                 minimum, limit);
+    if (next != spacing->value) {
+      spacing->value = next;
+      field_->setModified(false);
+      apply_(display_text_spacing(*spacing, auto_label));
+    }
+    return true;
+  }
+
+  QLineEdit* field_;
+  bool leading_;
+  std::function<void(const QString&)> apply_;
+  QElapsedTimer last_wheel_;
+  int remainder_{0};
+  bool armed_{false};
+  bool coarse_{false};
+};
 
 void set_text_format_tracking(QTextCharFormat& format, TextSpacingValue spacing, double pixels_to_editor = 1.0) {
   format.clearProperty(kTextTrackingPixelsFormatProperty);
@@ -11909,16 +12009,24 @@ void MainWindow::sync_text_character_dialog_from_editor() {
     return;
   }
   QTextCharFormat format;
+  QTextBlockFormat paragraph;
+  bool photoshop_layout = false;
   double zoom = 1.0;
   double display_scale = 1.0;
   if (session_open) {
     format = text_editor_reference_format(*editor);
+    const auto reference = editor->textCursor().selectionStart();
+    paragraph = editor->document()->findBlock(reference).blockFormat();
+    photoshop_layout = text_editor_uses_photoshop_layout(*editor) || text_editor_is_vertical(*editor);
     zoom = std::max(0.0001, canvas_->zoom());
     display_scale = text_editor_size_display_scale(*editor);
   } else {
     const auto built = build_text_render_document(inputs->settings, inputs->color, inputs->max_width,
                                                    inputs->paragraph_runs, inputs->rich_text_runs, 1.0);
-    format = QTextCursor(built.document.get()).charFormat();
+    const QTextCursor first(built.document.get());
+    format = first.charFormat();
+    paragraph = first.blockFormat();
+    photoshop_layout = inputs->settings.photoshop_layout || inputs->settings.vertical;
     if (const auto affine = canonical_text_affine_transform_for_layer(*layer); affine.has_value()) {
       const auto scale = std::hypot((*affine)[2], (*affine)[3]);
       if (std::isfinite(scale) && scale > 0.01) {
@@ -11992,7 +12100,13 @@ void MainWindow::sync_text_character_dialog_from_editor() {
       if (field->text() != display) field->setText(display);
     }
   };
-  const auto auto_pixels = std::clamp(QFontMetricsF(format.font()).lineSpacing() * pixels_from_editor, 0.01, 10000.0);
+  // Imported Auto uses the reference paragraph's leading fraction, not the font's Qt
+  // line spacing. Native Auto (including native runs in a promoted layout) uses the font.
+  const auto fraction = paragraph.property(kTextBlockAutoLeadFractionProperty).toDouble();
+  const auto auto_leading_editor_px = auto_leading && photoshop_layout
+      ? photoshop_char_leading(format, fraction > 0.01 && fraction < 10.0 ? fraction : 1.2)
+      : QFontMetricsF(format.font()).lineSpacing();
+  const auto auto_pixels = std::clamp(auto_leading_editor_px * pixels_from_editor, 0.01, 10000.0);
   for (auto* field : trackingFields) sync_field(field, tracking_spacing);
   for (auto* field : leadingFields) {
     field->setProperty("patchy.autoSpacingPixels", auto_pixels);
@@ -12013,12 +12127,16 @@ void MainWindow::bind_text_spacing_field(QLineEdit* field, bool leading) {
                                QT_TR_NOOP("Pixels (with or without px), or a percentage of font size. Negative values tighten spacing."));
   field->setMaxLength(48);
   field->setMinimumWidth(0);
+  field->setAlignment(Qt::AlignRight | Qt::AlignAbsolute);
+  field->setFocusPolicy(Qt::StrongFocus);
   field->setProperty("patchy.textSpacingField", true);
   field->setText(leading ? tr("Auto") : QStringLiteral("0%"));
-  const auto commit = [this, field, leading] {
+  const auto apply = [this, leading](const QString& value) { apply_text_spacing_to_active_editor(leading, value); };
+  new TextSpacingWheel(field, leading, apply);
+  const auto commit = [field, apply] {
     if (!field->isModified()) return;
     field->setModified(false);
-    apply_text_spacing_to_active_editor(leading, field->text());
+    apply(field->text());
   };
   connect(field, &QLineEdit::editingFinished, this, commit);
   connect(field, &QLineEdit::returnPressed, this, [this, commit] {

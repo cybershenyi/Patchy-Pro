@@ -299,10 +299,6 @@
         <translation>Wpisz prawidłowy adres HTTPS pliku ZIP bez danych logowania ani fragmentu adresu URL.</translation>
     </message>
     <message>
-        <source>Download ZIP</source>
-        <translation>Pobierz ZIP</translation>
-    </message>
-    <message>
         <source>Downloading supplemental assets…</source>
         <translation>Pobieranie dodatkowych ilustracji…</translation>
     </message>
@@ -383,14 +379,6 @@ Zastosuj tę ilustrację tylko do tej karty. Użyj jej tylko wtedy, gdy masz na 
         <translation>Wprowadź zaufany link HTTPS do pakietu ZIP lub załącznika do wydania w serwisie GitHub. Adres pobierania nie jest wstępnie wypełniony:</translation>
     </message>
     <message>
-        <source>Source: %1
-
-Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source. You can preview the ZIP before deciding whether to install it. No cards are changed automatically.</source>
-        <translation>Źródło: %1
-
-Pobieraj tylko ilustracje, których możesz używać za zgodą uprawnionych osób. Patchy nie może zweryfikować licencji. Kontynuowanie spowoduje połączenie z tym źródłem. Przed podjęciem decyzji o instalacji możesz wyświetlić podgląd pakietu ZIP. Żadna karta nie zmieni się automatycznie.</translation>
-    </message>
-    <message>
         <source>Card themes…</source>
         <translation>Motywy kart…</translation>
     </message>
@@ -409,6 +397,22 @@ Pobieraj tylko ilustracje, których możesz używać za zgodą uprawnionych osó
     <message>
         <source>Replace card face</source>
         <translation>Zmień ilustrację karty</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Continuing downloads, validates and imports the ZIP on this device. No cards are changed automatically.</source>
+        <translation>Źródło: %1
+
+Pobieraj tylko obrazy, których możesz używać. Kontynuowanie pobiera, sprawdza i importuje ZIP na to urządzenie. Karty nie są zmieniane automatycznie.</translation>
+    </message>
+    <message>
+        <source>Download and import</source>
+        <translation>Pobierz i importuj</translation>
+    </message>
+    <message>
+        <source>Import complete. Right-click a card and choose Replace card face to use this artwork.</source>
+        <translation>Import zakończony. Kliknij kartę prawym przyciskiem i wybierz zmianę ilustracji.</translation>
     </message>
 </context>
 <context>

@@ -299,10 +299,6 @@
         <translation>Saisissez une adresse HTTPS valide pour un fichier ZIP, sans identifiants ni fragment d’URL.</translation>
     </message>
     <message>
-        <source>Download ZIP</source>
-        <translation>Télécharger le ZIP</translation>
-    </message>
-    <message>
         <source>Downloading supplemental assets…</source>
         <translation>Téléchargement des illustrations supplémentaires…</translation>
     </message>
@@ -383,14 +379,6 @@ Appliquez cette illustration uniquement à cette carte. Ne l’utilisez que si v
         <translation>Saisissez un lien HTTPS de confiance vers un pack ZIP ou un fichier joint à une version publiée sur GitHub. Aucune adresse de téléchargement n’est préremplie :</translation>
     </message>
     <message>
-        <source>Source: %1
-
-Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source. You can preview the ZIP before deciding whether to install it. No cards are changed automatically.</source>
-        <translation>Source : %1
-
-Ne téléchargez que les illustrations que vous êtes autorisé à utiliser. Patchy ne peut pas vérifier la licence. Si vous continuez, une connexion sera établie avec cette source. Vous pourrez prévisualiser le ZIP avant de décider de l’installer ou non. Aucune carte n’est modifiée automatiquement.</translation>
-    </message>
-    <message>
         <source>Card themes…</source>
         <translation>Thèmes de cartes…</translation>
     </message>
@@ -409,6 +397,22 @@ Ne téléchargez que les illustrations que vous êtes autorisé à utiliser. Pat
     <message>
         <source>Replace card face</source>
         <translation>Remplacer l’illustration de la carte</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Continuing downloads, validates and imports the ZIP on this device. No cards are changed automatically.</source>
+        <translation>Source : %1
+
+Téléchargez uniquement les images que vous êtes autorisé à utiliser. En continuant, le ZIP sera téléchargé, vérifié et importé sur cet appareil. Aucune carte ne change automatiquement.</translation>
+    </message>
+    <message>
+        <source>Download and import</source>
+        <translation>Télécharger et importer</translation>
+    </message>
+    <message>
+        <source>Import complete. Right-click a card and choose Replace card face to use this artwork.</source>
+        <translation>Importation terminée. Faites un clic droit sur une carte et choisissez de remplacer son illustration.</translation>
     </message>
 </context>
 <context>

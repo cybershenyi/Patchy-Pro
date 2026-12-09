@@ -2829,8 +2829,21 @@ public:
       if (!capture.isEmpty()) panel->grab().save(capture+(scheme==ColorSchemePreference::Light ?
           "/api-workbench-a-light.png" : "/api-workbench-a-dark.png"));
     }
-    studioPages->setCurrentIndex(0);
+    panel->close();
+    entry->click();
     QApplication::processEvents();
+    require(panel->isVisible() && studioPages->currentIndex() == 0 && panel->windowTitle() == "AI Studio",
+            "reopening AI Studio after closing the API console returns to the composer");
+    QDialog caller(&window);
+    caller.show();
+    window.open_image_generation_accounts(&caller);
+    require(panel->isVisible() && studioPages->currentIndex() == 1 && panel->property("returnToCaller").toBool(),
+            "a deliberate account command still opens the console for the caller");
+    entry->click();
+    QApplication::processEvents();
+    require(panel->isVisible() && studioPages->currentIndex() == 0 && !panel->property("returnToCaller").toBool(),
+            "the dedicated launcher clears the console caller when the dialog is already open");
+    caller.close();
     if (!capture.isEmpty()) {
       const auto previousSize=panel->size();
       panel->resize(1408,1152);

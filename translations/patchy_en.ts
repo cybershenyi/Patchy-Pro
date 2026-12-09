@@ -299,10 +299,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Download ZIP</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Downloading supplemental assets…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -381,12 +377,6 @@ Apply this artwork to this card only. Use it only if you have permission.</sourc
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Source: %1
-
-Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source. You can preview the ZIP before deciding whether to install it. No cards are changed automatically.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Card themes…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -404,6 +394,20 @@ Download only artwork you have permission to use. Patchy cannot verify the licen
     </message>
     <message>
         <source>Replace card face</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Continuing downloads, validates and imports the ZIP on this device. No cards are changed automatically.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Download and import</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import complete. Right-click a card and choose Replace card face to use this artwork.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

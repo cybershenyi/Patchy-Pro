@@ -15,15 +15,22 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
+#include <QDockWidget>
 #include <QDoubleSpinBox>
+#include <QFontMetricsF>
 #include <QLabel>
 #include <QListWidget>
 #include <QPushButton>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSpinBox>
+#include <QSpontaneKeyEvent>
 #include <QStringList>
+#include <QTextBlockFormat>
 #include <QTextCursor>
 #include <QTextEdit>
 #include <QTimer>
+#include <QWheelEvent>
 #include <QWidget>
 #include <algorithm>
 #include <atomic>
@@ -1308,6 +1315,173 @@ void ui_text_spacing_keeps_percent_and_pixels_on_size_edits() {
   send_key(*editor, Qt::Key_Escape);
 }
 
+void ui_text_spacing_wheel_requires_click_and_preserves_units() {
+  using namespace patchy::ui;
+  patchy::test::register_test_fonts(patchy::test::TestFontRole::UiDefault);
+  MainWindow window;
+  show_window(window);
+  auto* canvas = require_canvas(window);
+  canvas->set_zoom(1.0);
+  require_action_by_text(window, QStringLiteral("Type"))->trigger();
+  window.findChild<QPushButton*>(QStringLiteral("textCharacterButton"))->click();
+  window.findChild<QPushButton*>(QStringLiteral("textParagraphButton"))->click();
+  auto* properties = window.findChild<QDockWidget*>(QStringLiteral("studio.propertiesDock"));
+  auto* design = window.findChild<QDockWidget*>(QStringLiteral("studio.figmaPropertiesDock"));
+  CHECK(properties && design);
+  if (!properties || !design) return;
+  properties->show();
+  design->setFloating(true);
+  design->show();
+  QApplication::processEvents();
+  window.activateWindow();
+  QApplication::processEvents();
+  MainWindowTestAccess::add_text_at(window, QPoint(65, 90));
+  auto* editor = canvas->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor"));
+  CHECK(editor);
+  if (!editor) return;
+  editor->setPlainText(QStringLiteral("Spacing\nAnother line"));
+  editor->selectAll();
+  QApplication::processEvents();
+
+  struct Fields { QLineEdit* leading; QLineEdit* tracking; };
+  const std::array panels{
+      Fields{window.findChild<QLineEdit*>(QStringLiteral("textCharacterLeadingSpin")),
+             window.findChild<QLineEdit*>(QStringLiteral("textCharacterTrackingSpin"))},
+      Fields{window.findChild<QLineEdit*>(QStringLiteral("textParagraphLineHeight")),
+             window.findChild<QLineEdit*>(QStringLiteral("textParagraphTracking"))},
+      Fields{properties->findChild<QLineEdit*>(QStringLiteral("studioLeading")),
+             properties->findChild<QLineEdit*>(QStringLiteral("studioTracking"))},
+      Fields{design->findChild<QLineEdit*>(QStringLiteral("studioLeading")),
+             design->findChild<QLineEdit*>(QStringLiteral("studioTracking"))},
+  };
+  const auto format_at_start = [&] { return QTextCursor(editor->document()).charFormat(); };
+  const auto focus = [](QLineEdit& field) {
+    field.window()->activateWindow();
+    field.setFocus(Qt::TabFocusReason);
+    QApplication::processEvents();
+    CHECK(field.hasFocus());
+  };
+  const auto arm = [&](QLineEdit& field) {
+    focus(field);
+    for (auto* parent = field.parentWidget(); parent; parent = parent->parentWidget()) {
+      if (auto* area = qobject_cast<QScrollArea*>(parent)) {
+        area->ensureWidgetVisible(&field);
+        break;
+      }
+    }
+    const auto center = field.rect().center();
+    send_mouse(field, QEvent::MouseButtonPress, center, Qt::LeftButton, Qt::LeftButton);
+    send_mouse(field, QEvent::MouseButtonRelease, center, Qt::LeftButton, Qt::NoButton);
+  };
+  const auto wheel = [](QLineEdit& field, int delta, Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
+    send_wheel(field, field.rect().center(), delta, modifiers);
+  };
+  for (const auto& panel : panels) {
+    CHECK(panel.leading && panel.tracking);
+    if (!panel.leading || !panel.tracking) return;
+    CHECK(panel.leading->isEnabled() && panel.tracking->isEnabled());
+    CHECK(panel.leading->alignment().testFlag(Qt::AlignRight));
+    CHECK(panel.tracking->alignment().testFlag(Qt::AlignRight));
+    CHECK(panel.leading->text() == QStringLiteral("Auto"));
+    CHECK(panel.tracking->text() == QStringLiteral("0%"));
+  }
+
+  // A spontaneous wheel propagates to the actual inspector scroll area even when the field
+  // has keyboard focus. Focus alone does not arm it or switch off Auto.
+  auto* scroll = qobject_cast<QScrollArea*>(design->widget());
+  CHECK(scroll);
+  if (!scroll) return;
+  scroll->widget()->setMinimumHeight(scroll->viewport()->height() + 600);
+  auto& design_leading = *panels.back().leading;
+  focus(design_leading);
+  scroll->ensureWidgetVisible(&design_leading);
+  const auto before_scroll = scroll->verticalScrollBar()->value();
+  CHECK(before_scroll < scroll->verticalScrollBar()->maximum());
+  const QPointF center(design_leading.rect().center());
+  QWheelEvent scroll_down(center, design_leading.mapToGlobal(center), QPoint(), QPoint(0, -120),
+                          Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+  QSpontaneKeyEvent::setSpontaneous(&scroll_down);
+  qApp->notify(&design_leading, &scroll_down);
+  CHECK(scroll->verticalScrollBar()->value() > before_scroll);
+  CHECK(design_leading.text() == QStringLiteral("Auto"));
+  CHECK(editor->property("patchy.textLayoutMode").toString().isEmpty());
+
+  auto& character_leading = *panels.front().leading;
+  const auto native_height = QFontMetricsF(format_at_start().font()).lineSpacing();
+  arm(character_leading);
+  wheel(character_leading, 60);
+  send_scroll(character_leading, character_leading.rect().center(), QPoint(0, 120), Qt::ScrollMomentum);
+  wheel(character_leading, 60);
+  CHECK(character_leading.text() == QStringLiteral("Auto"));
+  CHECK(editor->property("patchy.textLayoutMode").toString().isEmpty());
+  wheel(character_leading, 60);
+  CHECK(std::abs(format_at_start().property(kTextLeadingFormatProperty).toDouble() - (native_height + 1.0)) < 0.001);
+  CHECK(!format_at_start().property(kTextAutoLeadingFormatProperty).toBool());
+  for (const auto& panel : panels) CHECK(panel.leading->text() == character_leading.text());
+  // Losing focus disarms the field, even if keyboard focus later returns to it.
+  editor->setFocus();
+  QApplication::processEvents();
+  focus(character_leading);
+  const auto fixed = character_leading.text();
+  wheel(character_leading, -120);
+  CHECK(character_leading.text() == fixed);
+
+  // Drive both fields in every panel. Exercise decimal pixels, negative tracking, and
+  // percentage points (including Shift steps) without losing the selected unit.
+  for (std::size_t i = 0; i < panels.size(); ++i) {
+    auto& leading = *panels[i].leading;
+    auto& tracking = *panels[i].tracking;
+    const bool percent_leading = i % 2 == 0;
+    commit_text_spacing(leading, percent_leading ? QStringLiteral("125.5%") : QStringLiteral("24.5 px"));
+    arm(leading);
+    wheel(leading, 120);
+    const auto leading_format = format_at_start();
+    const auto leading_property = percent_leading ? kTextLeadingPercentFormatProperty : kTextLeadingFormatProperty;
+    CHECK(std::abs(leading_format.property(leading_property).toDouble() - (percent_leading ? 126.5 : 25.5)) < 0.001);
+    for (const auto& panel : panels) CHECK(panel.leading->text() == leading.text());
+    commit_text_spacing(tracking, percent_leading ? QStringLiteral("-2.5 px") : QStringLiteral("-3.5%"));
+    arm(tracking);
+    wheel(tracking, -120, Qt::ShiftModifier);
+    const auto tracking_format = format_at_start();
+    const auto tracking_property = percent_leading ? kTextTrackingPixelsFormatProperty : kTextTrackingFormatProperty;
+    CHECK(std::abs(tracking_format.property(tracking_property).toDouble() + (percent_leading ? 12.5 : 135.0)) < 0.001);
+    for (const auto& panel : panels) CHECK(panel.tracking->text() == tracking.text());
+  }
+
+  // Give the session the formats of an imported Photoshop paragraph with a custom Auto
+  // fraction. Unlike native Auto, its first wheel step starts at font size * that fraction.
+  commit_text_spacing(*panels.front().tracking, QStringLiteral("12%"));
+  commit_text_spacing(character_leading, QStringLiteral("Auto"));
+  auto imported = format_at_start();
+  imported.clearProperty(kTextNativeAutoLeadingFormatProperty);
+  QTextCursor all(editor->document());
+  all.select(QTextCursor::Document);
+  all.setCharFormat(imported);
+  QTextBlockFormat paragraph;
+  paragraph.setProperty(kTextBlockAutoLeadFractionProperty, 1.75);
+  all.mergeBlockFormat(paragraph);
+  editor->setProperty("patchy.textLayoutMode", QString::fromLatin1(patchy::kTextLayoutModePhotoshop));
+  editor->moveCursor(QTextCursor::Start);
+  editor->selectAll();
+  CHECK(design_leading.text() == QStringLiteral("Auto"));
+  arm(design_leading);
+  wheel(design_leading, -120);
+  const auto imported_height = photoshop_char_exact_size(imported) * 1.75;
+  CHECK(std::abs(format_at_start().property(kTextLeadingFormatProperty).toDouble() - (imported_height - 1.0)) < 0.001);
+
+  // The same gesture works outside an inline session, through the selected layer edit path.
+  require_action_by_text(window, QStringLiteral("Move"))->trigger();
+  QApplication::processEvents();
+  CHECK(canvas->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor")) == nullptr);
+  auto& design_tracking = *panels.back().tracking;
+  CHECK(design_tracking.text() == QStringLiteral("12%"));
+  arm(design_tracking);
+  wheel(design_tracking, -120);
+  CHECK(design_tracking.text() == QStringLiteral("11%"));
+  wheel(design_tracking, -120);
+  CHECK(design_tracking.text() == QStringLiteral("10%"));
+}
+
 void ui_text_character_panel_tracks_session_and_layer() {
   // Controls follow the live session, then the selected text layer after commit.
   patchy::test::register_test_fonts(patchy::test::TestFontRole::UiDefault);
@@ -1515,6 +1689,7 @@ std::vector<patchy::test::TestCase> text_transform_commit_tests_part1() {
       {"ui_text_character_panel_sets_leading_tracking_and_scales",
        ui_text_character_panel_sets_leading_tracking_and_scales},
       {"ui_text_spacing_keeps_percent_and_pixels_on_size_edits", ui_text_spacing_keeps_percent_and_pixels_on_size_edits},
+      {"ui_text_spacing_wheel_requires_click_and_preserves_units", ui_text_spacing_wheel_requires_click_and_preserves_units},
       {"ui_text_character_panel_tracks_session_and_layer",
        ui_text_character_panel_tracks_session_and_layer},
   };

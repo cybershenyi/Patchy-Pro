@@ -299,10 +299,6 @@
         <translation>인증 정보나 프래그먼트가 없는 유효한 ZIP 파일의 HTTPS 주소를 입력하세요.</translation>
     </message>
     <message>
-        <source>Download ZIP</source>
-        <translation>ZIP 다운로드</translation>
-    </message>
-    <message>
         <source>Downloading supplemental assets…</source>
         <translation>추가 소재 다운로드 중…</translation>
     </message>
@@ -383,14 +379,6 @@ Apply this artwork to this card only. Use it only if you have permission.</sourc
         <translation>ZIP 팩 또는 GitHub 릴리스 첨부 파일의 신뢰할 수 있는 HTTPS 링크를 입력하세요. 다운로드 주소는 미리 입력되어 있지 않습니다:</translation>
     </message>
     <message>
-        <source>Source: %1
-
-Download only artwork you have permission to use. Patchy cannot verify the license. Continuing contacts this source. You can preview the ZIP before deciding whether to install it. No cards are changed automatically.</source>
-        <translation>출처: %1
-
-사용 권한이 있는 이미지만 다운로드하세요. Patchy는 라이선스를 확인할 수 없습니다. 계속하면 이 출처에 연결합니다. 설치 여부를 결정하기 전에 ZIP을 미리 볼 수 있습니다. 카드는 자동으로 변경되지 않습니다.</translation>
-    </message>
-    <message>
         <source>Card themes…</source>
         <translation>카드 테마…</translation>
     </message>
@@ -409,6 +397,22 @@ Download only artwork you have permission to use. Patchy cannot verify the licen
     <message>
         <source>Replace card face</source>
         <translation>카드 이미지 교체</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Continuing downloads, validates and imports the ZIP on this device. No cards are changed automatically.</source>
+        <translation>출처: %1
+
+사용 권한이 있는 이미지만 다운로드하세요. 계속하면 ZIP을 다운로드하고 검증한 뒤 이 기기에 가져옵니다. 카드는 자동으로 바뀌지 않습니다.</translation>
+    </message>
+    <message>
+        <source>Download and import</source>
+        <translation>다운로드 및 가져오기</translation>
+    </message>
+    <message>
+        <source>Import complete. Right-click a card and choose Replace card face to use this artwork.</source>
+        <translation>가져왔습니다. 카드를 우클릭하고 카드 그림 바꾸기를 선택하세요.</translation>
     </message>
 </context>
 <context>

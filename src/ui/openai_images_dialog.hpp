@@ -25,6 +25,7 @@
 class QCheckBox;
 class QComboBox;
 class QLabel;
+class QLayout;
 class QLineEdit;
 class QListWidget;
 class QPlainTextEdit;
@@ -92,6 +93,7 @@ class OpenAiImagesDialog final : public QDialog {
  Q_SIGNALS:
   void account_verification_changed();
   void account_configuration_saved();
+  void account_catalog_changed();
 
  public:
   struct GenerationAccount {
@@ -339,6 +341,19 @@ class OpenAiImagesDialog final : public QDialog {
   QLineEdit* endpoint_edit_{nullptr};
   QLineEdit* service_model_{nullptr};
   QHash<int,QString> service_keys_;
+  QHash<int,QUrl> service_key_urls_;
+  QLayout* account_strip_layout_{};
+  struct SavedAccounts {
+    QList<GenerationAccount> accounts;
+    QString openai_key, active_account_id;
+  };
+  std::optional<SavedAccounts> pending_accounts_;
+  void apply_saved_accounts();
+  void add_account_check(int index);
+  int add_account_profile(const QString& id, int family, const QString& name);
+  void set_account_profile(int index, int family, const QString& name);
+  void cache_account_key(int index, const QString& key, const QUrl& endpoint);
+  QString cached_account_key(int index, const QUrl& endpoint) const;
   QHash<int,std::shared_ptr<openai::KeyStore>> account_stores_;
   QButtonGroup* account_checks_{};
   int active_account_{};

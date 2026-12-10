@@ -4,13 +4,16 @@
 
 #include <QDateTime>
 #include <QJsonDocument>
+#include <QJsonArray>
 #include <QJsonObject>
+#include <QLocale>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QMetaObject>
 #include <QObject>
 #include <QPointer>
+#include <QRegularExpression>
 #include <QTimer>
 #include <QUrlQuery>
 #include <QVariant>
@@ -19,6 +22,8 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -455,6 +460,261 @@ QString update_check_status_text(const UpdateCheckResult& result) {
       return QObject::tr("Update check failed.");
   }
   return QObject::tr("Update check failed.");
+}
+
+// Release notes for the update prompt (update_checker.hpp; docs/auto-update.md).
+namespace {
+
+bool same_version(const QString& a, const QString& b) {
+  return !update_version_is_newer(a, b) && !update_version_is_newer(b, a);
+}
+
+// True when `next` is the version right after `version`: same parts but the last, which is one
+// higher (1.39 then 1.40, 1.9 then 1.10).
+bool version_follows(const QString& version, const QString& next) {
+  const auto a = parse_dotted_version(version);
+  const auto b = parse_dotted_version(next);
+  if (!a.has_value() || !b.has_value() || a->size() != b->size() || a->empty()) {
+    return false;
+  }
+  const auto last = a->size() - 1;
+  return std::equal(a->begin(), a->begin() + static_cast<std::ptrdiff_t>(last), b->begin()) &&
+         (*b)[last] == (*a)[last] + 1;
+}
+
+// "pt_BR" and "PT-br" both as "pt-br", for comparing language tags.
+QString language_key(QString tag) {
+  return tag.trimmed().replace(QLatin1Char('_'), QLatin1Char('-')).toLower();
+}
+
+// The notes for the first of `candidates` (lowercase tags) that `notes` has as a non-empty
+// string; empty when none.
+QString notes_for_language(const QJsonObject& notes, const QStringList& candidates) {
+  for (const auto& candidate : candidates) {
+    for (auto it = notes.begin(); it != notes.end(); ++it) {
+      if (language_key(it.key()) != candidate || !it.value().isString()) {
+        continue;
+      }
+      const auto text = it.value().toString().trimmed();
+      if (!text.isEmpty()) {
+        return text;
+      }
+    }
+  }
+  return {};
+}
+
+}  // namespace
+
+std::vector<ReleaseNotesSection> parse_update_info(const QByteArray& json, const QString& language) {
+  QJsonParseError error;
+  const auto document = QJsonDocument::fromJson(json, &error);
+  if (error.error != QJsonParseError::NoError || !document.isObject()) {
+    return {};
+  }
+  const auto releases = document.object().value(QStringLiteral("releases"));
+  if (!releases.isArray()) {
+    return {};
+  }
+  // The UI language's full tag, its base language, then English.
+  QStringList candidates;
+  const auto full = language_key(language);
+  if (!full.isEmpty()) {
+    candidates.push_back(full);
+    if (const auto dash = full.indexOf(QLatin1Char('-')); dash > 0) {
+      candidates.push_back(full.left(dash));
+    }
+  }
+  candidates.push_back(QStringLiteral("en"));
+  candidates.removeDuplicates();
+
+  std::vector<ReleaseNotesSection> sections;
+  for (const auto& value : releases.toArray()) {
+    if (!value.isObject()) {
+      continue;
+    }
+    const auto entry = value.toObject();
+    const auto version_value = entry.value(QStringLiteral("version"));
+    if (!version_value.isString()) {
+      continue;
+    }
+    auto version = version_value.toString().trimmed();
+    if (version.startsWith(QLatin1Char('v'), Qt::CaseInsensitive)) {
+      version.remove(0, 1);
+    }
+    if (!parse_dotted_version(version).has_value()) {
+      continue;
+    }
+    const bool repeated = std::any_of(sections.begin(), sections.end(),
+                                      [&version](const auto& kept) { return same_version(kept.version, version); });
+    if (repeated) {
+      continue;
+    }
+    const auto notes = entry.value(QStringLiteral("notes"));
+    if (!notes.isObject()) {
+      continue;
+    }
+    auto markdown = notes_for_language(notes.toObject(), candidates);
+    if (markdown.isEmpty()) {
+      continue;
+    }
+    ReleaseNotesSection section;
+    section.version = version;
+    section.markdown = std::move(markdown);
+    if (const auto date = entry.value(QStringLiteral("date")); date.isString()) {
+      section.date = QDate::fromString(date.toString().trimmed(), Qt::ISODate);
+    }
+    sections.push_back(std::move(section));
+  }
+  return sections;
+}
+
+ReleaseNotesSelection select_release_notes(const std::vector<ReleaseNotesSection>& sections, const QString& installed,
+                                           const QString& latest, int max_versions) {
+  ReleaseNotesSelection selection;
+  bool reaches_installed = false;
+  const ReleaseNotesSection* oldest = nullptr;
+  for (const auto& section : sections) {
+    if (!parse_dotted_version(section.version).has_value()) {
+      continue;
+    }
+    if (oldest == nullptr || update_version_is_newer(oldest->version, section.version)) {
+      oldest = &section;
+    }
+    if (!update_version_is_newer(section.version, installed)) {
+      reaches_installed = true;
+      continue;
+    }
+    if (update_version_is_newer(section.version, latest)) {
+      continue;
+    }
+    const bool repeated = std::any_of(selection.sections.begin(), selection.sections.end(),
+                                      [&section](const auto& kept) { return same_version(kept.version, section.version); });
+    if (!repeated) {
+      selection.sections.push_back(section);
+    }
+  }
+  std::stable_sort(selection.sections.begin(), selection.sections.end(),
+                   [](const auto& a, const auto& b) { return update_version_is_newer(a.version, b.version); });
+  if (oldest != nullptr && version_follows(installed, oldest->version)) {
+    reaches_installed = true;
+  }
+  if (!selection.sections.empty() && !reaches_installed) {
+    selection.more_versions = true;
+  }
+  const auto cap = static_cast<std::size_t>(std::max(max_versions, 1));
+  if (selection.sections.size() > cap) {
+    selection.sections.resize(cap);
+    selection.more_versions = true;
+  }
+  return selection;
+}
+
+QString release_notes_date_text(const QDate& date, const QLocale& locale) {
+  if (!date.isValid()) {
+    return {};
+  }
+  // The long format without its weekday: "dddd, MMMM d, yyyy" becomes "MMMM d, yyyy",
+  // "yyyy年M月d日dddd" becomes "yyyy年M月d日". The separator after the weekday goes with it.
+  auto format = locale.dateFormat(QLocale::LongFormat);
+  static const QRegularExpression weekday(QStringLiteral(R"(d{4}[\s,\x{060C}]*)"));
+  format.remove(weekday);
+  static const QRegularExpression trailing(QStringLiteral(R"([\s,\x{060C}]+$)"));
+  format.remove(trailing);
+  if (!format.contains(QLatin1Char('y'))) {
+    return locale.toString(date, QLocale::ShortFormat);
+  }
+  return locale.toString(date, format.trimmed());
+}
+
+QUrl release_notes_url() {
+  auto url = update_manifest_url().resolved(QUrl(QString::fromLatin1(kReleaseNotesFilePath)));
+  url.setQuery(QString());
+  url.setFragment(QString());
+  return url;
+}
+
+void request_release_notes(QObject* owner, const QString& installed, const QString& latest, const QString& language,
+                           ReleaseNotesCallback callback, int timeout_ms) {
+  if (owner == nullptr || !callback) {
+    return;
+  }
+  struct Fetch {
+    ReleaseNotesCallback callback;
+    QString installed;
+    QString latest;
+    QString language;
+    bool done{false};
+    QPointer<QNetworkAccessManager> manager;
+  };
+  auto fetch = std::make_shared<Fetch>();
+  fetch->callback = std::move(callback);
+  fetch->installed = installed;
+  fetch->latest = latest;
+  fetch->language = language;
+
+  // Called once: with the body, or with nothing on any failure.
+  const auto finish = [fetch](const std::optional<QByteArray>& body) {
+    if (fetch->done) {
+      return;
+    }
+    fetch->done = true;
+    ReleaseNotesResult result;
+    if (body.has_value()) {
+      result.selection =
+          select_release_notes(parse_update_info(*body, fetch->language), fetch->installed, fetch->latest);
+      result.loaded = !result.selection.sections.empty();
+    }
+    if (fetch->manager != nullptr) {
+      fetch->manager->deleteLater();
+    }
+    auto callback_copy = std::move(fetch->callback);
+    callback_copy(std::move(result));
+  };
+
+  // One deadline for the lookup and the download: the prompt never waits long.
+  QTimer::singleShot(timeout_ms, owner, [finish] { finish(std::nullopt); });
+
+  const QPointer<QObject> owner_guard(owner);
+  const auto url = release_notes_url();
+  resolve_host_first(owner, url.host(), [owner_guard, fetch, finish, url, timeout_ms](bool resolved) {
+    if (owner_guard == nullptr || fetch->done) {
+      return;
+    }
+    if (!resolved) {
+      finish(std::nullopt);
+      return;
+    }
+    auto* manager = new QNetworkAccessManager(owner_guard.data());
+    fetch->manager = manager;
+    QNetworkRequest request(url);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+    request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
+    request.setTransferTimeout(timeout_ms);
+    auto* reply = manager->get(request);
+    auto too_large = std::make_shared<bool>(false);
+    // Anything over the cap is not the notes file: stop reading and fail.
+    QObject::connect(reply, &QNetworkReply::downloadProgress, owner_guard.data(),
+                     [reply, too_large](qint64 received, qint64 total) {
+                       if (received > kReleaseNotesMaxBytes || total > kReleaseNotesMaxBytes) {
+                         *too_large = true;
+                         reply->abort();
+                       }
+                     });
+    QObject::connect(reply, &QNetworkReply::finished, owner_guard.data(), [reply, finish, too_large] {
+      reply->deleteLater();
+      if (*too_large || reply->error() != QNetworkReply::NoError) {
+        finish(std::nullopt);
+        return;
+      }
+      auto body = reply->read(kReleaseNotesMaxBytes + 1);
+      if (body.size() > kReleaseNotesMaxBytes) {
+        finish(std::nullopt);
+        return;
+      }
+      finish(std::move(body));
+    });
+  });
 }
 
 }  // namespace patchy::ui

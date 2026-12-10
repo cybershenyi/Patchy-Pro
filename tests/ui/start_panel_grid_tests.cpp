@@ -2318,7 +2318,7 @@ void ui_home_screen_tab_moves_focus_between_its_controls() {
   // outlined (Qt selects its text for that) the moment its label is reached, and only then.
   const auto walk = [&](Qt::KeyboardModifiers modifiers) {
     QList<QWidget*> stops;
-    for (int step = 0; step < 16; ++step) {
+    for (int step = 0; step < 20; ++step) {
       auto* focus = press(modifiers);
       CHECK(focus != nullptr && parts.panel->isAncestorOf(focus));
       CHECK(!window.panels_hidden() && !hide_panels->isChecked());
@@ -2343,9 +2343,13 @@ void ui_home_screen_tab_moves_focus_between_its_controls() {
     std::cout << ' ' << stop->objectName().toStdString();
   }
   std::cout << "\n";
-  // The pair, the recent files, the header's links, New and Open (Clipboard is off with no
-  // image on the clipboard), Clear, and the filter again.
-  CHECK(forward == (QList<QWidget*>{parts.list_button, parts.list, credit, home, new_button, open, clear, parts.filter}));
+  // Sort and its direction (GitHub issue 793), the pair, the recent files, the header's links,
+  // New and Open (Clipboard is off with no image on the clipboard), Clear, and the filter again.
+  auto* sort = window.findChild<QToolButton*>(QStringLiteral("startPanelRecentSortButton"));
+  auto* direction = window.findChild<QToolButton*>(QStringLiteral("startPanelRecentSortDirectionButton"));
+  CHECK(sort != nullptr && direction != nullptr);
+  CHECK(forward == (QList<QWidget*>{sort, direction, parts.list_button, parts.list, credit, home, new_button, open,
+                                    clear, parts.filter}));
   CHECK(activated == QStringList({QStringLiteral("https://rtsoft.com"),
                                   QStringLiteral("https://github.com/SethRobinson/Patchy")}));
   // Shift+Tab walks the same stops backwards.
@@ -4402,7 +4406,10 @@ void ui_home_screen_arrow_keys_and_enter_open_recent_files() {
     CHECK(!shows_selected(2));
     parts.list->setCurrentRow(-1);
 
+    // From the filter: Sort, its direction (GitHub issue 793), the List and Grid pair, the list.
     parts.filter->setFocus(Qt::OtherFocusReason);
+    key(Qt::Key_Tab);
+    key(Qt::Key_Tab);
     key(Qt::Key_Tab);
     key(Qt::Key_Tab);
     CHECK(QApplication::focusWidget() == parts.list);
@@ -4476,7 +4483,9 @@ void ui_home_screen_arrow_keys_and_enter_open_recent_files() {
     CHECK(process_events_until([&] { return window.focusWidget() == parts.filter; }));
     window.activateWindow();
     CHECK(process_events_until([&] { return QApplication::focusWidget() == parts.filter; }));
-    key(Qt::Key_Tab);
+    key(Qt::Key_Tab);  // Sort
+    key(Qt::Key_Tab);  // its direction
+    key(Qt::Key_Tab);  // the List and Grid pair
     key(Qt::Key_Tab);
     CHECK(QApplication::focusWidget() == parts.list && parts.list->currentRow() == 0);
     CHECK(parts.list->item(0)->data(kRecentPathRole).toString() == kept_path);
@@ -4485,8 +4494,9 @@ void ui_home_screen_arrow_keys_and_enter_open_recent_files() {
     parts.filter->setFocus(Qt::OtherFocusReason);
     parts.filter->setText(QStringLiteral("zzz-no-such-file"));
     QApplication::processEvents();
-    key(Qt::Key_Tab);
-    key(Qt::Key_Tab);
+    for (int stop = 0; stop < 4; ++stop) {  // Sort, its direction, the pair, then past the list
+      key(Qt::Key_Tab);
+    }
     CHECK(QApplication::focusWidget() != parts.list);
     CHECK(!window.panels_hidden());
   }

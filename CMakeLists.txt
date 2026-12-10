@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.26)
 
 project(
   Patchy
-  VERSION 1.49.79
+  VERSION 1.50.80
   DESCRIPTION "A native, PSD-oriented image editor foundation"
   LANGUAGES CXX
 )
@@ -1853,6 +1853,8 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       src/ui/selection_outline.cpp
       src/ui/recent_file_list.hpp
       src/ui/recent_file_list.cpp
+      src/ui/recent_file_sort.hpp
+      src/ui/recent_file_sort.cpp
       src/ui/recent_thumbnails.hpp
       src/ui/recent_thumbnails.cpp
       src/ui/recent_thumbnail_sources.hpp
@@ -1941,6 +1943,8 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       src/ui/single_instance.cpp
       src/ui/update_checker.hpp
       src/ui/update_checker.cpp
+      src/ui/update_available_dialog.hpp
+      src/ui/update_available_dialog.cpp
       src/ui/update_installer.hpp
       src/ui/update_installer.cpp
       src/ui/host_resolve.hpp
@@ -3103,6 +3107,7 @@ if(PATCHY_BUILD_TESTS)
       tests/ui/scripting_tests_color_formats.cpp
       tests/ui/scripting_tests_manager_automation.cpp
       tests/ui/script_pixel_io_tests.cpp
+      tests/ui/scripting_tests_canvas_window.cpp
       tests/ui/script_move_tests.cpp
       tests/ui/document_recovery_tests.cpp
       tests/ui/mcp_tests.cpp
@@ -3111,6 +3116,7 @@ if(PATCHY_BUILD_TESTS)
       tests/ui/openai_images_tests.cpp
       tests/ui/unicode_path_tests.cpp
       tests/ui/start_panel_grid_tests.cpp
+      tests/ui/start_panel_sort_tests.cpp
       tests/ui/legacy_plugin_tests.cpp
       tests/ui/gegl_filter_tests.cpp
       tests/ui/gmic_tests.cpp

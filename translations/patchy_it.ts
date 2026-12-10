@@ -43449,6 +43449,86 @@ Trattini · riferimento</translation>
         <source>Could not move the file to Trash.</source>
         <translation>Impossibile spostare il file nel cestino.</translation>
     </message>
+    <message>
+        <source>Name</source>
+        <comment>Recent Files sort order: by file name</comment>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <comment>Recent Files sort order: by file extension</comment>
+        <translation>Tipo</translation>
+    </message>
+    <message>
+        <source>File size</source>
+        <comment>Recent Files sort order: by size in bytes</comment>
+        <translation>Dimensione file</translation>
+    </message>
+    <message>
+        <source>Recent</source>
+        <comment>Recent Files sort order: by when the file was last opened</comment>
+        <translation>Recenti</translation>
+    </message>
+    <message>
+        <source>Sort: %1</source>
+        <translation>Ordina: %1</translation>
+    </message>
+    <message>
+        <source>Sort the recent files</source>
+        <translation>Ordina i file recenti</translation>
+    </message>
+    <message>
+        <source>Z to A</source>
+        <translation>Z-A</translation>
+    </message>
+    <message>
+        <source>A to Z</source>
+        <translation>A-Z</translation>
+    </message>
+    <message>
+        <source>Smallest first</source>
+        <translation>Prima i più piccoli</translation>
+    </message>
+    <message>
+        <source>Largest first</source>
+        <translation>Prima i più grandi</translation>
+    </message>
+    <message>
+        <source>Oldest first</source>
+        <translation>Prima i meno recenti</translation>
+    </message>
+    <message>
+        <source>Newest first</source>
+        <translation>Prima i più recenti</translation>
+    </message>
+    <message>
+        <source>%1. Click to reverse the order.</source>
+        <translation>%1. Fai clic per invertire l&apos;ordine.</translation>
+    </message>
+    <message>
+        <source>Sort direction: %1</source>
+        <translation>Direzione ordinamento: %1</translation>
+    </message>
+    <message>
+        <source>%1 B</source>
+        <translation>%1 B</translation>
+    </message>
+    <message>
+        <source>%1 KB</source>
+        <translation>%1 KB</translation>
+    </message>
+    <message>
+        <source>%1 MB</source>
+        <translation>%1 MB</translation>
+    </message>
+    <message>
+        <source>%1 GB</source>
+        <translation>%1 GB</translation>
+    </message>
+    <message>
+        <source>%1 TB</source>
+        <translation>%1 TB</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::StatusDocumentInfoLabel</name>
@@ -43664,6 +43744,41 @@ Trattini · riferimento</translation>
     <message>
         <source>%1 x %2, live</source>
         <translation>%1 x %2, in tempo reale</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::UpdateAvailableDialog</name>
+    <message>
+        <source>Version %1</source>
+        <translation>Versione %1</translation>
+    </message>
+    <message>
+        <source>Version %1 - %2</source>
+        <translation>Versione %1 - %2</translation>
+    </message>
+    <message>
+        <source>Older versions are in the full release notes.</source>
+        <translation>Le versioni precedenti sono nelle note di rilascio complete.</translation>
+    </message>
+    <message>
+        <source>Update Available</source>
+        <translation>Aggiornamento disponibile</translation>
+    </message>
+    <message>
+        <source>What&apos;s New</source>
+        <translation>Novità</translation>
+    </message>
+    <message>
+        <source>Loading release notes...</source>
+        <translation>Caricamento delle note di rilascio...</translation>
+    </message>
+    <message>
+        <source>All release notes</source>
+        <translation>Tutte le note di rilascio</translation>
+    </message>
+    <message>
+        <source>Release notes could not be loaded.</source>
+        <translation>Impossibile caricare le note di rilascio.</translation>
     </message>
 </context>
 </TS>

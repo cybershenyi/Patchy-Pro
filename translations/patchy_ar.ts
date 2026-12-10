@@ -44037,6 +44037,86 @@ Dashed · reference</source>
         <source>Could not move the file to Trash.</source>
         <translation>تعذر نقل الملف إلى سلة المهملات.</translation>
     </message>
+    <message>
+        <source>Name</source>
+        <comment>Recent Files sort order: by file name</comment>
+        <translation>الاسم</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <comment>Recent Files sort order: by file extension</comment>
+        <translation>النوع</translation>
+    </message>
+    <message>
+        <source>File size</source>
+        <comment>Recent Files sort order: by size in bytes</comment>
+        <translation>حجم الملف</translation>
+    </message>
+    <message>
+        <source>Recent</source>
+        <comment>Recent Files sort order: by when the file was last opened</comment>
+        <translation>الأحدث</translation>
+    </message>
+    <message>
+        <source>Sort: %1</source>
+        <translation>الترتيب: %1</translation>
+    </message>
+    <message>
+        <source>Sort the recent files</source>
+        <translation>ترتيب الملفات الأخيرة</translation>
+    </message>
+    <message>
+        <source>Z to A</source>
+        <translation>من ي إلى أ</translation>
+    </message>
+    <message>
+        <source>A to Z</source>
+        <translation>من أ إلى ي</translation>
+    </message>
+    <message>
+        <source>Smallest first</source>
+        <translation>الأصغر أولًا</translation>
+    </message>
+    <message>
+        <source>Largest first</source>
+        <translation>الأكبر أولًا</translation>
+    </message>
+    <message>
+        <source>Oldest first</source>
+        <translation>الأقدم أولًا</translation>
+    </message>
+    <message>
+        <source>Newest first</source>
+        <translation>الأحدث أولًا</translation>
+    </message>
+    <message>
+        <source>%1. Click to reverse the order.</source>
+        <translation>%1. انقر لعكس الترتيب.</translation>
+    </message>
+    <message>
+        <source>Sort direction: %1</source>
+        <translation>اتجاه الترتيب: %1</translation>
+    </message>
+    <message>
+        <source>%1 B</source>
+        <translation>%1 بايت</translation>
+    </message>
+    <message>
+        <source>%1 KB</source>
+        <translation>%1 ك.ب</translation>
+    </message>
+    <message>
+        <source>%1 MB</source>
+        <translation>%1 م.ب</translation>
+    </message>
+    <message>
+        <source>%1 GB</source>
+        <translation>%1 ج.ب</translation>
+    </message>
+    <message>
+        <source>%1 TB</source>
+        <translation>%1 ت.ب</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::StatusDocumentInfoLabel</name>
@@ -44256,6 +44336,41 @@ Dashed · reference</source>
     <message>
         <source>%1 x %2, live</source>
         <translation>%1 x %2، مباشر</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::UpdateAvailableDialog</name>
+    <message>
+        <source>Version %1</source>
+        <translation>الإصدار %1</translation>
+    </message>
+    <message>
+        <source>Version %1 - %2</source>
+        <translation>الإصدار %1 - %2</translation>
+    </message>
+    <message>
+        <source>Older versions are in the full release notes.</source>
+        <translation>الإصدارات الأقدم موجودة في ملاحظات الإصدار الكاملة.</translation>
+    </message>
+    <message>
+        <source>Update Available</source>
+        <translation>يتوفر تحديث</translation>
+    </message>
+    <message>
+        <source>What&apos;s New</source>
+        <translation>ما الجديد</translation>
+    </message>
+    <message>
+        <source>Loading release notes...</source>
+        <translation>جارٍ تحميل ملاحظات الإصدار...</translation>
+    </message>
+    <message>
+        <source>All release notes</source>
+        <translation>كل ملاحظات الإصدار</translation>
+    </message>
+    <message>
+        <source>Release notes could not be loaded.</source>
+        <translation>تعذر تحميل ملاحظات الإصدار.</translation>
     </message>
 </context>
 </TS>

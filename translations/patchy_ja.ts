@@ -43302,6 +43302,86 @@ Dashed · reference</source>
         <source>Could not move the file to Trash.</source>
         <translation>ファイルをゴミ箱に入れられませんでした。</translation>
     </message>
+    <message>
+        <source>Name</source>
+        <comment>Recent Files sort order: by file name</comment>
+        <translation>名前</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <comment>Recent Files sort order: by file extension</comment>
+        <translation>種類</translation>
+    </message>
+    <message>
+        <source>File size</source>
+        <comment>Recent Files sort order: by size in bytes</comment>
+        <translation>ファイルサイズ</translation>
+    </message>
+    <message>
+        <source>Recent</source>
+        <comment>Recent Files sort order: by when the file was last opened</comment>
+        <translation>最近使用した順</translation>
+    </message>
+    <message>
+        <source>Sort: %1</source>
+        <translation>並べ替え: %1</translation>
+    </message>
+    <message>
+        <source>Sort the recent files</source>
+        <translation>最近使用したファイルを並べ替え</translation>
+    </message>
+    <message>
+        <source>Z to A</source>
+        <translation>Z から A</translation>
+    </message>
+    <message>
+        <source>A to Z</source>
+        <translation>A から Z</translation>
+    </message>
+    <message>
+        <source>Smallest first</source>
+        <translation>小さい順</translation>
+    </message>
+    <message>
+        <source>Largest first</source>
+        <translation>大きい順</translation>
+    </message>
+    <message>
+        <source>Oldest first</source>
+        <translation>古い順</translation>
+    </message>
+    <message>
+        <source>Newest first</source>
+        <translation>新しい順</translation>
+    </message>
+    <message>
+        <source>%1. Click to reverse the order.</source>
+        <translation>%1。クリックすると順序を逆にします。</translation>
+    </message>
+    <message>
+        <source>Sort direction: %1</source>
+        <translation>並べ替えの向き: %1</translation>
+    </message>
+    <message>
+        <source>%1 B</source>
+        <translation>%1 B</translation>
+    </message>
+    <message>
+        <source>%1 KB</source>
+        <translation>%1 KB</translation>
+    </message>
+    <message>
+        <source>%1 MB</source>
+        <translation>%1 MB</translation>
+    </message>
+    <message>
+        <source>%1 GB</source>
+        <translation>%1 GB</translation>
+    </message>
+    <message>
+        <source>%1 TB</source>
+        <translation>%1 TB</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::StatusDocumentInfoLabel</name>
@@ -43516,6 +43596,41 @@ Dashed · reference</source>
     <message>
         <source>Wrap the image by half its size so the seams land in the middle for painting over. Press again to shift them back to the edges.</source>
         <translation>画像を半分ずらして巻き込み、シームを中央に移動させて塗りつぶしやすくします。もう一度押すと端に戻ります。</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::UpdateAvailableDialog</name>
+    <message>
+        <source>Version %1</source>
+        <translation>バージョン %1</translation>
+    </message>
+    <message>
+        <source>Version %1 - %2</source>
+        <translation>バージョン %1 - %2</translation>
+    </message>
+    <message>
+        <source>Older versions are in the full release notes.</source>
+        <translation>それより前のバージョンはすべてのリリースノートでご覧いただけます。</translation>
+    </message>
+    <message>
+        <source>Update Available</source>
+        <translation>更新があります</translation>
+    </message>
+    <message>
+        <source>What&apos;s New</source>
+        <translation>新機能</translation>
+    </message>
+    <message>
+        <source>Loading release notes...</source>
+        <translation>リリースノートを読み込んでいます...</translation>
+    </message>
+    <message>
+        <source>All release notes</source>
+        <translation>すべてのリリースノート</translation>
+    </message>
+    <message>
+        <source>Release notes could not be loaded.</source>
+        <translation>リリースノートを読み込めませんでした。</translation>
     </message>
 </context>
 </TS>

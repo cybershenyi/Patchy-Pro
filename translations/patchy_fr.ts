@@ -43449,6 +43449,86 @@ Tirets · référence</translation>
         <source>Could not move the file to Trash.</source>
         <translation>Impossible de placer le fichier dans la corbeille.</translation>
     </message>
+    <message>
+        <source>Name</source>
+        <comment>Recent Files sort order: by file name</comment>
+        <translation>Nom</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <comment>Recent Files sort order: by file extension</comment>
+        <translation>Type</translation>
+    </message>
+    <message>
+        <source>File size</source>
+        <comment>Recent Files sort order: by size in bytes</comment>
+        <translation>Taille du fichier</translation>
+    </message>
+    <message>
+        <source>Recent</source>
+        <comment>Recent Files sort order: by when the file was last opened</comment>
+        <translation>Récents</translation>
+    </message>
+    <message>
+        <source>Sort: %1</source>
+        <translation>Trier : %1</translation>
+    </message>
+    <message>
+        <source>Sort the recent files</source>
+        <translation>Trier les fichiers récents</translation>
+    </message>
+    <message>
+        <source>Z to A</source>
+        <translation>Z à A</translation>
+    </message>
+    <message>
+        <source>A to Z</source>
+        <translation>A à Z</translation>
+    </message>
+    <message>
+        <source>Smallest first</source>
+        <translation>Plus petits d&apos;abord</translation>
+    </message>
+    <message>
+        <source>Largest first</source>
+        <translation>Plus grands d&apos;abord</translation>
+    </message>
+    <message>
+        <source>Oldest first</source>
+        <translation>Plus anciens d&apos;abord</translation>
+    </message>
+    <message>
+        <source>Newest first</source>
+        <translation>Plus récents d&apos;abord</translation>
+    </message>
+    <message>
+        <source>%1. Click to reverse the order.</source>
+        <translation>%1. Cliquez pour inverser l&apos;ordre.</translation>
+    </message>
+    <message>
+        <source>Sort direction: %1</source>
+        <translation>Sens du tri : %1</translation>
+    </message>
+    <message>
+        <source>%1 B</source>
+        <translation>%1 o</translation>
+    </message>
+    <message>
+        <source>%1 KB</source>
+        <translation>%1 Ko</translation>
+    </message>
+    <message>
+        <source>%1 MB</source>
+        <translation>%1 Mo</translation>
+    </message>
+    <message>
+        <source>%1 GB</source>
+        <translation>%1 Go</translation>
+    </message>
+    <message>
+        <source>%1 TB</source>
+        <translation>%1 To</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::StatusDocumentInfoLabel</name>
@@ -43664,6 +43744,41 @@ Tirets · référence</translation>
     <message>
         <source>%1 x %2, live</source>
         <translation>%1 x %2, en direct</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::UpdateAvailableDialog</name>
+    <message>
+        <source>Version %1</source>
+        <translation>Version %1</translation>
+    </message>
+    <message>
+        <source>Version %1 - %2</source>
+        <translation>Version %1 - %2</translation>
+    </message>
+    <message>
+        <source>Older versions are in the full release notes.</source>
+        <translation>Les versions plus anciennes figurent dans les notes de version complètes.</translation>
+    </message>
+    <message>
+        <source>Update Available</source>
+        <translation>Mise à jour disponible</translation>
+    </message>
+    <message>
+        <source>What&apos;s New</source>
+        <translation>Nouveautés</translation>
+    </message>
+    <message>
+        <source>Loading release notes...</source>
+        <translation>Chargement des notes de version...</translation>
+    </message>
+    <message>
+        <source>All release notes</source>
+        <translation>Toutes les notes de version</translation>
+    </message>
+    <message>
+        <source>Release notes could not be loaded.</source>
+        <translation>Impossible de charger les notes de version.</translation>
     </message>
 </context>
 </TS>

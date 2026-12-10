@@ -43302,6 +43302,86 @@ Dashed · reference</source>
         <source>Could not move the file to Trash.</source>
         <translation>파일을 휴지통으로 옮길 수 없습니다.</translation>
     </message>
+    <message>
+        <source>Name</source>
+        <comment>Recent Files sort order: by file name</comment>
+        <translation>이름</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <comment>Recent Files sort order: by file extension</comment>
+        <translation>형식</translation>
+    </message>
+    <message>
+        <source>File size</source>
+        <comment>Recent Files sort order: by size in bytes</comment>
+        <translation>파일 크기</translation>
+    </message>
+    <message>
+        <source>Recent</source>
+        <comment>Recent Files sort order: by when the file was last opened</comment>
+        <translation>최근 사용</translation>
+    </message>
+    <message>
+        <source>Sort: %1</source>
+        <translation>정렬: %1</translation>
+    </message>
+    <message>
+        <source>Sort the recent files</source>
+        <translation>최근 파일 정렬</translation>
+    </message>
+    <message>
+        <source>Z to A</source>
+        <translation>Z에서 A</translation>
+    </message>
+    <message>
+        <source>A to Z</source>
+        <translation>A에서 Z</translation>
+    </message>
+    <message>
+        <source>Smallest first</source>
+        <translation>작은 파일 먼저</translation>
+    </message>
+    <message>
+        <source>Largest first</source>
+        <translation>큰 파일 먼저</translation>
+    </message>
+    <message>
+        <source>Oldest first</source>
+        <translation>오래된 항목 먼저</translation>
+    </message>
+    <message>
+        <source>Newest first</source>
+        <translation>최신 항목 먼저</translation>
+    </message>
+    <message>
+        <source>%1. Click to reverse the order.</source>
+        <translation>%1. 클릭하면 순서가 반대로 바뀝니다.</translation>
+    </message>
+    <message>
+        <source>Sort direction: %1</source>
+        <translation>정렬 방향: %1</translation>
+    </message>
+    <message>
+        <source>%1 B</source>
+        <translation>%1 B</translation>
+    </message>
+    <message>
+        <source>%1 KB</source>
+        <translation>%1 KB</translation>
+    </message>
+    <message>
+        <source>%1 MB</source>
+        <translation>%1 MB</translation>
+    </message>
+    <message>
+        <source>%1 GB</source>
+        <translation>%1 GB</translation>
+    </message>
+    <message>
+        <source>%1 TB</source>
+        <translation>%1 TB</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::StatusDocumentInfoLabel</name>
@@ -43516,6 +43596,41 @@ Dashed · reference</source>
     <message>
         <source>%1 x %2, live</source>
         <translation>%1 x %2, 라이브</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::UpdateAvailableDialog</name>
+    <message>
+        <source>Version %1</source>
+        <translation>버전 %1</translation>
+    </message>
+    <message>
+        <source>Version %1 - %2</source>
+        <translation>버전 %1 - %2</translation>
+    </message>
+    <message>
+        <source>Older versions are in the full release notes.</source>
+        <translation>이전 버전은 전체 릴리스 노트에서 볼 수 있습니다.</translation>
+    </message>
+    <message>
+        <source>Update Available</source>
+        <translation>업데이트 가능</translation>
+    </message>
+    <message>
+        <source>What&apos;s New</source>
+        <translation>새로운 기능</translation>
+    </message>
+    <message>
+        <source>Loading release notes...</source>
+        <translation>릴리스 노트를 불러오는 중...</translation>
+    </message>
+    <message>
+        <source>All release notes</source>
+        <translation>모든 릴리스 노트</translation>
+    </message>
+    <message>
+        <source>Release notes could not be loaded.</source>
+        <translation>릴리스 노트를 불러올 수 없습니다.</translation>
     </message>
 </context>
 </TS>

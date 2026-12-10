@@ -43449,6 +43449,86 @@ Tracejada · referência</translation>
         <source>Could not move the file to Trash.</source>
         <translation>Não foi possível mover o arquivo para a lixeira.</translation>
     </message>
+    <message>
+        <source>Name</source>
+        <comment>Recent Files sort order: by file name</comment>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <comment>Recent Files sort order: by file extension</comment>
+        <translation>Tipo</translation>
+    </message>
+    <message>
+        <source>File size</source>
+        <comment>Recent Files sort order: by size in bytes</comment>
+        <translation>Tamanho do arquivo</translation>
+    </message>
+    <message>
+        <source>Recent</source>
+        <comment>Recent Files sort order: by when the file was last opened</comment>
+        <translation>Recentes</translation>
+    </message>
+    <message>
+        <source>Sort: %1</source>
+        <translation>Ordenar: %1</translation>
+    </message>
+    <message>
+        <source>Sort the recent files</source>
+        <translation>Ordenar os arquivos recentes</translation>
+    </message>
+    <message>
+        <source>Z to A</source>
+        <translation>Z a A</translation>
+    </message>
+    <message>
+        <source>A to Z</source>
+        <translation>A a Z</translation>
+    </message>
+    <message>
+        <source>Smallest first</source>
+        <translation>Menores primeiro</translation>
+    </message>
+    <message>
+        <source>Largest first</source>
+        <translation>Maiores primeiro</translation>
+    </message>
+    <message>
+        <source>Oldest first</source>
+        <translation>Mais antigos primeiro</translation>
+    </message>
+    <message>
+        <source>Newest first</source>
+        <translation>Mais recentes primeiro</translation>
+    </message>
+    <message>
+        <source>%1. Click to reverse the order.</source>
+        <translation>%1. Clique para inverter a ordem.</translation>
+    </message>
+    <message>
+        <source>Sort direction: %1</source>
+        <translation>Direção da ordem: %1</translation>
+    </message>
+    <message>
+        <source>%1 B</source>
+        <translation>%1 B</translation>
+    </message>
+    <message>
+        <source>%1 KB</source>
+        <translation>%1 KB</translation>
+    </message>
+    <message>
+        <source>%1 MB</source>
+        <translation>%1 MB</translation>
+    </message>
+    <message>
+        <source>%1 GB</source>
+        <translation>%1 GB</translation>
+    </message>
+    <message>
+        <source>%1 TB</source>
+        <translation>%1 TB</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::StatusDocumentInfoLabel</name>
@@ -43664,6 +43744,41 @@ Tracejada · referência</translation>
     <message>
         <source>%1 x %2, live</source>
         <translation>%1 x %2, ativo</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::UpdateAvailableDialog</name>
+    <message>
+        <source>Version %1</source>
+        <translation>Versão %1</translation>
+    </message>
+    <message>
+        <source>Version %1 - %2</source>
+        <translation>Versão %1 - %2</translation>
+    </message>
+    <message>
+        <source>Older versions are in the full release notes.</source>
+        <translation>As versões anteriores estão nas notas de versão completas.</translation>
+    </message>
+    <message>
+        <source>Update Available</source>
+        <translation>Atualização disponível</translation>
+    </message>
+    <message>
+        <source>What&apos;s New</source>
+        <translation>Novidades</translation>
+    </message>
+    <message>
+        <source>Loading release notes...</source>
+        <translation>Carregando notas de versão...</translation>
+    </message>
+    <message>
+        <source>All release notes</source>
+        <translation>Todas as notas de versão</translation>
+    </message>
+    <message>
+        <source>Release notes could not be loaded.</source>
+        <translation>Não foi possível carregar as notas de versão.</translation>
     </message>
 </context>
 </TS>

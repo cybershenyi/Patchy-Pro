@@ -43449,6 +43449,86 @@ Gestrichelt · Referenz</translation>
         <source>Could not move the file to Trash.</source>
         <translation>Die Datei konnte nicht in den Papierkorb verschoben werden.</translation>
     </message>
+    <message>
+        <source>Name</source>
+        <comment>Recent Files sort order: by file name</comment>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <comment>Recent Files sort order: by file extension</comment>
+        <translation>Typ</translation>
+    </message>
+    <message>
+        <source>File size</source>
+        <comment>Recent Files sort order: by size in bytes</comment>
+        <translation>Dateigröße</translation>
+    </message>
+    <message>
+        <source>Recent</source>
+        <comment>Recent Files sort order: by when the file was last opened</comment>
+        <translation>Zuletzt geöffnet</translation>
+    </message>
+    <message>
+        <source>Sort: %1</source>
+        <translation>Sortieren: %1</translation>
+    </message>
+    <message>
+        <source>Sort the recent files</source>
+        <translation>Zuletzt verwendete Dateien sortieren</translation>
+    </message>
+    <message>
+        <source>Z to A</source>
+        <translation>Z bis A</translation>
+    </message>
+    <message>
+        <source>A to Z</source>
+        <translation>A bis Z</translation>
+    </message>
+    <message>
+        <source>Smallest first</source>
+        <translation>Kleinste zuerst</translation>
+    </message>
+    <message>
+        <source>Largest first</source>
+        <translation>Größte zuerst</translation>
+    </message>
+    <message>
+        <source>Oldest first</source>
+        <translation>Älteste zuerst</translation>
+    </message>
+    <message>
+        <source>Newest first</source>
+        <translation>Neueste zuerst</translation>
+    </message>
+    <message>
+        <source>%1. Click to reverse the order.</source>
+        <translation>%1. Klicken, um die Reihenfolge umzukehren.</translation>
+    </message>
+    <message>
+        <source>Sort direction: %1</source>
+        <translation>Sortierrichtung: %1</translation>
+    </message>
+    <message>
+        <source>%1 B</source>
+        <translation>%1 B</translation>
+    </message>
+    <message>
+        <source>%1 KB</source>
+        <translation>%1 KB</translation>
+    </message>
+    <message>
+        <source>%1 MB</source>
+        <translation>%1 MB</translation>
+    </message>
+    <message>
+        <source>%1 GB</source>
+        <translation>%1 GB</translation>
+    </message>
+    <message>
+        <source>%1 TB</source>
+        <translation>%1 TB</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::StatusDocumentInfoLabel</name>
@@ -43664,6 +43744,41 @@ Gestrichelt · Referenz</translation>
     <message>
         <source>%1 x %2, live</source>
         <translation>%1 x %2, live</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::UpdateAvailableDialog</name>
+    <message>
+        <source>Version %1</source>
+        <translation>Version %1</translation>
+    </message>
+    <message>
+        <source>Version %1 - %2</source>
+        <translation>Version %1 - %2</translation>
+    </message>
+    <message>
+        <source>Older versions are in the full release notes.</source>
+        <translation>Ältere Versionen stehen in den vollständigen Versionshinweisen.</translation>
+    </message>
+    <message>
+        <source>Update Available</source>
+        <translation>Update verfügbar</translation>
+    </message>
+    <message>
+        <source>What&apos;s New</source>
+        <translation>Neuerungen</translation>
+    </message>
+    <message>
+        <source>Loading release notes...</source>
+        <translation>Versionshinweise werden geladen...</translation>
+    </message>
+    <message>
+        <source>All release notes</source>
+        <translation>Alle Versionshinweise</translation>
+    </message>
+    <message>
+        <source>Release notes could not be loaded.</source>
+        <translation>Die Versionshinweise konnten nicht geladen werden.</translation>
     </message>
 </context>
 </TS>

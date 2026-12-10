@@ -43596,6 +43596,86 @@ Kreski · odniesienie</translation>
         <source>Could not move the file to Trash.</source>
         <translation>Nie udało się przenieść pliku do kosza.</translation>
     </message>
+    <message>
+        <source>Name</source>
+        <comment>Recent Files sort order: by file name</comment>
+        <translation>Nazwa</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <comment>Recent Files sort order: by file extension</comment>
+        <translation>Typ</translation>
+    </message>
+    <message>
+        <source>File size</source>
+        <comment>Recent Files sort order: by size in bytes</comment>
+        <translation>Rozmiar pliku</translation>
+    </message>
+    <message>
+        <source>Recent</source>
+        <comment>Recent Files sort order: by when the file was last opened</comment>
+        <translation>Ostatnie</translation>
+    </message>
+    <message>
+        <source>Sort: %1</source>
+        <translation>Sortuj: %1</translation>
+    </message>
+    <message>
+        <source>Sort the recent files</source>
+        <translation>Sortuj ostatnie pliki</translation>
+    </message>
+    <message>
+        <source>Z to A</source>
+        <translation>Od Z do A</translation>
+    </message>
+    <message>
+        <source>A to Z</source>
+        <translation>Od A do Z</translation>
+    </message>
+    <message>
+        <source>Smallest first</source>
+        <translation>Najmniejsze najpierw</translation>
+    </message>
+    <message>
+        <source>Largest first</source>
+        <translation>Największe najpierw</translation>
+    </message>
+    <message>
+        <source>Oldest first</source>
+        <translation>Najstarsze najpierw</translation>
+    </message>
+    <message>
+        <source>Newest first</source>
+        <translation>Najnowsze najpierw</translation>
+    </message>
+    <message>
+        <source>%1. Click to reverse the order.</source>
+        <translation>%1. Kliknij, aby odwrócić kolejność.</translation>
+    </message>
+    <message>
+        <source>Sort direction: %1</source>
+        <translation>Kierunek sortowania: %1</translation>
+    </message>
+    <message>
+        <source>%1 B</source>
+        <translation>%1 B</translation>
+    </message>
+    <message>
+        <source>%1 KB</source>
+        <translation>%1 KB</translation>
+    </message>
+    <message>
+        <source>%1 MB</source>
+        <translation>%1 MB</translation>
+    </message>
+    <message>
+        <source>%1 GB</source>
+        <translation>%1 GB</translation>
+    </message>
+    <message>
+        <source>%1 TB</source>
+        <translation>%1 TB</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::StatusDocumentInfoLabel</name>
@@ -43812,6 +43892,41 @@ Kreski · odniesienie</translation>
     <message>
         <source>%1 x %2, live</source>
         <translation>%1 x %2, na żywo</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::UpdateAvailableDialog</name>
+    <message>
+        <source>Version %1</source>
+        <translation>Wersja %1</translation>
+    </message>
+    <message>
+        <source>Version %1 - %2</source>
+        <translation>Wersja %1 - %2</translation>
+    </message>
+    <message>
+        <source>Older versions are in the full release notes.</source>
+        <translation>Starsze wersje są w pełnych informacjach o wydaniach.</translation>
+    </message>
+    <message>
+        <source>Update Available</source>
+        <translation>Dostępna aktualizacja</translation>
+    </message>
+    <message>
+        <source>What&apos;s New</source>
+        <translation>Co nowego</translation>
+    </message>
+    <message>
+        <source>Loading release notes...</source>
+        <translation>Wczytywanie informacji o wydaniu...</translation>
+    </message>
+    <message>
+        <source>All release notes</source>
+        <translation>Wszystkie informacje o wydaniach</translation>
+    </message>
+    <message>
+        <source>Release notes could not be loaded.</source>
+        <translation>Nie udało się wczytać informacji o wydaniu.</translation>
     </message>
 </context>
 </TS>

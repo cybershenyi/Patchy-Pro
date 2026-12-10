@@ -43302,6 +43302,86 @@ Dashed · reference</source>
         <source>Could not move the file to Trash.</source>
         <translation>無法將檔案移到垃圾桶。</translation>
     </message>
+    <message>
+        <source>Name</source>
+        <comment>Recent Files sort order: by file name</comment>
+        <translation>名稱</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <comment>Recent Files sort order: by file extension</comment>
+        <translation>類型</translation>
+    </message>
+    <message>
+        <source>File size</source>
+        <comment>Recent Files sort order: by size in bytes</comment>
+        <translation>檔案大小</translation>
+    </message>
+    <message>
+        <source>Recent</source>
+        <comment>Recent Files sort order: by when the file was last opened</comment>
+        <translation>最近使用</translation>
+    </message>
+    <message>
+        <source>Sort: %1</source>
+        <translation>排序：%1</translation>
+    </message>
+    <message>
+        <source>Sort the recent files</source>
+        <translation>排序最近使用的檔案</translation>
+    </message>
+    <message>
+        <source>Z to A</source>
+        <translation>Z 到 A</translation>
+    </message>
+    <message>
+        <source>A to Z</source>
+        <translation>A 到 Z</translation>
+    </message>
+    <message>
+        <source>Smallest first</source>
+        <translation>由小到大</translation>
+    </message>
+    <message>
+        <source>Largest first</source>
+        <translation>由大到小</translation>
+    </message>
+    <message>
+        <source>Oldest first</source>
+        <translation>最舊的在前</translation>
+    </message>
+    <message>
+        <source>Newest first</source>
+        <translation>最新的在前</translation>
+    </message>
+    <message>
+        <source>%1. Click to reverse the order.</source>
+        <translation>%1。按一下可反轉順序。</translation>
+    </message>
+    <message>
+        <source>Sort direction: %1</source>
+        <translation>排序方向：%1</translation>
+    </message>
+    <message>
+        <source>%1 B</source>
+        <translation>%1 B</translation>
+    </message>
+    <message>
+        <source>%1 KB</source>
+        <translation>%1 KB</translation>
+    </message>
+    <message>
+        <source>%1 MB</source>
+        <translation>%1 MB</translation>
+    </message>
+    <message>
+        <source>%1 GB</source>
+        <translation>%1 GB</translation>
+    </message>
+    <message>
+        <source>%1 TB</source>
+        <translation>%1 TB</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::StatusDocumentInfoLabel</name>
@@ -43516,6 +43596,41 @@ Dashed · reference</source>
     <message>
         <source>%1 x %2, live</source>
         <translation>%1 x %2，即時</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::UpdateAvailableDialog</name>
+    <message>
+        <source>Version %1</source>
+        <translation>版本 %1</translation>
+    </message>
+    <message>
+        <source>Version %1 - %2</source>
+        <translation>版本 %1 - %2</translation>
+    </message>
+    <message>
+        <source>Older versions are in the full release notes.</source>
+        <translation>更早的版本請參閱完整的版本資訊。</translation>
+    </message>
+    <message>
+        <source>Update Available</source>
+        <translation>有可用的更新</translation>
+    </message>
+    <message>
+        <source>What&apos;s New</source>
+        <translation>新功能</translation>
+    </message>
+    <message>
+        <source>Loading release notes...</source>
+        <translation>正在載入版本資訊...</translation>
+    </message>
+    <message>
+        <source>All release notes</source>
+        <translation>所有版本資訊</translation>
+    </message>
+    <message>
+        <source>Release notes could not be loaded.</source>
+        <translation>無法載入版本資訊。</translation>
     </message>
 </context>
 </TS>

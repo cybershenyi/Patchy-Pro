@@ -54,6 +54,58 @@ button (`splashUpdateButton`) appears to the left of Close.
   build, `PATCHY_NO_UPDATE_CHECK=1`: no check runs), and for a caller that passes no
   callback.
 
+## Release notes in the prompt
+
+The prompt (`UpdateAvailableDialog`, `src/ui/update_available_dialog.cpp`; GitHub issue 794)
+keeps QMessageBox's object name `updateAvailableMessageBox` and the same buttons, and adds
+a read-only "What's New" box (`updateReleaseNotesBrowser`) and an "All release notes" link
+(`updateAllReleaseNotesLink`, `kAllReleaseNotesUrl`, always shown).
+
+- **The file.** `packaging/update_info.json`, resolved from the manifest's folder
+  (`release_notes_url`, `kReleaseNotesFilePath`), so `PATCHY_UPDATE_MANIFEST_URL` redirects it
+  too and no other server is contacted. It is fetched only when the prompt opens, never by the
+  plain startup check. Its path and keys are permanent from 1.51 on:
+  `{"format": 1, "releases": [{"version": "1.50", "date": "2026-12-09", "notes": {"en":
+  "<Markdown>"}}, ...]}`, newest first, the 10 newest published releases. `notes` keys are BCP 47
+  tags with a hyphen (`en`, `de`, `pt-BR`, `zh-CN`); only `en` is written today.
+  `scripts/release/write-update-info.ps1` writes it in the announcement step (release-process.md).
+- **Reading** (`parse_update_info`, pure). A body that is not a JSON object with a `releases`
+  array (empty, HTML, invalid UTF-8 or JSON) gives nothing. An entry that is not an object, has
+  no usable version, or has no notes in the chosen language is skipped and the rest kept; the
+  first of a repeated version wins. Unknown keys and a `format` above 1 are ignored, so a later
+  file still reads. Language: the UI language's full tag, then its base (`pt-BR`, `pt`), then
+  `en`, compared without case and with `_` read as `-`. The date is ISO; a missing or invalid one
+  leaves the heading without a date.
+- **Selection** (`select_release_notes`, pure): every version newer than the running one and
+  not newer than the manifest's, newest first, at most `kReleaseNotesMaxVersions` (10). The
+  closing line "Older versions are in the full release notes." appears when the cap cut some
+  or the file does not reach back to the running version (none of its versions is that one or
+  older, and its oldest is not the very next version).
+- **Timing and failures.** The prompt opens at once with "Loading release notes..." and never
+  waits. `request_release_notes` resolves the host first (host_resolve.hpp) and gives up after
+  `kReleaseNotesTimeoutMs` (6 s) for lookup and download together. A body over
+  `kReleaseNotesMaxBytes` (1 MB) is aborted. An unresolvable host, a refused connection, a
+  timeout, an HTTP error, an unusable file or nothing to show all read "Release notes could not
+  be loaded."; the link stays. Redirects follow the manifest's rule
+  (`NoLessSafeRedirectPolicy`). The request belongs to the dialog: closing it cancels it and
+  the callback never runs.
+- **Display.** One scroll box, a "Version N - date" heading per version with the date in the UI
+  language's long form without the weekday (`release_notes_date_text`), the body rendered as
+  GitHub Markdown with `MarkdownNoHTML`, links in the theme's `link_text`. No collapsible
+  sections. Links open in the browser (http and https only; relative ones against the
+  repository on GitHub), never inside the box. `ReleaseNotesBrowser` loads no resource at all,
+  so an image or a `file://` or UNC path in the notes reads nothing (AGENTS.md, network paths).
+- **Tests:** `ui_update_info_` (parser, language, the committed file against
+  `latest_version.json`), `ui_update_release_notes_` (selection, dates, URL, every download
+  failure, no resources), `ui_update_available_dialog_shows_release_notes`,
+  `ui_update_available_dialog_release_notes_failure` and
+  `ui_update_available_dialog_capture_with_repository_notes` (a loopback `ManifestServer`
+  serves the file; the last renders the committed notes for review).
+  `scripts\release\write-update-info.test.ps1` covers the release script.
+  `PATCHY_TEST_CAPTURE_HOLD_MS` (test-only) keeps the two capture tests' dialog open, at its
+  opening size, so the real window can be grabbed with its frame under
+  `PATCHY_UI_TEST_PLATFORM=windows`.
+
 ## Flow
 
 1. `request_update_check` (`src/ui/update_checker.cpp`) reads the manifest. The `windows`

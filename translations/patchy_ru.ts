@@ -43596,6 +43596,86 @@ Dashed · reference</source>
         <source>Could not move the file to Trash.</source>
         <translation>Не удалось переместить файл в корзину.</translation>
     </message>
+    <message>
+        <source>Name</source>
+        <comment>Recent Files sort order: by file name</comment>
+        <translation>Имя</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <comment>Recent Files sort order: by file extension</comment>
+        <translation>Тип</translation>
+    </message>
+    <message>
+        <source>File size</source>
+        <comment>Recent Files sort order: by size in bytes</comment>
+        <translation>Размер файла</translation>
+    </message>
+    <message>
+        <source>Recent</source>
+        <comment>Recent Files sort order: by when the file was last opened</comment>
+        <translation>Недавние</translation>
+    </message>
+    <message>
+        <source>Sort: %1</source>
+        <translation>Сортировка: %1</translation>
+    </message>
+    <message>
+        <source>Sort the recent files</source>
+        <translation>Сортировать недавние файлы</translation>
+    </message>
+    <message>
+        <source>Z to A</source>
+        <translation>От Я до А</translation>
+    </message>
+    <message>
+        <source>A to Z</source>
+        <translation>От А до Я</translation>
+    </message>
+    <message>
+        <source>Smallest first</source>
+        <translation>Сначала маленькие</translation>
+    </message>
+    <message>
+        <source>Largest first</source>
+        <translation>Сначала большие</translation>
+    </message>
+    <message>
+        <source>Oldest first</source>
+        <translation>Сначала старые</translation>
+    </message>
+    <message>
+        <source>Newest first</source>
+        <translation>Сначала новые</translation>
+    </message>
+    <message>
+        <source>%1. Click to reverse the order.</source>
+        <translation>%1. Нажмите, чтобы изменить порядок на обратный.</translation>
+    </message>
+    <message>
+        <source>Sort direction: %1</source>
+        <translation>Направление сортировки: %1</translation>
+    </message>
+    <message>
+        <source>%1 B</source>
+        <translation>%1 Б</translation>
+    </message>
+    <message>
+        <source>%1 KB</source>
+        <translation>%1 КБ</translation>
+    </message>
+    <message>
+        <source>%1 MB</source>
+        <translation>%1 МБ</translation>
+    </message>
+    <message>
+        <source>%1 GB</source>
+        <translation>%1 ГБ</translation>
+    </message>
+    <message>
+        <source>%1 TB</source>
+        <translation>%1 ТБ</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::StatusDocumentInfoLabel</name>
@@ -43812,6 +43892,41 @@ Dashed · reference</source>
     <message>
         <source>%1 x %2, live</source>
         <translation>%1 x %2, в реальном времени</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::UpdateAvailableDialog</name>
+    <message>
+        <source>Version %1</source>
+        <translation>Версия %1</translation>
+    </message>
+    <message>
+        <source>Version %1 - %2</source>
+        <translation>Версия %1 - %2</translation>
+    </message>
+    <message>
+        <source>Older versions are in the full release notes.</source>
+        <translation>Более старые версии описаны в полном списке изменений.</translation>
+    </message>
+    <message>
+        <source>Update Available</source>
+        <translation>Доступно обновление</translation>
+    </message>
+    <message>
+        <source>What&apos;s New</source>
+        <translation>Что нового</translation>
+    </message>
+    <message>
+        <source>Loading release notes...</source>
+        <translation>Загрузка списка изменений...</translation>
+    </message>
+    <message>
+        <source>All release notes</source>
+        <translation>Все списки изменений</translation>
+    </message>
+    <message>
+        <source>Release notes could not be loaded.</source>
+        <translation>Не удалось загрузить список изменений.</translation>
     </message>
 </context>
 </TS>

@@ -1,6 +1,6 @@
 # Patchy Super
 
-[中文](README.md) · [Downloads](https://github.com/cybershenyi/Patchy-Super/releases) · [1.50.80 release notes](docs/releases/studio-v1.50.80-en.md)
+[中文](README.md) · [Downloads](https://github.com/cybershenyi/Patchy-Super/releases) · [1.50.81 release notes](docs/releases/studio-v1.50.81-en.md)
 
 **Patchy Super is an open-source PSD editor for macOS and Windows. I maintain it independently as a fork of Seth A. Robinson’s Patchy.**
 
@@ -15,16 +15,6 @@ I've made **dozens of improvements** to the original. Some fix things that used 
 That's just a handful of them. After working on tens of thousands of PSDs, I remember every button I had to click again, every window I had to switch back to, and every time I thought, “Why am I still doing this part by hand?” 😭 I hope a few of these changes fix something that's been bugging you too, and a few more make you go, “Damn, that felt good.” 😁
 
 Thanks to the open-source community. And to Luo Yonghao's underpants.
-
-**Small SimSun numerals** retain their strokes at sizes around 16 px on macOS in regular and faux bold. Windows-style No Anti-Alias also trims some single-pixel stroke tips in Chinese glyphs.
-
-![SimSun 0–9 without anti-aliasing, before and after in regular and faux bold](docs/releases/images/studio65-simsun.png)
-
-**Soft Round brush** dabs are calibrated against an 800 px Photoshop reference, with less work per continuous stroke. Hardness is 0–100%. Very large brushes can still stutter during long strokes. This release does not close the remaining performance gap with Photoshop.
-
-Poker Dealer uses the same default cards in every theme. You can customize or reset each card independently.
-
-![Patchy Super workspace showing UFO results in Poker Dealer and a photo critique in AI Assistant](docs/images/studio-overview/workspace-en.png)
 
 ## 🏠 Welcome screen
 
@@ -56,12 +46,22 @@ Make a canvas selection, open Poker Dealer and configure your image accounts. Ad
 
 Choose one to eight seats at the top of Poker Dealer. Hold and drag a card to move its seat. Its context menu lets you switch artwork or use a different model. The model name opens the available versions for the current account.
 
+Poker Dealer uses the same default cards in every theme. You can customize or reset each card independently.
+
+![Patchy Super workspace showing UFO results in Poker Dealer and a photo critique in AI Assistant](docs/images/studio-overview/workspace-en.png)
+
 ## 💥 Big Bang and Ultimate Big Bang
 
 - **Big Bang** recognizes text on the canvas. Click a word to copy it, drag across several words, or split a word into individual characters.
 - **Ultimate Big Bang** lets you edit text where it appears in the image. Scan the canvas, double-click an underlined passage, then adjust its size or color in the Character panel.
 
 ## Other editor features
+
+**Small SimSun numerals** retain their strokes at sizes around 16 px on macOS in regular and faux bold. Windows-style No Anti-Alias also trims some single-pixel stroke tips in Chinese glyphs.
+
+![SimSun 0–9 without anti-aliasing, before and after in regular and faux bold](docs/releases/images/studio65-simsun.png)
+
+**Soft Round brush** dabs are calibrated against an 800 px Photoshop reference, with less work per continuous stroke. Hardness is 0–100%. Very large brushes can still stutter during long strokes. This release does not close the remaining performance gap with Photoshop.
 
 - **🏷️ Automatic file naming (macOS).** Drag an image with a random-looking filename into the editor as a new document. Patchy Super reads the title and keywords on your Mac and suggests a name beside the document tab. Choose **Rename** to update both the tab and the file on disk, keeping its folder and extension. Choose **Ignore** or let the suggestion fade to keep the original name.
 

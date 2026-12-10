@@ -14,17 +14,7 @@
 
 感谢开源社区，感谢老罗的裤衩。
 
-[English](README.en.md) · [下载已发布版本](https://github.com/cybershenyi/Patchy-Super/releases) · [1.50.80 中文更新日志](docs/releases/studio-v1.50.80-zh-CN.md) · [English release notes](docs/releases/studio-v1.50.80-en.md) · [完整功能清单](docs/studio-feature-inventory.md)
-
-**宋体低像素渲染**修复了 macOS 上 小字号（例如 16 像素）的数字断笔，覆盖常规与仿粗体。「仿 Windows 无抗锯齿」也会收去部分汉字的单像素笔尾。
-
-![宋体 0–9 无抗锯齿，常规和仿粗体修复前后](docs/releases/images/studio65-simsun.png)
-
-**柔边圆笔刷**按 Photoshop 的 800 px 单点样本校准，并优化连续拖动。硬度范围为 0–100%。超大号笔刷连续涂抹时仍可能掉帧，流畅度和 Photoshop 还有差距，本版暂未解决。
-
-发牌手的默认卡面不随界面主题切换。每张卡都可单独更换，也可恢复默认。
-
-![Patchy Super 中文工作区，展示发牌手的 UFO 返图和 AI 照片评分](docs/images/studio-overview/workspace-zh.png)
+[English](README.en.md) · [下载已发布版本](https://github.com/cybershenyi/Patchy-Super/releases) · [1.50.81 中文更新日志](docs/releases/studio-v1.50.81-zh-CN.md) · [English release notes](docs/releases/studio-v1.50.81-en.md) · [完整功能清单](docs/studio-feature-inventory.md)
 
 ## 功能总览
 
@@ -60,6 +50,10 @@
 - **一份提示词，多个模型。** 发牌手支持 OpenAI、火山方舟·豆包 Seedream 和兼容服务。共用提示词与参考图，各模型独立设置出图数量、参考范围，可单独取消或全部取消。发送倒计时默认 3 秒，可设为 2 至 5 秒或关闭。
 - **在画布上挑结果。** 点击候选图即可原位比较，也可多选并插入独立图层。局部返图支持自动对齐、蒙版融合，以及可编辑的智能对象、高斯模糊和 USM 锐化。
 - **任务记录。** 查看提交时间、耗时、返回尺寸、用量及参考费用，OpenAI 费用附人民币估算。可以删除整组任务及其输出图层，Mac 可通过钥匙串记住服务密钥。
+
+发牌手的默认卡面不随界面主题切换。每张卡都可单独更换，也可恢复默认。
+
+![Patchy Super 中文工作区，展示发牌手的 UFO 返图和 AI 照片评分](docs/images/studio-overview/workspace-zh.png)
 
 ## 💥 大爆炸与究极大爆炸
 
@@ -100,7 +94,13 @@
 | 中文排版 | 调整中西文间距、行首行尾禁则，以及标点挤压与溢出。 |
 | 批量改字 | 多选文字图层即可粘贴相同文案。图层名随文字更新，手动命名的图层保留原名。 |
 
+**宋体低像素渲染**修复了 macOS 上 小字号（例如 16 像素）的数字断笔，覆盖常规与仿粗体。「仿 Windows 无抗锯齿」也会收去部分汉字的单像素笔尾。
+
+![宋体 0–9 无抗锯齿，常规和仿粗体修复前后](docs/releases/images/studio65-simsun.png)
+
 ## 其他定制功能
+
+**柔边圆笔刷**按 Photoshop 的 800 px 单点样本校准，并优化连续拖动。硬度范围为 0–100%。超大号笔刷连续涂抹时仍可能掉帧，流畅度和 Photoshop 还有差距，本版暂未解决。
 
 - **组件与自动布局**
   - **创建与复用**　在图层面板多选文字、形状或图层组，右键选择「创建组件」。选中母版，点「创建实例」即可复用。

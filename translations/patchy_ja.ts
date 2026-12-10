@@ -17461,6 +17461,26 @@ Disk space available: %5</source>
         <source>Close Document</source>
         <translation>ドキュメントを閉じる</translation>
     </message>
+    <message>
+        <source>OneDrag</source>
+        <translation>OneDrag</translation>
+    </message>
+    <message>
+        <source>Drag layers between PSDs</source>
+        <translation>PSD 間でレイヤーをドラッグ</translation>
+    </message>
+    <message>
+        <source>Ultimate Big Bang</source>
+        <translation>Ultimate Big Bang</translation>
+    </message>
+    <message>
+        <source>Recognize and edit text on the canvas</source>
+        <translation>Recognize and edit text on the canvas</translation>
+    </message>
+    <message>
+        <source>Remove from OneDrag</source>
+        <translation>OneDrag から削除</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>

@@ -1,14 +1,16 @@
 # Patchy Super 1.50.81
 
-> Local trial builds for Apple silicon Mac and 64-bit Windows. A maintenance update based on 1.50.80.
+## Upstream Patchy 1.50
 
-## What's New
+- The Home screen has a new Sort menu for recent files, by date, name, type or size, with an arrow to reverse the order. Thumbnails and list rows show the file's size or type when sorted that way. The recent list keeps the last 500 files.
+- Lines, rectangles, ellipses, polygons and stars on GIMP vector layers open as editable shapes in Patchy. Dashed lines and lines with round or square caps stay stroked paths.
+- Script windows can take the mouse wheel, resize with their drawing surface, open at a chosen screen position, and remember where they were left. The bundled Pong game uses all of them.
+- Clicking anywhere in a layer row's eye column shows or hides the layer, not just the eye icon.
+- The update prompt shows the release notes of every version since the one you run, newest first, with a link to all release notes.
+- The Missing Fonts dialog keeps a fixed font picker width so long font names stay readable, with more room between columns. Selecting a layer while the Layers panel rebuilds its list no longer risks a crash.
 
-- **Tidied up the project docs.** Moved older release notes that used to sit at the top of the homepage into their matching feature sections in the README, making the landing page easier to scan.
-- **Carries forward the 1.50 interface and feature improvements.** The "What's New" preview in update prompts, the color picker in dark themes, multilingual review watermarks, and one-step image adjustments all remain available.
+[See the full Patchy 1.50 release notes](https://github.com/SethRobinson/Patchy/releases/tag/v1.50).
 
-## Known Issue
+## Known issue
 
-- **Text alignment can occasionally misbehave.** When re-editing a text layer imported from a PSD (especially centered or right-aligned long numbers or text), the layer may shift position and the alignment button may jump between center and right on its own. Not fixed in this release; still under investigation. As a workaround, click the alignment button again.
-
-Download: Apple silicon Mac uses `Patchy-Super-1.50.81-macOS-arm64.dmg`; 64-bit Windows uses `Patchy-Super-1.50.81-windows-x64-local-trial.zip`. Checksums are in `SHA256SUMS-1.50.81.txt`.
+- Text alignment can occasionally misbehave. When re-editing a text layer imported from a PSD (especially centered or right-aligned long numbers or text), the layer may shift position and the alignment button may jump between center and right on its own. Not fixed in this release; still under investigation. As a workaround, click the alignment button again.

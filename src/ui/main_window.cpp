@@ -119,6 +119,8 @@
 #include <QProgressDialog>
 #include <QEvent>
 #include <QEventLoop>
+#include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QFocusEvent>
 #include <QFont>
@@ -414,6 +416,7 @@ constexpr auto kTextEditorTransformOverrideProperty = "patchy.textTransformOverr
 constexpr auto kTextEditorSourceVisibleAnchorProperty = "patchy.sourceVisibleAnchor";
 constexpr auto kTypingAlignmentProperty = "patchy.typingAlignment";
 constexpr auto kPointAlignmentInkX = "patchy.pointAlignmentInkX";
+constexpr auto kNativePointAlignmentLocalInk = "patchy.nativePointAlignmentLocalInk";
 constexpr auto kTextEditorSourceVisibleSizeProperty = "patchy.sourceVisibleSize";
 // Fraction (line start minus its whole-pixel rounding, in [-0.5, 0.5)) of the imported layer's
 // Photoshop line start, from the TySh anchor and advance box. The source raster's ink column
@@ -871,6 +874,72 @@ protected:
   }
 };
 
+// Opt-in, local-only trace for the separately packaged Mac diagnostic build.
+// Never serialize text, filenames, paths, layer identifiers, or font names.
+bool text_alignment_trace_enabled() {
+  static const bool enabled = qEnvironmentVariableIsSet("PATCHY_TEXT_ALIGNMENT_DIAGNOSTICS") ||
+      QFileInfo::exists(QCoreApplication::applicationDirPath() +
+                        QStringLiteral("/../Resources/text-alignment-diagnostics.enabled"));
+  return enabled;
+}
+
+void trace_text_alignment(QTextEdit& editor, const char* stage, const QRect& ink = {},
+                          int preedit_units = -1, int commit_units = -1, int ui_alignment = -1,
+                          const std::optional<LayerAffineTransform>& transform = std::nullopt) {
+  if (!text_alignment_trace_enabled()) return;
+  // Keep one bounded trace per launch and flush each line for a useful log even
+  // if the app quits unexpectedly. All calls originate on the UI thread.
+  struct Trace {
+    QFile file;
+    QElapsedTimer clock;
+    quint64 next_editor = 0;
+    int rows = 0;
+    Trace() {
+      clock.start();
+      const auto dir = QDir::homePath() + QStringLiteral("/Library/Logs/Patchy-Super-Text-Diagnostics");
+      if (!QDir().mkpath(dir)) return;
+      file.setFileName(dir + QStringLiteral("/alignment-%1-%2.log")
+          .arg(QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMdd-HHmmss-zzz")))
+          .arg(QCoreApplication::applicationPid()));
+      if (file.open(QIODevice::WriteOnly | QIODevice::NewOnly | QIODevice::Unbuffered)) {
+        file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+        file.write("Patchy Super text alignment diagnostic v1; geometry only. Qt alignment flags; "
+                   "ui_alignment: 0=left, 1=center, 2=right, 3=justify, -1=not sampled.\n");
+      }
+    }
+  };
+  static Trace trace;
+  constexpr int max_rows = 6000;
+  if (!trace.file.isOpen() || trace.rows >= max_rows) return;
+  auto id = editor.property("patchy.diagnosticEditorSequence");
+  if (!id.isValid()) {
+    id = QVariant::fromValue(++trace.next_editor);
+    editor.setProperty("patchy.diagnosticEditorSequence", id);
+  }
+  const auto scalar = [&editor](const char* key) {
+    const auto value = editor.property(key);
+    return value.isValid() ? QString::number(value.toDouble(), 'g', 12) : QStringLiteral("none");
+  };
+  const auto cursor = editor.textCursor();
+  const auto live = editor.property("patchy.liveInkTranslation");
+  const auto box = editor.geometry();
+  QString row = QStringLiteral("t=%1 editor=%2 event=%3 doc_x=%4 doc_y=%5 ink_x=%6")
+      .arg(trace.clock.elapsed()).arg(id.toULongLong()).arg(QString::fromLatin1(stage))
+      .arg(scalar("patchy.documentTextX"), scalar("patchy.documentTextY"), scalar(kPointAlignmentInkX));
+  row += QStringLiteral(" override=%1 live_x=%2 block_align=%3 editor_align=%4 ui_alignment=%5 blocks=%6 chars=%7 cursor=%8 anchor=%9 preedit_units=%10 commit_units=%11")
+      .arg(editor.property(kTextEditorTransformOverrideProperty).isValid())
+      .arg(live.isValid() ? QString::number(live.toPoint().x()) : QStringLiteral("none"))
+      .arg(int(cursor.blockFormat().alignment())).arg(int(editor.alignment())).arg(ui_alignment)
+      .arg(editor.document()->blockCount()).arg(editor.document()->characterCount())
+      .arg(cursor.position()).arg(cursor.anchor()).arg(preedit_units).arg(commit_units);
+  row += QStringLiteral(" box=%1,%2,%3,%4").arg(box.x()).arg(box.y()).arg(box.width()).arg(box.height());
+  if (ink.isValid()) row += QStringLiteral(" ink=%1,%2,%3,%4 center_x=%5")
+      .arg(ink.x()).arg(ink.y()).arg(ink.width()).arg(ink.height()).arg(ink.x() + 0.5 * ink.width());
+  if (transform) row += QStringLiteral(" transform_x=%1 transform_y=%2").arg((*transform)[4]).arg((*transform)[5]);
+  trace.file.write((row + u'\n').toUtf8());
+  if (++trace.rows == max_rows) trace.file.write("Trace limit reached. Restart the diagnostic app for a new trace.\n");
+}
+
 class InlineTextEdit final : public QTextEdit {
 public:
   explicit InlineTextEdit(QWidget* parent = nullptr) : QTextEdit(parent), caret_blink_timer_(this) {
@@ -899,6 +968,7 @@ protected:
     auto editCursor = textCursor();
     const auto preedit = event->preeditString();
     const auto commit = event->commitString();
+    trace_text_alignment(*this, "ime.before", {}, preedit.size(), commit.size());
     const bool editsSelection = !isReadOnly() && event->replacementStart() == 0 && event->replacementLength() == 0;
     const bool replaceSelection = editsSelection && editCursor.hasSelection() && (!preedit.isEmpty() || !commit.isEmpty());
     // The initial preedit may consume the selection in a different event from the commit.
@@ -925,6 +995,7 @@ protected:
                          property(kTextEditorPreeditCursorProperty).toInt() != cursor;
     setProperty(kTextEditorPreeditTextProperty, preedit.isEmpty() ? QVariant() : QVariant(preedit));
     setProperty(kTextEditorPreeditCursorProperty, preedit.isEmpty() ? QVariant() : QVariant(cursor));
+    trace_text_alignment(*this, "ime.after", {}, preedit.size(), commit.size());
     if (changed && composition_changed_ && !property(kTextEditorFinishedProperty).toBool()) {
       composition_changed_();
     }
@@ -3114,12 +3185,14 @@ std::optional<LayerAffineTransform> text_editor_transform_override(const QTextEd
 }
 
 void set_text_editor_transform_override(QTextEdit& editor, const LayerAffineTransform& transform) {
+  trace_text_alignment(editor, "override.before", {}, -1, -1, -1, transform);
   editor.setProperty(kTextEditorTransformOverrideProperty,
                      QString::fromStdString(serialize_layer_affine_transform(transform)));
   // The raster is drawn from the anchor rounded like Photoshop (build_text_render_plan), so
   // the document point that places it rounds the same way.
   editor.setProperty("patchy.documentTextX", snapped_pixel_coordinate(transform[4]));
   editor.setProperty("patchy.documentTextY", snapped_pixel_coordinate(transform[5]));
+  trace_text_alignment(editor, "override.after", {}, -1, -1, -1, transform);
 }
 
 void set_text_editor_visible_local_rect(QTextEdit& editor, const Rect& bounds) {
@@ -4241,6 +4314,34 @@ bool update_text_editor_transform_from_psd_local_bounds(QTextEdit& editor, const
                      visible_bounds->width, visible_bounds->height});
   }
   return true;
+}
+
+// After a PSD edit clears the source descriptors, the native affine still maps the
+// line start, not the center/end of the line. Keep that alignment point fixed in
+// text space as the ink changes. Using local x also handles rotated or flipped text.
+void update_native_point_text_alignment_transform(QTextEdit& editor, const Layer& layer,
+                                                  const RenderedTextPixels& rendered) {
+  if (text_editor_alignment_flow(editor) != TextAlignmentFlow::Point ||
+      text_editor_source_visible_anchor(editor).has_value() ||
+      layer.metadata().contains(kLayerMetadataPsdTextTransform)) {
+    return;
+  }
+  auto transform = text_editor_transform_override(editor);
+  if (!transform) transform = canonical_text_affine_transform_for_layer(layer);
+  if (!transform || !affine_transform_has_non_translation_linear_part(*transform)) return;
+  const auto ink = visible_alpha_local_bounds(rendered.pixels);
+  if (!ink) return;
+  const auto previous = editor.property(kNativePointAlignmentLocalInk);
+  const QRectF local_ink(rendered.local_rect.left() + ink->x, rendered.local_rect.top() + ink->y,
+                         ink->width, ink->height);
+  editor.setProperty(kNativePointAlignmentLocalInk, local_ink);
+  const double factor = text_editor_anchor_alignment_factor(editor);
+  if (!previous.isValid() || factor == 0.0) return;
+  const auto previous_ink = previous.toRectF();
+  const double dx = (previous_ink.left() - local_ink.left()) + factor * (previous_ink.width() - local_ink.width());
+  if (dx != 0.0) {
+    set_text_editor_transform_override(editor, affine_with_local_translation(*transform, QPointF(dx, 0.0)));
+  }
 }
 
 bool layer_text_is_vertical(const Layer& layer) {
@@ -9419,9 +9520,8 @@ void MainWindow::add_text_at(QPoint document_point, QRect requested_text_box, bo
                             editor->property("patchy.documentTextY").toInt());
   } else if (editing_layer.has_value()) {
     if (auto* layer = document().find_layer(*editing_layer); layer != nullptr) {
-      if (const auto rendered = render_text_editor_pixels_for_source_anchor(*editor, canvas_->zoom(), text_color);
-          rendered.has_value() &&
-          update_text_editor_transform_from_psd_local_bounds(*editor, *layer, *rendered, boxed_text)) {
+      const auto rendered = render_text_editor_pixels_for_source_anchor(*editor, canvas_->zoom(), text_color);
+      if (rendered && update_text_editor_transform_from_psd_local_bounds(*editor, *layer, *rendered, boxed_text)) {
         document_point = QPoint(editor->property("patchy.documentTextX").toInt(),
                                 editor->property("patchy.documentTextY").toInt());
         if (const auto transform = text_editor_transform_override(*editor); transform.has_value()) {
@@ -9431,6 +9531,8 @@ void MainWindow::add_text_at(QPoint document_point, QRect requested_text_box, bo
             initial_cursor_local_position = inverse.map(requested_document_point_f);
           }
         }
+      } else if (rendered) {
+        update_native_point_text_alignment_transform(*editor, *layer, *rendered);
       }
     }
   }
@@ -9545,6 +9647,8 @@ void MainWindow::add_text_at(QPoint document_point, QRect requested_text_box, bo
   sync_text_alignment_buttons_from_editor();
   update_text_editor_preview_caret(*editor, canvas_->zoom());
   refresh_text_color_button();
+  trace_text_alignment(*editor, editing_layer ? "reopen.ready" : "new.ready",
+                       editor->property("patchy.pointTextInkBounds").toRect());
 
   auto committed = std::make_shared<bool>(false);
   const auto commit = [this, editor = QPointer<QTextEdit>(editor), editing_layer, committed] {
@@ -9889,6 +9993,7 @@ void MainWindow::commit_text_editor(QTextEdit* editor, QPoint document_point, st
         if (!warped_text_layer) {
           updated_transform = update_text_editor_transform_from_psd_local_bounds(*editor, *layer, rendered,
                                                                                 boxed_text);
+          if (!updated_transform) update_native_point_text_alignment_transform(*editor, *layer, rendered);
         }
       }
     }
@@ -10009,6 +10114,10 @@ void MainWindow::commit_text_editor(QTextEdit* editor, QPoint document_point, st
       (*text_affine_transform)[5] += resize_offset.y();
     }
     committed_warp_transform *= QTransform::fromTranslate(resize_offset.x(), resize_offset.y());
+  }
+  if (text_alignment_trace_enabled()) {
+    const auto ink = visible_alpha_local_bounds(pixels);
+    trace_text_alignment(*editor, "commit.geometry", ink ? to_qrect(*ink).translated(to_qrect(committed_bounds).topLeft()) : QRect{});
   }
   if (layer_id.has_value() && layer_id_locks_image_pixels(*layer_id)) {
     restore_hidden_text_layer();
@@ -11842,6 +11951,9 @@ bool MainWindow::set_text_resize_mode(QTextEdit& editor, int mode) {
         }
       }
     }
+    // A frame and a point use different local layouts. Rebase on the first point render
+    // after conversion, and let the resize-mode offset pin it at the old ink position.
+    editor.setProperty(kNativePointAlignmentLocalInk, QVariant());
   }
   if (contour) {
     editor.setProperty(kTextEditorAreaProperty, QVariant());
@@ -16154,6 +16266,7 @@ void MainWindow::update_text_editor_preview(QTextEdit* editor) {
     if (source != nullptr) {
       updated_transform = update_text_editor_transform_from_psd_local_bounds(*editor, *source, rendered,
                                                                             boxed_text);
+      if (!updated_transform) update_native_point_text_alignment_transform(*editor, *source, rendered);
     }
     if (!updated_transform) {
       update_text_editor_transform_from_source_anchor(*editor, rendered);
@@ -16228,6 +16341,7 @@ void MainWindow::update_text_editor_preview(QTextEdit* editor) {
       ink_bounds = to_qrect(*ink).translated(dirty_preview.topLeft());
   }
   editor->setProperty("patchy.pointTextInkBounds", ink_bounds);
+  trace_text_alignment(*editor, "preview", ink_bounds.toRect());
   update_text_editor_handles(editor);
   editor->update();
   QRect dirty = dirty_preview;
@@ -16685,6 +16799,12 @@ void MainWindow::sync_text_alignment_buttons_from_editor() {
     text_alignment_group_->setExclusive(true);
   }
   set_checked(text_justify_button_, justified);
+  if (text_alignment_trace_enabled()) {
+    if (auto* editor = canvas_->findChild<QTextEdit*>(QStringLiteral("inlineTextEditor"))) {
+      trace_text_alignment(*editor, "alignment.sync", {}, -1, -1,
+                           center ? 1 : right ? 2 : left ? 0 : justified ? 3 : -1);
+    }
+  }
   sync_text_orientation_controls_from_editor();
   // The Paragraph panel's alignment combo follows the buttons (no-op while it is closed).
   sync_text_paragraph_dialog_from_editor();

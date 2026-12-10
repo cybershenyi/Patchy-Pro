@@ -16954,7 +16954,7 @@ Do you want to replace it?</source>
     </message>
     <message>
         <source>Big Bang</source>
-        <translation>大爆炸</translation>
+        <translation>小爆炸</translation>
     </message>
     <message>
         <source>Watermark</source>
@@ -16962,7 +16962,7 @@ Do you want to replace it?</source>
     </message>
     <message>
         <source>Recognize and copy text</source>
-        <translation>识别并复制文字</translation>
+        <translation>识别选区文字</translation>
     </message>
     <message>
         <source>Hide export watermark</source>
@@ -17460,6 +17460,26 @@ Patchy 临时文件和恢复文件 %4
     <message>
         <source>Close Document</source>
         <translation>关闭文档</translation>
+    </message>
+    <message>
+        <source>OneDrag</source>
+        <translation>OneDrag</translation>
+    </message>
+    <message>
+        <source>Drag layers between PSDs</source>
+        <translation>跨 PSD 拖图层</translation>
+    </message>
+    <message>
+        <source>Ultimate Big Bang</source>
+        <translation>中爆炸</translation>
+    </message>
+    <message>
+        <source>Recognize and edit text on the canvas</source>
+        <translation>扫描整图，点选文字生成可编辑图层</translation>
+    </message>
+    <message>
+        <source>Remove from OneDrag</source>
+        <translation>从 OneDrag 移除</translation>
     </message>
 </context>
 <context>

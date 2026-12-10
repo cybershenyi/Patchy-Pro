@@ -17521,6 +17521,26 @@ Espaço disponível: %5</translation>
         <source>Close Document</source>
         <translation>Fechar documento</translation>
     </message>
+    <message>
+        <source>OneDrag</source>
+        <translation>OneDrag</translation>
+    </message>
+    <message>
+        <source>Drag layers between PSDs</source>
+        <translation>Arraste camadas entre arquivos PSD</translation>
+    </message>
+    <message>
+        <source>Ultimate Big Bang</source>
+        <translation>Ultimate Big Bang</translation>
+    </message>
+    <message>
+        <source>Recognize and edit text on the canvas</source>
+        <translation>Recognize and edit text on the canvas</translation>
+    </message>
+    <message>
+        <source>Remove from OneDrag</source>
+        <translation>Remover do OneDrag</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>

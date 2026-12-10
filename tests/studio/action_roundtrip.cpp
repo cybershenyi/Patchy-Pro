@@ -1237,7 +1237,7 @@ public:
     auto* step_button=w.findChild<QToolButton*>("studioOneStep");
     const auto icon=step_button->icon().pixmap({144,144});
     require(!icon.isNull() && step_button->toolButtonStyle() == Qt::ToolButtonIconOnly &&
-            step_button->text() == "OneStep", "OneStep has an icon and name in compact mode");
+            step_button->text() == "OneDrag", "OneDrag has an icon and name in compact mode");
     if (!capture.isEmpty()) icon.save(capture+"/OneStep.png");
     click_at(ref,QEvent::MouseButtonPress,ref->mapToGlobal(ref->rect().center()));
     click_at(ref,QEvent::MouseButtonRelease,ref->mapToGlobal(ref->rect().center()));
@@ -1711,6 +1711,125 @@ public:
     require(w.document_tabs_->count()==documents, "consolidate restores each document tab");
     std::cout<<"PASS welcome profiles, pinned image sampling and document, phrase shelves and dock, folder delete/undo, two OneStep routes and PSD reread"<<std::endl;
   }
+  static void check_workbuddy_renamed_tools(const QString& dir) {
+    app_settings().setValue("studio/featureIconsOnly", false);
+    app_settings().setValue("studio/oneStepOpen", true);
+    MainWindow w;
+    w.resize(1480, 920);
+    w.show();
+    Document dest(640, 440, PixelFormat::rgba8());
+    dest.add_pixel_layer("Destination", PixelBuffer(640, 440, PixelFormat::rgba8()));
+    w.add_document_session(std::move(dest), QStringLiteral("Destination.psd"));
+    const auto dest_id = w.session().session_id;
+    QImage fixture(700, 440, QImage::Format_RGBA8888);
+    fixture.fill(Qt::white);
+    {
+      QPainter painter(&fixture);
+      painter.setPen(Qt::black);
+      painter.setFont(QFont(QStringLiteral("Arial"), 38));
+      painter.drawText(QPoint(60, 114), QStringLiteral("Garden Lantern"));
+      painter.drawText(QPoint(60, 324), QStringLiteral("Mountain Cabin"));
+    }
+    Document source(700, 440, PixelFormat::rgba8());
+    const auto layer = source.add_pixel_layer("Sample", pixels_from_image_native(fixture)).id();
+    w.add_document_session(std::move(source), QStringLiteral("Source.psd"));
+    const auto source_id = w.session().session_id;
+    w.activate_tool(CanvasTool::Move);
+    const auto wait = [](const auto& ready) {
+      QElapsedTimer timer;
+      timer.start();
+      while (!ready() && timer.elapsed() < 12000) {
+        QApplication::processEvents(QEventLoop::AllEvents, 20);
+        QThread::msleep(5);
+      }
+      return ready();
+    };
+    auto* step = w.findChild<QToolButton*>("studioOneStep");
+    auto* small = w.findChild<QToolButton*>("studioOcrClipboard");
+    auto* mid = w.findChild<QAction*>("studioUltimateBigBang");
+    require(step && small && mid, "renamed commands exist");
+    QApplication::processEvents();
+    if (!step->isChecked()) step->click();
+    QListWidget* strip = nullptr;
+    require(wait([&] {
+      strip = w.findChild<QListWidget*>("studioOneStepProjects");
+      return strip && strip->count() == 2 && strip->isVisible() && strip->x() == 0;
+    }), "OneDrag shows two PSD test documents");
+    const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+    require(step->text() == "OneDrag", "OneDrag visible label");
+    require(small->text() == (zh ? QStringLiteral("小爆炸") : QStringLiteral("Big Bang")), "small OCR visible label");
+    require(mid->text() == (zh ? QStringLiteral("中爆炸") : QStringLiteral("Ultimate Big Bang")), "whole-image OCR visible label");
+    if (zh) {
+      require(step->toolTip().contains(QStringLiteral("跨 PSD 拖图层")) &&
+              small->toolTip().contains(QStringLiteral("识别选区文字")) &&
+              mid->toolTip().contains(QStringLiteral("扫描整图，点选文字生成可编辑图层")), "Chinese tooltips match the requested descriptions");
+    }
+    const auto capture = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
+    if (!capture.isEmpty()) require(w.grab().save(capture + "/renamed-toolbar.png"), "capture renamed toolbar and OneDrag");
+    auto* target_item = strip->item(0);
+    if (target_item->data(Qt::UserRole).toLongLong() != dest_id) target_item = strip->item(1);
+    require(target_item->data(Qt::UserRole).toLongLong() == dest_id, "distinguish destination PSD by session");
+    const auto target = strip->visualItemRect(target_item).center();
+    QMimeData mime;
+    mime.setData(kLayerDragMimeType, layer_ids_to_mime_data({layer}));
+    mime.setData(kLayerDragSourceSessionMimeType, layer_drag_source_session_to_mime_data(source_id));
+    QDragEnterEvent enter(target, Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(strip->viewport(), &enter);
+    QDropEvent drop(QPointF(target), Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(strip->viewport(), &drop);
+    require(wait([&] { return w.session().session_id == dest_id && w.document().layers().size() == 2; }), "OneDrag copies a layer into another PSD");
+    const auto saved = dir + "/onedrag-destination.psd";
+    require(w.save_document_to_path(saved) && psd::DocumentIo::read_file(saved.toStdString()).layers().size() == 2,
+            "OneDrag copied layer survives PSD reopen");
+    if (!capture.isEmpty()) {
+      QTimer::singleShot(60, strip, [capture] {
+        if (auto* popup = qobject_cast<QMenu*>(QApplication::activePopupWidget())) {
+          popup->grab().save(capture + "/onedrag-menu.png");
+          popup->close();
+        }
+      });
+      strip->customContextMenuRequested(strip->visualItemRect(strip->item(0)).center());
+    }
+    std::cout << "PASS OneDrag cross-PSD layer drop and PSD reopen" << std::endl;
+    auto* active_source = w.session_with_id(source_id);
+    require(active_source != nullptr, "source PSD remains open");
+    w.activate_document_session(*active_source);
+    auto* canvas = w.canvas_;
+    w.activate_tool(CanvasTool::Marquee);
+    PixelBuffer selection(610, 140, PixelFormat::gray8());
+    std::fill(selection.data().begin(), selection.data().end(), 255);
+    canvas->set_selection_from_coverage(QRect(20, 30, 610, 140), selection);
+    small->click();
+    auto* dock = w.findChild<QDockWidget*>("studio.bigBangDock");
+    require(dock && wait([&] {
+      return !canvas->property("bigBangLines").toStringList().isEmpty() &&
+             !canvas->property("bigBangRecognizing").toBool();
+    }), "small OCR recognizes the test image");
+    const auto text = canvas->property("bigBangLines").toStringList().join(u' ');
+    require(text.contains("Garden Lantern", Qt::CaseInsensitive), "small OCR recognizes words inside the selection");
+    if (!capture.isEmpty()) require(dock->grab().save(capture + "/small-bang.png"), "capture small OCR title");
+    std::cout << (text.contains("Mountain Cabin", Qt::CaseInsensitive)
+        ? "FINDING Small Bang also reads words outside the selection"
+        : "PASS Small Bang excludes the words outside the selection") << std::endl;
+    dock->hide();
+    canvas->clear_selection();
+    w.activate_tool(CanvasTool::Move);
+    require(mid->isEnabled(), "whole-image OCR action is available");
+    mid->trigger();
+    require(wait([&] { return !assistant_recognized_fields(canvas).isEmpty(); }), "whole-image OCR flags text");
+    const auto local = canvas->widget_position_f(QPointF(140, 101));
+    const auto global = canvas->mapToGlobal(local.toPoint());
+    const auto before = w.document().layers().size();
+    QMouseEvent click(QEvent::MouseButtonDblClick, local, global, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(canvas, &click);
+    QMouseEvent release(QEvent::MouseButtonRelease, local, global, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+    QApplication::sendEvent(canvas, &release);
+    require(wait([&] { return w.document().layers().size() > before && canvas->findChild<QTextEdit*>("inlineTextEditor"); }),
+            "double-click selects OCR text and creates an editable text layer");
+    if (!capture.isEmpty()) require(w.grab().save(capture + "/medium-bang-edit.png"), "capture whole-image OCR editing");
+    std::cout << "PASS Medium Bang whole-image OCR and editable text layer" << std::endl;
+  }
+
   static void check_ocr_bursts() {
     QApplication::setStyle(new AppStyle);
     MainWindow window;
@@ -4362,7 +4481,7 @@ public:
           }
           const auto labels = list->findChildren<QLabel*>(QString(), Qt::FindDirectChildrenOnly);
           const auto title = std::find_if(labels.begin(), labels.end(),
-                                          [](const QLabel* label){ return label->text() == "OneStep"; });
+                                          [](const QLabel* label){ return label->text() == "OneDrag"; });
           require(title != labels.end() && (*title)->fontMetrics().horizontalAdvance((*title)->text()) <= (*title)->width(),
                   "OneStep title fits the selected sidebar width");
         }
@@ -7593,6 +7712,961 @@ public:
     w.commit_active_text_editor();
     std::cout << "PASS options-bar paragraph right alignment while typing" << std::endl;
   }
+  // Reproduce the user's recording: an already-committed CENTER-aligned point-text layer is
+  // re-opened and more digits are appended at the end. The live ink center must stay pinned;
+  // if the center marches rightward, the newly typed glyphs are anchored at the left edge.
+  static void check_center_reenedit_append() {
+    MainWindow w;
+    Document d(640, 240, PixelFormat::rgba8());
+    d.add_pixel_layer("Base", PixelBuffer(640, 240, PixelFormat::rgba8()));
+    w.add_document_session(std::move(d), "CenterReedit");
+    w.show();
+
+    w.findChild<QPushButton*>("textAlignCenterButton")->click();
+    QApplication::processEvents();
+    w.add_text_at({200, 90});
+    auto* editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    require(editor, "inline editor for center layer");
+    QInputMethodEvent first;
+    first.setCommitString(QStringLiteral("66"));
+    QApplication::sendEvent(editor, &first);
+    QApplication::processEvents();
+    w.commit_active_text_editor();
+    const auto id = *w.document().active_layer_id();
+
+    const auto centerOf = [&](LayerId target) {
+      const auto* layer = std::as_const(w).document().find_layer(target);
+      if (!layer) return -1.0;
+      const auto box = visible_alpha_local_bounds(*layer);
+      if (!box) return -1.0;
+      return layer->bounds().x + box->x + 0.5 * box->width;
+    };
+    const double committedCenter = centerOf(id);
+    std::cout << "committed center before re-edit: " << committedCenter << std::endl;
+
+    // Re-open the committed layer, then append digits one by one through the real IME path.
+    w.edit_text_layer(id);
+    editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    require(editor, "reopen committed center layer");
+    editor->moveCursor(QTextCursor::End);
+    const auto previewCenter = [&] {
+      const auto previewId = editor->property("patchy.textPreviewLayerId").toULongLong();
+      return centerOf(previewId);
+    };
+    w.update_text_editor_preview(editor);
+    const double liveBefore = previewCenter();
+    for (QChar ch : QStringLiteral("11123311")) {
+      QInputMethodEvent ime;
+      ime.setCommitString(QString(ch));
+      QApplication::sendEvent(editor, &ime);
+      QApplication::processEvents();
+    }
+    w.update_text_editor_preview(editor);
+    const double liveAfter = previewCenter();
+    std::cout << "live center " << liveBefore << " -> " << liveAfter
+              << " (drift " << (liveAfter - liveBefore) << ")" << std::endl;
+    require(std::abs(liveAfter - liveBefore) <= 2,
+            "re-edit center: live ink center pinned while appending digits");
+
+    w.commit_active_text_editor();
+    const double committedAfter = centerOf(id);
+    std::cout << "committed center " << committedCenter << " -> " << committedAfter
+              << " (drift " << (committedAfter - committedCenter) << ")" << std::endl;
+    require(std::abs(committedAfter - committedCenter) <= 2,
+            "re-edit center: committed ink center pinned while appending digits");
+
+    // Scene matching the recording most closely: reopen, press the CENTER button again while
+    // the session is live (the user said "先按了居中按钮"), then keep appending digits.
+    w.edit_text_layer(id);
+    editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    require(editor, "reopen for re-press-center scene");
+    w.findChild<QPushButton*>("textAlignCenterButton")->click();
+    QApplication::processEvents();
+    w.update_text_editor_preview(editor);
+    editor->moveCursor(QTextCursor::End);
+    const double centerAfterRepress = previewCenter();
+    std::cout << "center after re-press: " << centerAfterRepress << std::endl;
+    for (QChar ch : QStringLiteral("99998888")) {
+      QInputMethodEvent ime;
+      ime.setCommitString(QString(ch));
+      QApplication::sendEvent(editor, &ime);
+      QApplication::processEvents();
+    }
+    w.update_text_editor_preview(editor);
+    const double liveAfterRepress = previewCenter();
+    std::cout << "live center after re-press+type " << centerAfterRepress << " -> " << liveAfterRepress
+              << " (drift " << (liveAfterRepress - centerAfterRepress) << ")" << std::endl;
+    require(std::abs(liveAfterRepress - centerAfterRepress) <= 2,
+            "re-press center then type: live ink center pinned");
+    w.commit_active_text_editor();
+    const double committedAfterRepress = centerOf(id);
+    std::cout << "committed center after re-press+type: " << committedAfterRepress << std::endl;
+    require(std::abs(committedAfterRepress - centerAfterRepress) <= 2,
+            "re-press center then type: committed ink center pinned");
+
+    // MULTI-PARAGRAPH center text: add_text_at's anchor setup (line 9369) and
+    // apply_shown_text_alignment_to_editor are gated on blockCount()==1, so a multi-line
+    // centered layer may skip pinning the anchor and let the glyphs march rightward.
+    w.findChild<QPushButton*>("textAlignCenterButton")->click();
+    QApplication::processEvents();
+    w.add_text_at({300, 120});
+    editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    require(editor, "inline editor for multi-paragraph center layer");
+    QInputMethodEvent ml1;
+    ml1.setCommitString(QStringLiteral("缺考\n成绩"));
+    QApplication::sendEvent(editor, &ml1);
+    QApplication::processEvents();
+    w.commit_active_text_editor();
+    const auto multiId = *w.document().active_layer_id();
+    const double multiCommittedCenter = centerOf(multiId);
+    std::cout << "multi center before re-edit: " << multiCommittedCenter << std::endl;
+
+    w.edit_text_layer(multiId);
+    editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    require(editor, "reopen multi-paragraph center layer");
+    editor->moveCursor(QTextCursor::End);
+    const auto multiPreviewCenter = [&] {
+      const auto previewId = editor->property("patchy.textPreviewLayerId").toULongLong();
+      return centerOf(previewId);
+    };
+    w.update_text_editor_preview(editor);
+    const double multiLiveBefore = multiPreviewCenter();
+    for (QChar ch : QStringLiteral("6666")) {
+      QInputMethodEvent ime;
+      ime.setCommitString(QString(ch));
+      QApplication::sendEvent(editor, &ime);
+      QApplication::processEvents();
+    }
+    w.update_text_editor_preview(editor);
+    const double multiLiveAfter = multiPreviewCenter();
+    std::cout << "multi live center " << multiLiveBefore << " -> " << multiLiveAfter
+              << " (drift " << (multiLiveAfter - multiLiveBefore) << ") blockCount="
+              << editor->document()->blockCount() << std::endl;
+    require(std::abs(multiLiveAfter - multiLiveBefore) <= 2,
+            "multi-paragraph center: live ink center pinned while appending digits");
+    w.commit_active_text_editor();
+    const double multiCommittedAfter = centerOf(multiId);
+    std::cout << "multi committed center " << multiCommittedCenter << " -> " << multiCommittedAfter
+              << " (drift " << (multiCommittedAfter - multiCommittedCenter) << ")" << std::endl;
+    require(std::abs(multiCommittedAfter - multiCommittedCenter) <= 2,
+            "multi-paragraph center: committed ink center pinned while appending digits");
+  }
+
+  // Diagnostic for the alignment-loss bug reported 2026-12-10 (new recording):
+  // "first typing is centered, but after pausing and re-entering the layer everything
+  //  becomes left-aligned". Print the full round-trip state at every step.
+  static void check_alignment_roundtrip_diag() {
+    MainWindow w;
+    Document d(900, 300, PixelFormat::rgba8());
+    d.add_pixel_layer("Base", PixelBuffer(900, 300, PixelFormat::rgba8()));
+    w.add_document_session(std::move(d), "AlignDiag");
+    w.show();
+
+    const auto dumpLayer = [&](const char* tag, LayerId id) {
+      const auto* layer = std::as_const(w).document().find_layer(id);
+      if (!layer) { std::cout << tag << " <no layer>" << std::endl; return; }
+      const auto& m = layer->metadata();
+      const auto pr = m.find(kLayerMetadataTextParagraphRuns);
+      const auto tx = m.find(kLayerMetadataText);
+      auto escaped = [](const std::string& s) {
+        std::string out;
+        for (const char c : s) out += (c == '\n') ? std::string("\\n") : (c == '\t') ? std::string("\\t") : std::string(1, c);
+        return out;
+      };
+      std::cout << tag << " text=\"" << escaped(tx != m.end() ? tx->second : std::string())
+                << "\" runs=\"" << escaped(pr != m.end() ? pr->second : std::string("<ABSENT>"))
+                << "\"" << std::endl;
+    };
+    const auto inkCenter = [&](const char* tag) {
+      auto* ed = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+      const auto preview = ed ? ed->property("patchy.textPreviewLayerId").toULongLong() : 0;
+      if (const auto* layer = std::as_const(w).document().find_layer(preview)) {
+        if (const auto ink = visible_alpha_local_bounds(*layer)) {
+          const double c = layer->bounds().x + ink->x + 0.5 * ink->width;
+          std::cout << "  INKCENTER " << tag << " previewId=" << preview
+                    << " left=" << (layer->bounds().x + ink->x)
+                    << " right=" << (layer->bounds().x + ink->x + ink->width)
+                    << " center=" << c << std::endl;
+          return c;
+        }
+      }
+      return -1.0;
+    };
+    const auto dumpEditor = [&](const char* tag) {
+      auto* editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+      if (!editor) { std::cout << tag << " <no editor>" << std::endl; return; }
+      const auto blk = editor->document()->firstBlock();
+      const auto shown = w.current_text_alignment_name();
+      const auto inkX = editor->property("patchy.pointAlignmentInkX");
+      const auto area = editor->property("patchy.documentTextArea");
+      const auto flow = editor->property("patchy.documentTextFlow");
+      const auto probe = [&](const char* key) {
+        return editor->property(key).isValid() ? std::string("SET") : std::string("-");
+      };
+      std::cout << tag << " blockAlign=" << blk.blockFormat().alignment()
+                << " shown=" << shown.toStdString()
+                << " blocks=" << editor->document()->blockCount()
+                << " inkX=" << (inkX.isValid() ? QString::number(inkX.toDouble()).toStdString() : std::string("INVALID"))
+                << " flow=" << flow.toString().toStdString()
+                << " area=" << area.toString().toStdString()
+                << " editId=" << editor->property("patchy.editingLayerId").toULongLong()
+                << " srcVisAnchor=" << probe("patchy.textEditorSourceVisibleAnchor")
+                << " srcVisSize=" << probe("patchy.textEditorSourceVisibleSize")
+                << " renderLocalRect=" << probe("patchy.textEditorRenderLocalRect")
+                << " resizeModeAnchor=" << probe("patchy.resizeModeInkAnchor")
+                << " transformOverride=" << probe("patchy.textTransformOverride")
+                << " liveInkTrans=" << (editor->property("patchy.liveInkTranslation").isValid()
+                     ? QString("%1,%2").arg(editor->property("patchy.liveInkTranslation").toPoint().x())
+                                       .arg(editor->property("patchy.liveInkTranslation").toPoint().y()).toStdString()
+                     : std::string("INVALID"))
+                << " srcVisAnchor=" << probe("patchy.sourceVisibleAnchor")
+                << " docTextX=" << (editor->property("patchy.documentTextX").isValid()
+                      ? QString::number(editor->property("patchy.documentTextX").toInt()).toStdString() : std::string("INVALID"))
+                << std::endl;
+    };
+
+    std::cout << "---- STEP 1: create new point text, press CENTER, type ----" << std::endl;
+    w.findChild<QPushButton*>("textAlignCenterButton")->click();
+    QApplication::processEvents();
+    w.add_text_at({300, 120});
+    dumpEditor("  after add_text_at:");
+    auto* editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    require(editor, "editor for new center text");
+    QInputMethodEvent e1;
+    e1.setCommitString(QStringLiteral("66"));
+    QApplication::sendEvent(editor, &e1);
+    QApplication::processEvents();
+    dumpEditor("  after typing 66:");
+    w.commit_active_text_editor();
+    const auto id = *w.document().active_layer_id();
+    dumpLayer("  committed layer:", id);
+
+    std::cout << "---- STEP 2: re-enter (edit_text_layer), inspect restored alignment ----" << std::endl;
+    w.edit_text_layer(id);
+    dumpEditor("  after re-edit:");
+    dumpLayer("  layer still:", id);
+    w.update_text_editor_preview(w.canvas_->findChild<QTextEdit*>("inlineTextEditor"));
+    const double reCenterBefore = inkCenter("re-edit before typing");
+
+    std::cout << "---- STEP 3: append digits after re-edit ----" << std::endl;
+    editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    require(editor, "editor after re-edit");
+    editor->moveCursor(QTextCursor::End);
+    for (QChar ch : QStringLiteral("1111")) {
+      QInputMethodEvent ime;
+      ime.setCommitString(QString(ch));
+      QApplication::sendEvent(editor, &ime);
+      QApplication::processEvents();
+      w.update_text_editor_preview(editor);
+      inkCenter("typing");
+    }
+    dumpEditor("  after appending:");
+    std::cout << "  >>> RE-EDIT DRIFT = " << (inkCenter("re-edit after typing") - reCenterBefore) << std::endl;
+    w.commit_active_text_editor();
+    dumpLayer("  committed layer:", id);
+
+    std::cout << "---- STEP 4: re-enter a SECOND time ----" << std::endl;
+    w.edit_text_layer(id);
+    dumpEditor("  after 2nd re-edit:");
+    w.commit_active_text_editor();
+
+    std::cout << "---- STEP 5: click CENTER again while session live, then type ----" << std::endl;
+    w.edit_text_layer(id);
+    w.findChild<QPushButton*>("textAlignCenterButton")->click();
+    QApplication::processEvents();
+    dumpEditor("  after re-press CENTER:");
+    editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    require(editor, "editor after re-press");
+    editor->moveCursor(QTextCursor::End);
+    for (QChar ch : QStringLiteral("2222")) {
+      QInputMethodEvent ime;
+      ime.setCommitString(QString(ch));
+      QApplication::sendEvent(editor, &ime);
+      QApplication::processEvents();
+    }
+    dumpEditor("  after typing more:");
+    w.commit_active_text_editor();
+    dumpLayer("  final layer:", id);
+  }
+
+  // Reproduce the recording: several centered text layers, re-enter each in turn, keep typing.
+  // Tracks the ink center of every layer to catch "second re-edit loses alignment".
+  static void check_multi_layer_alignment_session() {
+    MainWindow w;
+    Document d(900, 400, PixelFormat::rgba8());
+    d.add_pixel_layer("Base", PixelBuffer(900, 400, PixelFormat::rgba8()));
+    w.add_document_session(std::move(d), "MultiLayerAlign");
+    w.show();
+
+    const auto centerOf = [&](LayerId id) {
+      const auto* layer = std::as_const(w).document().find_layer(id);
+      if (!layer) return -1.0;
+      const auto ink = visible_alpha_local_bounds(*layer);
+      return ink ? layer->bounds().x + ink->x + 0.5 * ink->width : -1.0;
+    };
+    const auto typeInto = [&](QTextEdit* ed, const QString& s) {
+      for (QChar ch : s) {
+        QInputMethodEvent ime;
+        ime.setCommitString(QString(ch));
+        QApplication::sendEvent(ed, &ime);
+        QApplication::processEvents();
+      }
+    };
+
+    // Create three centered point-text layers at distinct x positions.
+    std::vector<LayerId> ids;
+    for (int i = 0; i < 3; ++i) {
+      w.findChild<QPushButton*>("textAlignCenterButton")->click();
+      QApplication::processEvents();
+      w.add_text_at({200 + i * 200, 100});
+      auto* ed = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+      require(ed, "editor for new layer");
+      typeInto(ed, QStringLiteral("66"));
+      w.commit_active_text_editor();
+      const auto id = *w.document().active_layer_id();
+      ids.push_back(id);
+      std::cout << "created layer " << i << " id=" << id << " center=" << centerOf(id)
+                << " shown=" << w.current_text_alignment_name().toStdString() << std::endl;
+    }
+
+    // Now re-enter each layer in turn, append digits, and check the center stays pinned.
+    for (int pass = 1; pass <= 3; ++pass) {
+      for (int i = 0; i < 3; ++i) {
+        const auto id = ids[i];
+        const double before = centerOf(id);
+        w.edit_text_layer(id);
+        auto* ed = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+        require(ed, "editor re-entered");
+        const QString shown = w.current_text_alignment_name();
+        ed->moveCursor(QTextCursor::End);
+        typeInto(ed, QStringLiteral("1111"));
+        w.update_text_editor_preview(ed);
+        w.commit_active_text_editor();
+        const double after = centerOf(id);
+        std::cout << "pass " << pass << " layer " << i
+                  << " shown=" << shown.toStdString()
+                  << " center " << before << " -> " << after
+                  << " drift=" << (after - before) << std::endl;
+        require(shown == QStringLiteral("center"),
+                "re-entered layer still shows center alignment");
+        require(std::abs(after - before) <= 2.0,
+                "re-entered layer ink center stays pinned while typing");
+      }
+    }
+  }
+
+  // Reproduce a PSD-imported centered point-text layer (the recording's score table):
+  // it carries patchy.psd.text.transform + PSD bounds + a source block, so the re-edit
+  // session takes the "source visible anchor" path that the pure-Patchy tests never hit.
+  static void check_psd_text_alignment_session() {
+    const auto centerOf = [](const Layer& layer) {
+      const auto ink = visible_alpha_local_bounds(layer);
+      return ink ? layer.bounds().x + ink->x + 0.5 * ink->width : -1.0;
+    };
+
+    MainWindow w;
+    Document d(900, 300, PixelFormat::rgba8());
+    d.add_pixel_layer("Base", PixelBuffer(900, 300, PixelFormat::rgba8()));
+    w.add_document_session(std::move(d), "PsdTextAlign");
+    w.show();
+
+    // Create a real centered point-text layer with a genuinely rendered raster.
+    w.findChild<QPushButton*>("textAlignCenterButton")->click();
+    QApplication::processEvents();
+    w.add_text_at({300, 100});
+    auto* firstEditor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    require(firstEditor, "editor for new centered text");
+    QInputMethodEvent seed;
+    seed.setCommitString(QStringLiteral("66"));
+    QApplication::sendEvent(firstEditor, &seed);
+    QApplication::processEvents();
+    w.commit_active_text_editor();
+    const auto id = *w.document().active_layer_id();
+
+    // Inject the PSD-import markers onto the committed layer, exactly what
+    // psd_document_io.cpp stores for a Photoshop-authored point-text layer.
+    if (auto* layer = w.document().find_layer(id)) {
+      auto& m = layer->metadata();
+      m[kLayerMetadataTextRasterStatus] = "psd_raster_preview";
+      m[kLayerMetadataTextLayoutMode] = "photoshop";
+      m[kLayerMetadataTextTransform] = "1 0 0 1 300 100";
+      m[kLayerMetadataPsdTextTransform] = "1 0 0 1 300 100";
+      m[kLayerMetadataPsdTextBounds] = "0 0 60 60";
+      m[kLayerMetadataTextSourceBlock] = "Txt2";
+    }
+    const auto* l0 = std::as_const(w).document().find_layer(id);
+    std::cout << "PSD-injected layer id=" << id << " center=" << (l0 ? centerOf(*l0) : -1.0)
+              << " runs=" << (l0 ? l0->metadata().at(kLayerMetadataTextParagraphRuns) : std::string()) << std::endl;
+
+    for (int pass = 1; pass <= 3; ++pass) {
+      const auto* before = std::as_const(w).document().find_layer(id);
+      const double c0 = before ? centerOf(*before) : -1.0;
+      w.edit_text_layer(id);
+      auto* editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+      require(editor, "editor for PSD text layer");
+      const auto shown = w.current_text_alignment_name();
+      std::cout << "pass " << pass << " shown=" << shown.toStdString()
+                << " srcVisAnchor=" << editor->property("patchy.sourceVisibleAnchor").isValid()
+                << " transformOverride=" << editor->property("patchy.textTransformOverride").isValid()
+                << " inkX=" << editor->property("patchy.pointAlignmentInkX").isValid()
+                << " docTextX=" << editor->property("patchy.documentTextX").toInt() << std::endl;
+      editor->moveCursor(QTextCursor::End);
+      for (QChar ch : QStringLiteral("1111")) {
+        QInputMethodEvent ime;
+        ime.setCommitString(QString(ch));
+        QApplication::sendEvent(editor, &ime);
+        QApplication::processEvents();
+      }
+      w.update_text_editor_preview(editor);
+      const auto preview = editor->property("patchy.textPreviewLayerId").toULongLong();
+      double liveCenter = -1.0;
+      if (const auto* pl = std::as_const(w).document().find_layer(preview)) liveCenter = centerOf(*pl);
+      w.commit_active_text_editor();
+      const auto* after = std::as_const(w).document().find_layer(id);
+      const double c1 = after ? centerOf(*after) : -1.0;
+      std::cout << "pass " << pass << " liveCenter=" << liveCenter
+                << " committed " << c0 << " -> " << c1 << " drift=" << (c1 - c0) << std::endl;
+      require(shown == QStringLiteral("center"), "PSD layer re-edit shows center alignment");
+      require(std::abs(c1 - c0) <= 2.0, "PSD centered layer ink center stays pinned across re-edits");
+    }
+  }
+
+  static void check_scaled_point_text_reopen_anchor() {
+    MainWindow window;
+    Document fixture(1000, 440, PixelFormat::rgba8());
+    fixture.add_pixel_layer("Base", PixelBuffer(1000, 440, PixelFormat::rgba8()));
+    window.add_document_session(std::move(fixture), "Scaled point text");
+    window.show();
+    auto* canvas = window.canvas_;
+    const auto editor = [&] { return canvas->findChild<QTextEdit*>("inlineTextEditor"); };
+    const auto send_text = [](QTextEdit& edit, const QString& text) {
+      QInputMethodEvent event;
+      event.setCommitString(text);
+      QApplication::sendEvent(&edit, &event);
+    };
+    const auto layer = [&](LayerId id) -> const Layer& {
+      const auto* found = std::as_const(window).document().find_layer(id);
+      require(found, "same point text layer survives editing");
+      return *found;
+    };
+    auto* center_button = window.findChild<QPushButton*>("textAlignCenterButton");
+    auto* right_button = window.findChild<QPushButton*>("textAlignRightButton");
+    require(center_button && right_button, "point text alignment buttons exist");
+    for (const bool initially_right : {false, true}) {
+      // With a pixel layer selected, the button sets the next session's typing alignment.
+      const auto base = std::as_const(window).document().layers().front().id();
+      window.select_layers_in_layer_list({base}, base);
+      (initially_right ? right_button : center_button)->click();
+      window.add_text_at({560, initially_right ? 280 : 110});
+      require(editor(), "new point text editor opens");
+      send_text(*editor(), QStringLiteral("66"));
+      window.commit_active_text_editor();
+      QApplication::processEvents();
+      const auto id = *std::as_const(window).document().active_layer_id();
+      canvas->set_show_transform_controls(true);
+      require(canvas->begin_free_transform(), "begin scaling committed point text");
+      const auto controls = canvas->transform_controls_state();
+      require(controls && canvas->set_transform_controls_state(controls->reference_position, 125, 100, 0),
+              "set nonidentity point text scale");
+      QKeyEvent accept(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+      QApplication::sendEvent(canvas, &accept);
+      QApplication::processEvents();
+      require(!canvas->free_transform_active(), "point text scale committed");
+      const auto affine = layer(id).metadata().at(kLayerMetadataTextTransform);
+      const auto scale = parse_layer_affine_transform(affine);
+      require(scale && std::abs((*scale)[0] - 1.25) < 0.01, "point text has a stored linear scale");
+      // Model an imported legacy raster without a local ink rectangle. Its first edit
+      // must use the PSD raster anchor, then discard PSD source metadata at commit.
+      auto& metadata = window.document().find_layer(id)->metadata();
+      metadata[kLayerMetadataPsdTextTransform] = affine;
+      metadata[kLayerMetadataTextRasterStatus] = "psd_raster_preview";
+      for (int pass = 0; pass < (initially_right ? 3 : 4); ++pass) {
+        if (pass == 3) {
+          // A layer-level alignment change commits a hidden session, without a live editor.
+          require(!editor(), "visible text edit is closed before layer-only alignment change");
+          right_button->click();
+          QApplication::processEvents();
+        }
+        const bool right = initially_right || pass == 3;
+        const auto alignment = right ? QStringLiteral("right") : QStringLiteral("center");
+        const auto anchor = [right](const QRect& ink) { return ink.x() + (right ? 1.0 : 0.5) * ink.width(); };
+        window.edit_text_layer(id);
+        auto* edit = editor();
+        require(edit && window.current_text_alignment_name() == alignment, "reopened alignment stays selected");
+        window.update_text_editor_preview(edit);
+        const auto before = edit->property("patchy.pointTextInkBounds").toRect();
+        require(before.isValid(), "reopened point text has live ink");
+        const auto source_ink = visible_alpha_local_bounds(layer(id).pixels());
+        require(source_ink.has_value(), "point text has committed pixels before edit");
+        const auto bounds = layer(id).bounds();
+        const QRect source(bounds.x + source_ink->x, bounds.y + source_ink->y, source_ink->width, source_ink->height);
+        require(std::abs(anchor(before) - anchor(source)) <= 2.0, "reopening keeps the committed visual anchor");
+        edit->moveCursor(QTextCursor::End);
+        send_text(*edit, QStringLiteral("6666"));
+        window.update_text_editor_preview(edit);
+        const auto after = edit->property("patchy.pointTextInkBounds").toRect();
+        require(after.width() >= before.width() + 20, "typing widens the live point text");
+        window.commit_active_text_editor();
+        QApplication::processEvents();
+        const auto& result = layer(id);
+        require(!result.metadata().contains(kLayerMetadataPsdTextTransform), "the edited layer stores native geometry");
+        const auto ink = visible_alpha_local_bounds(result.pixels());
+        require(ink.has_value(), "commit produced visible point text");
+        const QRect committed(result.bounds().x + ink->x, result.bounds().y + ink->y, ink->width, ink->height);
+        std::cout << "scaled point text " << alignment.toStdString() << " pass " << pass + 1
+                  << " anchor: " << anchor(before) << " -> " << anchor(after) << " -> " << anchor(committed) << '\n';
+        require(std::abs(anchor(after) - anchor(before)) <= 2.0, "typing pins the reopened point text anchor");
+        require(committed == after, "scaled point text commits at its live ink position");
+      }
+    }
+  }
+
+  // Load the user's REAL score-sheet PSD and dump every text layer's full metadata.
+  // This is the ground truth that all synthetic tests were missing.
+  static void check_real_psd_dump(const QString& path) {
+    std::cout << "==== REAL PSD DUMP: " << path.toStdString() << " ====" << std::endl;
+    auto doc = psd::DocumentIo::read_file(path.toStdString());
+    std::cout << "canvas " << doc.width() << "x" << doc.height()
+              << " layers=" << doc.layers().size() << std::endl;
+
+    auto esc = [](const std::string& s) {
+      std::string out;
+      for (unsigned char c : s) {
+        if (c == '\n') out += "\\n";
+        else if (c == '\t') out += "\\t";
+        else if (c < 32 || c > 126) { char buf[8]; snprintf(buf, sizeof(buf), "\\x%02x", c); out += buf; }
+        else out += static_cast<char>(c);
+      }
+      return out;
+    };
+
+    // Overview of ALL layers (text or not) so we can see what survived the edit+save.
+    int layerIdx = 0;
+    for (const auto& layer : doc.layers()) {
+      ++layerIdx;
+      const auto& lm = layer.metadata();
+      std::cout << "---- LAYER[" << layerIdx << "] name=\"" << layer.name() << "\""
+                << " id=" << layer.id()
+                << " isText=" << (layer_is_text(layer) ? 1 : 0)
+                << " bounds=[" << layer.bounds().x << "," << layer.bounds().y
+                << "," << layer.bounds().width << "x" << layer.bounds().height << "]"
+                << " metaKeys=" << lm.size() << std::endl;
+      if (!lm.empty()) {
+        std::vector<std::string> okeys;
+        for (const auto& kv : lm) okeys.push_back(kv.first);
+        std::sort(okeys.begin(), okeys.end());
+        for (const auto& k : okeys) {
+          std::cout << "      META " << k << " = \"" << esc(lm.at(k)) << "\"" << std::endl;
+        }
+      }
+    }
+
+    int textCount = 0;
+    for (const auto& layer : doc.layers()) {
+      if (!layer_is_text(layer)) continue;
+      ++textCount;
+      const auto& m = layer.metadata();
+      std::cout << "---- TEXT LAYER #" << textCount << " name=\"" << layer.name() << "\""
+                << " id=" << layer.id()
+                << " bounds=[" << layer.bounds().x << "," << layer.bounds().y
+                << "," << layer.bounds().width << "x" << layer.bounds().height << "]" << std::endl;
+      // Dump all metadata keys, sorted, escaped.
+      std::vector<std::string> keys;
+      for (const auto& kv : m) keys.push_back(kv.first);
+      std::sort(keys.begin(), keys.end());
+      for (const auto& k : keys) {
+        std::cout << "    " << k << " = \"" << esc(m.at(k)) << "\"" << std::endl;
+      }
+    }
+    std::cout << "==== total text layers = " << textCount << " ====" << std::endl;
+  }
+
+  // Reproduce against the user's REAL score-sheet PSD text layer (v3 paragraph runs,
+  // patchy_raster, Helvetica Neue with CJK glyphs, translation-only transform).
+  static void check_real_psd_align(const QString& path) {
+    auto doc = psd::DocumentIo::read_file(path.toStdString());
+    MainWindow w;
+    w.add_document_session(std::move(doc), "RealPsdAlign");
+    w.show();
+    w.canvas_->set_zoom(0.75);  // non-integer zoom: exercise the overlay-point rounding path
+    QApplication::processEvents();
+
+    const auto centerOf = [&](const Layer& layer) {
+      const auto ink = visible_alpha_local_bounds(layer);
+      return ink ? layer.bounds().x + ink->x + 0.5 * ink->width : -1.0;
+    };
+    const auto boxOf = [&](const Layer& layer) {
+      const auto ink = visible_alpha_local_bounds(layer);
+      return ink ? std::vector<double>{double(layer.bounds().x + ink->x),
+                                       double(layer.bounds().x + ink->x + ink->width)}
+                 : std::vector<double>{-1, -1};
+    };
+
+    const auto layers = std::as_const(w).document().layers();
+    const auto it = std::ranges::find_if(layers, [](const Layer& l) { return layer_is_text(l); });
+    require(it != layers.end(), "real PSD has a text layer");
+    const auto id = it->id();
+    const auto* l0 = std::as_const(w).document().find_layer(id);
+    const auto box0 = boxOf(*l0);
+    std::cout << "REAL layer id=" << id << " name=" << l0->name()
+              << " box=[" << box0[0] << "," << box0[1] << "]"
+              << " center=" << centerOf(*l0)
+              << " raster=" << l0->metadata().at(kLayerMetadataTextRasterStatus)
+              << " runs=" << l0->metadata().at(kLayerMetadataTextParagraphRuns) << std::endl;
+
+    const auto dumpEditor = [&](const char* tag) {
+      auto* ed = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+      if (!ed) { std::cout << tag << " <no editor>" << std::endl; return; }
+      const auto blk = ed->document()->firstBlock();
+      const auto probe = [&](const char* key) { return ed->property(key).isValid() ? std::string("SET") : std::string("-"); };
+      std::cout << tag
+                << " text=\"" << ed->toPlainText().toStdString() << "\""
+                << " blockAlign=" << blk.blockFormat().alignment()
+                << " shown=" << w.current_text_alignment_name().toStdString()
+                << " blocks=" << ed->document()->blockCount()
+                << " inkX=" << (ed->property("patchy.pointAlignmentInkX").isValid()
+                      ? QString::number(ed->property("patchy.pointAlignmentInkX").toDouble()).toStdString() : std::string("INVALID"))
+                << " srcVisAnchor=" << probe("patchy.sourceVisibleAnchor")
+                << " transformOverride=" << probe("patchy.textTransformOverride")
+                << " docTextX=" << (ed->property("patchy.documentTextX").isValid()
+                      ? QString::number(ed->property("patchy.documentTextX").toInt()).toStdString() : std::string("INVALID"))
+                << std::endl;
+    };
+
+    const auto typeInto = [&](QTextEdit* ed, const QString& s) {
+      for (QChar ch : s) {
+        QInputMethodEvent ime;
+        ime.setCommitString(QString(ch));
+        QApplication::sendEvent(ed, &ime);
+        QApplication::processEvents();
+      }
+    };
+
+    // Simulate the recording more faithfully on a freshly created centered red number layer:
+    // pass 1 = create "66" centered; pass 2 = re-enter and SELECT-ALL overwrite (not append);
+    // pass 3 = re-enter and IME-composing overwrite. Measure ink box each time.
+    {
+      w.findChild<QPushButton*>("textAlignCenterButton")->click();
+      QApplication::processEvents();
+      w.add_text_at(QPoint(680, 660));  // a score-table cell
+      auto* ed = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+      require(ed, "editor for new score number");
+      // color it red like the recording
+      QInputMethodEvent seed;
+      seed.setCommitString(QStringLiteral("66"));
+      QApplication::sendEvent(ed, &seed);
+      QApplication::processEvents();
+      w.commit_active_text_editor();
+      const auto newId = *w.document().active_layer_id();
+      const auto* nl = std::as_const(w).document().find_layer(newId);
+      std::cout << "NEW score layer id=" << newId
+                << " box=[" << boxOf(*nl)[0] << "," << boxOf(*nl)[1] << "]"
+                << " center=" << centerOf(*nl)
+                << " runs=" << nl->metadata().at(kLayerMetadataTextParagraphRuns) << std::endl;
+
+      // pass A: select-all overwrite with a long digit string
+      w.edit_text_layer(newId);
+      auto* ed2 = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+      require(ed2, "editor re-enter for overwrite");
+      std::cout << "  overwrite-start shown=" << w.current_text_alignment_name().toStdString()
+                << " hasSelection=" << ed2->textCursor().hasSelection() << std::endl;
+      for (QChar ch : QStringLiteral("50000800000000")) {
+        QInputMethodEvent ime;
+        ime.setCommitString(QString(ch));
+        QApplication::sendEvent(ed2, &ime);
+        QApplication::processEvents();
+      }
+      w.update_text_editor_preview(ed2);
+      dumpEditor("  after overwrite:");
+      w.commit_active_text_editor();
+      const auto* over = std::as_const(w).document().find_layer(newId);
+      std::cout << "OVERWRITE box=[" << boxOf(*over)[0] << "," << boxOf(*over)[1] << "]"
+                << " center=" << centerOf(*over)
+                << " shown=" << w.current_text_alignment_name().toStdString() << std::endl;
+
+      // pass B: re-enter, IME composing then commit a long string
+      w.edit_text_layer(newId);
+      auto* ed3 = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+      require(ed3, "editor re-enter for IME");
+      for (QChar ch : QStringLiteral("999999")) {
+        QInputMethodEvent ime;
+        ime.setCommitString(QString(ch));
+        QApplication::sendEvent(ed3, &ime);
+        QApplication::processEvents();
+      }
+      w.update_text_editor_preview(ed3);
+      dumpEditor("  after IME:");
+      w.commit_active_text_editor();
+      const auto* imeLayer = std::as_const(w).document().find_layer(newId);
+      std::cout << "IME box=[" << boxOf(*imeLayer)[0] << "," << boxOf(*imeLayer)[1] << "]"
+                << " center=" << centerOf(*imeLayer)
+                << " shown=" << w.current_text_alignment_name().toStdString() << std::endl;
+    }
+
+    // Simulate the recording: re-enter the same text layer repeatedly, append digits at end.
+    for (int pass = 1; pass <= 3; ++pass) {
+      const auto* before = std::as_const(w).document().find_layer(id);
+      const auto bbox = boxOf(*before);
+      w.edit_text_layer(id);
+      auto* ed = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+      require(ed, "editor for real PSD text layer");
+      const QString shown = w.current_text_alignment_name();
+      dumpEditor("  re-entered:");
+      // Live preview center before typing.
+      w.update_text_editor_preview(ed);
+      const auto preview = ed->property("patchy.textPreviewLayerId").toULongLong();
+      const auto* pl = std::as_const(w).document().find_layer(preview);
+      const double liveBefore = pl ? centerOf(*pl) : -1.0;
+
+      ed->moveCursor(QTextCursor::End);
+      typeInto(ed, QStringLiteral("1111"));
+      w.update_text_editor_preview(ed);
+      dumpEditor("  after typing:");
+      const auto* pl2 = std::as_const(w).document().find_layer(preview);
+      const auto liveBox = pl2 ? boxOf(*pl2) : std::vector<double>{-1, -1};
+      const double liveAfter = pl2 ? centerOf(*pl2) : -1.0;
+      w.commit_active_text_editor();
+      const auto* after = std::as_const(w).document().find_layer(id);
+      const auto abox = boxOf(*after);
+
+      std::cout << "PASS " << pass
+                << " shown=" << shown.toStdString()
+                << " liveCenter " << liveBefore << " -> " << liveAfter
+                << " liveBox=[" << liveBox[0] << "," << liveBox[1] << "]"
+                << " committedBox [" << bbox[0] << "," << bbox[1] << "] -> [" << abox[0] << "," << abox[1] << "]"
+                << " committedCenterDrift=" << (centerOf(*after) - centerOf(*before)) << std::endl;
+    }
+  }
+
+  // DECISIVE test: reproduce the recording's real GUI path. The user clicks on DIFFERENT
+  // character positions of a long centered number to re-enter editing (not selectAll/End).
+  // request_text_at_press() sets canvas_->text_request_precise_point_ so add_text_at() computes
+  // initial_cursor_local_position from the actual click, which then drives alignment sync.
+  static void check_click_position_alignment(const QString& path) {
+    auto doc = psd::DocumentIo::read_file(path.toStdString());
+    MainWindow w;
+    w.add_document_session(std::move(doc), "ClickPosAlign");
+    w.show();
+    QApplication::processEvents();
+
+    const auto boxOf = [&](const Layer& layer) {
+      const auto ink = visible_alpha_local_bounds(layer);
+      return ink ? std::vector<double>{double(layer.bounds().x + ink->x),
+                                       double(layer.bounds().x + ink->x + ink->width)}
+                 : std::vector<double>{-1, -1};
+    };
+    const auto centerOf = [&](const Layer& layer) {
+      const auto b = boxOf(layer);
+      return (b[0] + b[1]) / 2.0;
+    };
+
+    // Create a centered long number (like the recording's score digits).
+    w.findChild<QPushButton*>("textAlignCenterButton")->click();
+    QApplication::processEvents();
+    w.add_text_at(QPoint(950, 660));
+    auto* ed = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    require(ed, "editor for click-position test");
+    for (QChar ch : QStringLiteral("50000800000000")) {
+      QInputMethodEvent ime; ime.setCommitString(QString(ch));
+      QApplication::sendEvent(ed, &ime);
+      QApplication::processEvents();
+    }
+    w.commit_active_text_editor();
+    const auto id = *w.document().active_layer_id();
+    const auto b0 = boxOf(*std::as_const(w).document().find_layer(id));
+    std::cout << "CLICKTEST base box=[" << b0[0] << "," << b0[1] << "] center=" << centerOf(*std::as_const(w).document().find_layer(id)) << std::endl;
+
+    // Re-enter by CLICKING at different character positions along the ink, via real GUI path.
+    // Send a real QMouseEvent to the canvas so mousePressEvent -> type_tool_target_at ->
+    // request_text_at_press(precise point) -> add_text_at(target=nullopt) all execute.
+    w.activate_tool(CanvasTool::Text);
+    QApplication::processEvents();
+    const double fractions[] = {0.15, 0.5, 0.85};
+    for (double frac : fractions) {
+      const auto* layer = std::as_const(w).document().find_layer(id);
+      const auto b = boxOf(*layer);
+      const int clickDocX = int(b[0] + frac * (b[1] - b[0]));
+      const int clickDocY = int(layer->bounds().y + layer->bounds().height / 2);
+      const QPoint docPt(clickDocX, clickDocY);
+      const QPointF widgetPt = w.canvas_->widget_position_for_document_point(docPt);
+
+      QMouseEvent press(QEvent::MouseButtonPress, QPointF(widgetPt), QPointF(widgetPt),
+                        Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+      QApplication::sendEvent(w.canvas_, &press);
+      QApplication::processEvents();
+      auto* ed2 = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+      if (!ed2 || ed2->property("patchy.editingLayerId").toULongLong() != id) {
+        std::cout << "CLICKTEST frac=" << frac << " clickX=" << clickDocX << " NO EDIT (miss layer)" << std::endl;
+        continue;
+      }
+      const int cursorPos = ed2->textCursor().position();
+      const std::string shown = w.current_text_alignment_name().toStdString();
+      const auto blkAlign = ed2->document()->firstBlock().blockFormat().alignment();
+      // Type one more digit at the click cursor position (like user continuing to type).
+      QInputMethodEvent ime; ime.setCommitString(QStringLiteral("7"));
+      QApplication::sendEvent(ed2, &ime);
+      QApplication::processEvents();
+      w.update_text_editor_preview(ed2);
+      const auto previewId = ed2->property("patchy.textPreviewLayerId").toULongLong();
+      const auto* pl = std::as_const(w).document().find_layer(previewId);
+      const double liveCenter = pl ? centerOf(*pl) : -1;
+      const auto liveBox = pl ? boxOf(*pl) : std::vector<double>{-1,-1};
+      w.commit_active_text_editor();
+      const auto* after = std::as_const(w).document().find_layer(id);
+      const double committedCenter = centerOf(*after);
+      std::cout << "CLICKTEST frac=" << frac << " clickX=" << clickDocX
+                << " cursor=" << cursorPos << " shown=" << shown << " blockAlign=" << blkAlign
+                << " liveBox=[" << liveBox[0] << "," << liveBox[1] << "] liveCenter=" << liveCenter
+                << " committedCenter=" << committedCenter << std::endl;
+
+      // Round-trip through PSD save/reload (the user's actual workflow), then measure the ink
+      // center of the reloaded layer. This reveals whether drift is baked into the saved file.
+      const auto saved = psd::DocumentIo::read(psd::DocumentIo::write_layered_rgb8(std::as_const(w).document()));
+      const auto reloadLayers = saved.layers();
+      const auto rit = std::ranges::find_if(reloadLayers, [&](const Layer& l) { return l.id() == id; });
+      if (rit != reloadLayers.end()) {
+        const auto rb = [&]() {
+          const auto ink = visible_alpha_local_bounds(rit->pixels());
+          return ink ? std::vector<double>{double(rit->bounds().x + ink->x),
+                                           double(rit->bounds().x + ink->x + ink->width)}
+                     : std::vector<double>{-1, -1};
+        }();
+        std::cout << "CLICKTEST   RELOAD box=[" << rb[0] << "," << rb[1]
+                  << "] center=" << (rb[0]+rb[1])/2.0
+                  << " (committed was " << committedCenter << ")" << std::endl;
+      }
+    }
+  }
+
+  static void check_alignment_multiline_ime() {
+    MainWindow window;
+    Document fixture(1200, 600, PixelFormat::rgba8());
+    fixture.add_pixel_layer("Base", PixelBuffer(1200, 600, PixelFormat::rgba8()));
+    window.add_document_session(std::move(fixture), "Multiline IME alignment");
+    window.show();
+    window.activate_tool(CanvasTool::Text);
+    QApplication::processEvents();
+
+    const auto bounds = [&](LayerId id) {
+      const auto* layer = std::as_const(window).document().find_layer(id);
+      require(layer, "multiline IME ink layer exists");
+      const auto ink = visible_alpha_local_bounds(*layer);
+      require(ink.has_value(), "multiline IME ink is not empty");
+      return QRect(layer->bounds().x + ink->x, layer->bounds().y + ink->y,
+                   ink->width, ink->height);
+    };
+    const auto editor = [&] {
+      auto* edit = window.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+      require(edit, "multiline IME inline editor exists");
+      return edit;
+    };
+    const auto waitPreview = [] {
+      for (int step = 0; step < 12; ++step) {
+        QApplication::processEvents();
+        QThread::msleep(10);
+      }
+      QApplication::processEvents();
+    };
+    const auto sendIme = [](QTextEdit* edit, const QString& preedit, const QString& commit) {
+      QInputMethodEvent event(preedit, {{QInputMethodEvent::Cursor, int(preedit.size()), 1, {}}});
+      event.setCommitString(commit);
+      QApplication::sendEvent(edit, &event);
+    };
+    const auto clickCanvas = [&](QPoint point) {
+      const QPointF local = window.canvas_->widget_position_for_document_point(point);
+      const QPointF global = window.canvas_->mapToGlobal(local.toPoint());
+      QMouseEvent press(QEvent::MouseButtonPress, local, global,
+                        Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+      QApplication::sendEvent(window.canvas_, &press);
+      QMouseEvent release(QEvent::MouseButtonRelease, local, global,
+                          Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+      QApplication::sendEvent(window.canvas_, &release);
+    };
+    const auto key = [](QTextEdit* edit, int code, Qt::KeyboardModifiers modifiers,
+                        const QString& text = {}) {
+      QKeyEvent press(QEvent::KeyPress, code, modifiers, text);
+      QApplication::sendEvent(edit, &press);
+      QKeyEvent release(QEvent::KeyRelease, code, modifiers, text);
+      QApplication::sendEvent(edit, &release);
+    };
+    // Neutral CJK first line exercises font fallback without depending on a user fixture.
+    const auto shortLine = QString::fromUtf8("\xe6\xb5\x8b\xe8\xaf\x95");
+    const auto digits = QStringLiteral("8888888888888888");
+    for (const bool right : {false, true}) {
+      const auto alignment = right ? QStringLiteral("right") : QStringLiteral("center");
+      auto* button = window.findChild<QPushButton*>(right ? "textAlignRightButton" : "textAlignCenterButton");
+      require(button, "multiline IME alignment button exists");
+      clickCanvas(QPoint(660, right ? 360 : 150));
+      auto* edit = editor();
+      button->click();
+      sendIme(edit, {}, shortLine);
+      key(edit, Qt::Key_Return, Qt::NoModifier, QStringLiteral("\r"));
+      sendIme(edit, {}, QStringLiteral("88"));
+      require(edit->document()->blockCount() == 2, "multiline IME seeded two paragraphs");
+      window.commit_active_text_editor();
+      const auto id = *window.document().active_layer_id();
+      const auto initial = bounds(id);
+      const auto anchor = [right](const QRect& b) {
+        return b.x() + b.width() * (right ? 1.0 : 0.5);
+      };
+      double maxDrift = 0.0;
+      bool alignmentChanged = false;
+      bool buttonChanged = false;
+      const auto measure = [&](const char* stage, const QRect& b, const QTextEdit* active) {
+        maxDrift = std::max(maxDrift, std::abs(anchor(b) - anchor(initial)));
+        const auto shown = window.current_text_alignment_name();
+        alignmentChanged |= shown != alignment;
+        buttonChanged |= active != nullptr && !button->isChecked();
+        std::cout << "MULTIIME " << alignment.toStdString() << ' ' << stage
+                  << " ink=[" << b.x() << ',' << b.x() + b.width() << ") anchor=" << anchor(b)
+                  << " shown=" << shown.toStdString() << " button=" << button->isChecked();
+        if (active != nullptr) {
+          std::cout << " blocks=" << active->document()->blockCount()
+                    << " cursor=" << active->textCursor().position()
+                    << " docX=" << active->property("patchy.documentTextX").toDouble()
+                    << " inkX=" << active->property("patchy.pointAlignmentInkX").isValid()
+                    << " override=" << active->property("patchy.textTransformOverride").isValid()
+                    << " liveTranslation=" << active->property("patchy.liveInkTranslation").isValid();
+        }
+        std::cout << std::endl;
+      };
+      measure("seed commit", initial, nullptr);
+      for (int pass = 0; pass < 2; ++pass) {
+        const auto committed = bounds(id);
+        clickCanvas(QPoint(committed.center().x(), committed.bottom() - 2));
+        edit = editor();
+        require(edit->property("patchy.editingLayerId").toULongLong() == id,
+                "canvas click reopened the same multiline IME layer");
+        const auto live = [&](const char* stage) {
+          waitPreview();
+          measure(stage, bounds(edit->property("patchy.textPreviewLayerId").toULongLong()), edit);
+        };
+        live("reopen before keystroke");
+        require(edit->hasFocus(), "reopened multiline IME editor owns keyboard focus");
+        key(edit, Qt::Key_A, Qt::ControlModifier, QStringLiteral("a"));
+        require(edit->textCursor().selectedText().contains(QChar::ParagraphSeparator),
+                "Select All includes the paragraph break");
+        sendIme(edit, digits, {});
+        require(edit->property("patchy.preeditText").toString() == digits, "IME has uncommitted marked text");
+        live("select-all marked text");
+        sendIme(edit, {}, digits);
+        require(edit->toPlainText() == digits, "IME committed over the entire selection");
+        live("select-all overwrite");
+        key(edit, Qt::Key_Return, Qt::NoModifier, QStringLiteral("\r"));
+        sendIme(edit, QStringLiteral("ceshi"), {});
+        require(edit->document()->blockCount() == 2, "Return restores second paragraph");
+        live("second paragraph preedit");
+        sendIme(edit, {}, shortLine);
+        require(edit->toPlainText() == digits + QLatin1Char('\n') + shortLine, "IME committed CJK on second paragraph");
+        live("second paragraph commit");
+        window.commit_active_text_editor();
+        measure("layer commit", bounds(id), nullptr);
+      }
+      require(!alignmentChanged && !buttonChanged, "IME multiline text keeps displayed and checked alignment");
+      require(maxDrift <= 2.0, "IME multiline text keeps its visible horizontal alignment anchor within two pixels");
+    }
+  }
+
   static void check_template_archive(const QString& dir) {
     MainWindow window;
     const QString source = dir + "/signed-template.psdt";
@@ -8964,9 +10038,16 @@ int main(int argc, char **argv) {
     }
     if(argc==2 && QByteArray(argv[1])=="--check-welcome-profiles"){patchy::ui::StudioActionTest::check_welcome_profiles();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-image-tools-language"){patchy::ui::StudioActionTest::check_image_tools_language();return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-workbuddy-renamed-tools") {
+      patchy::ui::StudioActionTest::check_workbuddy_renamed_tools(tmp.path());
+      return 0;
+    }
     if(argc==2 && QByteArray(argv[1])=="--check-ocr-bursts"){patchy::ui::StudioActionTest::check_ocr_bursts();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-release-panels"){patchy::ui::StudioActionTest::check_release_panels();return 0;}
     if(argc==3 && QByteArray(argv[1])=="--check-calibrated-amount"){patchy::ui::StudioActionTest::check_calibrated_amount(QString::fromLocal8Bit(argv[2]));return 0;}
+    if(argc==3 && QByteArray(argv[1])=="--check-real-psd-dump"){patchy::ui::StudioActionTest::check_real_psd_dump(QString::fromLocal8Bit(argv[2]));return 0;}
+    if(argc==3 && QByteArray(argv[1])=="--check-real-psd-align"){patchy::ui::StudioActionTest::check_real_psd_align(QString::fromLocal8Bit(argv[2]));return 0;}
+    if(argc==3 && QByteArray(argv[1])=="--check-click-position-align"){patchy::ui::StudioActionTest::check_click_position_alignment(QString::fromLocal8Bit(argv[2]));return 0;}
     if (argc == 2 && QByteArray(argv[1]) == "--check-recorded-smart-object-child-sessions") {
       patchy::ui::StudioActionTest::check_recorded_smart_object_child_sessions();
       return 0;
@@ -9065,6 +10146,18 @@ int main(int argc, char **argv) {
       return 0;
     }
     if(argc==2 && QByteArray(argv[1])=="--check-review-alignment"){patchy::ui::StudioActionTest::check_review_alignment();return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-center-reenedit-append"){patchy::ui::StudioActionTest::check_center_reenedit_append();return 0;}
+    if (argc == 2 && QByteArray(argv[1]) == "--check-alignment-multiline-ime") {
+      patchy::ui::StudioActionTest::check_alignment_multiline_ime();
+      return 0;
+    }
+    if(argc==2 && QByteArray(argv[1])=="--check-alignment-roundtrip-diag"){patchy::ui::StudioActionTest::check_alignment_roundtrip_diag();return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-multi-layer-alignment"){patchy::ui::StudioActionTest::check_multi_layer_alignment_session();return 0;}
+    if(argc==2 && QByteArray(argv[1])=="--check-psd-text-alignment"){patchy::ui::StudioActionTest::check_psd_text_alignment_session();return 0;}
+    if (argc == 2 && QByteArray(argv[1]) == "--check-scaled-point-text-reopen-anchor") {
+      patchy::ui::StudioActionTest::check_scaled_point_text_reopen_anchor();
+      return 0;
+    }
     if(argc==2 && QByteArray(argv[1])=="--check-organizer-reply"){patchy::ui::StudioActionTest::check_image_intent(true);return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-mixed-digits"){patchy::ui::StudioActionTest::check_mixed_digits();return 0;}
     if(argc==2 && QByteArray(argv[1])=="--check-focus-tools"){patchy::ui::StudioActionTest::check_focus_tools(tmp.path());return 0;}

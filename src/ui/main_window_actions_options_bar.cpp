@@ -1111,7 +1111,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     QApplication::sendEvent(canvas_,&event);
     return event.isAccepted();
   };
-  toolbar->addWidget(pin_image);
+  auto* pin_action = toolbar->addWidget(pin_image);
   toolbar->addWidget(imageStudio);
   auto* dealer = new QToolButton(toolbar);
   dealer->setObjectName("studioPokerDealer");
@@ -1171,11 +1171,15 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   });
   auto* one_step = new QToolButton(toolbar);
   one_step->setObjectName("studioOneStep");
-  one_step->setText(QStringLiteral("OneStep"));
+  register_retranslation([one_step] {
+    one_step->setText(QObject::tr("OneDrag"));
+    one_step->setToolTip(QObject::tr("Drag layers between PSDs"));
+  });
   one_step->setIcon(QIcon(QStringLiteral(":/patchy/studio/onestep.png")));
   align_feature_button(one_step);
   one_step->setCheckable(true);
-  toolbar->addWidget(one_step);
+  // Put OneDrag at the far left of the feature buttons, before the Pin button.
+  toolbar->insertWidget(pin_action, one_step);
   connect(one_step, &QToolButton::toggled, this, [this, one_step, panel = QPointer<OneStepPanel>()](bool open) mutable {
     if (!document_tabs_) return;
     if (!panel) {
@@ -1229,9 +1233,8 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   ultimate->setObjectName("studioUltimateBigBang");
   register_document_action(ultimate);
   register_retranslation([ultimate] {
-    const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
-    ultimate->setText(zh ? QStringLiteral("究极大爆炸") : QStringLiteral("Ultimate Big Bang"));
-    ultimate->setToolTip(zh ? QStringLiteral("在画布上识别并编辑文字") : QStringLiteral("Recognize and edit text on the canvas"));
+    ultimate->setText(QObject::tr("Ultimate Big Bang"));
+    ultimate->setToolTip(QObject::tr("Recognize and edit text on the canvas"));
   });
   ultimate->setIcon(QIcon(":/patchy/studio/ultimate-bigbang.svg"));
   toolbar->addAction(ultimate);

@@ -17495,6 +17495,26 @@ Disk space available: %5</source>
         <source>Close Document</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>OneDrag</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drag layers between PSDs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ultimate Big Bang</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recognize and edit text on the canvas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove from OneDrag</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>

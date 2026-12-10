@@ -148,10 +148,10 @@ QRect home_rect_with_project_sidebar(const QTabWidget& tabs) {
 
 OneStepPanel::OneStepPanel(QTabWidget* tabs) : QListWidget(tabs), tabs_(tabs), slide_(new QPropertyAnimation(this,"pos",this)), width_slide_(new QPropertyAnimation(this,"size",this)) {
   setObjectName("studioOneStepProjects");
-  setAccessibleName("OneStep");
+  setAccessibleName(QObject::tr("OneDrag"));
   set_themed_style(*this, "QListWidget#studioOneStepProjects {background:@panel_bg;"
                           "border:0;border-right:1px solid @panel_card_border;}");
-  title_ = new QLabel(QStringLiteral("OneStep"), this);
+  title_ = new QLabel(this);
   set_themed_style(*title_, "color:@text_primary; background:transparent;font-weight:600;");
   close_button_ = new QToolButton(this);
   close_button_->setObjectName("oneStepClose");
@@ -201,7 +201,7 @@ OneStepPanel::OneStepPanel(QTabWidget* tabs) : QListWidget(tabs), tabs_(tabs), s
       close->setObjectName(QStringLiteral("oneStepCloseDocumentAction"));
       connect(close, &QAction::triggered, this, [this, id] { request_document_close(id); });
     }
-    auto* hide=card ? menu.addAction(zh ? QStringLiteral("从 OneStep 移除") : QStringLiteral("Remove from OneStep")) : nullptr;
+    auto* hide=card ? menu.addAction(QObject::tr("Remove from OneDrag")) : nullptr;
     auto* restore=excluded_.isEmpty() ? nullptr : menu.addAction(zh ? QStringLiteral("显示已移除的工程") : QStringLiteral("Restore hidden projects"));
     if (menu.isEmpty()) return;
     if (hide) connect(hide,&QAction::triggered,this,[this,id] { excluded_.insert(id); sync(); });
@@ -301,7 +301,7 @@ void OneStepPanel::layoutCredit() {
   close_button_->move((this->width() - close_button_->width()) / 2,
                       height() - footer + top);
   title_->setGeometry(side, 0, width, kHeaderHeight);
-  title_->setText(QStringLiteral("OneStep"));
+  title_->setText(QObject::tr("OneDrag"));
   auto title_font = font();
   title_font.setBold(true);
   const int base_pixels = QFontInfo(title_font).pixelSize();

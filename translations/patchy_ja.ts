@@ -32102,10 +32102,6 @@ Clipped to the layer below</source>
         <translation>レイヤーに変換する前に、リンクされたスマートオブジェクトを埋め込んでください</translation>
     </message>
     <message>
-        <source>Delete the Smart Filters before converting this Smart Object to layers</source>
-        <translation>このスマートオブジェクトをレイヤーに変換する前に、スマートフィルターを削除してください</translation>
-    </message>
-    <message>
         <source>A warped or perspective Smart Object can&apos;t be converted to layers; rasterize it instead</source>
         <translation>ワープまたは遠近法が適用されたスマートオブジェクトはレイヤーに変換できません。代わりにラスタライズしてください</translation>
     </message>

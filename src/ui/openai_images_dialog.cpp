@@ -4893,7 +4893,10 @@ void OpenAiImagesDialog::update_dispatch() {
         const auto cost = lane->low_cny < 0 ? panel_text("Cost unknown","费用未知")
             : panel_text("Cost","费用") + QStringLiteral(" ≈ ¥") + QString::number(lane->low_cny,'f',4)
               + (lane->high_cny > lane->low_cny ? QStringLiteral("–¥") + QString::number(lane->high_cny,'f',4) : QString());
-        lane->progress->setText(tr("✓ Returned · %1 s").arg(lane->finished_ms/1000.,0,'f',1));
+        // Show time and estimated cost together on the card status row so the cost is
+        // visible without hovering for the tooltip.
+        lane->progress->setText(tr("✓ Returned · %1 s").arg(lane->finished_ms/1000.,0,'f',1)
+                                + QStringLiteral(" · ") + cost);
         lane->progress->setToolTip(full + QLatin1Char('\n') + cost + QLatin1Char('\n')
             + tr("Submitted %1").arg(lane->client.submitted_at().toLocalTime().toString("HH:mm:ss")));
       } else lane->progress->setText(full);
@@ -5544,9 +5547,24 @@ void OpenAiImagesDialog::dispatch_models() {
     const auto checkedSetting = QStringLiteral("imageServices/dealerChecking/") + cardId;
     const bool accountDefault = settings.value(account_path(index) + QStringLiteral("dealerDefault"), true).toBool();
     const bool preferredModel = index != 0 || model == model_combo_->currentData().toString();
-    check->setChecked(valid && settings.value(checkedSetting, accountDefault && preferredModel).toBool());
-    connect(check, &QCheckBox::clicked, card, [checkedSetting](bool selected) {
+    // Restore the user's whole checked-seat combination on reopen. A snapshot written by
+    // a previous session covers every seat, so it wins over the fixed per-card default;
+    // boards that predate the snapshot fall back to the legacy per-card value.
+    const auto selectionKey = QStringLiteral("imageServices/dealerCheckedSeats");
+    const bool hasSavedSelection = settings.contains(selectionKey);
+    const auto savedSelection = settings.value(selectionKey).toStringList();
+    const bool shouldCheck = hasSavedSelection ? savedSelection.contains(cardId)
+        : settings.value(checkedSetting, accountDefault && preferredModel).toBool();
+    check->setChecked(valid && shouldCheck);
+    connect(check, &QCheckBox::clicked, card, [rows, checkedSetting, cardId](bool selected) {
       app_settings().setValue(checkedSetting, selected);
+      // Persist the entire combination, not just the seat that was clicked, so a custom
+      // set of models survives close/reopen instead of collapsing back to defaults.
+      QStringList checked;
+      for (const auto& row : *rows)
+        if (row.check && row.check->isChecked())
+          checked.append(row.card->property("dealerSeatId").toString());
+      app_settings().setValue(QStringLiteral("imageServices/dealerCheckedSeats"), checked);
     });
     countRow->setEnabled(check->isChecked());
     highlight(check->isChecked());

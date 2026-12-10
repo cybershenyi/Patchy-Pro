@@ -31969,10 +31969,6 @@ Y: %2
         <translation>Incorpore o objeto inteligente vinculado antes de convertê-lo em camadas</translation>
     </message>
     <message>
-        <source>Delete the Smart Filters before converting this Smart Object to layers</source>
-        <translation>Exclua os Filtros Inteligentes antes de converter este Objeto Inteligente em camadas</translation>
-    </message>
-    <message>
         <source>A warped or perspective Smart Object can&apos;t be converted to layers; rasterize it instead</source>
         <translation>Um Objeto Inteligente distorcido ou em perspectiva não pode ser convertido em camadas; rasterize-o em vez disso</translation>
     </message>

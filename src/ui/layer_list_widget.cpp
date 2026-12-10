@@ -188,6 +188,39 @@ std::optional<std::int64_t> layer_drag_source_session_from_mime_data(const QMime
   return static_cast<std::int64_t>(session_id);
 }
 
+QByteArray layer_trash_delete_to_mime_data(const LayerTrashDeleteTarget& target) {
+  // kind|layer|effect|index, all decimal. Keep it textual and delimiter-driven so
+  // malformed payloads are rejected cleanly instead of reading past a buffer.
+  return QByteArray::number(static_cast<int>(target.kind)) + '|' +
+         QByteArray::number(static_cast<qulonglong>(target.layer)) + '|' +
+         QByteArray::number(target.effect) + '|' +
+         QByteArray::number(static_cast<qulonglong>(target.index));
+}
+
+std::optional<LayerTrashDeleteTarget> layer_trash_delete_from_mime_data(const QMimeData* mime_data) {
+  if (mime_data == nullptr || !mime_data->hasFormat(QString::fromLatin1(kLayerTrashDeleteMimeType))) {
+    return std::nullopt;
+  }
+  const auto parts = mime_data->data(QString::fromLatin1(kLayerTrashDeleteMimeType)).split('|');
+  if (parts.size() != 4) {
+    return std::nullopt;
+  }
+  bool kind_ok = false, layer_ok = false, effect_ok = false, index_ok = false;
+  const auto kind = parts[0].toInt(&kind_ok);
+  const auto layer = parts[1].toULongLong(&layer_ok);
+  const auto effect = parts[2].toInt(&effect_ok);
+  const auto index = parts[3].toULongLong(&index_ok);
+  if (!kind_ok || !layer_ok || !effect_ok || !index_ok || layer == 0) {
+    return std::nullopt;
+  }
+  if (kind < static_cast<int>(LayerTrashDeleteKind::SmartFilter) ||
+      kind > static_cast<int>(LayerTrashDeleteKind::LayerStyle)) {
+    return std::nullopt;
+  }
+  return LayerTrashDeleteTarget{static_cast<LayerTrashDeleteKind>(kind), static_cast<LayerId>(layer), effect,
+                                static_cast<std::size_t>(index)};
+}
+
 LayerListWidget::LayerListWidget(QWidget* parent)
     : QListWidget(parent),
       selection_load_cursor_(
@@ -1664,6 +1697,19 @@ void LayerListWidget::start_drag(Qt::DropActions supported_actions, Qt::Keyboard
       pending_single_select_on_release_ = false;
       auto mime = std::make_unique<QMimeData>();
       mime->setData("application/x-patchy-layer-style", QByteArrayLiteral("1"));
+      // Also describe what dropping on the footer trash should remove.
+      {
+        LayerTrashDeleteTarget trash;
+        trash.layer = dragged_style_->source;
+        if (dragged_style_->effect) {
+          trash.kind = LayerTrashDeleteKind::LayerEffect;
+          trash.effect = static_cast<int>(*dragged_style_->effect);
+          trash.index = dragged_style_->index;
+        } else {
+          trash.kind = LayerTrashDeleteKind::LayerStyle;
+        }
+        mime->setData(QString::fromLatin1(kLayerTrashDeleteMimeType), layer_trash_delete_to_mime_data(trash));
+      }
       if (style_drag_driver_for_testing_) {
         style_drag_driver_for_testing_(mime.get());
       } else {
@@ -1693,6 +1739,10 @@ void LayerListWidget::start_drag(Qt::DropActions supported_actions, Qt::Keyboard
                                      entry->property("smartFilterExecutionIndex").toULongLong());
         auto mime = std::make_unique<QMimeData>();
         mime->setData("application/x-patchy-smart-filter", QByteArrayLiteral("1"));
+        mime->setData(QString::fromLatin1(kLayerTrashDeleteMimeType),
+                      layer_trash_delete_to_mime_data(
+                          {LayerTrashDeleteKind::SmartFilter, dragged_smart_filter_->first, 0,
+                           dragged_smart_filter_->second}));
         if (smart_filter_drag_driver_for_testing_) {
           smart_filter_drag_driver_for_testing_(mime.get());
         } else {
@@ -1732,7 +1782,23 @@ void LayerListWidget::start_drag(Qt::DropActions supported_actions, Qt::Keyboard
 
   set_layer_row_buttons_drag_active(true);
   QDrag drag(this);
-  drag.setMimeData(mimeData(selectedItems()));
+  auto* layer_mime = mimeData(selectedItems());
+  // Dragging the "Smart Filters" group header is still a normal layer move inside
+  // the panel, but dropping that same drag on the footer trash should remove only
+  // the filter stack, not the layer. Describe that intent on the mime data.
+  if (auto* origin_item = itemAt(drag_start_position_); origin_item != nullptr) {
+    if (auto* row_widget = itemWidget(origin_item); row_widget != nullptr) {
+      if (auto* header = row_widget->findChild<QWidget*>(QStringLiteral("layerSmartFiltersRow"));
+          header != nullptr && header->isVisible() &&
+          header->rect().contains(header->mapFromGlobal(viewport()->mapToGlobal(drag_start_position_)))) {
+        layer_mime->setData(QString::fromLatin1(kLayerTrashDeleteMimeType),
+                            layer_trash_delete_to_mime_data(
+                                {LayerTrashDeleteKind::SmartFilterStack,
+                                 static_cast<LayerId>(origin_item->data(kLayerIdRole).toULongLong()), 0, 0}));
+      }
+    }
+  }
+  drag.setMimeData(layer_mime);
   qApp->installEventFilter(this);
 #ifdef Q_OS_WIN
   qApp->installNativeEventFilter(this);
@@ -1790,6 +1856,20 @@ void LayerListWidget::start_entry_reorder(QWidget* entry, QListWidgetItem* item)
                                          effect, static_cast<std::size_t>(index)};
   auto mime = std::make_unique<QMimeData>();
   mime->setData(kLayerEntryReorderMimeType, QByteArrayLiteral("1"));
+  // A plain drag of a filter/effect row reorders inside the panel; the footer trash
+  // can still delete that same entry, so describe it here too.
+  {
+    LayerTrashDeleteTarget trash;
+    trash.layer = entry_reorder_drag_->layer;
+    trash.index = entry_reorder_drag_->index;
+    if (is_effect) {
+      trash.kind = LayerTrashDeleteKind::LayerEffect;
+      trash.effect = static_cast<int>(*effect);
+    } else {
+      trash.kind = LayerTrashDeleteKind::SmartFilter;
+    }
+    mime->setData(QString::fromLatin1(kLayerTrashDeleteMimeType), layer_trash_delete_to_mime_data(trash));
+  }
   if (entry_reorder_drag_driver_for_testing_) {
     entry_reorder_drag_driver_for_testing_(mime.get());
   } else {

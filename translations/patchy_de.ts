@@ -32211,10 +32211,6 @@ Y: %2
         <translation>Betten Sie das verknüpfte Smartobjekt ein, bevor Sie es in Ebenen konvertieren</translation>
     </message>
     <message>
-        <source>Delete the Smart Filters before converting this Smart Object to layers</source>
-        <translation>Löschen Sie die Smartfilter, bevor Sie dieses Smartobjekt in Ebenen konvertieren</translation>
-    </message>
-    <message>
         <source>A warped or perspective Smart Object can&apos;t be converted to layers; rasterize it instead</source>
         <translation>Ein verkrümmtes oder perspektivisch verzerrtes Smartobjekt kann nicht in Ebenen konvertiert werden; rastern Sie es stattdessen</translation>
     </message>

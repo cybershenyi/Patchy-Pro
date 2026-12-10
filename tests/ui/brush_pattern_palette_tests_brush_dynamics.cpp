@@ -2311,6 +2311,54 @@ void ui_brush_tip_follows_the_preset_menu() {
   clear_brush_tip_test_state();
 }
 
+// Selecting a built-in procedural tip from the picker must move the Preset box to the
+// matching preset, so the chosen tip and the top-left preset never disagree (the user saw
+// a "Round" tip with a "Hard Round" preset still showing). Programmatic tip restores
+// (announce=false) must leave the preset alone so saved settings survive.
+void ui_brush_preset_follows_builtin_tip_selection() {
+  clear_brush_tip_test_state();
+  patchy::ui::MainWindow window;
+  show_window(window);
+  require_canvas(window);
+  require_action_by_text(window, QStringLiteral("Brush"))->trigger();
+  QApplication::processEvents();
+  process_events_for(20);
+
+  auto* presets = window.findChild<QComboBox*>(QStringLiteral("brushPresetCombo"));
+  CHECK(presets != nullptr);
+  if (presets == nullptr) {
+    clear_brush_tip_test_state();
+    return;
+  }
+  const int hard_round = presets->findData(QStringLiteral("hard_round"));
+  const int soft_round = presets->findData(QStringLiteral("soft_round"));
+  const int square = presets->findData(QStringLiteral("square"));
+  CHECK(hard_round >= 0 && soft_round >= 0 && square >= 0);
+
+  // Start on Hard Round - the exact state the user reported.
+  presets->setCurrentIndex(hard_round);
+  QApplication::processEvents();
+  CHECK(presets->currentIndex() == hard_round);
+
+  // A user pick of the built-in Round tip snaps the preset to the soft Round preset.
+  window.set_active_brush_tip(patchy::ui::builtin_round_brush_tip_id(), true);
+  QApplication::processEvents();
+  CHECK(presets->currentIndex() == soft_round);
+  CHECK(presets->itemData(presets->currentIndex()).toString() == QStringLiteral("soft_round"));
+
+  // ...and the built-in Square tip snaps it to the Square preset.
+  window.set_active_brush_tip(patchy::ui::builtin_square_brush_tip_id(), true);
+  QApplication::processEvents();
+  CHECK(presets->currentIndex() == square);
+  CHECK(presets->itemData(presets->currentIndex()).toString() == QStringLiteral("square"));
+
+  // A programmatic restore (load/save path, announce=false) must not move the preset.
+  window.set_active_brush_tip(patchy::ui::builtin_round_brush_tip_id(), false);
+  QApplication::processEvents();
+  CHECK(presets->currentIndex() == square);
+  clear_brush_tip_test_state();
+}
+
 void ui_brush_dynamics_stroke_scatters_with_seed() {
   clear_brush_tip_test_state();
   patchy::ui::MainWindow window;
@@ -3234,6 +3282,7 @@ std::vector<patchy::test::TestCase> brush_pattern_palette_tests_part2() {
       {"ui_brush_tip_picker_keeps_options_bar_height", ui_brush_tip_picker_keeps_options_bar_height},
       {"ui_brush_tip_picker_keeps_a_fixed_width", ui_brush_tip_picker_keeps_a_fixed_width},
       {"ui_brush_tip_follows_the_preset_menu", ui_brush_tip_follows_the_preset_menu},
+      {"ui_brush_preset_follows_builtin_tip_selection", ui_brush_preset_follows_builtin_tip_selection},
       {"ui_default_brush_tips_carry_curated_dynamics", ui_default_brush_tips_carry_curated_dynamics},
       {"ui_default_brush_tip_masks_digest_is_pinned", ui_default_brush_tip_masks_digest_is_pinned},
       {"ui_brush_tip_manager_edits_dynamics", ui_brush_tip_manager_edits_dynamics},

@@ -28,6 +28,7 @@
 #include <QComboBox>
 #include <QColor>
 #include <QDialog>
+#include <QDragEnterEvent>
 #include <QDragMoveEvent>
 #include <QDropEvent>
 #include <QImage>
@@ -36,7 +37,9 @@
 #include <QListWidgetItem>
 #include <QMenu>
 #include <QMouseEvent>
+#include <QMimeData>
 #include <QPointF>
+#include <QPushButton>
 #include <QStringList>
 #include <QPoint>
 #include <QPointer>
@@ -2400,10 +2403,85 @@ void ui_layer_effect_eye_sweep_local_063_shots() {
   save_widget_artifact("ui_layer_effect_eye_sweep_local_063_swept", window);
 }
 
+// Drop a self-contained trash-delete target on the Layers footer's delete button,
+// exactly as a nested-row drag would. The button's event filter owns the handling.
+void drop_on_trash(patchy::ui::MainWindow& window, const patchy::ui::LayerTrashDeleteTarget& target) {
+  auto* button = window.findChild<QPushButton*>(QStringLiteral("layerDeleteButton"));
+  CHECK(button != nullptr);
+  if (button == nullptr) {
+    return;
+  }
+  QMimeData mime;
+  mime.setData(QString::fromLatin1(patchy::ui::kLayerTrashDeleteMimeType),
+               patchy::ui::layer_trash_delete_to_mime_data(target));
+  QDragEnterEvent enter(button->rect().center(), Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
+  QApplication::sendEvent(button, &enter);
+  CHECK(enter.isAccepted());
+  QDropEvent drop(button->rect().center(), Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
+  QApplication::sendEvent(button, &drop);
+  CHECK(drop.isAccepted());
+  QApplication::processEvents();
+}
+
+// Dragging nested rows onto the trash removes exactly that entry, not the layer:
+// a Smart Filter stack, a single Smart Filter, a whole Layer Style, or one effect.
+void ui_nested_rows_drop_on_trash_deletes_only_the_entry() {
+  // Smart Filter cases: the real PSD carries two modeled filters on one layer.
+  {
+    patchy::ui::MainWindow window;
+    show_window(window);
+    patchy::ui::MainWindowTestAccess::open_document_path(
+        window, QString::fromStdWString(
+                    patchy::test::committed_psd_fixture_path("photoshop-smart-filter-model.psd").wstring()));
+    QApplication::processEvents();
+    const auto layer_id = select_named_layer(window, QStringLiteral("Applied Median then Gaussian"));
+    auto& doc = patchy::ui::MainWindowTestAccess::document(window);
+    CHECK(doc.find_layer(layer_id) != nullptr);
+    CHECK(doc.find_layer(layer_id)->smart_filter_stack() != nullptr);
+    CHECK(doc.find_layer(layer_id)->smart_filter_stack()->entries.size() == 2U);
+
+    // A single filter: keep the layer and the other filter.
+    drop_on_trash(window, {patchy::ui::LayerTrashDeleteKind::SmartFilter, layer_id, 0, 1});
+    CHECK(doc.find_layer(layer_id) != nullptr);
+    CHECK(doc.find_layer(layer_id)->smart_filter_stack() != nullptr);
+    CHECK(doc.find_layer(layer_id)->smart_filter_stack()->entries.size() == 1U);
+
+    // The whole stack: layer stays, filters go.
+    drop_on_trash(window, {patchy::ui::LayerTrashDeleteKind::SmartFilterStack, layer_id, 0, 0});
+    CHECK(doc.find_layer(layer_id) != nullptr);
+    CHECK(doc.find_layer(layer_id)->smart_filter_stack() == nullptr);
+  }
+
+  // Layer Style cases: Badge has a Stroke and a Color Overlay.
+  {
+    patchy::ui::MainWindow window;
+    show_window(window);
+    window.add_document_session(styled_document(true), QStringLiteral("Trash Style"));
+    QApplication::processEvents();
+    auto& doc = patchy::ui::MainWindowTestAccess::document(window);
+    const auto badge_id = *doc.active_layer_id();
+    CHECK(doc.find_layer(badge_id) != nullptr);
+    CHECK(!doc.find_layer(badge_id)->layer_style().empty());
+
+    // One effect: remove only the Color Overlay.
+    drop_on_trash(window, {patchy::ui::LayerTrashDeleteKind::LayerEffect, badge_id,
+                           static_cast<int>(patchy::ui::LayerStyleEffect::ColorOverlay), 0});
+    CHECK(doc.find_layer(badge_id) != nullptr);
+    CHECK(doc.find_layer(badge_id)->layer_style().color_overlays.empty());
+    CHECK(doc.find_layer(badge_id)->layer_style().strokes.size() == 1U);
+
+    // The whole style: layer stays, every effect goes.
+    drop_on_trash(window, {patchy::ui::LayerTrashDeleteKind::LayerStyle, badge_id, 0, 0});
+    CHECK(doc.find_layer(badge_id) != nullptr);
+    CHECK(doc.find_layer(badge_id)->layer_style().empty());
+  }
+}
+
 }  // namespace
 
 std::vector<patchy::test::TestCase> layer_effect_rows_tests() {
   return {
+      {"ui_nested_rows_drop_on_trash_deletes_only_the_entry", ui_nested_rows_drop_on_trash_deletes_only_the_entry},
       {"ui_layer_effect_eye_sweep_sets_crossed_effects_to_first_state",
        ui_layer_effect_eye_sweep_sets_crossed_effects_to_first_state},
       {"ui_layer_effect_eye_sweep_handles_queued_moves", ui_layer_effect_eye_sweep_handles_queued_moves},

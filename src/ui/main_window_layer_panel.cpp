@@ -3420,6 +3420,26 @@ bool MainWindow::handle_layer_action_button_drag_event(QObject* watched, QEvent*
     drop_event->accept();
     return true;
   }
+  const auto button_action = button->property("layerDropAction").toString();
+  // Nested Smart Filter / Layer Style rows carry their own delete target on the
+  // mime so the same drag that reorders inside the panel can, on the footer trash,
+  // remove exactly that stack / effect instead of the whole layer.
+  if (button_action == QStringLiteral("delete")) {
+    if (const auto trash = layer_trash_delete_from_mime_data(drop_event->mimeData()); trash.has_value()) {
+      drop_event->setDropAction(Qt::MoveAction);
+      drop_event->accept();
+      if (event->type() == QEvent::Drop) {
+        set_drop_active(false);
+        hide_layer_drop_hint();
+        delete_trashed_layer_entry(*trash);
+      } else {
+        set_drop_active(true);
+        show_layer_drop_hint(button);
+      }
+      return true;
+    }
+  }
+
   auto ids = layer_ids_from_mime_data(drop_event->mimeData());
   if (ids.empty()) {
     set_drop_active(false);
@@ -3432,9 +3452,9 @@ bool MainWindow::handle_layer_action_button_drag_event(QObject* watched, QEvent*
   if (event->type() == QEvent::Drop) {
     set_drop_active(false);
     hide_layer_drop_hint();
-    if (button->property("layerDropAction").toString() == QStringLiteral("delete")) {
+    if (button_action == QStringLiteral("delete")) {
       delete_layers(std::move(ids));
-    } else if (button->property("layerDropAction").toString() == QStringLiteral("folder")) {
+    } else if (button_action == QStringLiteral("folder")) {
       create_layer_folder_from_layers(std::move(ids));
     } else {
       duplicate_layers(std::move(ids));
@@ -3444,6 +3464,23 @@ bool MainWindow::handle_layer_action_button_drag_event(QObject* watched, QEvent*
     show_layer_drop_hint(button);
   }
   return true;
+}
+
+void MainWindow::delete_trashed_layer_entry(const LayerTrashDeleteTarget& target) {
+  switch (target.kind) {
+    case LayerTrashDeleteKind::SmartFilter:
+      delete_smart_filter(target.layer, target.index);
+      break;
+    case LayerTrashDeleteKind::SmartFilterStack:
+      delete_smart_filter_stack(target.layer);
+      break;
+    case LayerTrashDeleteKind::LayerEffect:
+      delete_layer_effect(target.layer, static_cast<LayerStyleEffect>(target.effect), target.index);
+      break;
+    case LayerTrashDeleteKind::LayerStyle:
+      delete_layer_style(target.layer);
+      break;
+  }
 }
 
 bool MainWindow::handle_cross_document_layer_drag_event(QObject* watched, QEvent* event) {

@@ -32102,10 +32102,6 @@ Y: %2
         <translation>请先嵌入链接的智能对象，再将其转换为图层</translation>
     </message>
     <message>
-        <source>Delete the Smart Filters before converting this Smart Object to layers</source>
-        <translation>请先删除智能滤镜，再将此智能对象转换为图层</translation>
-    </message>
-    <message>
         <source>A warped or perspective Smart Object can&apos;t be converted to layers; rasterize it instead</source>
         <translation>变形或透视的智能对象无法转换为图层；请改为栅格化</translation>
     </message>

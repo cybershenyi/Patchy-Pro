@@ -1232,6 +1232,28 @@ void MainWindow::set_active_brush_tip(const QString& tip_id, bool announce,
     statusBar()->showMessage(entry != nullptr                                  ? tr("Brush tip: %1").arg(entry->name)
                              : effective == builtin_square_brush_tip_id() ? tr("Brush tip: Square")
                                                                           : tr("Brush tip: Round"));
+    // Keep the Preset box honest when the user picks a built-in procedural tip from the tip
+    // picker: Round stands for the soft Round preset, Square for the Square preset. Without
+    // this the tip says "Round" while the box still shows the previous preset (e.g. Hard
+    // Round), and its parameters disagree with what is actually painted. Sampled tips have
+    // no matching preset, so they leave the box alone. Announce is only set on the user's
+    // own selections, never on the programmatic restores, so saved settings are untouched.
+    if (canvas_ != nullptr && brush_preset_combo_ != nullptr) {
+      const QString preset_id =
+          effective == builtin_round_brush_tip_id()   ? QStringLiteral("soft_round")
+          : effective == builtin_square_brush_tip_id() ? QStringLiteral("square")
+                                                       : QString();
+      if (!preset_id.isEmpty()) {
+        const int index = brush_preset_combo_->findData(preset_id);
+        // Drive the combo's own handler so the tip, the parameter fields and the stored
+        // preset row move together exactly as if the preset had been chosen by hand. Both
+        // built-in presets name the very tip just selected, so the handler's tip switch is
+        // a no-op and there is no recursion.
+        if (index >= 0 && brush_preset_combo_->currentIndex() != index) {
+          brush_preset_combo_->setCurrentIndex(index);
+        }
+      }
+    }
   }
 }
 

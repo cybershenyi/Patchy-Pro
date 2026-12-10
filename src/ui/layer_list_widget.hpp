@@ -59,6 +59,22 @@ inline constexpr const char* kLayerDragSourceSessionMimeType = "application/x-pa
 // nullopt when absent, malformed, or written by another process.
 [[nodiscard]] std::optional<std::int64_t> layer_drag_source_session_from_mime_data(const QMimeData* mime_data);
 
+// A drag that starts on a nested non-layer row (Smart Filters header, a single
+// Smart Filter, Layer Styles header, or a single style effect) carries a self-contained
+// delete target so the Layers footer's trash button can remove exactly that entry.
+// The panel's own drop paths keep using their per-entry mime types; this mime is
+// only read by the footer action-button drop handler.
+enum class LayerTrashDeleteKind { SmartFilter, SmartFilterStack, LayerEffect, LayerStyle };
+struct LayerTrashDeleteTarget {
+  LayerTrashDeleteKind kind{};
+  LayerId layer{};
+  int effect{0};        // LayerStyleEffect as int; meaningful for LayerEffect only.
+  std::size_t index{0}; // Execution/instance index; meaningful for SmartFilter/LayerEffect.
+};
+inline constexpr const char* kLayerTrashDeleteMimeType = "application/x-patchy-trash-delete";
+[[nodiscard]] QByteArray layer_trash_delete_to_mime_data(const LayerTrashDeleteTarget& target);
+[[nodiscard]] std::optional<LayerTrashDeleteTarget> layer_trash_delete_from_mime_data(const QMimeData* mime_data);
+
 enum class LayerCtrlClickTarget {
   ContentThumbnail,
   MaskThumbnail,

@@ -2064,6 +2064,58 @@ void ui_smart_object_orphaned_source_is_not_written() {
   }
 }
 
+// A Smart Object carrying Smart Filters used to have "Convert to Layers" greyed out.
+// Conversion now unpacks the embedded contents and discards the filter stack: the
+// action is enabled, conversion succeeds, and neither the resulting folder nor the
+// document keeps any Smart Filters (the orphaned filter effect is removed too).
+void ui_smart_object_with_filters_converts_to_layers() {
+  patchy::ui::MainWindow window;
+  show_window(window);
+  const auto smart_id = build_convert_to_layers_smart_object(window);
+  auto& document = patchy::ui::MainWindowTestAccess::document(window);
+
+  patchy::SmartFilterStack stack;
+  stack.support = patchy::SmartFilterStackSupport::Supported;
+  stack.mask.linked = false;
+  patchy::SmartFilterEntry entry;
+  entry.kind = patchy::SmartFilterKind::GaussianBlur;
+  entry.native_name = "Gaussian Blur...";
+  entry.native_class_id = "GsnB";
+  entry.native_filter_id = 0x47736e42U;
+  entry.parameters = patchy::GaussianBlurSmartFilter{2.0};
+  stack.entries.push_back(std::move(entry));
+  auto* smart = document.find_layer(smart_id);
+  CHECK(smart != nullptr);
+  smart->set_smart_filter_stack(std::move(stack));
+  smart->metadata()[patchy::kLayerMetadataSmartObjectLock] = "filters";
+  const auto placed_uuid = patchy::smart_object_placed_uuid(*smart);
+  CHECK(!placed_uuid.empty());
+  CHECK(patchy::ui::layer_tree_contains_smart_filters(*smart));
+  patchy::ui::MainWindowTestAccess::refresh_layer_ui(window);
+  QApplication::processEvents();
+
+  // Opening the Smart Objects menu refreshes the action states.
+  const auto states = layer_menu_smart_object_states(window);
+  CHECK(states.to_layers);
+
+  auto* action = require_action(window, "layerSmartObjectToLayersAction");
+  action->trigger();
+  QApplication::processEvents();
+
+  // The Smart Object was replaced by a folder carrying its unpacked contents.
+  const auto* folder = document.find_layer(smart_id);
+  CHECK(folder == nullptr || !patchy::layer_is_smart_object(*folder));
+  CHECK(!patchy::ui::document_contains_smart_filters(document));
+  const auto folder_id = document.active_layer_id();
+  CHECK(folder_id.has_value());
+  const auto* installed = document.find_layer(*folder_id);
+  CHECK(installed != nullptr && installed->kind() == patchy::LayerKind::Group);
+  CHECK(installed->smart_filter_stack() == nullptr);
+  for (const auto& child : installed->children()) {
+    CHECK(child.smart_filter_stack() == nullptr);
+  }
+}
+
 // A scaled placement maps the unpacked layers through the same transform the
 // preview renders through.
 void ui_smart_object_convert_to_layers_follows_scaled_placement() {
@@ -4718,6 +4770,8 @@ std::vector<patchy::test::TestCase> smart_object_tests() {
        ui_smart_object_convert_to_layers_restores_layers_in_place},
       {"ui_smart_object_convert_to_layers_follows_scaled_placement",
        ui_smart_object_convert_to_layers_follows_scaled_placement},
+      {"ui_smart_object_with_filters_converts_to_layers",
+       ui_smart_object_with_filters_converts_to_layers},
       {"ui_smart_object_orphaned_source_is_not_written", ui_smart_object_orphaned_source_is_not_written},
       {"ui_smart_object_via_copy_diverges_and_transform_rerenders",
        ui_smart_object_via_copy_diverges_and_transform_rerenders},

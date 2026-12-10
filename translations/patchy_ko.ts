@@ -31862,10 +31862,6 @@ Y: %2
         <translation>연결된 스마트 개체를 레이어로 변환하기 전에 포함하세요.</translation>
     </message>
     <message>
-        <source>Delete the Smart Filters before converting this Smart Object to layers</source>
-        <translation>이 스마트 개체를 레이어로 변환하기 전에 스마트 필터를 삭제하세요.</translation>
-    </message>
-    <message>
         <source>A warped or perspective Smart Object can&apos;t be converted to layers; rasterize it instead</source>
         <translation>뒤틀린 또는 원근감 있는 스마트 개체는 레이어로 변환할 수 없습니다. 대신 래스터화하세요</translation>
     </message>

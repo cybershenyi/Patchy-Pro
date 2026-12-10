@@ -42,6 +42,10 @@
 #include "ui/unit_spin_box.hpp"
 #include "ui/update_installer.hpp"
 
+namespace patchy::ui {
+struct LayerTrashDeleteTarget;
+}
+
 #include <QVariant>
 #include <QBrush>
 class QTreeWidget;
@@ -3145,6 +3149,11 @@ private:
   QAction* add_layer_context_export_menu(QMenu* menu, bool group_target);
   void export_selected_layers(bool choose_format, LayerExportSource source = LayerExportSource::Layer);
   bool handle_layer_action_button_drag_event(QObject* watched, QEvent* event);
+  // Deletes the nested entry described by a Layers-footer trash drop: one/all Smart
+  // Filters, a whole Layer Style, or a single style effect (layer_panel.cpp).
+  void delete_trashed_layer_entry(const LayerTrashDeleteTarget& target);
+  // Removes the entire Layer Style from one layer, regardless of selection.
+  void delete_layer_style(LayerId layer_id);
   // The hint naming a Layers footer button's drop action while a layer drag is over it
   // (local-033): drawn inside the window, above the button, and transparent to input.
   void show_layer_drop_hint(QWidget* button);

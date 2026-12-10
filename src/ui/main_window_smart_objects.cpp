@@ -1898,16 +1898,15 @@ void MainWindow::convert_smart_object_to_layers() {
     show_status_error(tr("Embed the linked Smart Object before converting it to layers"));
     return;
   }
-  if (lock_reason == "filters" || layer_tree_contains_smart_filters(*layer)) {
-    show_status_error(tr("Delete the Smart Filters before converting this Smart Object to layers"));
-    return;
-  }
   if (lock_reason == "warp" || lock_reason == "non_affine") {
     show_status_error(tr("A warped or perspective Smart Object can't be converted to layers; rasterize it instead"));
     return;
   }
   const auto placement = smart_object_placement_from_layer(*layer);
-  if (!lock_reason.empty() || !placement.has_value()) {
+  // A "filters" lock is a preview lock: the embedded contents are still intact and the
+  // folder built below never inherits the Smart Object's filter stack, so converting
+  // discards the Smart Filters. Every other lock (legacy/unparsed) stays non-convertible.
+  if ((!lock_reason.empty() && lock_reason != "filters") || !placement.has_value()) {
     show_status_error(tr("This smart object can only be preserved, not edited"));
     return;
   }
@@ -2020,6 +2019,14 @@ void MainWindow::convert_smart_object_to_layers() {
     return;
   }
   (*location->siblings)[location->index] = std::move(folder);
+
+  // The Smart Object's filter stack went away with it (the folder never inherits it).
+  // Drop the document-level filter-effects record keyed by its placed id too, or it
+  // survives as an orphan and gets written back into the PSD.
+  const auto converted_placed_uuid = smart_object_placed_uuid(smart_object);
+  if (!converted_placed_uuid.empty()) {
+    (void)staged.metadata().smart_filter_effects.remove(converted_placed_uuid);
+  }
 
   if (!translation_only) {
     auto* installed = staged.find_layer(folder_id);

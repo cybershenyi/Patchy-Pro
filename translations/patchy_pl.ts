@@ -32076,10 +32076,6 @@ Y: %2
         <translation>Osadź połączony obiekt inteligentny przed przekonwertowaniem go na warstwy</translation>
     </message>
     <message>
-        <source>Delete the Smart Filters before converting this Smart Object to layers</source>
-        <translation>Usuń inteligentne filtry przed konwersją tego obiektu inteligentnego na warstwy</translation>
-    </message>
-    <message>
         <source>A warped or perspective Smart Object can&apos;t be converted to layers; rasterize it instead</source>
         <translation>Zniekształconego lub perspektywicznego obiektu inteligentnego nie można przekształcić w warstwy; zamiast tego zrasteryzuj go</translation>
     </message>

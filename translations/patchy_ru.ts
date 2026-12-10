@@ -32076,10 +32076,6 @@ Y: %2
         <translation>Вставьте связанный смарт-объект перед преобразованием его в слои.</translation>
     </message>
     <message>
-        <source>Delete the Smart Filters before converting this Smart Object to layers</source>
-        <translation>Удалите смарт-фильтры перед преобразованием этого смарт-объекта в слои.</translation>
-    </message>
-    <message>
         <source>A warped or perspective Smart Object can&apos;t be converted to layers; rasterize it instead</source>
         <translation>Деформированный или перспективный смарт-объект нельзя преобразовать в слои; растеризуйте его вместо этого</translation>
     </message>

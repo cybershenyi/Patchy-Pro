@@ -37843,10 +37843,6 @@ Y: %2
         <translation>יש להטמיע את האובייקט החכם המקושר לפני המרתו לשכבות</translation>
     </message>
     <message>
-        <source>Delete the Smart Filters before converting this Smart Object to layers</source>
-        <translation>יש למחוק את המסננים החכמים לפני המרת האובייקט החכם הזה לשכבות</translation>
-    </message>
-    <message>
         <source>A warped or perspective Smart Object can&apos;t be converted to layers; rasterize it instead</source>
         <translation>לא ניתן להמיר לשכבות אובייקט חכם שעבר עיקום או פרספקטיבה; יש להמיר אותו לרסטר במקום זאת</translation>
     </message>

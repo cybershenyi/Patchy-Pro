@@ -4599,6 +4599,27 @@ void MainWindow::delete_selected_layer_styles() {
       tr("Deleted layer style from %1 layer(s)").arg(static_cast<qulonglong>(deleted_count)));
 }
 
+void MainWindow::delete_layer_style(LayerId layer_id) {
+  if (preview_dialog_edit_locked() || !has_active_document()) {
+    return;
+  }
+  auto& doc = document();
+  auto* layer = doc.find_layer(layer_id);
+  if (layer == nullptr || layer->layer_style().empty()) {
+    return;
+  }
+  push_undo_snapshot(tr("Delete layer style"));
+  Rect affected = unite_rect(layer_render_bounds(*layer), Rect{});
+  clear_layer_psd_style_source(*layer);
+  layer->layer_style() = {};
+  affected = unite_rect(affected, layer_render_bounds(*layer));
+  refresh_layer_list();
+  refresh_layer_controls();
+  if (canvas_ != nullptr) {
+    canvas_->document_changed(affected.empty() ? QRect() : to_qrect(affected));
+  }
+}
+
 void MainWindow::populate_layer_color_actions(QMenu* menu) {
   if (layer_color_actions_.front() == nullptr) {
     struct ColorEntry {
@@ -6486,8 +6507,13 @@ void MainWindow::refresh_smart_object_action_states() {
   set_enabled(layer_smart_object_embed_action_, is_external);
   set_enabled(layer_smart_object_export_action_, has_embedded_bytes);
   set_enabled(layer_smart_object_via_copy_action_, editable);
-  set_enabled(layer_smart_object_to_layers_action_,
-              editable && !layer_tree_contains_smart_filters(*active_layer));
+  // A Smart Filter no longer blocks Convert to Layers: conversion unpacks the
+  // embedded contents into a fresh folder and drops the Smart Object's filter
+  // stack, so the filters are discarded as part of the conversion.
+  const bool convertible_to_layers =
+      is_smart_object && has_embedded_bytes &&
+      (smart_lock.empty() || smart_lock == "filters");
+  set_enabled(layer_smart_object_to_layers_action_, convertible_to_layers);
   set_enabled(layer_smart_object_to_normal_action_, is_smart_object && has_rasterizable_layer);
 }
 

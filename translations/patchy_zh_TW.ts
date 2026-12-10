@@ -32102,10 +32102,6 @@ Y：%2
         <translation>請先嵌入連結的智慧型物件，再將其轉換為圖層</translation>
     </message>
     <message>
-        <source>Delete the Smart Filters before converting this Smart Object to layers</source>
-        <translation>請先刪除智慧型濾鏡，再將這個智慧型物件轉換為圖層</translation>
-    </message>
-    <message>
         <source>A warped or perspective Smart Object can&apos;t be converted to layers; rasterize it instead</source>
         <translation>彎曲或透視的智慧型物件無法轉換為圖層；請改為點陣化</translation>
     </message>

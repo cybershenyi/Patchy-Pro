@@ -32211,10 +32211,6 @@ Y: %2
         <translation>Incorpora l&apos;oggetto avanzato collegato prima di convertirlo in livelli</translation>
     </message>
     <message>
-        <source>Delete the Smart Filters before converting this Smart Object to layers</source>
-        <translation>Elimina i filtri avanzati prima di convertire questo oggetto avanzato in livelli</translation>
-    </message>
-    <message>
         <source>A warped or perspective Smart Object can&apos;t be converted to layers; rasterize it instead</source>
         <translation>Un oggetto avanzato alterato o in prospettiva non può essere convertito in livelli; rasterizzalo invece</translation>
     </message>

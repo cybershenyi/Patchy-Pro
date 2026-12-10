@@ -23,6 +23,7 @@
 #include <QToolTip>
 #include <QWheelEvent>
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace patchy::ui {
@@ -137,6 +138,14 @@ public:
     clock_.setDuration(590);
     clock_.setStartValue(0.);
     clock_.setEndValue(1.);
+    // The wave is sin(4u - 3*wind). Precompute the per-strip phase terms once so each
+    // animation frame needs only two trig calls (for the shared wind phase) instead of
+    // one sin() per strip.
+    for (int i = 0; i < kStrips; ++i) {
+      const double a = 4. * double(i) / kStrips;
+      sin4u_[i] = std::sin(a);
+      cos4u_[i] = std::cos(a);
+    }
     connect(&clock_, &QVariantAnimation::valueChanged, this, [this] { update(); });
     connect(&clock_, &QVariantAnimation::finished, this, &QWidget::deleteLater);
     show();
@@ -149,27 +158,43 @@ protected:
     const double lift = std::min(1., t/.38);
     QPainter p(this);
     p.setRenderHint(QPainter::SmoothPixmapTransform);
-    p.save();
-    p.setOpacity(1.-wind*wind);
-    p.translate(paper_.center() + QPointF(.52*paper_.width()*wind*wind, -.36*paper_.height()*wind));
-    p.rotate(-11.*wind);
-    p.scale(1.-.24*wind, 1.-.38*wind);
-    // The leading edge lifts first; neighbouring strips share their boundary.
-    constexpr int strips = 40;
-    const double w = paper_.width(), h = paper_.height();
-    for (int i=0; i<strips; ++i) {
-      const double u = double(i)/strips;
-      const double bend = .12*h*wind*std::sin(4.*u-3.*wind);
-      p.drawPixmap(QRectF((u-.5)*w, bend-h/2, w/strips+.35, h), image_,
-                   QRectF(u*image_.width(), 0, image_.width()/double(strips), image_.height()));
+    // Each strip is one textured draw into a translucent top-level window. 14 strips
+    // sample the same gentle wave (sin(4u) spans under one period) as 40 did, at roughly
+    // a third of the per-frame compositing cost — this is what caused the frame drops.
+    const double paperOpacity = 1.-wind*wind;
+    if (paperOpacity > .004) {
+      p.save();
+      p.setOpacity(paperOpacity);
+      p.translate(paper_.center() + QPointF(.52*paper_.width()*wind*wind, -.36*paper_.height()*wind));
+      p.rotate(-11.*wind);
+      p.scale(1.-.24*wind, 1.-.38*wind);
+      // sin(4u - 3wind) = sin4u*cos(3wind) - cos4u*sin(3wind); the shared phase is
+      // evaluated once per frame, the per-strip terms were cached in the constructor.
+      const double phase = 3.*wind;
+      const double sp = std::sin(phase), cp = std::cos(phase);
+      const double w = paper_.width(), h = paper_.height();
+      const double stripW = w/kStrips, srcW = image_.width()/double(kStrips);
+      // The leading edge lifts first; neighbouring strips overlap slightly to hide seams.
+      for (int i=0; i<kStrips; ++i) {
+        const double u = double(i)/kStrips;
+        const double bend = .12*h*wind*(sin4u_[i]*cp - cos4u_[i]*sp);
+        p.drawPixmap(QRectF((u-.5)*w, bend-h/2, stripW+.35, h), image_,
+                     QRectF(u*image_.width(), 0, srcW, image_.height()));
+      }
+      p.restore();
     }
-    p.restore();
-    p.setOpacity(1.-lift*lift);
-    p.translate(paper_.center().x()+16*lift, paper_.top()-pinOverhang+pinSize*.5-42*lift);
-    p.rotate(22*lift);
-    pin_.paint(&p,QRect(-pinSize/2,-pinSize/2,pinSize,pinSize));
+    // The pin fades out by lift==1 (38% into the animation); skip drawing it once
+    // fully transparent instead of compositing an invisible icon every remaining frame.
+    if (lift < 1.) {
+      p.setOpacity(1.-lift*lift);
+      p.translate(paper_.center().x()+16*lift, paper_.top()-pinOverhang+pinSize*.5-42*lift);
+      p.rotate(22*lift);
+      pin_.paint(&p,QRect(-pinSize/2,-pinSize/2,pinSize,pinSize));
+    }
   }
 private:
+  static constexpr int kStrips = 14;
+  std::array<double, kStrips> sin4u_{}, cos4u_{};
   QPixmap image_;
   QIcon pin_;
   QRectF paper_;
@@ -241,14 +266,19 @@ protected:
   void mousePressEvent(QMouseEvent* e) override {
     if (e->button()==Qt::RightButton) { close_->click(); return; }
     if(e->button()!=Qt::LeftButton)return;
+    system_moving_=false;
     start_=e->globalPosition().toPoint(); original_=geometry();
     const auto pt=e->position().toPoint();
     pin_click_=pin_rect().contains(pt);
     resizing_=pt.x()>=width()-17 && pt.y()>=height()-17;
     picking_=!resizing_ && image_rect().contains(pt) && !pin_rect().contains(pt) && sample_(std::nullopt,false);
     if (picking_) pick(pt);
-    else if (!resizing_ && !pin_click_ && windowHandle() && windowHandle()->startSystemMove())
+    else if (!resizing_ && !pin_click_ && windowHandle() && windowHandle()->startSystemMove()) {
+      // The window server owns the drag now. A manual move() in mouseMoveEvent would fight it
+      // frame by frame and make the reference jitter, so leave positioning to the system.
+      system_moving_=true;
       e->accept();
+    }
   }
   void mouseMoveEvent(QMouseEvent* e) override {
     const auto pt=e->position().toPoint();
@@ -256,6 +286,7 @@ protected:
       update_pointer(pt);
       return;
     }
+    if (system_moving_) return;
     const QPoint delta=e->globalPosition().toPoint()-start_;
     if (pin_click_ && delta.manhattanLength()<QApplication::startDragDistance()) return;
     pin_click_=false;
@@ -269,6 +300,7 @@ protected:
     } else move(original_.topLeft()+delta);
   }
   void mouseReleaseEvent(QMouseEvent* e) override {
+    system_moving_=false;
     if (pin_click_ && e->button()==Qt::LeftButton) {
       pin_click_=false;
       if (pin_rect().contains(e->position().toPoint()) &&
@@ -322,7 +354,7 @@ private:
   QIcon red_pin_icon_{red_pin()};
   QToolButton *open_{},*close_{};
   QPoint start_;QRect original_;
-  bool resizing_{},picking_{};
+  bool resizing_{},picking_{},system_moving_{};
 };
 }
 PinReferenceButton::PinReferenceButton(QWidget* parent):QToolButton(parent) {

@@ -32211,10 +32211,6 @@ Y: %2
         <translation>Incruste el objeto inteligente vinculado antes de convertirlo en capas</translation>
     </message>
     <message>
-        <source>Delete the Smart Filters before converting this Smart Object to layers</source>
-        <translation>Elimine los filtros inteligentes antes de convertir este objeto inteligente en capas</translation>
-    </message>
-    <message>
         <source>A warped or perspective Smart Object can&apos;t be converted to layers; rasterize it instead</source>
         <translation>Un objeto inteligente deformado o con perspectiva no se puede convertir en capas; rasterícelo en su lugar</translation>
     </message>

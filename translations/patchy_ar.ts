@@ -38387,10 +38387,6 @@ Y: %2
         <translation>ضمّن الكائن الذكي المرتبط قبل تحويله إلى طبقات</translation>
     </message>
     <message>
-        <source>Delete the Smart Filters before converting this Smart Object to layers</source>
-        <translation>احذف المرشحات الذكية قبل تحويل هذا الكائن الذكي إلى طبقات</translation>
-    </message>
-    <message>
         <source>A warped or perspective Smart Object can&apos;t be converted to layers; rasterize it instead</source>
         <translation>لا يمكن تحويل كائن ذكي ملتوٍ أو ذي منظور إلى طبقات؛ قم بتنقيطه بدلا من ذلك</translation>
     </message>

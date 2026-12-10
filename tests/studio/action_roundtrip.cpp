@@ -5053,6 +5053,23 @@ public:
     for (auto* card : board->findChildren<QFrame*>("dealerModel"))
       selected+=card->findChild<QCheckBox*>()->isChecked();
     require(selected==2,"dealer inherits both named accounts");
+    // The checked-seat combination is snapshotted on any check toggle, so a custom
+    // selection is remembered on reopen instead of collapsing to the fixed defaults.
+    {
+      QFrame* first=nullptr;
+      for (auto* card : board->findChildren<QFrame*>("dealerModel"))
+        if (card->findChild<QCheckBox*>()->isChecked()) { first=card; break; }
+      require(first,"a named-account seat is checked");
+      const auto firstId=first->property("dealerSeatId").toString();
+      auto* firstCheck=first->findChild<QCheckBox*>();
+      firstCheck->click();
+      QApplication::processEvents();
+      const auto snapshot=app_settings().value("imageServices/dealerCheckedSeats").toStringList();
+      require(!snapshot.contains(firstId),"unchecked seat is excluded from the remembered combination");
+      require(snapshot.size()==1,"the other named-account seat stays in the remembered combination");
+      firstCheck->click();
+      QApplication::processEvents();
+    }
     for (auto* card : board->findChildren<QFrame*>("dealerModel")) {
       if (!card->findChild<QCheckBox*>()->isChecked()) continue;
       for (auto* group : card->findChildren<QButtonGroup*>())
@@ -5081,6 +5098,9 @@ public:
         auto* receipt = card->findChild<QLabel*>("dealerResultStatus");
         const auto* retry = card->findChild<QPushButton*>("dealerResubmit");
         require(retry->size() == settings->size() && retry->height() == 25, "dealer action buttons share dimensions");
+        // The result row must surface both elapsed time and the estimated cost, not just time.
+        require(receipt->text().contains(QStringLiteral("费用")) || receipt->text().contains(QStringLiteral("Cost")),
+                "dealer result row shows the estimated cost alongside elapsed time");
         QApplication::processEvents();
         const auto verticallyFits = main->geometry().bottom() < actions->y() &&
                                    receipt->mapTo(card, receipt->rect().bottomLeft()).y() < main->y();
@@ -7454,6 +7474,124 @@ public:
     }
     w.commit_active_text_editor();
     std::cout<<"PASS 30 character panel alignment changes at invariant ink origin "<<anchor.x()<<","<<anchor.y()<<std::endl;
+
+    // Regression: paragraph-alignment via the OPTIONS BAR right button. The user sets a
+    // right-aligned point text, then types new characters; the right edge must stay pinned.
+    const auto type_text = [](QTextEdit* ed, const QString& text) {
+      QInputMethodEvent ime;
+      ime.setCommitString(text);
+      QApplication::sendEvent(ed, &ime);
+      QApplication::processEvents();
+    };
+    auto* barRight = w.findChild<QPushButton*>("textAlignRightButton");
+    require(barRight, "options bar right-align button exists");
+
+    // Scene A: edit an existing layer, switch to right via options bar, then type at the end.
+    w.edit_text_layer(id);
+    editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    require(editor, "reopen for options-bar scene A");
+    barRight->click();
+    QApplication::processEvents();
+    w.update_text_editor_preview(editor);
+    const auto rightEdgeOf = [&] {
+      const auto* preview = std::as_const(w).document().find_layer(editor->property("patchy.textPreviewLayerId").toULongLong());
+      if (!preview) return -1;
+      const auto box = visible_alpha_local_bounds(*preview).value();
+      return preview->bounds().x + box.x + box.width;
+    };
+    const int barBefore = rightEdgeOf();
+    editor->moveCursor(QTextCursor::End);
+    type_text(editor, QStringLiteral("HHHHHHHH"));
+    w.update_text_editor_preview(editor);
+    const int barAfter = rightEdgeOf();
+    require(std::abs(barAfter - barBefore) <= 2, "options-bar right align pins edge while typing existing");
+    w.commit_active_text_editor();
+
+    // Scene B: choose right on options bar with no session, then create point text and type.
+    w.findChild<QPushButton*>("textAlignLeftButton")->click();
+    QApplication::processEvents();
+    barRight->click();
+    QApplication::processEvents();
+    w.add_text_at({160,180});
+    editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    require(editor, "new text for options-bar scene B");
+    require(w.current_text_alignment_name()=="right", "options-bar typing alignment is right");
+    const int newBefore = rightEdgeOf();
+    // Type character by character through real IME + debounced preview, as the user does.
+    for (QChar ch : QStringLiteral("HHHHHHHH")) {
+      type_text(editor, QString(ch));
+      QEventLoop l; QTimer::singleShot(120, &l, &QEventLoop::quit); l.exec();
+      require(std::abs(rightEdgeOf() - newBefore) <= 2, "each keystroke keeps the right edge pinned");
+    }
+    const int newAfter = rightEdgeOf();
+    require(std::abs(newAfter - newBefore) <= 2, "options-bar right align pins edge while typing new text");
+    w.commit_active_text_editor();
+
+    // Scene C: multi-line point text (two paragraphs). The anchor setup in add_text_at and
+    // apply_shown_text_alignment_to_editor is gated on blockCount()==1, so multiple paragraphs
+    // may skip pinning the alignment and let the text march rightward.
+    w.findChild<QPushButton*>("textAlignLeftButton")->click();
+    QApplication::processEvents();
+    barRight->click();
+    QApplication::processEvents();
+    w.add_text_at({200,180});
+    editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    require(editor, "new text for options-bar scene C");
+    type_text(editor, QStringLiteral("第一行文字"));
+    type_text(editor, QStringLiteral("\n第二行文字"));
+    w.update_text_editor_preview(editor);
+    const int multiBefore = rightEdgeOf();
+    type_text(editor, QStringLiteral("继续输入更多文字"));
+    w.update_text_editor_preview(editor);
+    const int multiAfter = rightEdgeOf();
+    require(editor->document()->blockCount() == 2, "multi-line scene has two paragraphs");
+    require(std::abs(multiAfter - multiBefore) <= 2, "options-bar right align pins edge for multi-line text");
+    w.commit_active_text_editor();
+
+    // Scene D: reopen that committed MULTI-paragraph right-aligned layer and append text.
+    // The anchor setup in add_text_at is gated on blockCount()==1, so a multi-paragraph layer
+    // loses its right anchor on re-edit and the glyphs march rightward (the user's bug).
+    const auto multiId = *w.document().active_layer_id();
+    const auto committedRight = [&] {
+      const auto* layer = std::as_const(w).document().find_layer(multiId);
+      const auto box = visible_alpha_local_bounds(*layer).value();
+      return layer->bounds().x + box.x + box.width;
+    };
+    const int reopenBefore = committedRight();
+    w.edit_text_layer(multiId);
+    editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    require(editor, "reopen multi-paragraph right-aligned layer");
+    editor->moveCursor(QTextCursor::End);
+    type_text(editor, QStringLiteral("追加文字"));
+    w.update_text_editor_preview(editor);
+    w.commit_active_text_editor();
+    const int reopenAfter = committedRight();
+    require(std::abs(reopenAfter - reopenBefore) <= 2, "re-editing multi-paragraph right text pins the edge");
+
+    // Scene E: CENTER alignment. The user reported center also grows left-to-right. The center
+    // anchor (bounds.x + ink.x + 0.5*width) must stay put as characters are typed.
+    w.findChild<QPushButton*>("textAlignLeftButton")->click();
+    QApplication::processEvents();
+    w.findChild<QPushButton*>("textAlignCenterButton")->click();
+    QApplication::processEvents();
+    w.add_text_at({300,180});
+    editor = w.canvas_->findChild<QTextEdit*>("inlineTextEditor");
+    require(editor, "new text for center scene");
+    const auto centerOf = [&] {
+      const auto* preview = std::as_const(w).document().find_layer(editor->property("patchy.textPreviewLayerId").toULongLong());
+      if (!preview) return -1;
+      const auto box = visible_alpha_local_bounds(*preview).value();
+      return preview->bounds().x + box.x + box.width / 2;
+    };
+    type_text(editor, QStringLiteral("HH"));
+    w.update_text_editor_preview(editor);
+    const int centerBefore = centerOf();
+    type_text(editor, QStringLiteral("HHHHHH"));
+    w.update_text_editor_preview(editor);
+    const int centerAfter = centerOf();
+    require(std::abs(centerAfter - centerBefore) <= 2, "center alignment pins text center while typing");
+    w.commit_active_text_editor();
+    std::cout << "PASS options-bar paragraph right alignment while typing" << std::endl;
   }
   static void check_template_archive(const QString& dir) {
     MainWindow window;

@@ -32211,10 +32211,6 @@ Y : %2
         <translation>Incorporez l&apos;objet dynamique lié avant de le convertir en calques</translation>
     </message>
     <message>
-        <source>Delete the Smart Filters before converting this Smart Object to layers</source>
-        <translation>Supprimez les filtres dynamiques avant de convertir cet objet dynamique en calques</translation>
-    </message>
-    <message>
         <source>A warped or perspective Smart Object can&apos;t be converted to layers; rasterize it instead</source>
         <translation>Un objet dynamique déformé ou en perspective ne peut pas être converti en calques ; pixellisez-le plutôt</translation>
     </message>

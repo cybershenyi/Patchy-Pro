@@ -3129,6 +3129,21 @@ void MainWindow::load_tool_settings() {
   canvas_->set_quick_select_sample_all_layers(
       settings.value(QStringLiteral("tools/quickSelectSampleAllLayers"), canvas_->quick_select_sample_all_layers())
           .toBool());
+  // Selection Brush (GitHub issue 801): Size, Hardness and the stroke tint.
+  canvas_->set_selection_brush_size(stored_int(settings, "tools/selectionBrushSize", canvas_->selection_brush_size(),
+                                               patchy::kMinSelectionBrushSize, patchy::kMaxSelectionBrushSize));
+  canvas_->set_selection_brush_hardness(
+      stored_int(settings, "tools/selectionBrushHardness", canvas_->selection_brush_hardness(), 0, 100));
+  {
+    auto overlay_color = canvas_->selection_brush_overlay_color();
+    if (const auto color =
+            QColor::fromString(settings.value(QStringLiteral("tools/selectionBrushOverlayColor")).toString());
+        color.isValid()) {
+      overlay_color = color;
+    }
+    apply_selection_brush_overlay(overlay_color, stored_int(settings, "tools/selectionBrushOverlayOpacity",
+                                                            canvas_->selection_brush_overlay_opacity(), 0, 100));
+  }
   canvas_->set_quick_select_enhance_edge(
       settings.value(QStringLiteral("tools/quickSelectEnhanceEdge"), canvas_->quick_select_enhance_edge()).toBool());
   canvas_->set_object_select_sample_all_layers(
@@ -3606,6 +3621,15 @@ void MainWindow::load_tool_settings() {
         settings.value(QStringLiteral("tools/polygonStarInset"), inset->value()).toInt(), 0, 99));
     canvas_->set_polygon_star_inset(inset->value());
   }
+  // The Polygon tool's Corner radius (GitHub #798), kept like the Rectangle's Radius.
+  canvas_->set_polygon_corner_radius(
+      settings.value(QStringLiteral("tools/polygonCornerRadius"), canvas_->polygon_corner_radius()).toInt());
+  current_polygon_corner_radius_ = canvas_->polygon_corner_radius();
+  if (auto* corner_radius = findChild<QSpinBox*>(QStringLiteral("polygonCornerRadiusSpin"));
+      corner_radius != nullptr) {
+    QSignalBlocker blocker(corner_radius);
+    corner_radius->setValue(canvas_->polygon_corner_radius());
+  }
   if (custom_shape_combo_ != nullptr) {
     const auto stored_shape = settings.value(QStringLiteral("tools/customShapeId")).toString();
     if (is_bundled_custom_shape_id(stored_shape)) {
@@ -4057,6 +4081,11 @@ void MainWindow::save_tool_settings() const {
     }
   }
   settings.setValue(QStringLiteral("tools/quickSelectSize"), canvas_->quick_select_size());
+  settings.setValue(QStringLiteral("tools/selectionBrushSize"), canvas_->selection_brush_size());
+  settings.setValue(QStringLiteral("tools/selectionBrushHardness"), canvas_->selection_brush_hardness());
+  settings.setValue(QStringLiteral("tools/selectionBrushOverlayColor"),
+                    canvas_->selection_brush_overlay_color().name(QColor::HexRgb));
+  settings.setValue(QStringLiteral("tools/selectionBrushOverlayOpacity"), canvas_->selection_brush_overlay_opacity());
   settings.setValue(QStringLiteral("tools/quickSelectSampleAllLayers"), canvas_->quick_select_sample_all_layers());
   settings.setValue(QStringLiteral("tools/quickSelectEnhanceEdge"), canvas_->quick_select_enhance_edge());
   settings.setValue(QStringLiteral("tools/objectSelectSampleAllLayers"), canvas_->object_select_sample_all_layers());
@@ -4214,6 +4243,7 @@ void MainWindow::save_tool_settings() const {
   if (auto* inset = findChild<QSpinBox*>(QStringLiteral("polygonStarInsetSpin")); inset != nullptr) {
     settings.setValue(QStringLiteral("tools/polygonStarInset"), inset->value());
   }
+  settings.setValue(QStringLiteral("tools/polygonCornerRadius"), canvas_->polygon_corner_radius());
   if (custom_shape_combo_ != nullptr) {
     settings.setValue(QStringLiteral("tools/customShapeId"),
                       custom_shape_combo_->currentData().toString());
@@ -4262,12 +4292,17 @@ void MainWindow::stash_active_brush_settings() {
   current_zoom_scrubby_ = canvas_->zoom_scrubby();
   current_zoom_tool_zooms_out_ = canvas_->zoom_tool_zooms_out();
   current_quick_select_size_ = canvas_->quick_select_size();
+  current_selection_brush_size_ = canvas_->selection_brush_size();
+  current_selection_brush_hardness_ = canvas_->selection_brush_hardness();
+  current_selection_brush_overlay_color_ = canvas_->selection_brush_overlay_color();
+  current_selection_brush_overlay_opacity_ = canvas_->selection_brush_overlay_opacity();
   current_quick_select_sample_all_layers_ = canvas_->quick_select_sample_all_layers();
   current_quick_select_enhance_edge_ = canvas_->quick_select_enhance_edge();
   current_object_select_sample_all_layers_ = canvas_->object_select_sample_all_layers();
   current_transform_interpolation_ = canvas_->transform_interpolation();
   current_polygon_sides_ = canvas_->polygon_sides();
   current_polygon_star_inset_ = canvas_->polygon_star_inset();
+  current_polygon_corner_radius_ = canvas_->polygon_corner_radius();
   active_stored_brush_settings() =
       BrushToolSettings{canvas_->brush_size(), canvas_->brush_opacity(), canvas_->brush_flow(),
                         canvas_->brush_softness(), canvas_->brush_build_up()};
@@ -4573,6 +4608,69 @@ void MainWindow::choose_crop_shield_color() {
   };
   const auto chosen = request_patchy_color(this, original, tr("Crop Shield Color"), apply);
   apply(chosen.value_or(original));
+}
+
+void MainWindow::sync_selection_brush_controls() {
+  if (canvas_ == nullptr) {
+    return;
+  }
+  if (auto* spin = findChild<QSpinBox*>(QStringLiteral("selectionBrushSizeSpin")); spin != nullptr) {
+    QSignalBlocker blocker(spin);
+    spin->setValue(canvas_->selection_brush_size());
+  }
+  if (auto* slider = findChild<QSlider*>(QStringLiteral("selectionBrushSizeSlider")); slider != nullptr) {
+    QSignalBlocker blocker(slider);
+    set_slider_to_value(*slider, canvas_->selection_brush_size());
+  }
+  if (auto* spin = findChild<QSpinBox*>(QStringLiteral("selectionBrushHardnessSpin")); spin != nullptr) {
+    QSignalBlocker blocker(spin);
+    spin->setValue(canvas_->selection_brush_hardness());
+  }
+  if (selection_brush_overlay_color_button_ != nullptr) {
+    set_themed_style(*selection_brush_overlay_color_button_,
+                     color_button_style(canvas_->selection_brush_overlay_color()));
+  }
+  if (selection_brush_overlay_opacity_spin_ != nullptr) {
+    QSignalBlocker blocker(selection_brush_overlay_opacity_spin_);
+    selection_brush_overlay_opacity_spin_->setValue(canvas_->selection_brush_overlay_opacity());
+  }
+}
+
+void MainWindow::apply_selection_brush_overlay(QColor color, int opacity_percent) {
+  if (!color.isValid()) {
+    color = current_selection_brush_overlay_color_;
+  }
+  color.setAlpha(255);
+  current_selection_brush_overlay_color_ = color;
+  current_selection_brush_overlay_opacity_ = std::clamp(opacity_percent, 0, 100);
+  for (const auto& target_session : sessions_) {
+    if (target_session != nullptr && target_session->canvas != nullptr) {
+      target_session->canvas->set_selection_brush_overlay(current_selection_brush_overlay_color_,
+                                                          current_selection_brush_overlay_opacity_);
+    }
+  }
+  if (canvas_ != nullptr) {
+    canvas_->set_selection_brush_overlay(current_selection_brush_overlay_color_,
+                                         current_selection_brush_overlay_opacity_);
+  }
+  if (selection_brush_overlay_color_button_ != nullptr) {
+    set_themed_style(*selection_brush_overlay_color_button_, color_button_style(current_selection_brush_overlay_color_));
+  }
+  if (selection_brush_overlay_opacity_spin_ != nullptr) {
+    const QSignalBlocker blocker(selection_brush_overlay_opacity_spin_);
+    selection_brush_overlay_opacity_spin_->setValue(current_selection_brush_overlay_opacity_);
+  }
+}
+
+void MainWindow::choose_selection_brush_overlay_color() {
+  // A cancel puts the previous color back.
+  const auto original = current_selection_brush_overlay_color_;
+  const auto apply = [this](QColor color) {
+    apply_selection_brush_overlay(color, current_selection_brush_overlay_opacity_);
+  };
+  const auto chosen = request_patchy_color(this, original, tr("Selection Brush Overlay Color"), apply);
+  apply(chosen.value_or(original));
+  schedule_save_tool_settings();
 }
 
 bool MainWindow::crop_size_link_active() const noexcept {
@@ -5239,6 +5337,7 @@ void MainWindow::refresh_options_bar() {
       QSignalBlocker blocker(slider);
       set_slider_to_value(*slider, canvas_->quick_select_size());
     }
+    sync_selection_brush_controls();
     if (auto* spin = findChild<QSpinBox*>(QStringLiteral("magneticLassoWidthSpin")); spin != nullptr) {
       QSignalBlocker blocker(spin);
       spin->setValue(canvas_->magnetic_lasso_width());
@@ -5258,7 +5357,8 @@ void MainWindow::refresh_options_bar() {
              std::pair{"fillOpacitySpin", canvas_->fill_opacity()},
              std::pair{"fillSoftnessSpin", canvas_->fill_softness()},
              std::pair{"polygonSidesSpin", canvas_->polygon_sides()},
-             std::pair{"polygonStarInsetSpin", canvas_->polygon_star_inset()}}) {
+             std::pair{"polygonStarInsetSpin", canvas_->polygon_star_inset()},
+             std::pair{"polygonCornerRadiusSpin", canvas_->polygon_corner_radius()}}) {
       if (auto* spin = findChild<QSpinBox*>(QString::fromLatin1(name)); spin != nullptr) {
         const QSignalBlocker blocker(spin);
         spin->setValue(value);
@@ -5378,6 +5478,8 @@ void MainWindow::sync_brush_controls_from_canvas() {
     QSignalBlocker blocker(slider);
     set_slider_to_value(*slider, canvas_->quick_select_size());
   }
+  // And on the Selection Brush, where the gesture also sets Hardness (GitHub issue 801).
+  sync_selection_brush_controls();
   if (auto* brush_opacity = findChild<QSpinBox*>(QStringLiteral("brushOpacitySpin")); brush_opacity != nullptr) {
     QSignalBlocker blocker(brush_opacity);
     brush_opacity->setValue(canvas_->brush_opacity());

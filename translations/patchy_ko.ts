@@ -367,14 +367,6 @@
         <translation>기본 카드 이미지 복원(03 C)</translation>
     </message>
     <message>
-        <source>%1
-
-Apply this artwork to this card only. Use it only if you have permission.</source>
-        <translation>%1
-
-이 이미지는 이 카드에만 적용됩니다. 사용 권한이 있는 경우에만 사용하세요.</translation>
-    </message>
-    <message>
         <source>Card themes…</source>
         <translation>카드 테마…</translation>
     </message>
@@ -393,14 +385,6 @@ Apply this artwork to this card only. Use it only if you have permission.</sourc
     <message>
         <source>Replace card face</source>
         <translation>카드 이미지 교체</translation>
-    </message>
-    <message>
-        <source>Source: %1
-
-Download only artwork you have permission to use. Continuing downloads, validates and imports the ZIP on this device. No cards are changed automatically.</source>
-        <translation>출처: %1
-
-사용 권한이 있는 이미지만 다운로드하세요. 계속하면 ZIP을 다운로드하고 검증한 뒤 이 기기에 가져옵니다. 카드는 자동으로 바뀌지 않습니다.</translation>
     </message>
     <message>
         <source>Download and import</source>
@@ -433,6 +417,22 @@ Download only artwork you have permission to use. Continuing downloads, validate
     <message>
         <source>Avatar style changed. Reopen the dealer board to see the update.</source>
         <translation>아바타 스타일이 변경되었습니다. 딜러 보드를 다시 열면 업데이트가 표시됩니다.</translation>
+    </message>
+    <message>
+        <source>%1
+
+Apply this artwork to this card only. Use it only if you have permission.</source>
+        <translation>%1
+
+이 이미지는 이 카드에만 적용됩니다. 사용 권한이 있는 경우에만 사용하세요.</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Continuing downloads, validates and imports the ZIP on this device. No cards are changed automatically.</source>
+        <translation>출처: %1
+
+사용 권한이 있는 이미지만 다운로드하세요. 계속하면 ZIP을 다운로드하고 검증한 뒤 이 기기에 가져옵니다. 카드는 자동으로 바뀌지 않습니다.</translation>
     </message>
 </context>
 <context>
@@ -7268,12 +7268,6 @@ Download only artwork you have permission to use. Continuing downloads, validate
         <translation>폴더별 %1</translation>
     </message>
     <message>
-        <source>%1
-Mixed selection</source>
-        <translation>%1
-혼합 선택</translation>
-    </message>
-    <message>
         <source>Pixel Layer</source>
         <translation>픽셀 레이어</translation>
     </message>
@@ -7432,18 +7426,6 @@ Mixed selection</source>
     <message>
         <source> raster preview</source>
         <translation> 래스터 미리 보기</translation>
-    </message>
-    <message>
-        <source>%1
-Font: %2, %3 pt%4
-Color: %5
-Flow: %6
-%7</source>
-        <translation>%1
-글꼴: %2, %3pt%4
-색상: %5
-텍스트 형식: %6
-%7</translation>
     </message>
     <message>
         <source>, %1</source>
@@ -7930,20 +7912,8 @@ Flow: %6
         <translation>팔레트 파일(*.pal *.gpl *.hex *.act *.aco *.ase *.bmp);;모든 파일(*)</translation>
     </message>
     <message>
-        <source>Could not load the palette file.
-%1</source>
-        <translation>팔레트 파일을 로드할 수 없습니다.
-%1</translation>
-    </message>
-    <message>
         <source>From file: %1</source>
         <translation>파일에서: %1</translation>
-    </message>
-    <message>
-        <source>%1
-RGB: %2, %3, %4</source>
-        <translation>%1
-RGB: %2, %3, %4</translation>
     </message>
     <message>
         <source>Set Name</source>
@@ -7972,12 +7942,6 @@ RGB: %2, %3, %4</translation>
     <message>
         <source>GIMP Palette (*.gpl);;Hex Colors (*.hex);;JASC Palette (*.pal);;Adobe Color Table (*.act);;Adobe Color Swatches (*.aco);;PNG Swatch Strip (*.png)</source>
         <translation>GIMP 팔레트(*.gpl);;16진수 색상(*.hex);;JASC 팔레트(*.pal);;Adobe 색상표(*.act);;Adobe 색상 견본(*.aco);;PNG 견본 스트립(*.png)</translation>
-    </message>
-    <message>
-        <source>Could not save the palette file.
-%1</source>
-        <translation>팔레트 파일을 저장할 수 없습니다.
-%1</translation>
     </message>
     <message>
         <source>Textures</source>
@@ -10701,14 +10665,6 @@ RGB: %2, %3, %4</translation>
         <translation>파일의 CMYK 프로파일 %1이(가) CMYK 저장에 사용되는 작업 CMYK 프로파일 %2과(와) 다릅니다</translation>
     </message>
     <message>
-        <source>%1
-
-%2</source>
-        <translation>%1
-
-%2</translation>
-    </message>
-    <message>
         <source>The file is empty (0 bytes).</source>
         <translation>파일이 비어 있습니다(0바이트).</translation>
     </message>
@@ -10953,24 +10909,8 @@ RGB: %2, %3, %4</translation>
         <translation>이 Patchy 빌드는 HEIC 이미지를 디코딩할 수 없습니다.</translation>
     </message>
     <message>
-        <source>This build of Patchy cannot decode HEIC images because the system&apos;s libheif library is not installed. Install it and try again.
-Debian/Ubuntu: sudo apt install libheif1
-Fedora: sudo dnf install libheif</source>
-        <translation>시스템의 libheif 라이브러리가 설치되어 있지 않아 이 Patchy 빌드는 HEIC 이미지를 디코딩할 수 없습니다. 설치한 다음 다시 시도하세요.
-Debian/Ubuntu: sudo apt install libheif1
-Fedora: sudo dnf install libheif</translation>
-    </message>
-    <message>
         <source>This build of Patchy cannot decode HEIC images because the installed libheif library is too old. Patchy needs libheif 1.12 or newer.</source>
         <translation>설치된 libheif 라이브러리가 너무 오래되어 이 Patchy 빌드는 HEIC 이미지를 디코딩할 수 없습니다. Patchy에는 libheif 1.12 이상이 필요합니다.</translation>
-    </message>
-    <message>
-        <source>The system&apos;s libheif library has no HEVC decoder plug-in, so Patchy cannot decode HEIC images. Install it and try again.
-Debian/Ubuntu: sudo apt install libheif-plugin-libde265
-Fedora (RPM Fusion): sudo dnf install libheif-freeworld</source>
-        <translation>시스템의 libheif 라이브러리에 HEVC 디코더 플러그인이 없어 Patchy가 HEIC 이미지를 디코딩할 수 없습니다. 설치한 다음 다시 시도하세요.
-Debian/Ubuntu: sudo apt install libheif-plugin-libde265
-Fedora (RPM Fusion): sudo dnf install libheif-freeworld</translation>
     </message>
     <message>
         <source>This HEIC image&apos;s bit depth is not supported by the installed libheif library.</source>
@@ -12108,10 +12048,6 @@ Fedora (RPM Fusion): sudo dnf install libheif-freeworld</translation>
     <message>
         <source>Auto-nesting into and out of artboards prevented</source>
         <translation>대지 안팎으로의 자동 중첩 방지됨</translation>
-    </message>
-    <message>
-        <source>Some adjustment layers use kinds Patchy cannot apply yet (such as Photoshop&apos;s Color and Vibrance). They have no effect here and are saved unchanged.</source>
-        <translation>일부 조정 레이어는 Patchy가 아직 적용할 수 없는 종류(Photoshop의 색상 및 활기 등)를 사용합니다. 여기서는 효과가 없으며 변경 없이 저장됩니다.</translation>
     </message>
     <message>
         <source>Vibrance: vibrance %1, saturation %2</source>
@@ -13259,12 +13195,6 @@ Fedora (RPM Fusion): sudo dnf install libheif-freeworld</translation>
     <message>
         <source>Show Extras Options</source>
         <translation>표시자 옵션 표시</translation>
-    </message>
-    <message>
-        <source>View &gt; Extras shows and hides the items ticked here.
-Each item&apos;s own View setting still applies.</source>
-        <translation>보기 &gt; 표시자는 여기에서 선택한 항목을 표시하거나 숨깁니다.
-각 항목의 보기 설정도 그대로 적용됩니다.</translation>
     </message>
     <message>
         <source>The JPEG file is damaged or truncated</source>
@@ -15379,13 +15309,6 @@ Each item&apos;s own View setting still applies.</source>
         <translation>이 문서에는 아직 팔레트가 없습니다. 팔레트 패널에서 설정하거나 인덱스 이미지를 여세요.</translation>
     </message>
     <message>
-        <source>%1 already exists.
-Do you want to replace it?</source>
-        <extracomment>Save dialog: the typed name got the picked file type&apos;s extension and that file exists</extracomment>
-        <translation>%1이(가) 이미 있습니다.
-바꾸시겠습니까?</translation>
-    </message>
-    <message>
         <source>Transform controls (Move tool and Free Transform)</source>
         <translation>변환 컨트롤(이동 도구 및 자유 변형)</translation>
     </message>
@@ -17089,18 +17012,6 @@ Do you want to replace it?</source>
         <translation>파일 %1   임시 %2   CPU %3%   RAM %4 MB</translation>
     </message>
     <message>
-        <source>File: %1
-Scratch folder: %2
-Recovery folder: %3
-Patchy temporary and recovery files: %4
-Disk space available: %5</source>
-        <translation>파일 %1
-임시 폴더 %2
-복구 폴더 %3
-임시 및 복구 파일 %4
-디스크 여유 공간 %5</translation>
-    </message>
-    <message>
         <source>Set to 300 PPI</source>
         <translation>300 PPI로 설정</translation>
     </message>
@@ -17414,15 +17325,6 @@ Disk space available: %5</source>
         <translation>이 파일에는 텍스트, 모양, 칠, 조정 레이어 또는 레이어 스타일이 있습니다. 여기에 저장된 색상은 파일의 값을 유지하며, &apos;%1&apos;은(는) 픽셀만 변환합니다.</translation>
     </message>
     <message>
-        <source>&apos;%1&apos; opened with notes:
-
-%2</source>
-        <extracomment>%1 is a file name; keep it in quotes. %2 is the list of notes.</extracomment>
-        <translation>&apos;%1&apos;이(가) 메모와 함께 열렸습니다:
-
-%2</translation>
-    </message>
-    <message>
         <source>same design, newer release</source>
         <extracomment>Beside a suggested font in the Missing Fonts dialog&apos;s font list: why it is suggested. The font is a later release of the missing font, by the same maker (Myriad Pro for Myriad).</extracomment>
         <translation>같은 디자인의 새 버전</translation>
@@ -17480,6 +17382,146 @@ Disk space available: %5</source>
     <message>
         <source>Remove from OneDrag</source>
         <translation>OneDrag에서 제거</translation>
+    </message>
+    <message>
+        <source>Some PDF text used a font with no Unicode mapping and could not be recovered as text (%1).</source>
+        <extracomment>%1 lists the names of the fonts as the PDF file gives them, separated by commas.</extracomment>
+        <translation>일부 PDF 텍스트는 유니코드 매핑이 없는 글꼴을 사용하여 텍스트로 복구할 수 없습니다(%1).</translation>
+    </message>
+    <message>
+        <source>Some adjustment layers use kinds Patchy cannot apply yet (such as Photoshop&apos;s Color and Vibrance, Clarity and Dehaze, or Grain). They have no effect here and are saved unchanged.</source>
+        <translation>일부 조정 레이어는 Patchy가 아직 적용할 수 없는 종류(Photoshop의 색상 및 활기, 명료도 및 디헤이즈, 그레인 등)를 사용합니다. 여기서는 효과가 없으며 변경 없이 저장됩니다.</translation>
+    </message>
+    <message>
+        <source>Clarity and Dehaze</source>
+        <translation>명료도 및 디헤이즈</translation>
+    </message>
+    <message>
+        <source>Grain</source>
+        <translation>그레인</translation>
+    </message>
+    <message>
+        <source>Clarity %1, Dehaze %2</source>
+        <translation>명료도 %1, 디헤이즈 %2</translation>
+    </message>
+    <message>
+        <source>Amount %1, Size %2, Roughness %3</source>
+        <translation>양 %1, 크기 %2, 거칠기 %3</translation>
+    </message>
+    <message>
+        <source>Temperature %1, Tint %2, Vibrance %3, Saturation %4</source>
+        <translation>온도 %1, 색조 %2, 활기 %3, 채도 %4</translation>
+    </message>
+    <message>
+        <source>%1 adjustment from Photoshop (%2). Patchy cannot apply it yet: it has no effect here and is saved unchanged.</source>
+        <translation>Photoshop의 %1 조정(%2)입니다. Patchy는 아직 적용할 수 없습니다. 여기서는 효과가 없으며 변경 없이 저장됩니다.</translation>
+    </message>
+    <message>
+        <source>Temperature</source>
+        <translation>온도</translation>
+    </message>
+    <message>
+        <source>Vibrance: vibrance %1, saturation %2, temperature %3, tint %4</source>
+        <translation>활기: 활기 %1, 채도 %2, 온도 %3, 색조 %4</translation>
+    </message>
+    <message>
+        <source>This build of Patchy cannot decode HEIC images because the system&apos;s libheif library is not installed. Install it and try again.
+Debian/Ubuntu: sudo apt install libheif1
+Fedora: sudo dnf install libheif</source>
+        <translation>시스템의 libheif 라이브러리가 설치되어 있지 않아 이 Patchy 빌드는 HEIC 이미지를 디코딩할 수 없습니다. 설치한 다음 다시 시도하세요.
+Debian/Ubuntu: sudo apt install libheif1
+Fedora: sudo dnf install libheif</translation>
+    </message>
+    <message>
+        <source>The system&apos;s libheif library has no HEVC decoder plug-in, so Patchy cannot decode HEIC images. Install it and try again.
+Debian/Ubuntu: sudo apt install libheif-plugin-libde265
+Fedora (RPM Fusion): sudo dnf install libheif-freeworld</source>
+        <translation>시스템의 libheif 라이브러리에 HEVC 디코더 플러그인이 없어 Patchy가 HEIC 이미지를 디코딩할 수 없습니다. 설치한 다음 다시 시도하세요.
+Debian/Ubuntu: sudo apt install libheif-plugin-libde265
+Fedora (RPM Fusion): sudo dnf install libheif-freeworld</translation>
+    </message>
+    <message>
+        <source>Tint</source>
+        <comment>white balance</comment>
+        <translation>색조</translation>
+    </message>
+    <message>
+        <source>%1 already exists.
+Do you want to replace it?</source>
+        <extracomment>Save dialog: the typed name got the picked file type&apos;s extension and that file exists</extracomment>
+        <translation>%1이(가) 이미 있습니다.
+바꾸시겠습니까?</translation>
+    </message>
+    <message>
+        <source>File: %1
+Scratch folder: %2
+Recovery folder: %3
+Patchy temporary and recovery files: %4
+Disk space available: %5</source>
+        <translation>파일 %1
+임시 폴더 %2
+복구 폴더 %3
+임시 및 복구 파일 %4
+디스크 여유 공간 %5</translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; opened with notes:
+
+%2</source>
+        <extracomment>%1 is a file name; keep it in quotes. %2 is the list of notes.</extracomment>
+        <translation>&apos;%1&apos;이(가) 메모와 함께 열렸습니다:
+
+%2</translation>
+    </message>
+    <message>
+        <source>%1
+
+%2</source>
+        <translation>%1
+
+%2</translation>
+    </message>
+    <message>
+        <source>%1
+Mixed selection</source>
+        <translation>%1
+혼합 선택</translation>
+    </message>
+    <message>
+        <source>%1
+Font: %2, %3 pt%4
+Color: %5
+Flow: %6
+%7</source>
+        <translation>%1
+글꼴: %2, %3pt%4
+색상: %5
+텍스트 형식: %6
+%7</translation>
+    </message>
+    <message>
+        <source>Could not load the palette file.
+%1</source>
+        <translation>팔레트 파일을 로드할 수 없습니다.
+%1</translation>
+    </message>
+    <message>
+        <source>%1
+RGB: %2, %3, %4</source>
+        <translation>%1
+RGB: %2, %3, %4</translation>
+    </message>
+    <message>
+        <source>Could not save the palette file.
+%1</source>
+        <translation>팔레트 파일을 저장할 수 없습니다.
+%1</translation>
+    </message>
+    <message>
+        <source>View &gt; Extras shows and hides the items ticked here.
+Each item&apos;s own View setting still applies.</source>
+        <translation>보기 &gt; 표시자는 여기에서 선택한 항목을 표시하거나 숨깁니다.
+각 항목의 보기 설정도 그대로 적용됩니다.</translation>
     </message>
 </context>
 <context>
@@ -21616,6 +21658,26 @@ Disk space available: %5</source>
         <source>Magic Eraser</source>
         <translation>자동 지우개</translation>
     </message>
+    <message>
+        <source>Size: %1 px  Hardness: %2%</source>
+        <translation>크기: %1px 경도: %2%</translation>
+    </message>
+    <message>
+        <source>Selection Brush subtracted from the selection</source>
+        <translation>선택 브러시로 선택 영역에서 뺐습니다</translation>
+    </message>
+    <message>
+        <source>Selection Brush added to the selection</source>
+        <translation>선택 브러시로 선택 영역에 추가했습니다</translation>
+    </message>
+    <message>
+        <source>Size: %1 px  Soft: %2%</source>
+        <translation>크기: %1px 소프트: %2%</translation>
+    </message>
+    <message>
+        <source>Selection Brush</source>
+        <translation>Selection Brush</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::ChannelPanel</name>
@@ -22129,10 +22191,6 @@ Disk space available: %5</source>
     <message>
         <source>Turn the image gray</source>
         <translation>이미지를 회색조로 바꾸기</translation>
-    </message>
-    <message>
-        <source>Make muted colors stronger</source>
-        <translation>흐린 색상을 더 선명하게</translation>
     </message>
     <message>
         <source>Brighten or darken the image</source>
@@ -22721,10 +22779,6 @@ Disk space available: %5</source>
     <message>
         <source>Editable brightening or darkening</source>
         <translation>밝게 또는 어둡게 하는 편집 가능한 조정</translation>
-    </message>
-    <message>
-        <source>Editable boost for muted colors</source>
-        <translation>편집 가능한 탁한 색상 강화</translation>
     </message>
     <message>
         <source>Editable channel blend</source>
@@ -24202,6 +24256,22 @@ Disk space available: %5</source>
         <source>Draw hard text edges on the pixel grid</source>
         <translation>픽셀 격자에 선명한 텍스트 가장자리 그리기</translation>
     </message>
+    <message>
+        <source>Search the wording of text layers and change it</source>
+        <translation>텍스트 레이어의 문구를 찾아 바꾸기</translation>
+    </message>
+    <message>
+        <source>Paint a selection with a round brush, hard or soft</source>
+        <translation>단단하거나 부드러운 원형 브러시로 선택 영역 칠하기</translation>
+    </message>
+    <message>
+        <source>Make muted colors stronger, or shift temperature and tint</source>
+        <translation>흐린 색상을 더 선명하게 하거나 온도와 색조를 조정</translation>
+    </message>
+    <message>
+        <source>Editable boost for muted colors, with temperature and tint</source>
+        <translation>편집 가능한 탁한 색상 강화, 온도와 색조 포함</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::CompanionMenu</name>
@@ -24346,6 +24416,73 @@ Disk space available: %5</source>
     <message>
         <source>By %1, game-icons.net (%2)</source>
         <translation>제작: %1, game-icons.net (%2)</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::FindReplaceTextDialog</name>
+    <message>
+        <source>Find and Replace Text</source>
+        <translation>텍스트 찾기 및 바꾸기</translation>
+    </message>
+    <message>
+        <source>Find:</source>
+        <translation>찾기:</translation>
+    </message>
+    <message>
+        <source>Skip matches that are part of a longer word</source>
+        <translation>더 긴 단어의 일부인 일치 항목 건너뛰기</translation>
+    </message>
+    <message>
+        <source>All text layers</source>
+        <translation>모든 텍스트 레이어</translation>
+    </message>
+    <message>
+        <source>Selected layers</source>
+        <translation>선택한 레이어</translation>
+    </message>
+    <message>
+        <source>Which text layers are searched. Locked layers are never changed.</source>
+        <translation>검색할 텍스트 레이어입니다. 잠긴 레이어는 변경되지 않습니다.</translation>
+    </message>
+    <message>
+        <source>Search in:</source>
+        <translation>검색 대상:</translation>
+    </message>
+    <message>
+        <source>Find Previous</source>
+        <translation>이전 찾기</translation>
+    </message>
+    <message>
+        <source>Find Next</source>
+        <translation>다음 찾기</translation>
+    </message>
+    <message>
+        <source>Replace the selected match and find the next one</source>
+        <translation>선택한 일치 항목을 바꾸고 다음 항목 찾기</translation>
+    </message>
+    <message>
+        <source>Replace All</source>
+        <translation>모두 바꾸기</translation>
+    </message>
+    <message>
+        <source>Replace every match in one undo step</source>
+        <translation>모든 일치 항목을 한 번의 실행 취소 단계로 바꾸기</translation>
+    </message>
+    <message>
+        <source>Replace with:</source>
+        <translation>대체할 글꼴:</translation>
+    </message>
+    <message>
+        <source>Match case</source>
+        <translation>대/소문자 구분</translation>
+    </message>
+    <message>
+        <source>Whole words</source>
+        <translation>단어 단위</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>대체</translation>
     </message>
 </context>
 <context>
@@ -27841,12 +27978,6 @@ Disk space available: %5</source>
         <translation>취소</translation>
     </message>
     <message>
-        <source>Applying %1...
-%2</source>
-        <translation>%1 적용 중...
-%2</translation>
-    </message>
-    <message>
         <source>%1 made no changes</source>
         <translation>%1은(는) 변경하지 않았습니다</translation>
     </message>
@@ -28039,16 +28170,6 @@ Disk space available: %5</source>
         <translation>정보</translation>
     </message>
     <message>
-        <source>X: -
-Y: -
-RGB: -
-Rect: -</source>
-        <translation>X: -
-Y: -
-RGB: -
-사각형: -</translation>
-    </message>
-    <message>
         <source>Palette</source>
         <translation>팔레트</translation>
     </message>
@@ -28232,14 +28353,6 @@ RGB: -
         </translation>
     </message>
     <message>
-        <source>These files could not be opened:
-
-%1</source>
-        <translation>다음 파일을 열 수 없습니다:
-
-%1</translation>
-    </message>
-    <message>
         <source>the file holds no layers</source>
         <translation>파일에 레이어가 없습니다</translation>
     </message>
@@ -28270,14 +28383,6 @@ RGB: -
     <message>
         <source>Cancelled adding files as layers</source>
         <translation>파일을 레이어로 추가하는 것이 취소되었습니다.</translation>
-    </message>
-    <message>
-        <source>These files could not be added as layers:
-
-%1</source>
-        <translation>다음 파일은 레이어로 추가할 수 없습니다.
-
-%1</translation>
     </message>
     <message numerus="yes">
         <source>Added %n layer(s)</source>
@@ -28430,12 +28535,6 @@ RGB: -
         <translation>사진을 나누는 중...</translation>
     </message>
     <message>
-        <source>Dividing photos...
-%1</source>
-        <translation>사진을 나누는 중...
-%1</translation>
-    </message>
-    <message>
         <source>Cancelled Divide Scanned Photos</source>
         <translation>스캔한 사진 분할을 취소했습니다</translation>
     </message>
@@ -28476,12 +28575,6 @@ RGB: -
     <message>
         <source>Background</source>
         <translation>배경</translation>
-    </message>
-    <message>
-        <source>Saving photos...
-%1</source>
-        <translation>사진 저장 중...
-%1</translation>
     </message>
     <message>
         <source>Save failed</source>
@@ -28588,22 +28681,6 @@ RGB: -
         <translation>다른 이름으로 저장</translation>
     </message>
     <message>
-        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors. Continue saving and bake it into images in the linked file?
-
-Baked into images: %1.</source>
-        <translation>SVG는 모양 레이어를 벡터로 유지하지만 이 문서에는 SVG가 벡터로 저장할 수 없는 콘텐츠가 있습니다. 계속해서 저장하고 연결된 파일의 이미지로 굽겠습니까?
-
-이미지에 적용됨: %1.</translation>
-    </message>
-    <message>
-        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors, so Patchy will save a copy with that content baked into images. The open document will keep its layers and unsaved changes. To keep everything editable, save as a Photoshop document (.psd) instead.
-
-Baked into images: %1.</source>
-        <translation>SVG는 모양 레이어를 벡터로 유지하지만 이 문서에는 SVG가 벡터로 담을 수 없는 콘텐츠가 있으므로 Patchy는 해당 콘텐츠를 이미지에 구운 복사본을 저장합니다. 열려 있는 문서는 레이어와 저장되지 않은 변경 사항을 유지합니다. 모든 내용을 편집 가능한 상태로 유지하려면 대신 Photoshop 문서(.psd)로 저장하세요.
-
-이미지에 적용됨: %1.</translation>
-    </message>
-    <message>
         <source>This file format cannot store layers. Continue saving and flatten the linked file?</source>
         <translation>이 파일 형식은 레이어를 저장할 수 없습니다. 연결된 파일을 계속 저장하고 병합하시겠습니까?</translation>
     </message>
@@ -28626,18 +28703,6 @@ Baked into images: %1.</source>
     <message>
         <source>How should this document&apos;s layers be written to the PDF?</source>
         <translation>이 문서의 레이어를 PDF에 어떻게 작성해야 합니까?</translation>
-    </message>
-    <message>
-        <source>Keep layers editable: shape layers become paths, text stays real text, and pixel layers become images, so the PDF opens as separate pieces in Patchy and other editors. Blend modes, adjustment layers, group opacity, layer styles, and pixel masks are flattened into images where needed, so the page may not look exactly like the canvas.
-
-Flatten to one image: the page looks exactly like the canvas.
-
-Either way Patchy writes a copy; the open document keeps its layers and unsaved changes. Preferences &gt; Saving layered documents as PDF sets a default that skips this question.</source>
-        <translation>레이어를 편집 가능하게 유지: 모양 레이어는 경로가 되고, 텍스트는 실제 텍스트로 유지되고, 픽셀 레이어는 이미지가 되므로 PDF가 Patchy 및 기타 편집기에서 별도의 조각으로 열립니다. 혼합 모드, 조정 레이어, 그룹 불투명도, 레이어 스타일 및 픽셀 마스크는 필요한 경우 이미지로 병합되므로 페이지가 캔버스와 정확히 일치하지 않을 수 있습니다.
-
-하나의 이미지로 병합: 페이지가 캔버스와 똑같아 보입니다.
-
-어느 쪽이든 Patchy는 사본을 작성합니다. 열려 있는 문서는 레이어와 저장되지 않은 변경 사항을 유지합니다. 기본 설정 &gt; 레이어가 있는 문서를 PDF로 저장하면 이 질문을 건너뛰는 기본값이 설정됩니다.</translation>
     </message>
     <message>
         <source>Keep Layers Editable</source>
@@ -28724,34 +28789,6 @@ Either way Patchy writes a copy; the open document keeps its layers and unsaved 
     <message>
         <source>Print output created</source>
         <translation>인쇄 출력이 생성되었습니다.</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Download the DMG, quit Patchy, and drag the new Patchy into Applications.</source>
-        <translation>Patchy %1을(를) 사용할 수 있습니다. 버전 %2을(를) 사용하고 있습니다.
-
-DMG를 다운로드하고 Patchy를 종료한 후 새 Patchy를 응용 프로그램으로 끌어다 놓습니다.</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-To update, paste this into a terminal:
-
-%3</source>
-        <translation>Patchy %1을(를) 사용할 수 있습니다. 버전 %2을(를) 사용하고 있습니다.
-
-업데이트하려면 다음을 터미널에 붙여넣으세요.
-
-%3</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Save your work and close Patchy before running the installer.</source>
-        <translation>Patchy %1을(를) 사용할 수 있습니다. 버전 %2을(를) 사용하고 있습니다.
-
-설치 프로그램을 실행하기 전에 작업 내용을 저장하고 Patchy를 닫습니다.</translation>
     </message>
     <message>
         <source>Update Available</source>
@@ -30244,36 +30281,6 @@ Save your work and close Patchy before running the installer.</source>
         <translation>다른 레이어를 숨겼습니다.</translation>
     </message>
     <message>
-        <source>
-Folder with %1 layers%2</source>
-        <translation>
-레이어 %1개가 있는 폴더%2</translation>
-    </message>
-    <message>
-        <source>
-Collapsed</source>
-        <translation>
-축소됨</translation>
-    </message>
-    <message>
-        <source>
-Hidden by parent folder</source>
-        <translation>
-상위 폴더에 의해 숨겨짐</translation>
-    </message>
-    <message>
-        <source>
-Layer mask</source>
-        <translation>
-레이어 마스크</translation>
-    </message>
-    <message>
-        <source>
-Clipped to the layer below</source>
-        <translation>
-아래 레이어에 클리핑됨</translation>
-    </message>
-    <message>
         <source>Layer: No active layer</source>
         <translation>레이어: 활성 레이어 없음</translation>
     </message>
@@ -30508,16 +30515,6 @@ Clipped to the layer below</source>
     <message>
         <source>%1: %2 x %3  at %4, %5</source>
         <translation>%1: %2 x %3(%4, %5)</translation>
-    </message>
-    <message>
-        <source>X: %1
-Y: %2
-%3
-%4</source>
-        <translation>X: %1
-Y: %2
-%3
-%4</translation>
     </message>
     <message>
         <source>Rename palette color</source>
@@ -31008,14 +31005,6 @@ Y: %2
     <message>
         <source>Applied %1 (%2 undoes it)</source>
         <translation>%1을(를) 적용했습니다(%2 키로 실행 취소)</translation>
-    </message>
-    <message>
-        <source>%1 could not run.
-
-%2</source>
-        <translation>%1을(를) 실행할 수 없습니다.
-
-%2</translation>
     </message>
     <message>
         <source>Legacy Photoshop plug-ins run on Windows only.</source>
@@ -32972,32 +32961,12 @@ Y: %2
         <translation>Patchy가 열려 있어 업데이트가 설치되지 않았습니다</translation>
     </message>
     <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Patchy can download the update, close, install it, and start again. You will be asked about unsaved work first.</source>
-        <translation>Patchy %1을(를) 사용할 수 있습니다. 버전 %2을(를) 사용하고 있습니다.
-
-Patchy가 업데이트를 다운로드하고 종료한 다음 설치하고 다시 시작할 수 있습니다. 먼저 저장하지 않은 작업에 대해 묻습니다.</translation>
-    </message>
-    <message>
         <source>Update Now</source>
         <translation>지금 업데이트</translation>
     </message>
     <message>
         <source>Patchy Updated</source>
         <translation>Patchy 업데이트됨</translation>
-    </message>
-    <message>
-        <source>Patchy was updated to version %1.
-
-These apps are still connected to the old version: %2.
-
-Restart them to finish updating.</source>
-        <translation>Patchy가 버전 %1(으)로 업데이트되었습니다.
-
-다음 앱은 아직 이전 버전에 연결되어 있습니다: %2.
-
-업데이트를 완료하려면 해당 앱을 다시 시작하세요.</translation>
     </message>
     <message>
         <source>The downloaded installer is no longer on this computer.</source>
@@ -33018,18 +32987,6 @@ Restart them to finish updating.</source>
     <message>
         <source>Windows could not start the installer.</source>
         <translation>Windows에서 설치 프로그램을 시작할 수 없습니다.</translation>
-    </message>
-    <message>
-        <source>The update was not installed.
-
-%1
-
-You can still download it in your browser.</source>
-        <translation>업데이트가 설치되지 않았습니다.
-
-%1
-
-브라우저에서 계속 다운로드할 수 있습니다.</translation>
     </message>
     <message>
         <source>G&apos;&amp;MIC Filter Library...</source>
@@ -33054,14 +33011,6 @@ You can still download it in your browser.</source>
     <message>
         <source>G&apos;MIC Filter Library</source>
         <translation>G&apos;MIC 필터 라이브러리</translation>
-    </message>
-    <message>
-        <source>%1 could not be applied.
-
-%2</source>
-        <translation>%1을(를) 적용할 수 없습니다.
-
-%2</translation>
     </message>
     <message>
         <source>Applied %1 (new layers: %2)</source>
@@ -33266,18 +33215,6 @@ You can still download it in your browser.</source>
         <translation>애니메이션 JPEG XL 사본 저장됨: %1</translation>
     </message>
     <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Download the new AppImage, quit Patchy, and replace this file with it:
-
-%3</source>
-        <translation>Patchy %1을(를) 사용할 수 있습니다. 버전 %2을(를) 사용하고 있습니다.
-
-새 AppImage를 다운로드하고 Patchy를 종료한 후 이 파일을 새 파일로 교체하세요:
-
-%3</translation>
-    </message>
-    <message>
         <source>The downloaded AppImage is no longer on this computer.</source>
         <translation>다운로드한 AppImage가 더 이상 이 컴퓨터에 없습니다.</translation>
     </message>
@@ -33288,14 +33225,6 @@ Download the new AppImage, quit Patchy, and replace this file with it:
     <message>
         <source>The new AppImage could not be put in place of this one.</source>
         <translation>새 AppImage로 이 AppImage를 교체할 수 없습니다.</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Patchy can download the update, replace this AppImage, and start again. You will be asked about unsaved work first.</source>
-        <translation>Patchy %1을(를) 사용할 수 있습니다. 버전 %2을(를) 사용하고 있습니다.
-
-Patchy가 업데이트를 다운로드하고 이 AppImage를 교체한 다음 다시 시작할 수 있습니다. 먼저 저장하지 않은 작업에 대해 묻습니다.</translation>
     </message>
     <message>
         <source>&amp;Flatten Image</source>
@@ -35252,14 +35181,6 @@ Patchy가 업데이트를 다운로드하고 이 AppImage를 교체한 다음 �
         <translation>일부 콘텐츠가 병합됩니다</translation>
     </message>
     <message>
-        <source>OpenRaster keeps layers, groups, opacity and blend modes, but some of this document&apos;s content cannot be stored as it is. Continue saving with it baked into layer pixels or left out? To keep everything editable, also save a Photoshop document (.psd).
-
-Changed: %1.</source>
-        <translation>OpenRaster는 레이어, 그룹, 불투명도와 혼합 모드를 유지하지만, 이 문서의 일부 콘텐츠는 그대로 저장할 수 없습니다. 해당 콘텐츠를 레이어 픽셀에 병합하거나 제외하고 계속 저장하시겠습니까? 모든 항목을 편집 가능한 상태로 유지하려면 Photoshop 문서(.psd)도 저장하십시오.
-
-변경 사항: %1.</translation>
-    </message>
-    <message>
         <source>Blend Modes Not Supported</source>
         <translation>지원되지 않는 혼합 모드</translation>
     </message>
@@ -35268,22 +35189,6 @@ Changed: %1.</source>
         <translation>
             <numerusform>%1 파일에는 다음 혼합 모드를 저장할 수 없습니다: %2 (레이어 %n개).</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>Layers: %1.
-
-Keep the look: each of these layers is saved as a Normal layer that shows what its blend mode showed, so the saved image looks the same. Its pixels then include what was below it, and a folder or clipping group that holds one is saved as one layer.
-
-Save as Normal: the layers keep their own pixels but switch to Normal, so the saved image looks different.
-
-The open document keeps its blend modes either way.</source>
-        <translation>레이어: %1.
-
-모양 유지: 이 레이어들은 각각 혼합 모드가 보여 주던 결과를 그대로 보여 주는 표준 레이어로 저장되므로, 저장된 이미지가 똑같이 보입니다. 그러면 픽셀에 아래에 있던 내용이 포함되며, 이런 레이어가 들어 있는 폴더나 클리핑 그룹은 하나의 레이어로 저장됩니다.
-
-표준으로 저장: 레이어는 자신의 픽셀을 유지하지만 표준으로 바뀌므로, 저장된 이미지가 다르게 보입니다.
-
-어느 쪽이든 열려 있는 문서의 혼합 모드는 그대로 유지됩니다.</translation>
     </message>
     <message>
         <source>Keep the Look</source>
@@ -36343,21 +36248,9 @@ The open document keeps its blend modes either way.</source>
         <translation>자동 중첩</translation>
     </message>
     <message>
-        <source>
-Locked: %1</source>
-        <translation>
-잠김: %1</translation>
-    </message>
-    <message>
         <source>, </source>
         <comment>separator between lock names</comment>
         <translation>, </translation>
-    </message>
-    <message>
-        <source>%1
-%2% opacity%3%4%5%6%7</source>
-        <translation>%1
-%2% 불투명도 %3%4%5%6%7</translation>
     </message>
     <message>
         <source>Styles Manager...</source>
@@ -38591,14 +38484,6 @@ Locked: %1</source>
         <translation>알파 채널에서 선택 영역 불러오기</translation>
     </message>
     <message>
-        <source>Keep the look by baking the affected layers, or keep their editable pixels and use the blend modes this format supports.
-
-%1</source>
-        <translation>모양을 유지하려면 혼합 결과를 해당 레이어의 픽셀에 적용하세요. 또는 픽셀을 편집 가능한 상태로 유지하고 이 형식에서 지원하는 혼합 모드를 사용하세요.
-
-%1</translation>
-    </message>
-    <message>
         <source>Show Effects</source>
         <translation>효과 표시</translation>
     </message>
@@ -38737,14 +38622,6 @@ Locked: %1</source>
     <message>
         <source>What happens to an image dropped on a document&apos;s canvas. Place as Smart Object embeds it in that document, as File &gt; Place &gt; Place Embedded does; Ask every time offers both. A file dropped on the document tabs still opens in a new tab, and so do PDFs and camera raw files.</source>
         <translation>문서의 캔버스에 놓은 이미지를 처리하는 방법입니다. &apos;스마트 개체로 배치&apos;는 파일 &gt; 배치 &gt; 포함하여 가져오기와 같은 방식으로 해당 문서에 포함하고, &apos;매번 물어보세요&apos;는 둘 중 하나를 묻습니다. 문서 탭에 놓은 파일은 계속 새 탭에서 열리며, PDF와 Camera Raw 파일도 마찬가지입니다.</translation>
-    </message>
-    <message>
-        <source>Remove every file from the Recent Files list?
-
-This cannot be undone. The files themselves are not deleted.</source>
-        <translation>최근 파일 목록에서 모든 파일을 제거할까요?
-
-이 작업은 되돌릴 수 없습니다. 파일 자체는 삭제되지 않습니다.</translation>
     </message>
     <message>
         <source>%1 changed on disk. To reload it, close its open smart object contents, then open the file again</source>
@@ -39283,6 +39160,502 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Restart Patchy Super to finish restoring the backup.</source>
         <translation>백업 복원을 완료하려면 Patchy Super를 다시 시작하세요.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Placed %n file(s) as linked smart objects</source>
+        <translation>
+            <numerusform>%n개의 파일을 연결된 스마트 개체로 배치했습니다</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Selected Shapes</source>
+        <translation>선택한 모양</translation>
+    </message>
+    <message>
+        <source>Rounded-corner radius for the polygon tool, the same for every corner (0 = sharp corners)</source>
+        <translation>다각형 도구의 둥근 모서리 반경, 모든 모서리에 동일(0 = 날카로운 모서리)</translation>
+    </message>
+    <message>
+        <source>Rounds every corner by the same radius (0 = sharp corners)</source>
+        <translation>모든 모서리를 같은 반경으로 둥글게 합니다(0 = 날카로운 모서리)</translation>
+    </message>
+    <message>
+        <source>Find and Replace Text...</source>
+        <translation>텍스트 찾기 및 바꾸기...</translation>
+    </message>
+    <message>
+        <source>Replace Text</source>
+        <translation>텍스트 바꾸기</translation>
+    </message>
+    <message>
+        <source>No text layer is selected.</source>
+        <translation>선택된 텍스트 레이어가 없습니다.</translation>
+    </message>
+    <message>
+        <source>This document has no text layers.</source>
+        <translation>이 문서에는 텍스트 레이어가 없습니다.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n locked layer(s) with matches skipped.</source>
+        <translation>
+            <numerusform>일치 항목이 있는 잠긴 레이어 %n개를 건너뛰었습니다.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Match %1 of %2 in layer &quot;%3&quot;.</source>
+        <translation>&quot;%3&quot; 레이어의 일치 항목 %1/%2.</translation>
+    </message>
+    <message>
+        <source>No matches found.</source>
+        <translation>일치하는 항목이 없습니다.</translation>
+    </message>
+    <message>
+        <source>Replaced. No more matches.</source>
+        <translation>바꿨습니다. 더 이상 일치하는 항목이 없습니다.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Replaced %n match(es).</source>
+        <translation>
+            <numerusform>%n개 항목을 바꿨습니다.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n text layer(s) changed.</source>
+        <translation>
+            <numerusform>텍스트 레이어 %n개를 변경했습니다.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Selection Brush size: press [ or ]</source>
+        <translation>선택 브러시 크기: [ 또는 ] 누르기</translation>
+    </message>
+    <message>
+        <source>100% paints a hard edge; lower values fade the edge, so it is partly selected</source>
+        <translation>100%는 단단한 가장자리를 칠합니다. 값이 낮을수록 가장자리가 흐려져 부분적으로 선택됩니다</translation>
+    </message>
+    <message>
+        <source>Overlay:</source>
+        <translation>오버레이:</translation>
+    </message>
+    <message>
+        <source>Color that shows where you are painting</source>
+        <translation>칠하는 위치를 보여 주는 색상</translation>
+    </message>
+    <message>
+        <source>Opacity of that color</source>
+        <translation>해당 색상의 불투명도</translation>
+    </message>
+    <message>
+        <source>Paint to select, as with a brush. A lower Hardness gives a soft, partly selected edge. %SUBTRACT_KEY%+drag takes away from the selection.</source>
+        <translation>브러시처럼 칠해서 선택합니다. 경도를 낮추면 부분적으로 선택된 부드러운 가장자리가 됩니다. %SUBTRACT_KEY%+드래그로 선택 영역에서 뺍니다.</translation>
+    </message>
+    <message>
+        <source>Hardness: %1%</source>
+        <translation>경도: %1%</translation>
+    </message>
+    <message>
+        <source>Selection Brush Overlay Color</source>
+        <translation>선택 브러시 오버레이 색상</translation>
+    </message>
+    <message>
+        <source>Selection Brush: paint to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
+        <translation>선택 브러시: 칠해서 선택합니다. Shift+드래그로 추가, %SUBTRACT_KEY%+드래그로 뺍니다.</translation>
+    </message>
+    <message>
+        <source>Detect automatically</source>
+        <translation>자동 감지</translation>
+    </message>
+    <message>
+        <source>Mouse wheel</source>
+        <translation>마우스 휠</translation>
+    </message>
+    <message>
+        <source>Trackpad</source>
+        <translation>트랙패드</translation>
+    </message>
+    <message>
+        <source>Scrolling device:</source>
+        <translation>스크롤 장치:</translation>
+    </message>
+    <message>
+        <source>How scrolling is read where the system does not say which device it came from: Windows, X11 and the web version. A trackpad pans in any direction and zooms on a pinch. A mouse wheel follows the option above. Choose your device if automatic detection gets it wrong. With Trackpad chosen, a mouse wheel&apos;s notches still work as a wheel.</source>
+        <translation>어떤 장치에서 스크롤했는지 시스템이 알려 주지 않는 환경(Windows, X11, 웹 버전)에서 스크롤을 해석하는 방식입니다. 트랙패드는 모든 방향으로 이동하고 핀치하면 확대/축소합니다. 마우스 휠은 위의 옵션을 따릅니다. 자동 감지가 맞지 않으면 사용하는 장치를 선택하세요. 트랙패드를 선택해도 마우스 휠을 한 칸씩 돌리면 계속 휠로 작동합니다.</translation>
+    </message>
+    <message>
+        <source>Move: drag to move, Shift+drag keeps it horizontal or vertical, %ALT%+drag duplicates. %CTRL%+click selects a layer, Shift+click toggles it. %CTRL%+drag selects a rectangle, as does a drag on empty space with Auto-Select on.</source>
+        <translation>이동: 드래그하여 이동하고, Shift+드래그로 수평 또는 수직으로 이동하며, %ALT%+드래그로 복제합니다. %CTRL%+클릭으로 레이어를 선택하고 Shift+클릭으로 전환합니다. %CTRL%+드래그로 사각형을 선택하며, 자동 선택이 켜져 있으면 빈 곳을 드래그해도 됩니다.</translation>
+    </message>
+    <message>
+        <source>Pen: click to add points, drag for curves. On a path, click a segment to add a point, click a point to delete it, %ALT%+click converts it, %CTRL%+drag selects or moves points.</source>
+        <translation>펜: 클릭하여 점을 추가하고 드래그하여 곡선을 만듭니다. 패스의 선분을 클릭하면 점이 추가되고, 점을 클릭하면 삭제됩니다. %ALT%+클릭으로 점을 변환하고, %CTRL%+드래그로 점을 선택하거나 이동합니다.</translation>
+    </message>
+    <message>
+        <source>Path Select: click a shape to select it, drag to move it, %ALT%+drag to duplicate it. %CTRL%+T transforms the path, Delete removes the selected shape.</source>
+        <translation>패스 선택: 모양을 클릭하여 선택하고 드래그하여 이동하며, %ALT%+드래그로 복제합니다. %CTRL%+T로 패스를 변형하고, Delete로 선택한 모양을 삭제합니다.</translation>
+    </message>
+    <message>
+        <source>Direct Select: click or marquee points, drag points or handles. Shift adds, arrows nudge, Delete removes, %CTRL%+T transforms the selected points.</source>
+        <translation>직접 선택: 점을 클릭하거나 사각형으로 둘러 선택한 다음 점이나 핸들을 드래그합니다. Shift로 선택을 추가하고, 방향키로 미세 이동하며, Delete로 삭제합니다. %CTRL%+T로 선택한 점을 변형합니다.</translation>
+    </message>
+    <message>
+        <source>Crop: drag the handles to crop or extend the canvas (%ALT% resizes about the center), drag inside to lay out a new box, drag outside it to rotate. Enter crops, Esc resets the box.</source>
+        <translation>자르기: 핸들을 드래그하여 자르거나 캔버스를 확장합니다 (%ALT%는 중심 기준으로 크기 조절). 안쪽을 드래그하면 새 상자를 그리고, 바깥쪽을 드래그하면 회전합니다. Enter는 자르기, Esc는 상자를 재설정합니다.</translation>
+    </message>
+    <message>
+        <source>Perspective Crop: drag a box or click four corners, then drag the corners or sides onto the edges of the area. Drag inside to move it, just outside a corner to rotate it (Shift snaps to 15 degrees). The arrow marks the top of the result. Enter crops and straightens, Esc clears the corners.</source>
+        <translation>원근 자르기: 상자를 드래그하거나 모서리 네 개를 클릭한 다음 모서리나 변을 영역 가장자리에 맞춰 드래그하세요. 안쪽을 드래그하면 이동하고, 모서리 바로 바깥을 드래그하면 회전합니다(Shift 키는 15도 단위로 맞춤). 화살표는 결과의 위쪽을 표시합니다. Enter 키는 자르고 바로잡으며, Esc 키는 모서리를 지웁니다.</translation>
+    </message>
+    <message>
+        <source>Ruler: drag to measure, Shift keeps 45 degrees. Drag an end or the line to adjust it, %ALT%+drag an end to add a second leg and measure the angle between them. Straighten levels the line.</source>
+        <translation>자: 드래그하여 측정하고 Shift는 45도 단위로 고정합니다. 끝이나 선을 드래그해 조정하고, 끝을 %ALT%+드래그하면 두 번째 변을 추가해 사이 각도를 잽니다. 수평 맞추기는 선을 수평으로 만듭니다.</translation>
+    </message>
+    <message>
+        <source>Add Anchor Point: click a path segment to insert a point.</source>
+        <translation>기준점 추가: 패스 세그먼트를 클릭하여 점을 삽입합니다.</translation>
+    </message>
+    <message>
+        <source>Delete Anchor Point: click a point to remove it.</source>
+        <translation>기준점 삭제: 점을 클릭하여 삭제합니다.</translation>
+    </message>
+    <message>
+        <source>Convert Point: click a point to switch it between corner and smooth.</source>
+        <translation>점 변환: 점을 클릭하여 모퉁이점과 곡선점 사이를 전환합니다.</translation>
+    </message>
+    <message>
+        <source>Artboard: drag on empty space to add an artboard, drag one or its name to move it with its content (%ALT% copies it), drag a handle to resize it, click + to add one beside it, double-click a name to rename it. Arrows nudge.</source>
+        <translation>대지: 빈 곳을 드래그하여 추가하고, 대지나 그 이름을 드래그하여 내용과 함께 이동하며(%ALT%는 복사), 핸들을 드래그하여 크기를 바꾸고, +를 클릭하여 옆에 추가하고, 이름을 두 번 클릭하여 이름을 바꿉니다. 화살표 키로 조금씩 이동합니다.</translation>
+    </message>
+    <message>
+        <source>Red Eye: click a red pupil, or drag a box around the eye. Pupil Size takes in more of the reddish rim, Darken Amount sets how dark the pupil gets.</source>
+        <translation>적목 현상 제거: 빨간 눈동자를 클릭하거나 눈 주위로 상자를 드래그하세요. 눈동자 크기를 높이면 붉은 테두리까지 포함되고, 어둡게 할 양은 눈동자가 얼마나 어두워질지 정합니다.</translation>
+    </message>
+    <message>
+        <source>Patch: draw around the area to fix, then drag the selection to a clean source area, or press Enter to remove the object automatically</source>
+        <translation>패치: 수정할 영역 주위를 그린 다음 선택 항목을 깨끗한 소스 영역으로 드래그하거나 Enter 키를 눌러 개체를 자동으로 제거합니다.</translation>
+    </message>
+    <message>
+        <source>Content-Aware Move: draw around an object, then drag the selection to its new place. Move fills the spot it leaves, Extend keeps the original.</source>
+        <translation>내용 인식 이동: 개체 주위를 그린 다음 선택 항목을 새 위치로 드래그합니다. 이동은 남은 자리를 채우고, 확장은 원본을 유지합니다.</translation>
+    </message>
+    <message>
+        <source>Rotate View: drag to turn the view like a sheet of paper, Shift snaps to 15 degrees. Esc turns it upright. Only the view turns; the image is unchanged.</source>
+        <translation>보기 회전: 종이를 돌리듯 드래그하여 보기를 회전하고 Shift는 15도 단위로 맞춥니다. Esc로 똑바로 세웁니다. 보기만 회전하며 이미지는 바뀌지 않습니다.</translation>
+    </message>
+    <message>
+        <source>Type Mask: click or drag a box and type. %CTRL%+Enter makes a selection from the letters; Shift adds, %ALT% subtracts, Shift+%ALT% intersects. Esc cancels.</source>
+        <translation>문자 마스크: 클릭하거나 상자를 드래그한 후 입력합니다. %CTRL%+Enter를 누르면 글자로 선택 영역을 만듭니다. Shift는 추가, %ALT%는 빼기, Shift+%ALT%는 교차입니다. Esc는 취소합니다.</translation>
+    </message>
+    <message>
+        <source>Rectangular Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a square and %SUBTRACT_KEY% draws from the center.</source>
+        <translation>사각형 선택 윤곽: 드래그하여 선택합니다. Shift+드래그로 추가, %SUBTRACT_KEY%+드래그로 빼기, Shift+%SUBTRACT_KEY%+드래그로 교차 영역을 선택합니다. 선택 영역이 없으면 Shift는 정사각형을, %SUBTRACT_KEY%는 중심에서 그립니다.</translation>
+    </message>
+    <message>
+        <source>Elliptical Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a circle and %SUBTRACT_KEY% draws from the center.</source>
+        <translation>타원형 선택 윤곽: 드래그하여 선택합니다. Shift+드래그로 추가, %SUBTRACT_KEY%+드래그로 빼기, Shift+%SUBTRACT_KEY%+드래그로 교차 영역을 선택합니다. 선택 영역이 없으면 Shift는 정원을, %SUBTRACT_KEY%는 중심에서 그립니다.</translation>
+    </message>
+    <message>
+        <source>Lasso: drag around the area to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. Press %ALT% mid-drag and let go of the button to click straight segments until %ALT% is released.</source>
+        <translation>올가미: 영역 주위를 드래그하여 선택합니다. Shift+드래그로 추가, %SUBTRACT_KEY%+드래그로 빼기, Shift+%SUBTRACT_KEY%+드래그로 교차 영역을 선택합니다. 드래그 중에 %ALT%를 누르고 버튼을 놓으면 %ALT%를 뗄 때까지 클릭으로 직선 구간을 그립니다.</translation>
+    </message>
+    <message>
+        <source>Polygonal Lasso: click to place points. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Shift keeps 45 degrees, %ALT%+drag draws freehand. Click the start point, double-click or press Enter to close; Backspace removes the last point, Esc cancels.</source>
+        <translation>다각형 올가미: 클릭하여 점을 놓습니다. 시작할 때 Shift+클릭은 추가, %SUBTRACT_KEY%+클릭은 빼기, Shift+%SUBTRACT_KEY%+클릭은 교차입니다. Shift는 45도를 유지하고 %ALT%+드래그는 자유롭게 그립니다. 시작점을 클릭하거나 더블클릭하거나 Enter를 누르면 닫히고, Backspace는 마지막 점을 지우며, Esc는 취소합니다.</translation>
+    </message>
+    <message>
+        <source>Magnetic Lasso: click an edge and follow it; click to pin a point. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Backspace removes the last point, Enter closes, Esc cancels.</source>
+        <translation>자석 올가미: 가장자리를 클릭하고 따라가며, 클릭하면 점이 고정됩니다. 시작할 때 Shift+클릭은 추가, %SUBTRACT_KEY%+클릭은 빼기, Shift+%SUBTRACT_KEY%+클릭은 교차입니다. Backspace는 마지막 점을 지우고, Enter는 닫고, Esc는 취소합니다.</translation>
+    </message>
+    <message>
+        <source>Magic Wand: click a color to select it. Shift+click adds, %SUBTRACT_KEY%+click subtracts, Shift+%SUBTRACT_KEY%+click intersects.</source>
+        <translation>자동 선택: 색을 클릭하여 선택합니다. Shift+클릭으로 추가, %SUBTRACT_KEY%+클릭으로 빼기, Shift+%SUBTRACT_KEY%+클릭으로 교차 영역을 선택합니다.</translation>
+    </message>
+    <message>
+        <source>Quick Select: paint over the area to select; later strokes add to it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
+        <translation>빠른 선택: 선택할 영역 위를 칠합니다. 이후의 획은 선택에 추가됩니다. Shift+드래그로 추가, %SUBTRACT_KEY%+드래그로 뺍니다.</translation>
+    </message>
+    <message>
+        <source>Object Selection: drag a box around an object or click it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
+        <translation>개체 선택: 개체 주위로 상자를 드래그하거나 개체를 클릭합니다. Shift+드래그로 추가, %SUBTRACT_KEY%+드래그로 뺍니다.</translation>
+    </message>
+    <message>
+        <source>%MOVE_KEY%+drag moves the selected pixels.</source>
+        <translation>%MOVE_KEY%+드래그로 선택한 픽셀을 이동합니다.</translation>
+    </message>
+    <message>
+        <source>%1: Shift+click draws a line, %PICK_KEY%+click picks a color, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1: Shift+클릭으로 직선, %PICK_KEY%+클릭으로 색 가져오기, %ALT%+오른쪽 드래그로 크기와 부드러움을 바꿉니다.</translation>
+    </message>
+    <message>
+        <source>%1: %SOURCE_KEY%+click sets the source, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1: %SOURCE_KEY%+클릭으로 소스 지정, Shift+클릭으로 직선, %ALT%+오른쪽 드래그로 크기와 부드러움을 바꿉니다.</translation>
+    </message>
+    <message>
+        <source>%1: %SWAP_KEY%+drag paints with %2, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1: %SWAP_KEY%+드래그로 %2 적용, Shift+클릭으로 직선, %ALT%+오른쪽 드래그로 크기와 부드러움을 바꿉니다.</translation>
+    </message>
+    <message>
+        <source>%1: Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1: Shift+클릭으로 직선, %ALT%+오른쪽 드래그로 크기와 부드러움을 바꿉니다.</translation>
+    </message>
+    <message>
+        <source>Applying %1...
+%2</source>
+        <translation>%1 적용 중...
+%2</translation>
+    </message>
+    <message>
+        <source>X: -
+Y: -
+RGB: -
+Rect: -</source>
+        <translation>X: -
+Y: -
+RGB: -
+사각형: -</translation>
+    </message>
+    <message>
+        <source>Layers: %1.
+
+Keep the look: each of these layers is saved as a Normal layer that shows what its blend mode showed, so the saved image looks the same. Its pixels then include what was below it, and a folder or clipping group that holds one is saved as one layer.
+
+Save as Normal: the layers keep their own pixels but switch to Normal, so the saved image looks different.
+
+The open document keeps its blend modes either way.</source>
+        <translation>레이어: %1.
+
+모양 유지: 이 레이어들은 각각 혼합 모드가 보여 주던 결과를 그대로 보여 주는 표준 레이어로 저장되므로, 저장된 이미지가 똑같이 보입니다. 그러면 픽셀에 아래에 있던 내용이 포함되며, 이런 레이어가 들어 있는 폴더나 클리핑 그룹은 하나의 레이어로 저장됩니다.
+
+표준으로 저장: 레이어는 자신의 픽셀을 유지하지만 표준으로 바뀌므로, 저장된 이미지가 다르게 보입니다.
+
+어느 쪽이든 열려 있는 문서의 혼합 모드는 그대로 유지됩니다.</translation>
+    </message>
+    <message>
+        <source>Keep the look by baking the affected layers, or keep their editable pixels and use the blend modes this format supports.
+
+%1</source>
+        <translation>모양을 유지하려면 혼합 결과를 해당 레이어의 픽셀에 적용하세요. 또는 픽셀을 편집 가능한 상태로 유지하고 이 형식에서 지원하는 혼합 모드를 사용하세요.
+
+%1</translation>
+    </message>
+    <message>
+        <source>These files could not be opened:
+
+%1</source>
+        <translation>다음 파일을 열 수 없습니다:
+
+%1</translation>
+    </message>
+    <message>
+        <source>These files could not be added as layers:
+
+%1</source>
+        <translation>다음 파일은 레이어로 추가할 수 없습니다.
+
+%1</translation>
+    </message>
+    <message>
+        <source>Dividing photos...
+%1</source>
+        <translation>사진을 나누는 중...
+%1</translation>
+    </message>
+    <message>
+        <source>Saving photos...
+%1</source>
+        <translation>사진 저장 중...
+%1</translation>
+    </message>
+    <message>
+        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors. Continue saving and bake it into images in the linked file?
+
+Baked into images: %1.</source>
+        <translation>SVG는 모양 레이어를 벡터로 유지하지만 이 문서에는 SVG가 벡터로 저장할 수 없는 콘텐츠가 있습니다. 계속해서 저장하고 연결된 파일의 이미지로 굽겠습니까?
+
+이미지에 적용됨: %1.</translation>
+    </message>
+    <message>
+        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors, so Patchy will save a copy with that content baked into images. The open document will keep its layers and unsaved changes. To keep everything editable, save as a Photoshop document (.psd) instead.
+
+Baked into images: %1.</source>
+        <translation>SVG는 모양 레이어를 벡터로 유지하지만 이 문서에는 SVG가 벡터로 담을 수 없는 콘텐츠가 있으므로 Patchy는 해당 콘텐츠를 이미지에 구운 복사본을 저장합니다. 열려 있는 문서는 레이어와 저장되지 않은 변경 사항을 유지합니다. 모든 내용을 편집 가능한 상태로 유지하려면 대신 Photoshop 문서(.psd)로 저장하세요.
+
+이미지에 적용됨: %1.</translation>
+    </message>
+    <message>
+        <source>Keep layers editable: shape layers become paths, text stays real text, and pixel layers become images, so the PDF opens as separate pieces in Patchy and other editors. Blend modes, adjustment layers, group opacity, layer styles, and pixel masks are flattened into images where needed, so the page may not look exactly like the canvas.
+
+Flatten to one image: the page looks exactly like the canvas.
+
+Either way Patchy writes a copy; the open document keeps its layers and unsaved changes. Preferences &gt; Saving layered documents as PDF sets a default that skips this question.</source>
+        <translation>레이어를 편집 가능하게 유지: 모양 레이어는 경로가 되고, 텍스트는 실제 텍스트로 유지되고, 픽셀 레이어는 이미지가 되므로 PDF가 Patchy 및 기타 편집기에서 별도의 조각으로 열립니다. 혼합 모드, 조정 레이어, 그룹 불투명도, 레이어 스타일 및 픽셀 마스크는 필요한 경우 이미지로 병합되므로 페이지가 캔버스와 정확히 일치하지 않을 수 있습니다.
+
+하나의 이미지로 병합: 페이지가 캔버스와 똑같아 보입니다.
+
+어느 쪽이든 Patchy는 사본을 작성합니다. 열려 있는 문서는 레이어와 저장되지 않은 변경 사항을 유지합니다. 기본 설정 &gt; 레이어가 있는 문서를 PDF로 저장하면 이 질문을 건너뛰는 기본값이 설정됩니다.</translation>
+    </message>
+    <message>
+        <source>OpenRaster keeps layers, groups, opacity and blend modes, but some of this document&apos;s content cannot be stored as it is. Continue saving with it baked into layer pixels or left out? To keep everything editable, also save a Photoshop document (.psd).
+
+Changed: %1.</source>
+        <translation>OpenRaster는 레이어, 그룹, 불투명도와 혼합 모드를 유지하지만, 이 문서의 일부 콘텐츠는 그대로 저장할 수 없습니다. 해당 콘텐츠를 레이어 픽셀에 병합하거나 제외하고 계속 저장하시겠습니까? 모든 항목을 편집 가능한 상태로 유지하려면 Photoshop 문서(.psd)도 저장하십시오.
+
+변경 사항: %1.</translation>
+    </message>
+    <message>
+        <source>The update was not installed.
+
+%1
+
+You can still download it in your browser.</source>
+        <translation>업데이트가 설치되지 않았습니다.
+
+%1
+
+브라우저에서 계속 다운로드할 수 있습니다.</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Download the DMG, quit Patchy, and drag the new Patchy into Applications.</source>
+        <translation>Patchy %1을(를) 사용할 수 있습니다. 버전 %2을(를) 사용하고 있습니다.
+
+DMG를 다운로드하고 Patchy를 종료한 후 새 Patchy를 응용 프로그램으로 끌어다 놓습니다.</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+To update, paste this into a terminal:
+
+%3</source>
+        <translation>Patchy %1을(를) 사용할 수 있습니다. 버전 %2을(를) 사용하고 있습니다.
+
+업데이트하려면 다음을 터미널에 붙여넣으세요.
+
+%3</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Patchy can download the update, replace this AppImage, and start again. You will be asked about unsaved work first.</source>
+        <translation>Patchy %1을(를) 사용할 수 있습니다. 버전 %2을(를) 사용하고 있습니다.
+
+Patchy가 업데이트를 다운로드하고 이 AppImage를 교체한 다음 다시 시작할 수 있습니다. 먼저 저장하지 않은 작업에 대해 묻습니다.</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Download the new AppImage, quit Patchy, and replace this file with it:
+
+%3</source>
+        <translation>Patchy %1을(를) 사용할 수 있습니다. 버전 %2을(를) 사용하고 있습니다.
+
+새 AppImage를 다운로드하고 Patchy를 종료한 후 이 파일을 새 파일로 교체하세요:
+
+%3</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Patchy can download the update, close, install it, and start again. You will be asked about unsaved work first.</source>
+        <translation>Patchy %1을(를) 사용할 수 있습니다. 버전 %2을(를) 사용하고 있습니다.
+
+Patchy가 업데이트를 다운로드하고 종료한 다음 설치하고 다시 시작할 수 있습니다. 먼저 저장하지 않은 작업에 대해 묻습니다.</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Save your work and close Patchy before running the installer.</source>
+        <translation>Patchy %1을(를) 사용할 수 있습니다. 버전 %2을(를) 사용하고 있습니다.
+
+설치 프로그램을 실행하기 전에 작업 내용을 저장하고 Patchy를 닫습니다.</translation>
+    </message>
+    <message>
+        <source>Patchy was updated to version %1.
+
+These apps are still connected to the old version: %2.
+
+Restart them to finish updating.</source>
+        <translation>Patchy가 버전 %1(으)로 업데이트되었습니다.
+
+다음 앱은 아직 이전 버전에 연결되어 있습니다: %2.
+
+업데이트를 완료하려면 해당 앱을 다시 시작하세요.</translation>
+    </message>
+    <message>
+        <source>Remove every file from the Recent Files list?
+
+This cannot be undone. The files themselves are not deleted.</source>
+        <translation>최근 파일 목록에서 모든 파일을 제거할까요?
+
+이 작업은 되돌릴 수 없습니다. 파일 자체는 삭제되지 않습니다.</translation>
+    </message>
+    <message>
+        <source>%1 could not be applied.
+
+%2</source>
+        <translation>%1을(를) 적용할 수 없습니다.
+
+%2</translation>
+    </message>
+    <message>
+        <source>
+Locked: %1</source>
+        <translation>
+잠김: %1</translation>
+    </message>
+    <message>
+        <source>
+Folder with %1 layers%2</source>
+        <translation>
+레이어 %1개가 있는 폴더%2</translation>
+    </message>
+    <message>
+        <source>
+Collapsed</source>
+        <translation>
+축소됨</translation>
+    </message>
+    <message>
+        <source>%1
+%2% opacity%3%4%5%6%7</source>
+        <translation>%1
+%2% 불투명도 %3%4%5%6%7</translation>
+    </message>
+    <message>
+        <source>
+Hidden by parent folder</source>
+        <translation>
+상위 폴더에 의해 숨겨짐</translation>
+    </message>
+    <message>
+        <source>
+Layer mask</source>
+        <translation>
+레이어 마스크</translation>
+    </message>
+    <message>
+        <source>
+Clipped to the layer below</source>
+        <translation>
+아래 레이어에 클리핑됨</translation>
+    </message>
+    <message>
+        <source>X: %1
+Y: %2
+%3
+%4</source>
+        <translation>X: %1
+Y: %2
+%3
+%4</translation>
+    </message>
+    <message>
+        <source>%1 could not run.
+
+%2</source>
+        <translation>%1을(를) 실행할 수 없습니다.
+
+%2</translation>
     </message>
 </context>
 <context>
@@ -40438,14 +40811,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation>전체</translation>
     </message>
     <message>
-        <source>Solid · selection
-Dotted · edit bounds
-Dashed · reference</source>
-        <translation>실선 · 선택 영역
-점선 · 편집 범위
-파선 · 참조 영역</translation>
-    </message>
-    <message>
         <source>Preview result</source>
         <translation>결과 미리 보기</translation>
     </message>
@@ -40476,6 +40841,14 @@ Dashed · reference</source>
     <message>
         <source>Crashed</source>
         <translation>작업 중단</translation>
+    </message>
+    <message>
+        <source>Solid · selection
+Dotted · edit bounds
+Dashed · reference</source>
+        <translation>실선 · 선택 영역
+점선 · 편집 범위
+파선 · 참조 영역</translation>
     </message>
 </context>
 <context>
@@ -43114,6 +43487,10 @@ Dashed · reference</source>
         <source>openPdfImages numbers must be whole numbers from 1.</source>
         <translation>openPdfImages의 번호는 1 이상의 정수여야 합니다.</translation>
     </message>
+    <message>
+        <source>%1: the text to find must not be empty.</source>
+        <translation>%1: 찾을 텍스트는 비워 둘 수 없습니다.</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::ScriptSaveOptions</name>
@@ -43293,12 +43670,6 @@ Dashed · reference</source>
         <translation>파일 붙여넣기</translation>
     </message>
     <message>
-        <source>Could not copy these files:
-%1</source>
-        <translation>다음 파일을 복사할 수 없습니다.
-%1</translation>
-    </message>
-    <message>
         <source>Show in file manager</source>
         <translation>파일 관리자에서 표시</translation>
     </message>
@@ -43401,6 +43772,12 @@ Dashed · reference</source>
     <message>
         <source>%1 TB</source>
         <translation>%1 TB</translation>
+    </message>
+    <message>
+        <source>Could not copy these files:
+%1</source>
+        <translation>다음 파일을 복사할 수 없습니다.
+%1</translation>
     </message>
 </context>
 <context>

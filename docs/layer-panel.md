@@ -9,6 +9,7 @@ Related documents:
 - [layer-panel-filter.md](layer-panel-filter.md): the filter menu beside the name field (issue 671): criteria, how they combine, Selected Only, session state.
 - [layer-panel-row-options.md](layer-panel-row-options.md): Customize Layers Panel's Rows column (issue 680): compact rows, the row tooltip switch, the whole-row color tint, Show Fill field, and the thumbnail combos kept in step with the menus.
 - [layer-panel-blend-row.md](layer-panel-blend-row.md): the blend mode, Opacity and Fill row above the list: prefix scrubs, the blend box's #693 narrowing, the Opacity and Fill labels dropped before the row wraps, both fields reaching the panel edge, the blend preview while the list is open.
+- [layer-panel-menu-icons.md](layer-panel-menu-icons.md): the icons in the New Fill or Adjustment Layer and Layer Styles menus (issue 803): where each comes from, which menus show them, and the effect marks on the Layer Style dialog's page headings and the effect rows.
 - [layer-drag-duplicate.md](layer-drag-duplicate.md): drags to another document, Duplicate Layer, and layer export (Quick Export as PNG, Export As...).
 
 ## Row styling
@@ -47,6 +48,14 @@ Layer Style CANCEL skips `refresh_layer_list`: it restores the pre-dialog state,
 only the previewed thumbnail moved (`refresh_layer_thumbnails` + `refresh_layer_controls`).
 Committing rebuilds. Artboard edits that keep every layer in place (resize, plain move,
 background) restamp thumbnails the same way (`finish_artboard_edit`'s `rows_unchanged`).
+The end of a text session on an existing layer (commit, unchanged commit, cancel) rebuilds only
+that layer's row (`replace_layer_row_in_place` through `refresh_text_session_layer_row`): the
+item keeps its place and selection, takes a fresh item's text, tooltip and size, and gets a new
+row widget. It falls back to `refresh_layer_list` when a filter is on, refreshes are deferred, the
+arrow column changes, a row names a layer the document no longer has, or the row's neighbours or
+depth no longer match the tree. A full rebuild of the 375 rows of issue 778's imported
+Illustrator page took 0.6 to 0.8 s on each Escape and redrew the whole panel
+(`ui_text_session_end_rebuilds_only_the_edited_row`).
 
 During guarded automation, script rebuilds call `refresh_layer_list(true)`: old row widgets are captured before clearing and deleted after detachment. Manual callbacks and editable pauses use ordinary deferred deletion so the input receiver outlives the event. `ui_mcp_layer_rows_stay_bounded_during_long_script` pins the live-widget bound during execution.
 
@@ -111,7 +120,7 @@ The footer's `layerAddMaskButton` runs `MainWindow::add_layer_mask` (reveal-all,
 
 ## Footer menus
 
-`layerNewAdjustmentButton` lists the fill layers, a separator, then the adjustments, built by the Layer menu's `populate_new_fill_layer_menu` and `populate_new_adjustment_layer_menu` (issue 252). Film button (`layerAnimationButton`): [animation.md](animation.md#animation-preview-window).
+`layerNewAdjustmentButton` lists the fill layers, a separator, then the adjustments, built by the Layer menu's `populate_new_fill_layer_menu` and `populate_new_adjustment_layer_menu` (issue 252). Menu icons (#803): [layer-panel-menu-icons.md](layer-panel-menu-icons.md). Film button (`layerAnimationButton`): [animation.md](animation.md#animation-preview-window).
 
 ## Mask commands over several layers
 

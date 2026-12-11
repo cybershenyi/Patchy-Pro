@@ -32,6 +32,10 @@ Layer's mutable accessors bump render/content revisions on ACCESS, so read-only 
 
 `opaque_pixel_local_rect` (the Move tool's passive-box bounds) reaches paint through `move_transform_controls_rect`, so it must never rescan the alpha channel per frame (on a 70 Mpx layer that costs about half a second per zoom/pan step). The shared `visible_alpha_local_bounds(const Layer&)` helper in `layer_render_utils.cpp` serves the Move tool and alpha-aligned layer effects: a row scan with early exits and a bounded LRU keyed by the app-globally-unique PIXEL revision, with a per-key in-flight latch so parallel render strips do not duplicate a cold scan. Style edits do not change the pixel revision; mutable pixel access and `set_pixels` do. `PATCHY_ZOOM_TRACE=1` prints paint/zoom/view-changed phase timings over 2 ms to stderr, and `patchy_perf_tests.exe zoom` (env `PATCHY_PERF_ONSCREEN=1`, `PATCHY_PERF_ZOOM_BG=1` selects the tent's 70 Mpx BG layer, `PATCHY_PERF_ZOOM_SELECTION=1` adds marching ants) measures per-step latency on the PSBtest tent (ceiling: about 15 ms per step maximized).
 
+## Selection commits and Quick Mask on large documents
+
+A selection change must cost what changed, not the canvas: the combine touches only the new shape's rect, the region spans and the Quick Mask overlay are built by word-at-a-time scans and a 256-entry table, and every fast routine keeps a reference twin that tests compare byte for byte. Rules, the 8000 x 6000 timings (`patchy_perf_tests selectionbig`) and what is deliberately left: [selection-tools-regions.md](selection-tools-regions.md#large-selections-a-commit-costs-the-change-not-the-canvas).
+
 ## Interactive drag previews (Move and Free Transform)
 
 Move drags (proxy/base machinery, the display-resolution preview-scaled document, cache retention) live in [interactive-previews.md](interactive-previews.md), Free Transform drags in [free-transform-preview.md](free-transform-preview.md); read them first. The universal rule stays here: a drag handler must never synchronously recomposite the document: previews render from bounded caches and full invalidations belong to the post-release async refresh. Commit-path bytes are untouched by the preview machinery by design (corpus digests and the transform-commit suites pin it), and the stress move matrix (steps 29-33) plus step `61_transform_drag_proxy` pin the latch counters ([stress-test.md](stress-test.md)).
@@ -47,6 +51,26 @@ What keeps an inline text session cheap (none of it changes committed pixels):
   insert/remove of a styled layer plus two recomposites).
 - **Commit repaints are bounded** to the committed layer's effect bounds (no bare
   `document_changed()` in `commit_text_editor`).
+- **A pointer move costs nothing that grows with the document** (GitHub #778, follow-up 3;
+  Wayland delivers every motion, so a millisecond per move is seconds of lag). Three things
+  did, found with a sampling profile of the reporter's 375-layer page:
+  - `MainWindow::handle_window_resize_event` (the frameless window's resize border) asked on
+    every move anywhere in the window whether a scroll bar reached into the border, a
+    `findChildren<QScrollBar*>` over every widget of the window, thousands with that many
+    Layers panel rows (1.5 ms a move). It asks only for a pointer within the border or during
+    a resize (`ui_pointer_moves_search_for_scroll_bars_only_at_the_window_border`).
+  - `TransformedTextEditOverlay::resize_handle_at` ran for every move over the canvas and read
+    the box from the editor's dynamic properties once per handle and band (1 ms a move). A
+    hit test holds one answer (`VisualRectMemo`) and returns at once for a pointer away from
+    the box (`point_near_box`).
+  - The Type tool's cursor asks `type_tool_target_at`; `text_path_at` and `text_area_at`
+    copied or flattened every subpath of every shape (3.8 ms a move). `subpath_box_reaches`
+    rejects a subpath by the box of its anchors and handles first.
+
+  What a move still costs coalesces: every canvas move of the Type tool and every text
+  selection drag apply the newest move of an event-loop pass
+  ([interactive-previews-drag-coalescing.md](interactive-previews-drag-coalescing.md#type-tool-moves-and-text-selection-drags-github-778)).
+  `ui_pdf_local_stamp_footer_session_event_costs_if_available` prints the costs.
 
 ## Layer-panel rebuilds and selection
 

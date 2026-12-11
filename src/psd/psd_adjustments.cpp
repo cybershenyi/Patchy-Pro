@@ -1047,9 +1047,12 @@ std::vector<std::uint8_t> photoshop_black_white_payload(const BlackWhiteAdjustme
 }
 
 // 'vibA' (docs/adjustment-kinds.md, "Vibrance"): u32 descriptor version 16 and a descriptor
-// holding only its non-zero keys: the 'vibrance' long (stringID) and the 'Strt' long
-// (charID), each -100..100. Photoshop's newer Color and Vibrance adds useLegacy false (the
-// legacy algorithm is the default when the key is absent), temperature and tint.
+// holding only its non-zero keys: the 'temperature' and 'tint' longs Photoshop 27 added, the
+// 'vibrance' long (stringID) and the 'Strt' long (charID), each -100..100. Photoshop's newer
+// Color and Vibrance algorithm is useLegacy false (legacy is the default when the key is
+// absent). Patchy does not have that algorithm: it applies such a block only while Vibrance
+// and Saturation are both 0, where the algorithm changes nothing and Temperature and Tint
+// render as on a legacy block (docs/adjustment-kinds-photoshop-27.md, "In Patchy").
 std::optional<DescriptorObject> read_vibrance_descriptor(std::span<const std::uint8_t> payload) {
   try {
     BigEndianReader reader(payload);
@@ -1070,11 +1073,24 @@ std::optional<AdjustmentSettings> parse_photoshop_vibrance_adjustment(std::span<
   AdjustmentSettings settings;
   settings.kind = AdjustmentKind::Vibrance;
   for (const auto& [key, value] : descriptor->values) {
-    if ((key == "vibrance" || key == "Strt") && value.type == DescriptorValue::Type::Integer) {
-      (key == "vibrance" ? settings.vibrance.vibrance : settings.vibrance.saturation) = value.integer_value;
-    } else if (!(key == "useLegacy" && value.type == DescriptorValue::Type::Bool && value.bool_value)) {
+    if (value.type == DescriptorValue::Type::Integer && key == "vibrance") {
+      settings.vibrance.vibrance = value.integer_value;
+    } else if (value.type == DescriptorValue::Type::Integer && key == "Strt") {
+      settings.vibrance.saturation = value.integer_value;
+    } else if (value.type == DescriptorValue::Type::Integer && key == "temperature") {
+      settings.vibrance.temperature = value.integer_value;
+    } else if (value.type == DescriptorValue::Type::Integer && key == "tint") {
+      settings.vibrance.tint = value.integer_value;
+    } else if (key == "useLegacy" && value.type == DescriptorValue::Type::Bool) {
+      settings.vibrance.newer_algorithm_mark = !value.bool_value;
+    } else {
       return std::nullopt;
     }
+  }
+  // The newer Vibrance or Saturation at work: a placeholder.
+  const auto& read = settings.vibrance;
+  if (read.newer_algorithm_mark && (read.vibrance != 0 || read.saturation != 0)) {
+    return std::nullopt;
   }
   settings.vibrance = clamp_vibrance(settings.vibrance);
   return settings;
@@ -1082,6 +1098,53 @@ std::optional<AdjustmentSettings> parse_photoshop_vibrance_adjustment(std::span<
 
 bool photoshop_vibrance_block_is_color_and_vibrance(std::span<const std::uint8_t> payload) {
   return read_vibrance_descriptor(payload).has_value() && !parse_photoshop_vibrance_adjustment(payload).has_value();
+}
+
+std::vector<AdjustmentPlaceholderValue> adjustment_placeholder_values(const Layer& layer) {
+  // Photoshop leaves a slider at its default out of the descriptor (docs/adjustment-kinds.md,
+  // "Placeholders"); every one of these blocks is u32 version 16 plus a descriptor of longs.
+  struct Slider {
+    std::string_view key;
+    std::int32_t fallback;
+  };
+  struct Kind {
+    std::string_view kind;
+    std::string_view block;
+    std::array<Slider, 4> sliders;
+    std::size_t count;
+  };
+  static constexpr std::array<Kind, 3> kKinds{{
+      {"color_vibrance", "vibA", {{{"temperature", 0}, {"tint", 0}, {"vibrance", 0}, {"Strt", 0}}}, 4},
+      {"clarity_dehaze", "clrd", {{{"clarity", 0}, {"dehaze", 0}, {}, {}}}, 2},
+      {"grain", "grnA", {{{"grainAmount", 0}, {"grainSize", 25}, {"grainRoughness", 50}, {}}}, 3},
+  }};
+  const auto placeholder = adjustment_placeholder_kind(layer);
+  const auto kind = std::find_if(kKinds.begin(), kKinds.end(),
+                                 [placeholder](const Kind& candidate) { return candidate.kind == placeholder; });
+  if (kind == kKinds.end()) {
+    return {};
+  }
+  const auto& blocks = layer.unknown_psd_blocks();
+  const auto block = std::find_if(blocks.begin(), blocks.end(),
+                                  [kind](const UnknownPsdBlock& candidate) { return candidate.key == kind->block; });
+  if (block == blocks.end()) {
+    return {};
+  }
+  const auto descriptor = read_vibrance_descriptor(block->payload);
+  if (!descriptor.has_value()) {
+    return {};
+  }
+  std::vector<AdjustmentPlaceholderValue> values;
+  values.reserve(kind->count);
+  for (std::size_t index = 0; index < kind->count; ++index) {
+    const auto& slider = kind->sliders[index];
+    const auto found = descriptor->values.find(std::string(slider.key));
+    values.push_back({slider.key, found != descriptor->values.end() &&
+                                          found->second.type == DescriptorValue::Type::Integer
+                                      ? found->second.integer_value
+                                      : slider.fallback});
+  }
+  return values;
 }
 
 std::vector<std::uint8_t> photoshop_vibrance_payload(const VibranceAdjustment& settings,
@@ -1094,7 +1157,10 @@ std::vector<std::uint8_t> photoshop_vibrance_payload(const VibranceAdjustment& s
     }
   }
   // Photoshop's layout: version, the one-character empty name, class 'null', then the
-  // non-zero sliders, padded to four bytes. An all-zero block is a fresh legacy layer.
+  // non-zero sliders in its own order (temperature, tint, useLegacy, vibrance, Strt), padded
+  // to four bytes. An all-zero block is a fresh legacy layer. 'tint' is a four-character key
+  // that Photoshop stores in the long form (length 4), not as a charID. useLegacy false is
+  // written only for a layer that came with it and still has Vibrance and Saturation at 0.
   BigEndianWriter writer;
   writer.write_u32(16);
   writer.write_u32(1);
@@ -1106,7 +1172,24 @@ std::vector<std::uint8_t> photoshop_vibrance_payload(const VibranceAdjustment& s
     }
   };
   write_text("null");
-  writer.write_u32((clamped.vibrance != 0 ? 1U : 0U) + (clamped.saturation != 0 ? 1U : 0U));
+  writer.write_u32((clamped.temperature != 0 ? 1U : 0U) + (clamped.tint != 0 ? 1U : 0U) +
+                   (clamped.newer_algorithm_mark ? 1U : 0U) + (clamped.vibrance != 0 ? 1U : 0U) +
+                   (clamped.saturation != 0 ? 1U : 0U));
+  if (clamped.temperature != 0) {
+    writer.write_u32(11);
+    write_text("temperaturelong");
+    writer.write_u32(static_cast<std::uint32_t>(clamped.temperature));
+  }
+  if (clamped.tint != 0) {
+    writer.write_u32(4);
+    write_text("tintlong");
+    writer.write_u32(static_cast<std::uint32_t>(clamped.tint));
+  }
+  if (clamped.newer_algorithm_mark) {
+    writer.write_u32(9);
+    write_text("useLegacybool");
+    writer.write_u8(0);
+  }
   if (clamped.vibrance != 0) {
     writer.write_u32(8);
     write_text("vibrancelong");

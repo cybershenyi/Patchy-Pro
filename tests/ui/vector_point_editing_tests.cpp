@@ -47,6 +47,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QListWidget>
+#include <QMap>
 #include <QMenu>
 #include <QSpinBox>
 #include <QTimer>
@@ -203,14 +204,20 @@ void open_path_menu_at(patchy::ui::CanvasWidget& canvas, QPoint document_point) 
   QApplication::processEvents();
 }
 
-QAction* require_menu_action(QMenu& menu, const char* object_name) {
+// nullptr when the menu left the entry out.
+QAction* find_menu_action(QMenu& menu, const char* object_name) {
   for (auto* action : menu.actions()) {
     if (action->objectName() == QLatin1String(object_name)) {
       return action;
     }
   }
-  CHECK(false);
   return nullptr;
+}
+
+QAction* require_menu_action(QMenu& menu, const char* object_name) {
+  auto* action = find_menu_action(menu, object_name);
+  CHECK(action != nullptr);
+  return action;
 }
 
 void ui_path_tools_show_activation_hints_and_tooltips() {
@@ -525,12 +532,14 @@ void ui_path_context_menu_edits_anchors() {
   canvas->set_tool(patchy::ui::CanvasTool::Pen);
   CHECK(canvas->path_edit_target_path() != nullptr);
 
-  // Over a segment: only Add applies.
+  // Over a segment: only Add applies. Nothing is selected, so the selection entries are
+  // left out (GitHub #800).
   with_path_context_menu([](QMenu& menu) {
     CHECK(require_menu_action(menu, "pathMenuAddAnchorAction")->isEnabled());
     CHECK(!require_menu_action(menu, "pathMenuDeleteAnchorAction")->isEnabled());
     CHECK(!require_menu_action(menu, "pathMenuConvertPointAction")->isEnabled());
-    CHECK(!require_menu_action(menu, "pathMenuDeleteSelectedAction")->isEnabled());
+    CHECK(find_menu_action(menu, "pathMenuDeleteSelectedAction") == nullptr);
+    CHECK(find_menu_action(menu, "pathMenuDeselectAction") == nullptr);
     CHECK(!require_menu_action(menu, "pathMenuFreeTransformAction")->isEnabled());  // Pen
     require_menu_action(menu, "pathMenuAddAnchorAction")->trigger();
   });
@@ -2596,8 +2605,9 @@ void ui_direct_select_drags_redraw_the_fill_live() {
 }
 
 // Under Path Select the selection entries of the path menu name shapes, the
-// point entries keep their names; Direct Select's name points. Delete Selected
-// Shapes removes the selected shape (GitHub issue 248 tool roles).
+// point entries keep their names (they show over a point or a segment: the menu
+// opens on the selected shape's bottom edge); Direct Select's name points. Delete
+// Selected Shapes removes the selected shape (GitHub issue 248 tool roles).
 void ui_path_select_context_menu_names_shapes() {
   VectorSettingsGuard settings_guard;
   patchy::ui::MainWindow window;
@@ -2617,7 +2627,7 @@ void ui_path_select_context_menu_names_shapes() {
     CHECK(require_menu_action(menu, "pathMenuConvertPointAction")->text() == QStringLiteral("Convert Point"));
     require_menu_action(menu, "pathMenuDeleteSelectedAction")->trigger();
   });
-  open_path_menu_at(*canvas, QPoint(600, 400));
+  open_path_menu_at(*canvas, QPoint(450, 220));
   const auto* layer = std::as_const(document).find_layer(layer_id);
   CHECK(layer != nullptr && layer->vector_shape() != nullptr && layer->vector_shape()->path.subpaths.size() == 1);
   require_action(window, "toolDirectSelectAction")->trigger();
@@ -2866,6 +2876,302 @@ void ui_path_menu_greys_out_commands_that_would_refuse() {
     CHECK(reason(action) == QStringLiteral("Layer pixels are locked."));
   });
   open_path_menu_at(*canvas, QPoint(400, 250));
+}
+
+// One opening of the path menu: its rows in order (an entry's object name, a submenu's
+// object name, "-" for a separator), each submenu's own rows, and the height the menu needs
+// in one column. Qt wraps a menu taller than the screen into columns, so the height is summed
+// from the rows instead of read from the menu's size.
+struct PathMenuSnapshot {
+  QStringList rows;
+  QMap<QString, QStringList> submenus;
+  int height{0};
+  bool wrapped{false};
+  QStringList greyed;
+  QMap<QString, QString> greyed_reasons;
+
+  // The canvas's own entries (pathMenu*), without the Paths panel's commands.
+  [[nodiscard]] QStringList own() const {
+    QStringList names;
+    for (const auto& row : rows) {
+      if (row.startsWith(QStringLiteral("pathMenu"))) {
+        names << row;
+      }
+    }
+    return names;
+  }
+  [[nodiscard]] int entries() const { return static_cast<int>(rows.size() - rows.count(QStringLiteral("-"))); }
+  [[nodiscard]] int separators() const { return static_cast<int>(rows.count(QStringLiteral("-"))); }
+  // No separator first, last, or next to another one, in the menu and in each submenu.
+  [[nodiscard]] static bool separators_are_single(const QStringList& list) {
+    if (list.isEmpty() || list.front() == QStringLiteral("-") || list.back() == QStringLiteral("-")) {
+      return false;
+    }
+    for (qsizetype i = 1; i < list.size(); ++i) {
+      if (list[i] == QStringLiteral("-") && list[i - 1] == QStringLiteral("-")) {
+        return false;
+      }
+    }
+    return true;
+  }
+  [[nodiscard]] bool separators_are_single() const {
+    return separators_are_single(rows) &&
+           std::all_of(submenus.begin(), submenus.end(),
+                       [](const QStringList& list) { return separators_are_single(list); });
+  }
+};
+
+QString path_menu_row_name(const QAction& action) {
+  if (action.isSeparator()) {
+    return QStringLiteral("-");
+  }
+  return action.menu() != nullptr ? action.menu()->objectName() : action.objectName();
+}
+
+// `artifact` saves the window with the menu painted in place; `open_submenu` (a submenu's
+// object name) opens that submenu first, so the picture shows what moved into it.
+PathMenuSnapshot path_menu_snapshot_at(patchy::ui::MainWindow& window, patchy::ui::CanvasWidget& canvas,
+                                       QPoint document_point, const char* label, const char* artifact = nullptr,
+                                       const char* open_submenu = nullptr) {
+  PathMenuSnapshot snapshot;
+  with_path_context_menu([&](QMenu& menu) {
+    const auto actions = menu.actions();
+    int first_left = 0;
+    for (qsizetype i = 0; i < actions.size(); ++i) {
+      const auto* action = actions[i];
+      const auto geometry = menu.actionGeometry(actions[i]);
+      if (i == 0) {
+        first_left = geometry.left();
+        snapshot.height = 2 * geometry.top();  // the frame and padding above the first row, and below the last
+      }
+      snapshot.wrapped = snapshot.wrapped || geometry.left() != first_left;
+      snapshot.height += geometry.height();
+      const auto name = path_menu_row_name(*action);
+      snapshot.rows << name;
+      if (!action->isSeparator() && !action->isEnabled()) {
+        snapshot.greyed << name;
+        snapshot.greyed_reasons.insert(name, action->property("patchy.disabledReason").toString());
+      }
+      if (action->menu() != nullptr) {
+        QStringList submenu_rows;
+        for (const auto* row : action->menu()->actions()) {
+          submenu_rows << path_menu_row_name(*row);
+        }
+        snapshot.submenus.insert(name, submenu_rows);
+      }
+    }
+    if (artifact == nullptr) {
+      return;
+    }
+    // The offscreen screen is taller than the window, so a menu opened low on the canvas
+    // runs past the window's bottom edge, where the capture cannot show it. Move it up the
+    // way Qt does at the bottom of a screen.
+    const auto window_origin = window.mapToGlobal(QPoint(0, 0));
+    const int window_bottom = window_origin.y() + window.height();
+    menu.move(menu.x(), std::max(window_origin.y(), std::min(menu.y(), window_bottom - menu.height())));
+    QApplication::processEvents();
+    if (open_submenu == nullptr) {
+      save_window_popup_artifact(artifact, window, canvas, menu);
+      return;
+    }
+    auto* submenu = menu.findChild<QMenu*>(QLatin1String(open_submenu));
+    CHECK(submenu != nullptr && submenu->menuAction()->isEnabled());
+    menu.setActiveAction(submenu->menuAction());  // Qt opens the submenu beside its row
+    QApplication::processEvents();
+    if (!submenu->isVisible()) {
+      const auto row = menu.actionGeometry(submenu->menuAction());
+      submenu->popup(menu.mapToGlobal(QPoint(row.right() - 4, row.top() - 4)));
+      QApplication::processEvents();
+    }
+    CHECK(submenu->isVisible());
+    ThemedCaptureScope themed_window(window);
+    ThemedCaptureScope themed_menu(menu);
+    ThemedCaptureScope themed_submenu(*submenu);
+    for (auto* captured : {static_cast<QWidget*>(&menu), static_cast<QWidget*>(submenu)}) {
+      CHECK(capture_theme_mismatch(*captured).isEmpty());
+    }
+    auto shot = window.grab().toImage();
+    {
+      QPainter painter(&shot);
+      painter.drawPixmap(menu.mapToGlobal(QPoint(0, 0)) - window_origin, menu.grab());
+      painter.drawPixmap(submenu->mapToGlobal(QPoint(0, 0)) - window_origin, submenu->grab());
+    }
+    const auto canvas_origin = canvas.mapToGlobal(QPoint(0, 0)) - window_origin;
+    const auto crop = QRect(canvas_origin, canvas.size())
+                          .united(QRect(menu.mapToGlobal(QPoint(0, 0)) - window_origin, menu.size()))
+                          .united(QRect(submenu->mapToGlobal(QPoint(0, 0)) - window_origin, submenu->size()))
+                          .adjusted(-170, -14, 48, 14)
+                          .intersected(shot.rect());
+    save_image_artifact(artifact, shot.copy(crop));
+    submenu->close();
+  });
+  open_path_menu_at(canvas, document_point);
+  std::cerr << "path menu [" << label << "]: " << snapshot.entries() << " entries, " << snapshot.separators()
+            << " separators, " << snapshot.height << " px in one column" << (snapshot.wrapped ? " (wrapped here)" : "")
+            << ", " << snapshot.greyed.size() << " greyed\n  " << snapshot.rows.join(QLatin1Char(' ')).toStdString()
+            << '\n';
+  for (auto it = snapshot.submenus.begin(); it != snapshot.submenus.end(); ++it) {
+    std::cerr << "    " << it.key().toStdString() << ": " << it.value().join(QLatin1Char(' ')).toStdString() << '\n';
+  }
+  return snapshot;
+}
+
+// The height every case of the path menu must stay under, in one column: a 768 px tall
+// screen (GitHub #800). Windows rows are about 3 px shorter than the reporter's Linux rows,
+// so the Windows limit leaves that much room for each of some twenty rows.
+#ifdef Q_OS_WIN
+constexpr int kPathMenuHeightLimit = 700;
+#else
+constexpr int kPathMenuHeightLimit = 767;
+#endif
+
+// GitHub #800: the path menu was taller than a 768 px screen (Qt pushed its last entry into a
+// second column). It leaves out what cannot apply to the click: the seven point entries
+// show only over a point or a segment, or with points selected (Path Select's selection is
+// whole shapes, which no point entry acts on), and the two selection entries only with a
+// selection. The shape commands sit in two submenus under Path Select and Direct Select:
+// Selected Shapes (greyed when none of its entries applies) and, with two or more shapes
+// selected, Combine Shapes. The Paths panel's commands always follow. No separator is doubled
+// or left at either end, and every case fits the screen in one column.
+void ui_path_context_menu_lists_only_what_applies() {
+  VectorSettingsGuard settings_guard;
+  patchy::ui::MainWindow window;
+  show_window(window);
+  auto* canvas = require_canvas(window);
+  make_two_group_shape_layer(window, *canvas);  // (100,100)-(300,220) and (350,100)-(550,220)
+  canvas->set_view_zoom_centered(1.0);
+
+  const QStringList point_entries{
+      QStringLiteral("pathMenuAddAnchorAction"),    QStringLiteral("pathMenuDeleteAnchorAction"),
+      QStringLiteral("pathMenuConvertPointAction"), QStringLiteral("pathMenuBreakAtPointAction"),
+      QStringLiteral("pathMenuJoinEndPointsAction"), QStringLiteral("pathMenuMergePointsAction"),
+      QStringLiteral("pathMenuDeleteSegmentAction")};
+  const QStringList selection_entries{QStringLiteral("pathMenuDeleteSelectedAction"),
+                                      QStringLiteral("pathMenuDeselectAction")};
+  const QStringList transform_entry{QStringLiteral("pathMenuFreeTransformAction")};
+  const auto selected_shapes_menu = QStringLiteral("canvasPathSelectedShapesMenu");
+  const auto combine_shapes_menu = QStringLiteral("canvasPathCombineShapesMenu");
+  const QStringList selected_shapes_rows{
+      QStringLiteral("pathShapesCutAction"),        QStringLiteral("pathShapesCopyAction"),
+      QStringLiteral("pathShapesPasteAction"),      QStringLiteral("-"),
+      QStringLiteral("pathShapesColorAction"),      QStringLiteral("pathShapesToNewLayerAction"),
+      QStringLiteral("pathShapesCopyToNewLayerAction")};
+  const QStringList combine_shapes_rows{
+      QStringLiteral("layerCombineUniteAction"), QStringLiteral("layerCombineSubtractAction"),
+      QStringLiteral("layerCombineIntersectAction"), QStringLiteral("layerCombineExcludeAction")};
+  // The Paths panel's own commands, which end every menu.
+  const QStringList paths_panel_rows{
+      QStringLiteral("pathMakeSelectionAction"), QStringLiteral("-"), QStringLiteral("pathFillAction"),
+      QStringLiteral("pathStrokeAction"),        QStringLiteral("-"), QStringLiteral("pathSimplifyAction"),
+      QStringLiteral("-"),                       QStringLiteral("pathDuplicateAction"),
+      QStringLiteral("pathDeleteAction")};
+  enum class Shapes { None, SelectedOnly, WithCombine };
+  const auto expect = [&](const PathMenuSnapshot& snapshot, const QStringList& own, Shapes shapes) {
+    CHECK(snapshot.own() == own);
+    CHECK(snapshot.separators_are_single());
+    CHECK(!snapshot.wrapped && snapshot.height <= kPathMenuHeightLimit);
+    // After the canvas's own entries: the shape section (Path Select and Direct Select), then
+    // the Paths panel's commands. No shape command is left at the top level.
+    QStringList host_rows;
+    if (shapes == Shapes::WithCombine) {
+      host_rows << combine_shapes_menu;
+    }
+    if (shapes != Shapes::None) {
+      host_rows << QStringLiteral("pathMergeShapesAction") << QStringLiteral("pathSplitShapesAction")
+                << selected_shapes_menu << QStringLiteral("-");
+    }
+    host_rows += paths_panel_rows;
+    const auto after_transform = snapshot.rows.indexOf(transform_entry.front());
+    CHECK(after_transform >= 0);
+    CHECK(snapshot.rows.mid(after_transform + 1) == QStringList{QStringLiteral("-")} + host_rows);
+    CHECK(snapshot.submenus.size() == (shapes == Shapes::None ? 0 : shapes == Shapes::SelectedOnly ? 1 : 2));
+    if (shapes != Shapes::None) {
+      CHECK(snapshot.submenus.value(selected_shapes_menu) == selected_shapes_rows);
+    }
+    if (shapes == Shapes::WithCombine) {
+      CHECK(snapshot.submenus.value(combine_shapes_menu) == combine_shapes_rows);
+      CHECK(!snapshot.greyed.contains(combine_shapes_menu));
+    }
+  };
+
+  // Path Select, nothing selected. Nothing in Selected Shapes applies (no shape selected,
+  // none on the clipboard), so the submenu greys out and says what it needs.
+  require_action(window, "toolPathSelectAction")->trigger();
+  QApplication::processEvents();
+  CHECK(!canvas->path_edit_has_selection());
+  const auto fill = path_menu_snapshot_at(window, *canvas, QPoint(200, 160), "Path Select, fill, nothing selected",
+                                          "issue_800_path_menu_fill");
+  expect(fill, transform_entry, Shapes::SelectedOnly);
+  CHECK(fill.greyed.contains(selected_shapes_menu));
+  CHECK(fill.greyed_reasons.value(selected_shapes_menu) ==
+        QStringLiteral("Select shapes with Path Select or Direct Select first"));
+  const auto empty = path_menu_snapshot_at(window, *canvas, QPoint(600, 400), "Path Select, empty canvas");
+  expect(empty, transform_entry, Shapes::SelectedOnly);
+  const auto segment = path_menu_snapshot_at(window, *canvas, QPoint(200, 100), "Path Select, segment");
+  expect(segment, point_entries + transform_entry, Shapes::SelectedOnly);
+  const auto anchor = path_menu_snapshot_at(window, *canvas, QPoint(100, 100), "Path Select, point");
+  expect(anchor, point_entries + transform_entry, Shapes::SelectedOnly);
+  CHECK(empty.rows == fill.rows);
+  CHECK(anchor.rows == segment.rows);
+  // Seven point entries and the two separators of their sections.
+  CHECK(segment.entries() - fill.entries() == 7);
+  CHECK(segment.separators() - fill.separators() == 2);
+
+  // Path Select with a shape selected: the selection entries name shapes; still no point
+  // entries on its fill. Selected Shapes has entries that apply now.
+  pen_click(*canvas, QPoint(450, 220));
+  CHECK(canvas->path_edit_selected_anchor_count() == 4);
+  const auto selected_fill =
+      path_menu_snapshot_at(window, *canvas, QPoint(450, 160), "Path Select, fill, shape selected");
+  expect(selected_fill, selection_entries + transform_entry, Shapes::SelectedOnly);
+  CHECK(!selected_fill.greyed.contains(selected_shapes_menu));
+  const auto selected_anchor =
+      path_menu_snapshot_at(window, *canvas, QPoint(350, 100), "Path Select, point, shape selected");
+  expect(selected_anchor, point_entries + selection_entries + transform_entry, Shapes::SelectedOnly);
+  CHECK(selected_fill.entries() - fill.entries() == 2);
+  CHECK(selected_fill.separators() - fill.separators() == 1);
+
+  // Direct Select: nothing selected, then one point selected (the point entries act on
+  // selected points, so they show wherever the click lands).
+  send_key(*canvas, Qt::Key_Escape);
+  require_action(window, "toolDirectSelectAction")->trigger();
+  QApplication::processEvents();
+  CHECK(!canvas->path_edit_has_selection());
+  const auto direct_fill =
+      path_menu_snapshot_at(window, *canvas, QPoint(200, 160), "Direct Select, fill, nothing selected");
+  expect(direct_fill, transform_entry, Shapes::SelectedOnly);
+  CHECK(direct_fill.greyed.contains(selected_shapes_menu));
+  pen_click(*canvas, QPoint(100, 100));
+  CHECK(canvas->path_edit_selected_anchor_count() == 1);
+  const auto point_selected = path_menu_snapshot_at(window, *canvas, QPoint(100, 100),
+                                                    "Direct Select, point, one point selected",
+                                                    "issue_800_path_menu_point_selected");
+  expect(point_selected, point_entries + selection_entries + transform_entry, Shapes::SelectedOnly);
+  CHECK(!point_selected.greyed.contains(selected_shapes_menu));
+  const auto point_selected_away =
+      path_menu_snapshot_at(window, *canvas, QPoint(600, 400), "Direct Select, empty canvas, one point selected");
+  expect(point_selected_away, point_entries + selection_entries + transform_entry, Shapes::SelectedOnly);
+
+  // The fullest menu: points of two shapes selected, which adds the Combine Shapes submenu.
+  const auto second_shape_point = canvas->widget_position_for_document_point(QPoint(350, 100));
+  drag(*canvas, second_shape_point, second_shape_point, Qt::ShiftModifier);
+  QApplication::processEvents();
+  CHECK(canvas->path_edit_selected_anchor_count() == 2);
+  const auto fullest = path_menu_snapshot_at(window, *canvas, QPoint(350, 100),
+                                             "Direct Select, point, points of two shapes selected",
+                                             "issue_800_path_menu_fullest", "canvasPathSelectedShapesMenu");
+  expect(fullest, point_entries + selection_entries + transform_entry, Shapes::WithCombine);
+  CHECK(fullest.entries() >= point_selected.entries() && fullest.height >= point_selected.height);
+
+  // The Pen family: the same rule, without the shape section.
+  send_key(*canvas, Qt::Key_Escape);
+  canvas->set_tool(patchy::ui::CanvasTool::Pen);
+  QApplication::processEvents();
+  CHECK(!canvas->path_edit_has_selection());
+  const auto pen_fill = path_menu_snapshot_at(window, *canvas, QPoint(200, 160), "Pen, fill, nothing selected");
+  expect(pen_fill, transform_entry, Shapes::None);
+  const auto pen_segment = path_menu_snapshot_at(window, *canvas, QPoint(200, 100), "Pen, segment");
+  expect(pen_segment, point_entries + transform_entry, Shapes::None);
 }
 
 // Pen Ctrl latch (Seth on GitHub issue 248): a point selected with Ctrl+click keeps
@@ -3255,6 +3561,7 @@ std::vector<patchy::test::TestCase> vector_point_editing_tests() {
        ui_pen_deletes_ctrl_selected_anchors_with_delete_key},
       {"ui_path_context_menu_edits_anchors", ui_path_context_menu_edits_anchors},
       {"ui_path_context_menu_offers_paths_panel_commands", ui_path_context_menu_offers_paths_panel_commands},
+      {"ui_path_context_menu_lists_only_what_applies", ui_path_context_menu_lists_only_what_applies},
       {"ui_path_menu_greys_out_commands_that_would_refuse", ui_path_menu_greys_out_commands_that_would_refuse},
       {"ui_anchor_tools_share_pen_flyout_and_edit_points",
        ui_anchor_tools_share_pen_flyout_and_edit_points},

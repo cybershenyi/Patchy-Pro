@@ -14,13 +14,18 @@
 
 #include <QApplication>
 #include <QColor>
+#include <QGuiApplication>
 #include <QPainter>
 #include <QPen>
 #include <QPoint>
 #include <QPointF>
 #include <QRect>
 #include <QRectF>
+#include <QRegion>
 #include <QScrollBar>
+#include <QString>
+#include <QVariant>
+#include <QWidget>
 #include <Qt>
 #include <QtGlobal>
 
@@ -156,6 +161,7 @@ double CanvasWidget::view_rotation() const noexcept {
 }
 
 void CanvasWidget::set_view_rotation(double degrees) {
+  finish_zoom_animation();
   view_user_rotation_degrees_ = CanvasViewTransform::normalized_angle(degrees);
   const auto angle =
       crop_view_turn_degrees_ == 0.0
@@ -199,6 +205,7 @@ double CanvasWidget::clamp_logical_zoom(double logical_zoom) const noexcept {
 }
 
 void CanvasWidget::set_zoom(double zoom) {
+  finish_zoom_animation();
   const auto clamped = clamp_logical_zoom(zoom);
   if (std::abs(clamped - zoom_) < 0.0001) {
     return;
@@ -211,6 +218,7 @@ void CanvasWidget::set_zoom(double zoom) {
 }
 
 void CanvasWidget::set_zoom_centered(double zoom) {
+  finish_zoom_animation();
   const auto clamped = clamp_logical_zoom(zoom);
   if (document_ == nullptr || document_->width() <= 0 || document_->height() <= 0) {
     set_zoom(clamped);
@@ -265,6 +273,7 @@ void CanvasWidget::zoom_at_widget_point(QPointF widget_position, double factor) 
   if (factor <= 0.0 || !std::isfinite(factor)) {
     return;
   }
+  finish_zoom_animation();
   const auto document_anchor = view_transform().map_to_document(widget_position);
   const auto old_zoom = zoom_;
   zoom_ = clamp_logical_zoom(zoom_ * factor);
@@ -273,6 +282,166 @@ void CanvasWidget::zoom_at_widget_point(QPointF widget_position, double factor) 
   }
   pan_ = view_transform().pan_placing(document_anchor, widget_position);
   constrain_pan();
+  update_tool_cursor();
+  update();
+  notify_view_changed();
+}
+
+namespace {
+
+// Tests pin the smooth-zoom duration; unset, a windowed session animates and an
+// offscreen one (the test suites, headless runs) lands at once.
+std::optional<int>& zoom_animation_duration_override() {
+  static std::optional<int> duration;
+  return duration;
+}
+
+}  // namespace
+
+bool CanvasWidget::accepts_touchpad_manipulation() const noexcept {
+  return document_ != nullptr && !processing_render_wait_active_ && !view_gesture_blocked_by_pointer();
+}
+
+void CanvasWidget::apply_touchpad_manipulation(QPointF pan_delta, double zoom_factor, QPointF anchor_widget) {
+  if (!accepts_touchpad_manipulation()) {
+    return;
+  }
+  if (zoom_factor > 0.0 && std::isfinite(zoom_factor) && zoom_factor != 1.0) {
+    zoom_at_widget_point(anchor_widget, zoom_factor);
+    return;
+  }
+  if (pan_delta.isNull()) {
+    return;
+  }
+  finish_zoom_animation();
+  const auto old_pan = pan_;
+  pan_ += pan_delta;
+  constrain_pan();
+  if (pan_ != old_pan) {
+    update();
+    notify_view_changed();
+  }
+}
+
+int CanvasWidget::zoom_animation_duration_ms() {
+  if (const auto& pinned = zoom_animation_duration_override(); pinned.has_value()) {
+    return *pinned;
+  }
+  static const bool offscreen =
+      QGuiApplication::platformName().compare(QStringLiteral("offscreen"), Qt::CaseInsensitive) == 0;
+  return offscreen ? 0 : kZoomAnimationMs;
+}
+
+void CanvasWidget::set_zoom_animation_duration_for_testing(std::optional<int> milliseconds) {
+  zoom_animation_duration_override() = milliseconds;
+}
+
+bool CanvasWidget::zoom_animation_active() const noexcept {
+  return zoom_animation_.active;
+}
+
+void CanvasWidget::zoom_at_widget_point_animated(QPointF widget_position, double factor) {
+  const auto duration = zoom_animation_duration_ms();
+  if (duration <= 0) {
+    zoom_at_widget_point(widget_position, factor);
+    return;
+  }
+  if (factor <= 0.0 || !std::isfinite(factor)) {
+    return;
+  }
+  // Where the plain step lands, worked out the way zoom_at_widget_point does but from the
+  // step still on its way when one is running, so a burst of notches ends exactly where
+  // the same notches end without the animation. The view shown now is where this one starts.
+  const auto shown_zoom = zoom_;
+  const auto shown_pan = pan_;
+  if (zoom_animation_.active) {
+    zoom_ = zoom_animation_.target_zoom;
+    pan_ = zoom_animation_.target_pan;
+  }
+  const auto document_anchor = view_transform().map_to_document(widget_position);
+  const auto old_zoom = zoom_;
+  zoom_ = clamp_logical_zoom(zoom_ * factor);
+  if (std::abs(old_zoom - zoom_) < 0.0001) {
+    // At a zoom limit: nothing new to reach, and a running step keeps going.
+    zoom_ = shown_zoom;
+    pan_ = shown_pan;
+    return;
+  }
+  pan_ = view_transform().pan_placing(document_anchor, widget_position);
+  constrain_pan();
+  zoom_animation_.target_zoom = zoom_;
+  zoom_animation_.target_pan = pan_;
+  zoom_ = shown_zoom;
+  pan_ = shown_pan;
+  zoom_animation_.start_zoom = shown_zoom;
+  zoom_animation_.start_pan = shown_pan;
+  zoom_animation_.shown_zoom = shown_zoom;
+  zoom_animation_.shown_pan = shown_pan;
+  zoom_animation_.duration_ms = duration;
+  zoom_animation_.active = true;
+  zoom_animation_.clock.start();
+  if (!zoom_animation_timer_.isActive()) {
+    zoom_animation_timer_.start(kZoomAnimationTickMs, Qt::PreciseTimer, this);
+  }
+}
+
+void CanvasWidget::advance_zoom_animation() {
+  if (!zoom_animation_.active) {
+    zoom_animation_timer_.stop();
+    return;
+  }
+  apply_zoom_animation_progress(static_cast<double>(zoom_animation_.clock.elapsed()) /
+                                static_cast<double>(std::max(1, zoom_animation_.duration_ms)));
+}
+
+void CanvasWidget::finish_zoom_animation() {
+  if (zoom_animation_.active) {
+    apply_zoom_animation_progress(1.0);
+  }
+}
+
+void CanvasWidget::step_zoom_animation_for_testing(double progress) {
+  if (zoom_animation_.active) {
+    apply_zoom_animation_progress(progress);
+  }
+}
+
+void CanvasWidget::apply_zoom_animation_progress(double progress) {
+  auto& animation = zoom_animation_;
+  if (!animation.active) {
+    return;
+  }
+  if (zoom_ != animation.shown_zoom || pan_ != animation.shown_pan) {
+    // Something else placed the view since the last frame (every view command finishes
+    // the animation first; this is the net under the ones that do not): its view stands.
+    animation.active = false;
+    zoom_animation_timer_.stop();
+    return;
+  }
+  if (progress >= 1.0) {
+    zoom_ = animation.target_zoom;
+    pan_ = animation.target_pan;
+    animation.active = false;
+    zoom_animation_timer_.stop();
+  } else {
+    // Ease out, and scale about the one widget point the start and the end views agree
+    // on: every frame is then a plain zoom about that point and the last lands on the
+    // target without a jump. The view maps a document point d to pan + zoom * R(d).
+    const auto t = std::clamp(progress, 0.0, 1.0);
+    const auto eased = 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t);
+    const auto zoom_ratio = animation.target_zoom / animation.start_zoom;
+    if (std::abs(zoom_ratio - 1.0) < 1e-9) {
+      zoom_ = animation.target_zoom;
+      pan_ = animation.start_pan + (animation.target_pan - animation.start_pan) * eased;
+    } else {
+      const auto fixed_point = (animation.target_pan - animation.start_pan * zoom_ratio) / (1.0 - zoom_ratio);
+      const auto scale = std::pow(zoom_ratio, eased);
+      zoom_ = animation.start_zoom * scale;
+      pan_ = fixed_point + (animation.start_pan - fixed_point) * scale;
+    }
+  }
+  animation.shown_zoom = zoom_;
+  animation.shown_pan = pan_;
   update_tool_cursor();
   update();
   notify_view_changed();
@@ -294,6 +463,62 @@ QRectF CanvasWidget::view_content_rect() const {
   return QRectF(left, top, std::max(1, width() - left - right), std::max(1, height() - top - bottom));
 }
 
+bool CanvasWidget::scroll_bar_at(QPoint widget_point) const {
+  for (const auto* bar : {horizontal_scroll_bar_, vertical_scroll_bar_}) {
+    if (bar != nullptr && bar->isVisible() && bar->geometry().contains(widget_point)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+namespace {
+
+// Dynamic properties on a child clip_child_to_view keeps inside the view.
+constexpr const char* kViewClippedChildProperty = "patchy.viewClippedChild";
+constexpr const char* kViewClipShapeProperty = "patchy.viewClipShape";
+
+}  // namespace
+
+void CanvasWidget::clip_child_to_view(QWidget& child, std::optional<QRegion> shape) {
+  if (child.parentWidget() != this) {
+    return;
+  }
+  if (!child.property(kViewClippedChildProperty).toBool()) {
+    child.setProperty(kViewClippedChildProperty, true);
+    // Moves and resizes re-apply the clip (eventFilter), whoever placed the child.
+    child.installEventFilter(this);
+  }
+  child.setProperty(kViewClipShapeProperty,
+                    shape.has_value() && !shape->isEmpty() ? QVariant::fromValue(*shape) : QVariant());
+  apply_view_clip(child);
+}
+
+void CanvasWidget::apply_view_clip(QWidget& child) const {
+  const auto stored = child.property(kViewClipShapeProperty);
+  const bool shaped = stored.isValid();
+  const QRegion shape = shaped ? stored.value<QRegion>() : QRegion(child.rect());
+  const auto view = view_content_rect().toAlignedRect().translated(-child.pos());
+  const QRegion visible = shape.intersected(view);
+  if (!shaped && view.contains(child.rect())) {
+    child.clearMask();
+  } else if (visible.isEmpty()) {
+    // An empty mask would show the whole child. Hiding it is no answer either: the editor
+    // would lose focus and end the session, a handle being dragged would drop its drag.
+    child.setMask(QRegion(-1, -1, 1, 1));
+  } else {
+    child.setMask(visible);
+  }
+}
+
+void CanvasWidget::reclip_children_to_view() const {
+  for (auto* child : findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly)) {
+    if (child->property(kViewClippedChildProperty).toBool()) {
+      apply_view_clip(*child);
+    }
+  }
+}
+
 double CanvasWidget::fit_logical_zoom() const {
   if (document_ == nullptr || document_->width() <= 0 || document_->height() <= 0 || width() <= 0 || height() <= 0) {
     return 0.0;
@@ -309,6 +534,7 @@ double CanvasWidget::fit_logical_zoom() const {
 }
 
 void CanvasWidget::fit_to_view() {
+  finish_zoom_animation();
   if (document_ == nullptr || document_->width() <= 0 || document_->height() <= 0 || width() <= 0 || height() <= 0) {
     return;
   }
@@ -322,6 +548,7 @@ void CanvasWidget::fit_to_view() {
 }
 
 void CanvasWidget::fit_to_view_without_enlarging() {
+  finish_zoom_animation();
   fit_to_view();
   if (document_ != nullptr && view_zoom() > 1.0) {
     set_view_zoom(1.0);
@@ -330,6 +557,7 @@ void CanvasWidget::fit_to_view_without_enlarging() {
 }
 
 void CanvasWidget::fill_to_view() {
+  finish_zoom_animation();
   if (document_ == nullptr || document_->width() <= 0 || document_->height() <= 0 || width() <= 0 || height() <= 0) {
     return;
   }
@@ -346,6 +574,7 @@ void CanvasWidget::fill_to_view() {
 }
 
 void CanvasWidget::center_document_in_view() {
+  finish_zoom_animation();
   if (document_ == nullptr || document_->width() <= 0 || document_->height() <= 0 || width() <= 0 || height() <= 0) {
     return;
   }
@@ -358,6 +587,7 @@ void CanvasWidget::center_document_in_view() {
 }
 
 void CanvasWidget::scroll_view(ViewScroll scroll) {
+  finish_zoom_animation();
   if (document_ == nullptr || document_->width() <= 0 || document_->height() <= 0 || width() <= 0 || height() <= 0) {
     return;
   }
@@ -427,6 +657,7 @@ void CanvasWidget::scroll_view(ViewScroll scroll) {
 }
 
 void CanvasWidget::zoom_to_document_rect(QRect document_rect) {
+  finish_zoom_animation();
   zoom_to_document_rect(QRectF(document_rect.normalized()), kFitMarginPerSide);
 }
 
@@ -472,6 +703,7 @@ QPointF CanvasWidget::view_center_document_point() const {
 }
 
 void CanvasWidget::center_view_on_document_point(QPointF document_point, std::optional<double> view_zoom) {
+  finish_zoom_animation();
   if (document_ == nullptr || document_->width() <= 0 || document_->height() <= 0 || width() <= 0 || height() <= 0) {
     return;
   }
@@ -657,12 +889,14 @@ void CanvasWidget::sync_scroll_bars() {
     vertical_scroll_bar_->raise();
   }
   syncing_scroll_bars_ = false;
+  reclip_children_to_view();  // the bars come and go with the document
 }
 
 void CanvasWidget::handle_scroll_bar_value_changed(Qt::Orientation orientation, int value) {
   if (syncing_scroll_bars_ || document_ == nullptr || document_->width() <= 0 || document_->height() <= 0) {
     return;
   }
+  finish_zoom_animation();
   const bool horizontal = orientation == Qt::Horizontal;
   const auto viewport_span = static_cast<double>(horizontal ? width() : height());
   const auto view = view_transform();
@@ -693,6 +927,14 @@ void CanvasWidget::set_wheel_zooms(bool enabled) noexcept {
 
 bool CanvasWidget::wheel_zooms() const noexcept {
   return wheel_zooms_;
+}
+
+void CanvasWidget::set_scroll_device(ScrollDevicePreference preference) noexcept {
+  scroll_device_ = preference;
+}
+
+ScrollDevicePreference CanvasWidget::scroll_device() const noexcept {
+  return scroll_device_;
 }
 
 void CanvasWidget::set_zoom_scrubby(bool enabled) noexcept {

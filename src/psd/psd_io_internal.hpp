@@ -748,15 +748,17 @@ std::optional<AdjustmentSettings> parse_photoshop_selective_color_adjustment(std
 // (a fresh layer starts from Photoshop's all-zero Relative block).
 std::vector<std::uint8_t> photoshop_selective_color_payload(const SelectiveColorAdjustment& settings,
                                                             const UnknownPsdBlock* original);
-// A legacy Vibrance 'vibA' block; nullopt for anything else, including the readable blocks
-// photoshop_vibrance_block_is_color_and_vibrance accepts.
+// A legacy Vibrance 'vibA' block, with or without Temperature and Tint, or a newer-algorithm
+// one (useLegacy false) whose Vibrance and Saturation are both 0; nullopt for anything else,
+// including the readable blocks photoshop_vibrance_block_is_color_and_vibrance accepts.
 std::optional<AdjustmentSettings> parse_photoshop_vibrance_adjustment(std::span<const std::uint8_t> payload);
-// True for a readable 'vibA' descriptor carrying Photoshop's newer Color and Vibrance
-// settings (useLegacy false, temperature, tint or another key), which Patchy keeps as a
-// placeholder.
+// True for a readable 'vibA' descriptor that sets Vibrance or Saturation under Photoshop's
+// newer Color and Vibrance algorithm (useLegacy false), or holds a key Patchy does not know:
+// Patchy keeps it as a placeholder.
 bool photoshop_vibrance_block_is_color_and_vibrance(std::span<const std::uint8_t> payload);
 // The original payload when the settings are unchanged; otherwise the legacy descriptor
-// Photoshop writes, holding only the non-zero sliders.
+// Photoshop writes, holding only the non-zero sliders (temperature, tint, vibrance, Strt)
+// and useLegacy false while the layer keeps its newer-algorithm mark.
 std::vector<std::uint8_t> photoshop_vibrance_payload(const VibranceAdjustment& settings,
                                                      const UnknownPsdBlock* original);
 std::optional<AdjustmentSettings> parse_photoshop_exposure_adjustment(std::span<const std::uint8_t> payload);
@@ -863,6 +865,18 @@ std::optional<VectorStroke> parse_vector_stroke_block(std::span<const std::uint8
                                                       bool* content_present = nullptr);
 std::optional<std::vector<LiveShapeParams>> parse_vector_origination_block(
     std::span<const std::uint8_t> payload);
+// The live polygon a Photoshop polygon record (keyOriginType 8, one keyDescriptorList entry's
+// descriptor bytes) describes, with the bytes kept in polygon_photoshop_record (GitHub #797),
+// or nullopt for any other entry and for the polygons Patchy has not calibrated: a Trnf other
+// than identity, a pixel aspect other than 1, a star ratio or smooth corners or indents.
+// Photoshop's polygon is the regular one with its first vertex up, stretched so its sharp
+// outline fills keyOriginPolyTrueRectCorners, its outer corners rounded by
+// keyOriginPolyCornerRadius after the stretch. The caller still checks the stored path.
+[[nodiscard]] std::optional<LiveShapeParams> live_polygon_from_photoshop_record(
+    std::span<const std::uint8_t> descriptor_bytes);
+// True when `params` is a polygon whose Photoshop record still describes it exactly, so the
+// writer puts that record back.
+[[nodiscard]] bool live_polygon_keeps_photoshop_record(const LiveShapeParams& params);
 [[nodiscard]] bool is_vector_content_block_key(std::string_view key) noexcept;
 // Write side: payloads regenerate patch-in-place from preserved originals
 // where possible, otherwise the PS 27.8-captured canonical shapes; all padded

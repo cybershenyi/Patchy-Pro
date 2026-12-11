@@ -588,6 +588,10 @@ std::uint64_t MainWindowTestAccess::layer_list_rebuild_count(const MainWindow& w
   return window.layer_list_rebuild_count();
 }
 
+std::uint64_t MainWindowTestAccess::layer_row_replace_count(const MainWindow& window) {
+  return window.layer_row_replace_count();
+}
+
 void MainWindowTestAccess::push_undo_snapshot(MainWindow& window, const QString& label) {
   window.push_undo_snapshot(label);
 }
@@ -674,6 +678,10 @@ void MainWindowTestAccess::open_history_state_as_new_document(MainWindow& window
 
 bool MainWindowTestAccess::active_session_is_modified(MainWindow& window) {
   return window.session_is_modified(window.session());
+}
+
+bool MainWindowTestAccess::has_unsaved_documents(const MainWindow& window) {
+  return window.has_unsaved_documents();
 }
 
 void MainWindowTestAccess::mark_active_session_saved(MainWindow& window) {

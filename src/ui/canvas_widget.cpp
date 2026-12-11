@@ -18,6 +18,7 @@
 #include "core/text_area.hpp"
 #include "render/compositor.hpp"
 #include "ui/canvas_alt_space_filter.hpp"
+#include "ui/touchpad_manipulation.hpp"
 #include "ui/canvas_types.hpp"
 #include "ui/canvas_widget_shared.hpp"
 #include "ui/curves_clipping_preview.hpp"
@@ -49,6 +50,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -239,6 +241,33 @@ bool text_layer_contains_type_point(const Layer& layer, QPoint document_point, d
   return TextPathCurve(*path).nearest(document_point.x(), document_point.y()).gap <= reach;
 }
 
+// Whether `point` lies within `reach` of the box around a subpath's anchors and handles. The
+// curve stays inside that box, so a subpath that fails this neither holds the point nor passes
+// within `reach` of it. The Type tool's hover asks every subpath of every shape (text_path_at,
+// text_area_at): this answers for most of them without copying or flattening one (GitHub #778).
+bool subpath_box_reaches(const PathSubpath& subpath, QPointF point, double reach) {
+  if (subpath.anchors.empty()) {
+    return false;
+  }
+  double left = std::numeric_limits<double>::infinity();
+  double top = left;
+  double right = -left;
+  double bottom = -left;
+  const auto extend = [&](double x, double y) {
+    left = std::min(left, x);
+    right = std::max(right, x);
+    top = std::min(top, y);
+    bottom = std::max(bottom, y);
+  };
+  for (const auto& anchor : subpath.anchors) {
+    extend(anchor.anchor_x, anchor.anchor_y);
+    extend(anchor.in_x, anchor.in_y);
+    extend(anchor.out_x, anchor.out_y);
+  }
+  return point.x() >= left - reach && point.x() <= right + reach && point.y() >= top - reach &&
+         point.y() <= bottom + reach;
+}
+
 const Layer* topmost_text_layer_at_recursive(const std::vector<Layer>& layers, QPoint document_point,
                                              double path_reach) {
   for (auto it = layers.rbegin(); it != layers.rend(); ++it) {
@@ -319,6 +348,10 @@ bool expand_mask_to_include_rect(LayerMask& mask, QRect document_rect, QSize can
 CanvasWidget::CanvasWidget(QWidget* parent) : QWidget(parent) {
   // Windows: keep Alt+Space mid-gesture away from Qt's system-menu path.
   install_alt_space_drag_filter();
+  // Windows and the web build: learn which device a wheel event came from (issue 805).
+  install_wheel_source_hints();
+  // Windows: a precision touchpad's pan and pinch over the canvas, through Direct Manipulation.
+  install_touchpad_direct_manipulation();
   setAutoFillBackground(false);
   setMouseTracking(true);
   setTabletTracking(true);
@@ -371,7 +404,8 @@ bool CanvasWidget::pointer_gesture_active() const noexcept {
          rotating_view_ ||
          move_drag_pending_ ||
          moving_layer_ || dragging_transform_ || dragging_warp_handle_ || selecting_ ||
-         lassoing_ || quick_selecting_ || object_selecting_ || spot_healing_stroke_active_ ||
+         lassoing_ || quick_selecting_ || selection_brushing_ || object_selecting_ ||
+         spot_healing_stroke_active_ ||
          patch_tool_dragging_ || red_eye_dragging_ ||
          moving_selection_ || marquee_resize_handle_ != TransformHandle::None || dragging_guide_ ||
          crop_dragging_out_ || crop_rotating_ ||
@@ -593,7 +627,7 @@ void CanvasWidget::set_document_internal(Document* document, bool preserve_frame
   smudge_state_ = {};
   mixer_brush_state_ = {};
   cancel_quick_select_stroke();
-  selection_brush_endpoint_.reset();
+  cancel_selection_brush_stroke();
   cancel_object_select();
   // Undo and redo swap Document copies in here; the pixel signature decides on next use.
   mark_object_select_embedding_unverified();
@@ -775,6 +809,7 @@ void CanvasWidget::set_edit_locked(bool locked) noexcept {
     cancel_magnetic_lasso();
     cancel_polygon_lasso();
     cancel_quick_select_stroke();
+    cancel_selection_brush_stroke();
     cancel_object_select();
     cancel_spot_heal_stroke();
     cancel_red_eye_gesture();
@@ -817,6 +852,7 @@ void CanvasWidget::set_selection_edits_allowed_while_locked(bool allowed) noexce
     cancel_magnetic_lasso();
     cancel_polygon_lasso();
     cancel_quick_select_stroke();
+    cancel_selection_brush_stroke();
     cancel_object_select();
   }
   update_tool_cursor();
@@ -2419,6 +2455,9 @@ std::optional<TextPathFrame> CanvasWidget::text_path_at(QPointF document_point) 
   double best_gap = reach;
   const auto consider = [&](const VectorPath& source) {
     for (const auto& subpath : source.subpaths) {
+      if (!subpath_box_reaches(subpath, document_point, reach)) {
+        continue;  // the bounds test below, before the copy
+      }
       VectorPath contour;
       contour.subpaths.push_back(subpath);
       contour.subpaths.front().op = PathCombineOp::Xor;
@@ -2462,6 +2501,9 @@ std::optional<VectorPath> CanvasWidget::text_area_at(QPoint document_point) cons
   if (!document_ || topmost_text_layer_at(document_point)) return std::nullopt;
   const auto pick = [&](const VectorPath& source) -> std::optional<VectorPath> {
     for (const auto& subpath : source.subpaths) {
+      if (!subpath_box_reaches(subpath, QPointF(document_point), 1.0)) {
+        continue;  // outside the contour's box: not inside the contour
+      }
       VectorPath area;
       area.subpaths.push_back(subpath);
       area.subpaths.front().op = PathCombineOp::Xor;

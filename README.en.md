@@ -4,10 +4,10 @@
 
 **Patchy Super is an open-source PSD editor for macOS and Windows. I maintain it independently as a fork of Seth A. Robinson’s Patchy.**
 
-I've made **dozens of improvements** to the original. Some fix things that used to drive me up the wall. Others are there for the sheer pleasure of using them. A lot of the work is in the details, but a few features earned names of their own, like Poker Dealer, Big Bang, and OneDrag. (Yep, a lot of the inspiration came from SmartisanOS.)
+I've made **dozens of improvements** to the original. Some fix things that used to drive me up the wall. Others are there for the sheer pleasure of using them. A lot of the work is in the details, but a few features earned names of their own, like Poker Dealer, Small Bang, and OneDrag. (Yep, a lot of the inspiration came from SmartisanOS.)
 
 - 🃏 **Poker Dealer** — Bring your own API keys, make one selection, and write one prompt. Deal it to several AI models at once and compare their images side by side. Zoom in on a favorite, then use Deep Blend to work it back into the original, or open it as a new document.
-- 💥 **Big Bang** — Pick text right off the canvas. Click a word to copy it, turn it into an editable text layer, or save a phrase you know you'll need again.
+- 💥 **Small Bang** — Pick text right off the canvas. Click a word to copy it, turn it into an editable text layer, or save a phrase you know you'll need again.
 - 👣 **OneDrag**: Open several PSDs, then drag a layer onto the target document’s thumbnail in the sidebar.
 - 🎨 **Color, type, and properties** — I borrowed a few interactions I love from Figma. Sample several colors in a row, hover over a font to see it on the canvas, or stack fills and strokes on a single shape.
 - ⚡ **Quick Export** — Hit F10 to file the layered PSD under today's date, then F12 to export. A thumbnail pops up in the corner. Click it for a closer look or drag it straight into a chat.
@@ -50,10 +50,10 @@ Poker Dealer uses the same default cards in every theme. You can customize or re
 
 ![Patchy Super workspace showing UFO results in Poker Dealer and a photo critique in AI Assistant](docs/images/studio-overview/workspace-en.png)
 
-## 💥 Big Bang and Ultimate Big Bang
+## 💥 Small Bang and Medium Bang
 
-- **Big Bang** recognizes text on the canvas. Click a word to copy it, drag across several words, or split a word into individual characters.
-- **Ultimate Big Bang** lets you edit text where it appears in the image. Scan the canvas, double-click an underlined passage, then adjust its size or color in the Character panel.
+- **Small Bang** recognizes text on the canvas. Click a word to copy it, drag across several words, or split a word into individual characters.
+- **Medium Bang** lets you edit text where it appears in the image. Scan the canvas, double-click an underlined passage, then adjust its size or color in the Character panel.
 
 ## Other editor features
 
@@ -202,7 +202,7 @@ See the [source license](LICENSE) and [third-party notices](NOTICE-THIRD-PARTY.m
 81. Restrict path picking to the current layer or select paths across layers.
 82. Set a shared delivery folder in Export Preview and drag the finished file after F10 closes the document.
 83. Mix solid, gradient and image fills or strokes, with six editable metallic gradients and adjustable image framing and tone.
-84. Use Ultimate Big Bang to detect editable text and recreate it as a positioned text layer.
+84. Use Medium Bang to detect editable text and recreate it as a positioned text layer.
 85. Configure independently named accounts for one image service and deal to each account.
 86. Generate from prompts and references in AI Studio, then export or insert into a document.
 87. Describe a canvas edit with text, voice or a screenshot and review the proposed changes.

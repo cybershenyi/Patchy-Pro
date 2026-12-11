@@ -12,6 +12,7 @@
 #include "core/hdr_color.hpp"
 #include "ui/document_session_store.hpp"
 #include "core/layer_alignment.hpp"
+#include "core/selection_brush.hpp"
 #include "core/layer_metadata.hpp"
 #include "core/layer_tree.hpp"
 #include "core/resample.hpp"
@@ -36,7 +37,9 @@
 #include "ui/script_stroke.hpp"
 #include "ui/painted_pixel_outline.hpp"
 #include "ui/view_extras.hpp"
+#include "ui/wheel_input.hpp"
 #include "ui/stress_test.hpp"
+#include "ui/text_find_replace.hpp"
 #include "ui/text_paragraph_metrics.hpp"
 #include "ui/tool_palette_customization.hpp"
 #include "ui/unit_spin_box.hpp"
@@ -119,6 +122,7 @@ struct PdfImportDialogStart;  // pdf_import.hpp
 struct CmykProofOpenNotice;   // main_window_files.cpp: what the CMYK Proof open notice says
 
 class SaveProgress;
+class FindReplaceTextDialog;  // find_replace_text_dialog.hpp
 class DocumentPathLabel;
 struct NewLayerSettings;
 struct WebExportOpening;
@@ -1131,6 +1135,10 @@ private:
   void set_session_saved(DocumentSession& target_session);
   void mark_session_modified(DocumentSession& target_session);
   [[nodiscard]] bool session_is_modified(const DocumentSession& target_session) const noexcept;
+  // True while any open document has changes a close would ask about: the tab's "*", by
+  // confirm_close_session's rule (a script's return copy never counts). The web build
+  // mirrors it to the page's leave prompt from refresh_document_window_title.
+  [[nodiscard]] bool has_unsaved_documents() const noexcept;
   // True while any canvas runs a pointer gesture, a transform, a crop session, or an
   // inline text edit (the scripting host's manual-edit check and the recovery
   // timer's busy check share it).
@@ -2994,12 +3002,17 @@ private:
   // Object with a folder holding its contents' layers, mapped through the
   // placement (docs/smart-object-editing.md).
   void convert_smart_object_to_layers();
+  // File > Place Embedded and Place Linked pick one file or several (GitHub issue 796);
+  // each file becomes its own smart object layer, in the order picked, as one undo step.
   void place_embedded_file();
   void place_embedded_file_with_path(const QString& path);
   // File > Place Linked: the smart object references the file on disk instead of
   // holding a copy (docs/smart-object-editing.md, "Place Linked").
   void place_linked_file();
   void place_linked_file_with_path(const QString& path);
+  // The two commands' shared core after the pick: places `paths` into the active
+  // document, reports the count on the status bar and every failure in one box.
+  void place_picked_files_as_smart_objects(const QStringList& paths, bool linked);
   // Where and how large a placed file lands. With nothing set the file lands at its
   // physical size, centered, scaled down to fit a smaller canvas (Photoshop's rule).
   struct SmartObjectPlaceOptions {
@@ -3026,6 +3039,17 @@ private:
                                                     const SmartObjectPlaceOptions& options,
                                                     const std::function<bool()>& before_mutation, QString* error,
                                                     const SmartObjectSource* loaded_contents = nullptr);
+  // Places each file in order into the session with that id under one undo step named
+  // `undo_label` (the snapshot before the first file that places), skipping files that
+  // fail. A file with a non-null source is placed from it instead of read again. Refreshes
+  // the panels when anything placed; status and failure messages are the caller's.
+  struct SmartObjectBatchPlacement {
+    QStringList placed_names;
+    QStringList failures;
+  };
+  SmartObjectBatchPlacement place_files_as_smart_objects(
+      std::int64_t target_session_id, const std::vector<std::pair<QString, const SmartObjectSource*>>& files,
+      const SmartObjectPlaceOptions& options, const QString& undo_label);
   // A canvas drop under Preferences > Application "Files dropped on a canvas: Place as
   // Smart Object" (GitHub issue 749; docs/smart-object-editing.md, "Canvas drops"):
   // embeds every file Place Embedded takes into the session with that id, one undo step
@@ -3427,6 +3451,14 @@ private:
   // Adds the rows for freshly duplicated layers without rebuilding the panel; false when
   // the copies need a full refresh_layer_list instead (GitHub issue 402).
   bool insert_duplicated_layer_rows(const std::vector<LayerId>& copy_ids_top_to_bottom);
+  // Rebuilds one layer's row (item text, tooltip, size and row widget) where it stands, for an
+  // edit that changed only that layer: a text session's commit or cancel. False, changing
+  // nothing, when the rows no longer match the layer tree (a full refresh_layer_list is due).
+  bool replace_layer_row_in_place(LayerId id);
+  [[nodiscard]] std::uint64_t layer_row_replace_count() const { return layer_row_replace_count_; }
+  // The end of a text session on an existing layer: its row in place when it can, else the
+  // whole panel. A full rebuild of a few hundred rows takes most of a second (issue 778).
+  void refresh_text_session_layer_row(std::optional<LayerId> layer_id);
   void refresh_layer_thumbnails();
   // Revision-keyed thumbnail pixmaps for the ACTIVE document's layer rows.
   // refresh_layer_list() destroys and rebuilds every row widget, so without
@@ -3701,7 +3733,42 @@ private:
   // The pass Resolve Missing Fonts and Update All Text Layers share: one hidden session per
   // layer of `targets`, each committed through the normal path as if edited, all under one
   // `undo_label` step. text_font_replacements_ (when set by the caller) picks the faces.
-  int commit_text_layers_in_hidden_sessions(const std::vector<LayerId>& targets, const QString& undo_label);
+  // With `edit`, each session is changed by it before the commit, and a layer it returns false
+  // for is left as it was. `take_snapshot` off skips the undo step (a script took its own).
+  int commit_text_layers_in_hidden_sessions(const std::vector<LayerId>& targets, const QString& undo_label,
+                                            const std::function<bool(QTextEdit&)>& edit = {},
+                                            bool take_snapshot = true);
+  // Edit > Find and Replace Text... (GitHub issue 804; docs/text-find-replace.md,
+  // main_window_find_replace_text.cpp). The window stays open beside a Type session, like the
+  // Character panel.
+  void open_find_replace_text_dialog();
+  // The text layers a search covers, in Layers panel order (top first): every one in the
+  // document, or the selected ones with the text layers inside selected groups.
+  [[nodiscard]] std::vector<LayerId> find_replace_text_layers(bool selected_layers_only) const;
+  // Replace All: every match in the unlocked layers of `layers`, through one hidden session per
+  // layer with a match, as one "Replace Text" undo step (`take_snapshot` off: none, the caller
+  // took its own). A replacement takes the format of the first character it replaces. An open
+  // session is committed first.
+  TextReplaceCounts replace_text_in_layers(const QString& find, const QString& replacement,
+                                           const TextFindOptions& options, const std::vector<LayerId>& layers,
+                                           bool take_snapshot = true);
+  // Find Next and Find Previous: selects the next match in a Type session, moving to the next
+  // layer with a match (wrapping) when the current one has no more. Returns the status line.
+  QString find_text_step(const FindReplaceTextState& state, bool forward, bool* found = nullptr);
+  // Replace: changes the match the session has selected (when the selection is one), then
+  // finds the next. Returns the status line.
+  QString replace_found_text(const FindReplaceTextState& state);
+  // Opens a Type session on the layer for a search, ending any other session first.
+  QTextEdit* open_text_session_for_find(LayerId id);
+  // Ends the open session before a search moves on: a session the search opened itself and
+  // nothing changed is dropped (the layer keeps its pixels and History gets no step); any
+  // other session is committed.
+  void end_text_session_for_find();
+  // Whether the session was changed since it opened (typing, formatting, a replace).
+  [[nodiscard]] bool text_editor_has_changes(const QTextEdit* editor) const;
+  // Selects [start, start + length) in the session and scrolls the view to it when it is
+  // outside the view area.
+  void select_found_text(QTextEdit& editor, int start, int length);
   // Type > Update All Text Layers (issue 686): every text layer whose fonts are installed goes
   // through a hidden session and the normal commit with no change, so Patchy re-lays it out,
   // re-renders it and writes its own text data on the next save. One undo step; locked layers
@@ -4098,6 +4165,12 @@ private:
   void apply_crop_overlay_options(const CropOverlayOptions& options);
   void sync_crop_overlay_controls();
   void choose_crop_shield_color();
+  // The Selection Brush's stroke tint (docs/selection-brush.md): stored, shown on its
+  // options-bar swatch and pushed to every canvas.
+  void apply_selection_brush_overlay(QColor color, int opacity_percent);
+  void choose_selection_brush_overlay_color();
+  // The Selection Brush's fields and swatch from the active canvas.
+  void sync_selection_brush_controls();
   // Pushes the overlay mirrors to the active canvas and syncs the overlay
   // controls (Turn Overlay only for Triangle and Golden Spiral).
   void apply_crop_guide_options();
@@ -4414,6 +4487,8 @@ private:
   // can carry the P key hint.
   QAction* crop_move_image_action_{nullptr};
   QPushButton* crop_shield_color_button_{nullptr};
+  QPushButton* selection_brush_overlay_color_button_{nullptr};
+  QSpinBox* selection_brush_overlay_opacity_spin_{nullptr};
   QSpinBox* crop_shield_opacity_spin_{nullptr};
   // Crop composition overlay (GitHub issue 325): the guide combo (items in
   // CanvasWidget::CropOverlay order, data = the tools/cropOverlay token), and at
@@ -4652,6 +4727,7 @@ private:
   bool deferred_options_bar_refresh_{false};
   // How many Layers panel rebuilds ran; tests pin that a batch pass rebuilds once.
   std::uint64_t layer_list_rebuild_count_{0};
+  std::uint64_t layer_row_replace_count_{0};
   // Skips the layer-to-widgets sync when nothing it shows has changed (it runs from every
   // layer-controls refresh).
   QString text_options_layer_sync_key_;
@@ -4663,6 +4739,11 @@ private:
   // is_text_option_widget, unlike Warp which commits first.
   QPushButton* text_character_button_{nullptr};
   QPointer<QWidget> text_character_dialog_;
+  QPointer<FindReplaceTextDialog> find_replace_text_dialog_;
+  // The session Find Next or Find Previous opened last, to tell it from one the user opened.
+  QPointer<QTextEdit> find_opened_text_editor_;
+  // What the Find and Replace Text window last showed (this run only).
+  FindReplaceTextState find_replace_text_state_;
   QLabel* text_character_hint_label_{nullptr};
   QLabel* path_point_count_chip_{nullptr};
   QDoubleSpinBox* hdr_exposure_spin_{nullptr};
@@ -5165,7 +5246,8 @@ private:
       SelectionMode::Replace, SelectionMode::Replace,
       SelectionMode::Replace, SelectionMode::Replace,
       SelectionMode::Replace, SelectionMode::Replace,
-      SelectionMode::Replace, SelectionMode::Replace};
+      SelectionMode::Replace, SelectionMode::Replace,
+      SelectionMode::Add};  // the Selection Brush has Add and Subtract only
   MarqueeStyle current_marquee_style_{MarqueeStyle::Normal};
   int current_marquee_width_{1024};
   int current_marquee_height_{768};
@@ -5180,7 +5262,7 @@ private:
   // persisted as tools/<tool>Feather and tools/<tool>AntiAlias. current_selection_* mirror
   // the active selection tool's slot, which is what the canvas and the options bar hold.
   std::array<int, kSelectionToolCount> selection_feather_by_tool_{};
-  std::array<bool, kSelectionToolCount> selection_antialias_by_tool_{true, true, true, true, true,
+  std::array<bool, kSelectionToolCount> selection_antialias_by_tool_{true, true, true, true, true, true,
                                                                     true, true, true, true, true};
   int current_selection_feather_radius_{0};
   bool current_selection_antialias_{true};
@@ -5232,6 +5314,12 @@ private:
   bool current_zoom_scrubby_{false};
   bool current_zoom_tool_zooms_out_{false};
   int current_quick_select_size_{30};
+  // Selection Brush (GitHub issue 801): Size, Hardness and the stroke tint, pushed to every
+  // canvas. The tint's default is Quick Mask's red at 50%.
+  int current_selection_brush_size_{patchy::kDefaultSelectionBrushSize};
+  int current_selection_brush_hardness_{patchy::kDefaultSelectionBrushHardness};
+  QColor current_selection_brush_overlay_color_{255, 0, 0};  // color-literal-ok: the user's overlay color
+  int current_selection_brush_overlay_opacity_{50};
   bool current_quick_select_sample_all_layers_{false};
   bool current_quick_select_enhance_edge_{false};
   bool current_object_select_sample_all_layers_{true};
@@ -5239,6 +5327,7 @@ private:
       TransformInterpolation::Bicubic};
   int current_polygon_sides_{5};
   int current_polygon_star_inset_{0};
+  int current_polygon_corner_radius_{0};
   QColor foreground_color_{Qt::black};
   QColor background_color_{Qt::white};
   // The pair's Intensity in stops (core/hdr_color.hpp), carried across canvases like the
@@ -5397,6 +5486,7 @@ private:
   QColor view_guide_color_{255, 70, 180, 230};
   PenInputSettings pen_input_settings_{};
   bool wheel_zooms_{kWheelZoomsDefault};
+  ScrollDevicePreference scroll_device_{kScrollDeviceDefault};
   bool shift_keeps_transform_aspect_{false};
   // view/showTransformValues: the on-canvas readout beside the pointer during
   // Move and Free Transform drags. Persisted identifier.

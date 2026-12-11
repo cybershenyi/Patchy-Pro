@@ -367,12 +367,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1
-
-Apply this artwork to this card only. Use it only if you have permission.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Card themes…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -390,12 +384,6 @@ Apply this artwork to this card only. Use it only if you have permission.</sourc
     </message>
     <message>
         <source>Replace card face</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Source: %1
-
-Download only artwork you have permission to use. Continuing downloads, validates and imports the ZIP on this device. No cards are changed automatically.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -428,6 +416,18 @@ Download only artwork you have permission to use. Continuing downloads, validate
     </message>
     <message>
         <source>Avatar style changed. Reopen the dealer board to see the update.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1
+
+Apply this artwork to this card only. Use it only if you have permission.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Continuing downloads, validates and imports the ZIP on this device. No cards are changed automatically.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -7037,11 +7037,6 @@ Download only artwork you have permission to use. Continuing downloads, validate
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1
-Mixed selection</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Pixel Layer</source>
         <translation type="unfinished"></translation>
     </message>
@@ -7199,14 +7194,6 @@ Mixed selection</source>
     </message>
     <message>
         <source> raster preview</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1
-Font: %2, %3 pt%4
-Color: %5
-Flow: %6
-%7</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7651,17 +7638,7 @@ Flow: %6
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Could not load the palette file.
-%1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>From file: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1
-RGB: %2, %3, %4</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7690,11 +7667,6 @@ RGB: %2, %3, %4</source>
     </message>
     <message>
         <source>GIMP Palette (*.gpl);;Hex Colors (*.hex);;JASC Palette (*.pal);;Adobe Color Table (*.act);;Adobe Color Swatches (*.aco);;PNG Swatch Strip (*.png)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Could not save the palette file.
-%1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -10720,12 +10692,6 @@ RGB: %2, %3, %4</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1
-
-%2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>The file is empty (0 bytes).</source>
         <translation type="unfinished"></translation>
     </message>
@@ -10970,19 +10936,7 @@ RGB: %2, %3, %4</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>This build of Patchy cannot decode HEIC images because the system&apos;s libheif library is not installed. Install it and try again.
-Debian/Ubuntu: sudo apt install libheif1
-Fedora: sudo dnf install libheif</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>This build of Patchy cannot decode HEIC images because the installed libheif library is too old. Patchy needs libheif 1.12 or newer.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The system&apos;s libheif library has no HEVC decoder plug-in, so Patchy cannot decode HEIC images. Install it and try again.
-Debian/Ubuntu: sudo apt install libheif-plugin-libde265
-Fedora (RPM Fusion): sudo dnf install libheif-freeworld</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -12123,10 +12077,6 @@ Fedora (RPM Fusion): sudo dnf install libheif-freeworld</source>
     </message>
     <message>
         <source>Auto-nesting into and out of artboards prevented</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Some adjustment layers use kinds Patchy cannot apply yet (such as Photoshop&apos;s Color and Vibrance). They have no effect here and are saved unchanged.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -13275,11 +13225,6 @@ Fedora (RPM Fusion): sudo dnf install libheif-freeworld</source>
     </message>
     <message>
         <source>Show Extras Options</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>View &gt; Extras shows and hides the items ticked here.
-Each item&apos;s own View setting still applies.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -15407,12 +15352,6 @@ Each item&apos;s own View setting still applies.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 already exists.
-Do you want to replace it?</source>
-        <extracomment>Save dialog: the typed name got the picked file type&apos;s extension and that file exists</extracomment>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Transform controls (Move tool and Free Transform)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -17126,14 +17065,6 @@ Do you want to replace it?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>File: %1
-Scratch folder: %2
-Recovery folder: %3
-Patchy temporary and recovery files: %4
-Disk space available: %5</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Set to 300 PPI</source>
         <translation type="unfinished"></translation>
     </message>
@@ -17450,13 +17381,6 @@ Disk space available: %5</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>&apos;%1&apos; opened with notes:
-
-%2</source>
-        <extracomment>%1 is a file name; keep it in quotes. %2 is the list of notes.</extracomment>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>same design, newer release</source>
         <extracomment>Beside a suggested font in the Missing Fonts dialog&apos;s font list: why it is suggested. The font is a later release of the missing font, by the same maker (Myriad Pro for Myriad).</extracomment>
         <translation type="unfinished"></translation>
@@ -17513,6 +17437,124 @@ Disk space available: %5</source>
     </message>
     <message>
         <source>Remove from OneDrag</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Some PDF text used a font with no Unicode mapping and could not be recovered as text (%1).</source>
+        <extracomment>%1 lists the names of the fonts as the PDF file gives them, separated by commas.</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Some adjustment layers use kinds Patchy cannot apply yet (such as Photoshop&apos;s Color and Vibrance, Clarity and Dehaze, or Grain). They have no effect here and are saved unchanged.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clarity and Dehaze</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Grain</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clarity %1, Dehaze %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Amount %1, Size %2, Roughness %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Temperature %1, Tint %2, Vibrance %3, Saturation %4</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 adjustment from Photoshop (%2). Patchy cannot apply it yet: it has no effect here and is saved unchanged.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Temperature</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Vibrance: vibrance %1, saturation %2, temperature %3, tint %4</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This build of Patchy cannot decode HEIC images because the system&apos;s libheif library is not installed. Install it and try again.
+Debian/Ubuntu: sudo apt install libheif1
+Fedora: sudo dnf install libheif</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The system&apos;s libheif library has no HEVC decoder plug-in, so Patchy cannot decode HEIC images. Install it and try again.
+Debian/Ubuntu: sudo apt install libheif-plugin-libde265
+Fedora (RPM Fusion): sudo dnf install libheif-freeworld</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tint</source>
+        <comment>white balance</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 already exists.
+Do you want to replace it?</source>
+        <extracomment>Save dialog: the typed name got the picked file type&apos;s extension and that file exists</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>File: %1
+Scratch folder: %2
+Recovery folder: %3
+Patchy temporary and recovery files: %4
+Disk space available: %5</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; opened with notes:
+
+%2</source>
+        <extracomment>%1 is a file name; keep it in quotes. %2 is the list of notes.</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1
+
+%2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1
+Mixed selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1
+Font: %2, %3 pt%4
+Color: %5
+Flow: %6
+%7</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not load the palette file.
+%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1
+RGB: %2, %3, %4</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not save the palette file.
+%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>View &gt; Extras shows and hides the items ticked here.
+Each item&apos;s own View setting still applies.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -21673,6 +21715,26 @@ Disk space available: %5</source>
         <source>Magic Eraser</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Size: %1 px  Hardness: %2%</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Selection Brush subtracted from the selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Selection Brush added to the selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Size: %1 px  Soft: %2%</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Selection Brush</source>
+        <translation type="unfinished">Selection Brush</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::ChannelPanel</name>
@@ -22185,10 +22247,6 @@ Disk space available: %5</source>
     </message>
     <message>
         <source>Turn the image gray</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Make muted colors stronger</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -22777,10 +22835,6 @@ Disk space available: %5</source>
     </message>
     <message>
         <source>Editable brightening or darkening</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Editable boost for muted colors</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -24259,6 +24313,22 @@ Disk space available: %5</source>
         <source>Draw hard text edges on the pixel grid</source>
         <translation>Draw hard text edges on the pixel grid</translation>
     </message>
+    <message>
+        <source>Search the wording of text layers and change it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint a selection with a round brush, hard or soft</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Make muted colors stronger, or shift temperature and tint</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Editable boost for muted colors, with temperature and tint</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::CompanionMenu</name>
@@ -24402,6 +24472,73 @@ Disk space available: %5</source>
     </message>
     <message>
         <source>By %1, game-icons.net (%2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::FindReplaceTextDialog</name>
+    <message>
+        <source>Find and Replace Text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skip matches that are part of a longer word</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All text layers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Selected layers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Which text layers are searched. Locked layers are never changed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search in:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find Previous</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find Next</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replace the selected match and find the next one</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replace All</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replace every match in one undo step</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replace with:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Match case</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Whole words</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replace</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -27452,11 +27589,6 @@ Disk space available: %5</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Applying %1...
-%2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>%1 made no changes</source>
         <translation type="unfinished"></translation>
     </message>
@@ -27638,13 +27770,6 @@ Disk space available: %5</source>
     </message>
     <message>
         <source>Info</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>X: -
-Y: -
-RGB: -
-Rect: -</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -27883,11 +28008,6 @@ Rect: -</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Dividing photos...
-%1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Cancelled Divide Scanned Photos</source>
         <translation type="unfinished"></translation>
     </message>
@@ -27930,11 +28050,6 @@ Rect: -</source>
     </message>
     <message>
         <source>Background</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Saving photos...
-%1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -28062,14 +28177,6 @@ Rect: -</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Keep layers editable: shape layers become paths, text stays real text, and pixel layers become images, so the PDF opens as separate pieces in Patchy and other editors. Blend modes, adjustment layers, group opacity, layer styles, and pixel masks are flattened into images where needed, so the page may not look exactly like the canvas.
-
-Flatten to one image: the page looks exactly like the canvas.
-
-Either way Patchy writes a copy; the open document keeps its layers and unsaved changes. Preferences &gt; Saving layered documents as PDF sets a default that skips this question.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Keep Layers Editable</source>
         <translation type="unfinished"></translation>
     </message>
@@ -28119,26 +28226,6 @@ Either way Patchy writes a copy; the open document keeps its layers and unsaved 
     </message>
     <message>
         <source>Print output created</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Download the DMG, quit Patchy, and drag the new Patchy into Applications.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-To update, paste this into a terminal:
-
-%3</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Save your work and close Patchy before running the installer.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -29515,31 +29602,6 @@ Save your work and close Patchy before running the installer.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>
-Folder with %1 layers%2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>
-Collapsed</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>
-Hidden by parent folder</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>
-Layer mask</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>
-Clipped to the layer below</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Layer: No active layer</source>
         <translation type="unfinished"></translation>
     </message>
@@ -29749,13 +29811,6 @@ Clipped to the layer below</source>
     </message>
     <message>
         <source>%1: %2 x %3  at %4, %5</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>X: %1
-Y: %2
-%3
-%4</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -31713,12 +31768,6 @@ Y: %2
         </translation>
     </message>
     <message>
-        <source>These files could not be opened:
-
-%1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Export Documents to Folder</source>
         <translation type="unfinished"></translation>
     </message>
@@ -32024,12 +32073,6 @@ Y: %2
         <source>Add files as layers</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>These files could not be added as layers:
-
-%1</source>
-        <translation type="unfinished"></translation>
-    </message>
     <message numerus="yes">
         <source>Added %n layer(s)</source>
         <translation type="unfinished">
@@ -32211,12 +32254,6 @@ Y: %2
     </message>
     <message>
         <source>Plug-in: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 could not run.
-
-%2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -32557,18 +32594,6 @@ Y: %2
             <numerusform></numerusform>
             <numerusform></numerusform>
         </translation>
-    </message>
-    <message>
-        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors. Continue saving and bake it into images in the linked file?
-
-Baked into images: %1.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors, so Patchy will save a copy with that content baked into images. The open document will keep its layers and unsaved changes. To keep everything editable, save as a Photoshop document (.psd) instead.
-
-Baked into images: %1.</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Crop to Selection (Advance&amp;d)...</source>
@@ -33022,25 +33047,11 @@ Baked into images: %1.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Patchy can download the update, close, install it, and start again. You will be asked about unsaved work first.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Update Now</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Patchy Updated</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Patchy was updated to version %1.
-
-These apps are still connected to the old version: %2.
-
-Restart them to finish updating.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -33061,14 +33072,6 @@ Restart them to finish updating.</source>
     </message>
     <message>
         <source>Windows could not start the installer.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The update was not installed.
-
-%1
-
-You can still download it in your browser.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -33093,12 +33096,6 @@ You can still download it in your browser.</source>
     </message>
     <message>
         <source>G&apos;MIC Filter Library</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 could not be applied.
-
-%2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -33309,14 +33306,6 @@ You can still download it in your browser.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Download the new AppImage, quit Patchy, and replace this file with it:
-
-%3</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>The downloaded AppImage is no longer on this computer.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -33326,12 +33315,6 @@ Download the new AppImage, quit Patchy, and replace this file with it:
     </message>
     <message>
         <source>The new AppImage could not be put in place of this one.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Patchy can download the update, replace this AppImage, and start again. You will be asked about unsaved work first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -35293,12 +35276,6 @@ Patchy can download the update, replace this AppImage, and start again. You will
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>OpenRaster keeps layers, groups, opacity and blend modes, but some of this document&apos;s content cannot be stored as it is. Continue saving with it baked into layer pixels or left out? To keep everything editable, also save a Photoshop document (.psd).
-
-Changed: %1.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Blend Modes Not Supported</source>
         <translation type="unfinished"></translation>
     </message>
@@ -35308,16 +35285,6 @@ Changed: %1.</source>
             <numerusform></numerusform>
             <numerusform></numerusform>
         </translation>
-    </message>
-    <message>
-        <source>Layers: %1.
-
-Keep the look: each of these layers is saved as a Normal layer that shows what its blend mode showed, so the saved image looks the same. Its pixels then include what was below it, and a folder or clipping group that holds one is saved as one layer.
-
-Save as Normal: the layers keep their own pixels but switch to Normal, so the saved image looks different.
-
-The open document keeps its blend modes either way.</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Keep the Look</source>
@@ -36378,18 +36345,8 @@ The open document keeps its blend modes either way.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>
-Locked: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>, </source>
         <comment>separator between lock names</comment>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1
-%2% opacity%3%4%5%6%7</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -38637,12 +38594,6 @@ Locked: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Keep the look by baking the affected layers, or keep their editable pixels and use the blend modes this format supports.
-
-%1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Show Effects</source>
         <translation type="unfinished"></translation>
     </message>
@@ -38784,12 +38735,6 @@ Locked: %1</source>
     </message>
     <message>
         <source>What happens to an image dropped on a document&apos;s canvas. Place as Smart Object embeds it in that document, as File &gt; Place &gt; Place Embedded does; Ask every time offers both. A file dropped on the document tabs still opens in a new tab, and so do PDFs and camera raw files.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Remove every file from the Recent Files list?
-
-This cannot be undone. The files themselves are not deleted.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -39330,6 +39275,438 @@ This cannot be undone. The files themselves are not deleted.</source>
     </message>
     <message>
         <source>Restart Patchy Super to finish restoring the backup.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Placed %n file(s) as linked smart objects</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Selected Shapes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rounded-corner radius for the polygon tool, the same for every corner (0 = sharp corners)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rounds every corner by the same radius (0 = sharp corners)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find and Replace Text...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replace Text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No text layer is selected.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This document has no text layers.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n locked layer(s) with matches skipped.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Match %1 of %2 in layer &quot;%3&quot;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No matches found.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replaced. No more matches.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Replaced %n match(es).</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n text layer(s) changed.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Selection Brush size: press [ or ]</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>100% paints a hard edge; lower values fade the edge, so it is partly selected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Overlay:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Color that shows where you are painting</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opacity of that color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint to select, as with a brush. A lower Hardness gives a soft, partly selected edge. %SUBTRACT_KEY%+drag takes away from the selection.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hardness: %1%</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Selection Brush Overlay Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Selection Brush: paint to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Detect automatically</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mouse wheel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Trackpad</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scrolling device:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How scrolling is read where the system does not say which device it came from: Windows, X11 and the web version. A trackpad pans in any direction and zooms on a pinch. A mouse wheel follows the option above. Choose your device if automatic detection gets it wrong. With Trackpad chosen, a mouse wheel&apos;s notches still work as a wheel.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move: drag to move, Shift+drag keeps it horizontal or vertical, %ALT%+drag duplicates. %CTRL%+click selects a layer, Shift+click toggles it. %CTRL%+drag selects a rectangle, as does a drag on empty space with Auto-Select on.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pen: click to add points, drag for curves. On a path, click a segment to add a point, click a point to delete it, %ALT%+click converts it, %CTRL%+drag selects or moves points.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Path Select: click a shape to select it, drag to move it, %ALT%+drag to duplicate it. %CTRL%+T transforms the path, Delete removes the selected shape.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Direct Select: click or marquee points, drag points or handles. Shift adds, arrows nudge, Delete removes, %CTRL%+T transforms the selected points.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Crop: drag the handles to crop or extend the canvas (%ALT% resizes about the center), drag inside to lay out a new box, drag outside it to rotate. Enter crops, Esc resets the box.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Perspective Crop: drag a box or click four corners, then drag the corners or sides onto the edges of the area. Drag inside to move it, just outside a corner to rotate it (Shift snaps to 15 degrees). The arrow marks the top of the result. Enter crops and straightens, Esc clears the corners.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ruler: drag to measure, Shift keeps 45 degrees. Drag an end or the line to adjust it, %ALT%+drag an end to add a second leg and measure the angle between them. Straighten levels the line.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Anchor Point: click a path segment to insert a point.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete Anchor Point: click a point to remove it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Convert Point: click a point to switch it between corner and smooth.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Artboard: drag on empty space to add an artboard, drag one or its name to move it with its content (%ALT% copies it), drag a handle to resize it, click + to add one beside it, double-click a name to rename it. Arrows nudge.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Red Eye: click a red pupil, or drag a box around the eye. Pupil Size takes in more of the reddish rim, Darken Amount sets how dark the pupil gets.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Patch: draw around the area to fix, then drag the selection to a clean source area, or press Enter to remove the object automatically</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Content-Aware Move: draw around an object, then drag the selection to its new place. Move fills the spot it leaves, Extend keeps the original.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rotate View: drag to turn the view like a sheet of paper, Shift snaps to 15 degrees. Esc turns it upright. Only the view turns; the image is unchanged.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Type Mask: click or drag a box and type. %CTRL%+Enter makes a selection from the letters; Shift adds, %ALT% subtracts, Shift+%ALT% intersects. Esc cancels.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rectangular Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a square and %SUBTRACT_KEY% draws from the center.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Elliptical Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a circle and %SUBTRACT_KEY% draws from the center.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lasso: drag around the area to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. Press %ALT% mid-drag and let go of the button to click straight segments until %ALT% is released.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Polygonal Lasso: click to place points. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Shift keeps 45 degrees, %ALT%+drag draws freehand. Click the start point, double-click or press Enter to close; Backspace removes the last point, Esc cancels.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Magnetic Lasso: click an edge and follow it; click to pin a point. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Backspace removes the last point, Enter closes, Esc cancels.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Magic Wand: click a color to select it. Shift+click adds, %SUBTRACT_KEY%+click subtracts, Shift+%SUBTRACT_KEY%+click intersects.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Quick Select: paint over the area to select; later strokes add to it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Object Selection: drag a box around an object or click it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%MOVE_KEY%+drag moves the selected pixels.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: Shift+click draws a line, %PICK_KEY%+click picks a color, %ALT%+right-drag changes size and softness.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: %SOURCE_KEY%+click sets the source, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: %SWAP_KEY%+drag paints with %2, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Applying %1...
+%2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>X: -
+Y: -
+RGB: -
+Rect: -</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Layers: %1.
+
+Keep the look: each of these layers is saved as a Normal layer that shows what its blend mode showed, so the saved image looks the same. Its pixels then include what was below it, and a folder or clipping group that holds one is saved as one layer.
+
+Save as Normal: the layers keep their own pixels but switch to Normal, so the saved image looks different.
+
+The open document keeps its blend modes either way.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep the look by baking the affected layers, or keep their editable pixels and use the blend modes this format supports.
+
+%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>These files could not be opened:
+
+%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>These files could not be added as layers:
+
+%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dividing photos...
+%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saving photos...
+%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors. Continue saving and bake it into images in the linked file?
+
+Baked into images: %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors, so Patchy will save a copy with that content baked into images. The open document will keep its layers and unsaved changes. To keep everything editable, save as a Photoshop document (.psd) instead.
+
+Baked into images: %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep layers editable: shape layers become paths, text stays real text, and pixel layers become images, so the PDF opens as separate pieces in Patchy and other editors. Blend modes, adjustment layers, group opacity, layer styles, and pixel masks are flattened into images where needed, so the page may not look exactly like the canvas.
+
+Flatten to one image: the page looks exactly like the canvas.
+
+Either way Patchy writes a copy; the open document keeps its layers and unsaved changes. Preferences &gt; Saving layered documents as PDF sets a default that skips this question.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>OpenRaster keeps layers, groups, opacity and blend modes, but some of this document&apos;s content cannot be stored as it is. Continue saving with it baked into layer pixels or left out? To keep everything editable, also save a Photoshop document (.psd).
+
+Changed: %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The update was not installed.
+
+%1
+
+You can still download it in your browser.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Download the DMG, quit Patchy, and drag the new Patchy into Applications.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+To update, paste this into a terminal:
+
+%3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Patchy can download the update, replace this AppImage, and start again. You will be asked about unsaved work first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Download the new AppImage, quit Patchy, and replace this file with it:
+
+%3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Patchy can download the update, close, install it, and start again. You will be asked about unsaved work first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Save your work and close Patchy before running the installer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Patchy was updated to version %1.
+
+These apps are still connected to the old version: %2.
+
+Restart them to finish updating.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove every file from the Recent Files list?
+
+This cannot be undone. The files themselves are not deleted.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 could not be applied.
+
+%2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>
+Locked: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>
+Folder with %1 layers%2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>
+Collapsed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1
+%2% opacity%3%4%5%6%7</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>
+Hidden by parent folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>
+Layer mask</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>
+Clipped to the layer below</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>X: %1
+Y: %2
+%3
+%4</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 could not run.
+
+%2</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -40489,12 +40866,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Solid · selection
-Dotted · edit bounds
-Dashed · reference</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Preview result</source>
         <translation type="unfinished"></translation>
     </message>
@@ -40524,6 +40895,12 @@ Dashed · reference</source>
     </message>
     <message>
         <source>Crashed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Solid · selection
+Dotted · edit bounds
+Dashed · reference</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -43165,6 +43542,10 @@ Dashed · reference</source>
         <source>openPdfImages numbers must be whole numbers from 1.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>%1: the text to find must not be empty.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::ScriptSaveOptions</name>
@@ -43344,12 +43725,6 @@ Dashed · reference</source>
         <translation>Paste files</translation>
     </message>
     <message>
-        <source>Could not copy these files:
-%1</source>
-        <translation>Could not copy these files:
-%1</translation>
-    </message>
-    <message>
         <source>Show in file manager</source>
         <translation>Show in file manager</translation>
     </message>
@@ -43451,6 +43826,11 @@ Dashed · reference</source>
     </message>
     <message>
         <source>%1 TB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not copy these files:
+%1</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

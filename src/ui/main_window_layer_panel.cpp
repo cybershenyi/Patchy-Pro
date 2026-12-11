@@ -35,6 +35,7 @@
 #include "ui/script_engine.hpp"
 
 #include "core/layer_metadata.hpp"
+#include "psd/psd_document_io.hpp"
 #include "core/smart_object.hpp"
 #include "core/layer_render_utils.hpp"
 #include "ui/canvas_widget_shared.hpp"
@@ -54,6 +55,7 @@
 #include "ui/color_panel.hpp"
 #include "ui/layer_style_dialog.hpp"
 #include "ui/layer_list_widget.hpp"
+#include "ui/layer_menu_icons.hpp"
 #include "ui/layer_thumbnail_size.hpp"
 #include "ui/measurement_units.hpp"
 #include "ui/paths_panel.hpp"
@@ -867,12 +869,12 @@ QPixmap layer_vector_mask_thumbnail(const LayerVectorMask& mask, int document_wi
   return pixmap;
 }
 
-QColor adjustment_thumbnail_accent(const Layer& layer) {
-  const auto settings = adjustment_settings_from_layer(layer);
-  if (!settings.has_value()) {
+// The accent of an adjustment kind's thumbnail tile and of its menu icon (adjustment_kind_menu_icon).
+QColor adjustment_kind_thumbnail_accent(std::optional<AdjustmentKind> kind) {
+  if (!kind.has_value()) {
     return QColor(145, 175, 215);
   }
-  switch (settings->kind) {
+  switch (*kind) {
     case AdjustmentKind::Levels:
       return QColor(115, 180, 255);
     case AdjustmentKind::Curves:
@@ -907,6 +909,11 @@ QColor adjustment_thumbnail_accent(const Layer& layer) {
       return QColor(255, 115, 150);
   }
   return QColor(145, 175, 215);
+}
+
+QColor adjustment_thumbnail_accent(const Layer& layer) {
+  const auto settings = adjustment_settings_from_layer(layer);
+  return adjustment_kind_thumbnail_accent(settings.has_value() ? std::optional(settings->kind) : std::nullopt);
 }
 
 QString layer_kind_name(LayerKind kind) {
@@ -1085,6 +1092,13 @@ QString adjustment_settings_summary(const Layer& layer) {
       return settings->selective_color.absolute ? QObject::tr("Selective Color: absolute")
                                                 : QObject::tr("Selective Color: relative");
     case AdjustmentKind::Vibrance:
+      if (settings->vibrance.temperature != 0 || settings->vibrance.tint != 0) {
+        return QObject::tr("Vibrance: vibrance %1, saturation %2, temperature %3, tint %4")
+            .arg(settings->vibrance.vibrance)
+            .arg(settings->vibrance.saturation)
+            .arg(settings->vibrance.temperature)
+            .arg(settings->vibrance.tint);
+      }
       return QObject::tr("Vibrance: vibrance %1, saturation %2")
           .arg(settings->vibrance.vibrance)
           .arg(settings->vibrance.saturation);
@@ -1164,11 +1178,31 @@ QString text_layer_summary(const Layer& layer, const Document& document) {
            color, flow, source);
 }
 
-void draw_adjustment_thumbnail_frame(QPainter& painter, int size, const QColor& accent) {
+int color_luminance(const QColor& color) {
+  return static_cast<int>(std::round((0.2126 * color.red()) + (0.7152 * color.green()) + (0.0722 * color.blue())));
+}
+
+QColor readable_text_thumbnail_color(const QColor& preferred, const QColor& background) {
+  const auto fallback = color_luminance(background) < 128 ? QColor(238, 244, 252) : QColor(32, 38, 48);
+  if (!preferred.isValid()) {
+    return fallback;
+  }
+  if (std::abs(color_luminance(preferred) - color_luminance(background)) >= 96) {
+    return preferred;
+  }
+  return fallback;
+}
+
+// The dark tile every adjustment symbol is drawn for: the thumbnail's, and the menu icon's.
+void draw_adjustment_thumbnail_background(QPainter& painter, int size) {
   QLinearGradient background(QPointF(0.0, 0.0), QPointF(0.0, static_cast<double>(size)));
   background.setColorAt(0.0, QColor(68, 76, 87));
   background.setColorAt(1.0, QColor(35, 41, 50));
   painter.fillRect(QRect(0, 0, size, size), background);
+}
+
+void draw_adjustment_thumbnail_frame(QPainter& painter, int size, const QColor& accent) {
+  draw_adjustment_thumbnail_background(painter, size);
   painter.fillRect(QRect(0, 0, size, 4), accent);
   painter.fillRect(QRect(0, 4, 4, size - 4), accent.darker(118));
 }
@@ -1384,6 +1418,8 @@ void draw_threshold_adjustment_thumbnail_symbol(QPainter& painter, const QColor&
 QString adjustment_placeholder_display_name(std::string_view kind) {
   if (kind == "vibrance") return QObject::tr("Vibrance");
   if (kind == "color_vibrance") return QObject::tr("Color and Vibrance");
+  if (kind == "clarity_dehaze") return QObject::tr("Clarity and Dehaze");
+  if (kind == "grain") return QObject::tr("Grain");
   if (kind == "black_white") return QObject::tr("Black & White");
   if (kind == "photo_filter") return QObject::tr("Photo Filter");
   if (kind == "channel_mixer") return QObject::tr("Channel Mixer");
@@ -1391,6 +1427,30 @@ QString adjustment_placeholder_display_name(std::string_view kind) {
   if (kind == "gradient_map") return QObject::tr("Gradient Map");
   if (kind == "selective_color") return QObject::tr("Selective Color");
   return QObject::tr("Adjustment");
+}
+
+// The sliders a placeholder's block stores ("Clarity 40, Dehaze 30"), or empty when its kind
+// has none Patchy reads (psd::adjustment_placeholder_values).
+QString adjustment_placeholder_values_text(const Layer& layer) {
+  const auto values = psd::adjustment_placeholder_values(layer);
+  const auto kind = adjustment_placeholder_kind(layer);
+  if (kind == "clarity_dehaze" && values.size() == 2U) {
+    return QObject::tr("Clarity %1, Dehaze %2").arg(values[0].value).arg(values[1].value);
+  }
+  if (kind == "grain" && values.size() == 3U) {
+    return QObject::tr("Amount %1, Size %2, Roughness %3")
+        .arg(values[0].value)
+        .arg(values[1].value)
+        .arg(values[2].value);
+  }
+  if (kind == "color_vibrance" && values.size() == 4U) {
+    return QObject::tr("Temperature %1, Tint %2, Vibrance %3, Saturation %4")
+        .arg(values[0].value)
+        .arg(values[1].value)
+        .arg(values[2].value)
+        .arg(values[3].value);
+  }
+  return {};
 }
 
 void draw_placeholder_adjustment_thumbnail_symbol(QPainter& painter, std::string_view kind) {
@@ -1406,6 +1466,30 @@ void draw_placeholder_adjustment_thumbnail_symbol(QPainter& painter, std::string
     fill.setColorAt(0.0, QColor(150, 150, 150));
     fill.setColorAt(1.0, QColor(255, 70, 120));
     painter.fillPath(drop, fill);
+  } else if (kind == "clarity_dehaze") {
+    // A peak, crisp at its top, behind two bands of haze.
+    QPainterPath peak;
+    peak.moveTo(6.0, 22.0);
+    peak.lineTo(13.0, 7.0);
+    peak.lineTo(17.0, 14.0);
+    peak.lineTo(19.0, 11.0);
+    peak.lineTo(22.0, 22.0);
+    peak.closeSubpath();
+    painter.fillPath(peak, QColor(120, 170, 220));  // color-literal-ok: thumbnail symbol art
+    painter.setBrush(QColor(236, 240, 246, 150));  // color-literal-ok: thumbnail symbol art
+    painter.drawRect(QRectF(6.0, 15.0, 16.0, 2.5));
+    painter.setBrush(QColor(236, 240, 246, 210));  // color-literal-ok: thumbnail symbol art
+    painter.drawRect(QRectF(6.0, 19.0, 16.0, 3.0));
+  } else if (kind == "grain") {
+    // Specks of film grain, lighter and darker, on a fixed pattern.
+    constexpr std::array<std::array<int, 3>, 14> specks{{{7, 8, 235},   {12, 7, 150},  {17, 9, 215},  {21, 7, 120},
+                                                         {9, 12, 130},  {14, 12, 240}, {19, 13, 165}, {7, 16, 200},
+                                                         {11, 17, 110}, {16, 17, 225}, {21, 17, 145}, {8, 21, 160},
+                                                         {13, 21, 230}, {18, 21, 125}}};
+    for (const auto& speck : specks) {
+      painter.setBrush(QColor(speck[2], speck[2], speck[2]));
+      painter.drawRect(QRectF(speck[0], speck[1], 2.0, 2.0));
+    }
   } else if (kind == "black_white") {
     // A disc holding a black-to-white ramp.
     QLinearGradient ramp(QPointF(6.0, 0.0), QPointF(22.0, 0.0));
@@ -1477,6 +1561,62 @@ void draw_invert_adjustment_thumbnail_symbol(QPainter& painter, const QColor& ac
   painter.setBrush(Qt::NoBrush);
   painter.drawRect(square);
   painter.drawLine(square.topRight(), square.bottomLeft());
+}
+
+// The symbol of an adjustment kind in the 28 px glyph area: the Layers panel thumbnail draws it
+// from the layer's settings, the menu icon from the kind's defaults (GitHub issue 803).
+void draw_adjustment_kind_thumbnail_symbol(QPainter& painter, const AdjustmentSettings& settings,
+                                           const QColor& accent) {
+  switch (settings.kind) {
+    case AdjustmentKind::Levels:
+      draw_levels_adjustment_thumbnail_symbol(painter, settings.levels, accent);
+      break;
+    case AdjustmentKind::Curves:
+      draw_curves_adjustment_thumbnail_symbol(painter, settings.curves, accent);
+      break;
+    case AdjustmentKind::HueSaturation:
+      draw_hue_saturation_adjustment_thumbnail_symbol(painter, settings.hue_saturation, accent);
+      break;
+    case AdjustmentKind::ColorBalance:
+      draw_color_balance_adjustment_thumbnail_symbol(painter, settings.color_balance);
+      break;
+    case AdjustmentKind::Invert:
+      draw_invert_adjustment_thumbnail_symbol(painter, accent);
+      break;
+    case AdjustmentKind::Posterize:
+      draw_posterize_adjustment_thumbnail_symbol(painter, accent);
+      break;
+    case AdjustmentKind::Threshold:
+      draw_threshold_adjustment_thumbnail_symbol(painter, accent);
+      break;
+    case AdjustmentKind::Exposure:
+      draw_exposure_adjustment_thumbnail_symbol(painter, accent);
+      break;
+    case AdjustmentKind::BrightnessContrast:
+      draw_brightness_contrast_adjustment_thumbnail_symbol(painter, accent);
+      break;
+    case AdjustmentKind::ChannelMixer:
+      draw_placeholder_adjustment_thumbnail_symbol(painter, "channel_mixer");
+      break;
+    case AdjustmentKind::PhotoFilter:
+      draw_placeholder_adjustment_thumbnail_symbol(painter, "photo_filter");
+      break;
+    case AdjustmentKind::GradientMap:
+      draw_placeholder_adjustment_thumbnail_symbol(painter, "gradient_map");
+      break;
+    case AdjustmentKind::BlackWhite:
+      draw_placeholder_adjustment_thumbnail_symbol(painter, "black_white");
+      break;
+    case AdjustmentKind::ColorLookup:
+      draw_placeholder_adjustment_thumbnail_symbol(painter, "color_lookup");
+      break;
+    case AdjustmentKind::SelectiveColor:
+      draw_placeholder_adjustment_thumbnail_symbol(painter, "selective_color");
+      break;
+    case AdjustmentKind::Vibrance:
+      draw_placeholder_adjustment_thumbnail_symbol(painter, "vibrance");
+      break;
+  }
 }
 
 // Photoshop's missing-font marker on a type layer's thumbnail: a warning triangle in the corner
@@ -1649,56 +1789,7 @@ QPixmap base_content_thumbnail(const Layer& layer, int document_width, int docum
     if (!settings.has_value()) {
       draw_generic_adjustment_thumbnail_symbol(painter, accent);
     } else {
-      switch (settings->kind) {
-        case AdjustmentKind::Levels:
-          draw_levels_adjustment_thumbnail_symbol(painter, settings->levels, accent);
-          break;
-        case AdjustmentKind::Curves:
-          draw_curves_adjustment_thumbnail_symbol(painter, settings->curves, accent);
-          break;
-        case AdjustmentKind::HueSaturation:
-          draw_hue_saturation_adjustment_thumbnail_symbol(painter, settings->hue_saturation, accent);
-          break;
-        case AdjustmentKind::ColorBalance:
-          draw_color_balance_adjustment_thumbnail_symbol(painter, settings->color_balance);
-          break;
-        case AdjustmentKind::Invert:
-          draw_invert_adjustment_thumbnail_symbol(painter, accent);
-          break;
-        case AdjustmentKind::Posterize:
-          draw_posterize_adjustment_thumbnail_symbol(painter, accent);
-          break;
-        case AdjustmentKind::Threshold:
-          draw_threshold_adjustment_thumbnail_symbol(painter, accent);
-          break;
-        case AdjustmentKind::Exposure:
-          draw_exposure_adjustment_thumbnail_symbol(painter, accent);
-          break;
-        case AdjustmentKind::BrightnessContrast:
-          draw_brightness_contrast_adjustment_thumbnail_symbol(painter, accent);
-          break;
-        case AdjustmentKind::ChannelMixer:
-          draw_placeholder_adjustment_thumbnail_symbol(painter, "channel_mixer");
-          break;
-        case AdjustmentKind::PhotoFilter:
-          draw_placeholder_adjustment_thumbnail_symbol(painter, "photo_filter");
-          break;
-        case AdjustmentKind::GradientMap:
-          draw_placeholder_adjustment_thumbnail_symbol(painter, "gradient_map");
-          break;
-        case AdjustmentKind::BlackWhite:
-          draw_placeholder_adjustment_thumbnail_symbol(painter, "black_white");
-          break;
-        case AdjustmentKind::ColorLookup:
-          draw_placeholder_adjustment_thumbnail_symbol(painter, "color_lookup");
-          break;
-        case AdjustmentKind::SelectiveColor:
-          draw_placeholder_adjustment_thumbnail_symbol(painter, "selective_color");
-          break;
-        case AdjustmentKind::Vibrance:
-          draw_placeholder_adjustment_thumbnail_symbol(painter, "vibrance");
-          break;
-      }
+      draw_adjustment_kind_thumbnail_symbol(painter, *settings, accent);
     }
     painter.restore();
     painter.setBrush(Qt::NoBrush);
@@ -1828,6 +1919,11 @@ QString layer_content_thumbnail_tooltip(const Layer& layer, bool report_font_pro
     return QObject::tr("Text layer. Font is missing on this computer: %1.").arg(missing);
   };
   if (const auto placeholder = adjustment_placeholder_kind(layer); !placeholder.empty()) {
+    if (const auto values = adjustment_placeholder_values_text(layer); !values.isEmpty()) {
+      return QObject::tr("%1 adjustment from Photoshop (%2). Patchy cannot apply it yet: it has no effect here and "
+                         "is saved unchanged.")
+          .arg(adjustment_placeholder_display_name(placeholder), values);
+    }
     return QObject::tr("%1 adjustment from Photoshop. Patchy cannot apply it yet: it has no effect here and is "
                        "saved unchanged.")
         .arg(adjustment_placeholder_display_name(placeholder));
@@ -3130,6 +3226,7 @@ QWidget* make_layer_row_widget(const Layer& layer, QListWidgetItem* item, QWidge
     // dialog's order, each with its own eye, an Edit pencil (or a double-click) that opens the
     // dialog on that effect, and a right-click menu. A locked layer keeps the rows read-only.
     const auto& style = layer.layer_style();
+    constexpr QSize kEffectMarkSize(16, 16);
     const bool effects_editable = (effective_lock_flags & kLayerLockAll) != kLayerLockAll;
     const auto locked_tooltip = QObject::tr("The layer is locked, so its layer styles cannot be changed here.");
     const auto row_tooltip = effects_editable ? QString() : locked_tooltip;
@@ -3179,6 +3276,12 @@ QWidget* make_layer_row_widget(const Layer& layer, QListWidgetItem* item, QWidge
       }
     });
     effects_header_layout->addWidget(effects_visibility, 0, Qt::AlignVCenter);
+    // The fx art of the row badge and the footer button, in the slot the effect rows give
+    // their marks (GitHub issue 803), so each effect's name stays under "Layer Styles".
+    auto* effects_mark = new IconMark(simple_icon(QStringLiteral("badge-fx")), kEffectMarkSize, effects_header);
+    effects_mark->setObjectName(QStringLiteral("layerEffectsIcon"));
+    effects_mark->setEnabled(layer_shown && master_on);
+    effects_header_layout->addWidget(effects_mark, 0, Qt::AlignVCenter);
     auto* effects_label = new LayerRowElidingLabel(QObject::tr("Layer Styles"), effects_header);
     effects_label->setObjectName(QStringLiteral("layerEffectsLabel"));
     auto effects_font = effects_label->font();
@@ -3233,6 +3336,14 @@ QWidget* make_layer_row_widget(const Layer& layer, QListWidgetItem* item, QWidge
         }
       });
       entry_layout->addWidget(entry_visibility, 0, Qt::AlignVCenter);
+
+      // The effect's mark, the one the Layer Styles menu and the dialog show (GitHub issue
+      // 803), dimmed with the name. It paints from theme roles, so the rows need no rebuild
+      // on a theme change.
+      auto* entry_mark = new IconMark(layer_style_effect_menu_icon(effect_row.effect), kEffectMarkSize, entry_row);
+      entry_mark->setObjectName(QStringLiteral("layerEffectEntryIcon"));
+      entry_mark->setEnabled(layer_shown && effect_row.enabled && master_on);
+      entry_layout->addWidget(entry_mark, 0, Qt::AlignVCenter);
 
       auto* entry_label = new LayerRowElidingLabel(layer_effect_display_name(effect_row.effect), entry_row);
       entry_label->setObjectName(QStringLiteral("layerEffectEntryLabel"));
@@ -3323,6 +3434,28 @@ private:
 };
 
 }  // namespace
+
+QIcon adjustment_kind_menu_icon(AdjustmentKind kind) {
+  // The part of the thumbnail's 28 px glyph area that holds the symbol, so the symbol is drawn
+  // larger than a whole tile scaled down to a menu icon would show it.
+  constexpr QRectF kShown(3.0, 3.5, 22.0, 22.0);
+  return themed_glyph_icon(QStringLiteral("adjustment-layer-%1").arg(static_cast<int>(kind)), kShown.width(),
+                           &ThemePalette::icon_ink, [kind, kShown](QPainter& painter, const QColor&) {
+                             AdjustmentSettings settings;
+                             settings.kind = kind;
+                             if (kind == AdjustmentKind::Curves) {
+                               // A straight default line says little at this size.
+                               settings.curves.rgb = {{0, 0}, {72, 44}, {184, 212}, {255, 255}};
+                             }
+                             QPainterPath tile;
+                             tile.addRoundedRect(QRectF(QPointF(0.0, 0.0), kShown.size()), 3.0, 3.0);
+                             painter.setClipPath(tile, Qt::IntersectClip);
+                             painter.translate(-kShown.topLeft());
+                             draw_adjustment_thumbnail_background(painter, 28);
+                             draw_adjustment_kind_thumbnail_symbol(painter, settings,
+                                                                   adjustment_kind_thumbnail_accent(kind));
+                           });
+}
 
 void MainWindow::show_layer_drop_hint(QWidget* button) {
   auto* host = button != nullptr ? button->window() : nullptr;
@@ -5578,6 +5711,129 @@ bool MainWindow::insert_duplicated_layer_rows(const std::vector<LayerId>& copy_i
   return true;
 }
 
+bool MainWindow::replace_layer_row_in_place(LayerId id) {
+  if (layer_list_ == nullptr || updating_layer_list_ || panel_refresh_deferral_depth_ > 0 ||
+      !has_active_document() || layer_list_filter_active()) {
+    return false;
+  }
+  const auto started = std::chrono::steady_clock::now();
+  const auto& doc = std::as_const(document());
+  if (layer_list_needs_arrow_column(doc) != layer_list_arrow_column_) {
+    return false;
+  }
+  auto* item = layer_row_item(*layer_list_, id);
+  const auto location = find_layer_location(doc.layers(), id);
+  if (item == nullptr || !location.has_value()) {
+    return false;
+  }
+  const auto& siblings = *location->siblings;
+  const auto index = location->index;
+  const auto& layer = siblings[index];
+  if (layer.kind() == LayerKind::Group) {
+    return false;
+  }
+  // Every row must still name a layer in the document and the rows around this one must be
+  // its neighbours: then nothing was added, removed or moved since the panel was built.
+  for (int row = 0; row < layer_list_->count(); ++row) {
+    const auto row_id = static_cast<LayerId>(layer_list_->item(row)->data(kLayerIdRole).toULongLong());
+    if (doc.find_layer(row_id) == nullptr) {
+      return false;
+    }
+  }
+  const auto row_index = layer_list_->row(item);
+  const auto row_id_at = [this](int row) -> std::optional<LayerId> {
+    if (row < 0 || row >= layer_list_->count()) {
+      return std::nullopt;
+    }
+    return static_cast<LayerId>(layer_list_->item(row)->data(kLayerIdRole).toULongLong());
+  };
+  // The sibling above shows directly above unless it is a folder (its rows end above this one);
+  // the sibling below always shows directly below, since this layer has no rows of its own.
+  if (index + 1 < siblings.size() && siblings[index + 1].kind() != LayerKind::Group &&
+      row_id_at(row_index - 1) != siblings[index + 1].id()) {
+    return false;
+  }
+  if (index > 0 && row_id_at(row_index + 1) != siblings[index - 1].id()) {
+    return false;
+  }
+  // Ancestors outermost first: the rebuild's visibility and lock inheritance.
+  std::vector<LayerId> ancestor_ids;
+  if (!collect_layer_ancestor_groups(doc.layers(), id, ancestor_ids)) {
+    return false;
+  }
+  std::reverse(ancestor_ids.begin(), ancestor_ids.end());
+  const auto depth = static_cast<int>(ancestor_ids.size());
+  if (item->data(kLayerDepthRole).toInt() != depth) {
+    return false;
+  }
+  bool ancestors_visible = true;
+  LayerLockFlags ancestor_lock_flags = kLayerLockNone;
+  for (const auto ancestor_id : ancestor_ids) {
+    const auto* ancestor = doc.find_layer(ancestor_id);
+    if (ancestor == nullptr) {
+      return false;
+    }
+    ancestors_visible = ancestors_visible && ancestor->visible();
+    ancestor_lock_flags = (ancestor_lock_flags | layer_lock_flags(*ancestor)) & kLayerLockAll;
+  }
+  std::optional<LayerId> background_id;
+  if (const auto* background = document_background_layer(); background != nullptr) {
+    background_id = background->id();
+  }
+  LayerListRowSpec row{nullptr,
+                       &layer,
+                       depth,
+                       ancestors_visible,
+                       true,
+                       ancestor_lock_flags,
+                       layer.clipped() && effective_clip_base(siblings, index) != nullptr,
+                       depth == 0 && background_id.has_value() && id == *background_id};
+  const auto active = doc.active_layer_id();
+  const auto edit_target =
+      canvas_ != nullptr ? canvas_->layer_edit_target() : CanvasWidget::LayerEditTarget::Content;
+
+  const auto scroll_value = layer_list_->verticalScrollBar() != nullptr ? layer_list_->verticalScrollBar()->value() : 0;
+  const auto horizontal_scroll_value =
+      layer_list_->horizontalScrollBar() != nullptr ? layer_list_->horizontalScrollBar()->value() : 0;
+  updating_layer_list_ = true;
+  if (auto* list = dynamic_cast<LayerListWidget*>(layer_list_); list != nullptr) {
+    list->cancel_inline_rename();
+  }
+  QSignalBlocker blocker(layer_list_);
+  // The existing item keeps its place and its selection; it takes what a fresh item for the
+  // layer would carry (the rebuild's pass 1 on one parentless item), then a new row widget.
+  std::unique_ptr<QListWidgetItem> fresh(make_layer_list_item(row, active));
+  item->setText(fresh->text());
+  item->setToolTip(fresh->toolTip());
+  item->setCheckState(fresh->checkState());
+  item->setFont(fresh->font());
+  item->setSizeHint(fresh->sizeHint());
+  for (const auto role : {kLayerIdRole, kLayerDepthRole, kLayerIsGroupRole, kLayerGroupExpandedRole}) {
+    item->setData(role, fresh->data(role));
+  }
+  row.item = item;
+  layer_list_->setItemWidget(item, make_layer_list_row_widget(row, active, edit_target, live_text_session_layer_id()));
+  update_layer_target_styles(layer_list_, active, edit_target);
+  updating_layer_list_ = false;
+  restyle_layer_rows(layer_list_);
+  if (auto* list = dynamic_cast<LayerListWidget*>(layer_list_); list != nullptr) {
+    list->refresh_row_widths();
+  }
+  if (auto* scroll_bar = layer_list_->verticalScrollBar(); scroll_bar != nullptr) {
+    scroll_bar->setValue(std::clamp(scroll_value, scroll_bar->minimum(), scroll_bar->maximum()));
+  }
+  if (auto* scroll_bar = layer_list_->horizontalScrollBar(); scroll_bar != nullptr) {
+    scroll_bar->setValue(std::clamp(horizontal_scroll_value, scroll_bar->minimum(), scroll_bar->maximum()));
+  }
+  ++layer_row_replace_count_;
+  std::ostringstream detail;
+  detail << "rows=" << layer_list_->count();
+  log_ui_profile("replace_layer_row_in_place",
+                 std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count(),
+                 detail.str());
+  return true;
+}
+
 std::optional<Rect> MainWindow::layer_thumbnail_crop(const Layer& layer) const {
   // The alpha scan behind the crop is revision-cached in core
   // (visible_alpha_local_bounds), so this stays cheap per rebuild. A crop
@@ -6443,6 +6699,9 @@ void MainWindow::refresh_document_info() {
                    .arg(canvas_->quick_select_size())
                    .arg(canvas_->quick_select_sample_all_layers() ? tr("sample all layers") : tr("active layer"))
                    .arg(canvas_->quick_select_enhance_edge() ? tr("enhance edge") : tr("raw edge"));
+    } else if (current_tool_ == CanvasTool::SelectionBrush) {
+      lines << tr("Size: %1 px").arg(canvas_->selection_brush_size())
+            << tr("Hardness: %1%").arg(canvas_->selection_brush_hardness());
     } else if (current_tool_ == CanvasTool::ObjectSelect) {
       lines << (canvas_->object_select_sample_all_layers() ? tr("Object Selection: sample all layers")
                                                            : tr("Object Selection: active layer"));

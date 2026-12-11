@@ -29,6 +29,8 @@
 #include "ui/modifier_names.hpp"
 #include "ui/qt_geometry.hpp"
 #include "ui/tool_cursors.hpp"
+#include "ui/touchpad_manipulation.hpp"
+#include "ui/wheel_input.hpp"
 
 #include <QApplication>
 #include <QMenu>
@@ -243,6 +245,14 @@ QRegion stroke_samples_dirty_region(const std::vector<QRect>& rects) {
 }  // namespace
 
 bool CanvasWidget::eventFilter(QObject* watched, QEvent* event) {
+  if (event->type() == QEvent::Move || event->type() == QEvent::Resize) {
+    // A child clip_child_to_view keeps inside the view (GitHub issue 795).
+    if (auto* child = qobject_cast<QWidget*>(watched);
+        child != nullptr && child->parentWidget() == this && child->property("patchy.viewClippedChild").toBool()) {
+      apply_view_clip(*child);
+      return false;
+    }
+  }
   // The brush settings menu (GitHub issue 734 follow-ups). Its popup grab keeps every move from
   // the canvas, so the canvas would show no brush until the menu closed. Off the menu and over
   // the canvas, follow the pointer as a hover would and show the canvas cursor as an override
@@ -301,7 +311,7 @@ bool CanvasWidget::eventFilter(QObject* watched, QEvent* event) {
   // harmless since it only shows once the pointer is back over the canvas.
   if ((event->type() == QEvent::KeyPress || event->type() == QEvent::KeyRelease) && isVisible() &&
       !selecting_ && !lassoing_ && !magnetic_lassoing_ && !polygon_lassoing_ && !quick_selecting_ &&
-      !object_selecting_ && !moving_selection_ &&
+      !selection_brushing_ && !object_selecting_ && !moving_selection_ &&
       !spacebar_panning_ && !panning_ && !dragging_transform_) {
     auto* key_event = static_cast<QKeyEvent*>(event);
     if (!key_event->isAutoRepeat() &&
@@ -481,6 +491,10 @@ bool CanvasWidget::event(QEvent* event) {
     event->ignore();
     return false;
   }
+  if (event->type() == QEvent::Show) {
+    // Windows: the window this canvas is shown in takes touchpad contacts from now on.
+    ensure_touchpad_direct_manipulation(this);
+  }
   if (event->type() == QEvent::DevicePixelRatioChange) {
     // The logical scale stays put when the window lands on a differently
     // scaled screen, so the view zoom (per device pixel) changes: refresh the
@@ -502,7 +516,8 @@ bool CanvasWidget::event(QEvent* event) {
     }
     const auto* key_event = static_cast<QKeyEvent*>(event);
     if ((move_layer_selection_gesture_ || gradient_handle_drag_.has_value() || shape_handle_drag_active() ||
-         (tool_ == CanvasTool::Crop && crop_session_active_ && key_event->modifiers() == Qt::NoModifier)) &&
+         (tool_ == CanvasTool::Crop && crop_session_active_ && key_event->modifiers() == Qt::NoModifier) ||
+         selection_brushing_) &&
         key_event->key() == Qt::Key_Escape) {
       event->accept();
       return true;
@@ -584,12 +599,16 @@ double CanvasWidget::wheel_zoom_factor(const QWheelEvent& event) noexcept {
     return 1.0;
   }
   if (wheel_event_is_continuous_scroll(event)) {
-    // A finger scroll is a stream of small deltas: zoom in proportion to travel
-    // (about 175 px doubles) instead of one wheel step per event.
-    constexpr double kContinuousZoomFactorPerPixel = 1.004;
-    return std::pow(kContinuousZoomFactorPerPixel, static_cast<double>(primary_delta));
+    return continuous_scroll_zoom_factor(static_cast<double>(primary_delta));
   }
   return primary_delta > 0 ? 1.1 : 0.9;
+}
+
+double CanvasWidget::continuous_scroll_zoom_factor(double pixels) noexcept {
+  // A finger scroll is a stream of small deltas: zoom in proportion to travel
+  // (about 175 px doubles) instead of one wheel step per event.
+  constexpr double kContinuousZoomFactorPerPixel = 1.004;
+  return std::pow(kContinuousZoomFactorPerPixel, pixels);
 }
 
 bool CanvasWidget::view_gesture_blocked_by_pointer() const noexcept {
@@ -599,11 +618,12 @@ bool CanvasWidget::view_gesture_blocked_by_pointer() const noexcept {
 
 void CanvasWidget::wheelEvent(QWheelEvent* event) {
   if (wheel_trace_enabled()) {
-    std::fprintf(stderr, "[wheel] pixel=(%d,%d) angle=(%d,%d) phase=%d inverted=%d device=%d mods=0x%x\n",
+    // source: what the platform says about the device (0 unknown, 1 mouse wheel, 2 touchpad).
+    std::fprintf(stderr, "[wheel] pixel=(%d,%d) angle=(%d,%d) phase=%d inverted=%d device=%d mods=0x%x source=%d\n",
                  event->pixelDelta().x(), event->pixelDelta().y(), event->angleDelta().x(), event->angleDelta().y(),
                  static_cast<int>(event->phase()), event->inverted() ? 1 : 0,
                  event->pointingDevice() != nullptr ? static_cast<int>(event->pointingDevice()->type()) : -1,
-                 static_cast<unsigned>(event->modifiers()));
+                 static_cast<unsigned>(event->modifiers()), static_cast<int>(current_wheel_source_hint()));
   }
   if (processing_render_wait_active_) {
     // Re-entrant input during a processing wait (see mousePressEvent): a
@@ -628,7 +648,12 @@ void CanvasWidget::wheelEvent(QWheelEvent* event) {
     wheel_modifiers |= Qt::AltModifier;
 #endif
 
-  if (wheel_event_is_continuous_scroll(*event)) {
+  // Windows, X11 and browsers send a touchpad's scroll with no phase, as plain wheel
+  // events (GitHub issue 805): wheel_input.hpp tells those from a mouse wheel's steps.
+  const bool phased_scroll = wheel_event_is_continuous_scroll(*event);
+  const bool unphased_scroll = !phased_scroll && event->phase() == Qt::NoScrollPhase &&
+                               unphased_wheel_event_is_trackpad(*event, scroll_device_);
+  if (phased_scroll || unphased_scroll) {
     // Two-finger scrolling pans freely on both axes at finger speed, whatever the
     // wheel-zoom preference says (pinch is the trackpad's zoom); Alt zooms.
     event->accept();
@@ -642,17 +667,34 @@ void CanvasWidget::wheelEvent(QWheelEvent* event) {
         (swallow_scroll_momentum_ && event->phase() == Qt::ScrollMomentum)) {
       return;
     }
-    const auto delta = !event->pixelDelta().isNull() ? QPointF(event->pixelDelta())
-                                                     : QPointF(event->angleDelta()) / 8.0;
+    const auto delta = unphased_scroll                ? unphased_scroll_pixel_delta(*event)
+                       : !event->pixelDelta().isNull() ? QPointF(event->pixelDelta())
+                                                       : QPointF(event->angleDelta()) / 8.0;
     if (delta.isNull()) {
       return;
     }
+    if (unphased_scroll && event->modifiers().testFlag(Qt::ControlModifier)) {
+      // Where no phase arrives a pinch comes as Ctrl plus the scroll, so this reads the
+      // event's own Ctrl, whatever the modifier style. Windows sends it as whole wheel
+      // notches, which glide like wheel steps; a browser's small deltas zoom as they come.
+      const auto factor = unphased_pinch_zoom_factor(*event, delta);
+      if (event->pixelDelta().isNull() && WheelBurstClassifier::whole_notches(event->angleDelta())) {
+        zoom_at_widget_point_animated(event->position(), factor);
+      } else {
+        zoom_at_widget_point(event->position(), factor);
+      }
+      return;
+    }
+    // A scroll continues from where a wheel step still on its way ends.
+    finish_zoom_animation();
     if ((wheel_modifiers & Qt::AltModifier) != 0) {
-      zoom_at_widget_point(event->position(), wheel_zoom_factor(*event));
+      const auto travel = delta.y() != 0.0 ? delta.y() : delta.x();
+      zoom_at_widget_point(event->position(),
+                           unphased_scroll ? continuous_scroll_zoom_factor(travel) : wheel_zoom_factor(*event));
       return;
     }
     const auto old_pan = pan_;
-    pan_ += delta;
+    pan_ += unphased_scroll ? delta * unphased_scroll_pan_scale() : delta;
     constrain_pan();
     if (pan_ != old_pan) {
       update();
@@ -672,11 +714,19 @@ void CanvasWidget::wheelEvent(QWheelEvent* event) {
     return;
   }
 
-  // Alt+wheel always zooms, in either mode.
+  // Alt+wheel always zooms, in either mode. A wheel step glides to its zoom
+  // (zoom_at_widget_point_animated) and lands where the plain step does.
   if ((wheel_modifiers & Qt::AltModifier) != 0) {
-    zoom_at_widget_point(event->position(), wheel_zoom_factor(*event));
+    zoom_at_widget_point_animated(event->position(), wheel_zoom_factor(*event));
     event->accept();
     return;
+  }
+
+  // Every pan below starts from where a step still on its way ends.
+  const auto zoom_step_wanted = wheel_delta.y() != 0 && wheel_zooms_ &&
+                                (wheel_modifiers & (Qt::ControlModifier | Qt::ShiftModifier)) == 0;
+  if (!zoom_step_wanted) {
+    finish_zoom_animation();
   }
 
   // A sideways-only step (a tilt wheel, or macOS turning Shift+wheel into a horizontal
@@ -702,7 +752,7 @@ void CanvasWidget::wheelEvent(QWheelEvent* event) {
   if (wheel_zooms_) {
     const auto modifiers = wheel_modifiers;
     if ((modifiers & Qt::ControlModifier) == 0 && (modifiers & Qt::ShiftModifier) == 0) {
-      zoom_at_widget_point(event->position(), primary_delta > 0 ? 1.1 : 0.9);
+      zoom_at_widget_point_animated(event->position(), primary_delta > 0 ? 1.1 : 0.9);
       event->accept();
       return;
     }
@@ -730,6 +780,7 @@ void CanvasWidget::wheelEvent(QWheelEvent* event) {
 
 void CanvasWidget::resizeEvent(QResizeEvent* event) {
   QWidget::resizeEvent(event);
+  finish_zoom_animation();
   // A maximized window, a dock opening or closing and a resized float window all re-anchor
   // the view (GitHub issue 241). Hidden tabs too, so they show centered when chosen. Only
   // a view something placed (view_size_ is set): a canvas no command has placed keeps its
@@ -761,6 +812,8 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
     return;
   }
   flush_pending_drag_move();
+  // A press acts on the view the wheel step is heading for, not a frame on the way.
+  finish_zoom_animation();
   if (gradient_pending_commit_.has_value() &&
       (gradient_pending_commit_->new_layer || event->button() != Qt::LeftButton)) {
     // A Gradient Fill layer still on its way (GitHub #714 follow-up) lands before the press
@@ -816,7 +869,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
   // tablet path is excluded here.
   if (event->button() == Qt::RightButton && (event->modifiers() & Qt::AltModifier) != 0 &&
       !handling_tablet_event_ && !edit_locked_ && !spacebar_panning_ && !painting_ && !drawing_shape_ &&
-      !quick_selecting_ && !transforming_layer_ && tool_supports_brush_adjust_drag(tool_)) {
+      !quick_selecting_ && !selection_brushing_ && !transforming_layer_ && tool_supports_brush_adjust_drag(tool_)) {
     begin_brush_adjust_drag(event->pos());
     event->accept();
     return;
@@ -1122,7 +1175,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
       case CanvasTool::MagneticLasso:
       case CanvasTool::MagicWand:
       case CanvasTool::SelectionBrush:
-    case CanvasTool::QuickSelect:
+      case CanvasTool::QuickSelect:
       case CanvasTool::ObjectSelect:
       case CanvasTool::Clone:
       case CanvasTool::PatternStamp:
@@ -1253,7 +1306,8 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
                                          tool_ == CanvasTool::Lasso ||
                                          tool_ == CanvasTool::PolygonLasso ||
                                          tool_ == CanvasTool::MagneticLasso ||
-                                         uses_selection_brush_cursor(tool_) ||
+                                         tool_ == CanvasTool::QuickSelect ||
+                                         tool_ == CanvasTool::SelectionBrush ||
                                          tool_ == CanvasTool::ObjectSelect ||
                                          uses_patch_drag(tool_) ||
                                          tool_ == CanvasTool::Crop ||
@@ -1930,6 +1984,17 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
     }
     emit_info_for_widget_position(event->pos());
     update();
+    return;
+  }
+
+  if (tool_ == CanvasTool::SelectionBrush) {
+    // Paints selection coverage where the pointer goes (canvas_widget_selection_brush.cpp).
+    if (document_ == nullptr || event->button() != Qt::LeftButton) {
+      return;
+    }
+    begin_selection_brush_stroke(document_point, event->modifiers());
+    emit_info_for_widget_position(event->pos());
+    update_tool_cursor();
     return;
   }
 
@@ -3104,6 +3169,15 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
                            : document_point;
     extend_quick_select_stroke(point);
     emit_info_for_widget_position(event->pos());
+  } else if (selection_brushing_) {
+    clear_move_hover_outline();
+    // Every position the platform folded into this event, and every one a coalesced replay
+    // recorded, is its own stroke point (the Wayland drag rule: a stroke keeps its path).
+    for (const auto& position : coalesced_stroke_positions(*event)) {
+      extend_selection_brush_stroke(document_position(position.toPoint()));
+    }
+    extend_selection_brush_stroke(document_point);
+    emit_info_for_widget_position(event->pos());
   } else if (object_selecting_) {
     clear_move_hover_outline();
     extend_object_select(document_point);
@@ -4138,6 +4212,15 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
     return;
   }
 
+  if (selection_brushing_) {
+    extend_selection_brush_stroke(document_position(event->pos()));
+    finish_selection_brush_stroke();
+    emit_info_for_widget_position(event->pos());
+    update_tool_cursor();
+    update();
+    return;
+  }
+
   if (object_selecting_) {
     extend_object_select(document_position(event->pos()));
     finish_object_select(event->pos());
@@ -4548,7 +4631,8 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
       (tool_ == CanvasTool::Move || tool_ == CanvasTool::Marquee ||
        tool_ == CanvasTool::EllipticalMarquee || tool_ == CanvasTool::Lasso ||
        tool_ == CanvasTool::PolygonLasso || tool_ == CanvasTool::MagneticLasso || tool_ == CanvasTool::MagicWand ||
-       uses_selection_brush_cursor(tool_) || tool_ == CanvasTool::ObjectSelect || tool_ == CanvasTool::Clone ||
+       tool_ == CanvasTool::QuickSelect || tool_ == CanvasTool::ObjectSelect ||
+       tool_ == CanvasTool::SelectionBrush || tool_ == CanvasTool::Clone ||
        tool_ == CanvasTool::Healing ||
        tool_ == CanvasTool::Smudge || is_local_adjustment_tool(tool_) || is_type_tool(tool_))) {
     report_status_error(tr("This tool is unavailable in Quick Mask mode"));
@@ -4559,7 +4643,8 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
       (tool_ == CanvasTool::Move || tool_ == CanvasTool::Marquee ||
        tool_ == CanvasTool::EllipticalMarquee || tool_ == CanvasTool::Lasso ||
        tool_ == CanvasTool::PolygonLasso || tool_ == CanvasTool::MagneticLasso || tool_ == CanvasTool::MagicWand ||
-       uses_selection_brush_cursor(tool_) || tool_ == CanvasTool::ObjectSelect || tool_ == CanvasTool::Clone ||
+       tool_ == CanvasTool::QuickSelect || tool_ == CanvasTool::ObjectSelect ||
+       tool_ == CanvasTool::SelectionBrush || tool_ == CanvasTool::Clone ||
        tool_ == CanvasTool::Healing ||
        tool_ == CanvasTool::Smudge || is_local_adjustment_tool(tool_) || is_type_tool(tool_))) {
     report_status_error(tr("This tool is unavailable while editing a Smart Filter mask"));
@@ -4699,6 +4784,17 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
   if (patch_tool_dragging_ && event->key() == Qt::Key_Escape) {
     // Same contract as the spot-heal cancel: nothing was written yet.
     cancel_patch_tool_drag();
+    update();
+    event->accept();
+    return;
+  }
+
+  if (selection_brushing_ && event->key() == Qt::Key_Escape) {
+    // The stroke joins the selection on release, so nothing has changed yet: drop it.
+    restore_selection_before_edit();
+    clear_selection_before_edit();
+    cancel_selection_brush_stroke();
+    update_tool_cursor();
     update();
     event->accept();
     return;
@@ -5360,7 +5456,7 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
                                 move_drag_pending_ || drawing_shape_ ||
                                 dragging_transform_ || selecting_ || lassoing_ || magnetic_lassoing_ ||
                                 polygon_lassoing_ || moving_selection_ || quick_selecting_ || object_selecting_ ||
-                                spot_healing_stroke_active_ || patch_tool_dragging_;
+                                selection_brushing_ || spot_healing_stroke_active_ || patch_tool_dragging_;
     const auto movable_ids = gesture_active ? std::vector<LayerId>{} : movable_layer_ids();
     if (!delta.isNull() && !movable_ids.empty()) {
       if (!event->isAutoRepeat() || layer_nudge_hold_key_ != event->key() || layer_nudge_hold_token_ == 0) {
@@ -5708,10 +5804,11 @@ void CanvasWidget::cancel_pointer_gestures() {
   pending_stroke_positions_.clear();
   context_press_pos_.reset();
   cancel_move_layer_selection();
-  if (selecting_ || lassoing_ || quick_selecting_ || moving_selection_ ||
+  if (selecting_ || lassoing_ || quick_selecting_ || selection_brushing_ || moving_selection_ ||
       marquee_resize_handle_ != TransformHandle::None) {
     restore_selection_before_edit();
   }
+  cancel_selection_brush_stroke();
   selecting_ = lassoing_ = quick_selecting_ = moving_selection_ = false;
   cancel_object_select();
   marquee_resize_handle_ = TransformHandle::None;
@@ -5888,6 +5985,11 @@ bool CanvasWidget::run_airbrush_tick() {
 }
 
 void CanvasWidget::timerEvent(QTimerEvent* event) {
+  if (event->timerId() == zoom_animation_timer_.timerId()) {
+    advance_zoom_animation();
+    event->accept();
+    return;
+  }
   if (event->timerId() == toning_tail_timer_.timerId()) {
     toning_tail_timer_.stop();
     paint_toning_tail();
@@ -6117,7 +6219,8 @@ bool CanvasWidget::selection_temporary_move_available(QPoint widget_position) co
   }
   // A gesture in progress keeps its presses: a Polygonal or Magnetic trace places points.
   if (selecting_ || lassoing_ || polygon_lassoing_ || magnetic_lassoing_ || quick_selecting_ || object_selecting_ ||
-      moving_selection_ || patch_tool_dragging_ || marquee_resize_handle_ != TransformHandle::None) {
+      selection_brushing_ || moving_selection_ || patch_tool_dragging_ ||
+      marquee_resize_handle_ != TransformHandle::None) {
     return false;
   }
   // A committed marquee's resize handles keep their grab, as the Move tool's box corners and

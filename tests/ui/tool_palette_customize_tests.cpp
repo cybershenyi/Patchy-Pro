@@ -1063,7 +1063,7 @@ void ui_tool_palette_separators_can_be_hidden() {
       // Crop beside Wand and Brush under it.
       auto without_lasso = customization;
       without_lasso.hidden_tools = {QStringLiteral("tools.lasso"), QStringLiteral("tools.polygonal_lasso"),
-                                    QStringLiteral("tools.magnetic_lasso")};
+                                    QStringLiteral("tools.magnetic_lasso"), QStringLiteral("tools.selection_brush")};
       window.apply_tool_palette_customization(without_lasso);
       settle();
       CHECK(!lasso->isVisible());
@@ -1941,6 +1941,8 @@ void ui_tool_group_plain_letter_walks_without_shift() {
     press(Qt::Key_L);
     CHECK(canvas->tool() == CanvasTool::MagneticLasso);
     press(Qt::Key_L);
+    CHECK(canvas->tool() == CanvasTool::SelectionBrush);
+    press(Qt::Key_L);
     CHECK(canvas->tool() == CanvasTool::Lasso);
     press(Qt::Key_L, Qt::ShiftModifier);
     CHECK(canvas->tool() == CanvasTool::MagneticLasso);
@@ -2392,6 +2394,217 @@ void ui_tool_flyout_hover_waits_for_wayland_input_serial() {
   QObject::disconnect(connection);
   QCursor::setPos(off_button);
   window.apply_tool_palette_preferences(patchy::ui::ToolbarIconSize::Normal, patchy::ui::ToolFlyoutOpenMode::Hold);
+}
+
+// GitHub issue 799: on Wayland the Leave a tool group button is owed when its flyout opens
+// arrives after the flyout is up. A pointer that is still moving has sent moves to the menu by
+// then, so Qt hands that Leave to the menu, and every such button kept its hover box (seen on
+// KWin with one pointer move a millisecond; docs/tool-flyouts.md). The offscreen platform sends
+// the Leave at once, so the test stands in for the lost one: it marks the button as under the
+// mouse again once its flyout is open. Sweeping down the palette in Hover mode (each flyout
+// handing over to the next group's) then leaves the box on the button under the pointer only,
+// and on none once the pointer is off the palette; the same after a flyout opened by a press
+// closes with the pointer somewhere else, and a stale box goes when the pointer enters another
+// group's button.
+void ui_tool_flyout_leaves_hover_only_under_the_pointer() {
+  CustomizationSettingsGuard settings_guard;
+  auto&& [window, canvas] = ShownWindowFixture{};
+  window.activateWindow();
+  settle();
+  CHECK(window.isActiveWindow());
+  auto* palette = tool_palette(window);
+  if (palette == nullptr) {
+    return;
+  }
+  const std::vector<QToolButton*> sweep = {
+      button_named(window, "lassoToolButton"), button_named(window, "wandToolButton"),
+      button_named(window, "cropToolButton"), button_named(window, "brushToolButton"),
+      button_named(window, "eraserToolButton")};
+  require_action(window, "toolMoveAction")->trigger();
+  settle();
+  // The palette buttons Qt holds as under the mouse: the ones drawn with the hover box.
+  const auto hovered = [&] {
+    QStringList names;
+    for (const auto* button : palette->findChildren<QToolButton*>()) {
+      if (button->isVisible() && button->underMouse()) {
+        names.push_back(button->objectName());
+      }
+    }
+    names.sort();
+    return names.join(QLatin1Char(','));
+  };
+  const auto center = [](const QWidget* widget) { return widget->mapToGlobal(widget->rect().center()); };
+  // The Leave that went to the menu: the button still counts as under the mouse.
+  const auto miss_the_leave = [](QToolButton* button) {
+    button->setAttribute(Qt::WA_UnderMouse, true);
+    button->update();
+  };
+  const QPoint off_palette = window.mapToGlobal(QPoint(window.width() / 2, window.height() / 2));
+  // A real pointer keeps moving: a move arrives between one flyout closing and the next opening.
+  std::vector<QMetaObject::Connection> connections;
+  for (auto* button : sweep) {
+    connections.push_back(QObject::connect(button->menu(), &QMenu::aboutToHide, button->menu(), [] {
+      QCursor::setPos(QCursor::pos() + QPoint(0, 1));
+    }));
+  }
+  QCursor::setPos(off_palette);
+  process_events_for(100);
+  CHECK(hovered().isEmpty());
+
+  // Hover: down the palette, group to group.
+  window.apply_tool_palette_preferences(patchy::ui::ToolbarIconSize::Normal, patchy::ui::ToolFlyoutOpenMode::Hover);
+  {
+    std::size_t awaited = 0;
+    std::vector<QString> hovered_while_open;
+    QTimer driver;
+    driver.setInterval(20);
+    QObject::connect(&driver, &QTimer::timeout, &driver, [&] {
+      if (awaited >= sweep.size()) {
+        return;
+      }
+      auto* button = sweep[awaited];
+      auto* menu = button->menu();
+      if (!menu->isVisible() || QApplication::activePopupWidget() != menu) {
+        return;
+      }
+      hovered_while_open.push_back(hovered());
+      miss_the_leave(button);
+      // Small moves on the button while its flyout is open, then on to the next group.
+      QCursor::setPos(center(button) + QPoint(1, 1));
+      ++awaited;
+      if (awaited < sweep.size()) {
+        QCursor::setPos(center(sweep[awaited]));
+        return;
+      }
+      // As Escape does: the flyout closes with the pointer still on its button.
+      menu->close();
+    });
+    // Which flyouts opened and closed, for a sweep that stops (on macOS a hand-over once
+    // stopped at the first flyout: no window was active after it closed).
+    QStringList shown_and_hidden;
+    std::vector<QMetaObject::Connection> trace_connections;
+    for (auto* button : sweep) {
+      const QString name = button->objectName();
+      trace_connections.push_back(QObject::connect(button->menu(), &QMenu::aboutToShow, button->menu(),
+                                                   [&, name] { shown_and_hidden.push_back(QStringLiteral("show ") + name); }));
+      trace_connections.push_back(QObject::connect(button->menu(), &QMenu::aboutToHide, button->menu(),
+                                                   [&, name] { shown_and_hidden.push_back(QStringLiteral("hide ") + name); }));
+    }
+    driver.start();
+    QCursor::setPos(center(sweep.front()));
+    const bool swept = process_events_until(
+        [&] { return awaited == sweep.size() && QApplication::activePopupWidget() == nullptr; }, 10000);
+    for (const auto& connection : trace_connections) {
+      QObject::disconnect(connection);
+    }
+    if (!swept) {
+      std::cerr << "hover sweep stopped after " << awaited << " of " << sweep.size()
+                << " flyouts, active window: " << (QApplication::activeWindow() != nullptr ? "yes" : "none")
+                << ", flyouts: " << shown_and_hidden.join(QStringLiteral(", ")).toStdString() << '\n';
+    }
+    CHECK(swept);
+    driver.stop();
+    settle();
+    // The pictures first, so a failing run still shows what was lit.
+    QCursor::setPos(center(sweep.back()));
+    process_events_for(100);
+    const bool no_popup_left = QApplication::activePopupWidget() == nullptr;
+    const QString lit_on_last_button = hovered();
+    (void)capture_widget_artifact("ui_tool_flyout_hover_sweep_pointer_on_last_button", *palette);
+    QCursor::setPos(off_palette);
+    process_events_for(100);
+    const QString lit_off_palette = hovered();
+    (void)capture_widget_artifact("ui_tool_flyout_hover_sweep_pointer_off_palette", *palette);
+    if (lit_on_last_button != sweep.back()->objectName()) {
+      std::cerr << "pointer on " << sweep.back()->objectName().toStdString() << ", lit: "
+                << lit_on_last_button.toStdString() << '\n';
+    }
+    if (!lit_off_palette.isEmpty()) {
+      std::cerr << "pointer off the palette, lit: " << lit_off_palette.toStdString() << '\n';
+    }
+    CHECK(hovered_while_open.size() == sweep.size());
+    for (std::size_t index = 0; index < hovered_while_open.size(); ++index) {
+      // While a group's flyout is open no other button is lit.
+      const auto& names = hovered_while_open[index];
+      if (!names.isEmpty() && names != sweep[index]->objectName()) {
+        std::cerr << "hover flyout " << sweep[index]->objectName().toStdString() << " open, lit: "
+                  << names.toStdString() << '\n';
+      }
+    }
+    for (std::size_t index = 0; index < hovered_while_open.size(); ++index) {
+      const auto& names = hovered_while_open[index];
+      CHECK(names.isEmpty() || names == sweep[index]->objectName());
+    }
+    CHECK(no_popup_left);
+    CHECK(lit_on_last_button == sweep.back()->objectName());
+    CHECK(lit_off_palette.isEmpty());
+    // Start the next part clean, whatever was left lit.
+    for (auto* button : palette->findChildren<QToolButton*>()) {
+      button->setAttribute(Qt::WA_UnderMouse, false);
+    }
+  }
+
+  // Click and Click and hold: the flyout opens from a press, the pointer crosses onto the menu
+  // and ends on another group's button when the flyout closes.
+  for (const auto mode : {patchy::ui::ToolFlyoutOpenMode::Click, patchy::ui::ToolFlyoutOpenMode::Hold}) {
+    window.apply_tool_palette_preferences(patchy::ui::ToolbarIconSize::Normal, mode);
+    auto* opened = sweep[0];
+    auto* other = sweep[2];
+    QCursor::setPos(center(opened));
+    process_events_for(100);
+    CHECK(hovered() == opened->objectName());
+    bool closed = false;
+    QTimer::singleShot(0, opened->menu(), [&] {
+      auto* menu = opened->menu();
+      process_events_until([&] { return menu->isVisible(); }, 1000);
+      miss_the_leave(opened);
+      QCursor::setPos(center(opened) + QPoint(1, 1));
+      process_events_for(50);
+      QCursor::setPos(menu->geometry().center());
+      process_events_for(50);
+      miss_the_leave(opened);
+      QCursor::setPos(center(other));
+      process_events_for(50);
+      menu->close();
+      closed = true;
+    });
+    // What the press (Click) or the hold timer (Click and hold) calls.
+    opened->showMenu();
+    CHECK(closed);
+    settle();
+    QCursor::setPos(center(other) + QPoint(1, 1));
+    process_events_for(100);
+    if (hovered() != other->objectName()) {
+      std::cerr << "flyout closed with the pointer on " << other->objectName().toStdString() << ", lit: "
+                << hovered().toStdString() << '\n';
+    }
+    CHECK(hovered() == other->objectName());
+    QCursor::setPos(off_palette);
+    process_events_for(100);
+    CHECK(hovered().isEmpty());
+    for (auto* button : palette->findChildren<QToolButton*>()) {
+      button->setAttribute(Qt::WA_UnderMouse, false);
+    }
+  }
+
+  // A box left on by anything else goes when the pointer enters a tool group's button.
+  {
+    auto* stale = sweep[3];
+    miss_the_leave(stale);
+    CHECK(hovered() == stale->objectName());
+    QCursor::setPos(center(sweep[1]));
+    process_events_for(100);
+    CHECK(hovered() == sweep[1]->objectName());
+    QCursor::setPos(off_palette);
+    process_events_for(100);
+    CHECK(hovered().isEmpty());
+  }
+
+  for (const auto& connection : connections) {
+    QObject::disconnect(connection);
+  }
+  window.apply_tool_palette_preferences(patchy::ui::ToolbarIconSize::Normal, patchy::ui::ToolFlyoutOpenMode::Hold);
+  QCursor::setPos(off_palette);
 }
 
 // patchy.ui.toolPalette reads and sets the choice (any subset of keys), applies it live and
@@ -4449,6 +4662,14 @@ std::vector<patchy::test::TestCase> tool_palette_customize_tests() {
        ui_tool_flyout_hover_waits_for_wayland_input_serial},
       {"ui_layer_footer_optional_buttons_start_hidden",
        ui_layer_footer_optional_buttons_start_hidden},
+      {"ui_tool_palette_dialog_lists_every_palette_tool", ui_tool_palette_dialog_lists_every_palette_tool},
+      {"ui_preferences_opens_customize_tool_palette", ui_preferences_opens_customize_tool_palette},
+      {"ui_tool_group_plain_letter_walks_without_shift", ui_tool_group_plain_letter_walks_without_shift},
+      {"ui_tool_palette_footer_items_hide_and_preview", ui_tool_palette_footer_items_hide_and_preview},
+      {"ui_tool_flyout_open_modes_click_and_hover", ui_tool_flyout_open_modes_click_and_hover},
+      {"ui_tool_flyout_hover_waits_for_wayland_input_serial", ui_tool_flyout_hover_waits_for_wayland_input_serial},
+      {"ui_tool_flyout_leaves_hover_only_under_the_pointer", ui_tool_flyout_leaves_hover_only_under_the_pointer},
+      {"ui_layer_footer_optional_buttons_start_hidden", ui_layer_footer_optional_buttons_start_hidden},
       {"ui_layer_footer_move_and_merge_buttons_follow_modifiers",
        ui_layer_footer_move_and_merge_buttons_follow_modifiers},
       {"ui_layer_footer_merge_visible_and_rasterize_buttons",

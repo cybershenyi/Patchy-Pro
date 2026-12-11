@@ -20,6 +20,8 @@
 #include "ui/contour_manager_dialog.hpp"
 #include "ui/dialog_utils.hpp"
 #include "ui/gradient_stops_editor.hpp"
+#include "ui/action_icons.hpp"
+#include "ui/layer_menu_icons.hpp"
 #include "ui/modifier_names.hpp"
 #include "ui/pattern_library.hpp"
 #include "ui/pattern_manager_dialog.hpp"
@@ -2061,6 +2063,8 @@ std::optional<LayerStyleSettings> request_layer_style_settings(
   };
 
   auto* blending_group = new QGroupBox(QObject::tr("Blending Options"), controls);
+  // The badge a layer row shows for custom blending (GitHub issue 803).
+  set_page_title_icon(blending_group, simple_icon(QStringLiteral("badge-blending")));
   auto* blending_form = new QFormLayout(blending_group);
   auto* blend = new QComboBox(blending_group);
   blend->setObjectName(QStringLiteral("layerStyleBlendModeCombo"));

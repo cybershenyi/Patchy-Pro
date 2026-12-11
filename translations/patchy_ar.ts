@@ -367,14 +367,6 @@
         <translation>استعادة صورة البطاقة الافتراضية (03 C)</translation>
     </message>
     <message>
-        <source>%1
-
-Apply this artwork to this card only. Use it only if you have permission.</source>
-        <translation>%1
-
-طبّق هذه الصورة على هذه البطاقة فقط. لا تستخدمها إلا إذا كان لديك إذن بذلك.</translation>
-    </message>
-    <message>
         <source>Card themes…</source>
         <translation>سمات البطاقات…</translation>
     </message>
@@ -393,14 +385,6 @@ Apply this artwork to this card only. Use it only if you have permission.</sourc
     <message>
         <source>Replace card face</source>
         <translation>استبدال صورة البطاقة</translation>
-    </message>
-    <message>
-        <source>Source: %1
-
-Download only artwork you have permission to use. Continuing downloads, validates and imports the ZIP on this device. No cards are changed automatically.</source>
-        <translation>المصدر: %1
-
-نزّل فقط الصور التي لديك إذن لاستخدامها. يؤدي المتابعة إلى تنزيل ملف ZIP والتحقق منه واستيراده على هذا الجهاز. لن تتغيّر البطاقات تلقائيًا.</translation>
     </message>
     <message>
         <source>Download and import</source>
@@ -433,6 +417,22 @@ Download only artwork you have permission to use. Continuing downloads, validate
     <message>
         <source>Avatar style changed. Reopen the dealer board to see the update.</source>
         <translation>تم تغيير نمط الصورة الرمزية. أعد فتح لوحة الموزع لرؤية التحديث.</translation>
+    </message>
+    <message>
+        <source>%1
+
+Apply this artwork to this card only. Use it only if you have permission.</source>
+        <translation>%1
+
+طبّق هذه الصورة على هذه البطاقة فقط. لا تستخدمها إلا إذا كان لديك إذن بذلك.</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Continuing downloads, validates and imports the ZIP on this device. No cards are changed automatically.</source>
+        <translation>المصدر: %1
+
+نزّل فقط الصور التي لديك إذن لاستخدامها. يؤدي المتابعة إلى تنزيل ملف ZIP والتحقق منه واستيراده على هذا الجهاز. لن تتغيّر البطاقات تلقائيًا.</translation>
     </message>
 </context>
 <context>
@@ -3608,24 +3608,8 @@ Download only artwork you have permission to use. Continuing downloads, validate
         <translation>هذه النسخة من Patchy لا تستطيع فك ترميز صور HEIC.</translation>
     </message>
     <message>
-        <source>This build of Patchy cannot decode HEIC images because the system&apos;s libheif library is not installed. Install it and try again.
-Debian/Ubuntu: sudo apt install libheif1
-Fedora: sudo dnf install libheif</source>
-        <translation>هذه النسخة من Patchy لا تستطيع فك ترميز صور HEIC لأن مكتبة libheif الخاصة بالنظام غير مثبتة. ثبّتها وحاول مجددا.
-Debian/Ubuntu: sudo apt install libheif1
-Fedora: sudo dnf install libheif</translation>
-    </message>
-    <message>
         <source>This build of Patchy cannot decode HEIC images because the installed libheif library is too old. Patchy needs libheif 1.12 or newer.</source>
         <translation>هذه النسخة من Patchy لا تستطيع فك ترميز صور HEIC لأن مكتبة libheif المثبتة قديمة جدا. يحتاج Patchy إلى libheif 1.12 أو أحدث.</translation>
-    </message>
-    <message>
-        <source>The system&apos;s libheif library has no HEVC decoder plug-in, so Patchy cannot decode HEIC images. Install it and try again.
-Debian/Ubuntu: sudo apt install libheif-plugin-libde265
-Fedora (RPM Fusion): sudo dnf install libheif-freeworld</source>
-        <translation>مكتبة libheif الخاصة بالنظام ليس فيها إضافة مفكك ترميز HEVC، لذا لا يستطيع Patchy فك ترميز صور HEIC. ثبّتها وحاول مجددا.
-Debian/Ubuntu: sudo apt install libheif-plugin-libde265
-Fedora (RPM Fusion): sudo dnf install libheif-freeworld</translation>
     </message>
     <message>
         <source>Unable to decode this HEIC image. HEIC decoding needs the Flatpak codec extension; install it with: flatpak install --user flathub org.freedesktop.Platform.codecs-extra//25.08-extra</source>
@@ -5066,10 +5050,6 @@ Fedora (RPM Fusion): sudo dnf install libheif-freeworld</translation>
     <message>
         <source>Invalid PSD layer channel length</source>
         <translation>طول قناة طبقة PSD غير صالح</translation>
-    </message>
-    <message>
-        <source>Some adjustment layers use kinds Patchy cannot apply yet (such as Photoshop&apos;s Color and Vibrance). They have no effect here and are saved unchanged.</source>
-        <translation>تستخدم بعض طبقات الضبط أنواعا لا يستطيع Patchy تطبيقها بعد (مثل &quot;اللون والحيوية&quot; في Photoshop). لا تأثير لها هنا، وتحفظ دون تغيير.</translation>
     </message>
     <message>
         <source>Invalid PSD layer and mask information length</source>
@@ -7713,13 +7693,6 @@ Fedora (RPM Fusion): sudo dnf install libheif-freeworld</translation>
     <message>
         <source>No to &amp;All</source>
         <translation>لا للكل (&amp;A)</translation>
-    </message>
-    <message>
-        <source>%1 already exists.
-Do you want to replace it?</source>
-        <extracomment>Save dialog: the typed name got the picked file type&apos;s extension and that file exists</extracomment>
-        <translation>الملف %1 موجود بالفعل.
-هل تريد استبداله؟</translation>
     </message>
     <message>
         <source>Patchy</source>
@@ -11847,14 +11820,6 @@ Do you want to replace it?</source>
         <translation>ملاحظات الاستيراد</translation>
     </message>
     <message>
-        <source>%1
-
-%2</source>
-        <translation>%1
-
-%2</translation>
-    </message>
-    <message>
         <source>Open failed</source>
         <translation>فشل الفتح</translation>
     </message>
@@ -12035,12 +12000,6 @@ Do you want to replace it?</source>
     <message>
         <source>%1 by folder</source>
         <translation>%1 بسبب المجلد</translation>
-    </message>
-    <message>
-        <source>%1
-Mixed selection</source>
-        <translation>%1
-تحديد مختلط</translation>
     </message>
     <message>
         <source>Pixel Layer</source>
@@ -12229,18 +12188,6 @@ Mixed selection</source>
     <message>
         <source> raster preview</source>
         <translation> معاينة نقطية</translation>
-    </message>
-    <message>
-        <source>%1
-Font: %2, %3 pt%4
-Color: %5
-Flow: %6
-%7</source>
-        <translation>%1
-الخط: %2، %3 pt%4
-اللون: %5
-انسياب النص: %6
-%7</translation>
     </message>
     <message>
         <source>, %1</source>
@@ -13658,20 +13605,8 @@ Flow: %6
         <translation>ملفات لوحات الألوان (*.pal *.gpl *.hex *.act *.aco *.ase *.bmp);;كل الملفات (*)</translation>
     </message>
     <message>
-        <source>Could not load the palette file.
-%1</source>
-        <translation>تعذر تحميل ملف لوحة الألوان.
-%1</translation>
-    </message>
-    <message>
         <source>From file: %1</source>
         <translation>من ملف: %1</translation>
-    </message>
-    <message>
-        <source>%1
-RGB: %2, %3, %4</source>
-        <translation>%1
-RGB: %2, %3, %4</translation>
     </message>
     <message>
         <source>Set Name</source>
@@ -13700,12 +13635,6 @@ RGB: %2, %3, %4</translation>
     <message>
         <source>GIMP Palette (*.gpl);;Hex Colors (*.hex);;JASC Palette (*.pal);;Adobe Color Table (*.act);;Adobe Color Swatches (*.aco);;PNG Swatch Strip (*.png)</source>
         <translation>لوحة ألوان GIMP (*.gpl);;ألوان Hex (*.hex);;لوحة ألوان JASC (*.pal);;جدول ألوان Adobe (*.act);;عينات ألوان Adobe (*.aco);;شريط عينات PNG (*.png)</translation>
-    </message>
-    <message>
-        <source>Could not save the palette file.
-%1</source>
-        <translation>تعذر حفظ ملف لوحة الألوان.
-%1</translation>
     </message>
     <message>
         <source>Collapse panel</source>
@@ -16607,12 +16536,6 @@ RGB: %2, %3, %4</translation>
         <translation>خيارات إظهار العناصر الإضافية</translation>
     </message>
     <message>
-        <source>View &gt; Extras shows and hides the items ticked here.
-Each item&apos;s own View setting still applies.</source>
-        <translation>الأمر عرض &gt; العناصر الإضافية يظهر العناصر المؤشر عليها هنا ويخفيها.
-ويبقى إعداد العرض الخاص بكل عنصر ساريا.</translation>
-    </message>
-    <message>
         <source>Filters</source>
         <translation>المرشحات</translation>
     </message>
@@ -17262,18 +17185,6 @@ Each item&apos;s own View setting still applies.</source>
         <translation>File %1   Scratch %2   CPU %3%   RAM %4 MB</translation>
     </message>
     <message>
-        <source>File: %1
-Scratch folder: %2
-Recovery folder: %3
-Patchy temporary and recovery files: %4
-Disk space available: %5</source>
-        <translation>File: %1
-Scratch folder: %2
-Recovery folder: %3
-Patchy temporary and recovery files: %4
-Disk space available: %5</translation>
-    </message>
-    <message>
         <source>Big Bang</source>
         <translation>Big Bang</translation>
     </message>
@@ -17714,15 +17625,6 @@ Disk space available: %5</translation>
         <translation>يحتوي هذا الملف على طبقات نص أو شكل أو تعبئة أو ضبط أو على أنماط طبقة. الألوان المخزنة فيها تحتفظ بقيمها من الملف: يحول &quot;%1&quot; البكسلات فقط.</translation>
     </message>
     <message>
-        <source>&apos;%1&apos; opened with notes:
-
-%2</source>
-        <extracomment>%1 is a file name; keep it in quotes. %2 is the list of notes.</extracomment>
-        <translation>تم فتح &quot;%1&quot; مع ملاحظات:
-
-%2</translation>
-    </message>
-    <message>
         <source>same design, newer release</source>
         <extracomment>Beside a suggested font in the Missing Fonts dialog&apos;s font list: why it is suggested. The font is a later release of the missing font, by the same maker (Myriad Pro for Myriad).</extracomment>
         <translation>التصميم نفسه، إصدار أحدث</translation>
@@ -17780,6 +17682,146 @@ Disk space available: %5</translation>
     <message>
         <source>Remove from OneDrag</source>
         <translation>إزالة من OneDrag</translation>
+    </message>
+    <message>
+        <source>Some PDF text used a font with no Unicode mapping and could not be recovered as text (%1).</source>
+        <extracomment>%1 lists the names of the fonts as the PDF file gives them, separated by commas.</extracomment>
+        <translation>بعض نص PDF استخدم خطا بلا تعيين Unicode وتعذر استرداده كنص (%1).</translation>
+    </message>
+    <message>
+        <source>Some adjustment layers use kinds Patchy cannot apply yet (such as Photoshop&apos;s Color and Vibrance, Clarity and Dehaze, or Grain). They have no effect here and are saved unchanged.</source>
+        <translation>تستخدم بعض طبقات الضبط أنواعا لا يستطيع Patchy تطبيقها بعد (مثل &quot;اللون والحيوية&quot; أو &quot;الوضوح وإزالة الضباب&quot; أو &quot;الحبيبات&quot; في Photoshop). لا تأثير لها هنا، وتحفظ دون تغيير.</translation>
+    </message>
+    <message>
+        <source>Clarity and Dehaze</source>
+        <translation>الوضوح وإزالة الضباب</translation>
+    </message>
+    <message>
+        <source>Grain</source>
+        <translation>الحبيبات</translation>
+    </message>
+    <message>
+        <source>Clarity %1, Dehaze %2</source>
+        <translation>الوضوح %1، إزالة الضباب %2</translation>
+    </message>
+    <message>
+        <source>Amount %1, Size %2, Roughness %3</source>
+        <translation>المقدار %1، الحجم %2، الخشونة %3</translation>
+    </message>
+    <message>
+        <source>Temperature %1, Tint %2, Vibrance %3, Saturation %4</source>
+        <translation>درجة الحرارة %1، الصبغة الثانوية %2، الحيوية %3، التشبع %4</translation>
+    </message>
+    <message>
+        <source>%1 adjustment from Photoshop (%2). Patchy cannot apply it yet: it has no effect here and is saved unchanged.</source>
+        <translation>ضبط %1 من Photoshop (%2). لا يستطيع Patchy تطبيقه بعد: لا تأثير له هنا ويتم حفظه دون تغيير.</translation>
+    </message>
+    <message>
+        <source>Temperature</source>
+        <translation>درجة الحرارة</translation>
+    </message>
+    <message>
+        <source>Vibrance: vibrance %1, saturation %2, temperature %3, tint %4</source>
+        <translation>الحيوية: الحيوية %1، التشبع %2، درجة الحرارة %3، الصبغة الثانوية %4</translation>
+    </message>
+    <message>
+        <source>This build of Patchy cannot decode HEIC images because the system&apos;s libheif library is not installed. Install it and try again.
+Debian/Ubuntu: sudo apt install libheif1
+Fedora: sudo dnf install libheif</source>
+        <translation>هذه النسخة من Patchy لا تستطيع فك ترميز صور HEIC لأن مكتبة libheif الخاصة بالنظام غير مثبتة. ثبّتها وحاول مجددا.
+Debian/Ubuntu: sudo apt install libheif1
+Fedora: sudo dnf install libheif</translation>
+    </message>
+    <message>
+        <source>The system&apos;s libheif library has no HEVC decoder plug-in, so Patchy cannot decode HEIC images. Install it and try again.
+Debian/Ubuntu: sudo apt install libheif-plugin-libde265
+Fedora (RPM Fusion): sudo dnf install libheif-freeworld</source>
+        <translation>مكتبة libheif الخاصة بالنظام ليس فيها إضافة مفكك ترميز HEVC، لذا لا يستطيع Patchy فك ترميز صور HEIC. ثبّتها وحاول مجددا.
+Debian/Ubuntu: sudo apt install libheif-plugin-libde265
+Fedora (RPM Fusion): sudo dnf install libheif-freeworld</translation>
+    </message>
+    <message>
+        <source>Tint</source>
+        <comment>white balance</comment>
+        <translation>الصبغة الثانوية</translation>
+    </message>
+    <message>
+        <source>%1 already exists.
+Do you want to replace it?</source>
+        <extracomment>Save dialog: the typed name got the picked file type&apos;s extension and that file exists</extracomment>
+        <translation>الملف %1 موجود بالفعل.
+هل تريد استبداله؟</translation>
+    </message>
+    <message>
+        <source>File: %1
+Scratch folder: %2
+Recovery folder: %3
+Patchy temporary and recovery files: %4
+Disk space available: %5</source>
+        <translation>File: %1
+Scratch folder: %2
+Recovery folder: %3
+Patchy temporary and recovery files: %4
+Disk space available: %5</translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; opened with notes:
+
+%2</source>
+        <extracomment>%1 is a file name; keep it in quotes. %2 is the list of notes.</extracomment>
+        <translation>تم فتح &quot;%1&quot; مع ملاحظات:
+
+%2</translation>
+    </message>
+    <message>
+        <source>%1
+
+%2</source>
+        <translation>%1
+
+%2</translation>
+    </message>
+    <message>
+        <source>%1
+Mixed selection</source>
+        <translation>%1
+تحديد مختلط</translation>
+    </message>
+    <message>
+        <source>%1
+Font: %2, %3 pt%4
+Color: %5
+Flow: %6
+%7</source>
+        <translation>%1
+الخط: %2، %3 pt%4
+اللون: %5
+انسياب النص: %6
+%7</translation>
+    </message>
+    <message>
+        <source>Could not load the palette file.
+%1</source>
+        <translation>تعذر تحميل ملف لوحة الألوان.
+%1</translation>
+    </message>
+    <message>
+        <source>%1
+RGB: %2, %3, %4</source>
+        <translation>%1
+RGB: %2, %3, %4</translation>
+    </message>
+    <message>
+        <source>Could not save the palette file.
+%1</source>
+        <translation>تعذر حفظ ملف لوحة الألوان.
+%1</translation>
+    </message>
+    <message>
+        <source>View &gt; Extras shows and hides the items ticked here.
+Each item&apos;s own View setting still applies.</source>
+        <translation>الأمر عرض &gt; العناصر الإضافية يظهر العناصر المؤشر عليها هنا ويخفيها.
+ويبقى إعداد العرض الخاص بكل عنصر ساريا.</translation>
     </message>
 </context>
 <context>
@@ -22031,6 +22073,26 @@ Disk space available: %5</translation>
         <source>Cancelled the path transform</source>
         <translation>تم إلغاء تحويل المسار</translation>
     </message>
+    <message>
+        <source>Size: %1 px  Hardness: %2%</source>
+        <translation>الحجم: %1 px  الصلابة: %2%</translation>
+    </message>
+    <message>
+        <source>Selection Brush subtracted from the selection</source>
+        <translation>طرحت فرشاة التحديد من التحديد</translation>
+    </message>
+    <message>
+        <source>Selection Brush added to the selection</source>
+        <translation>أضافت فرشاة التحديد إلى التحديد</translation>
+    </message>
+    <message>
+        <source>Size: %1 px  Soft: %2%</source>
+        <translation>الحجم: %1 px  النعومة: %2%</translation>
+    </message>
+    <message>
+        <source>Selection Brush</source>
+        <translation>Selection Brush</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::ChannelPanel</name>
@@ -22682,10 +22744,6 @@ Disk space available: %5</translation>
         <translation>تحويل الصورة إلى الرمادي</translation>
     </message>
     <message>
-        <source>Make muted colors stronger</source>
-        <translation>تقوية الألوان الباهتة</translation>
-    </message>
-    <message>
         <source>Brighten or darken the image</source>
         <translation>تفتيح الصورة أو تغميقها</translation>
     </message>
@@ -22916,10 +22974,6 @@ Disk space available: %5</translation>
     <message>
         <source>Editable brightening or darkening</source>
         <translation>تفتيح أو تغميق قابل للتحرير</translation>
-    </message>
-    <message>
-        <source>Editable boost for muted colors</source>
-        <translation>تقوية قابلة للتحرير للألوان الباهتة</translation>
     </message>
     <message>
         <source>Editable channel blend</source>
@@ -24617,6 +24671,22 @@ Disk space available: %5</translation>
         <source>Draw hard text edges on the pixel grid</source>
         <translation>ارسم حواف النص الحادة على شبكة البكسل</translation>
     </message>
+    <message>
+        <source>Search the wording of text layers and change it</source>
+        <translation>البحث في نصوص طبقات النص وتغييرها</translation>
+    </message>
+    <message>
+        <source>Paint a selection with a round brush, hard or soft</source>
+        <translation>رسم تحديد بفرشاة مستديرة، حادة أو ناعمة</translation>
+    </message>
+    <message>
+        <source>Make muted colors stronger, or shift temperature and tint</source>
+        <translation>تقوية الألوان الباهتة، أو تغيير درجة الحرارة والصبغة الثانوية</translation>
+    </message>
+    <message>
+        <source>Editable boost for muted colors, with temperature and tint</source>
+        <translation>تقوية قابلة للتحرير للألوان الباهتة، مع درجة الحرارة والصبغة الثانوية</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::CompanionMenu</name>
@@ -24761,6 +24831,73 @@ Disk space available: %5</translation>
     <message>
         <source>%1 Copy</source>
         <translation>نسخة من %1</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::FindReplaceTextDialog</name>
+    <message>
+        <source>Find and Replace Text</source>
+        <translation>بحث واستبدال النص</translation>
+    </message>
+    <message>
+        <source>Find:</source>
+        <translation>بحث:</translation>
+    </message>
+    <message>
+        <source>Skip matches that are part of a longer word</source>
+        <translation>تخطي المطابقات التي تكون جزءًا من كلمة أطول</translation>
+    </message>
+    <message>
+        <source>All text layers</source>
+        <translation>كل طبقات النص</translation>
+    </message>
+    <message>
+        <source>Selected layers</source>
+        <translation>الطبقات المحددة</translation>
+    </message>
+    <message>
+        <source>Which text layers are searched. Locked layers are never changed.</source>
+        <translation>طبقات النص التي يجري البحث فيها. الطبقات المقفلة لا تتغير أبدًا.</translation>
+    </message>
+    <message>
+        <source>Search in:</source>
+        <translation>البحث في:</translation>
+    </message>
+    <message>
+        <source>Find Previous</source>
+        <translation>بحث عن السابق</translation>
+    </message>
+    <message>
+        <source>Find Next</source>
+        <translation>بحث عن التالي</translation>
+    </message>
+    <message>
+        <source>Replace the selected match and find the next one</source>
+        <translation>استبدال المطابقة المحددة والبحث عن التالية</translation>
+    </message>
+    <message>
+        <source>Replace All</source>
+        <translation>استبدال الكل</translation>
+    </message>
+    <message>
+        <source>Replace every match in one undo step</source>
+        <translation>استبدال كل المطابقات في خطوة تراجع واحدة</translation>
+    </message>
+    <message>
+        <source>Replace with:</source>
+        <translation>الخط البديل:</translation>
+    </message>
+    <message>
+        <source>Match case</source>
+        <translation>مطابقة حالة الأحرف</translation>
+    </message>
+    <message>
+        <source>Whole words</source>
+        <translation>كلمات كاملة</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>استبدال</translation>
     </message>
 </context>
 <context>
@@ -30991,12 +31128,6 @@ Disk space available: %5</translation>
         <translation>جارٍ تطبيق %1...</translation>
     </message>
     <message>
-        <source>Applying %1...
-%2</source>
-        <translation>جارٍ تطبيق %1...
-%2</translation>
-    </message>
-    <message>
         <source>%1 made no changes</source>
         <translation>لم يُحدث %1 أي تغييرات</translation>
     </message>
@@ -31369,16 +31500,6 @@ Disk space available: %5</translation>
         <translation>تحرير المظهر...</translation>
     </message>
     <message>
-        <source>X: -
-Y: -
-RGB: -
-Rect: -</source>
-        <translation>X: -
-Y: -
-RGB: -
-المستطيل: -</translation>
-    </message>
-    <message>
         <source>Foreground color changed</source>
         <translation>تم تغيير لون المقدمة</translation>
     </message>
@@ -31601,32 +31722,8 @@ RGB: -
         </translation>
     </message>
     <message>
-        <source>Layers: %1.
-
-Keep the look: each of these layers is saved as a Normal layer that shows what its blend mode showed, so the saved image looks the same. Its pixels then include what was below it, and a folder or clipping group that holds one is saved as one layer.
-
-Save as Normal: the layers keep their own pixels but switch to Normal, so the saved image looks different.
-
-The open document keeps its blend modes either way.</source>
-        <translation>الطبقات: %1.
-
-إبقاء المظهر: تُحفظ كل طبقة من هذه الطبقات كطبقة بالوضع عادي تعرض ما كان يعرضه وضع مزجها، فتبدو الصورة المحفوظة كما هي. وعندها تتضمن بكسلاتها ما كان تحتها، ويُحفظ المجلد أو مجموعة القطع التي تحتوي على إحداها كطبقة واحدة.
-
-حفظ كعادي: تحتفظ الطبقات ببكسلاتها لكنها تتحول إلى الوضع عادي، فتبدو الصورة المحفوظة مختلفة.
-
-يحتفظ المستند المفتوح بأوضاع مزجه في الحالتين.</translation>
-    </message>
-    <message>
         <source>Save As</source>
         <translation>حفظ باسم</translation>
-    </message>
-    <message>
-        <source>Keep the look by baking the affected layers, or keep their editable pixels and use the blend modes this format supports.
-
-%1</source>
-        <translation>حافظ على المظهر بدمج الطبقات المتأثرة في بكسلات، أو أبقِ بكسلاتها القابلة للتحرير واستخدم أوضاع المزج التي يدعمها هذا التنسيق.
-
-%1</translation>
     </message>
     <message>
         <source>Keep the Look</source>
@@ -31732,14 +31829,6 @@ The open document keeps its blend modes either way.</source>
         </translation>
     </message>
     <message>
-        <source>These files could not be opened:
-
-%1</source>
-        <translation>تعذر فتح هذه الملفات:
-
-%1</translation>
-    </message>
-    <message>
         <source>File not found: %1</source>
         <translation>الملف غير موجود: %1</translation>
     </message>
@@ -31782,14 +31871,6 @@ The open document keeps its blend modes either way.</source>
     <message>
         <source>Cancelled adding files as layers</source>
         <translation>تم إلغاء إضافة الملفات كطبقات</translation>
-    </message>
-    <message>
-        <source>These files could not be added as layers:
-
-%1</source>
-        <translation>تعذرت إضافة هذه الملفات كطبقات:
-
-%1</translation>
     </message>
     <message numerus="yes">
         <source>Added %n layer(s)</source>
@@ -32092,12 +32173,6 @@ The open document keeps its blend modes either way.</source>
         <translation>جارٍ تقسيم الصور...</translation>
     </message>
     <message>
-        <source>Dividing photos...
-%1</source>
-        <translation>جارٍ تقسيم الصور...
-%1</translation>
-    </message>
-    <message>
         <source>Cancelled Divide Scanned Photos</source>
         <translation>تم إلغاء تقسيم الصور الممسوحة ضوئيا</translation>
     </message>
@@ -32149,12 +32224,6 @@ The open document keeps its blend modes either way.</source>
     <message>
         <source>Saving photos...</source>
         <translation>جارٍ حفظ الصور...</translation>
-    </message>
-    <message>
-        <source>Saving photos...
-%1</source>
-        <translation>جارٍ حفظ الصور...
-%1</translation>
     </message>
     <message>
         <source>Save failed</source>
@@ -32353,22 +32422,6 @@ The open document keeps its blend modes either way.</source>
         <translation>بلا عنوان.psd</translation>
     </message>
     <message>
-        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors. Continue saving and bake it into images in the linked file?
-
-Baked into images: %1.</source>
-        <translation>يحتفظ SVG بطبقات الشكل كمتجهات، لكن هذا المستند فيه محتوى لا يستطيع SVG حفظه كمتجهات. هل تريد متابعة الحفظ وتحويله إلى صور في الملف المرتبط؟
-
-المحتوى المحوّل إلى صور: %1.</translation>
-    </message>
-    <message>
-        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors, so Patchy will save a copy with that content baked into images. The open document will keep its layers and unsaved changes. To keep everything editable, save as a Photoshop document (.psd) instead.
-
-Baked into images: %1.</source>
-        <translation>يحتفظ SVG بطبقات الشكل كمتجهات، لكن هذا المستند فيه محتوى لا يستطيع SVG حفظه كمتجهات، لذا سيحفظ Patchy نسخة يكون فيها ذلك المحتوى محوّلا إلى صور. سيحتفظ المستند المفتوح بطبقاته وتغييراته غير المحفوظة. لإبقاء كل شيء قابلا للتحرير، احفظ كمستند Photoshop (.psd) بدلا من ذلك.
-
-المحتوى المحوّل إلى صور: %1.</translation>
-    </message>
-    <message>
         <source>This file format cannot store layers. Continue saving and flatten the linked file?</source>
         <translation>لا يمكن لتنسيق الملف هذا تخزين الطبقات. هل تريد متابعة الحفظ وتسطيح الملف المرتبط؟</translation>
     </message>
@@ -32453,18 +32506,6 @@ Baked into images: %1.</source>
         <translation>كيف تريد كتابة طبقات هذا المستند في ملف PDF؟</translation>
     </message>
     <message>
-        <source>Keep layers editable: shape layers become paths, text stays real text, and pixel layers become images, so the PDF opens as separate pieces in Patchy and other editors. Blend modes, adjustment layers, group opacity, layer styles, and pixel masks are flattened into images where needed, so the page may not look exactly like the canvas.
-
-Flatten to one image: the page looks exactly like the canvas.
-
-Either way Patchy writes a copy; the open document keeps its layers and unsaved changes. Preferences &gt; Saving layered documents as PDF sets a default that skips this question.</source>
-        <translation>إبقاء الطبقات قابلة للتحرير: تتحول طبقات الأشكال إلى مسارات، ويبقى النص نصا حقيقيا، وتتحول طبقات البكسل إلى صور، فيُفتح ملف PDF كقطع منفصلة في Patchy وفي المحررات الأخرى. أما أوضاع المزج وطبقات الضبط وعتامة المجموعة وأنماط الطبقة وأقنعة البكسل فيتم تسطيحها إلى صور عند الحاجة، ولذلك قد لا تطابق الصفحة مظهر لوحة الرسم تماما.
-
-التسطيح إلى صورة واحدة: تطابق الصفحة مظهر لوحة الرسم تماما.
-
-في الحالتين يكتب Patchy نسخة؛ ويحتفظ المستند المفتوح بطبقاته وبتغييراته غير المحفوظة. يمكن من التفضيلات &gt; حفظ المستندات ذات الطبقات بتنسيق PDF تعيين خيار افتراضي يتخطى هذا السؤال.</translation>
-    </message>
-    <message>
         <source>Keep Layers Editable</source>
         <translation>إبقاء الطبقات قابلة للتحرير</translation>
     </message>
@@ -32491,14 +32532,6 @@ Either way Patchy writes a copy; the open document keeps its layers and unsaved 
     <message>
         <source>Some Content Will Be Baked</source>
         <translation>سيُدمج بعض المحتوى في البكسلات</translation>
-    </message>
-    <message>
-        <source>OpenRaster keeps layers, groups, opacity and blend modes, but some of this document&apos;s content cannot be stored as it is. Continue saving with it baked into layer pixels or left out? To keep everything editable, also save a Photoshop document (.psd).
-
-Changed: %1.</source>
-        <translation>يحتفظ OpenRaster بالطبقات والمجموعات والعتامة وأوضاع المزج، لكن بعض محتوى هذا المستند لا يمكن تخزينه كما هو. هل تريد متابعة الحفظ مع دمجه في بكسلات الطبقات أو حذفه؟ لإبقاء كل شيء قابلا للتحرير، احفظ أيضا مستند Photoshop (.psd).
-
-ما سيتغير: %1.</translation>
     </message>
     <message>
         <source>This document is in CMYK Proof mode, but a PDF with editable layers is saved in RGB. Save it in RGB?</source>
@@ -32660,74 +32693,6 @@ Changed: %1.</source>
         <translation>تعذر على Windows بدء برنامج التثبيت.</translation>
     </message>
     <message>
-        <source>The update was not installed.
-
-%1
-
-You can still download it in your browser.</source>
-        <translation>لم يتم تثبيت التحديث.
-
-%1
-
-ما زال بإمكانك تنزيله من المتصفح.</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Download the DMG, quit Patchy, and drag the new Patchy into Applications.</source>
-        <translation>يتوفر الإصدار %1 من Patchy. أنت تستخدم الإصدار %2.
-
-نزّل ملف DMG، ثم اخرج من Patchy، واسحب Patchy الجديد إلى مجلد التطبيقات.</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-To update, paste this into a terminal:
-
-%3</source>
-        <translation>يتوفر الإصدار %1 من Patchy. أنت تستخدم الإصدار %2.
-
-للتحديث، الصق ما يلي في الطرفية:
-
-%3</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Patchy can download the update, replace this AppImage, and start again. You will be asked about unsaved work first.</source>
-        <translation>يتوفر الإصدار %1 من Patchy. أنت تستخدم الإصدار %2.
-
-يستطيع Patchy تنزيل التحديث واستبدال ملف AppImage هذا وإعادة التشغيل. سيسألك أولا عن العمل غير المحفوظ.</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Download the new AppImage, quit Patchy, and replace this file with it:
-
-%3</source>
-        <translation>يتوفر الإصدار %1 من Patchy. أنت تستخدم الإصدار %2.
-
-نزّل ملف AppImage الجديد، واخرج من Patchy، واستبدل هذا الملف به:
-
-%3</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Patchy can download the update, close, install it, and start again. You will be asked about unsaved work first.</source>
-        <translation>يتوفر الإصدار %1 من Patchy. أنت تستخدم الإصدار %2.
-
-يستطيع Patchy تنزيل التحديث ثم الإغلاق وتثبيته وإعادة التشغيل. سيسألك أولا عن العمل غير المحفوظ.</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Save your work and close Patchy before running the installer.</source>
-        <translation>يتوفر الإصدار %1 من Patchy. أنت تستخدم الإصدار %2.
-
-احفظ عملك وأغلق Patchy قبل تشغيل برنامج التثبيت.</translation>
-    </message>
-    <message>
         <source>Copy Command</source>
         <translation>نسخ الأمر</translation>
     </message>
@@ -32756,28 +32721,8 @@ Save your work and close Patchy before running the installer.</source>
         <translation>تم تحديث Patchy</translation>
     </message>
     <message>
-        <source>Patchy was updated to version %1.
-
-These apps are still connected to the old version: %2.
-
-Restart them to finish updating.</source>
-        <translation>تم تحديث Patchy إلى الإصدار %1.
-
-هذه التطبيقات ما زالت متصلة بالإصدار القديم: %2.
-
-أعد تشغيلها لإكمال التحديث.</translation>
-    </message>
-    <message>
         <source>Clear Recent Files</source>
         <translation>مسح الملفات الأخيرة</translation>
-    </message>
-    <message>
-        <source>Remove every file from the Recent Files list?
-
-This cannot be undone. The files themselves are not deleted.</source>
-        <translation>إزالة كل الملفات من قائمة الملفات الأخيرة؟
-
-لا يمكن التراجع عن هذا. الملفات نفسها لا تُحذف.</translation>
     </message>
     <message>
         <source>&amp;%1 %2</source>
@@ -33548,14 +33493,6 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>G&apos;MIC Filter Library</source>
         <translation>مكتبة مرشحات G&apos;MIC</translation>
-    </message>
-    <message>
-        <source>%1 could not be applied.
-
-%2</source>
-        <translation>تعذر تطبيق %1.
-
-%2</translation>
     </message>
     <message numerus="yes">
         <source>Applied %1 to %n layer(s) (new layers: %2)</source>
@@ -35073,51 +35010,9 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation>التداخل التلقائي</translation>
     </message>
     <message>
-        <source>
-Locked: %1</source>
-        <translation>
-مقفل: %1</translation>
-    </message>
-    <message>
         <source>, </source>
         <comment>separator between lock names</comment>
         <translation>، </translation>
-    </message>
-    <message>
-        <source>
-Folder with %1 layers%2</source>
-        <translation>
-مجلد يحتوي على %1 من الطبقات%2</translation>
-    </message>
-    <message>
-        <source>
-Collapsed</source>
-        <translation>
-مطوي</translation>
-    </message>
-    <message>
-        <source>%1
-%2% opacity%3%4%5%6%7</source>
-        <translation>%1
-العتامة: %2%%3%4%5%6%7</translation>
-    </message>
-    <message>
-        <source>
-Hidden by parent folder</source>
-        <translation>
-مخفية بسبب المجلد الأصل</translation>
-    </message>
-    <message>
-        <source>
-Layer mask</source>
-        <translation>
-قناع الطبقة</translation>
-    </message>
-    <message>
-        <source>
-Clipped to the layer below</source>
-        <translation>
-مقطوعة على الطبقة التي تحتها</translation>
     </message>
     <message>
         <source>File: %1</source>
@@ -35378,16 +35273,6 @@ Clipped to the layer below</source>
     <message>
         <source>%1: %2 x %3  at %4, %5</source>
         <translation>%1: %2 x %3  عند %4، %5</translation>
-    </message>
-    <message>
-        <source>X: %1
-Y: %2
-%3
-%4</source>
-        <translation>X: %1
-Y: %2
-%3
-%4</translation>
     </message>
     <message>
         <source>Load layer mask selection</source>
@@ -36561,14 +36446,6 @@ Y: %2
     <message>
         <source>Applied %1 (%2 undoes it)</source>
         <translation>تم تطبيق %1 (%2 للتراجع عنه)</translation>
-    </message>
-    <message>
-        <source>%1 could not run.
-
-%2</source>
-        <translation>تعذر تشغيل %1.
-
-%2</translation>
     </message>
     <message>
         <source>Legacy Photoshop plug-ins run on Windows only.</source>
@@ -39994,6 +39871,522 @@ Y: %2
         <source>Restart Patchy Super to finish restoring the backup.</source>
         <translation>أعد تشغيل Patchy Super لإكمال استعادة النسخة الاحتياطية.</translation>
     </message>
+    <message numerus="yes">
+        <source>Placed %n file(s) as linked smart objects</source>
+        <translation>
+            <numerusform>لم يوضع أي ملف ككائن ذكي مرتبط</numerusform>
+            <numerusform>تم وضع ملف واحد ككائن ذكي مرتبط</numerusform>
+            <numerusform>تم وضع ملفين ككائنين ذكيين مرتبطين</numerusform>
+            <numerusform>تم وضع %n ملفات ككائنات ذكية مرتبطة</numerusform>
+            <numerusform>تم وضع %n ملفا ككائنات ذكية مرتبطة</numerusform>
+            <numerusform>تم وضع %n ملف ككائنات ذكية مرتبطة</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Selected Shapes</source>
+        <translation>الأشكال المحددة</translation>
+    </message>
+    <message>
+        <source>Rounded-corner radius for the polygon tool, the same for every corner (0 = sharp corners)</source>
+        <translation>نصف قطر الزوايا المستديرة لأداة المضلع، نفسه لكل الزوايا (0 = زوايا حادة)</translation>
+    </message>
+    <message>
+        <source>Rounds every corner by the same radius (0 = sharp corners)</source>
+        <translation>يدوّر كل الزوايا بنصف القطر نفسه (0 = زوايا حادة)</translation>
+    </message>
+    <message>
+        <source>Find and Replace Text...</source>
+        <translation>بحث واستبدال النص...</translation>
+    </message>
+    <message>
+        <source>Replace Text</source>
+        <translation>استبدال النص</translation>
+    </message>
+    <message>
+        <source>No text layer is selected.</source>
+        <translation>لم يتم تحديد أي طبقة نص.</translation>
+    </message>
+    <message>
+        <source>This document has no text layers.</source>
+        <translation>لا يحتوي هذا المستند على طبقات نص.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n locked layer(s) with matches skipped.</source>
+        <translation>
+            <numerusform>لم يتم تخطي أي طبقة مقفلة فيها مطابقات.</numerusform>
+            <numerusform>تم تخطي طبقة مقفلة واحدة فيها مطابقات.</numerusform>
+            <numerusform>تم تخطي طبقتين مقفلتين فيهما مطابقات.</numerusform>
+            <numerusform>تم تخطي %n طبقات مقفلة فيها مطابقات.</numerusform>
+            <numerusform>تم تخطي %n طبقة مقفلة فيها مطابقات.</numerusform>
+            <numerusform>تم تخطي %n طبقة مقفلة فيها مطابقات.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Match %1 of %2 in layer &quot;%3&quot;.</source>
+        <translation>المطابقة %1 من %2 في الطبقة &quot;%3&quot;.</translation>
+    </message>
+    <message>
+        <source>No matches found.</source>
+        <translation>لم يتم العثور على مطابقات.</translation>
+    </message>
+    <message>
+        <source>Replaced. No more matches.</source>
+        <translation>تم الاستبدال. لا توجد مطابقات أخرى.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Replaced %n match(es).</source>
+        <translation>
+            <numerusform>لم يتم استبدال أي مطابقة.</numerusform>
+            <numerusform>تم استبدال مطابقة واحدة.</numerusform>
+            <numerusform>تم استبدال مطابقتين.</numerusform>
+            <numerusform>تم استبدال %n مطابقات.</numerusform>
+            <numerusform>تم استبدال %n مطابقة.</numerusform>
+            <numerusform>تم استبدال %n مطابقة.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n text layer(s) changed.</source>
+        <translation>
+            <numerusform>لم تتغير أي طبقة نص.</numerusform>
+            <numerusform>تم تغيير طبقة نص واحدة.</numerusform>
+            <numerusform>تم تغيير طبقتي نص.</numerusform>
+            <numerusform>تم تغيير %n طبقات نص.</numerusform>
+            <numerusform>تم تغيير %n طبقة نص.</numerusform>
+            <numerusform>تم تغيير %n طبقة نص.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Selection Brush size: press [ or ]</source>
+        <translation>حجم فرشاة التحديد: اضغط [ أو ]</translation>
+    </message>
+    <message>
+        <source>100% paints a hard edge; lower values fade the edge, so it is partly selected</source>
+        <translation>100% يرسم حافة حادة؛ القيم الأقل تجعل الحافة تتلاشى فتكون محددة جزئيا</translation>
+    </message>
+    <message>
+        <source>Overlay:</source>
+        <translation>التراكب:</translation>
+    </message>
+    <message>
+        <source>Color that shows where you are painting</source>
+        <translation>اللون الذي يُظهر مكان الرسم</translation>
+    </message>
+    <message>
+        <source>Opacity of that color</source>
+        <translation>عتامة ذلك اللون</translation>
+    </message>
+    <message>
+        <source>Paint to select, as with a brush. A lower Hardness gives a soft, partly selected edge. %SUBTRACT_KEY%+drag takes away from the selection.</source>
+        <translation>ارسم للتحديد كما بالفرشاة. الصلابة الأقل تعطي حافة ناعمة محددة جزئيا. %SUBTRACT_KEY%+سحب يطرح من التحديد.</translation>
+    </message>
+    <message>
+        <source>Hardness: %1%</source>
+        <translation>الصلابة: %1%</translation>
+    </message>
+    <message>
+        <source>Selection Brush Overlay Color</source>
+        <translation>لون تراكب فرشاة التحديد</translation>
+    </message>
+    <message>
+        <source>Selection Brush: paint to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
+        <translation>فرشاة التحديد: ارسم للتحديد. Shift+سحب يضيف، %SUBTRACT_KEY%+سحب يطرح.</translation>
+    </message>
+    <message>
+        <source>Detect automatically</source>
+        <translation>اكتشاف تلقائي</translation>
+    </message>
+    <message>
+        <source>Mouse wheel</source>
+        <translation>عجلة الفأرة</translation>
+    </message>
+    <message>
+        <source>Trackpad</source>
+        <translation>لوحة اللمس</translation>
+    </message>
+    <message>
+        <source>Scrolling device:</source>
+        <translation>جهاز التمرير:</translation>
+    </message>
+    <message>
+        <source>How scrolling is read where the system does not say which device it came from: Windows, X11 and the web version. A trackpad pans in any direction and zooms on a pinch. A mouse wheel follows the option above. Choose your device if automatic detection gets it wrong. With Trackpad chosen, a mouse wheel&apos;s notches still work as a wheel.</source>
+        <translation>كيفية تفسير التمرير عندما لا يحدد النظام الجهاز الذي صدر عنه: Windows و X11 ونسخة الويب. لوحة اللمس تحرك العرض في أي اتجاه وتكبّر وتصغّر بالقرص بإصبعين. عجلة الفأرة تتبع الخيار أعلاه. اختر جهازك إذا أخطأ الاكتشاف التلقائي. عند اختيار لوحة اللمس، تبقى نقرات عجلة الفأرة تعمل كعجلة.</translation>
+    </message>
+    <message>
+        <source>Move: drag to move, Shift+drag keeps it horizontal or vertical, %ALT%+drag duplicates. %CTRL%+click selects a layer, Shift+click toggles it. %CTRL%+drag selects a rectangle, as does a drag on empty space with Auto-Select on.</source>
+        <translation>تحريك: اسحب للتحريك، والسحب مع Shift يبقيه أفقيا أو رأسيا، والسحب مع %ALT% يكرره. النقر مع %CTRL% يحدد طبقة، والنقر مع Shift يبدّل تحديدها. السحب مع %CTRL% يحدد مستطيلا، وكذلك السحب في مساحة فارغة عند تفعيل التحديد التلقائي.</translation>
+    </message>
+    <message>
+        <source>Pen: click to add points, drag for curves. On a path, click a segment to add a point, click a point to delete it, %ALT%+click converts it, %CTRL%+drag selects or moves points.</source>
+        <translation>القلم: انقر لإضافة نقاط، واسحب لرسم المنحنيات. على مسار، انقر على مقطع لإضافة نقطة، وانقر على نقطة لحذفها، و %ALT%+نقرة تحولها، و %CTRL%+سحب يحدد النقاط أو يحركها.</translation>
+    </message>
+    <message>
+        <source>Path Select: click a shape to select it, drag to move it, %ALT%+drag to duplicate it. %CTRL%+T transforms the path, Delete removes the selected shape.</source>
+        <translation>تحديد المسار: انقر على شكل لتحديده، اسحب لتحريكه، %ALT%+سحب لتكراره. %CTRL%+T يحوّل المسار، Delete يزيل الشكل المحدد.</translation>
+    </message>
+    <message>
+        <source>Direct Select: click or marquee points, drag points or handles. Shift adds, arrows nudge, Delete removes, %CTRL%+T transforms the selected points.</source>
+        <translation>تحديد مباشر: انقر على النقاط أو حددها بمستطيل، واسحب النقاط أو المقابض. المفتاح Shift يضيف، والأسهم تزيح، و Delete يزيل، و %CTRL%+T يحول النقاط المحددة.</translation>
+    </message>
+    <message>
+        <source>Crop: drag the handles to crop or extend the canvas (%ALT% resizes about the center), drag inside to lay out a new box, drag outside it to rotate. Enter crops, Esc resets the box.</source>
+        <translation>اقتصاص: اسحب المقابض للاقتصاص أو لتوسيع لوحة الرسم (%ALT% يغيّر الحجم حول المركز)، اسحب في الداخل لرسم مربع جديد، اسحب خارجه للتدوير. Enter يقتص، و Esc يعيد تعيين المربع.</translation>
+    </message>
+    <message>
+        <source>Perspective Crop: drag a box or click four corners, then drag the corners or sides onto the edges of the area. Drag inside to move it, just outside a corner to rotate it (Shift snaps to 15 degrees). The arrow marks the top of the result. Enter crops and straightens, Esc clears the corners.</source>
+        <translation>اقتصاص المنظور: اسحب مربعا أو انقر على أربع زوايا، ثم اسحب الزوايا أو الجوانب إلى حواف المنطقة. اسحب في الداخل لتحريكه، أو خارج إحدى الزوايا مباشرة لتدويره (يجذب Shift إلى مضاعفات 15 درجة). يحدد السهم أعلى الناتج. يقتص Enter ويقوّم، ويمسح Esc الزوايا.</translation>
+    </message>
+    <message>
+        <source>Ruler: drag to measure, Shift keeps 45 degrees. Drag an end or the line to adjust it, %ALT%+drag an end to add a second leg and measure the angle between them. Straighten levels the line.</source>
+        <translation>المسطرة: اسحب للقياس، ويقيّد Shift الزاوية بمضاعفات 45 درجة. اسحب أحد الطرفين أو الخط لتعديله، واسحب أحد الطرفين مع %ALT% لإضافة ضلع ثانٍ وقياس الزاوية بينهما. التقويم يجعل الخط أفقيا.</translation>
+    </message>
+    <message>
+        <source>Add Anchor Point: click a path segment to insert a point.</source>
+        <translation>إضافة نقطة ربط: انقر على مقطع من المسار لإدراج نقطة.</translation>
+    </message>
+    <message>
+        <source>Delete Anchor Point: click a point to remove it.</source>
+        <translation>حذف نقطة ربط: انقر على نقطة لإزالتها.</translation>
+    </message>
+    <message>
+        <source>Convert Point: click a point to switch it between corner and smooth.</source>
+        <translation>تحويل النقطة: انقر على نقطة للتبديل بين نقطة زاوية ونقطة ناعمة.</translation>
+    </message>
+    <message>
+        <source>Artboard: drag on empty space to add an artboard, drag one or its name to move it with its content (%ALT% copies it), drag a handle to resize it, click + to add one beside it, double-click a name to rename it. Arrows nudge.</source>
+        <translation>لوح الرسم: اسحب في مساحة فارغة لإضافة لوح رسم، اسحب لوحا أو اسمه لتحريكه مع محتواه (%ALT% ينسخه)، اسحب مقبضا لتغيير حجمه، انقر على + لإضافة لوح بجانبه، انقر نقرا مزدوجا على اسم لإعادة تسميته. الأسهم تزيحه قليلا.</translation>
+    </message>
+    <message>
+        <source>Red Eye: click a red pupil, or drag a box around the eye. Pupil Size takes in more of the reddish rim, Darken Amount sets how dark the pupil gets.</source>
+        <translation>العين الحمراء: انقر على بؤبؤ أحمر، أو اسحب مربعا حول العين. حجم البؤبؤ يشمل قدرا أكبر من الحافة المحمرّة، ومقدار التغميق يحدد مدى قتامة البؤبؤ.</translation>
+    </message>
+    <message>
+        <source>Patch: draw around the area to fix, then drag the selection to a clean source area, or press Enter to remove the object automatically</source>
+        <translation>رقعة: ارسم حول المنطقة المراد إصلاحها، ثم اسحب التحديد إلى منطقة مصدر نظيفة، أو اضغط Enter لإزالة الكائن تلقائيا</translation>
+    </message>
+    <message>
+        <source>Content-Aware Move: draw around an object, then drag the selection to its new place. Move fills the spot it leaves, Extend keeps the original.</source>
+        <translation>تحريك مدرك للمحتوى: ارسم حول كائن، ثم اسحب التحديد إلى موضعه الجديد. &quot;تحريك&quot; يملأ الموضع الذي يتركه، و&quot;تمديد&quot; يُبقي الأصل.</translation>
+    </message>
+    <message>
+        <source>Rotate View: drag to turn the view like a sheet of paper, Shift snaps to 15 degrees. Esc turns it upright. Only the view turns; the image is unchanged.</source>
+        <translation>تدوير العرض: اسحب لتدوير العرض كورقة، ويجذب Shift إلى مضاعفات 15 درجة. يعيده Esc قائما. العرض وحده يدور؛ والصورة لا تتغير.</translation>
+    </message>
+    <message>
+        <source>Type Mask: click or drag a box and type. %CTRL%+Enter makes a selection from the letters; Shift adds, %ALT% subtracts, Shift+%ALT% intersects. Esc cancels.</source>
+        <translation>قناع النص: انقر أو اسحب مربعا ثم اكتب. %CTRL%+Enter ينشئ تحديدا من الحروف؛ Shift للإضافة، %ALT% للطرح، Shift+%ALT% للتقاطع. Esc للإلغاء.</translation>
+    </message>
+    <message>
+        <source>Rectangular Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a square and %SUBTRACT_KEY% draws from the center.</source>
+        <translation>تحديد مستطيل: اسحب للتحديد. Shift+سحب للإضافة، %SUBTRACT_KEY%+سحب للطرح، Shift+%SUBTRACT_KEY%+سحب للتقاطع. عند عدم وجود تحديد، Shift يرسم مربعا و %SUBTRACT_KEY% يرسم من المركز.</translation>
+    </message>
+    <message>
+        <source>Elliptical Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a circle and %SUBTRACT_KEY% draws from the center.</source>
+        <translation>تحديد بيضاوي: اسحب للتحديد. Shift+سحب للإضافة، %SUBTRACT_KEY%+سحب للطرح، Shift+%SUBTRACT_KEY%+سحب للتقاطع. عند عدم وجود تحديد، Shift يرسم دائرة و %SUBTRACT_KEY% يرسم من المركز.</translation>
+    </message>
+    <message>
+        <source>Lasso: drag around the area to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. Press %ALT% mid-drag and let go of the button to click straight segments until %ALT% is released.</source>
+        <translation>الأنشوطة: اسحب حول المنطقة لتحديدها. اسحب مع Shift للإضافة، ومع %SUBTRACT_KEY% للطرح، ومع Shift+%SUBTRACT_KEY% للتقاطع. اضغط %ALT% أثناء السحب وحرّر الزر لنقر مقاطع مستقيمة إلى أن تحرّر %ALT%.</translation>
+    </message>
+    <message>
+        <source>Polygonal Lasso: click to place points. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Shift keeps 45 degrees, %ALT%+drag draws freehand. Click the start point, double-click or press Enter to close; Backspace removes the last point, Esc cancels.</source>
+        <translation>الأنشوطة المضلعة: انقر لوضع النقاط. ابدأ بالنقر مع Shift للإضافة، أو مع %SUBTRACT_KEY% للطرح، أو مع Shift+%SUBTRACT_KEY% للتقاطع. يقيّد Shift الزاوية بمضاعفات 45 درجة، والسحب مع %ALT% يرسم رسما حرا. انقر على نقطة البداية أو انقر نقرا مزدوجا أو اضغط Enter للإغلاق؛ يزيل Backspace آخر نقطة، ويلغي Esc العملية.</translation>
+    </message>
+    <message>
+        <source>Magnetic Lasso: click an edge and follow it; click to pin a point. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Backspace removes the last point, Enter closes, Esc cancels.</source>
+        <translation>الأنشوطة المغناطيسية: انقر على حافة واتبعها؛ انقر لتثبيت نقطة. ابدأ بـ Shift+نقر للإضافة، أو %SUBTRACT_KEY%+نقر للطرح، أو Shift+%SUBTRACT_KEY%+نقر للتقاطع. Backspace يزيل آخر نقطة، Enter يغلق، Esc يلغي.</translation>
+    </message>
+    <message>
+        <source>Magic Wand: click a color to select it. Shift+click adds, %SUBTRACT_KEY%+click subtracts, Shift+%SUBTRACT_KEY%+click intersects.</source>
+        <translation>العصا السحرية: انقر على لون لتحديده. Shift+نقر للإضافة، %SUBTRACT_KEY%+نقر للطرح، Shift+%SUBTRACT_KEY%+نقر للتقاطع.</translation>
+    </message>
+    <message>
+        <source>Quick Select: paint over the area to select; later strokes add to it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
+        <translation>تحديد سريع: ارسم فوق المنطقة لتحديدها؛ الضربات اللاحقة تضيف إليها. Shift+سحب يضيف، %SUBTRACT_KEY%+سحب يطرح.</translation>
+    </message>
+    <message>
+        <source>Object Selection: drag a box around an object or click it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
+        <translation>تحديد الكائن: اسحب مربعا حول كائن أو انقر عليه. Shift+سحب يضيف، %SUBTRACT_KEY%+سحب يطرح.</translation>
+    </message>
+    <message>
+        <source>%MOVE_KEY%+drag moves the selected pixels.</source>
+        <translation>%MOVE_KEY%+سحب يحرك البكسلات المحددة.</translation>
+    </message>
+    <message>
+        <source>%1: Shift+click draws a line, %PICK_KEY%+click picks a color, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1: النقر مع Shift يرسم خطا، والنقر مع %PICK_KEY% يلتقط لونا، والسحب بالزر الأيمن مع %ALT% يغيّر الحجم والنعومة.</translation>
+    </message>
+    <message>
+        <source>%1: %SOURCE_KEY%+click sets the source, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1: النقر مع %SOURCE_KEY% يعيّن المصدر، والنقر مع Shift يرسم خطا، والسحب بالزر الأيمن مع %ALT% يغيّر الحجم والنعومة.</translation>
+    </message>
+    <message>
+        <source>%1: %SWAP_KEY%+drag paints with %2, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1: السحب مع %SWAP_KEY% يرسم بـ %2، والنقر مع Shift يرسم خطا، والسحب بالزر الأيمن مع %ALT% يغيّر الحجم والنعومة.</translation>
+    </message>
+    <message>
+        <source>%1: Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1: النقر مع Shift يرسم خطا، والسحب بالزر الأيمن مع %ALT% يغيّر الحجم والنعومة.</translation>
+    </message>
+    <message>
+        <source>Applying %1...
+%2</source>
+        <translation>جارٍ تطبيق %1...
+%2</translation>
+    </message>
+    <message>
+        <source>X: -
+Y: -
+RGB: -
+Rect: -</source>
+        <translation>X: -
+Y: -
+RGB: -
+المستطيل: -</translation>
+    </message>
+    <message>
+        <source>Layers: %1.
+
+Keep the look: each of these layers is saved as a Normal layer that shows what its blend mode showed, so the saved image looks the same. Its pixels then include what was below it, and a folder or clipping group that holds one is saved as one layer.
+
+Save as Normal: the layers keep their own pixels but switch to Normal, so the saved image looks different.
+
+The open document keeps its blend modes either way.</source>
+        <translation>الطبقات: %1.
+
+إبقاء المظهر: تُحفظ كل طبقة من هذه الطبقات كطبقة بالوضع عادي تعرض ما كان يعرضه وضع مزجها، فتبدو الصورة المحفوظة كما هي. وعندها تتضمن بكسلاتها ما كان تحتها، ويُحفظ المجلد أو مجموعة القطع التي تحتوي على إحداها كطبقة واحدة.
+
+حفظ كعادي: تحتفظ الطبقات ببكسلاتها لكنها تتحول إلى الوضع عادي، فتبدو الصورة المحفوظة مختلفة.
+
+يحتفظ المستند المفتوح بأوضاع مزجه في الحالتين.</translation>
+    </message>
+    <message>
+        <source>Keep the look by baking the affected layers, or keep their editable pixels and use the blend modes this format supports.
+
+%1</source>
+        <translation>حافظ على المظهر بدمج الطبقات المتأثرة في بكسلات، أو أبقِ بكسلاتها القابلة للتحرير واستخدم أوضاع المزج التي يدعمها هذا التنسيق.
+
+%1</translation>
+    </message>
+    <message>
+        <source>These files could not be opened:
+
+%1</source>
+        <translation>تعذر فتح هذه الملفات:
+
+%1</translation>
+    </message>
+    <message>
+        <source>These files could not be added as layers:
+
+%1</source>
+        <translation>تعذرت إضافة هذه الملفات كطبقات:
+
+%1</translation>
+    </message>
+    <message>
+        <source>Dividing photos...
+%1</source>
+        <translation>جارٍ تقسيم الصور...
+%1</translation>
+    </message>
+    <message>
+        <source>Saving photos...
+%1</source>
+        <translation>جارٍ حفظ الصور...
+%1</translation>
+    </message>
+    <message>
+        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors. Continue saving and bake it into images in the linked file?
+
+Baked into images: %1.</source>
+        <translation>يحتفظ SVG بطبقات الشكل كمتجهات، لكن هذا المستند فيه محتوى لا يستطيع SVG حفظه كمتجهات. هل تريد متابعة الحفظ وتحويله إلى صور في الملف المرتبط؟
+
+المحتوى المحوّل إلى صور: %1.</translation>
+    </message>
+    <message>
+        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors, so Patchy will save a copy with that content baked into images. The open document will keep its layers and unsaved changes. To keep everything editable, save as a Photoshop document (.psd) instead.
+
+Baked into images: %1.</source>
+        <translation>يحتفظ SVG بطبقات الشكل كمتجهات، لكن هذا المستند فيه محتوى لا يستطيع SVG حفظه كمتجهات، لذا سيحفظ Patchy نسخة يكون فيها ذلك المحتوى محوّلا إلى صور. سيحتفظ المستند المفتوح بطبقاته وتغييراته غير المحفوظة. لإبقاء كل شيء قابلا للتحرير، احفظ كمستند Photoshop (.psd) بدلا من ذلك.
+
+المحتوى المحوّل إلى صور: %1.</translation>
+    </message>
+    <message>
+        <source>Keep layers editable: shape layers become paths, text stays real text, and pixel layers become images, so the PDF opens as separate pieces in Patchy and other editors. Blend modes, adjustment layers, group opacity, layer styles, and pixel masks are flattened into images where needed, so the page may not look exactly like the canvas.
+
+Flatten to one image: the page looks exactly like the canvas.
+
+Either way Patchy writes a copy; the open document keeps its layers and unsaved changes. Preferences &gt; Saving layered documents as PDF sets a default that skips this question.</source>
+        <translation>إبقاء الطبقات قابلة للتحرير: تتحول طبقات الأشكال إلى مسارات، ويبقى النص نصا حقيقيا، وتتحول طبقات البكسل إلى صور، فيُفتح ملف PDF كقطع منفصلة في Patchy وفي المحررات الأخرى. أما أوضاع المزج وطبقات الضبط وعتامة المجموعة وأنماط الطبقة وأقنعة البكسل فيتم تسطيحها إلى صور عند الحاجة، ولذلك قد لا تطابق الصفحة مظهر لوحة الرسم تماما.
+
+التسطيح إلى صورة واحدة: تطابق الصفحة مظهر لوحة الرسم تماما.
+
+في الحالتين يكتب Patchy نسخة؛ ويحتفظ المستند المفتوح بطبقاته وبتغييراته غير المحفوظة. يمكن من التفضيلات &gt; حفظ المستندات ذات الطبقات بتنسيق PDF تعيين خيار افتراضي يتخطى هذا السؤال.</translation>
+    </message>
+    <message>
+        <source>OpenRaster keeps layers, groups, opacity and blend modes, but some of this document&apos;s content cannot be stored as it is. Continue saving with it baked into layer pixels or left out? To keep everything editable, also save a Photoshop document (.psd).
+
+Changed: %1.</source>
+        <translation>يحتفظ OpenRaster بالطبقات والمجموعات والعتامة وأوضاع المزج، لكن بعض محتوى هذا المستند لا يمكن تخزينه كما هو. هل تريد متابعة الحفظ مع دمجه في بكسلات الطبقات أو حذفه؟ لإبقاء كل شيء قابلا للتحرير، احفظ أيضا مستند Photoshop (.psd).
+
+ما سيتغير: %1.</translation>
+    </message>
+    <message>
+        <source>The update was not installed.
+
+%1
+
+You can still download it in your browser.</source>
+        <translation>لم يتم تثبيت التحديث.
+
+%1
+
+ما زال بإمكانك تنزيله من المتصفح.</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Download the DMG, quit Patchy, and drag the new Patchy into Applications.</source>
+        <translation>يتوفر الإصدار %1 من Patchy. أنت تستخدم الإصدار %2.
+
+نزّل ملف DMG، ثم اخرج من Patchy، واسحب Patchy الجديد إلى مجلد التطبيقات.</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+To update, paste this into a terminal:
+
+%3</source>
+        <translation>يتوفر الإصدار %1 من Patchy. أنت تستخدم الإصدار %2.
+
+للتحديث، الصق ما يلي في الطرفية:
+
+%3</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Patchy can download the update, replace this AppImage, and start again. You will be asked about unsaved work first.</source>
+        <translation>يتوفر الإصدار %1 من Patchy. أنت تستخدم الإصدار %2.
+
+يستطيع Patchy تنزيل التحديث واستبدال ملف AppImage هذا وإعادة التشغيل. سيسألك أولا عن العمل غير المحفوظ.</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Download the new AppImage, quit Patchy, and replace this file with it:
+
+%3</source>
+        <translation>يتوفر الإصدار %1 من Patchy. أنت تستخدم الإصدار %2.
+
+نزّل ملف AppImage الجديد، واخرج من Patchy، واستبدل هذا الملف به:
+
+%3</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Patchy can download the update, close, install it, and start again. You will be asked about unsaved work first.</source>
+        <translation>يتوفر الإصدار %1 من Patchy. أنت تستخدم الإصدار %2.
+
+يستطيع Patchy تنزيل التحديث ثم الإغلاق وتثبيته وإعادة التشغيل. سيسألك أولا عن العمل غير المحفوظ.</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Save your work and close Patchy before running the installer.</source>
+        <translation>يتوفر الإصدار %1 من Patchy. أنت تستخدم الإصدار %2.
+
+احفظ عملك وأغلق Patchy قبل تشغيل برنامج التثبيت.</translation>
+    </message>
+    <message>
+        <source>Patchy was updated to version %1.
+
+These apps are still connected to the old version: %2.
+
+Restart them to finish updating.</source>
+        <translation>تم تحديث Patchy إلى الإصدار %1.
+
+هذه التطبيقات ما زالت متصلة بالإصدار القديم: %2.
+
+أعد تشغيلها لإكمال التحديث.</translation>
+    </message>
+    <message>
+        <source>Remove every file from the Recent Files list?
+
+This cannot be undone. The files themselves are not deleted.</source>
+        <translation>إزالة كل الملفات من قائمة الملفات الأخيرة؟
+
+لا يمكن التراجع عن هذا. الملفات نفسها لا تُحذف.</translation>
+    </message>
+    <message>
+        <source>%1 could not be applied.
+
+%2</source>
+        <translation>تعذر تطبيق %1.
+
+%2</translation>
+    </message>
+    <message>
+        <source>
+Locked: %1</source>
+        <translation>
+مقفل: %1</translation>
+    </message>
+    <message>
+        <source>
+Folder with %1 layers%2</source>
+        <translation>
+مجلد يحتوي على %1 من الطبقات%2</translation>
+    </message>
+    <message>
+        <source>
+Collapsed</source>
+        <translation>
+مطوي</translation>
+    </message>
+    <message>
+        <source>%1
+%2% opacity%3%4%5%6%7</source>
+        <translation>%1
+العتامة: %2%%3%4%5%6%7</translation>
+    </message>
+    <message>
+        <source>
+Hidden by parent folder</source>
+        <translation>
+مخفية بسبب المجلد الأصل</translation>
+    </message>
+    <message>
+        <source>
+Layer mask</source>
+        <translation>
+قناع الطبقة</translation>
+    </message>
+    <message>
+        <source>
+Clipped to the layer below</source>
+        <translation>
+مقطوعة على الطبقة التي تحتها</translation>
+    </message>
+    <message>
+        <source>X: %1
+Y: %2
+%3
+%4</source>
+        <translation>X: %1
+Y: %2
+%3
+%4</translation>
+    </message>
+    <message>
+        <source>%1 could not run.
+
+%2</source>
+        <translation>تعذر تشغيل %1.
+
+%2</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -41163,14 +41556,6 @@ Y: %2
         <translation>كاملة</translation>
     </message>
     <message>
-        <source>Solid · selection
-Dotted · edit bounds
-Dashed · reference</source>
-        <translation>متصل · التحديد
-منقّط · حدود التحرير
-متقطع · المرجع</translation>
-    </message>
-    <message>
         <source>Preview result</source>
         <translation>معاينة النتيجة</translation>
     </message>
@@ -41201,6 +41586,14 @@ Dashed · reference</source>
     <message>
         <source>Crashed</source>
         <translation>تعطّلت المهمة</translation>
+    </message>
+    <message>
+        <source>Solid · selection
+Dotted · edit bounds
+Dashed · reference</source>
+        <translation>متصل · التحديد
+منقّط · حدود التحرير
+متقطع · المرجع</translation>
     </message>
 </context>
 <context>
@@ -43849,6 +44242,10 @@ Dashed · reference</source>
         <source>openPdfImages numbers must be whole numbers from 1.</source>
         <translation>يجب أن تكون أرقام openPdfImages أعدادا صحيحة تبدأ من 1.</translation>
     </message>
+    <message>
+        <source>%1: the text to find must not be empty.</source>
+        <translation>%1: يجب ألا يكون النص المطلوب البحث عنه فارغًا.</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::ScriptSaveOptions</name>
@@ -44028,12 +44425,6 @@ Dashed · reference</source>
         <translation>لصق الملفات</translation>
     </message>
     <message>
-        <source>Could not copy these files:
-%1</source>
-        <translation>تعذر نسخ هذه الملفات:
-%1</translation>
-    </message>
-    <message>
         <source>Show in file manager</source>
         <translation>إظهار في مدير الملفات</translation>
     </message>
@@ -44136,6 +44527,12 @@ Dashed · reference</source>
     <message>
         <source>%1 TB</source>
         <translation>%1 ت.ب</translation>
+    </message>
+    <message>
+        <source>Could not copy these files:
+%1</source>
+        <translation>تعذر نسخ هذه الملفات:
+%1</translation>
     </message>
 </context>
 <context>

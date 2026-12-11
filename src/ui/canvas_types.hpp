@@ -119,6 +119,8 @@ enum class CanvasTool {
   // sampled color, and a click that erases a flood region.
   BackgroundEraser,
   MagicEraser,
+  // December 2026 Selection Brush (append-only: values ride persisted settings; GitHub issue
+  // 801, docs/selection-brush.md). A round brush that paints selection coverage.
   SelectionBrush
 };
 

@@ -364,6 +364,7 @@ public:
   static std::size_t active_session_undo_depth(MainWindow& window);
   // How many full Layers panel rebuilds the window has run (refresh_layer_list).
   static std::uint64_t layer_list_rebuild_count(const MainWindow& window);
+  static std::uint64_t layer_row_replace_count(const MainWindow& window);
 
   static void push_undo_snapshot(MainWindow& window, const QString& label);
 
@@ -413,6 +414,8 @@ public:
   static void open_history_state_as_new_document(MainWindow& window, std::int64_t state_id);
 
   static bool active_session_is_modified(MainWindow& window);
+  // Any open document with unsaved changes (the web build's leave prompt).
+  static bool has_unsaved_documents(const MainWindow& window);
 
   // Treats the active document as just saved, so a test can see whether a later step marks it modified.
   static void mark_active_session_saved(MainWindow& window);

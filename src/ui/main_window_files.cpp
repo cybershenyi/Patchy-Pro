@@ -76,6 +76,7 @@
 #include "formats/jxr_document_io.hpp"
 #include "formats/metadata/metadata_containers.hpp"
 #include "formats/metadata/metadata_edit.hpp"
+#include "formats/pdf_content.hpp"
 #include "formats/pdf_photoshop_layers.hpp"
 #include "formats/raw_document_io.hpp"
 #include "formats/dds_document_io.hpp"
@@ -1197,6 +1198,14 @@ QString translated_file_message(const std::string& message) {
     //: %1 lists the names of GIMP layer effects (filters), separated by commas.
     return QObject::tr("Some GIMP layer effects Patchy cannot reproduce were left out (%1); those layers show their "
                        "pixels without them.")
+        .arg(text.mid(prefix.size(), text.size() - prefix.size() - suffix.size()));
+  }
+  // A PDF font with no Unicode mapping, named (issue 778).
+  if (const auto prefix = QString::fromLatin1(pdf::unmapped_font_notice_prefix()),
+      suffix = QString::fromLatin1(pdf::unmapped_font_notice_suffix());
+      text.startsWith(prefix) && text.endsWith(suffix) && text.size() > prefix.size() + suffix.size()) {
+    //: %1 lists the names of the fonts as the PDF file gives them, separated by commas.
+    return QObject::tr("Some PDF text used a font with no Unicode mapping and could not be recovered as text (%1).")
         .arg(text.mid(prefix.size(), text.size() - prefix.size() - suffix.size()));
   }
   // Core readers are Qt-free; localize their fixed diagnostic text at the UI boundary.
@@ -2755,7 +2764,9 @@ std::optional<OpenDocumentResult> load_document_interactive_once(QWidget* parent
     QStringList notices;
     notices.reserve(static_cast<qsizetype>(outcome->notices.size()));
     for (const auto& notice : outcome->notices) {
-      notices.push_back(QString::fromStdString(notice));
+      // The reader's notes are English source text; the dialog's own are translated already
+      // and pass through unchanged.
+      notices.push_back(translated_file_message(notice));
     }
     if (!outcome->images.empty()) {
       // The Images choice: no page was imported, so none of the page settings below apply.
@@ -3897,48 +3908,16 @@ QStringList MainWindow::place_dropped_files_as_smart_objects(std::int64_t target
   canvas_->finish_free_transform();
   finish_active_text_editor();
 
-  bool snapshot_taken = false;
-  QStringList placed_names;
-  QStringList failures;
+  std::vector<std::pair<QString, const SmartObjectSource*>> files;
+  files.reserve(placeable.size());
   for (const auto& [path, contents] : placeable) {
-    auto* target = shutting_down_ ? nullptr : session_with_id(target_session_id);
-    if (target == nullptr) {
-      break;
-    }
-    QString error;
-    SmartObjectPlaceOptions placement;
-    if (const auto size = QImageReader(path).size(); size.isValid()) {
-      const auto& doc = target->document;
-      Rect bounds{0, 0, doc.width(), doc.height()};
-      if (const auto active = doc.active_layer_id())
-        if (const auto* board = artboard_owning_layer(doc, *active)) bounds = board->artboard()->rect;
-      const auto fit = size.scaled(QSize(bounds.width, bounds.height), Qt::KeepAspectRatio);
-      placement.width = fit.width();
-      placement.x = bounds.x + (bounds.width - fit.width()) * 0.5;
-      placement.y = bounds.y + (bounds.height - fit.height()) * 0.5;
-    }
-    const auto placed = place_file_as_smart_object(
-        *target, path, placement,
-        [this, target, &snapshot_taken] {
-          // One undo step for the whole drop: the snapshot before the first placed file.
-          if (!snapshot_taken) {
-            push_undo_snapshot(*target, tr("Place Embedded"));
-            snapshot_taken = true;
-          }
-          return true;
-        },
-        &error, &contents);
-    if (placed.has_value()) {
-      placed_names.push_back(QFileInfo(path).fileName());
-    } else {
-      failures.push_back(error);
-    }
+    files.emplace_back(path, &contents);
   }
+  const auto placed = place_files_as_smart_objects(target_session_id, files, SmartObjectPlaceOptions{},
+                                                   tr("Place Embedded"));
+  const auto& placed_names = placed.placed_names;
+  const auto& failures = placed.failures;
   if (!placed_names.isEmpty() && session_with_id(target_session_id) != nullptr) {
-    refresh_layer_list();
-    refresh_layer_controls();
-    canvas_->document_changed();
-    update_undo_redo_actions();
     const auto count = static_cast<int>(placed_names.size());
     if (saved_answer) {
       statusBar()->showMessage(

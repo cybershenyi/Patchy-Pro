@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.26)
 
 project(
   Patchy
-  VERSION 1.50.83
+  VERSION 1.50.84
   DESCRIPTION "A native, PSD-oriented image editor foundation"
   LANGUAGES CXX
 )
@@ -166,6 +166,7 @@ add_library(patchy_core
   src/core/gradient_presets.cpp
   src/core/adjustment_deep.cpp
   src/core/adjustment_layer.cpp
+  src/core/adjustment_temperature_tint.cpp
   src/core/ink_space.cpp
   src/core/invisible_watermark.cpp
   src/core/trustmark_payload.cpp
@@ -234,6 +235,7 @@ add_library(patchy_core
   src/core/pixel_tools.cpp
   src/core/quick_select.cpp
   src/core/selection_modify.cpp
+  src/core/selection_brush.cpp
   src/core/color_range.cpp
   src/core/color_replace.cpp
   src/core/color_match_stroke.cpp
@@ -1444,6 +1446,7 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       src/ui/canvas_widget_red_eye.cpp
       src/ui/canvas_widget_color_replace.cpp
       src/ui/canvas_widget_erasers.cpp
+      src/ui/canvas_widget_selection_brush.cpp
       src/ui/canvas_widget_transform.cpp
       src/ui/canvas_widget_path_edits.cpp
       src/ui/canvas_widget_vector_tools.cpp
@@ -1557,6 +1560,8 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       src/ui/layer_style_effect_pages.cpp
       src/ui/layer_style_effect_pages.hpp
       src/ui/layer_list_widget.cpp
+      src/ui/layer_menu_icons.cpp
+      src/ui/layer_menu_icons.hpp
       src/ui/liquify_dialog.hpp
       src/ui/liquify_dialog.cpp
       src/ui/perspective_planes_dialog.hpp
@@ -1649,6 +1654,11 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       src/ui/main_window_layer_thumbnails.cpp
       src/ui/main_window_palette.cpp
       src/ui/main_window_missing_fonts.cpp
+      src/ui/main_window_find_replace_text.cpp
+      src/ui/find_replace_text_dialog.hpp
+      src/ui/find_replace_text_dialog.cpp
+      src/ui/text_find_replace.hpp
+      src/ui/text_find_replace.cpp
       src/ui/main_window_plugins.cpp
       src/ui/legacy_plugin_run_dialog.hpp
       src/ui/legacy_plugin_run_dialog.cpp
@@ -1850,6 +1860,8 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       src/ui/script_folders.hpp
       src/ui/script_folders.cpp
       src/ui/selection_outline.hpp
+      src/ui/selection_mask_ops.hpp
+      src/ui/selection_mask_ops.cpp
       src/ui/selection_outline.cpp
       src/ui/recent_file_list.hpp
       src/ui/recent_file_list.cpp
@@ -1966,6 +1978,10 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       src/ui/first_window_gpu_warmup.cpp
       src/ui/status_document_info.hpp
       src/ui/status_document_info.cpp
+      src/ui/touchpad_manipulation.hpp
+      src/ui/touchpad_manipulation.cpp
+      src/ui/wheel_input.hpp
+      src/ui/wheel_input.cpp
       src/ui/zoom_status_bar.hpp
       src/ui/zoom_status_bar.cpp
       src/ui/icons.qrc
@@ -2010,6 +2026,8 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
         src/ui/user_fonts_wasm.cpp
         src/ui/wasm_event_guard.hpp
         src/ui/wasm_event_guard.cpp
+        src/ui/wasm_leave_prompt.hpp
+        src/ui/wasm_leave_prompt.cpp
         src/ui/wasm_memory_telemetry.hpp
         src/ui/wasm_memory_telemetry.cpp
       )
@@ -2238,7 +2256,8 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       # wintrust, crypt32: the one-click update checks the installer's Authenticode signer
     # (update_installer.cpp).
     # shlwapi: SHCreateStreamOnFileEx for the WIA book-scan transfers (scanner_session_win.cpp).
-    target_link_libraries(patchy_ui PUBLIC wiaguid shlwapi winmm mfplat mfreadwrite mfuuid ws2_32 wintrust crypt32 dxgi)
+    # hid: the precision touchpad's contact count from its raw input reports (wheel_input.cpp).
+    target_link_libraries(patchy_ui PUBLIC wiaguid shlwapi winmm mfplat mfreadwrite mfuuid ws2_32 wintrust crypt32 dxgi hid)
     endif()
     patchy_configure_target(patchy_ui)
 
@@ -2812,6 +2831,7 @@ if(PATCHY_BUILD_TESTS)
     tests/core/color_range_tests.cpp
     tests/core/color_replace_tests.cpp
     tests/core/eraser_tools_tests.cpp
+    tests/core/selection_brush_tests.cpp
     tests/core/pipl_tests.cpp
     tests/core/guide_layout_tests.cpp
     tests/core/layer_alignment_tests.cpp
@@ -2955,6 +2975,8 @@ if(PATCHY_BUILD_TESTS)
       tests/ui/color_range_tests.cpp
       tests/ui/color_replace_tests.cpp
       tests/ui/eraser_tools_tests.cpp
+      tests/ui/selection_brush_tests.cpp
+      tests/ui/selection_mask_ops_tests.cpp
       tests/ui/layer_style_gradient_tests.cpp
       tests/ui/layer_style_gradient_tests_effects.cpp
       tests/ui/layer_style_gradient_tests_presets.cpp
@@ -3098,6 +3120,7 @@ if(PATCHY_BUILD_TESTS)
       tests/ui/kra_ui_tests.cpp
       tests/ui/image_trace_ui_tests.cpp
       tests/ui/text_outline_tests.cpp
+      tests/ui/text_find_replace_tests.cpp
       tests/ui/type_mask_tests.cpp
       tests/ui/no_layer_warning_tests.cpp
       tests/ui/recent_open_marker_tests.cpp

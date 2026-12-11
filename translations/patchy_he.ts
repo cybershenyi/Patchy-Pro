@@ -367,14 +367,6 @@
         <translation>שחזור תמונת ברירת המחדל של הכרטיס (03 C)</translation>
     </message>
     <message>
-        <source>%1
-
-Apply this artwork to this card only. Use it only if you have permission.</source>
-        <translation>%1
-
-תמונה זו תוחל על הכרטיס הזה בלבד. יש להשתמש בה רק אם יש לך הרשאה לכך.</translation>
-    </message>
-    <message>
         <source>Card themes…</source>
         <translation>ערכות נושא לכרטיסים…</translation>
     </message>
@@ -393,14 +385,6 @@ Apply this artwork to this card only. Use it only if you have permission.</sourc
     <message>
         <source>Replace card face</source>
         <translation>החלפת תמונת הכרטיס</translation>
-    </message>
-    <message>
-        <source>Source: %1
-
-Download only artwork you have permission to use. Continuing downloads, validates and imports the ZIP on this device. No cards are changed automatically.</source>
-        <translation>מקור: %1
-
-יש להוריד רק תמונות שיש לך רשות להשתמש בהן. ההמשך מוריד את קובץ ה-ZIP, בודק ומייבא אותו למכשיר זה. קלפים לא משתנים אוטומטית.</translation>
     </message>
     <message>
         <source>Download and import</source>
@@ -433,6 +417,22 @@ Download only artwork you have permission to use. Continuing downloads, validate
     <message>
         <source>Avatar style changed. Reopen the dealer board to see the update.</source>
         <translation>סגנון האווטאר שונה. פתחו מחדש את לוח הדילר כדי לראות את העדכון.</translation>
+    </message>
+    <message>
+        <source>%1
+
+Apply this artwork to this card only. Use it only if you have permission.</source>
+        <translation>%1
+
+תמונה זו תוחל על הכרטיס הזה בלבד. יש להשתמש בה רק אם יש לך הרשאה לכך.</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Continuing downloads, validates and imports the ZIP on this device. No cards are changed automatically.</source>
+        <translation>מקור: %1
+
+יש להוריד רק תמונות שיש לך רשות להשתמש בהן. ההמשך מוריד את קובץ ה-ZIP, בודק ומייבא אותו למכשיר זה. קלפים לא משתנים אוטומטית.</translation>
     </message>
 </context>
 <context>
@@ -3604,24 +3604,8 @@ Download only artwork you have permission to use. Continuing downloads, validate
         <translation>גרסה זו של Patchy אינה יכולה לפענח תמונות HEIC.</translation>
     </message>
     <message>
-        <source>This build of Patchy cannot decode HEIC images because the system&apos;s libheif library is not installed. Install it and try again.
-Debian/Ubuntu: sudo apt install libheif1
-Fedora: sudo dnf install libheif</source>
-        <translation>גרסה זו של Patchy אינה יכולה לפענח תמונות HEIC כי ספריית libheif של המערכת אינה מותקנת. יש להתקין אותה ולנסות שוב.
-Debian/Ubuntu: sudo apt install libheif1
-Fedora: sudo dnf install libheif</translation>
-    </message>
-    <message>
         <source>This build of Patchy cannot decode HEIC images because the installed libheif library is too old. Patchy needs libheif 1.12 or newer.</source>
         <translation>גרסה זו של Patchy אינה יכולה לפענח תמונות HEIC כי ספריית libheif המותקנת ישנה מדי. Patchy דורש libheif 1.12 ומעלה.</translation>
-    </message>
-    <message>
-        <source>The system&apos;s libheif library has no HEVC decoder plug-in, so Patchy cannot decode HEIC images. Install it and try again.
-Debian/Ubuntu: sudo apt install libheif-plugin-libde265
-Fedora (RPM Fusion): sudo dnf install libheif-freeworld</source>
-        <translation>בספריית libheif של המערכת אין תוסף מפענח HEVC, ולכן Patchy אינו יכול לפענח תמונות HEIC. יש להתקין אותו ולנסות שוב.
-Debian/Ubuntu: sudo apt install libheif-plugin-libde265
-Fedora (RPM Fusion): sudo dnf install libheif-freeworld</translation>
     </message>
     <message>
         <source>Unable to decode this HEIC image. HEIC decoding needs the Flatpak codec extension; install it with: flatpak install --user flathub org.freedesktop.Platform.codecs-extra//25.08-extra</source>
@@ -5062,10 +5046,6 @@ Fedora (RPM Fusion): sudo dnf install libheif-freeworld</translation>
     <message>
         <source>Invalid PSD layer channel length</source>
         <translation>אורך לא חוקי של ערוץ שכבה ב-PSD</translation>
-    </message>
-    <message>
-        <source>Some adjustment layers use kinds Patchy cannot apply yet (such as Photoshop&apos;s Color and Vibrance). They have no effect here and are saved unchanged.</source>
-        <translation>חלק משכבות ההתאמה הן מסוגים ש-Patchy עדיין אינו יכול להחיל (כגון צבע וחיוניות של Photoshop). אין להן השפעה כאן והן נשמרות ללא שינוי.</translation>
     </message>
     <message>
         <source>Invalid PSD layer and mask information length</source>
@@ -7649,13 +7629,6 @@ Fedora (RPM Fusion): sudo dnf install libheif-freeworld</translation>
     <message>
         <source>No to &amp;All</source>
         <translation>לא לכול (&amp;A)</translation>
-    </message>
-    <message>
-        <source>%1 already exists.
-Do you want to replace it?</source>
-        <extracomment>Save dialog: the typed name got the picked file type&apos;s extension and that file exists</extracomment>
-        <translation>הקובץ %1 כבר קיים.
-להחליף אותו?</translation>
     </message>
     <message>
         <source>Patchy</source>
@@ -11771,14 +11744,6 @@ Do you want to replace it?</source>
         <translation>הערות ייבוא</translation>
     </message>
     <message>
-        <source>%1
-
-%2</source>
-        <translation>%1
-
-%2</translation>
-    </message>
-    <message>
         <source>Open failed</source>
         <translation>הפתיחה נכשלה</translation>
     </message>
@@ -11947,12 +11912,6 @@ Do you want to replace it?</source>
     <message>
         <source>%1 by folder</source>
         <translation>%1 על ידי התיקייה</translation>
-    </message>
-    <message>
-        <source>%1
-Mixed selection</source>
-        <translation>%1
-בחירה מעורבת</translation>
     </message>
     <message>
         <source>Pixel Layer</source>
@@ -12141,18 +12100,6 @@ Mixed selection</source>
     <message>
         <source> raster preview</source>
         <translation> בתצוגה מקדימה רסטרית</translation>
-    </message>
-    <message>
-        <source>%1
-Font: %2, %3 pt%4
-Color: %5
-Flow: %6
-%7</source>
-        <translation>%1
-גופן: %2, %3 pt%4
-צבע: %5
-זרימת טקסט: %6
-%7</translation>
     </message>
     <message>
         <source>, %1</source>
@@ -13542,20 +13489,8 @@ Flow: %6
         <translation>קובצי לוח צבעים (*.pal *.gpl *.hex *.act *.aco *.ase *.bmp);;כל הקבצים (*)</translation>
     </message>
     <message>
-        <source>Could not load the palette file.
-%1</source>
-        <translation>לא ניתן היה לטעון את קובץ לוח הצבעים.
-%1</translation>
-    </message>
-    <message>
         <source>From file: %1</source>
         <translation>מקובץ: %1</translation>
-    </message>
-    <message>
-        <source>%1
-RGB: %2, %3, %4</source>
-        <translation>%1
-RGB: %2, %3, %4</translation>
     </message>
     <message>
         <source>Set Name</source>
@@ -13584,12 +13519,6 @@ RGB: %2, %3, %4</translation>
     <message>
         <source>GIMP Palette (*.gpl);;Hex Colors (*.hex);;JASC Palette (*.pal);;Adobe Color Table (*.act);;Adobe Color Swatches (*.aco);;PNG Swatch Strip (*.png)</source>
         <translation>לוח צבעים של GIMP (*.gpl);;צבעי Hex (*.hex);;לוח צבעים של JASC (*.pal);;טבלת צבעים של Adobe (*.act);;דוגמיות צבע של Adobe (*.aco);;רצועת דוגמיות PNG (*.png)</translation>
-    </message>
-    <message>
-        <source>Could not save the palette file.
-%1</source>
-        <translation>לא ניתן היה לשמור את קובץ לוח הצבעים.
-%1</translation>
     </message>
     <message>
         <source>Collapse panel</source>
@@ -16391,12 +16320,6 @@ RGB: %2, %3, %4</translation>
         <translation>אפשרויות הצגת פריטי העזר</translation>
     </message>
     <message>
-        <source>View &gt; Extras shows and hides the items ticked here.
-Each item&apos;s own View setting still applies.</source>
-        <translation>הפקודה תצוגה &gt; פריטי עזר מציגה ומסתירה את הפריטים המסומנים כאן.
-ההגדרה של כל פריט בתפריט תצוגה עדיין חלה.</translation>
-    </message>
-    <message>
         <source>Filters</source>
         <translation>מסננים</translation>
     </message>
@@ -17034,18 +16957,6 @@ Each item&apos;s own View setting still applies.</source>
         <translation>File %1   Scratch %2   CPU %3%   RAM %4 MB</translation>
     </message>
     <message>
-        <source>File: %1
-Scratch folder: %2
-Recovery folder: %3
-Patchy temporary and recovery files: %4
-Disk space available: %5</source>
-        <translation>File: %1
-Scratch folder: %2
-Recovery folder: %3
-Patchy temporary and recovery files: %4
-Disk space available: %5</translation>
-    </message>
-    <message>
         <source>Big Bang</source>
         <translation>Big Bang</translation>
     </message>
@@ -17474,15 +17385,6 @@ Disk space available: %5</translation>
         <translation>קובץ זה מכיל שכבות טקסט, צורה, מילוי או התאמה, או סגנונות שכבה. הצבעים השמורים בהם שומרים על ערכיהם מהקובץ: הלחצן &quot;%1&quot; ממיר רק את הפיקסלים.</translation>
     </message>
     <message>
-        <source>&apos;%1&apos; opened with notes:
-
-%2</source>
-        <extracomment>%1 is a file name; keep it in quotes. %2 is the list of notes.</extracomment>
-        <translation>הקובץ &quot;%1&quot; נפתח עם הערות:
-
-%2</translation>
-    </message>
-    <message>
         <source>same design, newer release</source>
         <extracomment>Beside a suggested font in the Missing Fonts dialog&apos;s font list: why it is suggested. The font is a later release of the missing font, by the same maker (Myriad Pro for Myriad).</extracomment>
         <translation>אותו עיצוב, גרסה חדשה יותר</translation>
@@ -17540,6 +17442,146 @@ Disk space available: %5</translation>
     <message>
         <source>Remove from OneDrag</source>
         <translation>הסרה מ־OneDrag</translation>
+    </message>
+    <message>
+        <source>Some PDF text used a font with no Unicode mapping and could not be recovered as text (%1).</source>
+        <extracomment>%1 lists the names of the fonts as the PDF file gives them, separated by commas.</extracomment>
+        <translation>חלק מהטקסט ב-PDF השתמש בגופן ללא מיפוי Unicode ולא ניתן היה לשחזר אותו כטקסט (%1).</translation>
+    </message>
+    <message>
+        <source>Some adjustment layers use kinds Patchy cannot apply yet (such as Photoshop&apos;s Color and Vibrance, Clarity and Dehaze, or Grain). They have no effect here and are saved unchanged.</source>
+        <translation>חלק משכבות ההתאמה הן מסוגים ש-Patchy עדיין אינו יכול להחיל (כגון צבע וחיוניות, צלילות והסרת אובך או גרעיניות של Photoshop). אין להן השפעה כאן והן נשמרות ללא שינוי.</translation>
+    </message>
+    <message>
+        <source>Clarity and Dehaze</source>
+        <translation>צלילות והסרת אובך</translation>
+    </message>
+    <message>
+        <source>Grain</source>
+        <translation>גרעיניות</translation>
+    </message>
+    <message>
+        <source>Clarity %1, Dehaze %2</source>
+        <translation>צלילות %1, הסרת אובך %2</translation>
+    </message>
+    <message>
+        <source>Amount %1, Size %2, Roughness %3</source>
+        <translation>כמות %1, גודל %2, חספוס %3</translation>
+    </message>
+    <message>
+        <source>Temperature %1, Tint %2, Vibrance %3, Saturation %4</source>
+        <translation>טמפרטורה %1, גוון משני %2, חיוניות %3, רוויה %4</translation>
+    </message>
+    <message>
+        <source>%1 adjustment from Photoshop (%2). Patchy cannot apply it yet: it has no effect here and is saved unchanged.</source>
+        <translation>התאמת %1 מ-Photoshop (%2). Patchy עדיין אינו יכול להחיל אותה: אין לה השפעה כאן והיא נשמרת ללא שינוי.</translation>
+    </message>
+    <message>
+        <source>Temperature</source>
+        <translation>טמפרטורה</translation>
+    </message>
+    <message>
+        <source>Vibrance: vibrance %1, saturation %2, temperature %3, tint %4</source>
+        <translation>חיוניות: חיוניות %1, רוויה %2, טמפרטורה %3, גוון משני %4</translation>
+    </message>
+    <message>
+        <source>This build of Patchy cannot decode HEIC images because the system&apos;s libheif library is not installed. Install it and try again.
+Debian/Ubuntu: sudo apt install libheif1
+Fedora: sudo dnf install libheif</source>
+        <translation>גרסה זו של Patchy אינה יכולה לפענח תמונות HEIC כי ספריית libheif של המערכת אינה מותקנת. יש להתקין אותה ולנסות שוב.
+Debian/Ubuntu: sudo apt install libheif1
+Fedora: sudo dnf install libheif</translation>
+    </message>
+    <message>
+        <source>The system&apos;s libheif library has no HEVC decoder plug-in, so Patchy cannot decode HEIC images. Install it and try again.
+Debian/Ubuntu: sudo apt install libheif-plugin-libde265
+Fedora (RPM Fusion): sudo dnf install libheif-freeworld</source>
+        <translation>בספריית libheif של המערכת אין תוסף מפענח HEVC, ולכן Patchy אינו יכול לפענח תמונות HEIC. יש להתקין אותו ולנסות שוב.
+Debian/Ubuntu: sudo apt install libheif-plugin-libde265
+Fedora (RPM Fusion): sudo dnf install libheif-freeworld</translation>
+    </message>
+    <message>
+        <source>Tint</source>
+        <comment>white balance</comment>
+        <translation>הוספת גוון</translation>
+    </message>
+    <message>
+        <source>%1 already exists.
+Do you want to replace it?</source>
+        <extracomment>Save dialog: the typed name got the picked file type&apos;s extension and that file exists</extracomment>
+        <translation>הקובץ %1 כבר קיים.
+להחליף אותו?</translation>
+    </message>
+    <message>
+        <source>File: %1
+Scratch folder: %2
+Recovery folder: %3
+Patchy temporary and recovery files: %4
+Disk space available: %5</source>
+        <translation>File: %1
+Scratch folder: %2
+Recovery folder: %3
+Patchy temporary and recovery files: %4
+Disk space available: %5</translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; opened with notes:
+
+%2</source>
+        <extracomment>%1 is a file name; keep it in quotes. %2 is the list of notes.</extracomment>
+        <translation>הקובץ &quot;%1&quot; נפתח עם הערות:
+
+%2</translation>
+    </message>
+    <message>
+        <source>%1
+
+%2</source>
+        <translation>%1
+
+%2</translation>
+    </message>
+    <message>
+        <source>%1
+Mixed selection</source>
+        <translation>%1
+בחירה מעורבת</translation>
+    </message>
+    <message>
+        <source>%1
+Font: %2, %3 pt%4
+Color: %5
+Flow: %6
+%7</source>
+        <translation>%1
+גופן: %2, %3 pt%4
+צבע: %5
+זרימת טקסט: %6
+%7</translation>
+    </message>
+    <message>
+        <source>Could not load the palette file.
+%1</source>
+        <translation>לא ניתן היה לטעון את קובץ לוח הצבעים.
+%1</translation>
+    </message>
+    <message>
+        <source>%1
+RGB: %2, %3, %4</source>
+        <translation>%1
+RGB: %2, %3, %4</translation>
+    </message>
+    <message>
+        <source>Could not save the palette file.
+%1</source>
+        <translation>לא ניתן היה לשמור את קובץ לוח הצבעים.
+%1</translation>
+    </message>
+    <message>
+        <source>View &gt; Extras shows and hides the items ticked here.
+Each item&apos;s own View setting still applies.</source>
+        <translation>הפקודה תצוגה &gt; פריטי עזר מציגה ומסתירה את הפריטים המסומנים כאן.
+ההגדרה של כל פריט בתפריט תצוגה עדיין חלה.</translation>
     </message>
 </context>
 <context>
@@ -21699,6 +21741,26 @@ Disk space available: %5</translation>
         <source>Cancelled the path transform</source>
         <translation>שינוי צורת הנתיב בוטל</translation>
     </message>
+    <message>
+        <source>Size: %1 px  Hardness: %2%</source>
+        <translation>גודל: %1 px  קשיות: %2%</translation>
+    </message>
+    <message>
+        <source>Selection Brush subtracted from the selection</source>
+        <translation>מברשת הבחירה החסירה מהבחירה</translation>
+    </message>
+    <message>
+        <source>Selection Brush added to the selection</source>
+        <translation>מברשת הבחירה הוסיפה לבחירה</translation>
+    </message>
+    <message>
+        <source>Size: %1 px  Soft: %2%</source>
+        <translation>גודל: %1 px  רכות: %2%</translation>
+    </message>
+    <message>
+        <source>Selection Brush</source>
+        <translation>Selection Brush</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::ChannelPanel</name>
@@ -22350,10 +22412,6 @@ Disk space available: %5</translation>
         <translation>הפיכת התמונה לאפורה</translation>
     </message>
     <message>
-        <source>Make muted colors stronger</source>
-        <translation>חיזוק צבעים עמומים</translation>
-    </message>
-    <message>
         <source>Brighten or darken the image</source>
         <translation>הבהרה או הכהיה של התמונה</translation>
     </message>
@@ -22584,10 +22642,6 @@ Disk space available: %5</translation>
     <message>
         <source>Editable brightening or darkening</source>
         <translation>הבהרה או הכהיה הניתנות לעריכה</translation>
-    </message>
-    <message>
-        <source>Editable boost for muted colors</source>
-        <translation>חיזוק צבעים עמומים, הניתן לעריכה</translation>
     </message>
     <message>
         <source>Editable channel blend</source>
@@ -24285,6 +24339,22 @@ Disk space available: %5</translation>
         <source>Draw hard text edges on the pixel grid</source>
         <translation>ציור קצות טקסט חדים על רשת הפיקסלים</translation>
     </message>
+    <message>
+        <source>Search the wording of text layers and change it</source>
+        <translation>חיפוש מילים בשכבות טקסט ושינוין</translation>
+    </message>
+    <message>
+        <source>Paint a selection with a round brush, hard or soft</source>
+        <translation>צביעת בחירה במברשת עגולה, קשה או רכה</translation>
+    </message>
+    <message>
+        <source>Make muted colors stronger, or shift temperature and tint</source>
+        <translation>חיזוק צבעים עמומים, או שינוי הטמפרטורה והגוון המשני</translation>
+    </message>
+    <message>
+        <source>Editable boost for muted colors, with temperature and tint</source>
+        <translation>חיזוק צבעים עמומים, הניתן לעריכה, עם טמפרטורה וגוון משני</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::CompanionMenu</name>
@@ -24429,6 +24499,73 @@ Disk space available: %5</translation>
     <message>
         <source>%1 Copy</source>
         <translation>עותק של %1</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::FindReplaceTextDialog</name>
+    <message>
+        <source>Find and Replace Text</source>
+        <translation>חיפוש והחלפת טקסט</translation>
+    </message>
+    <message>
+        <source>Find:</source>
+        <translation>חיפוש:</translation>
+    </message>
+    <message>
+        <source>Skip matches that are part of a longer word</source>
+        <translation>דילוג על התאמות שהן חלק ממילה ארוכה יותר</translation>
+    </message>
+    <message>
+        <source>All text layers</source>
+        <translation>כל שכבות הטקסט</translation>
+    </message>
+    <message>
+        <source>Selected layers</source>
+        <translation>השכבות שנבחרו</translation>
+    </message>
+    <message>
+        <source>Which text layers are searched. Locked layers are never changed.</source>
+        <translation>שכבות הטקסט שבהן מתבצע החיפוש. שכבות נעולות אינן משתנות לעולם.</translation>
+    </message>
+    <message>
+        <source>Search in:</source>
+        <translation>חיפוש ב:</translation>
+    </message>
+    <message>
+        <source>Find Previous</source>
+        <translation>חיפוש הקודם</translation>
+    </message>
+    <message>
+        <source>Find Next</source>
+        <translation>חיפוש הבא</translation>
+    </message>
+    <message>
+        <source>Replace the selected match and find the next one</source>
+        <translation>החלפת ההתאמה שנבחרה וחיפוש הבאה</translation>
+    </message>
+    <message>
+        <source>Replace All</source>
+        <translation>החלפת הכול</translation>
+    </message>
+    <message>
+        <source>Replace every match in one undo step</source>
+        <translation>החלפת כל ההתאמות בצעד ביטול אחד</translation>
+    </message>
+    <message>
+        <source>Replace with:</source>
+        <translation>החלפה ב:</translation>
+    </message>
+    <message>
+        <source>Match case</source>
+        <translation>התאמת רישיות</translation>
+    </message>
+    <message>
+        <source>Whole words</source>
+        <translation>מילים שלמות</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>החלפה</translation>
     </message>
 </context>
 <context>
@@ -30639,12 +30776,6 @@ Disk space available: %5</translation>
         <translation>החלת %1...</translation>
     </message>
     <message>
-        <source>Applying %1...
-%2</source>
-        <translation>החלת %1...
-%2</translation>
-    </message>
-    <message>
         <source>%1 made no changes</source>
         <translation>הפעולה %1 לא ביצעה שינויים</translation>
     </message>
@@ -31017,16 +31148,6 @@ Disk space available: %5</translation>
         <translation>עריכת המראה...</translation>
     </message>
     <message>
-        <source>X: -
-Y: -
-RGB: -
-Rect: -</source>
-        <translation>X: -
-Y: -
-RGB: -
-מלבן: -</translation>
-    </message>
-    <message>
         <source>Foreground color changed</source>
         <translation>צבע הקדמה שונה</translation>
     </message>
@@ -31241,32 +31362,8 @@ RGB: -
         </translation>
     </message>
     <message>
-        <source>Layers: %1.
-
-Keep the look: each of these layers is saved as a Normal layer that shows what its blend mode showed, so the saved image looks the same. Its pixels then include what was below it, and a folder or clipping group that holds one is saved as one layer.
-
-Save as Normal: the layers keep their own pixels but switch to Normal, so the saved image looks different.
-
-The open document keeps its blend modes either way.</source>
-        <translation>שכבות: %1.
-
-שמירה על המראה: כל אחת מהשכבות האלה נשמרת כשכבה במצב רגיל שמציגה את מה שמצב המיזוג שלה הציג, כך שהתמונה השמורה נראית זהה. הפיקסלים שלה כוללים אז את מה שהיה מתחתיה, ותיקייה או קבוצת חיתוך שמכילה שכבה כזו נשמרת כשכבה אחת.
-
-שמירה במצב רגיל: השכבות שומרות על הפיקסלים שלהן אך עוברות למצב רגיל, ולכן התמונה השמורה נראית אחרת.
-
-המסמך הפתוח שומר על מצבי המיזוג שלו בכל מקרה.</translation>
-    </message>
-    <message>
         <source>Save As</source>
         <translation>שמירה בשם</translation>
-    </message>
-    <message>
-        <source>Keep the look by baking the affected layers, or keep their editable pixels and use the blend modes this format supports.
-
-%1</source>
-        <translation>ניתן לשמור על המראה על ידי קיבוע השכבות המושפעות, או לשמור על הפיקסלים הניתנים לעריכה שלהן ולהשתמש במצבי המיזוג שהפורמט הזה תומך בהם.
-
-%1</translation>
     </message>
     <message>
         <source>Keep the Look</source>
@@ -31364,14 +31461,6 @@ The open document keeps its blend modes either way.</source>
         </translation>
     </message>
     <message>
-        <source>These files could not be opened:
-
-%1</source>
-        <translation>לא ניתן היה לפתוח את הקבצים האלה:
-
-%1</translation>
-    </message>
-    <message>
         <source>File not found: %1</source>
         <translation>הקובץ לא נמצא: %1</translation>
     </message>
@@ -31414,14 +31503,6 @@ The open document keeps its blend modes either way.</source>
     <message>
         <source>Cancelled adding files as layers</source>
         <translation>הוספת הקבצים כשכבות בוטלה</translation>
-    </message>
-    <message>
-        <source>These files could not be added as layers:
-
-%1</source>
-        <translation>לא ניתן היה להוסיף את הקבצים האלה כשכבות:
-
-%1</translation>
     </message>
     <message numerus="yes">
         <source>Added %n layer(s)</source>
@@ -31708,12 +31789,6 @@ The open document keeps its blend modes either way.</source>
         <translation>חלוקת התצלומים...</translation>
     </message>
     <message>
-        <source>Dividing photos...
-%1</source>
-        <translation>חלוקת התצלומים...
-%1</translation>
-    </message>
-    <message>
         <source>Cancelled Divide Scanned Photos</source>
         <translation>בוטל: חלוקת תצלומים סרוקים</translation>
     </message>
@@ -31753,12 +31828,6 @@ The open document keeps its blend modes either way.</source>
     <message>
         <source>Saving photos...</source>
         <translation>שמירת התצלומים...</translation>
-    </message>
-    <message>
-        <source>Saving photos...
-%1</source>
-        <translation>שמירת התצלומים...
-%1</translation>
     </message>
     <message>
         <source>Save failed</source>
@@ -31957,22 +32026,6 @@ The open document keeps its blend modes either way.</source>
         <translation>ללא שם.psd</translation>
     </message>
     <message>
-        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors. Continue saving and bake it into images in the linked file?
-
-Baked into images: %1.</source>
-        <translation>פורמט SVG שומר שכבות צורה כווקטורים, אבל במסמך זה יש תוכן ש-SVG אינו יכול להחזיק כווקטורים. להמשיך בשמירה ולקבע אותו כתמונות בקובץ המקושר?
-
-יקובעו כתמונות: %1.</translation>
-    </message>
-    <message>
-        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors, so Patchy will save a copy with that content baked into images. The open document will keep its layers and unsaved changes. To keep everything editable, save as a Photoshop document (.psd) instead.
-
-Baked into images: %1.</source>
-        <translation>פורמט SVG שומר שכבות צורה כווקטורים, אבל במסמך זה יש תוכן ש-SVG אינו יכול להחזיק כווקטורים, ולכן Patchy ישמור עותק שבו התוכן הזה מקובע כתמונות. המסמך הפתוח ישמור על השכבות שלו ועל השינויים שלא נשמרו. כדי שהכול יישאר ניתן לעריכה, יש לשמור כמסמך Photoshop (.psd) במקום זאת.
-
-יקובעו כתמונות: %1.</translation>
-    </message>
-    <message>
         <source>This file format cannot store layers. Continue saving and flatten the linked file?</source>
         <translation>פורמט קובץ זה אינו יכול לשמור שכבות. להמשיך בשמירה ולשטח את הקובץ המקושר?</translation>
     </message>
@@ -32057,18 +32110,6 @@ Baked into images: %1.</source>
         <translation>כיצד לכתוב את שכבות המסמך ל-PDF?</translation>
     </message>
     <message>
-        <source>Keep layers editable: shape layers become paths, text stays real text, and pixel layers become images, so the PDF opens as separate pieces in Patchy and other editors. Blend modes, adjustment layers, group opacity, layer styles, and pixel masks are flattened into images where needed, so the page may not look exactly like the canvas.
-
-Flatten to one image: the page looks exactly like the canvas.
-
-Either way Patchy writes a copy; the open document keeps its layers and unsaved changes. Preferences &gt; Saving layered documents as PDF sets a default that skips this question.</source>
-        <translation>השארת השכבות ניתנות לעריכה: שכבות צורה הופכות לנתיבים, טקסט נשאר טקסט אמיתי ושכבות פיקסלים הופכות לתמונות, כך שה-PDF נפתח כחלקים נפרדים ב-Patchy ובעורכים אחרים. מצבי מיזוג, שכבות התאמה, אטימות קבוצה, סגנונות שכבה ומסכות פיקסלים משוטחים לתמונות בעת הצורך, ולכן ייתכן שהעמוד לא ייראה בדיוק כמו הקנבס.
-
-שיטוח לתמונה אחת: העמוד נראה בדיוק כמו הקנבס.
-
-בשני המקרים Patchy כותב עותק; המסמך הפתוח שומר על השכבות ועל השינויים שלא נשמרו. תחת העדפות &gt; שמירת מסמכים עם שכבות כ-PDF ניתן לקבוע ברירת מחדל שמדלגת על שאלה זו.</translation>
-    </message>
-    <message>
         <source>Keep Layers Editable</source>
         <translation>השארת השכבות ניתנות לעריכה</translation>
     </message>
@@ -32095,14 +32136,6 @@ Either way Patchy writes a copy; the open document keeps its layers and unsaved 
     <message>
         <source>Some Content Will Be Baked</source>
         <translation>חלק מהתוכן יקובע בפיקסלים</translation>
-    </message>
-    <message>
-        <source>OpenRaster keeps layers, groups, opacity and blend modes, but some of this document&apos;s content cannot be stored as it is. Continue saving with it baked into layer pixels or left out? To keep everything editable, also save a Photoshop document (.psd).
-
-Changed: %1.</source>
-        <translation>הפורמט OpenRaster שומר שכבות, קבוצות, אטימות ומצבי מיזוג, אך חלק מתוכן המסמך הזה אינו ניתן לשמירה כפי שהוא. להמשיך בשמירה, כשהתוכן הזה מקובע בפיקסלים של השכבות או מושמט? כדי שהכול יישאר ניתן לעריכה, יש לשמור גם מסמך Photoshop (.psd).
-
-התוכן שישתנה: %1.</translation>
     </message>
     <message>
         <source>This document is in CMYK Proof mode, but a PDF with editable layers is saved in RGB. Save it in RGB?</source>
@@ -32260,74 +32293,6 @@ Changed: %1.</source>
         <translation>מערכת Windows לא הצליחה להפעיל את תוכנית ההתקנה.</translation>
     </message>
     <message>
-        <source>The update was not installed.
-
-%1
-
-You can still download it in your browser.</source>
-        <translation>העדכון לא הותקן.
-
-%1
-
-עדיין ניתן להוריד אותו בדפדפן.</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Download the DMG, quit Patchy, and drag the new Patchy into Applications.</source>
-        <translation>הגרסה Patchy %1 זמינה. הגרסה שבשימוש כעת היא %2.
-
-יש להוריד את קובץ ה-DMG, לצאת מ-Patchy ולגרור את Patchy החדש אל תיקיית היישומים.</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-To update, paste this into a terminal:
-
-%3</source>
-        <translation>הגרסה Patchy %1 זמינה. הגרסה שבשימוש כעת היא %2.
-
-כדי לעדכן, יש להדביק את הפקודה הבאה במסוף:
-
-%3</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Patchy can download the update, replace this AppImage, and start again. You will be asked about unsaved work first.</source>
-        <translation>הגרסה Patchy %1 זמינה. הגרסה שבשימוש היא %2.
-
-Patchy יכול להוריד את העדכון, להחליף את ה-AppImage הזה ולהיפתח מחדש. לפני כן תוצג שאלה על עבודה שלא נשמרה.</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Download the new AppImage, quit Patchy, and replace this file with it:
-
-%3</source>
-        <translation>הגרסה Patchy %1 זמינה. הגרסה שבשימוש היא %2.
-
-יש להוריד את ה-AppImage החדש, לצאת מ-Patchy ולהחליף בו את הקובץ הזה:
-
-%3</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Patchy can download the update, close, install it, and start again. You will be asked about unsaved work first.</source>
-        <translation>הגרסה Patchy %1 זמינה. הגרסה שבשימוש היא %2.
-
-Patchy יכול להוריד את העדכון, להיסגר, להתקין אותו ולהיפתח מחדש. לפני כן תוצג שאלה על עבודה שלא נשמרה.</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Save your work and close Patchy before running the installer.</source>
-        <translation>הגרסה Patchy %1 זמינה. הגרסה שבשימוש כעת היא %2.
-
-יש לשמור את העבודה ולסגור את Patchy לפני הפעלת תוכנית ההתקנה.</translation>
-    </message>
-    <message>
         <source>Copy Command</source>
         <translation>העתקת הפקודה</translation>
     </message>
@@ -32356,28 +32321,8 @@ Save your work and close Patchy before running the installer.</source>
         <translation>Patchy עודכן</translation>
     </message>
     <message>
-        <source>Patchy was updated to version %1.
-
-These apps are still connected to the old version: %2.
-
-Restart them to finish updating.</source>
-        <translation>Patchy עודכן לגרסה %1.
-
-היישומים האלה עדיין מחוברים לגרסה הישנה: %2.
-
-יש להפעיל אותם מחדש כדי להשלים את העדכון.</translation>
-    </message>
-    <message>
         <source>Clear Recent Files</source>
         <translation>ניקוי הקבצים האחרונים</translation>
-    </message>
-    <message>
-        <source>Remove every file from the Recent Files list?
-
-This cannot be undone. The files themselves are not deleted.</source>
-        <translation>להסיר את כל הקבצים מרשימת הקבצים האחרונים?
-
-לא ניתן לבטל פעולה זו. הקבצים עצמם אינם נמחקים.</translation>
     </message>
     <message>
         <source>&amp;%1 %2</source>
@@ -33136,14 +33081,6 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>G&apos;MIC Filter Library</source>
         <translation>ספריית המסננים של G&apos;MIC</translation>
-    </message>
-    <message>
-        <source>%1 could not be applied.
-
-%2</source>
-        <translation>לא ניתן להחיל את %1.
-
-%2</translation>
     </message>
     <message numerus="yes">
         <source>Applied %1 to %n layer(s) (new layers: %2)</source>
@@ -34625,51 +34562,9 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation>קינון אוטומטי</translation>
     </message>
     <message>
-        <source>
-Locked: %1</source>
-        <translation>
-נעילה: %1</translation>
-    </message>
-    <message>
         <source>, </source>
         <comment>separator between lock names</comment>
         <translation>, </translation>
-    </message>
-    <message>
-        <source>
-Folder with %1 layers%2</source>
-        <translation>
-תיקייה עם %1 שכבות%2</translation>
-    </message>
-    <message>
-        <source>
-Collapsed</source>
-        <translation>
-מכווצת</translation>
-    </message>
-    <message>
-        <source>%1
-%2% opacity%3%4%5%6%7</source>
-        <translation>%1
-%2% אטימות%3%4%5%6%7</translation>
-    </message>
-    <message>
-        <source>
-Hidden by parent folder</source>
-        <translation>
-מוסתרת על ידי תיקיית האב</translation>
-    </message>
-    <message>
-        <source>
-Layer mask</source>
-        <translation>
-מסכת שכבה</translation>
-    </message>
-    <message>
-        <source>
-Clipped to the layer below</source>
-        <translation>
-חתוכה לפי השכבה שמתחתיה</translation>
     </message>
     <message>
         <source>File: %1</source>
@@ -34930,16 +34825,6 @@ Clipped to the layer below</source>
     <message>
         <source>%1: %2 x %3  at %4, %5</source>
         <translation>%1: %2 x %3  ב-%4, %5</translation>
-    </message>
-    <message>
-        <source>X: %1
-Y: %2
-%3
-%4</source>
-        <translation>X: %1
-Y: %2
-%3
-%4</translation>
     </message>
     <message>
         <source>Load layer mask selection</source>
@@ -36045,14 +35930,6 @@ Y: %2
     <message>
         <source>Applied %1 (%2 undoes it)</source>
         <translation>הוחל: %1 (לביטול: %2)</translation>
-    </message>
-    <message>
-        <source>%1 could not run.
-
-%2</source>
-        <translation>לא ניתן להפעיל את %1.
-
-%2</translation>
     </message>
     <message>
         <source>Legacy Photoshop plug-ins run on Windows only.</source>
@@ -39426,6 +39303,506 @@ Y: %2
         <source>Restart Patchy Super to finish restoring the backup.</source>
         <translation>הפעילו מחדש את Patchy Super כדי לסיים את שחזור הגיבוי.</translation>
     </message>
+    <message numerus="yes">
+        <source>Placed %n file(s) as linked smart objects</source>
+        <translation>
+            <numerusform>קובץ אחד הוצב כאובייקט חכם מקושר</numerusform>
+            <numerusform>%n קבצים הוצבו כאובייקטים חכמים מקושרים</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Selected Shapes</source>
+        <translation>הצורות הנבחרות</translation>
+    </message>
+    <message>
+        <source>Rounded-corner radius for the polygon tool, the same for every corner (0 = sharp corners)</source>
+        <translation>רדיוס הפינות המעוגלות לכלי המצולע, זהה לכל הפינות (0 = פינות חדות)</translation>
+    </message>
+    <message>
+        <source>Rounds every corner by the same radius (0 = sharp corners)</source>
+        <translation>מעגל את כל הפינות באותו רדיוס (0 = פינות חדות)</translation>
+    </message>
+    <message>
+        <source>Find and Replace Text...</source>
+        <translation>חיפוש והחלפת טקסט...</translation>
+    </message>
+    <message>
+        <source>Replace Text</source>
+        <translation>החלפת טקסט</translation>
+    </message>
+    <message>
+        <source>No text layer is selected.</source>
+        <translation>לא נבחרה שכבת טקסט.</translation>
+    </message>
+    <message>
+        <source>This document has no text layers.</source>
+        <translation>במסמך זה אין שכבות טקסט.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n locked layer(s) with matches skipped.</source>
+        <translation>
+            <numerusform>שכבה נעולה אחת עם התאמות דולגה.</numerusform>
+            <numerusform>%n שכבות נעולות עם התאמות דולגו.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Match %1 of %2 in layer &quot;%3&quot;.</source>
+        <translation>התאמה %1 מתוך %2 בשכבה &quot;%3&quot;.</translation>
+    </message>
+    <message>
+        <source>No matches found.</source>
+        <translation>לא נמצאו התאמות.</translation>
+    </message>
+    <message>
+        <source>Replaced. No more matches.</source>
+        <translation>הוחלף. אין התאמות נוספות.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Replaced %n match(es).</source>
+        <translation>
+            <numerusform>הוחלפה התאמה אחת.</numerusform>
+            <numerusform>הוחלפו %n התאמות.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n text layer(s) changed.</source>
+        <translation>
+            <numerusform>שכבת טקסט אחת שונתה.</numerusform>
+            <numerusform>%n שכבות טקסט שונו.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Selection Brush size: press [ or ]</source>
+        <translation>גודל מברשת הבחירה: הקשה על [ או ]</translation>
+    </message>
+    <message>
+        <source>100% paints a hard edge; lower values fade the edge, so it is partly selected</source>
+        <translation>100% צובע קצה חד; ערכים נמוכים יותר מעמעמים את הקצה, כך שהוא נבחר חלקית</translation>
+    </message>
+    <message>
+        <source>Overlay:</source>
+        <translation>שכבת-על:</translation>
+    </message>
+    <message>
+        <source>Color that shows where you are painting</source>
+        <translation>הצבע שמראה היכן צובעים</translation>
+    </message>
+    <message>
+        <source>Opacity of that color</source>
+        <translation>אטימות הצבע הזה</translation>
+    </message>
+    <message>
+        <source>Paint to select, as with a brush. A lower Hardness gives a soft, partly selected edge. %SUBTRACT_KEY%+drag takes away from the selection.</source>
+        <translation>צביעה בוחרת, כמו במברשת. קשיות נמוכה יותר נותנת קצה רך שנבחר חלקית. %SUBTRACT_KEY%+גרירה מחסירה מהבחירה.</translation>
+    </message>
+    <message>
+        <source>Hardness: %1%</source>
+        <translation>קשיות: %1%</translation>
+    </message>
+    <message>
+        <source>Selection Brush Overlay Color</source>
+        <translation>צבע שכבת-העל של מברשת הבחירה</translation>
+    </message>
+    <message>
+        <source>Selection Brush: paint to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
+        <translation>מברשת בחירה: צביעה בוחרת. Shift+גרירה מוסיפה, %SUBTRACT_KEY%+גרירה מחסירה.</translation>
+    </message>
+    <message>
+        <source>Detect automatically</source>
+        <translation>זיהוי אוטומטי</translation>
+    </message>
+    <message>
+        <source>Mouse wheel</source>
+        <translation>גלגל העכבר</translation>
+    </message>
+    <message>
+        <source>Trackpad</source>
+        <translation>משטח מגע</translation>
+    </message>
+    <message>
+        <source>Scrolling device:</source>
+        <translation>התקן גלילה:</translation>
+    </message>
+    <message>
+        <source>How scrolling is read where the system does not say which device it came from: Windows, X11 and the web version. A trackpad pans in any direction and zooms on a pinch. A mouse wheel follows the option above. Choose your device if automatic detection gets it wrong. With Trackpad chosen, a mouse wheel&apos;s notches still work as a wheel.</source>
+        <translation>כיצד מתפרשת גלילה כשהמערכת אינה מציינת מאיזה התקן היא הגיעה: Windows, X11 וגרסת האינטרנט. משטח מגע מזיז את התצוגה לכל כיוון ומשנה את הזום בצביטה. גלגל העכבר פועל לפי האפשרות שמעל. בחרו את ההתקן שלכם אם הזיהוי האוטומטי טועה. כשנבחר משטח מגע, צעדי גלגל העכבר ממשיכים לפעול כגלגל.</translation>
+    </message>
+    <message>
+        <source>Move: drag to move, Shift+drag keeps it horizontal or vertical, %ALT%+drag duplicates. %CTRL%+click selects a layer, Shift+click toggles it. %CTRL%+drag selects a rectangle, as does a drag on empty space with Auto-Select on.</source>
+        <translation>הזזה: גרירה מזיזה, Shift+גרירה שומרת על כיוון אופקי או אנכי, %ALT%+גרירה משכפלת. %CTRL%+לחיצה בוחרת שכבה, Shift+לחיצה מוסיפה אותה לבחירה או מסירה אותה. %CTRL%+גרירה בוחרת מלבן, וכך גם גרירה על שטח ריק כשבחירה אוטומטית מופעלת.</translation>
+    </message>
+    <message>
+        <source>Pen: click to add points, drag for curves. On a path, click a segment to add a point, click a point to delete it, %ALT%+click converts it, %CTRL%+drag selects or moves points.</source>
+        <translation>עט: לחיצה מוסיפה נקודות, גרירה יוצרת עקומות. על נתיב, לחיצה על מקטע מוסיפה נקודה, לחיצה על נקודה מוחקת אותה, %ALT%+לחיצה ממירה אותה, %CTRL%+גרירה בוחרת או מזיזה נקודות.</translation>
+    </message>
+    <message>
+        <source>Path Select: click a shape to select it, drag to move it, %ALT%+drag to duplicate it. %CTRL%+T transforms the path, Delete removes the selected shape.</source>
+        <translation>בחירת נתיב: לחיצה על צורה בוחרת אותה, גרירה מזיזה אותה, %ALT%+גרירה משכפלת אותה. %CTRL%+T מפעיל שינוי צורה על הנתיב, Delete מסיר את הצורה שנבחרה.</translation>
+    </message>
+    <message>
+        <source>Direct Select: click or marquee points, drag points or handles. Shift adds, arrows nudge, Delete removes, %CTRL%+T transforms the selected points.</source>
+        <translation>בחירה ישירה: לחיצה או מסגרת בחירה לבחירת נקודות, גרירה של נקודות או ידיות. Shift מוסיף, מקשי החצים מזיזים מעט, Delete מסיר, %CTRL%+T מפעיל שינוי צורה על הנקודות שנבחרו.</translation>
+    </message>
+    <message>
+        <source>Crop: drag the handles to crop or extend the canvas (%ALT% resizes about the center), drag inside to lay out a new box, drag outside it to rotate. Enter crops, Esc resets the box.</source>
+        <translation>חיתוך: גרירת הידיות חותכת או מרחיבה את הקנבס (%ALT% משנה גודל סביב המרכז), גרירה בפנים משרטטת תיבה חדשה, גרירה מחוץ לתיבה מסובבת. Enter חותך, Esc מאפס את התיבה.</translation>
+    </message>
+    <message>
+        <source>Perspective Crop: drag a box or click four corners, then drag the corners or sides onto the edges of the area. Drag inside to move it, just outside a corner to rotate it (Shift snaps to 15 degrees). The arrow marks the top of the result. Enter crops and straightens, Esc clears the corners.</source>
+        <translation>חיתוך פרספקטיבה: גררו תיבה או לחצו על ארבע פינות, ואז גררו את הפינות או הצלעות אל קצות האזור. גרירה בפנים מזיזה את התיבה, גרירה ממש מחוץ לפינה מסובבת אותה (Shift מצמיד ל-15 מעלות). החץ מסמן את החלק העליון של התוצאה. Enter חותך ומיישר, Esc מנקה את הפינות.</translation>
+    </message>
+    <message>
+        <source>Ruler: drag to measure, Shift keeps 45 degrees. Drag an end or the line to adjust it, %ALT%+drag an end to add a second leg and measure the angle between them. Straighten levels the line.</source>
+        <translation>סרגל: גרירה מודדת, Shift שומר על 45 מעלות. גרירה של קצה או של הקו משנה אותו, %ALT%+גרירה של קצה מוסיפה שוק שנייה ומודדת את הזווית שביניהן. יישור מאזן את הקו.</translation>
+    </message>
+    <message>
+        <source>Add Anchor Point: click a path segment to insert a point.</source>
+        <translation>הוספת נקודת עיגון: לחיצה על מקטע בנתיב מוסיפה נקודה.</translation>
+    </message>
+    <message>
+        <source>Delete Anchor Point: click a point to remove it.</source>
+        <translation>מחיקת נקודת עיגון: לחיצה על נקודה מסירה אותה.</translation>
+    </message>
+    <message>
+        <source>Convert Point: click a point to switch it between corner and smooth.</source>
+        <translation>המרת נקודה: לחיצה על נקודה מחליפה את סוגה בין פינה לחלקה.</translation>
+    </message>
+    <message>
+        <source>Artboard: drag on empty space to add an artboard, drag one or its name to move it with its content (%ALT% copies it), drag a handle to resize it, click + to add one beside it, double-click a name to rename it. Arrows nudge.</source>
+        <translation>משטח יצירה: גרירה על שטח ריק מוסיפה משטח יצירה, גרירת משטח או שמו מזיזה אותו עם התוכן שלו (%ALT% מעתיק אותו), גרירת ידית משנה את גודלו, לחיצה על + מוסיפה משטח לצידו, ולחיצה כפולה על שם מאפשרת לשנות אותו. מקשי החצים מזיזים בצעדים קטנים.</translation>
+    </message>
+    <message>
+        <source>Red Eye: click a red pupil, or drag a box around the eye. Pupil Size takes in more of the reddish rim, Darken Amount sets how dark the pupil gets.</source>
+        <translation>עיניים אדומות: לחצו על אישון אדום, או גררו תיבה סביב העין. גודל האישון כולל יותר מהשוליים האדמדמים, ומידת ההכהיה קובעת כמה כהה יהיה האישון.</translation>
+    </message>
+    <message>
+        <source>Patch: draw around the area to fix, then drag the selection to a clean source area, or press Enter to remove the object automatically</source>
+        <translation>טלאי: יש לסמן מסביב לאזור לתיקון ואז לגרור את הבחירה לאזור מקור נקי, או להקיש Enter כדי להסיר את האובייקט אוטומטית</translation>
+    </message>
+    <message>
+        <source>Content-Aware Move: draw around an object, then drag the selection to its new place. Move fills the spot it leaves, Extend keeps the original.</source>
+        <translation>הזזה מודעת לתוכן: ציירו סביב אובייקט, ואז גררו את הבחירה למקומה החדש. הזזה ממלאת את המקום שהתפנה, הארכה שומרת על המקור.</translation>
+    </message>
+    <message>
+        <source>Rotate View: drag to turn the view like a sheet of paper, Shift snaps to 15 degrees. Esc turns it upright. Only the view turns; the image is unchanged.</source>
+        <translation>סיבוב תצוגה: גרירה מסובבת את התצוגה כמו דף נייר, Shift מצמיד ל-15 מעלות. Esc מחזיר אותה למצב ישר. רק התצוגה מסתובבת; התמונה אינה משתנה.</translation>
+    </message>
+    <message>
+        <source>Type Mask: click or drag a box and type. %CTRL%+Enter makes a selection from the letters; Shift adds, %ALT% subtracts, Shift+%ALT% intersects. Esc cancels.</source>
+        <translation>מסכת טקסט: לוחצים או גוררים תיבה ומקלידים. %CTRL%+Enter יוצר בחירה מהאותיות; Shift מוסיף, %ALT% מחסיר, Shift+%ALT% יוצר הצטלבות. Esc מבטל.</translation>
+    </message>
+    <message>
+        <source>Rectangular Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a square and %SUBTRACT_KEY% draws from the center.</source>
+        <translation>מסגרת מלבנית: גרירה בוחרת. Shift+גרירה מוסיפה, %SUBTRACT_KEY%+גרירה מחסירה, Shift+%SUBTRACT_KEY%+גרירה יוצרת הצטלבות. כשאין בחירה, Shift משרטט ריבוע ו-%SUBTRACT_KEY% משרטט מהמרכז.</translation>
+    </message>
+    <message>
+        <source>Elliptical Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a circle and %SUBTRACT_KEY% draws from the center.</source>
+        <translation>מסגרת אליפטית: גרירה בוחרת. Shift+גרירה מוסיפה, %SUBTRACT_KEY%+גרירה מחסירה, Shift+%SUBTRACT_KEY%+גרירה יוצרת הצטלבות. כשאין בחירה, Shift משרטט עיגול ו-%SUBTRACT_KEY% משרטט מהמרכז.</translation>
+    </message>
+    <message>
+        <source>Lasso: drag around the area to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. Press %ALT% mid-drag and let go of the button to click straight segments until %ALT% is released.</source>
+        <translation>לאסו: גרירה סביב האזור בוחרת אותו. Shift+גרירה מוסיפה, %SUBTRACT_KEY%+גרירה מחסירה, Shift+%SUBTRACT_KEY%+גרירה יוצרת הצטלבות. הקשה על %ALT% באמצע הגרירה ושחרור לחצן העכבר מאפשרים ליצור מקטעים ישרים בלחיצות עד לשחרור %ALT%.</translation>
+    </message>
+    <message>
+        <source>Polygonal Lasso: click to place points. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Shift keeps 45 degrees, %ALT%+drag draws freehand. Click the start point, double-click or press Enter to close; Backspace removes the last point, Esc cancels.</source>
+        <translation>לאסו מצולע: לחיצה מציבה נקודות. כדי להוסיף מתחילים ב-Shift+לחיצה, כדי להחסיר ב-%SUBTRACT_KEY%+לחיצה, וכדי ליצור הצטלבות ב-Shift+%SUBTRACT_KEY%+לחיצה. Shift שומר על 45 מעלות, %ALT%+גרירה מציירת ביד חופשית. לסגירה יש ללחוץ על נקודת ההתחלה, ללחוץ לחיצה כפולה או להקיש Enter; Backspace מסיר את הנקודה האחרונה, Esc מבטל.</translation>
+    </message>
+    <message>
+        <source>Magnetic Lasso: click an edge and follow it; click to pin a point. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Backspace removes the last point, Enter closes, Esc cancels.</source>
+        <translation>לאסו מגנטי: יש ללחוץ על קצה ולעקוב אחריו; לחיצה מקבעת נקודה. התחלה ב-Shift+לחיצה מוסיפה, ב-%SUBTRACT_KEY%+לחיצה מחסירה, וב-Shift+%SUBTRACT_KEY%+לחיצה יוצרת הצטלבות. Backspace מסיר את הנקודה האחרונה, Enter סוגר, Esc מבטל.</translation>
+    </message>
+    <message>
+        <source>Magic Wand: click a color to select it. Shift+click adds, %SUBTRACT_KEY%+click subtracts, Shift+%SUBTRACT_KEY%+click intersects.</source>
+        <translation>מטה קסם: לחיצה על צבע בוחרת אותו. Shift+לחיצה מוסיפה, %SUBTRACT_KEY%+לחיצה מחסירה, Shift+%SUBTRACT_KEY%+לחיצה יוצרת הצטלבות.</translation>
+    </message>
+    <message>
+        <source>Quick Select: paint over the area to select; later strokes add to it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
+        <translation>בחירה מהירה: צביעה על האזור בוחרת אותו; משיכות נוספות מוסיפות לבחירה. Shift+גרירה מוסיפה, %SUBTRACT_KEY%+גרירה מחסירה.</translation>
+    </message>
+    <message>
+        <source>Object Selection: drag a box around an object or click it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
+        <translation>בחירת אובייקט: יש לגרור תיבה סביב אובייקט או ללחוץ עליו. Shift+גרירה מוסיפה, %SUBTRACT_KEY%+גרירה מחסירה.</translation>
+    </message>
+    <message>
+        <source>%MOVE_KEY%+drag moves the selected pixels.</source>
+        <translation>%MOVE_KEY%+גרירה מזיזה את הפיקסלים שנבחרו.</translation>
+    </message>
+    <message>
+        <source>%1: Shift+click draws a line, %PICK_KEY%+click picks a color, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1: Shift+לחיצה מציירת קו, %PICK_KEY%+לחיצה דוגמת צבע, %ALT%+גרירה בלחצן הימני משנה גודל ורכות.</translation>
+    </message>
+    <message>
+        <source>%1: %SOURCE_KEY%+click sets the source, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1: %SOURCE_KEY%+לחיצה קובעת את המקור, Shift+לחיצה מציירת קו, %ALT%+גרירה בלחצן הימני משנה גודל ורכות.</translation>
+    </message>
+    <message>
+        <source>%1: %SWAP_KEY%+drag paints with %2, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1: %SWAP_KEY%+גרירה צובעת עם %2, Shift+לחיצה מציירת קו, %ALT%+גרירה בלחצן הימני משנה גודל ורכות.</translation>
+    </message>
+    <message>
+        <source>%1: Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1: Shift+לחיצה מציירת קו, %ALT%+גרירה בלחצן הימני משנה גודל ורכות.</translation>
+    </message>
+    <message>
+        <source>Applying %1...
+%2</source>
+        <translation>החלת %1...
+%2</translation>
+    </message>
+    <message>
+        <source>X: -
+Y: -
+RGB: -
+Rect: -</source>
+        <translation>X: -
+Y: -
+RGB: -
+מלבן: -</translation>
+    </message>
+    <message>
+        <source>Layers: %1.
+
+Keep the look: each of these layers is saved as a Normal layer that shows what its blend mode showed, so the saved image looks the same. Its pixels then include what was below it, and a folder or clipping group that holds one is saved as one layer.
+
+Save as Normal: the layers keep their own pixels but switch to Normal, so the saved image looks different.
+
+The open document keeps its blend modes either way.</source>
+        <translation>שכבות: %1.
+
+שמירה על המראה: כל אחת מהשכבות האלה נשמרת כשכבה במצב רגיל שמציגה את מה שמצב המיזוג שלה הציג, כך שהתמונה השמורה נראית זהה. הפיקסלים שלה כוללים אז את מה שהיה מתחתיה, ותיקייה או קבוצת חיתוך שמכילה שכבה כזו נשמרת כשכבה אחת.
+
+שמירה במצב רגיל: השכבות שומרות על הפיקסלים שלהן אך עוברות למצב רגיל, ולכן התמונה השמורה נראית אחרת.
+
+המסמך הפתוח שומר על מצבי המיזוג שלו בכל מקרה.</translation>
+    </message>
+    <message>
+        <source>Keep the look by baking the affected layers, or keep their editable pixels and use the blend modes this format supports.
+
+%1</source>
+        <translation>ניתן לשמור על המראה על ידי קיבוע השכבות המושפעות, או לשמור על הפיקסלים הניתנים לעריכה שלהן ולהשתמש במצבי המיזוג שהפורמט הזה תומך בהם.
+
+%1</translation>
+    </message>
+    <message>
+        <source>These files could not be opened:
+
+%1</source>
+        <translation>לא ניתן היה לפתוח את הקבצים האלה:
+
+%1</translation>
+    </message>
+    <message>
+        <source>These files could not be added as layers:
+
+%1</source>
+        <translation>לא ניתן היה להוסיף את הקבצים האלה כשכבות:
+
+%1</translation>
+    </message>
+    <message>
+        <source>Dividing photos...
+%1</source>
+        <translation>חלוקת התצלומים...
+%1</translation>
+    </message>
+    <message>
+        <source>Saving photos...
+%1</source>
+        <translation>שמירת התצלומים...
+%1</translation>
+    </message>
+    <message>
+        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors. Continue saving and bake it into images in the linked file?
+
+Baked into images: %1.</source>
+        <translation>פורמט SVG שומר שכבות צורה כווקטורים, אבל במסמך זה יש תוכן ש-SVG אינו יכול להחזיק כווקטורים. להמשיך בשמירה ולקבע אותו כתמונות בקובץ המקושר?
+
+יקובעו כתמונות: %1.</translation>
+    </message>
+    <message>
+        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors, so Patchy will save a copy with that content baked into images. The open document will keep its layers and unsaved changes. To keep everything editable, save as a Photoshop document (.psd) instead.
+
+Baked into images: %1.</source>
+        <translation>פורמט SVG שומר שכבות צורה כווקטורים, אבל במסמך זה יש תוכן ש-SVG אינו יכול להחזיק כווקטורים, ולכן Patchy ישמור עותק שבו התוכן הזה מקובע כתמונות. המסמך הפתוח ישמור על השכבות שלו ועל השינויים שלא נשמרו. כדי שהכול יישאר ניתן לעריכה, יש לשמור כמסמך Photoshop (.psd) במקום זאת.
+
+יקובעו כתמונות: %1.</translation>
+    </message>
+    <message>
+        <source>Keep layers editable: shape layers become paths, text stays real text, and pixel layers become images, so the PDF opens as separate pieces in Patchy and other editors. Blend modes, adjustment layers, group opacity, layer styles, and pixel masks are flattened into images where needed, so the page may not look exactly like the canvas.
+
+Flatten to one image: the page looks exactly like the canvas.
+
+Either way Patchy writes a copy; the open document keeps its layers and unsaved changes. Preferences &gt; Saving layered documents as PDF sets a default that skips this question.</source>
+        <translation>השארת השכבות ניתנות לעריכה: שכבות צורה הופכות לנתיבים, טקסט נשאר טקסט אמיתי ושכבות פיקסלים הופכות לתמונות, כך שה-PDF נפתח כחלקים נפרדים ב-Patchy ובעורכים אחרים. מצבי מיזוג, שכבות התאמה, אטימות קבוצה, סגנונות שכבה ומסכות פיקסלים משוטחים לתמונות בעת הצורך, ולכן ייתכן שהעמוד לא ייראה בדיוק כמו הקנבס.
+
+שיטוח לתמונה אחת: העמוד נראה בדיוק כמו הקנבס.
+
+בשני המקרים Patchy כותב עותק; המסמך הפתוח שומר על השכבות ועל השינויים שלא נשמרו. תחת העדפות &gt; שמירת מסמכים עם שכבות כ-PDF ניתן לקבוע ברירת מחדל שמדלגת על שאלה זו.</translation>
+    </message>
+    <message>
+        <source>OpenRaster keeps layers, groups, opacity and blend modes, but some of this document&apos;s content cannot be stored as it is. Continue saving with it baked into layer pixels or left out? To keep everything editable, also save a Photoshop document (.psd).
+
+Changed: %1.</source>
+        <translation>הפורמט OpenRaster שומר שכבות, קבוצות, אטימות ומצבי מיזוג, אך חלק מתוכן המסמך הזה אינו ניתן לשמירה כפי שהוא. להמשיך בשמירה, כשהתוכן הזה מקובע בפיקסלים של השכבות או מושמט? כדי שהכול יישאר ניתן לעריכה, יש לשמור גם מסמך Photoshop (.psd).
+
+התוכן שישתנה: %1.</translation>
+    </message>
+    <message>
+        <source>The update was not installed.
+
+%1
+
+You can still download it in your browser.</source>
+        <translation>העדכון לא הותקן.
+
+%1
+
+עדיין ניתן להוריד אותו בדפדפן.</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Download the DMG, quit Patchy, and drag the new Patchy into Applications.</source>
+        <translation>הגרסה Patchy %1 זמינה. הגרסה שבשימוש כעת היא %2.
+
+יש להוריד את קובץ ה-DMG, לצאת מ-Patchy ולגרור את Patchy החדש אל תיקיית היישומים.</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+To update, paste this into a terminal:
+
+%3</source>
+        <translation>הגרסה Patchy %1 זמינה. הגרסה שבשימוש כעת היא %2.
+
+כדי לעדכן, יש להדביק את הפקודה הבאה במסוף:
+
+%3</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Patchy can download the update, replace this AppImage, and start again. You will be asked about unsaved work first.</source>
+        <translation>הגרסה Patchy %1 זמינה. הגרסה שבשימוש היא %2.
+
+Patchy יכול להוריד את העדכון, להחליף את ה-AppImage הזה ולהיפתח מחדש. לפני כן תוצג שאלה על עבודה שלא נשמרה.</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Download the new AppImage, quit Patchy, and replace this file with it:
+
+%3</source>
+        <translation>הגרסה Patchy %1 זמינה. הגרסה שבשימוש היא %2.
+
+יש להוריד את ה-AppImage החדש, לצאת מ-Patchy ולהחליף בו את הקובץ הזה:
+
+%3</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Patchy can download the update, close, install it, and start again. You will be asked about unsaved work first.</source>
+        <translation>הגרסה Patchy %1 זמינה. הגרסה שבשימוש היא %2.
+
+Patchy יכול להוריד את העדכון, להיסגר, להתקין אותו ולהיפתח מחדש. לפני כן תוצג שאלה על עבודה שלא נשמרה.</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Save your work and close Patchy before running the installer.</source>
+        <translation>הגרסה Patchy %1 זמינה. הגרסה שבשימוש כעת היא %2.
+
+יש לשמור את העבודה ולסגור את Patchy לפני הפעלת תוכנית ההתקנה.</translation>
+    </message>
+    <message>
+        <source>Patchy was updated to version %1.
+
+These apps are still connected to the old version: %2.
+
+Restart them to finish updating.</source>
+        <translation>Patchy עודכן לגרסה %1.
+
+היישומים האלה עדיין מחוברים לגרסה הישנה: %2.
+
+יש להפעיל אותם מחדש כדי להשלים את העדכון.</translation>
+    </message>
+    <message>
+        <source>Remove every file from the Recent Files list?
+
+This cannot be undone. The files themselves are not deleted.</source>
+        <translation>להסיר את כל הקבצים מרשימת הקבצים האחרונים?
+
+לא ניתן לבטל פעולה זו. הקבצים עצמם אינם נמחקים.</translation>
+    </message>
+    <message>
+        <source>%1 could not be applied.
+
+%2</source>
+        <translation>לא ניתן להחיל את %1.
+
+%2</translation>
+    </message>
+    <message>
+        <source>
+Locked: %1</source>
+        <translation>
+נעילה: %1</translation>
+    </message>
+    <message>
+        <source>
+Folder with %1 layers%2</source>
+        <translation>
+תיקייה עם %1 שכבות%2</translation>
+    </message>
+    <message>
+        <source>
+Collapsed</source>
+        <translation>
+מכווצת</translation>
+    </message>
+    <message>
+        <source>%1
+%2% opacity%3%4%5%6%7</source>
+        <translation>%1
+%2% אטימות%3%4%5%6%7</translation>
+    </message>
+    <message>
+        <source>
+Hidden by parent folder</source>
+        <translation>
+מוסתרת על ידי תיקיית האב</translation>
+    </message>
+    <message>
+        <source>
+Layer mask</source>
+        <translation>
+מסכת שכבה</translation>
+    </message>
+    <message>
+        <source>
+Clipped to the layer below</source>
+        <translation>
+חתוכה לפי השכבה שמתחתיה</translation>
+    </message>
+    <message>
+        <source>X: %1
+Y: %2
+%3
+%4</source>
+        <translation>X: %1
+Y: %2
+%3
+%4</translation>
+    </message>
+    <message>
+        <source>%1 could not run.
+
+%2</source>
+        <translation>לא ניתן להפעיל את %1.
+
+%2</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -40583,14 +40960,6 @@ Y: %2
         <translation>מלא</translation>
     </message>
     <message>
-        <source>Solid · selection
-Dotted · edit bounds
-Dashed · reference</source>
-        <translation>רציף · בחירה
-מנוקד · גבולות עריכה
-מקווקו · ייחוס</translation>
-    </message>
-    <message>
         <source>Preview result</source>
         <translation>תצוגה מקדימה של התוצאה</translation>
     </message>
@@ -40621,6 +40990,14 @@ Dashed · reference</source>
     <message>
         <source>Crashed</source>
         <translation>המשימה קרסה</translation>
+    </message>
+    <message>
+        <source>Solid · selection
+Dotted · edit bounds
+Dashed · reference</source>
+        <translation>רציף · בחירה
+מנוקד · גבולות עריכה
+מקווקו · ייחוס</translation>
     </message>
 </context>
 <context>
@@ -43261,6 +43638,10 @@ Dashed · reference</source>
         <source>openPdfImages numbers must be whole numbers from 1.</source>
         <translation>המספרים של openPdfImages חייבים להיות מספרים שלמים החל מ-1.</translation>
     </message>
+    <message>
+        <source>%1: the text to find must not be empty.</source>
+        <translation>%1: הטקסט לחיפוש אינו יכול להיות ריק.</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::ScriptSaveOptions</name>
@@ -43440,12 +43821,6 @@ Dashed · reference</source>
         <translation>הדבקת קבצים</translation>
     </message>
     <message>
-        <source>Could not copy these files:
-%1</source>
-        <translation>לא ניתן להעתיק את הקבצים הבאים:
-%1</translation>
-    </message>
-    <message>
         <source>Show in file manager</source>
         <translation>הצגה במנהל הקבצים</translation>
     </message>
@@ -43548,6 +43923,12 @@ Dashed · reference</source>
     <message>
         <source>%1 TB</source>
         <translation>%1 TB</translation>
+    </message>
+    <message>
+        <source>Could not copy these files:
+%1</source>
+        <translation>לא ניתן להעתיק את הקבצים הבאים:
+%1</translation>
     </message>
 </context>
 <context>

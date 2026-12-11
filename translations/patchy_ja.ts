@@ -367,14 +367,6 @@
         <translation>既定のカード画像に戻す（03 C）</translation>
     </message>
     <message>
-        <source>%1
-
-Apply this artwork to this card only. Use it only if you have permission.</source>
-        <translation>%1
-
-この画像はこのカードにのみ適用されます。使用許可がある場合に限り使用してください。</translation>
-    </message>
-    <message>
         <source>Card themes…</source>
         <translation>カードテーマ…</translation>
     </message>
@@ -393,14 +385,6 @@ Apply this artwork to this card only. Use it only if you have permission.</sourc
     <message>
         <source>Replace card face</source>
         <translation>カード画像の差し替え</translation>
-    </message>
-    <message>
-        <source>Source: %1
-
-Download only artwork you have permission to use. Continuing downloads, validates and imports the ZIP on this device. No cards are changed automatically.</source>
-        <translation>提供元: %1
-
-使用許可のある画像のみダウンロードしてください。続行すると ZIP を取得・検証し、この端末に読み込みます。カードは自動で変更されません。</translation>
     </message>
     <message>
         <source>Download and import</source>
@@ -433,6 +417,22 @@ Download only artwork you have permission to use. Continuing downloads, validate
     <message>
         <source>Avatar style changed. Reopen the dealer board to see the update.</source>
         <translation>アバターのスタイルを変更しました。発牌ボードを開き直すと更新が反映されます。</translation>
+    </message>
+    <message>
+        <source>%1
+
+Apply this artwork to this card only. Use it only if you have permission.</source>
+        <translation>%1
+
+この画像はこのカードにのみ適用されます。使用許可がある場合に限り使用してください。</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Continuing downloads, validates and imports the ZIP on this device. No cards are changed automatically.</source>
+        <translation>提供元: %1
+
+使用許可のある画像のみダウンロードしてください。続行すると ZIP を取得・検証し、この端末に読み込みます。カードは自動で変更されません。</translation>
     </message>
 </context>
 <context>
@@ -1497,12 +1497,6 @@ Download only artwork you have permission to use. Continuing downloads, validate
     <message>
         <source>Palette names must be single lines of at most 4096 UTF-8 bytes</source>
         <translation>パレットの色名は4096 UTF-8バイト以内の1行で指定してください</translation>
-    </message>
-    <message>
-        <source>%1
-RGB: %2, %3, %4</source>
-        <translation>%1
-RGB: %2, %3, %4</translation>
     </message>
     <message>
         <source>Set Name</source>
@@ -4238,18 +4232,6 @@ RGB: %2, %3, %4</translation>
         <translation>続行</translation>
     </message>
     <message>
-        <source>%1
-Font: %2, %3 pt%4
-Color: %5
-Flow: %6
-%7</source>
-        <translation>%1
-フォント: %2、%3 pt%4
-カラー: %5
-文字形式: %6
-%7</translation>
-    </message>
-    <message>
         <source>, %1</source>
         <translation>、%1</translation>
     </message>
@@ -4819,12 +4801,6 @@ Flow: %6
         <translation>%1 (フォルダーによる)</translation>
     </message>
     <message>
-        <source>%1
-Mixed selection</source>
-        <translation>%1
-選択範囲で混在</translation>
-    </message>
-    <message>
         <source>Round</source>
         <translation>丸</translation>
     </message>
@@ -5277,20 +5253,8 @@ Mixed selection</source>
         <translation>GIMP パレット (*.gpl);;Hex カラー (*.hex);;JASC パレット (*.pal);;Adobe カラーテーブル (*.act);;Adobe カラースウォッチ (*.aco);;PNG スウォッチストリップ (*.png)</translation>
     </message>
     <message>
-        <source>Could not save the palette file.
-%1</source>
-        <translation>パレットファイルを保存できませんでした。
-%1</translation>
-    </message>
-    <message>
         <source>Palette Files (*.pal *.gpl *.hex *.act *.aco *.ase *.bmp);;All Files (*)</source>
         <translation>パレットファイル (*.pal *.gpl *.hex *.act *.aco *.ase *.bmp);;すべてのファイル (*)</translation>
-    </message>
-    <message>
-        <source>Could not load the palette file.
-%1</source>
-        <translation>パレットファイルを読み込めませんでした。
-%1</translation>
     </message>
     <message>
         <source>From file: %1</source>
@@ -10701,14 +10665,6 @@ Mixed selection</source>
         <translation>ファイルの CMYK プロファイル %1 は、CMYK の保存に使われる作業用 CMYK プロファイル %2 と異なります</translation>
     </message>
     <message>
-        <source>%1
-
-%2</source>
-        <translation>%1
-
-%2</translation>
-    </message>
-    <message>
         <source>The file is empty (0 bytes).</source>
         <translation>ファイルが空です（0 バイト）。</translation>
     </message>
@@ -10953,24 +10909,8 @@ Mixed selection</source>
         <translation>このビルドの Patchy は HEIC 画像をデコードできません。</translation>
     </message>
     <message>
-        <source>This build of Patchy cannot decode HEIC images because the system&apos;s libheif library is not installed. Install it and try again.
-Debian/Ubuntu: sudo apt install libheif1
-Fedora: sudo dnf install libheif</source>
-        <translation>システムの libheif ライブラリがインストールされていないため、このビルドの Patchy は HEIC 画像をデコードできません。インストールしてから、もう一度お試しください。
-Debian/Ubuntu: sudo apt install libheif1
-Fedora: sudo dnf install libheif</translation>
-    </message>
-    <message>
         <source>This build of Patchy cannot decode HEIC images because the installed libheif library is too old. Patchy needs libheif 1.12 or newer.</source>
         <translation>インストールされている libheif ライブラリが古すぎるため、このビルドの Patchy は HEIC 画像をデコードできません。Patchy には libheif 1.12 以降が必要です。</translation>
-    </message>
-    <message>
-        <source>The system&apos;s libheif library has no HEVC decoder plug-in, so Patchy cannot decode HEIC images. Install it and try again.
-Debian/Ubuntu: sudo apt install libheif-plugin-libde265
-Fedora (RPM Fusion): sudo dnf install libheif-freeworld</source>
-        <translation>システムの libheif ライブラリに HEVC デコーダープラグインがないため、Patchy は HEIC 画像をデコードできません。インストールしてから、もう一度お試しください。
-Debian/Ubuntu: sudo apt install libheif-plugin-libde265
-Fedora (RPM Fusion): sudo dnf install libheif-freeworld</translation>
     </message>
     <message>
         <source>This HEIC image&apos;s bit depth is not supported by the installed libheif library.</source>
@@ -12108,10 +12048,6 @@ Fedora (RPM Fusion): sudo dnf install libheif-freeworld</translation>
     <message>
         <source>Auto-nesting into and out of artboards prevented</source>
         <translation>アートボードへの自動ネストとアートボードからの自動解除を防止</translation>
-    </message>
-    <message>
-        <source>Some adjustment layers use kinds Patchy cannot apply yet (such as Photoshop&apos;s Color and Vibrance). They have no effect here and are saved unchanged.</source>
-        <translation>一部の調整レイヤーは、Patchy がまだ適用できない種類（Photoshop のカラーと自然な彩度など）を使用しています。ここでは効果がなく、変更されずに保存されます。</translation>
     </message>
     <message>
         <source>Vibrance: vibrance %1, saturation %2</source>
@@ -13259,12 +13195,6 @@ Fedora (RPM Fusion): sudo dnf install libheif-freeworld</translation>
     <message>
         <source>Show Extras Options</source>
         <translation>エクストラオプションを表示</translation>
-    </message>
-    <message>
-        <source>View &gt; Extras shows and hides the items ticked here.
-Each item&apos;s own View setting still applies.</source>
-        <translation>表示 &gt; エクストラは、ここでチェックした項目を表示または非表示にします。
-各項目の表示設定もそのまま適用されます。</translation>
     </message>
     <message>
         <source>The JPEG file is damaged or truncated</source>
@@ -15379,13 +15309,6 @@ Each item&apos;s own View setting still applies.</source>
         <translation>このドキュメントにはまだパレットがありません。パレットパネルで設定するか、インデックスカラー画像を開いてください。</translation>
     </message>
     <message>
-        <source>%1 already exists.
-Do you want to replace it?</source>
-        <extracomment>Save dialog: the typed name got the picked file type&apos;s extension and that file exists</extracomment>
-        <translation>%1 は既に存在します。
-置き換えますか?</translation>
-    </message>
-    <message>
         <source>Transform controls (Move tool and Free Transform)</source>
         <translation>変形コントロール（移動ツールと自由変形）</translation>
     </message>
@@ -17089,18 +17012,6 @@ Do you want to replace it?</source>
         <translation>ファイル %1   作業領域 %2   CPU %3%   RAM %4 MB</translation>
     </message>
     <message>
-        <source>File: %1
-Scratch folder: %2
-Recovery folder: %3
-Patchy temporary and recovery files: %4
-Disk space available: %5</source>
-        <translation>ファイル %1
-作業フォルダ %2
-復旧フォルダ %3
-一時・復旧ファイル %4
-ディスク空き容量 %5</translation>
-    </message>
-    <message>
         <source>Set to 300 PPI</source>
         <translation>300 PPI に設定</translation>
     </message>
@@ -17414,15 +17325,6 @@ Disk space available: %5</source>
         <translation>このファイルには、テキスト、シェイプ、塗りつぶし、調整レイヤーまたはレイヤースタイルがあります。これらに保存された色はファイルの値のままです。「%1」で変換されるのはピクセルのみです。</translation>
     </message>
     <message>
-        <source>&apos;%1&apos; opened with notes:
-
-%2</source>
-        <extracomment>%1 is a file name; keep it in quotes. %2 is the list of notes.</extracomment>
-        <translation>「%1」を開きましたが、次の注意があります:
-
-%2</translation>
-    </message>
-    <message>
         <source>same design, newer release</source>
         <extracomment>Beside a suggested font in the Missing Fonts dialog&apos;s font list: why it is suggested. The font is a later release of the missing font, by the same maker (Myriad Pro for Myriad).</extracomment>
         <translation>同じデザインの新しいバージョン</translation>
@@ -17480,6 +17382,146 @@ Disk space available: %5</source>
     <message>
         <source>Remove from OneDrag</source>
         <translation>OneDrag から削除</translation>
+    </message>
+    <message>
+        <source>Some PDF text used a font with no Unicode mapping and could not be recovered as text (%1).</source>
+        <extracomment>%1 lists the names of the fonts as the PDF file gives them, separated by commas.</extracomment>
+        <translation>一部の PDF テキストは Unicode マッピングのないフォントを使用しているため、テキストとして復元できませんでした（%1）。</translation>
+    </message>
+    <message>
+        <source>Some adjustment layers use kinds Patchy cannot apply yet (such as Photoshop&apos;s Color and Vibrance, Clarity and Dehaze, or Grain). They have no effect here and are saved unchanged.</source>
+        <translation>一部の調整レイヤーは、Patchy がまだ適用できない種類（Photoshop のカラーと自然な彩度、明瞭度とかすみの除去、粒子など）を使用しています。ここでは効果がなく、変更されずに保存されます。</translation>
+    </message>
+    <message>
+        <source>Clarity and Dehaze</source>
+        <translation>明瞭度とかすみの除去</translation>
+    </message>
+    <message>
+        <source>Grain</source>
+        <translation>粒子</translation>
+    </message>
+    <message>
+        <source>Clarity %1, Dehaze %2</source>
+        <translation>明瞭度 %1、かすみの除去 %2</translation>
+    </message>
+    <message>
+        <source>Amount %1, Size %2, Roughness %3</source>
+        <translation>量 %1、サイズ %2、粗さ %3</translation>
+    </message>
+    <message>
+        <source>Temperature %1, Tint %2, Vibrance %3, Saturation %4</source>
+        <translation>色温度 %1、色かぶり補正 %2、自然な彩度 %3、彩度 %4</translation>
+    </message>
+    <message>
+        <source>%1 adjustment from Photoshop (%2). Patchy cannot apply it yet: it has no effect here and is saved unchanged.</source>
+        <translation>Photoshop の%1調整（%2）。Patchy はまだ適用できません。ここでは効果がなく、変更されずに保存されます。</translation>
+    </message>
+    <message>
+        <source>Temperature</source>
+        <translation>色温度</translation>
+    </message>
+    <message>
+        <source>Vibrance: vibrance %1, saturation %2, temperature %3, tint %4</source>
+        <translation>自然な彩度: 自然な彩度 %1、彩度 %2、色温度 %3、色かぶり補正 %4</translation>
+    </message>
+    <message>
+        <source>This build of Patchy cannot decode HEIC images because the system&apos;s libheif library is not installed. Install it and try again.
+Debian/Ubuntu: sudo apt install libheif1
+Fedora: sudo dnf install libheif</source>
+        <translation>システムの libheif ライブラリがインストールされていないため、このビルドの Patchy は HEIC 画像をデコードできません。インストールしてから、もう一度お試しください。
+Debian/Ubuntu: sudo apt install libheif1
+Fedora: sudo dnf install libheif</translation>
+    </message>
+    <message>
+        <source>The system&apos;s libheif library has no HEVC decoder plug-in, so Patchy cannot decode HEIC images. Install it and try again.
+Debian/Ubuntu: sudo apt install libheif-plugin-libde265
+Fedora (RPM Fusion): sudo dnf install libheif-freeworld</source>
+        <translation>システムの libheif ライブラリに HEVC デコーダープラグインがないため、Patchy は HEIC 画像をデコードできません。インストールしてから、もう一度お試しください。
+Debian/Ubuntu: sudo apt install libheif-plugin-libde265
+Fedora (RPM Fusion): sudo dnf install libheif-freeworld</translation>
+    </message>
+    <message>
+        <source>Tint</source>
+        <comment>white balance</comment>
+        <translation>着色</translation>
+    </message>
+    <message>
+        <source>%1 already exists.
+Do you want to replace it?</source>
+        <extracomment>Save dialog: the typed name got the picked file type&apos;s extension and that file exists</extracomment>
+        <translation>%1 は既に存在します。
+置き換えますか?</translation>
+    </message>
+    <message>
+        <source>File: %1
+Scratch folder: %2
+Recovery folder: %3
+Patchy temporary and recovery files: %4
+Disk space available: %5</source>
+        <translation>ファイル %1
+作業フォルダ %2
+復旧フォルダ %3
+一時・復旧ファイル %4
+ディスク空き容量 %5</translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; opened with notes:
+
+%2</source>
+        <extracomment>%1 is a file name; keep it in quotes. %2 is the list of notes.</extracomment>
+        <translation>「%1」を開きましたが、次の注意があります:
+
+%2</translation>
+    </message>
+    <message>
+        <source>%1
+
+%2</source>
+        <translation>%1
+
+%2</translation>
+    </message>
+    <message>
+        <source>%1
+Mixed selection</source>
+        <translation>%1
+選択範囲で混在</translation>
+    </message>
+    <message>
+        <source>%1
+Font: %2, %3 pt%4
+Color: %5
+Flow: %6
+%7</source>
+        <translation>%1
+フォント: %2、%3 pt%4
+カラー: %5
+文字形式: %6
+%7</translation>
+    </message>
+    <message>
+        <source>Could not load the palette file.
+%1</source>
+        <translation>パレットファイルを読み込めませんでした。
+%1</translation>
+    </message>
+    <message>
+        <source>%1
+RGB: %2, %3, %4</source>
+        <translation>%1
+RGB: %2, %3, %4</translation>
+    </message>
+    <message>
+        <source>Could not save the palette file.
+%1</source>
+        <translation>パレットファイルを保存できませんでした。
+%1</translation>
+    </message>
+    <message>
+        <source>View &gt; Extras shows and hides the items ticked here.
+Each item&apos;s own View setting still applies.</source>
+        <translation>表示 &gt; エクストラは、ここでチェックした項目を表示または非表示にします。
+各項目の表示設定もそのまま適用されます。</translation>
     </message>
 </context>
 <context>
@@ -21616,6 +21658,26 @@ Disk space available: %5</source>
         <source>Magic Eraser</source>
         <translation>マジック消しゴム</translation>
     </message>
+    <message>
+        <source>Size: %1 px  Hardness: %2%</source>
+        <translation>サイズ: %1 px  硬さ: %2%</translation>
+    </message>
+    <message>
+        <source>Selection Brush subtracted from the selection</source>
+        <translation>選択ブラシで選択範囲から削除しました</translation>
+    </message>
+    <message>
+        <source>Selection Brush added to the selection</source>
+        <translation>選択ブラシで選択範囲に追加しました</translation>
+    </message>
+    <message>
+        <source>Size: %1 px  Soft: %2%</source>
+        <translation>サイズ: %1 px  柔らかさ: %2%</translation>
+    </message>
+    <message>
+        <source>Selection Brush</source>
+        <translation>Selection Brush</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::ChannelPanel</name>
@@ -22129,10 +22191,6 @@ Disk space available: %5</source>
     <message>
         <source>Turn the image gray</source>
         <translation>画像をグレースケールにする</translation>
-    </message>
-    <message>
-        <source>Make muted colors stronger</source>
-        <translation>くすんだ色を鮮やかにする</translation>
     </message>
     <message>
         <source>Brighten or darken the image</source>
@@ -22721,10 +22779,6 @@ Disk space available: %5</source>
     <message>
         <source>Editable brightening or darkening</source>
         <translation>編集可能な明るさの増減</translation>
-    </message>
-    <message>
-        <source>Editable boost for muted colors</source>
-        <translation>編集可能なくすんだ色の強調</translation>
     </message>
     <message>
         <source>Editable channel blend</source>
@@ -24202,6 +24256,22 @@ Disk space available: %5</source>
         <source>Draw hard text edges on the pixel grid</source>
         <translation>文字の輪郭をピクセルグリッドに合わせて描画</translation>
     </message>
+    <message>
+        <source>Search the wording of text layers and change it</source>
+        <translation>テキストレイヤー内の語句を探して書き換える</translation>
+    </message>
+    <message>
+        <source>Paint a selection with a round brush, hard or soft</source>
+        <translation>硬いまたは柔らかい円形ブラシで選択範囲を描く</translation>
+    </message>
+    <message>
+        <source>Make muted colors stronger, or shift temperature and tint</source>
+        <translation>くすんだ色を鮮やかにする、または色温度と色かぶり補正を変える</translation>
+    </message>
+    <message>
+        <source>Editable boost for muted colors, with temperature and tint</source>
+        <translation>編集可能なくすんだ色の強調、色温度と色かぶり補正付き</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::CompanionMenu</name>
@@ -24346,6 +24416,73 @@ Disk space available: %5</source>
     <message>
         <source>By %1, game-icons.net (%2)</source>
         <translation>作者: %1、game-icons.net (%2)</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::FindReplaceTextDialog</name>
+    <message>
+        <source>Find and Replace Text</source>
+        <translation>テキストの検索と置換</translation>
+    </message>
+    <message>
+        <source>Find:</source>
+        <translation>検索：</translation>
+    </message>
+    <message>
+        <source>Skip matches that are part of a longer word</source>
+        <translation>より長い単語の一部になっている一致をスキップ</translation>
+    </message>
+    <message>
+        <source>All text layers</source>
+        <translation>すべてのテキストレイヤー</translation>
+    </message>
+    <message>
+        <source>Selected layers</source>
+        <translation>選択したレイヤー</translation>
+    </message>
+    <message>
+        <source>Which text layers are searched. Locked layers are never changed.</source>
+        <translation>検索するテキストレイヤー。ロックされたレイヤーは変更されません。</translation>
+    </message>
+    <message>
+        <source>Search in:</source>
+        <translation>検索対象：</translation>
+    </message>
+    <message>
+        <source>Find Previous</source>
+        <translation>前を検索</translation>
+    </message>
+    <message>
+        <source>Find Next</source>
+        <translation>次を検索</translation>
+    </message>
+    <message>
+        <source>Replace the selected match and find the next one</source>
+        <translation>選択した一致を置換して次を検索</translation>
+    </message>
+    <message>
+        <source>Replace All</source>
+        <translation>すべて置換</translation>
+    </message>
+    <message>
+        <source>Replace every match in one undo step</source>
+        <translation>すべての一致を 1 回の取り消し手順で置換</translation>
+    </message>
+    <message>
+        <source>Replace with:</source>
+        <translation>置き換え先：</translation>
+    </message>
+    <message>
+        <source>Match case</source>
+        <translation>大文字と小文字を区別</translation>
+    </message>
+    <message>
+        <source>Whole words</source>
+        <translation>単語単位</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>置き換え</translation>
     </message>
 </context>
 <context>
@@ -25745,18 +25882,6 @@ Disk space available: %5</source>
         <translation>このドキュメントのレイヤーを PDF にどのように書き出しますか?</translation>
     </message>
     <message>
-        <source>Keep layers editable: shape layers become paths, text stays real text, and pixel layers become images, so the PDF opens as separate pieces in Patchy and other editors. Blend modes, adjustment layers, group opacity, layer styles, and pixel masks are flattened into images where needed, so the page may not look exactly like the canvas.
-
-Flatten to one image: the page looks exactly like the canvas.
-
-Either way Patchy writes a copy; the open document keeps its layers and unsaved changes. Preferences &gt; Saving layered documents as PDF sets a default that skips this question.</source>
-        <translation>レイヤーを編集可能なまま保持: シェイプレイヤーはパスに、テキストは本物のテキストのまま、ピクセルレイヤーは画像になるため、PDF は Patchy や他のエディタで個別のオブジェクトとして開けます。描画モード、調整レイヤー、グループの不透明度、レイヤースタイル、ピクセルマスクは必要に応じて画像に統合されるため、ページはキャンバスと完全には同じ見た目にならない場合があります。
-
-1 枚の画像に統合: ページはキャンバスと完全に同じ見た目になります。
-
-どちらの場合も Patchy はコピーを書き出し、開いているドキュメントのレイヤーと未保存の変更はそのまま残ります。環境設定の「レイヤー付きドキュメントを PDF に保存」で既定を設定すると、この質問は表示されなくなります。</translation>
-    </message>
-    <message>
         <source>Keep Layers Editable</source>
         <translation>レイヤーを編集可能なまま保持</translation>
     </message>
@@ -27083,16 +27208,6 @@ Either way Patchy writes a copy; the open document keeps its layers and unsaved 
         <translation>情報</translation>
     </message>
     <message>
-        <source>X: -
-Y: -
-RGB: -
-Rect: -</source>
-        <translation>X: -
-Y: -
-RGB: -
-範囲: -</translation>
-    </message>
-    <message>
         <source>Foreground color changed</source>
         <translation>描画色を変更しました</translation>
     </message>
@@ -27316,34 +27431,6 @@ RGB: -
     <message>
         <source>Update Available</source>
         <translation>更新があります</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Save your work and close Patchy before running the installer.</source>
-        <translation>Patchy %1 が利用可能です。現在のバージョンは %2 です。
-
-インストーラーを実行する前に作業を保存して Patchy を閉じてください。</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Download the DMG, quit Patchy, and drag the new Patchy into Applications.</source>
-        <translation>Patchy %1 が利用可能です。現在のバージョンは %2 です。
-
-DMG をダウンロードし、Patchy を終了してから新しい Patchy を Applications にドラッグしてください。</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-To update, paste this into a terminal:
-
-%3</source>
-        <translation>Patchy %1 が利用可能です。現在のバージョンは %2 です。
-
-更新するには、次のコマンドをターミナルに貼り付けてください:
-
-%3</translation>
     </message>
     <message>
         <source>Copy Command</source>
@@ -27580,12 +27667,6 @@ To update, paste this into a terminal:
     <message>
         <source>Cancel</source>
         <translation>キャンセル</translation>
-    </message>
-    <message>
-        <source>Applying %1...
-%2</source>
-        <translation>%1 を適用しています...
-%2</translation>
     </message>
     <message>
         <source>%1 made no changes</source>
@@ -28578,30 +28659,6 @@ To update, paste this into a terminal:
         <translation>やり直し</translation>
     </message>
     <message>
-        <source>
-Folder with %1 layers%2</source>
-        <translation>
-%1 レイヤーのフォルダー%2</translation>
-    </message>
-    <message>
-        <source>
-Collapsed</source>
-        <translation>
-折りたたみ</translation>
-    </message>
-    <message>
-        <source>
-Hidden by parent folder</source>
-        <translation>
-親フォルダーで非表示</translation>
-    </message>
-    <message>
-        <source>
-Layer mask</source>
-        <translation>
-レイヤーマスク</translation>
-    </message>
-    <message>
         <source>Document: %1 x %2 px | %3 x %4 %5 | %6 ppi | %7 | %8 layers | Zoom %9% | %10</source>
         <translation>ドキュメント: %1 x %2 px | %3 x %4 %5 | %6 ppi | %7 | %8 レイヤー | ズーム %9% | %10</translation>
     </message>
@@ -28748,16 +28805,6 @@ Layer mask</source>
     <message>
         <source>%1: %2 x %3  at %4, %5</source>
         <translation>%1: %2 x %3  位置 %4, %5</translation>
-    </message>
-    <message>
-        <source>X: %1
-Y: %2
-%3
-%4</source>
-        <translation>X: %1
-Y: %2
-%3
-%4</translation>
     </message>
     <message>
         <source>Text Color</source>
@@ -29194,12 +29241,6 @@ Y: %2
     <message>
         <source>View Layer Mask</source>
         <translation>レイヤーマスクを表示</translation>
-    </message>
-    <message>
-        <source>
-Clipped to the layer below</source>
-        <translation>
-下のレイヤーにクリップされています</translation>
     </message>
     <message>
         <source>Composite</source>
@@ -31170,12 +31211,6 @@ Clipped to the layer below</source>
         <translation>写真を分割しています...</translation>
     </message>
     <message>
-        <source>Dividing photos...
-%1</source>
-        <translation>写真を分割しています...
-%1</translation>
-    </message>
-    <message>
         <source>Cancelled Divide Scanned Photos</source>
         <translation>写真の分割をキャンセルしました</translation>
     </message>
@@ -31186,12 +31221,6 @@ Clipped to the layer below</source>
     <message>
         <source>Saving photos...</source>
         <translation>写真を保存しています...</translation>
-    </message>
-    <message>
-        <source>Saving photos...
-%1</source>
-        <translation>写真を保存しています...
-%1</translation>
     </message>
     <message>
         <source>%1 already exists. Overwrite existing photos?</source>
@@ -31662,14 +31691,6 @@ Clipped to the layer below</source>
         </translation>
     </message>
     <message>
-        <source>These files could not be opened:
-
-%1</source>
-        <translation>次のファイルを開けませんでした:
-
-%1</translation>
-    </message>
-    <message>
         <source>Export Documents to Folder</source>
         <translation>ドキュメントをフォルダーに書き出し</translation>
     </message>
@@ -31973,14 +31994,6 @@ Clipped to the layer below</source>
         <source>Add files as layers</source>
         <translation>ファイルをレイヤーとして追加</translation>
     </message>
-    <message>
-        <source>These files could not be added as layers:
-
-%1</source>
-        <translation>これらのファイルはレイヤーとして追加できませんでした:
-
-%1</translation>
-    </message>
     <message numerus="yes">
         <source>Added %n layer(s)</source>
         <translation>
@@ -32158,14 +32171,6 @@ Clipped to the layer below</source>
     <message>
         <source>Plug-in: %1</source>
         <translation>プラグイン: %1</translation>
-    </message>
-    <message>
-        <source>%1 could not run.
-
-%2</source>
-        <translation>%1 を実行できませんでした。
-
-%2</translation>
     </message>
     <message>
         <source>Legacy Photoshop plug-ins run on Windows only.</source>
@@ -32504,22 +32509,6 @@ Clipped to the layer below</source>
         <translation>
             <numerusform>%1 とその他 %n 件</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors. Continue saving and bake it into images in the linked file?
-
-Baked into images: %1.</source>
-        <translation>SVG はシェイプレイヤーをベクターのまま保存しますが、このドキュメントには SVG がベクターとして保存できない内容が含まれています。保存を続行し、リンクされたファイル内でその内容を画像に変換しますか?
-
-画像に変換される内容: %1.</translation>
-    </message>
-    <message>
-        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors, so Patchy will save a copy with that content baked into images. The open document will keep its layers and unsaved changes. To keep everything editable, save as a Photoshop document (.psd) instead.
-
-Baked into images: %1.</source>
-        <translation>SVG はシェイプレイヤーをベクターのまま保存しますが、このドキュメントには SVG がベクターとして保存できない内容が含まれているため、Patchy はその内容を画像に変換したコピーを保存します。開いているドキュメントのレイヤーと未保存の変更はそのまま残ります。すべてを編集可能なまま残すには、Photoshop ドキュメント (.psd) として保存してください。
-
-画像に変換される内容: %1.</translation>
     </message>
     <message>
         <source>Crop to Selection (Advance&amp;d)...</source>
@@ -32972,32 +32961,12 @@ Baked into images: %1.</source>
         <translation>Patchy が開いたままだったため、アップデートはインストールされませんでした</translation>
     </message>
     <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Patchy can download the update, close, install it, and start again. You will be asked about unsaved work first.</source>
-        <translation>Patchy %1 が利用可能です。現在のバージョンは %2 です。
-
-Patchy はアップデートをダウンロードし、終了してインストールした後、再び起動できます。その前に、保存されていない作業について確認します。</translation>
-    </message>
-    <message>
         <source>Update Now</source>
         <translation>今すぐアップデート</translation>
     </message>
     <message>
         <source>Patchy Updated</source>
         <translation>Patchy を更新しました</translation>
-    </message>
-    <message>
-        <source>Patchy was updated to version %1.
-
-These apps are still connected to the old version: %2.
-
-Restart them to finish updating.</source>
-        <translation>Patchy をバージョン %1 に更新しました。
-
-次のアプリは古いバージョンに接続したままです: %2。
-
-更新を完了するには、これらを再起動してください。</translation>
     </message>
     <message>
         <source>The downloaded installer is no longer on this computer.</source>
@@ -33018,18 +32987,6 @@ Restart them to finish updating.</source>
     <message>
         <source>Windows could not start the installer.</source>
         <translation>Windows はインストーラーを起動できませんでした。</translation>
-    </message>
-    <message>
-        <source>The update was not installed.
-
-%1
-
-You can still download it in your browser.</source>
-        <translation>アップデートはインストールされませんでした。
-
-%1
-
-ブラウザーからダウンロードすることもできます。</translation>
     </message>
     <message>
         <source>G&apos;&amp;MIC Filter Library...</source>
@@ -33054,14 +33011,6 @@ You can still download it in your browser.</source>
     <message>
         <source>G&apos;MIC Filter Library</source>
         <translation>G&apos;MIC フィルターライブラリ</translation>
-    </message>
-    <message>
-        <source>%1 could not be applied.
-
-%2</source>
-        <translation>%1 を適用できませんでした。
-
-%2</translation>
     </message>
     <message>
         <source>Applied %1 (new layers: %2)</source>
@@ -33266,18 +33215,6 @@ You can still download it in your browser.</source>
         <translation>アニメーション JPEG XL のコピーを保存しました: %1</translation>
     </message>
     <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Download the new AppImage, quit Patchy, and replace this file with it:
-
-%3</source>
-        <translation>Patchy %1 が利用可能です。現在のバージョンは %2 です。
-
-新しい AppImage をダウンロードし、Patchy を終了してから、このファイルを新しいファイルで置き換えてください:
-
-%3</translation>
-    </message>
-    <message>
         <source>The downloaded AppImage is no longer on this computer.</source>
         <translation>ダウンロードした AppImage は、このコンピューターにもうありません。</translation>
     </message>
@@ -33288,14 +33225,6 @@ Download the new AppImage, quit Patchy, and replace this file with it:
     <message>
         <source>The new AppImage could not be put in place of this one.</source>
         <translation>新しい AppImage をこの AppImage と置き換えられませんでした。</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Patchy can download the update, replace this AppImage, and start again. You will be asked about unsaved work first.</source>
-        <translation>Patchy %1 が利用可能です。現在のバージョンは %2 です。
-
-Patchy はアップデートをダウンロードし、この AppImage を置き換えて再び起動できます。その前に、保存されていない作業について確認します。</translation>
     </message>
     <message>
         <source>&amp;Flatten Image</source>
@@ -35252,14 +35181,6 @@ Patchy はアップデートをダウンロードし、この AppImage を置き
         <translation>一部の内容が焼き込まれます</translation>
     </message>
     <message>
-        <source>OpenRaster keeps layers, groups, opacity and blend modes, but some of this document&apos;s content cannot be stored as it is. Continue saving with it baked into layer pixels or left out? To keep everything editable, also save a Photoshop document (.psd).
-
-Changed: %1.</source>
-        <translation>OpenRaster はレイヤー、グループ、不透明度、描画モードを保持しますが、このドキュメントの一部の内容はそのままでは保存できません。それらをレイヤーのピクセルに焼き込むか省いて保存を続けますか？すべてを編集可能なまま残すには、Photoshop ドキュメント (.psd) も保存してください。
-
-変更: %1。</translation>
-    </message>
-    <message>
         <source>Blend Modes Not Supported</source>
         <translation>描画モードがサポートされていません</translation>
     </message>
@@ -35268,22 +35189,6 @@ Changed: %1.</source>
         <translation>
             <numerusform>%1 ファイルには次の描画モードを保存できません: %2 (%n 個のレイヤー)。</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>Layers: %1.
-
-Keep the look: each of these layers is saved as a Normal layer that shows what its blend mode showed, so the saved image looks the same. Its pixels then include what was below it, and a folder or clipping group that holds one is saved as one layer.
-
-Save as Normal: the layers keep their own pixels but switch to Normal, so the saved image looks different.
-
-The open document keeps its blend modes either way.</source>
-        <translation>レイヤー: %1。
-
-見た目を保つ: これらの各レイヤーは、描画モードが表示していた内容を表示する通常レイヤーとして保存されるため、保存された画像の見た目は変わりません。そのピクセルには下にあった内容が含まれ、そのようなレイヤーを含むフォルダーやクリッピンググループは 1 つのレイヤーとして保存されます。
-
-通常として保存: レイヤーは自身のピクセルを保ちますが通常に切り替わるため、保存された画像の見た目は異なります。
-
-どちらの場合も、開いているドキュメントの描画モードは変わりません。</translation>
     </message>
     <message>
         <source>Keep the Look</source>
@@ -36343,21 +36248,9 @@ The open document keeps its blend modes either way.</source>
         <translation>自動ネスト</translation>
     </message>
     <message>
-        <source>
-Locked: %1</source>
-        <translation>
-ロック: %1</translation>
-    </message>
-    <message>
         <source>, </source>
         <comment>separator between lock names</comment>
         <translation>、</translation>
-    </message>
-    <message>
-        <source>%1
-%2% opacity%3%4%5%6%7</source>
-        <translation>%1
-不透明度 %2%%3%4%5%6%7</translation>
     </message>
     <message>
         <source>Styles Manager...</source>
@@ -38591,14 +38484,6 @@ Locked: %1</source>
         <translation>アルファチャンネルから選択範囲を読み込み</translation>
     </message>
     <message>
-        <source>Keep the look by baking the affected layers, or keep their editable pixels and use the blend modes this format supports.
-
-%1</source>
-        <translation>対象レイヤーに合成結果を焼き込むと、見た目を維持できます。ピクセルを編集可能なまま残し、この形式でサポートされている描画モードを使うこともできます。
-
-%1</translation>
-    </message>
-    <message>
         <source>Show Effects</source>
         <translation>エフェクトを表示</translation>
     </message>
@@ -38737,14 +38622,6 @@ Locked: %1</source>
     <message>
         <source>What happens to an image dropped on a document&apos;s canvas. Place as Smart Object embeds it in that document, as File &gt; Place &gt; Place Embedded does; Ask every time offers both. A file dropped on the document tabs still opens in a new tab, and so do PDFs and camera raw files.</source>
         <translation>ドキュメントのキャンバスにドロップした画像の扱いです。「スマートオブジェクトとして配置」は、「ファイル &gt; 配置 &gt; 埋め込みを配置」と同じようにそのドキュメントに埋め込みます。「毎回確認する」はどちらにするかを確認します。ドキュメントのタブにドロップしたファイルは、これまでどおり新しいタブで開きます。PDF とカメラ Raw ファイルも同様です。</translation>
-    </message>
-    <message>
-        <source>Remove every file from the Recent Files list?
-
-This cannot be undone. The files themselves are not deleted.</source>
-        <translation>最近使用したファイルのリストからすべてのファイルを削除しますか?
-
-この操作は取り消せません。ファイル自体は削除されません。</translation>
     </message>
     <message>
         <source>%1 changed on disk. To reload it, close its open smart object contents, then open the file again</source>
@@ -39283,6 +39160,502 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Restart Patchy Super to finish restoring the backup.</source>
         <translation>Patchy Super を再起動してバックアップの復元を完了してください。</translation>
+    </message>
+    <message numerus="yes">
+        <source>Placed %n file(s) as linked smart objects</source>
+        <translation>
+            <numerusform>%n 個のファイルをリンクされたスマートオブジェクトとして配置しました</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Selected Shapes</source>
+        <translation>選択したシェイプ</translation>
+    </message>
+    <message>
+        <source>Rounded-corner radius for the polygon tool, the same for every corner (0 = sharp corners)</source>
+        <translation>多角形ツールの角丸半径、すべての角に共通（0 = 角を丸めない）</translation>
+    </message>
+    <message>
+        <source>Rounds every corner by the same radius (0 = sharp corners)</source>
+        <translation>すべての角を同じ半径で丸めます（0 = 角を丸めない）</translation>
+    </message>
+    <message>
+        <source>Find and Replace Text...</source>
+        <translation>テキストの検索と置換...</translation>
+    </message>
+    <message>
+        <source>Replace Text</source>
+        <translation>テキストの置換</translation>
+    </message>
+    <message>
+        <source>No text layer is selected.</source>
+        <translation>テキストレイヤーが選択されていません。</translation>
+    </message>
+    <message>
+        <source>This document has no text layers.</source>
+        <translation>このドキュメントにテキストレイヤーはありません。</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n locked layer(s) with matches skipped.</source>
+        <translation>
+            <numerusform>一致を含むロックされた %n 個のレイヤーをスキップしました。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Match %1 of %2 in layer &quot;%3&quot;.</source>
+        <translation>レイヤー「%3」の一致 %1 / %2。</translation>
+    </message>
+    <message>
+        <source>No matches found.</source>
+        <translation>一致するものが見つかりません。</translation>
+    </message>
+    <message>
+        <source>Replaced. No more matches.</source>
+        <translation>置換しました。ほかに一致はありません。</translation>
+    </message>
+    <message numerus="yes">
+        <source>Replaced %n match(es).</source>
+        <translation>
+            <numerusform>%n 件を置換しました。</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n text layer(s) changed.</source>
+        <translation>
+            <numerusform>%n 個のテキストレイヤーを変更しました。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Selection Brush size: press [ or ]</source>
+        <translation>選択ブラシのサイズ: [ または ] キーで変更</translation>
+    </message>
+    <message>
+        <source>100% paints a hard edge; lower values fade the edge, so it is partly selected</source>
+        <translation>100% でハードエッジになります。値を下げると境界がぼけ、部分的に選択されます</translation>
+    </message>
+    <message>
+        <source>Overlay:</source>
+        <translation>オーバーレイ:</translation>
+    </message>
+    <message>
+        <source>Color that shows where you are painting</source>
+        <translation>塗っている場所を示すカラー</translation>
+    </message>
+    <message>
+        <source>Opacity of that color</source>
+        <translation>そのカラーの不透明度</translation>
+    </message>
+    <message>
+        <source>Paint to select, as with a brush. A lower Hardness gives a soft, partly selected edge. %SUBTRACT_KEY%+drag takes away from the selection.</source>
+        <translation>ブラシのように塗って選択します。硬さを下げると、部分的に選択された柔らかい境界になります。%SUBTRACT_KEY%+ドラッグで選択範囲から削除します。</translation>
+    </message>
+    <message>
+        <source>Hardness: %1%</source>
+        <translation>硬さ: %1%</translation>
+    </message>
+    <message>
+        <source>Selection Brush Overlay Color</source>
+        <translation>選択ブラシのオーバーレイカラー</translation>
+    </message>
+    <message>
+        <source>Selection Brush: paint to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
+        <translation>選択ブラシ: 塗って選択します。Shift+ドラッグで追加、%SUBTRACT_KEY%+ドラッグで削除します。</translation>
+    </message>
+    <message>
+        <source>Detect automatically</source>
+        <translation>自動検出</translation>
+    </message>
+    <message>
+        <source>Mouse wheel</source>
+        <translation>マウスホイール</translation>
+    </message>
+    <message>
+        <source>Trackpad</source>
+        <translation>トラックパッド</translation>
+    </message>
+    <message>
+        <source>Scrolling device:</source>
+        <translation>スクロールデバイス:</translation>
+    </message>
+    <message>
+        <source>How scrolling is read where the system does not say which device it came from: Windows, X11 and the web version. A trackpad pans in any direction and zooms on a pinch. A mouse wheel follows the option above. Choose your device if automatic detection gets it wrong. With Trackpad chosen, a mouse wheel&apos;s notches still work as a wheel.</source>
+        <translation>どのデバイスからのスクロールかをシステムが伝えない環境 (Windows、X11、Web 版) でのスクロールの扱い方です。トラックパッドは任意の方向にパンし、ピンチでズームします。マウスホイールは上のオプションに従います。自動検出が正しくない場合は、使用するデバイスを選択してください。「トラックパッド」を選んでも、マウスホイールのノッチはホイールとして動作します。</translation>
+    </message>
+    <message>
+        <source>Move: drag to move, Shift+drag keeps it horizontal or vertical, %ALT%+drag duplicates. %CTRL%+click selects a layer, Shift+click toggles it. %CTRL%+drag selects a rectangle, as does a drag on empty space with Auto-Select on.</source>
+        <translation>移動: ドラッグで移動、Shift+ドラッグで水平または垂直に移動、%ALT%+ドラッグで複製します。%CTRL%+クリックでレイヤーを選択、Shift+クリックで切り替えます。%CTRL%+ドラッグで矩形選択します。自動選択がオンなら空いた場所のドラッグでも選択します。</translation>
+    </message>
+    <message>
+        <source>Pen: click to add points, drag for curves. On a path, click a segment to add a point, click a point to delete it, %ALT%+click converts it, %CTRL%+drag selects or moves points.</source>
+        <translation>ペン: クリックでポイント追加、ドラッグで曲線。パス上ではセグメントをクリックでポイント追加、ポイントをクリックで削除、%ALT%+クリックで切り替え、%CTRL%+ドラッグでポイントを選択/移動。</translation>
+    </message>
+    <message>
+        <source>Path Select: click a shape to select it, drag to move it, %ALT%+drag to duplicate it. %CTRL%+T transforms the path, Delete removes the selected shape.</source>
+        <translation>パス選択: シェイプをクリックで選択、ドラッグで移動、%ALT%+ドラッグで複製。%CTRL%+Tでパスを変形、Deleteで選択したシェイプを削除。</translation>
+    </message>
+    <message>
+        <source>Direct Select: click or marquee points, drag points or handles. Shift adds, arrows nudge, Delete removes, %CTRL%+T transforms the selected points.</source>
+        <translation>ダイレクト選択: ポイントをクリックまたは囲んで選択し、ポイントやハンドルをドラッグ。Shiftで追加、矢印キーで微調整、Deleteで削除、%CTRL%+Tで選択したポイントを変形。</translation>
+    </message>
+    <message>
+        <source>Crop: drag the handles to crop or extend the canvas (%ALT% resizes about the center), drag inside to lay out a new box, drag outside it to rotate. Enter crops, Esc resets the box.</source>
+        <translation>切り抜き: ハンドルをドラッグして切り抜くかカンバスを広げます (%ALT% で中心基準)。内側をドラッグすると新しい枠、外側をドラッグすると回転します。Enter で切り抜き、Esc で枠をリセットします。</translation>
+    </message>
+    <message>
+        <source>Perspective Crop: drag a box or click four corners, then drag the corners or sides onto the edges of the area. Drag inside to move it, just outside a corner to rotate it (Shift snaps to 15 degrees). The arrow marks the top of the result. Enter crops and straightens, Esc clears the corners.</source>
+        <translation>遠近法の切り抜き: ボックスをドラッグするか 4 つの角をクリックし、角または辺を範囲の縁に合わせてドラッグします。内側をドラッグすると移動、角のすぐ外側をドラッグすると回転します (Shift で 15 度単位)。矢印は結果の上側を示します。Enter で切り抜いて補正、Esc で角を消去します。</translation>
+    </message>
+    <message>
+        <source>Ruler: drag to measure, Shift keeps 45 degrees. Drag an end or the line to adjust it, %ALT%+drag an end to add a second leg and measure the angle between them. Straighten levels the line.</source>
+        <translation>ものさし: ドラッグで計測、Shift で 45 度刻み。端または線をドラッグして調整、端を %ALT%+ドラッグで 2 本目の辺を追加して間の角度を計測します。水平に補正で線を水平にします。</translation>
+    </message>
+    <message>
+        <source>Add Anchor Point: click a path segment to insert a point.</source>
+        <translation>アンカーポイントを追加: パスのセグメントをクリックしてポイントを挿入します。</translation>
+    </message>
+    <message>
+        <source>Delete Anchor Point: click a point to remove it.</source>
+        <translation>アンカーポイントを削除: ポイントをクリックして削除します。</translation>
+    </message>
+    <message>
+        <source>Convert Point: click a point to switch it between corner and smooth.</source>
+        <translation>ポイントを切り替え: ポイントをクリックしてコーナーとスムーズを切り替えます。</translation>
+    </message>
+    <message>
+        <source>Artboard: drag on empty space to add an artboard, drag one or its name to move it with its content (%ALT% copies it), drag a handle to resize it, click + to add one beside it, double-click a name to rename it. Arrows nudge.</source>
+        <translation>アートボード: 空いた場所をドラッグして追加、アートボードまたはその名前をドラッグして内容ごと移動 (%ALT% でコピー)、ハンドルをドラッグしてサイズ変更、+ をクリックして隣に追加、名前をダブルクリックして名前を変更します。矢印キーで少しずつ移動します。</translation>
+    </message>
+    <message>
+        <source>Red Eye: click a red pupil, or drag a box around the eye. Pupil Size takes in more of the reddish rim, Darken Amount sets how dark the pupil gets.</source>
+        <translation>赤目修正: 赤い瞳孔をクリックするか、目の周りをドラッグして囲みます。瞳孔の大きさを上げると赤みのある縁も含まれ、暗くする量で瞳孔の暗さを決めます。</translation>
+    </message>
+    <message>
+        <source>Patch: draw around the area to fix, then drag the selection to a clean source area, or press Enter to remove the object automatically</source>
+        <translation>パッチ: 修復したい部分を囲んでから、選択範囲をきれいなサンプル元へドラッグするか、Enter キーを押してオブジェクトを自動的に除去してください</translation>
+    </message>
+    <message>
+        <source>Content-Aware Move: draw around an object, then drag the selection to its new place. Move fills the spot it leaves, Extend keeps the original.</source>
+        <translation>コンテンツに応じた移動：オブジェクトを囲み、選択範囲を新しい位置へドラッグします。移動は元の場所を塗りつぶし、拡張は元を残します。</translation>
+    </message>
+    <message>
+        <source>Rotate View: drag to turn the view like a sheet of paper, Shift snaps to 15 degrees. Esc turns it upright. Only the view turns; the image is unchanged.</source>
+        <translation>回転ビュー: ドラッグで紙を回すようにビューを回転、Shift で 15 度刻み。Esc で元に戻します。回転するのはビューだけで、画像は変わりません。</translation>
+    </message>
+    <message>
+        <source>Type Mask: click or drag a box and type. %CTRL%+Enter makes a selection from the letters; Shift adds, %ALT% subtracts, Shift+%ALT% intersects. Esc cancels.</source>
+        <translation>文字マスク: クリックするかボックスをドラッグして入力します。%CTRL%+Enter で文字から選択範囲を作成します。Shift で追加、%ALT% で削除、Shift+%ALT% で共通範囲。Esc でキャンセル。</translation>
+    </message>
+    <message>
+        <source>Rectangular Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a square and %SUBTRACT_KEY% draws from the center.</source>
+        <translation>長方形選択: ドラッグして選択します。Shift+ドラッグで追加、%SUBTRACT_KEY%+ドラッグで削除、Shift+%SUBTRACT_KEY%+ドラッグで共通範囲を選択します。選択範囲がないときは、Shiftで正方形、%SUBTRACT_KEY%で中心から描きます。</translation>
+    </message>
+    <message>
+        <source>Elliptical Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a circle and %SUBTRACT_KEY% draws from the center.</source>
+        <translation>楕円形選択: ドラッグして選択します。Shift+ドラッグで追加、%SUBTRACT_KEY%+ドラッグで削除、Shift+%SUBTRACT_KEY%+ドラッグで共通範囲を選択します。選択範囲がないときは、Shiftで正円、%SUBTRACT_KEY%で中心から描きます。</translation>
+    </message>
+    <message>
+        <source>Lasso: drag around the area to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. Press %ALT% mid-drag and let go of the button to click straight segments until %ALT% is released.</source>
+        <translation>なげなわ: 範囲を囲むようにドラッグして選択します。Shift+ドラッグで追加、%SUBTRACT_KEY%+ドラッグで削除、Shift+%SUBTRACT_KEY%+ドラッグで共通範囲を選択します。ドラッグ中に%ALT%を押してボタンを離すと、%ALT%を離すまでクリックで直線を描けます。</translation>
+    </message>
+    <message>
+        <source>Polygonal Lasso: click to place points. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Shift keeps 45 degrees, %ALT%+drag draws freehand. Click the start point, double-click or press Enter to close; Backspace removes the last point, Esc cancels.</source>
+        <translation>多角形選択: クリックでポイントを置きます。開始時にShift+クリックで追加、%SUBTRACT_KEY%+クリックで削除、Shift+%SUBTRACT_KEY%+クリックで共通範囲になります。Shiftで45度に固定、%ALT%+ドラッグでフリーハンドで描きます。開始点をクリック、ダブルクリック、またはEnterで閉じ、Backspaceで最後のポイントを削除、Escでキャンセルします。</translation>
+    </message>
+    <message>
+        <source>Magnetic Lasso: click an edge and follow it; click to pin a point. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Backspace removes the last point, Enter closes, Esc cancels.</source>
+        <translation>マグネット選択: エッジをクリックしてなぞり、クリックでポイントを固定します。開始時にShift+クリックで追加、%SUBTRACT_KEY%+クリックで削除、Shift+%SUBTRACT_KEY%+クリックで共通範囲になります。Backspaceで最後のポイントを削除、Enterで閉じ、Escでキャンセルします。</translation>
+    </message>
+    <message>
+        <source>Magic Wand: click a color to select it. Shift+click adds, %SUBTRACT_KEY%+click subtracts, Shift+%SUBTRACT_KEY%+click intersects.</source>
+        <translation>自動選択: 色をクリックして選択します。Shift+クリックで追加、%SUBTRACT_KEY%+クリックで削除、Shift+%SUBTRACT_KEY%+クリックで共通範囲を選択します。</translation>
+    </message>
+    <message>
+        <source>Quick Select: paint over the area to select; later strokes add to it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
+        <translation>クイック選択: 選択する範囲をなぞって塗ります。2回目以降のストロークは追加されます。Shift+ドラッグで追加、%SUBTRACT_KEY%+ドラッグで削除します。</translation>
+    </message>
+    <message>
+        <source>Object Selection: drag a box around an object or click it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
+        <translation>オブジェクト選択: オブジェクトを囲むようにドラッグするか、クリックします。Shift+ドラッグで追加、%SUBTRACT_KEY%+ドラッグで削除します。</translation>
+    </message>
+    <message>
+        <source>%MOVE_KEY%+drag moves the selected pixels.</source>
+        <translation>%MOVE_KEY%+ドラッグで選択したピクセルを移動します。</translation>
+    </message>
+    <message>
+        <source>%1: Shift+click draws a line, %PICK_KEY%+click picks a color, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1: Shift+クリックで直線、%PICK_KEY%+クリックで色を取得、%ALT%+右ドラッグでサイズとぼかしを変更します。</translation>
+    </message>
+    <message>
+        <source>%1: %SOURCE_KEY%+click sets the source, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1: %SOURCE_KEY%+クリックでソースを設定、Shift+クリックで直線、%ALT%+右ドラッグでサイズとぼかしを変更します。</translation>
+    </message>
+    <message>
+        <source>%1: %SWAP_KEY%+drag paints with %2, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1: %SWAP_KEY%+ドラッグで%2として描画、Shift+クリックで直線、%ALT%+右ドラッグでサイズとぼかしを変更します。</translation>
+    </message>
+    <message>
+        <source>%1: Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1: Shift+クリックで直線、%ALT%+右ドラッグでサイズとぼかしを変更します。</translation>
+    </message>
+    <message>
+        <source>Applying %1...
+%2</source>
+        <translation>%1 を適用しています...
+%2</translation>
+    </message>
+    <message>
+        <source>X: -
+Y: -
+RGB: -
+Rect: -</source>
+        <translation>X: -
+Y: -
+RGB: -
+範囲: -</translation>
+    </message>
+    <message>
+        <source>Layers: %1.
+
+Keep the look: each of these layers is saved as a Normal layer that shows what its blend mode showed, so the saved image looks the same. Its pixels then include what was below it, and a folder or clipping group that holds one is saved as one layer.
+
+Save as Normal: the layers keep their own pixels but switch to Normal, so the saved image looks different.
+
+The open document keeps its blend modes either way.</source>
+        <translation>レイヤー: %1。
+
+見た目を保つ: これらの各レイヤーは、描画モードが表示していた内容を表示する通常レイヤーとして保存されるため、保存された画像の見た目は変わりません。そのピクセルには下にあった内容が含まれ、そのようなレイヤーを含むフォルダーやクリッピンググループは 1 つのレイヤーとして保存されます。
+
+通常として保存: レイヤーは自身のピクセルを保ちますが通常に切り替わるため、保存された画像の見た目は異なります。
+
+どちらの場合も、開いているドキュメントの描画モードは変わりません。</translation>
+    </message>
+    <message>
+        <source>Keep the look by baking the affected layers, or keep their editable pixels and use the blend modes this format supports.
+
+%1</source>
+        <translation>対象レイヤーに合成結果を焼き込むと、見た目を維持できます。ピクセルを編集可能なまま残し、この形式でサポートされている描画モードを使うこともできます。
+
+%1</translation>
+    </message>
+    <message>
+        <source>These files could not be opened:
+
+%1</source>
+        <translation>次のファイルを開けませんでした:
+
+%1</translation>
+    </message>
+    <message>
+        <source>These files could not be added as layers:
+
+%1</source>
+        <translation>これらのファイルはレイヤーとして追加できませんでした:
+
+%1</translation>
+    </message>
+    <message>
+        <source>Dividing photos...
+%1</source>
+        <translation>写真を分割しています...
+%1</translation>
+    </message>
+    <message>
+        <source>Saving photos...
+%1</source>
+        <translation>写真を保存しています...
+%1</translation>
+    </message>
+    <message>
+        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors. Continue saving and bake it into images in the linked file?
+
+Baked into images: %1.</source>
+        <translation>SVG はシェイプレイヤーをベクターのまま保存しますが、このドキュメントには SVG がベクターとして保存できない内容が含まれています。保存を続行し、リンクされたファイル内でその内容を画像に変換しますか?
+
+画像に変換される内容: %1.</translation>
+    </message>
+    <message>
+        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors, so Patchy will save a copy with that content baked into images. The open document will keep its layers and unsaved changes. To keep everything editable, save as a Photoshop document (.psd) instead.
+
+Baked into images: %1.</source>
+        <translation>SVG はシェイプレイヤーをベクターのまま保存しますが、このドキュメントには SVG がベクターとして保存できない内容が含まれているため、Patchy はその内容を画像に変換したコピーを保存します。開いているドキュメントのレイヤーと未保存の変更はそのまま残ります。すべてを編集可能なまま残すには、Photoshop ドキュメント (.psd) として保存してください。
+
+画像に変換される内容: %1.</translation>
+    </message>
+    <message>
+        <source>Keep layers editable: shape layers become paths, text stays real text, and pixel layers become images, so the PDF opens as separate pieces in Patchy and other editors. Blend modes, adjustment layers, group opacity, layer styles, and pixel masks are flattened into images where needed, so the page may not look exactly like the canvas.
+
+Flatten to one image: the page looks exactly like the canvas.
+
+Either way Patchy writes a copy; the open document keeps its layers and unsaved changes. Preferences &gt; Saving layered documents as PDF sets a default that skips this question.</source>
+        <translation>レイヤーを編集可能なまま保持: シェイプレイヤーはパスに、テキストは本物のテキストのまま、ピクセルレイヤーは画像になるため、PDF は Patchy や他のエディタで個別のオブジェクトとして開けます。描画モード、調整レイヤー、グループの不透明度、レイヤースタイル、ピクセルマスクは必要に応じて画像に統合されるため、ページはキャンバスと完全には同じ見た目にならない場合があります。
+
+1 枚の画像に統合: ページはキャンバスと完全に同じ見た目になります。
+
+どちらの場合も Patchy はコピーを書き出し、開いているドキュメントのレイヤーと未保存の変更はそのまま残ります。環境設定の「レイヤー付きドキュメントを PDF に保存」で既定を設定すると、この質問は表示されなくなります。</translation>
+    </message>
+    <message>
+        <source>OpenRaster keeps layers, groups, opacity and blend modes, but some of this document&apos;s content cannot be stored as it is. Continue saving with it baked into layer pixels or left out? To keep everything editable, also save a Photoshop document (.psd).
+
+Changed: %1.</source>
+        <translation>OpenRaster はレイヤー、グループ、不透明度、描画モードを保持しますが、このドキュメントの一部の内容はそのままでは保存できません。それらをレイヤーのピクセルに焼き込むか省いて保存を続けますか？すべてを編集可能なまま残すには、Photoshop ドキュメント (.psd) も保存してください。
+
+変更: %1。</translation>
+    </message>
+    <message>
+        <source>The update was not installed.
+
+%1
+
+You can still download it in your browser.</source>
+        <translation>アップデートはインストールされませんでした。
+
+%1
+
+ブラウザーからダウンロードすることもできます。</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Download the DMG, quit Patchy, and drag the new Patchy into Applications.</source>
+        <translation>Patchy %1 が利用可能です。現在のバージョンは %2 です。
+
+DMG をダウンロードし、Patchy を終了してから新しい Patchy を Applications にドラッグしてください。</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+To update, paste this into a terminal:
+
+%3</source>
+        <translation>Patchy %1 が利用可能です。現在のバージョンは %2 です。
+
+更新するには、次のコマンドをターミナルに貼り付けてください:
+
+%3</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Patchy can download the update, replace this AppImage, and start again. You will be asked about unsaved work first.</source>
+        <translation>Patchy %1 が利用可能です。現在のバージョンは %2 です。
+
+Patchy はアップデートをダウンロードし、この AppImage を置き換えて再び起動できます。その前に、保存されていない作業について確認します。</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Download the new AppImage, quit Patchy, and replace this file with it:
+
+%3</source>
+        <translation>Patchy %1 が利用可能です。現在のバージョンは %2 です。
+
+新しい AppImage をダウンロードし、Patchy を終了してから、このファイルを新しいファイルで置き換えてください:
+
+%3</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Patchy can download the update, close, install it, and start again. You will be asked about unsaved work first.</source>
+        <translation>Patchy %1 が利用可能です。現在のバージョンは %2 です。
+
+Patchy はアップデートをダウンロードし、終了してインストールした後、再び起動できます。その前に、保存されていない作業について確認します。</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Save your work and close Patchy before running the installer.</source>
+        <translation>Patchy %1 が利用可能です。現在のバージョンは %2 です。
+
+インストーラーを実行する前に作業を保存して Patchy を閉じてください。</translation>
+    </message>
+    <message>
+        <source>Patchy was updated to version %1.
+
+These apps are still connected to the old version: %2.
+
+Restart them to finish updating.</source>
+        <translation>Patchy をバージョン %1 に更新しました。
+
+次のアプリは古いバージョンに接続したままです: %2。
+
+更新を完了するには、これらを再起動してください。</translation>
+    </message>
+    <message>
+        <source>Remove every file from the Recent Files list?
+
+This cannot be undone. The files themselves are not deleted.</source>
+        <translation>最近使用したファイルのリストからすべてのファイルを削除しますか?
+
+この操作は取り消せません。ファイル自体は削除されません。</translation>
+    </message>
+    <message>
+        <source>%1 could not be applied.
+
+%2</source>
+        <translation>%1 を適用できませんでした。
+
+%2</translation>
+    </message>
+    <message>
+        <source>
+Locked: %1</source>
+        <translation>
+ロック: %1</translation>
+    </message>
+    <message>
+        <source>
+Folder with %1 layers%2</source>
+        <translation>
+%1 レイヤーのフォルダー%2</translation>
+    </message>
+    <message>
+        <source>
+Collapsed</source>
+        <translation>
+折りたたみ</translation>
+    </message>
+    <message>
+        <source>%1
+%2% opacity%3%4%5%6%7</source>
+        <translation>%1
+不透明度 %2%%3%4%5%6%7</translation>
+    </message>
+    <message>
+        <source>
+Hidden by parent folder</source>
+        <translation>
+親フォルダーで非表示</translation>
+    </message>
+    <message>
+        <source>
+Layer mask</source>
+        <translation>
+レイヤーマスク</translation>
+    </message>
+    <message>
+        <source>
+Clipped to the layer below</source>
+        <translation>
+下のレイヤーにクリップされています</translation>
+    </message>
+    <message>
+        <source>X: %1
+Y: %2
+%3
+%4</source>
+        <translation>X: %1
+Y: %2
+%3
+%4</translation>
+    </message>
+    <message>
+        <source>%1 could not run.
+
+%2</source>
+        <translation>%1 を実行できませんでした。
+
+%2</translation>
     </message>
 </context>
 <context>
@@ -40438,14 +40811,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation>全体</translation>
     </message>
     <message>
-        <source>Solid · selection
-Dotted · edit bounds
-Dashed · reference</source>
-        <translation>実線 · 選択範囲
-点線 · 編集範囲
-破線 · 参照範囲</translation>
-    </message>
-    <message>
         <source>Preview result</source>
         <translation>結果をプレビュー</translation>
     </message>
@@ -40476,6 +40841,14 @@ Dashed · reference</source>
     <message>
         <source>Crashed</source>
         <translation>異常終了</translation>
+    </message>
+    <message>
+        <source>Solid · selection
+Dotted · edit bounds
+Dashed · reference</source>
+        <translation>実線 · 選択範囲
+点線 · 編集範囲
+破線 · 参照範囲</translation>
     </message>
 </context>
 <context>
@@ -43114,6 +43487,10 @@ Dashed · reference</source>
         <source>openPdfImages numbers must be whole numbers from 1.</source>
         <translation>openPdfImages の番号は 1 以上の整数で指定してください。</translation>
     </message>
+    <message>
+        <source>%1: the text to find must not be empty.</source>
+        <translation>%1: 検索するテキストは空にできません。</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::ScriptSaveOptions</name>
@@ -43293,12 +43670,6 @@ Dashed · reference</source>
         <translation>ファイルを貼り付け</translation>
     </message>
     <message>
-        <source>Could not copy these files:
-%1</source>
-        <translation>次のファイルをコピーできませんでした：
-%1</translation>
-    </message>
-    <message>
         <source>Show in file manager</source>
         <translation>ファイルマネージャーで表示</translation>
     </message>
@@ -43401,6 +43772,12 @@ Dashed · reference</source>
     <message>
         <source>%1 TB</source>
         <translation>%1 TB</translation>
+    </message>
+    <message>
+        <source>Could not copy these files:
+%1</source>
+        <translation>次のファイルをコピーできませんでした：
+%1</translation>
     </message>
 </context>
 <context>

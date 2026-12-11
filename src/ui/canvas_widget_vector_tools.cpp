@@ -324,6 +324,15 @@ int CanvasWidget::polygon_star_inset() const noexcept {
   return polygon_star_inset_;
 }
 
+void CanvasWidget::set_polygon_corner_radius(int radius) noexcept {
+  polygon_corner_radius_ = std::clamp(radius, 0, 30000);
+  pending_pixel_shape_inputs_changed();
+}
+
+int CanvasWidget::polygon_corner_radius() const noexcept {
+  return polygon_corner_radius_;
+}
+
 void CanvasWidget::set_custom_shape_path(std::shared_ptr<const patchy::VectorPath> path) {
   custom_shape_path_ = std::move(path);
   pending_pixel_shape_inputs_changed();
@@ -351,7 +360,7 @@ double CanvasWidget::polygon_drag_angle(QPointF center, QPointF radius_point) co
 PathSubpath CanvasWidget::polygon_drag_subpath(QPointF center, QPointF radius_point) const {
   const auto dx = radius_point.x() - center.x(), dy = radius_point.y() - center.y();
   return generate_polygon_subpath(center.x(), center.y(), std::hypot(dx, dy),
-      polygon_drag_angle(center, radius_point), polygon_sides_, polygon_star_inset_);
+      polygon_drag_angle(center, radius_point), polygon_sides_, polygon_star_inset_, polygon_corner_radius_);
 }
 
 void CanvasWidget::set_polygon_committed_callback(std::function<void(LiveShapeParams)> callback) {
@@ -375,6 +384,7 @@ void CanvasWidget::commit_polygon_drag(QPointF center, QPointF radius_point) {
     params.polygon_sides = polygon_sides_;
     params.polygon_star_inset = polygon_star_inset_;
     params.polygon_angle = polygon_drag_angle(center, radius_point);
+    params.polygon_corner_radius = std::min<double>(polygon_corner_radius_, live_polygon_max_corner_radius(params));
     polygon_committed_callback_(std::move(params));
     return;
   }
@@ -3547,60 +3557,76 @@ bool CanvasWidget::show_path_context_menu(QPointF widget_point, QPoint global_po
   }
   // The host's path commands, fetched first: the host may target this path in
   // the Paths panel so the commands that act on the panel's row are enabled.
-  const auto host_actions =
-      path_context_actions_callback_ ? path_context_actions_callback_() : QList<QAction*>{};
+  const auto host_entries =
+      path_context_actions_callback_ ? path_context_actions_callback_() : QList<PathContextEntry>{};
   const auto* path = path_edit_target_path();
   if (path == nullptr) {
     return false;
   }
-  // Unfiltered on purpose: the menu names the edits explicitly, so it offers
-  // them under every path tool and with Auto Add/Delete off (Photoshop's menu).
+  // The raw hit, not the tool's filtered one: the menu names the edits explicitly, so it
+  // offers them under every path tool and with Auto Add/Delete off.
   const auto hit =
       pen_hover_hit_raw(widget_point, document_position_f(widget_point), Qt::NoModifier);
   const bool over_anchor = hit.anchor.first >= 0;
   const bool over_segment = !over_anchor && hit.segment.first >= 0;
   prune_path_edit_selection(*path);
   const bool has_selection = !path_selected_anchors_.empty();
+  // Path Select's selection is whole shapes, so its entries say so; the point
+  // entries act on what is under the pointer and keep their names.
+  const bool shapes = path_edit_tool() == CanvasTool::PathSelect;
+  // The menu leaves out what cannot apply to this click (GitHub #800: with every entry
+  // listed it was taller than a 768 px screen, and Qt pushed the last entry into a second
+  // column). The seven point entries act on the point or segment under the pointer, else on
+  // the selected points, so they show only then; Path Select's whole-shape selection is not
+  // one they act on (plan_path_point_command). The two selection entries show only with a
+  // selection. Entries that do show keep their greyed-out states.
+  const bool show_point_entries = over_anchor || over_segment || (has_selection && !shapes);
 
   QMenu menu(this);
   menu.setObjectName(QStringLiteral("canvasPathContextMenu"));
   install_disabled_reason_tooltips(menu);  // why a host command is greyed out
-  const auto add_edit_action = [this, &menu, hit](const QString& text, const char* object_name,
-                                                  bool enabled, PenHoverAction action) {
-    auto* menu_action = menu.addAction(text);
-    menu_action->setObjectName(QLatin1String(object_name));
-    menu_action->setEnabled(enabled);
-    connect(menu_action, &QAction::triggered, this, [this, hit, action] {
-      auto edit = hit;
-      edit.action = action;
-      apply_pen_hover_edit(edit);
-    });
+  // Called before a section's first entry, so a section left out leaves no separator
+  // behind: none leads or ends the menu, none is doubled.
+  const auto begin_section = [&menu] {
+    if (const auto actions = menu.actions(); !actions.isEmpty() && !actions.constLast()->isSeparator()) {
+      menu.addSeparator();
+    }
   };
-  add_edit_action(tr("Add Anchor Point"), "pathMenuAddAnchorAction", over_segment,
-                  PenHoverAction::Add);
-  add_edit_action(tr("Delete Anchor Point"), "pathMenuDeleteAnchorAction", over_anchor,
-                  PenHoverAction::Delete);
-  add_edit_action(tr("Convert Point"), "pathMenuConvertPointAction", over_anchor,
-                  PenHoverAction::Convert);
-  menu.addSeparator();
-  // Break, Join, Merge, Delete Segment (GitHub #555): the point or segment under the pointer,
-  // else the selected points.
-  add_path_point_command_entries(menu, hit);
-  menu.addSeparator();
-  // Path Select's selection is whole shapes, so its entries say so; the point
-  // entries above act on what is under the pointer and keep their names.
-  const bool shapes = path_edit_tool() == CanvasTool::PathSelect;
-  auto* delete_selected_action =
-      menu.addAction(shapes ? tr("Delete Selected Shapes") : tr("Delete Selected Points"));
-  delete_selected_action->setObjectName(QStringLiteral("pathMenuDeleteSelectedAction"));
-  delete_selected_action->setEnabled(has_selection);
-  connect(delete_selected_action, &QAction::triggered, this,
-          [this] { delete_selected_path_anchors(); });
-  auto* deselect_action = menu.addAction(shapes ? tr("Deselect Shapes") : tr("Deselect Points"));
-  deselect_action->setObjectName(QStringLiteral("pathMenuDeselectAction"));
-  deselect_action->setEnabled(has_selection);
-  connect(deselect_action, &QAction::triggered, this, [this] { clear_path_edit_selection(); });
-  menu.addSeparator();
+  if (show_point_entries) {
+    const auto add_edit_action = [this, &menu, hit](const QString& text, const char* object_name,
+                                                    bool enabled, PenHoverAction action) {
+      auto* menu_action = menu.addAction(text);
+      menu_action->setObjectName(QLatin1String(object_name));
+      menu_action->setEnabled(enabled);
+      connect(menu_action, &QAction::triggered, this, [this, hit, action] {
+        auto edit = hit;
+        edit.action = action;
+        apply_pen_hover_edit(edit);
+      });
+    };
+    add_edit_action(tr("Add Anchor Point"), "pathMenuAddAnchorAction", over_segment,
+                    PenHoverAction::Add);
+    add_edit_action(tr("Delete Anchor Point"), "pathMenuDeleteAnchorAction", over_anchor,
+                    PenHoverAction::Delete);
+    add_edit_action(tr("Convert Point"), "pathMenuConvertPointAction", over_anchor,
+                    PenHoverAction::Convert);
+    // Break, Join, Merge, Delete Segment (GitHub #555): the point or segment under the
+    // pointer, else the selected points.
+    begin_section();
+    add_path_point_command_entries(menu, hit);
+  }
+  if (has_selection) {
+    begin_section();
+    auto* delete_selected_action =
+        menu.addAction(shapes ? tr("Delete Selected Shapes") : tr("Delete Selected Points"));
+    delete_selected_action->setObjectName(QStringLiteral("pathMenuDeleteSelectedAction"));
+    connect(delete_selected_action, &QAction::triggered, this,
+            [this] { delete_selected_path_anchors(); });
+    auto* deselect_action = menu.addAction(shapes ? tr("Deselect Shapes") : tr("Deselect Points"));
+    deselect_action->setObjectName(QStringLiteral("pathMenuDeselectAction"));
+    connect(deselect_action, &QAction::triggered, this, [this] { clear_path_edit_selection(); });
+  }
+  begin_section();
   // begin_path_transform is Path Select / Direct Select only (the Pen family
   // falls through to the layer transform, like Photoshop).
   const bool select_tool = tool_ == CanvasTool::PathSelect || tool_ == CanvasTool::DirectSelect;
@@ -3610,18 +3636,56 @@ bool CanvasWidget::show_path_context_menu(QPointF widget_point, QPoint global_po
   transform_action->setObjectName(QStringLiteral("pathMenuFreeTransformAction"));
   transform_action->setEnabled(select_tool && !path->subpaths.empty());
   connect(transform_action, &QAction::triggered, this, [this] { begin_path_transform(); });
-  // The Paths panel's own QActions, so hotkeys and enable state stay in step;
-  // nullptr is a separator.
+  // The host's rows: the Paths panel's own QActions, so hotkeys and enable state stay in
+  // step. The shape commands come grouped in submenus (GitHub #800: listed one by one they
+  // made the menu taller than a 768 px screen whenever points were in play).
   bool host_section_open = false;
-  for (auto* action : host_actions) {
-    if (action == nullptr) {
-      host_section_open = false;
-    } else if (action->isVisible()) {
-      if (!host_section_open) {
-        menu.addSeparator();
-        host_section_open = true;
+  const auto begin_host_row = [&begin_section, &host_section_open] {
+    if (!host_section_open) {
+      begin_section();
+      host_section_open = true;
+    }
+  };
+  for (const auto& entry : host_entries) {
+    if (!entry.submenu_title.isEmpty()) {
+      const bool any_visible = std::any_of(entry.submenu_actions.begin(), entry.submenu_actions.end(),
+                                           [](const QAction* action) { return action != nullptr && action->isVisible(); });
+      if (!any_visible) {
+        continue;
       }
-      menu.addAction(action);
+      begin_host_row();
+      auto* submenu = menu.addMenu(entry.submenu_title);
+      submenu->setObjectName(entry.submenu_object_name);
+      install_disabled_reason_tooltips(*submenu);  // each entry keeps its reason in there
+      bool any_enabled = false;
+      QString first_reason;
+      for (auto* action : entry.submenu_actions) {
+        if (action == nullptr) {
+          if (const auto rows = submenu->actions(); !rows.isEmpty() && !rows.constLast()->isSeparator()) {
+            submenu->addSeparator();
+          }
+        } else if (action->isVisible()) {
+          submenu->addAction(action);
+          any_enabled = any_enabled || action->isEnabled();
+          if (first_reason.isEmpty()) {
+            first_reason = action->property(kActionDisabledReasonProperty).toString();
+          }
+        }
+      }
+      if (const auto rows = submenu->actions(); !rows.isEmpty() && rows.constLast()->isSeparator()) {
+        submenu->removeAction(rows.constLast());
+      }
+      // A submenu with nothing to pick greys out, so the top level shows at a glance that
+      // none of it applies; its row carries the first reason its entries give.
+      if (!any_enabled) {
+        submenu->menuAction()->setEnabled(false);
+        submenu->menuAction()->setProperty(kActionDisabledReasonProperty, first_reason);
+      }
+    } else if (entry.action == nullptr) {
+      host_section_open = false;
+    } else if (entry.action->isVisible()) {
+      begin_host_row();
+      menu.addAction(entry.action);
     }
   }
   menu.exec(global_position);

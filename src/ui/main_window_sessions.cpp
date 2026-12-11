@@ -34,6 +34,7 @@
 #include "ui/dialog_utils.hpp"
 #ifdef Q_OS_WASM
 #include "ui/desktop_only_feature.hpp"
+#include "ui/wasm_leave_prompt.hpp"
 #endif
 #include "ui/document_float_window.hpp"
 #include "ui/color_panel.hpp"
@@ -312,6 +313,7 @@ void MainWindow::add_document_session(Document document, QString title, QString 
   if (auto* inset = findChild<QSpinBox*>(QStringLiteral("polygonStarInsetSpin")); inset != nullptr) {
     session->canvas->set_polygon_star_inset(inset->value());
   }
+  session->canvas->set_polygon_corner_radius(current_polygon_corner_radius_);
   if (custom_shape_combo_ != nullptr) {
     const auto shape_id = custom_shape_combo_->currentData().toString();
     const auto* shape_entry =
@@ -592,6 +594,10 @@ void MainWindow::activate_document_canvas(CanvasWidget* canvas, const std::funct
     canvas_->set_zoom_scrubby(current_zoom_scrubby_);
     canvas_->set_zoom_tool_zooms_out(current_zoom_tool_zooms_out_);
     canvas_->set_quick_select_size(current_quick_select_size_);
+    canvas_->set_selection_brush_size(current_selection_brush_size_);
+    canvas_->set_selection_brush_hardness(current_selection_brush_hardness_);
+    canvas_->set_selection_brush_overlay(current_selection_brush_overlay_color_,
+                                         current_selection_brush_overlay_opacity_);
     canvas_->set_quick_select_sample_all_layers(current_quick_select_sample_all_layers_);
     canvas_->set_quick_select_enhance_edge(current_quick_select_enhance_edge_);
     canvas_->set_object_select_sample_all_layers(current_object_select_sample_all_layers_);
@@ -600,6 +606,7 @@ void MainWindow::activate_document_canvas(CanvasWidget* canvas, const std::funct
     canvas_->set_pen_auto_add_delete(current_pen_auto_add_delete_);
     canvas_->set_polygon_sides(current_polygon_sides_);
     canvas_->set_polygon_star_inset(current_polygon_star_inset_);
+    canvas_->set_polygon_corner_radius(current_polygon_corner_radius_);
     canvas_->set_custom_shape_keep_proportions(vector_shape_link_size_button_ != nullptr &&
                                                vector_shape_link_size_button_->isChecked());
   }
@@ -2286,6 +2293,15 @@ bool MainWindow::session_is_modified(const DocumentSession& target_session) cons
   return target_session.revision != target_session.saved_revision;
 }
 
+bool MainWindow::has_unsaved_documents() const noexcept {
+  for (const auto& target_session : sessions_) {
+    if (!target_session->script_copy_return_session && session_is_modified(*target_session)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 QString MainWindow::session_display_title(const DocumentSession& target_session) const {
   auto title = target_session.title.isEmpty() ? tr("Untitled") : target_session.title;
   if (session_is_modified(target_session)) {
@@ -2441,6 +2457,10 @@ void MainWindow::refresh_document_tab_titles() {
 }
 
 void MainWindow::refresh_document_window_title() {
+#ifdef Q_OS_WASM
+  // Every change to a document's "*" (edit, undo to clean, save, open, close) ends here.
+  set_wasm_page_has_unsaved_work(has_unsaved_documents());
+#endif
   refresh_revert_action();
 #ifdef Q_OS_MACOS
   // Keep Finder's document proxy and the native unsaved indicator tied to the active tab.

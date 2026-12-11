@@ -19,6 +19,7 @@
 // panel entries, the panel header menu, the saved panel layout and Reset Panels live
 // here too. docs/right-docks.md owns the rules.
 
+#include "core/vector_live_shapes.hpp"
 #include "core/layer.hpp"
 #include "core/pixel_buffer.hpp"
 #include "ui/document_path_label.hpp"
@@ -56,6 +57,7 @@
 #include "ui/tool_palette_footer.hpp"
 #include "ui/layer_style_dialog.hpp"
 #include "ui/layer_list_widget.hpp"
+#include "ui/layer_menu_icons.hpp"
 #include "ui/localization.hpp"
 #include "ui/measurement_units.hpp"
 #include "ui/palette_panel.hpp"
@@ -2501,11 +2503,13 @@ void MainWindow::create_docks() {
   populate_new_fill_layer_menu(adjustment_button_menu);
   adjustment_button_menu->addSeparator();
   populate_new_adjustment_layer_menu(adjustment_button_menu);
+  // Each entry shows its icon (GitHub issue 803): a fill tile, or the symbol the new adjustment
+  // layer's thumbnail will show.
+  show_menu_action_icons(adjustment_button_menu);
   // Solid Color stays available at the bottom of the Layers panel menu.
   auto* solid_fill = adjustment_button_menu->actions().front();
   adjustment_button_menu->removeAction(solid_fill);
   adjustment_button_menu->addAction(solid_fill);
-  hide_menu_action_icons(adjustment_button_menu);
   adjustment_button->setMenu(adjustment_button_menu);
   // GitHub issue 94: the effects are reachable from the footer, not only from a
   // row's double-click or context menu. Every entry opens the one Layer Style
@@ -2522,7 +2526,7 @@ void MainWindow::create_docks() {
     styles_button_menu->addSeparator();
   }
   const auto add_effect_entry = [&](const char* text, const char* object_name, LayerStyleEffect effect) {
-    auto* action = styles_button_menu->addAction(QString());
+    auto* action = styles_button_menu->addAction(layer_style_effect_menu_icon(effect), QString());
     action->setObjectName(QLatin1String(object_name));
     bind_action_text(action, text);
     connect(action, &QAction::triggered, this, [this, effect] { edit_active_layer_style(effect); });
@@ -2539,6 +2543,9 @@ void MainWindow::create_docks() {
                    LayerStyleEffect::PatternOverlay);
   add_effect_entry(QT_TR_NOOP("Outer Glow..."), "layerStylesOuterGlowAction", LayerStyleEffect::OuterGlow);
   add_effect_entry(QT_TR_NOOP("Drop Shadow..."), "layerStylesDropShadowAction", LayerStyleEffect::DropShadow);
+  // Every entry shows its icon (GitHub issue 803). Style Presets... and Edit Layer Styles... are
+  // the Layer menu's actions, so theirs show only while this menu is open.
+  show_menu_action_icons(styles_button_menu);
   // The shared Edit Layer Styles... action is also gated by the layer context
   // menu; give it this button's state while this menu is open.
   connect(styles_button_menu, &QMenu::aboutToShow, this, [this] {
@@ -2556,7 +2563,7 @@ void MainWindow::create_docks() {
   // and enabled state follow the Layer menu. Trace Image to Shapes goes the other way (pixels to
   // shapes) and stays in Layer > New and the row menu (Seth, October 31, 2026). The menu bar and
   // the row menu hide those actions' icons (hide_menu_action_icons); this menu shows them while
-  // it is open.
+  // it is open (show_menu_action_icons).
   auto* rasterize_button_menu = new QMenu(rasterize_button);
   rasterize_button_menu->setObjectName(QStringLiteral("layerRasterizeButtonMenu"));
   const QList<QAction*> rasterize_actions{layer_rasterize_action_, layer_rasterize_layer_style_action_};
@@ -2565,22 +2572,7 @@ void MainWindow::create_docks() {
       rasterize_button_menu->addAction(action);
     }
   }
-  connect(rasterize_button_menu, &QMenu::aboutToShow, this, [rasterize_actions] {
-    for (auto* action : rasterize_actions) {
-      if (action != nullptr) {
-        action->setProperty("patchyIconWasVisibleInMenu", action->isIconVisibleInMenu());
-        action->setIconVisibleInMenu(true);
-      }
-    }
-  });
-  connect(rasterize_button_menu, &QMenu::aboutToHide, this, [rasterize_actions] {
-    for (auto* action : rasterize_actions) {
-      if (action != nullptr && action->property("patchyIconWasVisibleInMenu").isValid()) {
-        action->setIconVisibleInMenu(action->property("patchyIconWasVisibleInMenu").toBool());
-        action->setProperty("patchyIconWasVisibleInMenu", {});
-      }
-    }
-  });
+  show_menu_action_icons(rasterize_button_menu);
   rasterize_button->setMenu(rasterize_button_menu);
   layer_buttons->addWidget(add_button);
   layer_buttons->addWidget(add_folder_button);
@@ -3068,14 +3060,18 @@ void MainWindow::create_docks() {
     properties_shape_radius_spin_->setKeyboardTracking(false);
     properties_shape_radius_spin_->set_context_provider(document_unit_context_provider(true));
     register_ruler_unit_field(properties_shape_radius_spin_);
-    bind_tooltip(properties_shape_radius_spin_,
-                 QT_TR_NOOP("Rounded-corner radius for the rectangle tool (0 = sharp corners)"));
+    // A live rectangle's corners, or a live polygon's Corner radius (GitHub #798).
+    bind_tooltip(properties_shape_radius_spin_, QT_TR_NOOP("Rounds every corner by the same radius (0 = sharp corners)"));
     configure_dialog_spinbox(properties_shape_radius_spin_, 96);
     properties_shape_radius_spin_->setFixedWidth(96);
     layout->addWidget(properties_shape_radius_spin_);
     layout->addStretch(1);
     connect(properties_shape_radius_spin_, &QDoubleSpinBox::valueChanged, this, [this](double value) {
       apply_live_shape_component_edit([value](LiveShapeParams& params) {
+        if (params.kind == LiveShapeKind::Polygon) {
+          params.polygon_corner_radius = std::clamp(value, 0.0, live_polygon_max_corner_radius(params));
+          return;
+        }
         if (params.kind != LiveShapeKind::Rectangle && params.kind != LiveShapeKind::RoundedRectangle) {
           return;
         }

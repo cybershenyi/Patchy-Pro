@@ -367,14 +367,6 @@
         <translation>Ripristina la carta predefinita (03 C)</translation>
     </message>
     <message>
-        <source>%1
-
-Apply this artwork to this card only. Use it only if you have permission.</source>
-        <translation>%1
-
-Applica questa illustrazione solo a questa carta. Usala solo se hai l’autorizzazione.</translation>
-    </message>
-    <message>
         <source>Card themes…</source>
         <translation>Temi delle carte…</translation>
     </message>
@@ -393,14 +385,6 @@ Applica questa illustrazione solo a questa carta. Usala solo se hai l’autorizz
     <message>
         <source>Replace card face</source>
         <translation>Sostituisci l’illustrazione della carta</translation>
-    </message>
-    <message>
-        <source>Source: %1
-
-Download only artwork you have permission to use. Continuing downloads, validates and imports the ZIP on this device. No cards are changed automatically.</source>
-        <translation>Origine: %1
-
-Scarica solo immagini che puoi usare. Continuando, lo ZIP verrà scaricato, verificato e importato su questo dispositivo. Nessuna carta viene modificata automaticamente.</translation>
     </message>
     <message>
         <source>Download and import</source>
@@ -428,11 +412,27 @@ Scarica solo immagini che puoi usare. Continuando, lo ZIP verrà scaricato, veri
     </message>
     <message>
         <source>Avatar style</source>
-        <translation>Stile dell'avatar</translation>
+        <translation>Stile dell&apos;avatar</translation>
     </message>
     <message>
         <source>Avatar style changed. Reopen the dealer board to see the update.</source>
-        <translation>Stile dell'avatar modificato. Riaprire il pannello del dealer per vedere l'aggiornamento.</translation>
+        <translation>Stile dell&apos;avatar modificato. Riaprire il pannello del dealer per vedere l&apos;aggiornamento.</translation>
+    </message>
+    <message>
+        <source>%1
+
+Apply this artwork to this card only. Use it only if you have permission.</source>
+        <translation>%1
+
+Applica questa illustrazione solo a questa carta. Usala solo se hai l’autorizzazione.</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Continuing downloads, validates and imports the ZIP on this device. No cards are changed automatically.</source>
+        <translation>Origine: %1
+
+Scarica solo immagini che puoi usare. Continuando, lo ZIP verrà scaricato, verificato e importato su questo dispositivo. Nessuna carta viene modificata automaticamente.</translation>
     </message>
 </context>
 <context>
@@ -7041,12 +7041,6 @@ Scarica solo immagini che puoi usare. Continuando, lo ZIP verrà scaricato, veri
         <translation>%1 dalla cartella</translation>
     </message>
     <message>
-        <source>%1
-Mixed selection</source>
-        <translation>%1
-Selezione mista</translation>
-    </message>
-    <message>
         <source>Pixel Layer</source>
         <translation>Livello pixel</translation>
     </message>
@@ -7205,18 +7199,6 @@ Selezione mista</translation>
     <message>
         <source> raster preview</source>
         <translation> anteprima raster</translation>
-    </message>
-    <message>
-        <source>%1
-Font: %2, %3 pt%4
-Color: %5
-Flow: %6
-%7</source>
-        <translation>%1
-Font: %2, %3 pt%4
-Colore: %5
-Flusso: %6
-%7</translation>
     </message>
     <message>
         <source>, %1</source>
@@ -7660,20 +7642,8 @@ Flusso: %6
         <translation>File palette (*.pal *.gpl *.hex *.act *.aco *.ase *.bmp);;Tutti i file (*)</translation>
     </message>
     <message>
-        <source>Could not load the palette file.
-%1</source>
-        <translation>Impossibile caricare il file palette.
-%1</translation>
-    </message>
-    <message>
         <source>From file: %1</source>
         <translation>Da file: %1</translation>
-    </message>
-    <message>
-        <source>%1
-RGB: %2, %3, %4</source>
-        <translation>%1
-RGB: %2, %3, %4</translation>
     </message>
     <message>
         <source>Set Name</source>
@@ -7702,12 +7672,6 @@ RGB: %2, %3, %4</translation>
     <message>
         <source>GIMP Palette (*.gpl);;Hex Colors (*.hex);;JASC Palette (*.pal);;Adobe Color Table (*.act);;Adobe Color Swatches (*.aco);;PNG Swatch Strip (*.png)</source>
         <translation>Palette GIMP (*.gpl);;Colori esadecimali (*.hex);;Palette JASC (*.pal);;Tabella colori Adobe (*.act);;Campioni colore Adobe (*.aco);;Striscia di campioni PNG (*.png)</translation>
-    </message>
-    <message>
-        <source>Could not save the palette file.
-%1</source>
-        <translation>Impossibile salvare il file palette.
-%1</translation>
     </message>
     <message>
         <source>Textures</source>
@@ -10732,14 +10696,6 @@ RGB: %2, %3, %4</translation>
         <translation>Il profilo CMYK del file, %1, è diverso dal profilo CMYK di lavoro %2, usato dai salvataggi CMYK</translation>
     </message>
     <message>
-        <source>%1
-
-%2</source>
-        <translation>%1
-
-%2</translation>
-    </message>
-    <message>
         <source>The file is empty (0 bytes).</source>
         <translation>Il file è vuoto (0 byte).</translation>
     </message>
@@ -10984,24 +10940,8 @@ RGB: %2, %3, %4</translation>
         <translation>Questa versione di Patchy non può decodificare le immagini HEIC.</translation>
     </message>
     <message>
-        <source>This build of Patchy cannot decode HEIC images because the system&apos;s libheif library is not installed. Install it and try again.
-Debian/Ubuntu: sudo apt install libheif1
-Fedora: sudo dnf install libheif</source>
-        <translation>Questa versione di Patchy non può decodificare le immagini HEIC perché la libreria libheif del sistema non è installata. Installala e riprova.
-Debian/Ubuntu: sudo apt install libheif1
-Fedora: sudo dnf install libheif</translation>
-    </message>
-    <message>
         <source>This build of Patchy cannot decode HEIC images because the installed libheif library is too old. Patchy needs libheif 1.12 or newer.</source>
         <translation>Questa versione di Patchy non può decodificare le immagini HEIC perché la libreria libheif installata è troppo vecchia. Patchy richiede libheif 1.12 o successivo.</translation>
-    </message>
-    <message>
-        <source>The system&apos;s libheif library has no HEVC decoder plug-in, so Patchy cannot decode HEIC images. Install it and try again.
-Debian/Ubuntu: sudo apt install libheif-plugin-libde265
-Fedora (RPM Fusion): sudo dnf install libheif-freeworld</source>
-        <translation>La libreria libheif del sistema non ha un plug-in di decodifica HEVC, quindi Patchy non può decodificare le immagini HEIC. Installalo e riprova.
-Debian/Ubuntu: sudo apt install libheif-plugin-libde265
-Fedora (RPM Fusion): sudo dnf install libheif-freeworld</translation>
     </message>
     <message>
         <source>This HEIC image&apos;s bit depth is not supported by the installed libheif library.</source>
@@ -12142,10 +12082,6 @@ Fedora (RPM Fusion): sudo dnf install libheif-freeworld</translation>
     <message>
         <source>Auto-nesting into and out of artboards prevented</source>
         <translation>Annidamento automatico dentro e fuori dalle tavole da disegno impedito</translation>
-    </message>
-    <message>
-        <source>Some adjustment layers use kinds Patchy cannot apply yet (such as Photoshop&apos;s Color and Vibrance). They have no effect here and are saved unchanged.</source>
-        <translation>Alcuni livelli di regolazione usano tipi che Patchy non sa ancora applicare (come Colore e vividezza di Photoshop). Qui non hanno effetto e vengono salvati invariati.</translation>
     </message>
     <message>
         <source>Vibrance: vibrance %1, saturation %2</source>
@@ -13294,12 +13230,6 @@ Fedora (RPM Fusion): sudo dnf install libheif-freeworld</translation>
     <message>
         <source>Show Extras Options</source>
         <translation>Opzioni extra</translation>
-    </message>
-    <message>
-        <source>View &gt; Extras shows and hides the items ticked here.
-Each item&apos;s own View setting still applies.</source>
-        <translation>Visualizza &gt; Extra mostra e nasconde gli elementi selezionati qui.
-L&apos;impostazione propria di ogni elemento nel menu Visualizza resta valida.</translation>
     </message>
     <message>
         <source>The JPEG file is damaged or truncated</source>
@@ -15426,13 +15356,6 @@ L&apos;impostazione propria di ogni elemento nel menu Visualizza resta valida.</
         <translation>Questo documento non ha ancora una tavolozza. Impostarne una nel pannello Tavolozza oppure aprire un&apos;immagine indicizzata.</translation>
     </message>
     <message>
-        <source>%1 already exists.
-Do you want to replace it?</source>
-        <extracomment>Save dialog: the typed name got the picked file type&apos;s extension and that file exists</extracomment>
-        <translation>%1 esiste già.
-Sostituirlo?</translation>
-    </message>
-    <message>
         <source>Transform controls (Move tool and Free Transform)</source>
         <translation>Controlli di trasformazione (strumento Sposta e Trasformazione libera)</translation>
     </message>
@@ -17146,18 +17069,6 @@ Sostituirlo?</translation>
         <translation>File %1   Temporanei %2   CPU %3%   RAM %4 MB</translation>
     </message>
     <message>
-        <source>File: %1
-Scratch folder: %2
-Recovery folder: %3
-Patchy temporary and recovery files: %4
-Disk space available: %5</source>
-        <translation>File: %1
-Cartella temporanea: %2
-Cartella di recupero: %3
-File temporanei e di recupero: %4
-Spazio disponibile: %5</translation>
-    </message>
-    <message>
         <source>Set to 300 PPI</source>
         <translation>Imposta a 300 PPI</translation>
     </message>
@@ -17474,15 +17385,6 @@ Spazio disponibile: %5</translation>
         <translation>Questo file contiene livelli di testo, forma, riempimento o regolazione oppure stili di livello. I colori memorizzati al loro interno mantengono i valori del file: &apos;%1&apos; converte solo i pixel.</translation>
     </message>
     <message>
-        <source>&apos;%1&apos; opened with notes:
-
-%2</source>
-        <extracomment>%1 is a file name; keep it in quotes. %2 is the list of notes.</extracomment>
-        <translation>&apos;%1&apos; aperto con note:
-
-%2</translation>
-    </message>
-    <message>
         <source>same design, newer release</source>
         <extracomment>Beside a suggested font in the Missing Fonts dialog&apos;s font list: why it is suggested. The font is a later release of the missing font, by the same maker (Myriad Pro for Myriad).</extracomment>
         <translation>stesso design, versione più recente</translation>
@@ -17540,6 +17442,146 @@ Spazio disponibile: %5</translation>
     <message>
         <source>Remove from OneDrag</source>
         <translation>Rimuovi da OneDrag</translation>
+    </message>
+    <message>
+        <source>Some PDF text used a font with no Unicode mapping and could not be recovered as text (%1).</source>
+        <extracomment>%1 lists the names of the fonts as the PDF file gives them, separated by commas.</extracomment>
+        <translation>Parte del testo PDF usava un font senza mappatura Unicode e non è stato possibile recuperarla come testo (%1).</translation>
+    </message>
+    <message>
+        <source>Some adjustment layers use kinds Patchy cannot apply yet (such as Photoshop&apos;s Color and Vibrance, Clarity and Dehaze, or Grain). They have no effect here and are saved unchanged.</source>
+        <translation>Alcuni livelli di regolazione usano tipi che Patchy non sa ancora applicare (come Colore e vividezza, Chiarezza e rimozione foschia o Grana di Photoshop). Qui non hanno effetto e vengono salvati invariati.</translation>
+    </message>
+    <message>
+        <source>Clarity and Dehaze</source>
+        <translation>Chiarezza e rimozione foschia</translation>
+    </message>
+    <message>
+        <source>Grain</source>
+        <translation>Grana</translation>
+    </message>
+    <message>
+        <source>Clarity %1, Dehaze %2</source>
+        <translation>Chiarezza %1, Rimozione foschia %2</translation>
+    </message>
+    <message>
+        <source>Amount %1, Size %2, Roughness %3</source>
+        <translation>Quantità %1, Dimensione %2, Irregolarità %3</translation>
+    </message>
+    <message>
+        <source>Temperature %1, Tint %2, Vibrance %3, Saturation %4</source>
+        <translation>Temperatura %1, Tinta %2, Vividezza %3, Saturazione %4</translation>
+    </message>
+    <message>
+        <source>%1 adjustment from Photoshop (%2). Patchy cannot apply it yet: it has no effect here and is saved unchanged.</source>
+        <translation>Regolazione %1 da Photoshop (%2). Patchy non sa ancora applicarla: qui non ha effetto e viene salvata invariata.</translation>
+    </message>
+    <message>
+        <source>Temperature</source>
+        <translation>Temperatura</translation>
+    </message>
+    <message>
+        <source>Vibrance: vibrance %1, saturation %2, temperature %3, tint %4</source>
+        <translation>Vividezza: vividezza %1, saturazione %2, temperatura %3, tinta %4</translation>
+    </message>
+    <message>
+        <source>This build of Patchy cannot decode HEIC images because the system&apos;s libheif library is not installed. Install it and try again.
+Debian/Ubuntu: sudo apt install libheif1
+Fedora: sudo dnf install libheif</source>
+        <translation>Questa versione di Patchy non può decodificare le immagini HEIC perché la libreria libheif del sistema non è installata. Installala e riprova.
+Debian/Ubuntu: sudo apt install libheif1
+Fedora: sudo dnf install libheif</translation>
+    </message>
+    <message>
+        <source>The system&apos;s libheif library has no HEVC decoder plug-in, so Patchy cannot decode HEIC images. Install it and try again.
+Debian/Ubuntu: sudo apt install libheif-plugin-libde265
+Fedora (RPM Fusion): sudo dnf install libheif-freeworld</source>
+        <translation>La libreria libheif del sistema non ha un plug-in di decodifica HEVC, quindi Patchy non può decodificare le immagini HEIC. Installalo e riprova.
+Debian/Ubuntu: sudo apt install libheif-plugin-libde265
+Fedora (RPM Fusion): sudo dnf install libheif-freeworld</translation>
+    </message>
+    <message>
+        <source>Tint</source>
+        <comment>white balance</comment>
+        <translation>Tinta</translation>
+    </message>
+    <message>
+        <source>%1 already exists.
+Do you want to replace it?</source>
+        <extracomment>Save dialog: the typed name got the picked file type&apos;s extension and that file exists</extracomment>
+        <translation>%1 esiste già.
+Sostituirlo?</translation>
+    </message>
+    <message>
+        <source>File: %1
+Scratch folder: %2
+Recovery folder: %3
+Patchy temporary and recovery files: %4
+Disk space available: %5</source>
+        <translation>File: %1
+Cartella temporanea: %2
+Cartella di recupero: %3
+File temporanei e di recupero: %4
+Spazio disponibile: %5</translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; opened with notes:
+
+%2</source>
+        <extracomment>%1 is a file name; keep it in quotes. %2 is the list of notes.</extracomment>
+        <translation>&apos;%1&apos; aperto con note:
+
+%2</translation>
+    </message>
+    <message>
+        <source>%1
+
+%2</source>
+        <translation>%1
+
+%2</translation>
+    </message>
+    <message>
+        <source>%1
+Mixed selection</source>
+        <translation>%1
+Selezione mista</translation>
+    </message>
+    <message>
+        <source>%1
+Font: %2, %3 pt%4
+Color: %5
+Flow: %6
+%7</source>
+        <translation>%1
+Font: %2, %3 pt%4
+Colore: %5
+Flusso: %6
+%7</translation>
+    </message>
+    <message>
+        <source>Could not load the palette file.
+%1</source>
+        <translation>Impossibile caricare il file palette.
+%1</translation>
+    </message>
+    <message>
+        <source>%1
+RGB: %2, %3, %4</source>
+        <translation>%1
+RGB: %2, %3, %4</translation>
+    </message>
+    <message>
+        <source>Could not save the palette file.
+%1</source>
+        <translation>Impossibile salvare il file palette.
+%1</translation>
+    </message>
+    <message>
+        <source>View &gt; Extras shows and hides the items ticked here.
+Each item&apos;s own View setting still applies.</source>
+        <translation>Visualizza &gt; Extra mostra e nasconde gli elementi selezionati qui.
+L&apos;impostazione propria di ogni elemento nel menu Visualizza resta valida.</translation>
     </message>
 </context>
 <context>
@@ -21699,6 +21741,26 @@ Spazio disponibile: %5</translation>
         <source>Magic Eraser</source>
         <translation>Gomma magica</translation>
     </message>
+    <message>
+        <source>Size: %1 px  Hardness: %2%</source>
+        <translation>Dimensione: %1 px  Durezza: %2%</translation>
+    </message>
+    <message>
+        <source>Selection Brush subtracted from the selection</source>
+        <translation>Il Pennello selezione ha sottratto dalla selezione</translation>
+    </message>
+    <message>
+        <source>Selection Brush added to the selection</source>
+        <translation>Il Pennello selezione ha aggiunto alla selezione</translation>
+    </message>
+    <message>
+        <source>Size: %1 px  Soft: %2%</source>
+        <translation>Dimensione: %1 px  Morbidezza: %2%</translation>
+    </message>
+    <message>
+        <source>Selection Brush</source>
+        <translation>Selection Brush</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::ChannelPanel</name>
@@ -22212,10 +22274,6 @@ Spazio disponibile: %5</translation>
     <message>
         <source>Turn the image gray</source>
         <translation>Converti l&apos;immagine in scala di grigi</translation>
-    </message>
-    <message>
-        <source>Make muted colors stronger</source>
-        <translation>Rendi più intensi i colori spenti</translation>
     </message>
     <message>
         <source>Brighten or darken the image</source>
@@ -22804,10 +22862,6 @@ Spazio disponibile: %5</translation>
     <message>
         <source>Editable brightening or darkening</source>
         <translation>Schiarimento o scurimento modificabile</translation>
-    </message>
-    <message>
-        <source>Editable boost for muted colors</source>
-        <translation>Potenziamento modificabile dei colori spenti</translation>
     </message>
     <message>
         <source>Editable channel blend</source>
@@ -24285,6 +24339,22 @@ Spazio disponibile: %5</translation>
         <source>Draw hard text edges on the pixel grid</source>
         <translation>Disegna bordi del testo netti sulla griglia dei pixel</translation>
     </message>
+    <message>
+        <source>Search the wording of text layers and change it</source>
+        <translation>Cerca parole nei livelli di testo e le modifica</translation>
+    </message>
+    <message>
+        <source>Paint a selection with a round brush, hard or soft</source>
+        <translation>Dipingi una selezione con un pennello rotondo, duro o morbido</translation>
+    </message>
+    <message>
+        <source>Make muted colors stronger, or shift temperature and tint</source>
+        <translation>Rendi più intensi i colori spenti o sposta temperatura e tinta</translation>
+    </message>
+    <message>
+        <source>Editable boost for muted colors, with temperature and tint</source>
+        <translation>Potenziamento modificabile dei colori spenti, con temperatura e tinta</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::CompanionMenu</name>
@@ -24429,6 +24499,73 @@ Spazio disponibile: %5</translation>
     <message>
         <source>By %1, game-icons.net (%2)</source>
         <translation>Di %1, game-icons.net (%2)</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::FindReplaceTextDialog</name>
+    <message>
+        <source>Find and Replace Text</source>
+        <translation>Trova e sostituisci testo</translation>
+    </message>
+    <message>
+        <source>Find:</source>
+        <translation>Trova:</translation>
+    </message>
+    <message>
+        <source>Skip matches that are part of a longer word</source>
+        <translation>Ignora i risultati che fanno parte di una parola più lunga</translation>
+    </message>
+    <message>
+        <source>All text layers</source>
+        <translation>Tutti i livelli di testo</translation>
+    </message>
+    <message>
+        <source>Selected layers</source>
+        <translation>Livelli selezionati</translation>
+    </message>
+    <message>
+        <source>Which text layers are searched. Locked layers are never changed.</source>
+        <translation>I livelli di testo in cui cercare. I livelli bloccati non vengono mai modificati.</translation>
+    </message>
+    <message>
+        <source>Search in:</source>
+        <translation>Cerca in:</translation>
+    </message>
+    <message>
+        <source>Find Previous</source>
+        <translation>Trova precedente</translation>
+    </message>
+    <message>
+        <source>Find Next</source>
+        <translation>Trova successivo</translation>
+    </message>
+    <message>
+        <source>Replace the selected match and find the next one</source>
+        <translation>Sostituisce il risultato selezionato e trova il successivo</translation>
+    </message>
+    <message>
+        <source>Replace All</source>
+        <translation>Sostituisci tutto</translation>
+    </message>
+    <message>
+        <source>Replace every match in one undo step</source>
+        <translation>Sostituisce tutti i risultati in un unico passaggio di annullamento</translation>
+    </message>
+    <message>
+        <source>Replace with:</source>
+        <translation>Sostituisci con:</translation>
+    </message>
+    <message>
+        <source>Match case</source>
+        <translation>Maiuscole/minuscole</translation>
+    </message>
+    <message>
+        <source>Whole words</source>
+        <translation>Parole intere</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Sostituisci</translation>
     </message>
 </context>
 <context>
@@ -27478,12 +27615,6 @@ Spazio disponibile: %5</translation>
         <translation>Annulla</translation>
     </message>
     <message>
-        <source>Applying %1...
-%2</source>
-        <translation>Applicazione di %1...
-%2</translation>
-    </message>
-    <message>
         <source>%1 made no changes</source>
         <translation>%1 non ha apportato modifiche</translation>
     </message>
@@ -27666,16 +27797,6 @@ Spazio disponibile: %5</translation>
     <message>
         <source>Info</source>
         <translation>Info</translation>
-    </message>
-    <message>
-        <source>X: -
-Y: -
-RGB: -
-Rect: -</source>
-        <translation>X: -
-Y: -
-RGB: -
-Rett.: -</translation>
     </message>
     <message>
         <source>Palette</source>
@@ -27913,12 +28034,6 @@ Rett.: -</translation>
         <translation>Divisione delle foto in corso...</translation>
     </message>
     <message>
-        <source>Dividing photos...
-%1</source>
-        <translation>Divisione delle foto in corso...
-%1</translation>
-    </message>
-    <message>
         <source>Cancelled Divide Scanned Photos</source>
         <translation>Dividi foto acquisite da scanner annullato</translation>
     </message>
@@ -27962,12 +28077,6 @@ Rett.: -</translation>
     <message>
         <source>Background</source>
         <translation>Sfondo</translation>
-    </message>
-    <message>
-        <source>Saving photos...
-%1</source>
-        <translation>Salvataggio delle foto in corso...
-%1</translation>
     </message>
     <message>
         <source>Save failed</source>
@@ -28094,18 +28203,6 @@ Rett.: -</translation>
         <translation>Come devono essere scritti nel PDF i livelli di questo documento?</translation>
     </message>
     <message>
-        <source>Keep layers editable: shape layers become paths, text stays real text, and pixel layers become images, so the PDF opens as separate pieces in Patchy and other editors. Blend modes, adjustment layers, group opacity, layer styles, and pixel masks are flattened into images where needed, so the page may not look exactly like the canvas.
-
-Flatten to one image: the page looks exactly like the canvas.
-
-Either way Patchy writes a copy; the open document keeps its layers and unsaved changes. Preferences &gt; Saving layered documents as PDF sets a default that skips this question.</source>
-        <translation>Mantieni livelli modificabili: i livelli forma diventano tracciati, il testo resta testo reale e i livelli pixel diventano immagini, quindi il PDF si apre come elementi separati in Patchy e in altri editor. Metodi di fusione, livelli di regolazione, opacità dei gruppi, stili di livello e maschere pixel vengono uniti in immagini dove necessario, quindi la pagina potrebbe non corrispondere esattamente al quadro.
-
-Unisci in un&apos;unica immagine: la pagina corrisponde esattamente al quadro.
-
-In entrambi i casi Patchy scrive una copia; il documento aperto conserva i livelli e le modifiche non salvate. Preferenze &gt; Salvataggio di documenti con livelli in PDF imposta un valore predefinito che evita questa domanda.</translation>
-    </message>
-    <message>
         <source>Keep Layers Editable</source>
         <translation>Mantieni livelli modificabili</translation>
     </message>
@@ -28156,34 +28253,6 @@ In entrambi i casi Patchy scrive una copia; il documento aperto conserva i livel
     <message>
         <source>Print output created</source>
         <translation>Output di stampa creato</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Download the DMG, quit Patchy, and drag the new Patchy into Applications.</source>
-        <translation>È disponibile Patchy %1. Stai usando la versione %2.
-
-Scarica il DMG, esci da Patchy e trascina il nuovo Patchy in Applicazioni.</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-To update, paste this into a terminal:
-
-%3</source>
-        <translation>È disponibile Patchy %1. Stai usando la versione %2.
-
-Per aggiornare, incolla questo comando in un terminale:
-
-%3</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Save your work and close Patchy before running the installer.</source>
-        <translation>È disponibile Patchy %1. Stai usando la versione %2.
-
-Salva il lavoro e chiudi Patchy prima di eseguire il programma di installazione.</translation>
     </message>
     <message>
         <source>Update Available</source>
@@ -29559,36 +29628,6 @@ Salva il lavoro e chiudi Patchy prima di eseguire il programma di installazione.
         <translation>Altri livelli nascosti</translation>
     </message>
     <message>
-        <source>
-Folder with %1 layers%2</source>
-        <translation>
-Cartella con %1 livelli%2</translation>
-    </message>
-    <message>
-        <source>
-Collapsed</source>
-        <translation>
-Compressa</translation>
-    </message>
-    <message>
-        <source>
-Hidden by parent folder</source>
-        <translation>
-Nascosto dalla cartella principale</translation>
-    </message>
-    <message>
-        <source>
-Layer mask</source>
-        <translation>
-Maschera di livello</translation>
-    </message>
-    <message>
-        <source>
-Clipped to the layer below</source>
-        <translation>
-Ritagliato sul livello sottostante</translation>
-    </message>
-    <message>
         <source>Layer: No active layer</source>
         <translation>Livello: nessun livello attivo</translation>
     </message>
@@ -29799,16 +29838,6 @@ Ritagliato sul livello sottostante</translation>
     <message>
         <source>%1: %2 x %3  at %4, %5</source>
         <translation>%1: %2 x %3  in %4, %5</translation>
-    </message>
-    <message>
-        <source>X: %1
-Y: %2
-%3
-%4</source>
-        <translation>X: %1
-Y: %2
-%3
-%4</translation>
     </message>
     <message>
         <source>Rename palette color</source>
@@ -31765,14 +31794,6 @@ Y: %2
         </translation>
     </message>
     <message>
-        <source>These files could not be opened:
-
-%1</source>
-        <translation>Impossibile aprire questi file:
-
-%1</translation>
-    </message>
-    <message>
         <source>Export Documents to Folder</source>
         <translation>Esporta documenti in una cartella</translation>
     </message>
@@ -32078,14 +32099,6 @@ Y: %2
         <source>Add files as layers</source>
         <translation>Aggiungi file come livelli</translation>
     </message>
-    <message>
-        <source>These files could not be added as layers:
-
-%1</source>
-        <translation>Questi file non sono stati aggiunti come livelli:
-
-%1</translation>
-    </message>
     <message numerus="yes">
         <source>Added %n layer(s)</source>
         <translation>
@@ -32268,14 +32281,6 @@ Y: %2
     <message>
         <source>Plug-in: %1</source>
         <translation>Plug-in: %1</translation>
-    </message>
-    <message>
-        <source>%1 could not run.
-
-%2</source>
-        <translation>Impossibile eseguire %1.
-
-%2</translation>
     </message>
     <message>
         <source>Legacy Photoshop plug-ins run on Windows only.</source>
@@ -32615,22 +32620,6 @@ Y: %2
             <numerusform>%1 e %n altro</numerusform>
             <numerusform>%1 e %n altri</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors. Continue saving and bake it into images in the linked file?
-
-Baked into images: %1.</source>
-        <translation>SVG mantiene i livelli forma come vettori, ma questo documento contiene elementi che SVG non può conservare come vettori. Continuare il salvataggio e convertirli in immagini nel file collegato?
-
-Convertiti in immagini: %1.</translation>
-    </message>
-    <message>
-        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors, so Patchy will save a copy with that content baked into images. The open document will keep its layers and unsaved changes. To keep everything editable, save as a Photoshop document (.psd) instead.
-
-Baked into images: %1.</source>
-        <translation>SVG mantiene i livelli forma come vettori, ma questo documento contiene elementi che SVG non può conservare come vettori, quindi Patchy salverà una copia con quegli elementi convertiti in immagini. Il documento aperto manterrà i suoi livelli e le modifiche non salvate. Per mantenere tutto modificabile, salva invece come documento Photoshop (.psd).
-
-Convertiti in immagini: %1.</translation>
     </message>
     <message>
         <source>Crop to Selection (Advance&amp;d)...</source>
@@ -33084,32 +33073,12 @@ Convertiti in immagini: %1.</translation>
         <translation>L&apos;aggiornamento non è stato installato perché Patchy è rimasto aperto</translation>
     </message>
     <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Patchy can download the update, close, install it, and start again. You will be asked about unsaved work first.</source>
-        <translation>È disponibile Patchy %1. Stai usando la versione %2.
-
-Patchy può scaricare l&apos;aggiornamento, chiudersi, installarlo e riavviarsi. Prima ti verrà chiesto del lavoro non salvato.</translation>
-    </message>
-    <message>
         <source>Update Now</source>
         <translation>Aggiorna ora</translation>
     </message>
     <message>
         <source>Patchy Updated</source>
         <translation>Patchy aggiornato</translation>
-    </message>
-    <message>
-        <source>Patchy was updated to version %1.
-
-These apps are still connected to the old version: %2.
-
-Restart them to finish updating.</source>
-        <translation>Patchy è stato aggiornato alla versione %1.
-
-Queste app sono ancora collegate alla versione precedente: %2.
-
-Riavviale per completare l&apos;aggiornamento.</translation>
     </message>
     <message>
         <source>The downloaded installer is no longer on this computer.</source>
@@ -33130,18 +33099,6 @@ Riavviale per completare l&apos;aggiornamento.</translation>
     <message>
         <source>Windows could not start the installer.</source>
         <translation>Windows non è riuscito ad avviare il programma di installazione.</translation>
-    </message>
-    <message>
-        <source>The update was not installed.
-
-%1
-
-You can still download it in your browser.</source>
-        <translation>L&apos;aggiornamento non è stato installato.
-
-%1
-
-Puoi comunque scaricarlo nel browser.</translation>
     </message>
     <message>
         <source>G&apos;&amp;MIC Filter Library...</source>
@@ -33166,14 +33123,6 @@ Puoi comunque scaricarlo nel browser.</translation>
     <message>
         <source>G&apos;MIC Filter Library</source>
         <translation>Libreria filtri G&apos;MIC</translation>
-    </message>
-    <message>
-        <source>%1 could not be applied.
-
-%2</source>
-        <translation>Impossibile applicare %1.
-
-%2</translation>
     </message>
     <message>
         <source>Applied %1 (new layers: %2)</source>
@@ -33383,18 +33332,6 @@ Puoi comunque scaricarlo nel browser.</translation>
         <translation>Copia JPEG XL animata salvata: %1</translation>
     </message>
     <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Download the new AppImage, quit Patchy, and replace this file with it:
-
-%3</source>
-        <translation>È disponibile Patchy %1. Stai usando la versione %2.
-
-Scarica il nuovo AppImage, esci da Patchy e sostituisci questo file con quello nuovo:
-
-%3</translation>
-    </message>
-    <message>
         <source>The downloaded AppImage is no longer on this computer.</source>
         <translation>L&apos;AppImage scaricato non è più su questo computer.</translation>
     </message>
@@ -33405,14 +33342,6 @@ Scarica il nuovo AppImage, esci da Patchy e sostituisci questo file con quello n
     <message>
         <source>The new AppImage could not be put in place of this one.</source>
         <translation>Non è stato possibile mettere il nuovo AppImage al posto di questo.</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Patchy can download the update, replace this AppImage, and start again. You will be asked about unsaved work first.</source>
-        <translation>È disponibile Patchy %1. Stai usando la versione %2.
-
-Patchy può scaricare l&apos;aggiornamento, sostituire questo AppImage e riavviarsi. Prima ti verrà chiesto del lavoro non salvato.</translation>
     </message>
     <message>
         <source>&amp;Flatten Image</source>
@@ -35373,14 +35302,6 @@ Patchy può scaricare l&apos;aggiornamento, sostituire questo AppImage e riavvia
         <translation>Parte del contenuto verrà incorporata</translation>
     </message>
     <message>
-        <source>OpenRaster keeps layers, groups, opacity and blend modes, but some of this document&apos;s content cannot be stored as it is. Continue saving with it baked into layer pixels or left out? To keep everything editable, also save a Photoshop document (.psd).
-
-Changed: %1.</source>
-        <translation>OpenRaster conserva livelli, gruppi, opacità e metodi di fusione, ma parte del contenuto di questo documento non può essere memorizzata così com&apos;è. Continuare il salvataggio incorporandola nei pixel dei livelli o tralasciandola? Per mantenere tutto modificabile, salva anche un documento Photoshop (.psd).
-
-Modifiche: %1.</translation>
-    </message>
-    <message>
         <source>Blend Modes Not Supported</source>
         <translation>Metodi di fusione non supportati</translation>
     </message>
@@ -35390,22 +35311,6 @@ Modifiche: %1.</translation>
             <numerusform>I file %1 non possono salvare questi metodi di fusione: %2 (%n livello).</numerusform>
             <numerusform>I file %1 non possono salvare questi metodi di fusione: %2 (%n livelli).</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>Layers: %1.
-
-Keep the look: each of these layers is saved as a Normal layer that shows what its blend mode showed, so the saved image looks the same. Its pixels then include what was below it, and a folder or clipping group that holds one is saved as one layer.
-
-Save as Normal: the layers keep their own pixels but switch to Normal, so the saved image looks different.
-
-The open document keeps its blend modes either way.</source>
-        <translation>Livelli: %1.
-
-Mantieni l&apos;aspetto: ognuno di questi livelli viene salvato come livello Normale che mostra ciò che mostrava il suo metodo di fusione, quindi l&apos;immagine salvata appare uguale. I suoi pixel includono allora ciò che c&apos;era sotto, e una cartella o un gruppo di ritaglio che ne contiene uno viene salvato come un solo livello.
-
-Salva come Normale: i livelli mantengono i propri pixel ma passano a Normale, quindi l&apos;immagine salvata appare diversa.
-
-Il documento aperto mantiene i suoi metodi di fusione in entrambi i casi.</translation>
     </message>
     <message>
         <source>Keep the Look</source>
@@ -36466,21 +36371,9 @@ Il documento aperto mantiene i suoi metodi di fusione in entrambi i casi.</trans
         <translation>Annidamento automatico</translation>
     </message>
     <message>
-        <source>
-Locked: %1</source>
-        <translation>
-Bloccato: %1</translation>
-    </message>
-    <message>
         <source>, </source>
         <comment>separator between lock names</comment>
         <translation>, </translation>
-    </message>
-    <message>
-        <source>%1
-%2% opacity%3%4%5%6%7</source>
-        <translation>%1
-%2% di opacità%3%4%5%6%7</translation>
     </message>
     <message>
         <source>Styles Manager...</source>
@@ -38727,14 +38620,6 @@ Bloccato: %1</translation>
         <translation>Carica selezione da un canale alfa</translation>
     </message>
     <message>
-        <source>Keep the look by baking the affected layers, or keep their editable pixels and use the blend modes this format supports.
-
-%1</source>
-        <translation>Per conservare l’aspetto, incorpora il risultato della fusione nei livelli interessati. In alternativa, mantieni i pixel modificabili e usa i metodi di fusione supportati da questo formato.
-
-%1</translation>
-    </message>
-    <message>
         <source>Show Effects</source>
         <translation>Mostra effetti</translation>
     </message>
@@ -38877,14 +38762,6 @@ Bloccato: %1</translation>
     <message>
         <source>What happens to an image dropped on a document&apos;s canvas. Place as Smart Object embeds it in that document, as File &gt; Place &gt; Place Embedded does; Ask every time offers both. A file dropped on the document tabs still opens in a new tab, and so do PDFs and camera raw files.</source>
         <translation>Cosa succede a un&apos;immagine rilasciata sul quadro di un documento. Inserisci come oggetto avanzato la incorpora in quel documento, come File &gt; Inserisci &gt; Inserisci elementi incorporati; Chiedi ogni volta offre entrambe le scelte. Un file rilasciato sulle schede dei documenti si apre comunque in una nuova scheda, così come i PDF e i file camera raw.</translation>
-    </message>
-    <message>
-        <source>Remove every file from the Recent Files list?
-
-This cannot be undone. The files themselves are not deleted.</source>
-        <translation>Rimuovere tutti i file dall&apos;elenco dei file recenti?
-
-L&apos;operazione non può essere annullata. I file stessi non vengono eliminati.</translation>
     </message>
     <message>
         <source>%1 changed on disk. To reload it, close its open smart object contents, then open the file again</source>
@@ -39425,6 +39302,506 @@ L&apos;operazione non può essere annullata. I file stessi non vengono eliminati
     <message>
         <source>Restart Patchy Super to finish restoring the backup.</source>
         <translation>Riavvia Patchy Super per completare il ripristino del backup.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Placed %n file(s) as linked smart objects</source>
+        <translation>
+            <numerusform>%n file inserito come oggetto avanzato collegato</numerusform>
+            <numerusform>%n file inseriti come oggetti avanzati collegati</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Selected Shapes</source>
+        <translation>Forme selezionate</translation>
+    </message>
+    <message>
+        <source>Rounded-corner radius for the polygon tool, the same for every corner (0 = sharp corners)</source>
+        <translation>Raggio degli angoli arrotondati per lo strumento poligono, uguale per tutti gli angoli (0 = angoli vivi)</translation>
+    </message>
+    <message>
+        <source>Rounds every corner by the same radius (0 = sharp corners)</source>
+        <translation>Arrotonda tutti gli angoli con lo stesso raggio (0 = angoli vivi)</translation>
+    </message>
+    <message>
+        <source>Find and Replace Text...</source>
+        <translation>Trova e sostituisci testo...</translation>
+    </message>
+    <message>
+        <source>Replace Text</source>
+        <translation>Sostituisci testo</translation>
+    </message>
+    <message>
+        <source>No text layer is selected.</source>
+        <translation>Nessun livello di testo selezionato.</translation>
+    </message>
+    <message>
+        <source>This document has no text layers.</source>
+        <translation>Questo documento non ha livelli di testo.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n locked layer(s) with matches skipped.</source>
+        <translation>
+            <numerusform>%n livello bloccato con risultati ignorato.</numerusform>
+            <numerusform>%n livelli bloccati con risultati ignorati.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Match %1 of %2 in layer &quot;%3&quot;.</source>
+        <translation>Risultato %1 di %2 nel livello &quot;%3&quot;.</translation>
+    </message>
+    <message>
+        <source>No matches found.</source>
+        <translation>Nessun risultato trovato.</translation>
+    </message>
+    <message>
+        <source>Replaced. No more matches.</source>
+        <translation>Sostituito. Nessun altro risultato.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Replaced %n match(es).</source>
+        <translation>
+            <numerusform>%n risultato sostituito.</numerusform>
+            <numerusform>%n risultati sostituiti.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n text layer(s) changed.</source>
+        <translation>
+            <numerusform>%n livello di testo modificato.</numerusform>
+            <numerusform>%n livelli di testo modificati.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Selection Brush size: press [ or ]</source>
+        <translation>Dimensione del Pennello selezione: premi [ o ]</translation>
+    </message>
+    <message>
+        <source>100% paints a hard edge; lower values fade the edge, so it is partly selected</source>
+        <translation>100% dipinge un bordo netto; valori più bassi sfumano il bordo, che risulta selezionato in parte</translation>
+    </message>
+    <message>
+        <source>Overlay:</source>
+        <translation>Sovrapposizione:</translation>
+    </message>
+    <message>
+        <source>Color that shows where you are painting</source>
+        <translation>Colore che mostra dove stai dipingendo</translation>
+    </message>
+    <message>
+        <source>Opacity of that color</source>
+        <translation>Opacità di quel colore</translation>
+    </message>
+    <message>
+        <source>Paint to select, as with a brush. A lower Hardness gives a soft, partly selected edge. %SUBTRACT_KEY%+drag takes away from the selection.</source>
+        <translation>Dipingi per selezionare, come con un pennello. Una Durezza più bassa dà un bordo morbido, selezionato in parte. %SUBTRACT_KEY%+trascina sottrae dalla selezione.</translation>
+    </message>
+    <message>
+        <source>Hardness: %1%</source>
+        <translation>Durezza: %1%</translation>
+    </message>
+    <message>
+        <source>Selection Brush Overlay Color</source>
+        <translation>Colore di sovrapposizione del Pennello selezione</translation>
+    </message>
+    <message>
+        <source>Selection Brush: paint to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
+        <translation>Pennello selezione: dipingi per selezionare. Maiusc+trascina aggiunge, %SUBTRACT_KEY%+trascina sottrae.</translation>
+    </message>
+    <message>
+        <source>Detect automatically</source>
+        <translation>Rileva automaticamente</translation>
+    </message>
+    <message>
+        <source>Mouse wheel</source>
+        <translation>Rotellina del mouse</translation>
+    </message>
+    <message>
+        <source>Trackpad</source>
+        <translation>Trackpad</translation>
+    </message>
+    <message>
+        <source>Scrolling device:</source>
+        <translation>Dispositivo di scorrimento:</translation>
+    </message>
+    <message>
+        <source>How scrolling is read where the system does not say which device it came from: Windows, X11 and the web version. A trackpad pans in any direction and zooms on a pinch. A mouse wheel follows the option above. Choose your device if automatic detection gets it wrong. With Trackpad chosen, a mouse wheel&apos;s notches still work as a wheel.</source>
+        <translation>Come viene interpretato lo scorrimento quando il sistema non indica da quale dispositivo proviene: Windows, X11 e la versione web. Un trackpad sposta la vista in qualsiasi direzione ed esegue lo zoom con un pizzico. La rotellina del mouse segue l&apos;opzione qui sopra. Scegli il tuo dispositivo se il rilevamento automatico sbaglia. Con Trackpad selezionato, gli scatti della rotellina del mouse continuano a funzionare come rotellina.</translation>
+    </message>
+    <message>
+        <source>Move: drag to move, Shift+drag keeps it horizontal or vertical, %ALT%+drag duplicates. %CTRL%+click selects a layer, Shift+click toggles it. %CTRL%+drag selects a rectangle, as does a drag on empty space with Auto-Select on.</source>
+        <translation>Sposta: trascina per spostare, Maiusc+trascina lo mantiene orizzontale o verticale, %ALT%+trascina duplica. %CTRL%+clic seleziona un livello, Maiusc+clic lo attiva o disattiva. %CTRL%+trascina seleziona un rettangolo, come trascinare su uno spazio vuoto con Selezione automatica attiva.</translation>
+    </message>
+    <message>
+        <source>Pen: click to add points, drag for curves. On a path, click a segment to add a point, click a point to delete it, %ALT%+click converts it, %CTRL%+drag selects or moves points.</source>
+        <translation>Penna: fai clic per aggiungere punti, trascina per le curve. Su un tracciato, fai clic su un segmento per aggiungere un punto, fai clic su un punto per eliminarlo, %ALT%+clic lo converte, %CTRL%+trascina seleziona o sposta i punti.</translation>
+    </message>
+    <message>
+        <source>Path Select: click a shape to select it, drag to move it, %ALT%+drag to duplicate it. %CTRL%+T transforms the path, Delete removes the selected shape.</source>
+        <translation>Selezione tracciato: fai clic su una forma per selezionarla, trascina per spostarla, %ALT%+trascina per duplicarla. %CTRL%+T trasforma il tracciato, Delete rimuove la forma selezionata.</translation>
+    </message>
+    <message>
+        <source>Direct Select: click or marquee points, drag points or handles. Shift adds, arrows nudge, Delete removes, %CTRL%+T transforms the selected points.</source>
+        <translation>Selezione diretta: fai clic sui punti o racchiudili in un rettangolo, trascina punti o maniglie. Shift aggiunge, i tasti freccia spostano di un passo, Delete rimuove, %CTRL%+T trasforma i punti selezionati.</translation>
+    </message>
+    <message>
+        <source>Crop: drag the handles to crop or extend the canvas (%ALT% resizes about the center), drag inside to lay out a new box, drag outside it to rotate. Enter crops, Esc resets the box.</source>
+        <translation>Ritaglia: trascina le maniglie per ritagliare o estendere la tela (%ALT% ridimensiona attorno al centro), trascina all&apos;interno per tracciare un nuovo riquadro, trascina all&apos;esterno per ruotare. Invio ritaglia, Esc ripristina il riquadro.</translation>
+    </message>
+    <message>
+        <source>Perspective Crop: drag a box or click four corners, then drag the corners or sides onto the edges of the area. Drag inside to move it, just outside a corner to rotate it (Shift snaps to 15 degrees). The arrow marks the top of the result. Enter crops and straightens, Esc clears the corners.</source>
+        <translation>Taglierina prospettica: trascina un riquadro o fai clic su quattro angoli, poi trascina gli angoli o i lati sui bordi dell&apos;area. Trascina all&apos;interno per spostarlo, appena fuori da un angolo per ruotarlo (Maiusc scatta di 15 gradi). La freccia indica l&apos;alto del risultato. Invio ritaglia e raddrizza, Esc rimuove gli angoli.</translation>
+    </message>
+    <message>
+        <source>Ruler: drag to measure, Shift keeps 45 degrees. Drag an end or the line to adjust it, %ALT%+drag an end to add a second leg and measure the angle between them. Straighten levels the line.</source>
+        <translation>Righello: trascina per misurare, Maiusc mantiene 45 gradi. Trascina un&apos;estremità o la linea per regolarla, %ALT%+trascina un&apos;estremità per aggiungere un secondo braccio e misurare l&apos;angolo tra di essi. Raddrizza rende la linea orizzontale.</translation>
+    </message>
+    <message>
+        <source>Add Anchor Point: click a path segment to insert a point.</source>
+        <translation>Aggiungi punto di ancoraggio: fai clic su un segmento del tracciato per inserire un punto.</translation>
+    </message>
+    <message>
+        <source>Delete Anchor Point: click a point to remove it.</source>
+        <translation>Elimina punto di ancoraggio: fai clic su un punto per rimuoverlo.</translation>
+    </message>
+    <message>
+        <source>Convert Point: click a point to switch it between corner and smooth.</source>
+        <translation>Cambia punto: fai clic su un punto per passare da angolo a curva e viceversa.</translation>
+    </message>
+    <message>
+        <source>Artboard: drag on empty space to add an artboard, drag one or its name to move it with its content (%ALT% copies it), drag a handle to resize it, click + to add one beside it, double-click a name to rename it. Arrows nudge.</source>
+        <translation>Tavola da disegno: trascina in uno spazio vuoto per aggiungerne una, trascina una tavola o il suo nome per spostarla con il contenuto (%ALT% la copia), trascina una maniglia per ridimensionarla, fai clic su + per aggiungerne una accanto, fai doppio clic su un nome per rinominarla. Le frecce la spostano.</translation>
+    </message>
+    <message>
+        <source>Red Eye: click a red pupil, or drag a box around the eye. Pupil Size takes in more of the reddish rim, Darken Amount sets how dark the pupil gets.</source>
+        <translation>Occhi rossi: fai clic su una pupilla rossa o trascina un riquadro intorno all&apos;occhio. Dimensione pupilla include più del bordo rossastro, Quantità di scurimento stabilisce quanto diventa scura la pupilla.</translation>
+    </message>
+    <message>
+        <source>Patch: draw around the area to fix, then drag the selection to a clean source area, or press Enter to remove the object automatically</source>
+        <translation>Toppa: disegna attorno all&apos;area da correggere, poi trascina la selezione su un&apos;area sorgente pulita, oppure premi Invio per rimuovere l&apos;oggetto automaticamente</translation>
+    </message>
+    <message>
+        <source>Content-Aware Move: draw around an object, then drag the selection to its new place. Move fills the spot it leaves, Extend keeps the original.</source>
+        <translation>Sposta in base al contenuto: contornate un oggetto, poi trascinate la selezione nella nuova posizione. Sposta riempie il punto che lascia, Estendi mantiene l&apos;originale.</translation>
+    </message>
+    <message>
+        <source>Rotate View: drag to turn the view like a sheet of paper, Shift snaps to 15 degrees. Esc turns it upright. Only the view turns; the image is unchanged.</source>
+        <translation>Ruota vista: trascina per ruotare la vista come un foglio di carta, Maiusc scatta a passi di 15 gradi. Esc la raddrizza. Ruota solo la vista; l&apos;immagine non cambia.</translation>
+    </message>
+    <message>
+        <source>Type Mask: click or drag a box and type. %CTRL%+Enter makes a selection from the letters; Shift adds, %ALT% subtracts, Shift+%ALT% intersects. Esc cancels.</source>
+        <translation>Maschera testo: fai clic o trascina un riquadro e digita. %CTRL%+Invio crea una selezione dalle lettere; Maiusc aggiunge, %ALT% sottrae, Maiusc+%ALT% interseca. Esc annulla.</translation>
+    </message>
+    <message>
+        <source>Rectangular Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a square and %SUBTRACT_KEY% draws from the center.</source>
+        <translation>Selezione rettangolare: trascina per selezionare. Maiusc+trascina aggiunge, %SUBTRACT_KEY%+trascina sottrae, Maiusc+%SUBTRACT_KEY%+trascina interseca. Senza selezione, Maiusc disegna un quadrato e %SUBTRACT_KEY% disegna dal centro.</translation>
+    </message>
+    <message>
+        <source>Elliptical Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a circle and %SUBTRACT_KEY% draws from the center.</source>
+        <translation>Selezione ellittica: trascina per selezionare. Maiusc+trascina aggiunge, %SUBTRACT_KEY%+trascina sottrae, Maiusc+%SUBTRACT_KEY%+trascina interseca. Senza selezione, Maiusc disegna un cerchio e %SUBTRACT_KEY% disegna dal centro.</translation>
+    </message>
+    <message>
+        <source>Lasso: drag around the area to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. Press %ALT% mid-drag and let go of the button to click straight segments until %ALT% is released.</source>
+        <translation>Lazo: trascina intorno all&apos;area per selezionarla. Maiusc+trascina aggiunge, %SUBTRACT_KEY%+trascina sottrae, Maiusc+%SUBTRACT_KEY%+trascina interseca. Premi %ALT% durante il trascinamento e rilascia il pulsante per tracciare segmenti dritti con i clic finché non rilasci %ALT%.</translation>
+    </message>
+    <message>
+        <source>Polygonal Lasso: click to place points. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Shift keeps 45 degrees, %ALT%+drag draws freehand. Click the start point, double-click or press Enter to close; Backspace removes the last point, Esc cancels.</source>
+        <translation>Lazo poligonale: fai clic per posizionare i punti. Inizia con Maiusc+clic per aggiungere, %SUBTRACT_KEY%+clic per sottrarre, Maiusc+%SUBTRACT_KEY%+clic per intersecare. Maiusc mantiene i 45 gradi, %ALT%+trascina disegna a mano libera. Per chiudere fai clic sul punto iniziale, fai doppio clic o premi Invio; Backspace rimuove l&apos;ultimo punto, Esc annulla.</translation>
+    </message>
+    <message>
+        <source>Magnetic Lasso: click an edge and follow it; click to pin a point. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Backspace removes the last point, Enter closes, Esc cancels.</source>
+        <translation>Lazo magnetico: fai clic su un bordo e seguilo; fai clic per fissare un punto. Inizia con Maiusc+clic per aggiungere, %SUBTRACT_KEY%+clic per sottrarre, Maiusc+%SUBTRACT_KEY%+clic per intersecare. Backspace rimuove l&apos;ultimo punto, Invio chiude, Esc annulla.</translation>
+    </message>
+    <message>
+        <source>Magic Wand: click a color to select it. Shift+click adds, %SUBTRACT_KEY%+click subtracts, Shift+%SUBTRACT_KEY%+click intersects.</source>
+        <translation>Bacchetta magica: fai clic su un colore per selezionarlo. Maiusc+clic aggiunge, %SUBTRACT_KEY%+clic sottrae, Maiusc+%SUBTRACT_KEY%+clic interseca.</translation>
+    </message>
+    <message>
+        <source>Quick Select: paint over the area to select; later strokes add to it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
+        <translation>Selezione rapida: dipingi sull&apos;area da selezionare; i tratti successivi la ampliano. Maiusc+trascina aggiunge, %SUBTRACT_KEY%+trascina sottrae.</translation>
+    </message>
+    <message>
+        <source>Object Selection: drag a box around an object or click it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
+        <translation>Selezione oggetto: trascina un riquadro intorno a un oggetto o fai clic su di esso. Maiusc+trascina aggiunge, %SUBTRACT_KEY%+trascina sottrae.</translation>
+    </message>
+    <message>
+        <source>%MOVE_KEY%+drag moves the selected pixels.</source>
+        <translation>%MOVE_KEY%+trascina sposta i pixel selezionati.</translation>
+    </message>
+    <message>
+        <source>%1: Shift+click draws a line, %PICK_KEY%+click picks a color, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1: Maiusc+clic traccia una linea, %PICK_KEY%+clic preleva un colore, %ALT%+trascina con il tasto destro cambia dimensione e morbidezza.</translation>
+    </message>
+    <message>
+        <source>%1: %SOURCE_KEY%+click sets the source, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1: %SOURCE_KEY%+clic imposta l&apos;origine, Maiusc+clic traccia una linea, %ALT%+trascina con il tasto destro cambia dimensione e morbidezza.</translation>
+    </message>
+    <message>
+        <source>%1: %SWAP_KEY%+drag paints with %2, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1: %SWAP_KEY%+trascina dipinge con %2, Maiusc+clic traccia una linea, %ALT%+trascina con il tasto destro cambia dimensione e morbidezza.</translation>
+    </message>
+    <message>
+        <source>%1: Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1: Maiusc+clic traccia una linea, %ALT%+trascina con il tasto destro cambia dimensione e morbidezza.</translation>
+    </message>
+    <message>
+        <source>Applying %1...
+%2</source>
+        <translation>Applicazione di %1...
+%2</translation>
+    </message>
+    <message>
+        <source>X: -
+Y: -
+RGB: -
+Rect: -</source>
+        <translation>X: -
+Y: -
+RGB: -
+Rett.: -</translation>
+    </message>
+    <message>
+        <source>Layers: %1.
+
+Keep the look: each of these layers is saved as a Normal layer that shows what its blend mode showed, so the saved image looks the same. Its pixels then include what was below it, and a folder or clipping group that holds one is saved as one layer.
+
+Save as Normal: the layers keep their own pixels but switch to Normal, so the saved image looks different.
+
+The open document keeps its blend modes either way.</source>
+        <translation>Livelli: %1.
+
+Mantieni l&apos;aspetto: ognuno di questi livelli viene salvato come livello Normale che mostra ciò che mostrava il suo metodo di fusione, quindi l&apos;immagine salvata appare uguale. I suoi pixel includono allora ciò che c&apos;era sotto, e una cartella o un gruppo di ritaglio che ne contiene uno viene salvato come un solo livello.
+
+Salva come Normale: i livelli mantengono i propri pixel ma passano a Normale, quindi l&apos;immagine salvata appare diversa.
+
+Il documento aperto mantiene i suoi metodi di fusione in entrambi i casi.</translation>
+    </message>
+    <message>
+        <source>Keep the look by baking the affected layers, or keep their editable pixels and use the blend modes this format supports.
+
+%1</source>
+        <translation>Per conservare l’aspetto, incorpora il risultato della fusione nei livelli interessati. In alternativa, mantieni i pixel modificabili e usa i metodi di fusione supportati da questo formato.
+
+%1</translation>
+    </message>
+    <message>
+        <source>These files could not be opened:
+
+%1</source>
+        <translation>Impossibile aprire questi file:
+
+%1</translation>
+    </message>
+    <message>
+        <source>These files could not be added as layers:
+
+%1</source>
+        <translation>Questi file non sono stati aggiunti come livelli:
+
+%1</translation>
+    </message>
+    <message>
+        <source>Dividing photos...
+%1</source>
+        <translation>Divisione delle foto in corso...
+%1</translation>
+    </message>
+    <message>
+        <source>Saving photos...
+%1</source>
+        <translation>Salvataggio delle foto in corso...
+%1</translation>
+    </message>
+    <message>
+        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors. Continue saving and bake it into images in the linked file?
+
+Baked into images: %1.</source>
+        <translation>SVG mantiene i livelli forma come vettori, ma questo documento contiene elementi che SVG non può conservare come vettori. Continuare il salvataggio e convertirli in immagini nel file collegato?
+
+Convertiti in immagini: %1.</translation>
+    </message>
+    <message>
+        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors, so Patchy will save a copy with that content baked into images. The open document will keep its layers and unsaved changes. To keep everything editable, save as a Photoshop document (.psd) instead.
+
+Baked into images: %1.</source>
+        <translation>SVG mantiene i livelli forma come vettori, ma questo documento contiene elementi che SVG non può conservare come vettori, quindi Patchy salverà una copia con quegli elementi convertiti in immagini. Il documento aperto manterrà i suoi livelli e le modifiche non salvate. Per mantenere tutto modificabile, salva invece come documento Photoshop (.psd).
+
+Convertiti in immagini: %1.</translation>
+    </message>
+    <message>
+        <source>Keep layers editable: shape layers become paths, text stays real text, and pixel layers become images, so the PDF opens as separate pieces in Patchy and other editors. Blend modes, adjustment layers, group opacity, layer styles, and pixel masks are flattened into images where needed, so the page may not look exactly like the canvas.
+
+Flatten to one image: the page looks exactly like the canvas.
+
+Either way Patchy writes a copy; the open document keeps its layers and unsaved changes. Preferences &gt; Saving layered documents as PDF sets a default that skips this question.</source>
+        <translation>Mantieni livelli modificabili: i livelli forma diventano tracciati, il testo resta testo reale e i livelli pixel diventano immagini, quindi il PDF si apre come elementi separati in Patchy e in altri editor. Metodi di fusione, livelli di regolazione, opacità dei gruppi, stili di livello e maschere pixel vengono uniti in immagini dove necessario, quindi la pagina potrebbe non corrispondere esattamente al quadro.
+
+Unisci in un&apos;unica immagine: la pagina corrisponde esattamente al quadro.
+
+In entrambi i casi Patchy scrive una copia; il documento aperto conserva i livelli e le modifiche non salvate. Preferenze &gt; Salvataggio di documenti con livelli in PDF imposta un valore predefinito che evita questa domanda.</translation>
+    </message>
+    <message>
+        <source>OpenRaster keeps layers, groups, opacity and blend modes, but some of this document&apos;s content cannot be stored as it is. Continue saving with it baked into layer pixels or left out? To keep everything editable, also save a Photoshop document (.psd).
+
+Changed: %1.</source>
+        <translation>OpenRaster conserva livelli, gruppi, opacità e metodi di fusione, ma parte del contenuto di questo documento non può essere memorizzata così com&apos;è. Continuare il salvataggio incorporandola nei pixel dei livelli o tralasciandola? Per mantenere tutto modificabile, salva anche un documento Photoshop (.psd).
+
+Modifiche: %1.</translation>
+    </message>
+    <message>
+        <source>The update was not installed.
+
+%1
+
+You can still download it in your browser.</source>
+        <translation>L&apos;aggiornamento non è stato installato.
+
+%1
+
+Puoi comunque scaricarlo nel browser.</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Download the DMG, quit Patchy, and drag the new Patchy into Applications.</source>
+        <translation>È disponibile Patchy %1. Stai usando la versione %2.
+
+Scarica il DMG, esci da Patchy e trascina il nuovo Patchy in Applicazioni.</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+To update, paste this into a terminal:
+
+%3</source>
+        <translation>È disponibile Patchy %1. Stai usando la versione %2.
+
+Per aggiornare, incolla questo comando in un terminale:
+
+%3</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Patchy can download the update, replace this AppImage, and start again. You will be asked about unsaved work first.</source>
+        <translation>È disponibile Patchy %1. Stai usando la versione %2.
+
+Patchy può scaricare l&apos;aggiornamento, sostituire questo AppImage e riavviarsi. Prima ti verrà chiesto del lavoro non salvato.</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Download the new AppImage, quit Patchy, and replace this file with it:
+
+%3</source>
+        <translation>È disponibile Patchy %1. Stai usando la versione %2.
+
+Scarica il nuovo AppImage, esci da Patchy e sostituisci questo file con quello nuovo:
+
+%3</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Patchy can download the update, close, install it, and start again. You will be asked about unsaved work first.</source>
+        <translation>È disponibile Patchy %1. Stai usando la versione %2.
+
+Patchy può scaricare l&apos;aggiornamento, chiudersi, installarlo e riavviarsi. Prima ti verrà chiesto del lavoro non salvato.</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Save your work and close Patchy before running the installer.</source>
+        <translation>È disponibile Patchy %1. Stai usando la versione %2.
+
+Salva il lavoro e chiudi Patchy prima di eseguire il programma di installazione.</translation>
+    </message>
+    <message>
+        <source>Patchy was updated to version %1.
+
+These apps are still connected to the old version: %2.
+
+Restart them to finish updating.</source>
+        <translation>Patchy è stato aggiornato alla versione %1.
+
+Queste app sono ancora collegate alla versione precedente: %2.
+
+Riavviale per completare l&apos;aggiornamento.</translation>
+    </message>
+    <message>
+        <source>Remove every file from the Recent Files list?
+
+This cannot be undone. The files themselves are not deleted.</source>
+        <translation>Rimuovere tutti i file dall&apos;elenco dei file recenti?
+
+L&apos;operazione non può essere annullata. I file stessi non vengono eliminati.</translation>
+    </message>
+    <message>
+        <source>%1 could not be applied.
+
+%2</source>
+        <translation>Impossibile applicare %1.
+
+%2</translation>
+    </message>
+    <message>
+        <source>
+Locked: %1</source>
+        <translation>
+Bloccato: %1</translation>
+    </message>
+    <message>
+        <source>
+Folder with %1 layers%2</source>
+        <translation>
+Cartella con %1 livelli%2</translation>
+    </message>
+    <message>
+        <source>
+Collapsed</source>
+        <translation>
+Compressa</translation>
+    </message>
+    <message>
+        <source>%1
+%2% opacity%3%4%5%6%7</source>
+        <translation>%1
+%2% di opacità%3%4%5%6%7</translation>
+    </message>
+    <message>
+        <source>
+Hidden by parent folder</source>
+        <translation>
+Nascosto dalla cartella principale</translation>
+    </message>
+    <message>
+        <source>
+Layer mask</source>
+        <translation>
+Maschera di livello</translation>
+    </message>
+    <message>
+        <source>
+Clipped to the layer below</source>
+        <translation>
+Ritagliato sul livello sottostante</translation>
+    </message>
+    <message>
+        <source>X: %1
+Y: %2
+%3
+%4</source>
+        <translation>X: %1
+Y: %2
+%3
+%4</translation>
+    </message>
+    <message>
+        <source>%1 could not run.
+
+%2</source>
+        <translation>Impossibile eseguire %1.
+
+%2</translation>
     </message>
 </context>
 <context>
@@ -40583,14 +40960,6 @@ L&apos;operazione non può essere annullata. I file stessi non vengono eliminati
         <translation>Intera</translation>
     </message>
     <message>
-        <source>Solid · selection
-Dotted · edit bounds
-Dashed · reference</source>
-        <translation>Linea continua · selezione
-Puntini · limiti di modifica
-Trattini · riferimento</translation>
-    </message>
-    <message>
         <source>Preview result</source>
         <translation>Anteprima del risultato</translation>
     </message>
@@ -40621,6 +40990,14 @@ Trattini · riferimento</translation>
     <message>
         <source>Crashed</source>
         <translation>Operazione interrotta</translation>
+    </message>
+    <message>
+        <source>Solid · selection
+Dotted · edit bounds
+Dashed · reference</source>
+        <translation>Linea continua · selezione
+Puntini · limiti di modifica
+Trattini · riferimento</translation>
     </message>
 </context>
 <context>
@@ -43261,6 +43638,10 @@ Trattini · riferimento</translation>
         <source>openPdfImages numbers must be whole numbers from 1.</source>
         <translation>I numeri di openPdfImages devono essere interi a partire da 1.</translation>
     </message>
+    <message>
+        <source>%1: the text to find must not be empty.</source>
+        <translation>%1: il testo da cercare non può essere vuoto.</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::ScriptSaveOptions</name>
@@ -43440,12 +43821,6 @@ Trattini · riferimento</translation>
         <translation>Incolla file</translation>
     </message>
     <message>
-        <source>Could not copy these files:
-%1</source>
-        <translation>Impossibile copiare questi file:
-%1</translation>
-    </message>
-    <message>
         <source>Show in file manager</source>
         <translation>Mostra nel gestore file</translation>
     </message>
@@ -43548,6 +43923,12 @@ Trattini · riferimento</translation>
     <message>
         <source>%1 TB</source>
         <translation>%1 TB</translation>
+    </message>
+    <message>
+        <source>Could not copy these files:
+%1</source>
+        <translation>Impossibile copiare questi file:
+%1</translation>
     </message>
 </context>
 <context>

@@ -367,14 +367,6 @@
         <translation>恢复默认卡面（03 C）</translation>
     </message>
     <message>
-        <source>%1
-
-Apply this artwork to this card only. Use it only if you have permission.</source>
-        <translation>%1
-
-此图片仅应用于当前卡牌。请仅在获得使用许可时使用。</translation>
-    </message>
-    <message>
         <source>Card themes…</source>
         <translation>卡牌主题…</translation>
     </message>
@@ -393,14 +385,6 @@ Apply this artwork to this card only. Use it only if you have permission.</sourc
     <message>
         <source>Replace card face</source>
         <translation>替换卡面</translation>
-    </message>
-    <message>
-        <source>Source: %1
-
-Download only artwork you have permission to use. Continuing downloads, validates and imports the ZIP on this device. No cards are changed automatically.</source>
-        <translation>来源：%1
-
-请仅下载您有权使用的图片。继续后将下载、校验 ZIP 并导入本机素材库，不会自动更换任何卡牌。</translation>
     </message>
     <message>
         <source>Download and import</source>
@@ -433,6 +417,22 @@ Download only artwork you have permission to use. Continuing downloads, validate
     <message>
         <source>Avatar style changed. Reopen the dealer board to see the update.</source>
         <translation>头像样式已更改。重新打开发牌手即可看到更新。</translation>
+    </message>
+    <message>
+        <source>%1
+
+Apply this artwork to this card only. Use it only if you have permission.</source>
+        <translation>%1
+
+此图片仅应用于当前卡牌。请仅在获得使用许可时使用。</translation>
+    </message>
+    <message>
+        <source>Source: %1
+
+Download only artwork you have permission to use. Continuing downloads, validates and imports the ZIP on this device. No cards are changed automatically.</source>
+        <translation>来源：%1
+
+请仅下载您有权使用的图片。继续后将下载、校验 ZIP 并导入本机素材库，不会自动更换任何卡牌。</translation>
     </message>
 </context>
 <context>
@@ -7030,12 +7030,6 @@ Download only artwork you have permission to use. Continuing downloads, validate
         <translation>%1（由文件夹锁定）</translation>
     </message>
     <message>
-        <source>%1
-Mixed selection</source>
-        <translation>%1
-混合选择</translation>
-    </message>
-    <message>
         <source>Pixel Layer</source>
         <translation>像素图层</translation>
     </message>
@@ -7194,18 +7188,6 @@ Mixed selection</source>
     <message>
         <source> raster preview</source>
         <translation> 栅格预览</translation>
-    </message>
-    <message>
-        <source>%1
-Font: %2, %3 pt%4
-Color: %5
-Flow: %6
-%7</source>
-        <translation>%1
-字体：%2，%3 pt%4
-颜色：%5
-排版：%6
-%7</translation>
     </message>
     <message>
         <source>, %1</source>
@@ -7648,20 +7630,8 @@ Flow: %6
         <translation>调色板文件 (*.pal *.gpl *.hex *.act *.aco *.ase *.bmp);;所有文件 (*)</translation>
     </message>
     <message>
-        <source>Could not load the palette file.
-%1</source>
-        <translation>无法载入调色板文件。
-%1</translation>
-    </message>
-    <message>
         <source>From file: %1</source>
         <translation>来自文件：%1</translation>
-    </message>
-    <message>
-        <source>%1
-RGB: %2, %3, %4</source>
-        <translation>%1
-RGB：%2, %3, %4</translation>
     </message>
     <message>
         <source>Set Name</source>
@@ -7690,12 +7660,6 @@ RGB：%2, %3, %4</translation>
     <message>
         <source>GIMP Palette (*.gpl);;Hex Colors (*.hex);;JASC Palette (*.pal);;Adobe Color Table (*.act);;Adobe Color Swatches (*.aco);;PNG Swatch Strip (*.png)</source>
         <translation>GIMP 调色板 (*.gpl);;十六进制颜色 (*.hex);;JASC 调色板 (*.pal);;Adobe 颜色表 (*.act);;Adobe 色板 (*.aco);;PNG 色板条 (*.png)</translation>
-    </message>
-    <message>
-        <source>Could not save the palette file.
-%1</source>
-        <translation>无法存储调色板文件。
-%1</translation>
     </message>
     <message>
         <source>Textures</source>
@@ -10701,14 +10665,6 @@ RGB：%2, %3, %4</translation>
         <translation>文件的 CMYK 配置文件 %1 与 CMYK 保存所用的工作 CMYK 配置文件 %2 不同</translation>
     </message>
     <message>
-        <source>%1
-
-%2</source>
-        <translation>%1
-
-%2</translation>
-    </message>
-    <message>
         <source>The file is empty (0 bytes).</source>
         <translation>文件为空（0 字节）。</translation>
     </message>
@@ -10953,24 +10909,8 @@ RGB：%2, %3, %4</translation>
         <translation>此版本的 Patchy 无法解码 HEIC 图像。</translation>
     </message>
     <message>
-        <source>This build of Patchy cannot decode HEIC images because the system&apos;s libheif library is not installed. Install it and try again.
-Debian/Ubuntu: sudo apt install libheif1
-Fedora: sudo dnf install libheif</source>
-        <translation>系统未安装 libheif 库，因此此版本的 Patchy 无法解码 HEIC 图像。请安装后重试。
-Debian/Ubuntu: sudo apt install libheif1
-Fedora: sudo dnf install libheif</translation>
-    </message>
-    <message>
         <source>This build of Patchy cannot decode HEIC images because the installed libheif library is too old. Patchy needs libheif 1.12 or newer.</source>
         <translation>已安装的 libheif 库版本过旧，因此此版本的 Patchy 无法解码 HEIC 图像。Patchy 需要 libheif 1.12 或更新版本。</translation>
-    </message>
-    <message>
-        <source>The system&apos;s libheif library has no HEVC decoder plug-in, so Patchy cannot decode HEIC images. Install it and try again.
-Debian/Ubuntu: sudo apt install libheif-plugin-libde265
-Fedora (RPM Fusion): sudo dnf install libheif-freeworld</source>
-        <translation>系统的 libheif 库没有 HEVC 解码器插件，因此 Patchy 无法解码 HEIC 图像。请安装后重试。
-Debian/Ubuntu: sudo apt install libheif-plugin-libde265
-Fedora (RPM Fusion): sudo dnf install libheif-freeworld</translation>
     </message>
     <message>
         <source>This HEIC image&apos;s bit depth is not supported by the installed libheif library.</source>
@@ -12108,10 +12048,6 @@ Fedora (RPM Fusion): sudo dnf install libheif-freeworld</translation>
     <message>
         <source>Auto-nesting into and out of artboards prevented</source>
         <translation>已阻止自动嵌套进出画板</translation>
-    </message>
-    <message>
-        <source>Some adjustment layers use kinds Patchy cannot apply yet (such as Photoshop&apos;s Color and Vibrance). They have no effect here and are saved unchanged.</source>
-        <translation>部分调整图层使用了 Patchy 尚无法应用的类型（例如 Photoshop 的颜色和自然饱和度）。它们在此处不起作用，并会原样保存。</translation>
     </message>
     <message>
         <source>Vibrance: vibrance %1, saturation %2</source>
@@ -13259,12 +13195,6 @@ Fedora (RPM Fusion): sudo dnf install libheif-freeworld</translation>
     <message>
         <source>Show Extras Options</source>
         <translation>显示额外选项</translation>
-    </message>
-    <message>
-        <source>View &gt; Extras shows and hides the items ticked here.
-Each item&apos;s own View setting still applies.</source>
-        <translation>视图 &gt; 额外内容会显示或隐藏此处勾选的项目。
-每个项目自己的视图设置仍然有效。</translation>
     </message>
     <message>
         <source>The JPEG file is damaged or truncated</source>
@@ -15379,13 +15309,6 @@ Each item&apos;s own View setting still applies.</source>
         <translation>此文档还没有调色板。请在“调色板”面板中设置，或打开一张索引颜色图像。</translation>
     </message>
     <message>
-        <source>%1 already exists.
-Do you want to replace it?</source>
-        <extracomment>Save dialog: the typed name got the picked file type&apos;s extension and that file exists</extracomment>
-        <translation>%1 已存在。
-是否要替换它?</translation>
-    </message>
-    <message>
         <source>Transform controls (Move tool and Free Transform)</source>
         <translation>变换控件（移动工具和自由变换）</translation>
     </message>
@@ -17089,18 +17012,6 @@ Do you want to replace it?</source>
         <translation>文件 %1   暂存 %2   CPU %3%   RAM %4 MB</translation>
     </message>
     <message>
-        <source>File: %1
-Scratch folder: %2
-Recovery folder: %3
-Patchy temporary and recovery files: %4
-Disk space available: %5</source>
-        <translation>文件 %1
-暂存目录 %2
-恢复目录 %3
-Patchy 临时文件和恢复文件 %4
-暂存盘可用空间 %5</translation>
-    </message>
-    <message>
         <source>Set to 300 PPI</source>
         <translation>设为 300 PPI</translation>
     </message>
@@ -17414,15 +17325,6 @@ Patchy 临时文件和恢复文件 %4
         <translation>此文件包含文字、形状、填充或调整图层，或者图层样式。其中存储的颜色保留文件中的数值：“%1”只转换像素。</translation>
     </message>
     <message>
-        <source>&apos;%1&apos; opened with notes:
-
-%2</source>
-        <extracomment>%1 is a file name; keep it in quotes. %2 is the list of notes.</extracomment>
-        <translation>“%1”已打开，并附有以下说明:
-
-%2</translation>
-    </message>
-    <message>
         <source>same design, newer release</source>
         <extracomment>Beside a suggested font in the Missing Fonts dialog&apos;s font list: why it is suggested. The font is a later release of the missing font, by the same maker (Myriad Pro for Myriad).</extracomment>
         <translation>设计相同，较新版本</translation>
@@ -17480,6 +17382,146 @@ Patchy 临时文件和恢复文件 %4
     <message>
         <source>Remove from OneDrag</source>
         <translation>从 OneDrag 移除</translation>
+    </message>
+    <message>
+        <source>Some PDF text used a font with no Unicode mapping and could not be recovered as text (%1).</source>
+        <extracomment>%1 lists the names of the fonts as the PDF file gives them, separated by commas.</extracomment>
+        <translation>部分 PDF 文本使用了没有 Unicode 映射的字体，无法恢复为文本（%1）。</translation>
+    </message>
+    <message>
+        <source>Some adjustment layers use kinds Patchy cannot apply yet (such as Photoshop&apos;s Color and Vibrance, Clarity and Dehaze, or Grain). They have no effect here and are saved unchanged.</source>
+        <translation>部分调整图层使用了 Patchy 尚无法应用的类型（例如 Photoshop 的颜色和自然饱和度、清晰度和去除薄雾、颗粒）。它们在此处不起作用，并会原样保存。</translation>
+    </message>
+    <message>
+        <source>Clarity and Dehaze</source>
+        <translation>清晰度和去除薄雾</translation>
+    </message>
+    <message>
+        <source>Grain</source>
+        <translation>颗粒</translation>
+    </message>
+    <message>
+        <source>Clarity %1, Dehaze %2</source>
+        <translation>清晰度 %1，去除薄雾 %2</translation>
+    </message>
+    <message>
+        <source>Amount %1, Size %2, Roughness %3</source>
+        <translation>数量 %1，大小 %2，粗糙度 %3</translation>
+    </message>
+    <message>
+        <source>Temperature %1, Tint %2, Vibrance %3, Saturation %4</source>
+        <translation>色温 %1，色调 %2，自然饱和度 %3，饱和度 %4</translation>
+    </message>
+    <message>
+        <source>%1 adjustment from Photoshop (%2). Patchy cannot apply it yet: it has no effect here and is saved unchanged.</source>
+        <translation>来自 Photoshop 的%1调整（%2）。Patchy 尚无法应用它：它在此处不起作用，并会原样保存。</translation>
+    </message>
+    <message>
+        <source>Temperature</source>
+        <translation>色温</translation>
+    </message>
+    <message>
+        <source>Vibrance: vibrance %1, saturation %2, temperature %3, tint %4</source>
+        <translation>自然饱和度: 自然饱和度 %1，饱和度 %2，色温 %3，色调 %4</translation>
+    </message>
+    <message>
+        <source>This build of Patchy cannot decode HEIC images because the system&apos;s libheif library is not installed. Install it and try again.
+Debian/Ubuntu: sudo apt install libheif1
+Fedora: sudo dnf install libheif</source>
+        <translation>系统未安装 libheif 库，因此此版本的 Patchy 无法解码 HEIC 图像。请安装后重试。
+Debian/Ubuntu: sudo apt install libheif1
+Fedora: sudo dnf install libheif</translation>
+    </message>
+    <message>
+        <source>The system&apos;s libheif library has no HEVC decoder plug-in, so Patchy cannot decode HEIC images. Install it and try again.
+Debian/Ubuntu: sudo apt install libheif-plugin-libde265
+Fedora (RPM Fusion): sudo dnf install libheif-freeworld</source>
+        <translation>系统的 libheif 库没有 HEVC 解码器插件，因此 Patchy 无法解码 HEIC 图像。请安装后重试。
+Debian/Ubuntu: sudo apt install libheif-plugin-libde265
+Fedora (RPM Fusion): sudo dnf install libheif-freeworld</translation>
+    </message>
+    <message>
+        <source>Tint</source>
+        <comment>white balance</comment>
+        <translation>色调</translation>
+    </message>
+    <message>
+        <source>%1 already exists.
+Do you want to replace it?</source>
+        <extracomment>Save dialog: the typed name got the picked file type&apos;s extension and that file exists</extracomment>
+        <translation>%1 已存在。
+是否要替换它?</translation>
+    </message>
+    <message>
+        <source>File: %1
+Scratch folder: %2
+Recovery folder: %3
+Patchy temporary and recovery files: %4
+Disk space available: %5</source>
+        <translation>文件 %1
+暂存目录 %2
+恢复目录 %3
+Patchy 临时文件和恢复文件 %4
+暂存盘可用空间 %5</translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; opened with notes:
+
+%2</source>
+        <extracomment>%1 is a file name; keep it in quotes. %2 is the list of notes.</extracomment>
+        <translation>“%1”已打开，并附有以下说明:
+
+%2</translation>
+    </message>
+    <message>
+        <source>%1
+
+%2</source>
+        <translation>%1
+
+%2</translation>
+    </message>
+    <message>
+        <source>%1
+Mixed selection</source>
+        <translation>%1
+混合选择</translation>
+    </message>
+    <message>
+        <source>%1
+Font: %2, %3 pt%4
+Color: %5
+Flow: %6
+%7</source>
+        <translation>%1
+字体：%2，%3 pt%4
+颜色：%5
+排版：%6
+%7</translation>
+    </message>
+    <message>
+        <source>Could not load the palette file.
+%1</source>
+        <translation>无法载入调色板文件。
+%1</translation>
+    </message>
+    <message>
+        <source>%1
+RGB: %2, %3, %4</source>
+        <translation>%1
+RGB：%2, %3, %4</translation>
+    </message>
+    <message>
+        <source>Could not save the palette file.
+%1</source>
+        <translation>无法存储调色板文件。
+%1</translation>
+    </message>
+    <message>
+        <source>View &gt; Extras shows and hides the items ticked here.
+Each item&apos;s own View setting still applies.</source>
+        <translation>视图 &gt; 额外内容会显示或隐藏此处勾选的项目。
+每个项目自己的视图设置仍然有效。</translation>
     </message>
 </context>
 <context>
@@ -21616,6 +21658,26 @@ Patchy 临时文件和恢复文件 %4
         <source>Magic Eraser</source>
         <translation>魔术橡皮擦</translation>
     </message>
+    <message>
+        <source>Size: %1 px  Hardness: %2%</source>
+        <translation>大小：%1 px  硬度：%2%</translation>
+    </message>
+    <message>
+        <source>Selection Brush subtracted from the selection</source>
+        <translation>选区画笔已从选区减去</translation>
+    </message>
+    <message>
+        <source>Selection Brush added to the selection</source>
+        <translation>选区画笔已添加到选区</translation>
+    </message>
+    <message>
+        <source>Size: %1 px  Soft: %2%</source>
+        <translation>大小：%1 px  柔化：%2%</translation>
+    </message>
+    <message>
+        <source>Selection Brush</source>
+        <translation>选区画笔工具</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::ChannelPanel</name>
@@ -22129,10 +22191,6 @@ Patchy 临时文件和恢复文件 %4
     <message>
         <source>Turn the image gray</source>
         <translation>将图像转为灰度</translation>
-    </message>
-    <message>
-        <source>Make muted colors stronger</source>
-        <translation>增强暗淡的颜色</translation>
     </message>
     <message>
         <source>Brighten or darken the image</source>
@@ -22721,10 +22779,6 @@ Patchy 临时文件和恢复文件 %4
     <message>
         <source>Editable brightening or darkening</source>
         <translation>可编辑的提亮或压暗</translation>
-    </message>
-    <message>
-        <source>Editable boost for muted colors</source>
-        <translation>可编辑的暗淡颜色增强</translation>
     </message>
     <message>
         <source>Editable channel blend</source>
@@ -24202,6 +24256,22 @@ Patchy 临时文件和恢复文件 %4
         <source>Draw hard text edges on the pixel grid</source>
         <translation>将文字硬边缘对齐到像素网格</translation>
     </message>
+    <message>
+        <source>Search the wording of text layers and change it</source>
+        <translation>搜索文字图层中的字词并进行更改</translation>
+    </message>
+    <message>
+        <source>Paint a selection with a round brush, hard or soft</source>
+        <translation>用圆形画笔绘制选区，可硬可软</translation>
+    </message>
+    <message>
+        <source>Make muted colors stronger, or shift temperature and tint</source>
+        <translation>增强暗淡的颜色，或调整色温和色调</translation>
+    </message>
+    <message>
+        <source>Editable boost for muted colors, with temperature and tint</source>
+        <translation>可编辑的暗淡颜色增强，含色温和色调</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::CompanionMenu</name>
@@ -24346,6 +24416,73 @@ Patchy 临时文件和恢复文件 %4
     <message>
         <source>By %1, game-icons.net (%2)</source>
         <translation>作者：%1，game-icons.net (%2)</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::FindReplaceTextDialog</name>
+    <message>
+        <source>Find and Replace Text</source>
+        <translation>查找和替换文字</translation>
+    </message>
+    <message>
+        <source>Find:</source>
+        <translation>查找：</translation>
+    </message>
+    <message>
+        <source>Skip matches that are part of a longer word</source>
+        <translation>跳过属于更长单词一部分的匹配项</translation>
+    </message>
+    <message>
+        <source>All text layers</source>
+        <translation>所有文字图层</translation>
+    </message>
+    <message>
+        <source>Selected layers</source>
+        <translation>选定的图层</translation>
+    </message>
+    <message>
+        <source>Which text layers are searched. Locked layers are never changed.</source>
+        <translation>要搜索的文字图层。锁定的图层不会被更改。</translation>
+    </message>
+    <message>
+        <source>Search in:</source>
+        <translation>搜索范围：</translation>
+    </message>
+    <message>
+        <source>Find Previous</source>
+        <translation>查找上一个</translation>
+    </message>
+    <message>
+        <source>Find Next</source>
+        <translation>查找下一个</translation>
+    </message>
+    <message>
+        <source>Replace the selected match and find the next one</source>
+        <translation>替换选中的匹配项并查找下一个</translation>
+    </message>
+    <message>
+        <source>Replace All</source>
+        <translation>全部替换</translation>
+    </message>
+    <message>
+        <source>Replace every match in one undo step</source>
+        <translation>在一个撤销步骤中替换所有匹配项</translation>
+    </message>
+    <message>
+        <source>Replace with:</source>
+        <translation>替换为：</translation>
+    </message>
+    <message>
+        <source>Match case</source>
+        <translation>区分大小写</translation>
+    </message>
+    <message>
+        <source>Whole words</source>
+        <translation>全字匹配</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>替换</translation>
     </message>
 </context>
 <context>
@@ -27393,12 +27530,6 @@ Patchy 临时文件和恢复文件 %4
         <translation>取消</translation>
     </message>
     <message>
-        <source>Applying %1...
-%2</source>
-        <translation>正在应用 %1...
-%2</translation>
-    </message>
-    <message>
         <source>%1 made no changes</source>
         <translation>%1 未做任何更改</translation>
     </message>
@@ -27581,16 +27712,6 @@ Patchy 临时文件和恢复文件 %4
     <message>
         <source>Info</source>
         <translation>信息</translation>
-    </message>
-    <message>
-        <source>X: -
-Y: -
-RGB: -
-Rect: -</source>
-        <translation>X: -
-Y: -
-RGB: -
-矩形: -</translation>
     </message>
     <message>
         <source>Palette</source>
@@ -27826,12 +27947,6 @@ RGB: -
         <translation>正在分割照片...</translation>
     </message>
     <message>
-        <source>Dividing photos...
-%1</source>
-        <translation>正在分割照片...
-%1</translation>
-    </message>
-    <message>
         <source>Cancelled Divide Scanned Photos</source>
         <translation>已取消分割扫描的照片</translation>
     </message>
@@ -27872,12 +27987,6 @@ RGB: -
     <message>
         <source>Background</source>
         <translation>背景</translation>
-    </message>
-    <message>
-        <source>Saving photos...
-%1</source>
-        <translation>正在保存照片...
-%1</translation>
     </message>
     <message>
         <source>Save failed</source>
@@ -28004,18 +28113,6 @@ RGB: -
         <translation>应如何将此文档的图层写入 PDF？</translation>
     </message>
     <message>
-        <source>Keep layers editable: shape layers become paths, text stays real text, and pixel layers become images, so the PDF opens as separate pieces in Patchy and other editors. Blend modes, adjustment layers, group opacity, layer styles, and pixel masks are flattened into images where needed, so the page may not look exactly like the canvas.
-
-Flatten to one image: the page looks exactly like the canvas.
-
-Either way Patchy writes a copy; the open document keeps its layers and unsaved changes. Preferences &gt; Saving layered documents as PDF sets a default that skips this question.</source>
-        <translation>保持图层可编辑: 形状图层变为路径，文字保持为真正的文字，像素图层变为图像，因此该 PDF 在 Patchy 和其他编辑器中会以独立的部件打开。混合模式、调整图层、组不透明度、图层样式和像素蒙版会在需要时拼合为图像，因此页面可能与画布不完全一致。
-
-拼合为单张图像: 页面与画布完全一致。
-
-无论哪种方式，Patchy 都会写入一份副本；当前打开的文档仍会保留其图层和未保存的更改。在“首选项 &gt; 将分层文档存储为 PDF”中设置默认值后将不再询问。</translation>
-    </message>
-    <message>
         <source>Keep Layers Editable</source>
         <translation>保持图层可编辑</translation>
     </message>
@@ -28066,34 +28163,6 @@ Either way Patchy writes a copy; the open document keeps its layers and unsaved 
     <message>
         <source>Print output created</source>
         <translation>已生成打印输出</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Download the DMG, quit Patchy, and drag the new Patchy into Applications.</source>
-        <translation>Patchy %1 已可用。您当前使用的版本为 %2。
-
-请下载 DMG，退出 Patchy，然后将新的 Patchy 拖入“应用程序”文件夹。</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-To update, paste this into a terminal:
-
-%3</source>
-        <translation>Patchy %1 已可用。您当前使用的版本为 %2。
-
-要更新，请将以下命令粘贴到终端中:
-
-%3</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Save your work and close Patchy before running the installer.</source>
-        <translation>Patchy %1 已可用。您当前使用的版本为 %2。
-
-运行安装程序之前，请先保存工作并关闭 Patchy。</translation>
     </message>
     <message>
         <source>Update Available</source>
@@ -29466,36 +29535,6 @@ Save your work and close Patchy before running the installer.</source>
         <translation>已隐藏其他图层</translation>
     </message>
     <message>
-        <source>
-Folder with %1 layers%2</source>
-        <translation>
-包含 %1 个图层的文件夹%2</translation>
-    </message>
-    <message>
-        <source>
-Collapsed</source>
-        <translation>
-已折叠</translation>
-    </message>
-    <message>
-        <source>
-Hidden by parent folder</source>
-        <translation>
-被父文件夹隐藏</translation>
-    </message>
-    <message>
-        <source>
-Layer mask</source>
-        <translation>
-图层蒙版</translation>
-    </message>
-    <message>
-        <source>
-Clipped to the layer below</source>
-        <translation>
-已剪贴到下方图层</translation>
-    </message>
-    <message>
         <source>Layer: No active layer</source>
         <translation>图层: 无活动图层</translation>
     </message>
@@ -29706,16 +29745,6 @@ Clipped to the layer below</source>
     <message>
         <source>%1: %2 x %3  at %4, %5</source>
         <translation>%1: %2 x %3  位于 %4, %5</translation>
-    </message>
-    <message>
-        <source>X: %1
-Y: %2
-%3
-%4</source>
-        <translation>X: %1
-Y: %2
-%3
-%4</translation>
     </message>
     <message>
         <source>Rename palette color</source>
@@ -31662,14 +31691,6 @@ Y: %2
         </translation>
     </message>
     <message>
-        <source>These files could not be opened:
-
-%1</source>
-        <translation>无法打开以下文件:
-
-%1</translation>
-    </message>
-    <message>
         <source>Export Documents to Folder</source>
         <translation>导出文档到文件夹</translation>
     </message>
@@ -31973,14 +31994,6 @@ Y: %2
         <source>Add files as layers</source>
         <translation>将文件添加为图层</translation>
     </message>
-    <message>
-        <source>These files could not be added as layers:
-
-%1</source>
-        <translation>这些文件无法作为图层添加：
-
-%1</translation>
-    </message>
     <message numerus="yes">
         <source>Added %n layer(s)</source>
         <translation>
@@ -32158,14 +32171,6 @@ Y: %2
     <message>
         <source>Plug-in: %1</source>
         <translation>插件：%1</translation>
-    </message>
-    <message>
-        <source>%1 could not run.
-
-%2</source>
-        <translation>%1 无法运行。
-
-%2</translation>
     </message>
     <message>
         <source>Legacy Photoshop plug-ins run on Windows only.</source>
@@ -32504,22 +32509,6 @@ Y: %2
         <translation>
             <numerusform>%1 以及另外 %n 项</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors. Continue saving and bake it into images in the linked file?
-
-Baked into images: %1.</source>
-        <translation>SVG 会将形状图层保留为矢量，但此文档包含 SVG 无法以矢量保存的内容。是否继续保存并在链接文件中将其烘焙为图像?
-
-烘焙为图像的内容: %1.</translation>
-    </message>
-    <message>
-        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors, so Patchy will save a copy with that content baked into images. The open document will keep its layers and unsaved changes. To keep everything editable, save as a Photoshop document (.psd) instead.
-
-Baked into images: %1.</source>
-        <translation>SVG 会将形状图层保留为矢量，但此文档包含 SVG 无法以矢量保存的内容，因此 Patchy 将保存一份副本，并将这些内容烘焙为图像。当前打开的文档仍会保留其图层和未保存的更改。若要保持所有内容可编辑，请改为存储为 Photoshop 文档 (.psd)。
-
-烘焙为图像的内容: %1.</translation>
     </message>
     <message>
         <source>Crop to Selection (Advance&amp;d)...</source>
@@ -32972,32 +32961,12 @@ Baked into images: %1.</source>
         <translation>由于 Patchy 仍处于打开状态，更新未安装</translation>
     </message>
     <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Patchy can download the update, close, install it, and start again. You will be asked about unsaved work first.</source>
-        <translation>Patchy %1 已推出，您当前使用的是 %2 版。
-
-Patchy 可以下载更新、关闭、安装并重新启动。在此之前会询问您如何处理未保存的工作。</translation>
-    </message>
-    <message>
         <source>Update Now</source>
         <translation>立即更新</translation>
     </message>
     <message>
         <source>Patchy Updated</source>
         <translation>Patchy 已更新</translation>
-    </message>
-    <message>
-        <source>Patchy was updated to version %1.
-
-These apps are still connected to the old version: %2.
-
-Restart them to finish updating.</source>
-        <translation>Patchy 已更新到版本 %1。
-
-以下应用仍连接到旧版本：%2。
-
-请重新启动这些应用以完成更新。</translation>
     </message>
     <message>
         <source>The downloaded installer is no longer on this computer.</source>
@@ -33018,18 +32987,6 @@ Restart them to finish updating.</source>
     <message>
         <source>Windows could not start the installer.</source>
         <translation>Windows 无法启动安装程序。</translation>
-    </message>
-    <message>
-        <source>The update was not installed.
-
-%1
-
-You can still download it in your browser.</source>
-        <translation>更新未安装。
-
-%1
-
-您仍然可以在浏览器中下载。</translation>
     </message>
     <message>
         <source>G&apos;&amp;MIC Filter Library...</source>
@@ -33054,14 +33011,6 @@ You can still download it in your browser.</source>
     <message>
         <source>G&apos;MIC Filter Library</source>
         <translation>G&apos;MIC 滤镜库</translation>
-    </message>
-    <message>
-        <source>%1 could not be applied.
-
-%2</source>
-        <translation>无法应用 %1。
-
-%2</translation>
     </message>
     <message>
         <source>Applied %1 (new layers: %2)</source>
@@ -33266,18 +33215,6 @@ You can still download it in your browser.</source>
         <translation>已保存动画 JPEG XL 副本 %1</translation>
     </message>
     <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Download the new AppImage, quit Patchy, and replace this file with it:
-
-%3</source>
-        <translation>Patchy %1 已可用。您当前使用的版本为 %2。
-
-请下载新的 AppImage，退出 Patchy，然后用它替换此文件：
-
-%3</translation>
-    </message>
-    <message>
         <source>The downloaded AppImage is no longer on this computer.</source>
         <translation>下载的 AppImage 已不在此计算机上。</translation>
     </message>
@@ -33288,14 +33225,6 @@ Download the new AppImage, quit Patchy, and replace this file with it:
     <message>
         <source>The new AppImage could not be put in place of this one.</source>
         <translation>无法用新的 AppImage 替换此 AppImage。</translation>
-    </message>
-    <message>
-        <source>Patchy %1 is available. You are using version %2.
-
-Patchy can download the update, replace this AppImage, and start again. You will be asked about unsaved work first.</source>
-        <translation>Patchy %1 已推出，您当前使用的是 %2 版。
-
-Patchy 可以下载更新、替换此 AppImage 并重新启动。在此之前会询问您如何处理未保存的工作。</translation>
     </message>
     <message>
         <source>&amp;Flatten Image</source>
@@ -35252,14 +35181,6 @@ Patchy 可以下载更新、替换此 AppImage 并重新启动。在此之前会
         <translation>部分内容将被烘焙</translation>
     </message>
     <message>
-        <source>OpenRaster keeps layers, groups, opacity and blend modes, but some of this document&apos;s content cannot be stored as it is. Continue saving with it baked into layer pixels or left out? To keep everything editable, also save a Photoshop document (.psd).
-
-Changed: %1.</source>
-        <translation>OpenRaster 会保留图层、组、不透明度和混合模式，但此文档中的部分内容无法按原样存储。是否继续存储，并将这些内容烘焙到图层像素中或将其省略？要让所有内容保持可编辑，请同时存储一份 Photoshop 文档 (.psd)。
-
-更改：%1。</translation>
-    </message>
-    <message>
         <source>Blend Modes Not Supported</source>
         <translation>不支持的混合模式</translation>
     </message>
@@ -35268,22 +35189,6 @@ Changed: %1.</source>
         <translation>
             <numerusform>%1 文件无法存储以下混合模式：%2（%n 个图层）。</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>Layers: %1.
-
-Keep the look: each of these layers is saved as a Normal layer that shows what its blend mode showed, so the saved image looks the same. Its pixels then include what was below it, and a folder or clipping group that holds one is saved as one layer.
-
-Save as Normal: the layers keep their own pixels but switch to Normal, so the saved image looks different.
-
-The open document keeps its blend modes either way.</source>
-        <translation>图层：%1。
-
-保持外观：这些图层各自存为一个正常图层，显示其混合模式原本显示的效果，因此保存的图像看起来相同。其像素随后包含其下方的内容，包含此类图层的文件夹或剪贴组会存为一个图层。
-
-存为正常：图层保留自己的像素，但切换为正常，因此保存的图像看起来不同。
-
-无论哪种方式，打开的文档都保留其混合模式。</translation>
     </message>
     <message>
         <source>Keep the Look</source>
@@ -36343,21 +36248,9 @@ The open document keeps its blend modes either way.</source>
         <translation>自动嵌套</translation>
     </message>
     <message>
-        <source>
-Locked: %1</source>
-        <translation>
-已锁定：%1</translation>
-    </message>
-    <message>
         <source>, </source>
         <comment>separator between lock names</comment>
         <translation>、</translation>
-    </message>
-    <message>
-        <source>%1
-%2% opacity%3%4%5%6%7</source>
-        <translation>%1
-不透明度 %2%%3%4%5%6%7</translation>
     </message>
     <message>
         <source>Styles Manager...</source>
@@ -38591,14 +38484,6 @@ Locked: %1</source>
         <translation>从 Alpha 通道载入选区</translation>
     </message>
     <message>
-        <source>Keep the look by baking the affected layers, or keep their editable pixels and use the blend modes this format supports.
-
-%1</source>
-        <translation>要保留外观，可将混合结果烘焙到受影响的图层中。也可以保留可编辑的像素，并使用此格式支持的混合模式。
-
-%1</translation>
-    </message>
-    <message>
         <source>Show Effects</source>
         <translation>显示效果</translation>
     </message>
@@ -38737,14 +38622,6 @@ Locked: %1</source>
     <message>
         <source>What happens to an image dropped on a document&apos;s canvas. Place as Smart Object embeds it in that document, as File &gt; Place &gt; Place Embedded does; Ask every time offers both. A file dropped on the document tabs still opens in a new tab, and so do PDFs and camera raw files.</source>
         <translation>拖放到文档画布上的图像如何处理。“置入为智能对象”会将其嵌入该文档，与“文件 &gt; 置入 &gt; 置入嵌入对象”相同；“每次询问”会让你选择。拖放到文档标签页上的文件仍会在新标签页中打开，PDF 和相机原始数据文件也是如此。</translation>
-    </message>
-    <message>
-        <source>Remove every file from the Recent Files list?
-
-This cannot be undone. The files themselves are not deleted.</source>
-        <translation>要从最近使用的文件列表中移除所有文件吗？
-
-此操作无法撤销。文件本身不会被删除。</translation>
     </message>
     <message>
         <source>%1 changed on disk. To reload it, close its open smart object contents, then open the file again</source>
@@ -39283,6 +39160,502 @@ This cannot be undone. The files themselves are not deleted.</source>
     <message>
         <source>Restart Patchy Super to finish restoring the backup.</source>
         <translation>重启 Patchy Super 以完成备份恢复。</translation>
+    </message>
+    <message numerus="yes">
+        <source>Placed %n file(s) as linked smart objects</source>
+        <translation>
+            <numerusform>已将 %n 个文件置入为链接的智能对象</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Selected Shapes</source>
+        <translation>选中的形状</translation>
+    </message>
+    <message>
+        <source>Rounded-corner radius for the polygon tool, the same for every corner (0 = sharp corners)</source>
+        <translation>多边形工具的圆角半径，所有角相同 (0 = 直角)</translation>
+    </message>
+    <message>
+        <source>Rounds every corner by the same radius (0 = sharp corners)</source>
+        <translation>以相同半径圆化所有角 (0 = 直角)</translation>
+    </message>
+    <message>
+        <source>Find and Replace Text...</source>
+        <translation>查找和替换文字...</translation>
+    </message>
+    <message>
+        <source>Replace Text</source>
+        <translation>替换文字</translation>
+    </message>
+    <message>
+        <source>No text layer is selected.</source>
+        <translation>未选择文字图层。</translation>
+    </message>
+    <message>
+        <source>This document has no text layers.</source>
+        <translation>此文档没有文字图层。</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n locked layer(s) with matches skipped.</source>
+        <translation>
+            <numerusform>已跳过 %n 个含匹配项的锁定图层。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Match %1 of %2 in layer &quot;%3&quot;.</source>
+        <translation>图层“%3”中的第 %1 个匹配项，共 %2 个。</translation>
+    </message>
+    <message>
+        <source>No matches found.</source>
+        <translation>未找到匹配项。</translation>
+    </message>
+    <message>
+        <source>Replaced. No more matches.</source>
+        <translation>已替换。没有更多匹配项。</translation>
+    </message>
+    <message numerus="yes">
+        <source>Replaced %n match(es).</source>
+        <translation>
+            <numerusform>已替换 %n 个匹配项。</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n text layer(s) changed.</source>
+        <translation>
+            <numerusform>已更改 %n 个文字图层。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Selection Brush size: press [ or ]</source>
+        <translation>选区画笔大小：按 [ 或 ]</translation>
+    </message>
+    <message>
+        <source>100% paints a hard edge; lower values fade the edge, so it is partly selected</source>
+        <translation>100% 绘制硬边缘；较低的值使边缘渐隐，因此边缘只被部分选中</translation>
+    </message>
+    <message>
+        <source>Overlay:</source>
+        <translation>叠加:</translation>
+    </message>
+    <message>
+        <source>Color that shows where you are painting</source>
+        <translation>显示绘制位置的颜色</translation>
+    </message>
+    <message>
+        <source>Opacity of that color</source>
+        <translation>该颜色的不透明度</translation>
+    </message>
+    <message>
+        <source>Paint to select, as with a brush. A lower Hardness gives a soft, partly selected edge. %SUBTRACT_KEY%+drag takes away from the selection.</source>
+        <translation>像用画笔一样涂抹即可选择。较低的硬度会得到柔和、部分选中的边缘。%SUBTRACT_KEY%+拖动从选区减去。</translation>
+    </message>
+    <message>
+        <source>Hardness: %1%</source>
+        <translation>硬度: %1%</translation>
+    </message>
+    <message>
+        <source>Selection Brush Overlay Color</source>
+        <translation>选区画笔叠加颜色</translation>
+    </message>
+    <message>
+        <source>Selection Brush: paint to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
+        <translation>选区画笔：涂抹即可选择。Shift+拖动添加，%SUBTRACT_KEY%+拖动减去。</translation>
+    </message>
+    <message>
+        <source>Detect automatically</source>
+        <translation>自动检测</translation>
+    </message>
+    <message>
+        <source>Mouse wheel</source>
+        <translation>鼠标滚轮</translation>
+    </message>
+    <message>
+        <source>Trackpad</source>
+        <translation>触控板</translation>
+    </message>
+    <message>
+        <source>Scrolling device:</source>
+        <translation>滚动设备:</translation>
+    </message>
+    <message>
+        <source>How scrolling is read where the system does not say which device it came from: Windows, X11 and the web version. A trackpad pans in any direction and zooms on a pinch. A mouse wheel follows the option above. Choose your device if automatic detection gets it wrong. With Trackpad chosen, a mouse wheel&apos;s notches still work as a wheel.</source>
+        <translation>在系统不说明滚动来自哪种设备的环境 (Windows、X11 和网页版) 中如何解读滚动。触控板可向任意方向平移，双指捏合可缩放。鼠标滚轮遵循上面的选项。如果自动检测有误，请选择您的设备。选择触控板时，鼠标滚轮的每一格仍按滚轮处理。</translation>
+    </message>
+    <message>
+        <source>Move: drag to move, Shift+drag keeps it horizontal or vertical, %ALT%+drag duplicates. %CTRL%+click selects a layer, Shift+click toggles it. %CTRL%+drag selects a rectangle, as does a drag on empty space with Auto-Select on.</source>
+        <translation>移动：拖动以移动，Shift+拖动保持水平或垂直，%ALT%+拖动以复制。%CTRL%+单击选择图层，Shift+单击切换选择。%CTRL%+拖动框选；开启自动选择时，在空白处拖动也可框选。</translation>
+    </message>
+    <message>
+        <source>Pen: click to add points, drag for curves. On a path, click a segment to add a point, click a point to delete it, %ALT%+click converts it, %CTRL%+drag selects or moves points.</source>
+        <translation>钢笔：单击添加锚点，拖动绘制曲线。在路径上，单击线段可添加锚点，单击锚点可将其删除，%ALT%+单击可转换锚点，%CTRL%+拖动可选择或移动锚点。</translation>
+    </message>
+    <message>
+        <source>Path Select: click a shape to select it, drag to move it, %ALT%+drag to duplicate it. %CTRL%+T transforms the path, Delete removes the selected shape.</source>
+        <translation>路径选择：单击形状可将其选中，拖动可移动它，%ALT%+拖动可复制它。%CTRL%+T 可变换路径，按 Delete 可删除所选形状。</translation>
+    </message>
+    <message>
+        <source>Direct Select: click or marquee points, drag points or handles. Shift adds, arrows nudge, Delete removes, %CTRL%+T transforms the selected points.</source>
+        <translation>直接选择：单击或框选锚点，拖动锚点或手柄。Shift 可添加，方向键可微移，Delete 可删除，%CTRL%+T 可变换所选锚点。</translation>
+    </message>
+    <message>
+        <source>Crop: drag the handles to crop or extend the canvas (%ALT% resizes about the center), drag inside to lay out a new box, drag outside it to rotate. Enter crops, Esc resets the box.</source>
+        <translation>裁剪：拖动控制点以裁剪或扩展画布（%ALT% 以中心缩放），在内部拖动可绘制新裁剪框，在外部拖动可旋转。Enter 裁剪，Esc 重置裁剪框。</translation>
+    </message>
+    <message>
+        <source>Perspective Crop: drag a box or click four corners, then drag the corners or sides onto the edges of the area. Drag inside to move it, just outside a corner to rotate it (Shift snaps to 15 degrees). The arrow marks the top of the result. Enter crops and straightens, Esc clears the corners.</source>
+        <translation>透视裁剪: 拖出一个框或单击四个角, 然后把各个角或边拖到区域的边缘上。在内部拖动可移动它, 在角的外侧拖动可旋转它 (按住 Shift 以 15 度为步长)。箭头标示结果的顶部。按 Enter 裁剪并拉正, 按 Esc 清除四个角。</translation>
+    </message>
+    <message>
+        <source>Ruler: drag to measure, Shift keeps 45 degrees. Drag an end or the line to adjust it, %ALT%+drag an end to add a second leg and measure the angle between them. Straighten levels the line.</source>
+        <translation>标尺工具：拖动以测量，Shift 保持 45 度。拖动端点或线条可调整，%ALT%+拖动端点可添加第二条边并测量两边之间的角度。拉直会使线条水平。</translation>
+    </message>
+    <message>
+        <source>Add Anchor Point: click a path segment to insert a point.</source>
+        <translation>添加锚点：单击路径线段可插入锚点。</translation>
+    </message>
+    <message>
+        <source>Delete Anchor Point: click a point to remove it.</source>
+        <translation>删除锚点：单击锚点可将其删除。</translation>
+    </message>
+    <message>
+        <source>Convert Point: click a point to switch it between corner and smooth.</source>
+        <translation>转换点：单击锚点可在角点和平滑点之间切换。</translation>
+    </message>
+    <message>
+        <source>Artboard: drag on empty space to add an artboard, drag one or its name to move it with its content (%ALT% copies it), drag a handle to resize it, click + to add one beside it, double-click a name to rename it. Arrows nudge.</source>
+        <translation>画板：在空白处拖动以添加画板，拖动画板或其名称可连同内容移动（%ALT% 复制），拖动手柄可调整大小，单击 + 可在旁边添加，双击名称可重命名。方向键可微移。</translation>
+    </message>
+    <message>
+        <source>Red Eye: click a red pupil, or drag a box around the eye. Pupil Size takes in more of the reddish rim, Darken Amount sets how dark the pupil gets.</source>
+        <translation>红眼: 单击红色瞳孔，或在眼睛周围拖出一个框。瞳孔大小越大，包含的偏红边缘越多；变暗量决定瞳孔变得多暗。</translation>
+    </message>
+    <message>
+        <source>Patch: draw around the area to fix, then drag the selection to a clean source area, or press Enter to remove the object automatically</source>
+        <translation>修补：围绕要修复的区域绘制，然后将选区拖到干净的源区域，或按 Enter 自动移除对象</translation>
+    </message>
+    <message>
+        <source>Content-Aware Move: draw around an object, then drag the selection to its new place. Move fills the spot it leaves, Extend keeps the original.</source>
+        <translation>内容感知移动：圈出对象，然后将选区拖到新位置。移动会填充留下的位置，扩展保留原对象。</translation>
+    </message>
+    <message>
+        <source>Rotate View: drag to turn the view like a sheet of paper, Shift snaps to 15 degrees. Esc turns it upright. Only the view turns; the image is unchanged.</source>
+        <translation>旋转视图：拖动以像转动纸张一样旋转视图，Shift 以 15 度为步长。Esc 将其转回正向。只旋转视图，图像不变。</translation>
+    </message>
+    <message>
+        <source>Type Mask: click or drag a box and type. %CTRL%+Enter makes a selection from the letters; Shift adds, %ALT% subtracts, Shift+%ALT% intersects. Esc cancels.</source>
+        <translation>文字蒙版：单击或拖出文本框后输入。%CTRL%+Enter 用文字创建选区；Shift 添加，%ALT% 减去，Shift+%ALT% 交叉。Esc 取消。</translation>
+    </message>
+    <message>
+        <source>Rectangular Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a square and %SUBTRACT_KEY% draws from the center.</source>
+        <translation>矩形选框：拖动以选择。Shift+拖动添加，%SUBTRACT_KEY%+拖动减去，Shift+%SUBTRACT_KEY%+拖动取交集。没有选区时，Shift 绘制正方形，%SUBTRACT_KEY% 从中心绘制。</translation>
+    </message>
+    <message>
+        <source>Elliptical Marquee: drag to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. With nothing selected, Shift draws a circle and %SUBTRACT_KEY% draws from the center.</source>
+        <translation>椭圆选框：拖动以选择。Shift+拖动添加，%SUBTRACT_KEY%+拖动减去，Shift+%SUBTRACT_KEY%+拖动取交集。没有选区时，Shift 绘制正圆，%SUBTRACT_KEY% 从中心绘制。</translation>
+    </message>
+    <message>
+        <source>Lasso: drag around the area to select. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts, Shift+%SUBTRACT_KEY%+drag intersects. Press %ALT% mid-drag and let go of the button to click straight segments until %ALT% is released.</source>
+        <translation>套索：围绕区域拖动以选择。Shift+拖动添加，%SUBTRACT_KEY%+拖动减去，Shift+%SUBTRACT_KEY%+拖动取交集。拖动时按下 %ALT% 并松开鼠标键，即可单击绘制直线段，直到松开 %ALT%。</translation>
+    </message>
+    <message>
+        <source>Polygonal Lasso: click to place points. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Shift keeps 45 degrees, %ALT%+drag draws freehand. Click the start point, double-click or press Enter to close; Backspace removes the last point, Esc cancels.</source>
+        <translation>多边形套索：单击放置点。以 Shift+单击开始为添加，以 %SUBTRACT_KEY%+单击开始为减去，以 Shift+%SUBTRACT_KEY%+单击开始为取交集。按住 Shift 保持 45 度，%ALT%+拖动可徒手绘制。单击起点、双击或按 Enter 闭合；Backspace 删除最后一个点，Esc 取消。</translation>
+    </message>
+    <message>
+        <source>Magnetic Lasso: click an edge and follow it; click to pin a point. Start with Shift+click to add, %SUBTRACT_KEY%+click to subtract, Shift+%SUBTRACT_KEY%+click to intersect. Backspace removes the last point, Enter closes, Esc cancels.</source>
+        <translation>磁性套索：单击边缘并沿其移动，单击可固定一个点。以 Shift+单击开始为添加，以 %SUBTRACT_KEY%+单击开始为减去，以 Shift+%SUBTRACT_KEY%+单击开始为取交集。Backspace 删除最后一个点，Enter 闭合，Esc 取消。</translation>
+    </message>
+    <message>
+        <source>Magic Wand: click a color to select it. Shift+click adds, %SUBTRACT_KEY%+click subtracts, Shift+%SUBTRACT_KEY%+click intersects.</source>
+        <translation>魔棒：单击一种颜色以选择它。Shift+单击添加，%SUBTRACT_KEY%+单击减去，Shift+%SUBTRACT_KEY%+单击取交集。</translation>
+    </message>
+    <message>
+        <source>Quick Select: paint over the area to select; later strokes add to it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
+        <translation>快速选择：在要选择的区域上涂抹，之后的笔画会添加到选区。Shift+拖动添加，%SUBTRACT_KEY%+拖动减去。</translation>
+    </message>
+    <message>
+        <source>Object Selection: drag a box around an object or click it. Shift+drag adds, %SUBTRACT_KEY%+drag subtracts.</source>
+        <translation>对象选择：围绕对象拖出一个框，或单击对象。Shift+拖动添加，%SUBTRACT_KEY%+拖动减去。</translation>
+    </message>
+    <message>
+        <source>%MOVE_KEY%+drag moves the selected pixels.</source>
+        <translation>%MOVE_KEY%+拖动可移动所选像素。</translation>
+    </message>
+    <message>
+        <source>%1: Shift+click draws a line, %PICK_KEY%+click picks a color, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1：Shift+单击画直线，%PICK_KEY%+单击拾取颜色，%ALT%+右键拖动更改大小和柔和度。</translation>
+    </message>
+    <message>
+        <source>%1: %SOURCE_KEY%+click sets the source, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1：%SOURCE_KEY%+单击设置源，Shift+单击画直线，%ALT%+右键拖动更改大小和柔和度。</translation>
+    </message>
+    <message>
+        <source>%1: %SWAP_KEY%+drag paints with %2, Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1：%SWAP_KEY%+拖动以%2绘制，Shift+单击画直线，%ALT%+右键拖动更改大小和柔和度。</translation>
+    </message>
+    <message>
+        <source>%1: Shift+click draws a line, %ALT%+right-drag changes size and softness.</source>
+        <translation>%1：Shift+单击画直线，%ALT%+右键拖动更改大小和柔和度。</translation>
+    </message>
+    <message>
+        <source>Applying %1...
+%2</source>
+        <translation>正在应用 %1...
+%2</translation>
+    </message>
+    <message>
+        <source>X: -
+Y: -
+RGB: -
+Rect: -</source>
+        <translation>X: -
+Y: -
+RGB: -
+矩形: -</translation>
+    </message>
+    <message>
+        <source>Layers: %1.
+
+Keep the look: each of these layers is saved as a Normal layer that shows what its blend mode showed, so the saved image looks the same. Its pixels then include what was below it, and a folder or clipping group that holds one is saved as one layer.
+
+Save as Normal: the layers keep their own pixels but switch to Normal, so the saved image looks different.
+
+The open document keeps its blend modes either way.</source>
+        <translation>图层：%1。
+
+保持外观：这些图层各自存为一个正常图层，显示其混合模式原本显示的效果，因此保存的图像看起来相同。其像素随后包含其下方的内容，包含此类图层的文件夹或剪贴组会存为一个图层。
+
+存为正常：图层保留自己的像素，但切换为正常，因此保存的图像看起来不同。
+
+无论哪种方式，打开的文档都保留其混合模式。</translation>
+    </message>
+    <message>
+        <source>Keep the look by baking the affected layers, or keep their editable pixels and use the blend modes this format supports.
+
+%1</source>
+        <translation>要保留外观，可将混合结果烘焙到受影响的图层中。也可以保留可编辑的像素，并使用此格式支持的混合模式。
+
+%1</translation>
+    </message>
+    <message>
+        <source>These files could not be opened:
+
+%1</source>
+        <translation>无法打开以下文件:
+
+%1</translation>
+    </message>
+    <message>
+        <source>These files could not be added as layers:
+
+%1</source>
+        <translation>这些文件无法作为图层添加：
+
+%1</translation>
+    </message>
+    <message>
+        <source>Dividing photos...
+%1</source>
+        <translation>正在分割照片...
+%1</translation>
+    </message>
+    <message>
+        <source>Saving photos...
+%1</source>
+        <translation>正在保存照片...
+%1</translation>
+    </message>
+    <message>
+        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors. Continue saving and bake it into images in the linked file?
+
+Baked into images: %1.</source>
+        <translation>SVG 会将形状图层保留为矢量，但此文档包含 SVG 无法以矢量保存的内容。是否继续保存并在链接文件中将其烘焙为图像?
+
+烘焙为图像的内容: %1.</translation>
+    </message>
+    <message>
+        <source>SVG keeps shape layers as vectors, but this document has content SVG cannot hold as vectors, so Patchy will save a copy with that content baked into images. The open document will keep its layers and unsaved changes. To keep everything editable, save as a Photoshop document (.psd) instead.
+
+Baked into images: %1.</source>
+        <translation>SVG 会将形状图层保留为矢量，但此文档包含 SVG 无法以矢量保存的内容，因此 Patchy 将保存一份副本，并将这些内容烘焙为图像。当前打开的文档仍会保留其图层和未保存的更改。若要保持所有内容可编辑，请改为存储为 Photoshop 文档 (.psd)。
+
+烘焙为图像的内容: %1.</translation>
+    </message>
+    <message>
+        <source>Keep layers editable: shape layers become paths, text stays real text, and pixel layers become images, so the PDF opens as separate pieces in Patchy and other editors. Blend modes, adjustment layers, group opacity, layer styles, and pixel masks are flattened into images where needed, so the page may not look exactly like the canvas.
+
+Flatten to one image: the page looks exactly like the canvas.
+
+Either way Patchy writes a copy; the open document keeps its layers and unsaved changes. Preferences &gt; Saving layered documents as PDF sets a default that skips this question.</source>
+        <translation>保持图层可编辑: 形状图层变为路径，文字保持为真正的文字，像素图层变为图像，因此该 PDF 在 Patchy 和其他编辑器中会以独立的部件打开。混合模式、调整图层、组不透明度、图层样式和像素蒙版会在需要时拼合为图像，因此页面可能与画布不完全一致。
+
+拼合为单张图像: 页面与画布完全一致。
+
+无论哪种方式，Patchy 都会写入一份副本；当前打开的文档仍会保留其图层和未保存的更改。在“首选项 &gt; 将分层文档存储为 PDF”中设置默认值后将不再询问。</translation>
+    </message>
+    <message>
+        <source>OpenRaster keeps layers, groups, opacity and blend modes, but some of this document&apos;s content cannot be stored as it is. Continue saving with it baked into layer pixels or left out? To keep everything editable, also save a Photoshop document (.psd).
+
+Changed: %1.</source>
+        <translation>OpenRaster 会保留图层、组、不透明度和混合模式，但此文档中的部分内容无法按原样存储。是否继续存储，并将这些内容烘焙到图层像素中或将其省略？要让所有内容保持可编辑，请同时存储一份 Photoshop 文档 (.psd)。
+
+更改：%1。</translation>
+    </message>
+    <message>
+        <source>The update was not installed.
+
+%1
+
+You can still download it in your browser.</source>
+        <translation>更新未安装。
+
+%1
+
+您仍然可以在浏览器中下载。</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Download the DMG, quit Patchy, and drag the new Patchy into Applications.</source>
+        <translation>Patchy %1 已可用。您当前使用的版本为 %2。
+
+请下载 DMG，退出 Patchy，然后将新的 Patchy 拖入“应用程序”文件夹。</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+To update, paste this into a terminal:
+
+%3</source>
+        <translation>Patchy %1 已可用。您当前使用的版本为 %2。
+
+要更新，请将以下命令粘贴到终端中:
+
+%3</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Patchy can download the update, replace this AppImage, and start again. You will be asked about unsaved work first.</source>
+        <translation>Patchy %1 已推出，您当前使用的是 %2 版。
+
+Patchy 可以下载更新、替换此 AppImage 并重新启动。在此之前会询问您如何处理未保存的工作。</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Download the new AppImage, quit Patchy, and replace this file with it:
+
+%3</source>
+        <translation>Patchy %1 已可用。您当前使用的版本为 %2。
+
+请下载新的 AppImage，退出 Patchy，然后用它替换此文件：
+
+%3</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Patchy can download the update, close, install it, and start again. You will be asked about unsaved work first.</source>
+        <translation>Patchy %1 已推出，您当前使用的是 %2 版。
+
+Patchy 可以下载更新、关闭、安装并重新启动。在此之前会询问您如何处理未保存的工作。</translation>
+    </message>
+    <message>
+        <source>Patchy %1 is available. You are using version %2.
+
+Save your work and close Patchy before running the installer.</source>
+        <translation>Patchy %1 已可用。您当前使用的版本为 %2。
+
+运行安装程序之前，请先保存工作并关闭 Patchy。</translation>
+    </message>
+    <message>
+        <source>Patchy was updated to version %1.
+
+These apps are still connected to the old version: %2.
+
+Restart them to finish updating.</source>
+        <translation>Patchy 已更新到版本 %1。
+
+以下应用仍连接到旧版本：%2。
+
+请重新启动这些应用以完成更新。</translation>
+    </message>
+    <message>
+        <source>Remove every file from the Recent Files list?
+
+This cannot be undone. The files themselves are not deleted.</source>
+        <translation>要从最近使用的文件列表中移除所有文件吗？
+
+此操作无法撤销。文件本身不会被删除。</translation>
+    </message>
+    <message>
+        <source>%1 could not be applied.
+
+%2</source>
+        <translation>无法应用 %1。
+
+%2</translation>
+    </message>
+    <message>
+        <source>
+Locked: %1</source>
+        <translation>
+已锁定：%1</translation>
+    </message>
+    <message>
+        <source>
+Folder with %1 layers%2</source>
+        <translation>
+包含 %1 个图层的文件夹%2</translation>
+    </message>
+    <message>
+        <source>
+Collapsed</source>
+        <translation>
+已折叠</translation>
+    </message>
+    <message>
+        <source>%1
+%2% opacity%3%4%5%6%7</source>
+        <translation>%1
+不透明度 %2%%3%4%5%6%7</translation>
+    </message>
+    <message>
+        <source>
+Hidden by parent folder</source>
+        <translation>
+被父文件夹隐藏</translation>
+    </message>
+    <message>
+        <source>
+Layer mask</source>
+        <translation>
+图层蒙版</translation>
+    </message>
+    <message>
+        <source>
+Clipped to the layer below</source>
+        <translation>
+已剪贴到下方图层</translation>
+    </message>
+    <message>
+        <source>X: %1
+Y: %2
+%3
+%4</source>
+        <translation>X: %1
+Y: %2
+%3
+%4</translation>
+    </message>
+    <message>
+        <source>%1 could not run.
+
+%2</source>
+        <translation>%1 无法运行。
+
+%2</translation>
     </message>
 </context>
 <context>
@@ -40438,14 +40811,6 @@ This cannot be undone. The files themselves are not deleted.</source>
         <translation>全图</translation>
     </message>
     <message>
-        <source>Solid · selection
-Dotted · edit bounds
-Dashed · reference</source>
-        <translation>实线&#x3000;原选区
-点线&#x3000;扩展外框
-虚线&#x3000;参考范围</translation>
-    </message>
-    <message>
         <source>Preview result</source>
         <translation>预览返图</translation>
     </message>
@@ -40476,6 +40841,14 @@ Dashed · reference</source>
     <message>
         <source>Crashed</source>
         <translation>坠机</translation>
+    </message>
+    <message>
+        <source>Solid · selection
+Dotted · edit bounds
+Dashed · reference</source>
+        <translation>实线&#x3000;原选区
+点线&#x3000;扩展外框
+虚线&#x3000;参考范围</translation>
     </message>
 </context>
 <context>
@@ -43114,6 +43487,10 @@ Dashed · reference</source>
         <source>openPdfImages numbers must be whole numbers from 1.</source>
         <translation>openPdfImages 的编号必须是从 1 开始的整数。</translation>
     </message>
+    <message>
+        <source>%1: the text to find must not be empty.</source>
+        <translation>%1：要查找的文字不能为空。</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::ScriptSaveOptions</name>
@@ -43293,12 +43670,6 @@ Dashed · reference</source>
         <translation>粘贴文件</translation>
     </message>
     <message>
-        <source>Could not copy these files:
-%1</source>
-        <translation>无法复制以下文件：
-%1</translation>
-    </message>
-    <message>
         <source>Show in file manager</source>
         <translation>在文件管理器中显示</translation>
     </message>
@@ -43401,6 +43772,12 @@ Dashed · reference</source>
     <message>
         <source>%1 TB</source>
         <translation>%1 TB</translation>
+    </message>
+    <message>
+        <source>Could not copy these files:
+%1</source>
+        <translation>无法复制以下文件：
+%1</translation>
     </message>
 </context>
 <context>

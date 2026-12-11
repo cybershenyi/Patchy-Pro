@@ -8569,10 +8569,6 @@ Téléchargez uniquement les images que vous êtes autorisé à utiliser. En con
         <translation>Mémoire utilisée (pic) : %1</translation>
     </message>
     <message>
-        <source>Patchy Image Editor</source>
-        <translation>Éditeur d&apos;images Patchy</translation>
-    </message>
-    <message>
         <source>Open source photo editing. Free forever, no subscriptions.</source>
         <translation>Retouche photo open source. Gratuit pour toujours, sans abonnement.</translation>
     </message>
@@ -16933,10 +16929,6 @@ Téléchargez uniquement les images que vous êtes autorisé à utiliser. En con
         <translation>Impossible de lire l’image.</translation>
     </message>
     <message>
-        <source>Big Bang</source>
-        <translation>Big Bang</translation>
-    </message>
-    <message>
         <source>Watermark</source>
         <translation>Filigrane</translation>
     </message>
@@ -17432,10 +17424,6 @@ Téléchargez uniquement les images que vous êtes autorisé à utiliser. En con
         <translation>Faire glisser des calques entre des fichiers PSD</translation>
     </message>
     <message>
-        <source>Ultimate Big Bang</source>
-        <translation>Ultimate Big Bang</translation>
-    </message>
-    <message>
         <source>Recognize and edit text on the canvas</source>
         <translation>Recognize and edit text on the canvas</translation>
     </message>
@@ -17582,6 +17570,14 @@ RVB : %2, %3, %4</translation>
 Each item&apos;s own View setting still applies.</source>
         <translation>Affichage &gt; Extras affiche et masque les éléments cochés ici.
 Le réglage propre de chaque élément dans le menu Affichage s&apos;applique toujours.</translation>
+    </message>
+    <message>
+        <source>Medium Bang</source>
+        <translation>Medium Bang</translation>
+    </message>
+    <message>
+        <source>Small Bang</source>
+        <translation>Small Bang</translation>
     </message>
 </context>
 <context>
@@ -39802,6 +39798,162 @@ Y : %2
         <translation>%1 n&apos;a pas pu s&apos;exécuter.
 
 %2</translation>
+    </message>
+    <message>
+        <source>Open an image first to run One-Click Channel Cutout</source>
+        <translation>Open an image first to run One-Click Channel Cutout</translation>
+    </message>
+    <message>
+        <source>One-Click Channel Cutout</source>
+        <translation>One-Click Channel Cutout</translation>
+    </message>
+    <message>
+        <source>Black point</source>
+        <translation>Black point</translation>
+    </message>
+    <message>
+        <source>White point</source>
+        <translation>White point</translation>
+    </message>
+    <message>
+        <source>Gamma</source>
+        <translation>Gamma</translation>
+    </message>
+    <message>
+        <source>Duplicate Channel</source>
+        <translation>Duplicate Channel</translation>
+    </message>
+    <message>
+        <source>Duplicated channel as %1</source>
+        <translation>Duplicated channel as %1</translation>
+    </message>
+    <message>
+        <source>Select a pixel layer to run One-Click Channel Cutout</source>
+        <translation>Select a pixel layer to run One-Click Channel Cutout</translation>
+    </message>
+    <message>
+        <source>One-Click Channel Cutout needs an active pixel layer</source>
+        <translation>One-Click Channel Cutout needs an active pixel layer</translation>
+    </message>
+    <message>
+        <source>The selection is outside the image</source>
+        <translation>The selection is outside the image</translation>
+    </message>
+    <message>
+        <source>The selection does not overlap the active layer</source>
+        <translation>The selection does not overlap the active layer</translation>
+    </message>
+    <message>
+        <source>Original gray</source>
+        <translation>Original gray</translation>
+    </message>
+    <message>
+        <source>Source: current layer · selection only</source>
+        <translation>Source: current layer · selection only</translation>
+    </message>
+    <message>
+        <source>Source: current layer · whole image</source>
+        <translation>Source: current layer · whole image</translation>
+    </message>
+    <message>
+        <source>Original</source>
+        <translation>Original</translation>
+    </message>
+    <message>
+        <source>Transparent result</source>
+        <translation>Transparent result</translation>
+    </message>
+    <message>
+        <source>Mask</source>
+        <translation>Mask</translation>
+    </message>
+    <message>
+        <source>Fit window</source>
+        <translation>Fit window</translation>
+    </message>
+    <message>
+        <source>01  Choose channel</source>
+        <translation>01  Choose channel</translation>
+    </message>
+    <message>
+        <source>02  Adjust levels</source>
+        <translation>02  Adjust levels</translation>
+    </message>
+    <message>
+        <source>Dark strokes</source>
+        <translation>Dark strokes</translation>
+    </message>
+    <message>
+        <source>Light strokes</source>
+        <translation>Light strokes</translation>
+    </message>
+    <message>
+        <source>Deepen strokes</source>
+        <translation>Deepen strokes</translation>
+    </message>
+    <message>
+        <source>Remove paper background</source>
+        <translation>Remove paper background</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>Advanced</translation>
+    </message>
+    <message>
+        <source>Restore automatic</source>
+        <translation>Restore automatic</translation>
+    </message>
+    <message>
+        <source>03  Output</source>
+        <translation>03  Output</translation>
+    </message>
+    <message>
+        <source>New layer (keep original)</source>
+        <translation>New layer (keep original)</translation>
+    </message>
+    <message>
+        <source>Generate selection</source>
+        <translation>Generate selection</translation>
+    </message>
+    <message>
+        <source>Add layer mask (coming soon)</source>
+        <translation>Add layer mask (coming soon)</translation>
+    </message>
+    <message>
+        <source>Cut out new layer</source>
+        <translation>Cut out new layer</translation>
+    </message>
+    <message>
+        <source>Adding a layer mask is not supported in this beta yet</source>
+        <translation>Adding a layer mask is not supported in this beta yet</translation>
+    </message>
+    <message>
+        <source>Cutout created as a selection</source>
+        <translation>Cutout created as a selection</translation>
+    </message>
+    <message>
+        <source>Channel Cutout</source>
+        <translation>Channel Cutout</translation>
+    </message>
+    <message>
+        <source>Cut out to a new layer</source>
+        <translation>Cut out to a new layer</translation>
+    </message>
+    <message>
+        <source>Fill color</source>
+        <translation>Fill color</translation>
+    </message>
+    <message>
+        <source>Pure black</source>
+        <translation>Pure black</translation>
+    </message>
+    <message>
+        <source>Custom...</source>
+        <translation>Custom...</translation>
+    </message>
+    <message>
+        <source>Choose fill color</source>
+        <translation>Choose fill color</translation>
     </message>
 </context>
 <context>

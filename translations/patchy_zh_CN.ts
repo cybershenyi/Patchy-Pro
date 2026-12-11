@@ -8551,10 +8551,6 @@ Download only artwork you have permission to use. Continuing downloads, validate
         <translation>已用内存（峰值）: %1</translation>
     </message>
     <message>
-        <source>Patchy Image Editor</source>
-        <translation>Patchy 图像编辑器</translation>
-    </message>
-    <message>
         <source>Open source photo editing. Free forever, no subscriptions.</source>
         <translation>开源照片编辑软件。永久免费，无需订阅。</translation>
     </message>
@@ -16876,10 +16872,6 @@ Download only artwork you have permission to use. Continuing downloads, validate
         <translation>无法读取图像。</translation>
     </message>
     <message>
-        <source>Big Bang</source>
-        <translation>小爆炸</translation>
-    </message>
-    <message>
         <source>Watermark</source>
         <translation>水印</translation>
     </message>
@@ -17372,10 +17364,6 @@ Download only artwork you have permission to use. Continuing downloads, validate
         <translation>跨 PSD 拖图层</translation>
     </message>
     <message>
-        <source>Ultimate Big Bang</source>
-        <translation>中爆炸</translation>
-    </message>
-    <message>
         <source>Recognize and edit text on the canvas</source>
         <translation>扫描整图，点选文字生成可编辑图层</translation>
     </message>
@@ -17522,6 +17510,14 @@ RGB：%2, %3, %4</translation>
 Each item&apos;s own View setting still applies.</source>
         <translation>视图 &gt; 额外内容会显示或隐藏此处勾选的项目。
 每个项目自己的视图设置仍然有效。</translation>
+    </message>
+    <message>
+        <source>Medium Bang</source>
+        <translation>中爆炸</translation>
+    </message>
+    <message>
+        <source>Small Bang</source>
+        <translation>小爆炸</translation>
     </message>
 </context>
 <context>
@@ -39656,6 +39652,162 @@ Y: %2
         <translation>%1 无法运行。
 
 %2</translation>
+    </message>
+    <message>
+        <source>Open an image first to run One-Click Channel Cutout</source>
+        <translation>请先打开一张图片，再使用一键通道抠图</translation>
+    </message>
+    <message>
+        <source>One-Click Channel Cutout</source>
+        <translation>一键通道抠图</translation>
+    </message>
+    <message>
+        <source>Black point</source>
+        <translation>黑场</translation>
+    </message>
+    <message>
+        <source>White point</source>
+        <translation>白场</translation>
+    </message>
+    <message>
+        <source>Gamma</source>
+        <translation>灰度系数</translation>
+    </message>
+    <message>
+        <source>Duplicate Channel</source>
+        <translation>复制通道</translation>
+    </message>
+    <message>
+        <source>Duplicated channel as %1</source>
+        <translation>已复制通道为 %1</translation>
+    </message>
+    <message>
+        <source>Select a pixel layer to run One-Click Channel Cutout</source>
+        <translation>请先选中一个像素图层，再使用一键通道抠图</translation>
+    </message>
+    <message>
+        <source>One-Click Channel Cutout needs an active pixel layer</source>
+        <translation>一键通道抠图需要当前图层是像素图层</translation>
+    </message>
+    <message>
+        <source>The selection is outside the image</source>
+        <translation>选区位于图像范围之外</translation>
+    </message>
+    <message>
+        <source>The selection does not overlap the active layer</source>
+        <translation>选区与当前图层没有重叠</translation>
+    </message>
+    <message>
+        <source>Original gray</source>
+        <translation>原色灰度</translation>
+    </message>
+    <message>
+        <source>Source: current layer · selection only</source>
+        <translation>来源：当前图层 · 仅选区</translation>
+    </message>
+    <message>
+        <source>Source: current layer · whole image</source>
+        <translation>来源：当前图层 · 整幅图像</translation>
+    </message>
+    <message>
+        <source>Original</source>
+        <translation>原图</translation>
+    </message>
+    <message>
+        <source>Transparent result</source>
+        <translation>透明结果</translation>
+    </message>
+    <message>
+        <source>Mask</source>
+        <translation>蒙版</translation>
+    </message>
+    <message>
+        <source>Fit window</source>
+        <translation>适应窗口</translation>
+    </message>
+    <message>
+        <source>01  Choose channel</source>
+        <translation>01  选择通道</translation>
+    </message>
+    <message>
+        <source>02  Adjust levels</source>
+        <translation>02  调整色阶</translation>
+    </message>
+    <message>
+        <source>Dark strokes</source>
+        <translation>深色笔迹</translation>
+    </message>
+    <message>
+        <source>Light strokes</source>
+        <translation>浅色笔迹</translation>
+    </message>
+    <message>
+        <source>Deepen strokes</source>
+        <translation>压深笔迹</translation>
+    </message>
+    <message>
+        <source>Remove paper background</source>
+        <translation>去掉纸底</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>进阶</translation>
+    </message>
+    <message>
+        <source>Restore automatic</source>
+        <translation>恢复自动</translation>
+    </message>
+    <message>
+        <source>03  Output</source>
+        <translation>03  输出</translation>
+    </message>
+    <message>
+        <source>New layer (keep original)</source>
+        <translation>新建图层（保留原图层）</translation>
+    </message>
+    <message>
+        <source>Generate selection</source>
+        <translation>生成选区</translation>
+    </message>
+    <message>
+        <source>Add layer mask (coming soon)</source>
+        <translation>添加图层蒙版（敬请期待）</translation>
+    </message>
+    <message>
+        <source>Cut out new layer</source>
+        <translation>抠出新图层</translation>
+    </message>
+    <message>
+        <source>Adding a layer mask is not supported in this beta yet</source>
+        <translation>此 beta 版暂不支持添加图层蒙版</translation>
+    </message>
+    <message>
+        <source>Cutout created as a selection</source>
+        <translation>已生成抠图选区</translation>
+    </message>
+    <message>
+        <source>Channel Cutout</source>
+        <translation>通道抠图</translation>
+    </message>
+    <message>
+        <source>Cut out to a new layer</source>
+        <translation>抠图到新图层</translation>
+    </message>
+    <message>
+        <source>Fill color</source>
+        <translation>填充颜色</translation>
+    </message>
+    <message>
+        <source>Pure black</source>
+        <translation>纯黑</translation>
+    </message>
+    <message>
+        <source>Custom...</source>
+        <translation>自定义...</translation>
+    </message>
+    <message>
+        <source>Choose fill color</source>
+        <translation>选择填充颜色</translation>
     </message>
 </context>
 <context>

@@ -1295,6 +1295,53 @@ void select_data(QComboBox& combo, const QString& value) {
   }
 }
 
+// Full-size, zoomable view of the dealer's "Current selection" thumbnail. Clicking the
+// small preview opens this; Space / Esc (or clicking the image) closes it and focus returns
+// to the dealer board automatically.
+class SelectionZoomDialog final : public QDialog {
+ public:
+  explicit SelectionZoomDialog(const QImage& image, QWidget* parent)
+      : QDialog(parent), preview_(new ZoomableImagePreview(this)) {
+    setObjectName(QStringLiteral("dealerSelectionZoom"));
+    setWindowTitle(QStringLiteral("当前选区"));
+    setModal(true);
+    auto* layout = new QVBoxLayout(this);
+    layout->setContentsMargins(10, 10, 10, 8);
+    layout->setSpacing(6);
+    preview_->setObjectName(QStringLiteral("dealerSelectionZoomImage"));
+    preview_->set_image(image);
+    preview_->setFocusPolicy(Qt::StrongFocus);
+    layout->addWidget(preview_, 1);
+    auto* hint = new QLabel(QStringLiteral("单击图片，或按空格 / Esc 关闭"), this);
+    hint->setAlignment(Qt::AlignCenter);
+    hint->setStyleSheet(QStringLiteral("color:#888;"));
+    layout->addWidget(hint);
+    // Clicking anywhere on the image closes the zoom.
+    preview_->installEventFilter(this);
+    resize(QSize(std::max(720, image.width() + 40), std::max(520, image.height() + 90)));
+  }
+
+ protected:
+  void keyPressEvent(QKeyEvent* event) override {
+    if (event->key() == Qt::Key_Space || event->key() == Qt::Key_Escape) {
+      event->accept();
+      reject();
+      return;
+    }
+    QDialog::keyPressEvent(event);
+  }
+  bool eventFilter(QObject* watched, QEvent* event) override {
+    if (watched == preview_ && event->type() == QEvent::MouseButtonPress) {
+      reject();
+      return true;
+    }
+    return QDialog::eventFilter(watched, event);
+  }
+
+ private:
+  ZoomableImagePreview* preview_{nullptr};
+};
+
 }  // namespace
 
 void show_dealer_supplemental_assets(QWidget* parent) {
@@ -2761,6 +2808,8 @@ void OpenAiImagesDialog::build_ui() {
   selection_preview_->setAccessibleName(tr("Current selection"));
   selection_preview_->setToolTip(tr("Current selection"));
   selection_preview_->setAlignment(Qt::AlignCenter);
+  selection_preview_->setCursor(Qt::PointingHandCursor);
+  selection_preview_->installEventFilter(this);
   selection_preview_->hide();
   selection_row_ = new QWidget(this);
   auto* preview_row = new QHBoxLayout(selection_row_);
@@ -6597,6 +6646,7 @@ int OpenAiImagesDialog::selection_expansion() const {
 
 void OpenAiImagesDialog::set_selection_preview(const QImage& image, QSize bounds) {
   selection_preview_bounds_ = bounds;
+  selection_zoom_image_ = image;
   selection_row_->setVisible(!image.isNull());
   expansion_hint_->setText(expansion_label_text(bounds, selection_expansion()));
   if (recalled_group_ && window_) {
@@ -7086,6 +7136,15 @@ void OpenAiImagesDialog::paste_or_report() {
 }
 
 bool OpenAiImagesDialog::eventFilter(QObject* watched, QEvent* event) {
+  // Clicking the "Current selection" thumbnail opens a zoomable full-size view.
+  if (watched == selection_preview_ && event->type() == QEvent::MouseButtonPress) {
+    auto* mouse = static_cast<QMouseEvent*>(event);
+    if (mouse->button() == Qt::LeftButton && !selection_zoom_image_.isNull()) {
+      SelectionZoomDialog zoom(selection_zoom_image_, this);
+      zoom.exec();
+      return true;
+    }
+  }
   if ((event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress) && isActiveWindow()) {
     auto* widget = qobject_cast<QWidget*>(watched);
     auto* key_event = static_cast<QKeyEvent*>(event);

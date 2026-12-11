@@ -78,6 +78,10 @@ QIcon layer_lock_icon(const QString& kind, QColor ThemePalette::* ink_role);
 QIcon layer_filter_icon();
 QIcon layer_filter_clear_icon();
 
+// One-Click Channel Cutout: a split black/white disc (the channel mask) crossed by a
+// pen-stroke, hinting at extracting handwritten ink from a photographed signature.
+QIcon channel_cutout_icon();
+
 // A one-off procedural mark: a glyph outside the shared icon vocabulary, drawn by
 // the caller against an `authored_size` square area with the ink handed to it.
 // Use this rather than painting into a QPixmap and wrapping it in a QIcon. A

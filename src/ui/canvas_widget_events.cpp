@@ -1252,7 +1252,7 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
   const bool channel_view_active = layer_edit_target_ == LayerEditTarget::DocumentChannel ||
                                    CanvasWidget::is_component_preview(layer_edit_target_);
   if (event->button() == Qt::LeftButton && channel_view_active &&
-      (effective_tool == CanvasTool::Move || effective_tool == CanvasTool::Clone ||
+      (effective_tool == CanvasTool::Clone ||
        effective_tool == CanvasTool::Healing || effective_tool == CanvasTool::SpotHealing ||
        uses_patch_drag(effective_tool) || effective_tool == CanvasTool::PatternStamp ||
        effective_tool == CanvasTool::Smudge || effective_tool == CanvasTool::MixerBrush ||

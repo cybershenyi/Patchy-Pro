@@ -156,6 +156,7 @@ class OpenAiImagesDialog final : public QDialog {
   std::function<void()> retranslate_panel_;
   bool key_storage_failed_{};
   QSize selection_preview_bounds_;
+  QImage selection_zoom_image_;
   void build_ui();
   void report_key_storage_failure();
   void load_settings();

@@ -1074,7 +1074,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   };
   auto* imageStudio = new QToolButton(toolbar);
   imageStudio->setObjectName("studioImageGeneration");
-  imageStudio->setIcon(QIcon(QStringLiteral(":/patchy/studio/ai-image-generation.svg")));
+  imageStudio->setIcon(QIcon(QStringLiteral(":/patchy/studio/ai-studio.png")));
   align_feature_button(imageStudio);
   register_retranslation([imageStudio] {
     const auto title = LocalizationManager::instance().current_language().startsWith("zh")
@@ -1234,13 +1234,28 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   ultimate->setObjectName("studioUltimateBigBang");
   register_document_action(ultimate);
   register_retranslation([ultimate] {
-    ultimate->setText(QObject::tr("Ultimate Big Bang"));
-    ultimate->setToolTip(QObject::tr("Recognize and edit text on the canvas"));
+    ultimate->setText(QObject::tr("Medium Bang"));
+    ultimate->setToolTip(QObject::tr("Medium Bang") + QStringLiteral(" — ") +
+                         QObject::tr("Recognize and edit text on the canvas"));
   });
   ultimate->setIcon(QIcon(":/patchy/studio/ultimate-bigbang.svg"));
   toolbar->addAction(ultimate);
   auto* ultimateButton=qobject_cast<QToolButton*>(toolbar->widgetForAction(ultimate));
   align_feature_button(ultimateButton);
+  // Icon only; the name/function shows on hover through the action's tooltip.
+  // QToolBar reapplies its button style after the action's text changes, so also re-force
+  // IconOnly on every action change and once more after the first event-loop turn.
+  if (ultimateButton != nullptr) {
+    // Keep icon-only even when FeatureButtonLayout::sync() re-applies styles on resize/show.
+    ultimateButton->setProperty("studioAlwaysIconOnly", true);
+    ultimateButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    const auto force_ultimate_icon = [ultimateButton] {
+      ultimateButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
+      ultimateButton->setText(QString());
+    };
+    connect(ultimate, &QAction::changed, ultimateButton, force_ultimate_icon);
+    QTimer::singleShot(0, ultimateButton, force_ultimate_icon);
+  }
   ultimate->setCheckable(true);
   const auto bangLabel=[](const char* zh,const char* en){return QString::fromUtf8(LocalizationManager::instance().current_language().startsWith("zh")?zh:en);};
   const auto replaceAvatar=[this,bangLabel](QRect box){
@@ -1373,10 +1388,24 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   ocr->setIcon(QIcon(QStringLiteral(":/patchy/studio/bigbang.png")));
   ocr_button->setDefaultAction(ocr);
   align_feature_button(ocr_button);
+  // Icon only; the name/function shows on hover through the action's tooltip.
+  // Re-force after the action text is (re)set via translation, matching ultimateButton.
+  {
+    // Keep icon-only even when FeatureButtonLayout::sync() re-applies styles on resize/show.
+    ocr_button->setProperty("studioAlwaysIconOnly", true);
+    const auto force_ocr_icon = [ocr_button] {
+      ocr_button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+      ocr_button->setText(QString());
+    };
+    ocr_button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    connect(ocr, &QAction::changed, ocr_button, force_ocr_icon);
+    QTimer::singleShot(0, ocr_button, force_ocr_icon);
+  }
   ocr_button->setObjectName("studioOcrClipboard");
   register_retranslation([ocr] {
-    ocr->setText(QObject::tr("Big Bang"));
-    ocr->setToolTip(QObject::tr("Recognize and copy text"));
+    ocr->setText(QObject::tr("Small Bang"));
+    ocr->setToolTip(QObject::tr("Small Bang") + QStringLiteral(" — ") +
+                    QObject::tr("Recognize and copy text"));
   });
   toolbar->addWidget(ocr_button);
   connect(ocr,&QAction::triggered,this,[this,ocr](bool open) {
@@ -1386,6 +1415,14 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     }
     if (!has_active_document()) { ocr->setChecked(false); return; }
     finish_active_text_editor();
+    // With an active selection, recognize text only inside it; otherwise scan the whole image.
+    // The scan consumes this property once (see start_big_bang_scan).
+    if (canvas_->has_selection()) {
+      if (const auto rect = canvas_->selected_document_rect(); rect.has_value())
+        canvas_->setProperty("bigBangScanRect", QVariant(*rect));
+    } else {
+      canvas_->setProperty("bigBangScanRect", QVariant{});
+    }
     show_big_bang_document(this, canvas_, session().title, document(), session().revision, [this](QWidget* owner) {
       if (owner == canvas_) finish_active_text_editor();
       if (const auto* target = session_for_canvas(dynamic_cast<CanvasWidget*>(owner))) {

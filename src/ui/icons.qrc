@@ -70,6 +70,8 @@
     <file alias="1.49.79-en.md">../../docs/releases/studio-v1.49.79-en.md</file>
     <file alias="1.50.83.md">../../docs/releases/studio-v1.50.83-zh-CN.md</file>
     <file alias="1.50.83-en.md">../../docs/releases/studio-v1.50.83-en.md</file>
+    <file alias="1.51.84.md">../../docs/releases/studio-v1.51.84-zh-CN.md</file>
+    <file alias="1.51.84-en.md">../../docs/releases/studio-v1.51.84-en.md</file>
     <file alias="images/studio70-f7-group-style.png">../../docs/releases/images/studio70-f7-group-style.png</file>
     <file alias="images/studio68-dealer-results.png">../../docs/releases/images/studio68-dealer-results.png</file>
     <file alias="images/studio68-tile-layouts.png">../../docs/releases/images/studio68-tile-layouts.png</file>
@@ -132,7 +134,7 @@
     <file alias="1.46.43.md">../../docs/releases/studio-v1.46.43-zh-CN.md</file>
     <file alias="1.46.42.md">../../docs/releases/studio-v1.46.42-local-zh-CN.md</file>
   </qresource>
-  <qresource prefix="/patchy/studio"><file alias="ultimate-bigbang.svg">icons/ultimate-bigbang.svg</file><file alias="snap-toggle.svg">icons/snap-toggle.svg</file><file alias="nest-toggle.svg">icons/nest-toggle.svg</file><file alias="bigbang.png">icons/bigbang.png</file><file alias="poker-dealer.png">icons/poker-dealer.png</file><file alias="onestep.png">icons/onestep.png</file><file alias="jpeg-region-compress.png">icons/jpeg-region-compress.png</file></qresource>
+  <qresource prefix="/patchy/studio"><file alias="ultimate-bigbang.svg">icons/ultimate-bigbang.svg</file><file alias="snap-toggle.svg">icons/snap-toggle.svg</file><file alias="nest-toggle.svg">icons/nest-toggle.svg</file><file alias="bigbang.png">icons/bigbang.png</file><file alias="poker-dealer.png">icons/poker-dealer.png</file><file alias="onestep.png">icons/onestep.png</file><file alias="ai-studio.png">icons/ai-studio.png</file><file alias="jpeg-region-compress.png">icons/jpeg-region-compress.png</file></qresource>
   <qresource prefix="/patchy/sounds"><file alias="export-complete.wav">sounds/export-complete.wav</file></qresource>
   <qresource prefix="/patchy/licenses/adobe-spectrum">
     <file alias="COPYRIGHT">icons/adobe-spectrum/COPYRIGHT</file>
@@ -256,6 +258,7 @@
     <file alias="selection-intersect.svg">icons/selection-intersect.svg</file>
     <file alias="channel-save-selection.svg">icons/channel-save-selection.svg</file>
     <file alias="channel-load-selection.svg">icons/channel-load-selection.svg</file>
+    <file alias="channel-cutout.svg">icons/channel-cutout.svg</file>
     <file alias="plugin.svg">icons/plugin.svg</file>
     <file alias="scroll-dither.svg">icons/scroll-dither.svg</file>
     <file alias="light/scroll-dither.svg">icons/light/scroll-dither.svg</file>

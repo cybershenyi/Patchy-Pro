@@ -292,6 +292,11 @@ void ChannelPanel::set_layer_actions(QAction* gray_layer, QAction* color_layer) 
   refresh_action_states();
 }
 
+void ChannelPanel::set_duplicate_action(QAction* duplicate) {
+  duplicate_action_ = duplicate;
+  refresh_action_states();
+}
+
 void ChannelPanel::set_target_callback(TargetCallback callback) {
   target_callback_ = std::move(callback);
 }
@@ -651,6 +656,7 @@ void ChannelPanel::show_context_menu(const QPoint& position) {
   menu.addAction(save_selection_button_->defaultAction());
   menu.addAction(load_selection_button_->defaultAction());
   menu.addSeparator();
+  if (duplicate_action_ != nullptr) menu.addAction(duplicate_action_);
   menu.addAction(rename_button_->defaultAction());
   menu.addAction(invert_button_->defaultAction());
   menu.addAction(remove_button_->defaultAction());
@@ -684,6 +690,9 @@ void ChannelPanel::refresh_action_states() {
   }
   if (remove_button_->defaultAction() != nullptr) {
     remove_button_->defaultAction()->setEnabled(document_available_ && editable_alpha);
+  }
+  if (duplicate_action_ != nullptr) {
+    duplicate_action_->setEnabled(document_available_ && channel_creation_available_ && loadable);
   }
   if (gray_layer_action_ != nullptr) {
     gray_layer_action_->setEnabled(document_available_ && loadable);

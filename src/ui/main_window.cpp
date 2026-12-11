@@ -17965,7 +17965,7 @@ void MainWindow::update_document_action_state() {
                            QStringLiteral("layer.distribute_bottom"),
                            QStringLiteral("layer.distribute_horizontal_spacing"),
                            QStringLiteral("layer.distribute_vertical_spacing"),
-                           QStringLiteral("tools.move"), QStringLiteral("tools.clone"),
+                           QStringLiteral("tools.clone"),
                            QStringLiteral("tools.smudge"), QStringLiteral("tools.type"),
                            QStringLiteral("tools.type_mask"), QStringLiteral("image.levels"), QStringLiteral("image.curves"),
                            QStringLiteral("image.hue_saturation"), QStringLiteral("image.color_balance"),

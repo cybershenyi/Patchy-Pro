@@ -536,6 +536,12 @@ QIcon layer_filter_clear_icon() {
                            });
 }
 
+QIcon channel_cutout_icon() {
+  // Authored by Codex: a split light/dark channel tile crossed by one contrasting stroke.
+  // The SVG uses currentColor, so the themed engine recolors it for dark/light schemes.
+  return themed_svg_icon(QStringLiteral("channel-cutout"));
+}
+
 QIcon layer_lock_icon(const QString& kind, QColor ThemePalette::* ink_role) {
   // Two designs on a 16 px grid, chosen by the logical size (GitHub issue 484). The 16 px lock
   // button icons span 1 to 15, a 14 px glyph with 5 px to the button's border; smaller renders

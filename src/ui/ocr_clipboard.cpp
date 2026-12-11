@@ -572,7 +572,7 @@ public:
     QDockWidget::setVisible(visible);
   }
 
-  explicit BigBangDock(QMainWindow* parent) : QDockWidget(QObject::tr("Big Bang"), parent) {
+  explicit BigBangDock(QMainWindow* parent) : QDockWidget(QObject::tr("Small Bang"), parent) {
     setObjectName("studio.bigBangDock");
     scroll = new QScrollArea;
     scroll->setObjectName("bigBangContentScroll");
@@ -720,7 +720,7 @@ public:
     QDockWidget::changeEvent(event);
     if (event->type() != QEvent::LanguageChange || !credit) return;
     show_result();
-    setWindowTitle(QObject::tr("Big Bang"));
+    setWindowTitle(QObject::tr("Small Bang"));
     toggleViewAction()->setToolTip(windowTitle());
     credit->setText(QObject::tr("Inspired by SmartisanOS"));
     all->setText(QObject::tr("Copy all"));
@@ -830,6 +830,11 @@ void start_big_bang_scan(QMainWindow* window, QWidget* owner, QImage image,
   owner->setProperty("bigBangRequest", request);
   owner->setProperty("bigBangRecognizing", true);
   owner->setProperty("bigBangStatus", QVariant{});
+  // When the Big Bang is opened with an active selection, only recognize text inside it.
+  // The scan works on a cropped copy. Consume the property once so it never leaks into a
+  // later background warm-up or a full-image rescan.
+  const QVariant scanRect = owner->property("bigBangScanRect");
+  owner->setProperty("bigBangScanRect", QVariant{});
   const QPointer<BigBangDock> dock(big_bang_dock(window));
   if (dock && dock->current == owner && dock->isVisible()) dock->show_result();
 
@@ -873,6 +878,10 @@ void start_big_bang_scan(QMainWindow* window, QWidget* owner, QImage image,
         const auto source = ocr_source_image(*snapshot, std::nullopt, std::nullopt, &output.error);
         if (source) image = source->image;
         snapshot.reset();
+      }
+      if (!image.isNull() && scanRect.isValid()) {
+        const QRect clip = scanRect.toRect().intersected(image.rect());
+        if (!clip.isEmpty()) image = image.copy(clip);
       }
       if (!image.isNull()) {
 #ifdef Q_OS_MACOS

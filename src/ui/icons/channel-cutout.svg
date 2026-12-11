@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <title>Channel Cutout</title>
+  <desc>Split light and dark channel tile with a single contrasting stroke.</desc>
+  <rect x="2.8" y="4.8" width="18.4" height="14.4" rx="2.8" fill="none" stroke="#dce2eb" stroke-width="1.65"/>
+  <path fill="#dce2eb" d="M5.6 4.8H12v5.78L6.48 14.75a1.13 1.13 0 0 0 1.36 1.8L12 13.41V19.2H5.6a2.8 2.8 0 0 1-2.8-2.8V7.6a2.8 2.8 0 0 1 2.8-2.8Z"/>
+  <path fill="#dce2eb" d="M12 10.58 16.67 7.06a1.13 1.13 0 0 1 1.36 1.8L12 13.41Z"/>
+</svg>

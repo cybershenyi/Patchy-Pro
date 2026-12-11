@@ -6,6 +6,7 @@
 #include "ui/dialog_utils.hpp"
 #include "ui/legacy_plugin_folder.hpp"
 #include "ui/memory_info.hpp"
+#include "ui/project_ledger.hpp"
 #include "ui/splash_artwork.hpp"
 #include "ui/update_checker.hpp"
 #include "ui/theme_qss.hpp"
@@ -337,7 +338,7 @@ public:
     header->addLayout(identity, 1);
     identity->addStretch();
 
-    auto* title = new QLabel(QObject::tr("Patchy Image Editor"), this);
+    auto* title = new QLabel(project_ledger::label("Patchy Super 图像编辑器", "Patchy Super Image Editor"), this);
     title->setObjectName(QStringLiteral("splashTitle"));
     title->setTextFormat(Qt::PlainText);
     title->setWordWrap(true);
@@ -371,7 +372,7 @@ public:
     project->setTextInteractionFlags(Qt::TextBrowserInteraction);
     project->setOpenExternalLinks(true);
     set_themed_label_text(*project, QObject::tr("GitHub: %1").arg(
-        link(QStringLiteral("https://github.com/SethRobinson/Patchy"), QStringLiteral("SethRobinson/Patchy"))));
+        link(QStringLiteral("https://github.com/cybershenyi/Patchy-Super"), QStringLiteral("cybershenyi/Patchy-Super"))));
     identity->addWidget(project);
     identity->addStretch();
 

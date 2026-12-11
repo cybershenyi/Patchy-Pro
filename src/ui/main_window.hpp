@@ -3523,6 +3523,7 @@ private:
   [[nodiscard]] QPixmap cached_path_thumbnail(const patchy::DocumentPath& path, int document_width,
                                               int document_height);
   void create_alpha_channel();
+  void duplicate_active_channel();
   QAction* save_selection_action_{nullptr};
   QAction* load_selection_action_{nullptr};
   void refresh_saved_selection_actions();
@@ -3541,6 +3542,10 @@ private:
   };
   [[nodiscard]] std::optional<ChannelRowPixels> channel_row_pixels(ChannelPanel::RowKind kind, ChannelId id,
                                                                    bool with_color);
+  // One-click channel cutout: pick a component, stretch its levels against a live
+  // black/white preview, then turn the result into a selection (the final step of the
+  // hand guide: tint the needed strokes black, the background white, load as selection).
+  void one_click_channel_cutout();
   void new_layer_from_channel(bool in_color);
   void rename_active_channel();
   void invert_active_channel();
@@ -4377,6 +4382,7 @@ private:
   QToolButton* lock_image_pixels_button_{nullptr};
   QToolButton* lock_position_button_{nullptr};
   QToolButton* lock_all_button_{nullptr};
+  QToolButton* channel_cutout_button_{nullptr};
   QPushButton* add_layer_mask_button_{nullptr};
   QToolButton* layer_styles_button_{nullptr};
   QMenu* layer_color_menu_{nullptr};
@@ -4906,6 +4912,7 @@ private:
   QAction* mask_overlay_action_{nullptr};
   QAction* view_layer_mask_action_{nullptr};
   QAction* channel_new_action_{nullptr};
+  QAction* channel_duplicate_action_{nullptr};
   QAction* channel_save_selection_action_{nullptr};
   QAction* channel_load_selection_action_{nullptr};
   QAction* channel_rename_action_{nullptr};

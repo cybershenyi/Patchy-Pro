@@ -80,6 +80,8 @@ public:
   // Context-menu-only actions: a new layer from the selected row, as grayscale values or
   // in the channel's own color (component and ink plate rows only).
   void set_layer_actions(QAction* gray_layer, QAction* color_layer);
+  // Context-menu-only action: duplicate the selected channel into a new saved channel.
+  void set_duplicate_action(QAction* duplicate);
   void set_target_callback(TargetCallback callback);
   void set_load_selection_callback(LoadSelectionCallback callback);
   void set_reorder_callback(ReorderCallback callback);
@@ -138,6 +140,7 @@ private:
   QToolButton* remove_button_{nullptr};
   QAction* gray_layer_action_{nullptr};
   QAction* color_layer_action_{nullptr};
+  QAction* duplicate_action_{nullptr};
   TargetCallback target_callback_;
   LoadSelectionCallback load_selection_callback_;
   ReorderCallback reorder_callback_;

@@ -2331,6 +2331,25 @@ void MainWindow::create_docks() {
     if (canvas_) if (auto* avatar=canvas_->findChild<QToolButton*>("assistantModelAvatar"))
       organize->setIcon(avatar->icon());
   });
+  // One-Click Channel Cutout: extract handwritten ink from a photo via a channel + Levels.
+  channel_cutout_button_ = new QToolButton(layers_panel);
+  channel_cutout_button_->setObjectName(QStringLiteral("channelCutoutButton"));
+  channel_cutout_button_->setAutoRaise(true);
+  channel_cutout_button_->setToolButtonStyle(Qt::ToolButtonIconOnly);
+  channel_cutout_button_->setIcon(channel_cutout_icon());
+  // Match the neighboring organize/AI button (18x18 icon in a 24x24 button) so this
+  // row of icon-only buttons stays visually aligned and the same glyph weight.
+  channel_cutout_button_->setIconSize(QSize(18, 18));
+  channel_cutout_button_->setFixedSize(24, 24);
+  register_document_widget(channel_cutout_button_);
+  register_retranslation([this] {
+    const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+    channel_cutout_button_->setToolTip(zh ? QStringLiteral("一键通道抠图（拍照签名→选区）")
+                                           : QStringLiteral("One-Click Channel Cutout"));
+    channel_cutout_button_->setAccessibleName(channel_cutout_button_->toolTip());
+  });
+  connect(channel_cutout_button_, &QToolButton::clicked, this, [this] { one_click_channel_cutout(); });
+  lock_controls->addWidget(channel_cutout_button_);
   layer_name_filter_edit_ = new QLineEdit(layers_panel);
   layer_name_filter_edit_->setObjectName(QStringLiteral("layerNameFilterEdit"));
   layer_name_filter_edit_->setClearButtonEnabled(true);
@@ -2775,6 +2794,8 @@ void MainWindow::create_docks() {
   };
   make_channel_action(channel_new_action_, QT_TR_NOOP("New Channel"), "channelNewAction", "channel.new",
                       [this] { create_alpha_channel(); });
+  make_channel_action(channel_duplicate_action_, QT_TR_NOOP("Duplicate Channel"), "channelDuplicateAction",
+                      "channel.duplicate", [this] { duplicate_active_channel(); });
   make_channel_action(channel_save_selection_action_, QT_TR_NOOP("Save Selection as Channel"),
                       "channelSaveSelectionAction", "channel.save_selection",
                       [this] { save_selection_as_channel(); });
@@ -2792,6 +2813,7 @@ void MainWindow::create_docks() {
   make_channel_action(channel_new_color_layer_action_, QT_TR_NOOP("New Layer from Channel Color"),
                       "channelNewColorLayerAction", "channel.new_color_layer", [this] { new_layer_from_channel(true); });
   channel_new_action_->setIcon(simple_icon(QStringLiteral("new")));
+  channel_duplicate_action_->setIcon(simple_icon(QStringLiteral("copy")));
   channel_save_selection_action_->setIcon(simple_icon(QStringLiteral("channel-save-selection")));
   channel_load_selection_action_->setIcon(simple_icon(QStringLiteral("channel-load-selection")));
   channel_rename_action_->setIcon(simple_icon(QStringLiteral("RN")));
@@ -2801,6 +2823,7 @@ void MainWindow::create_docks() {
                               channel_load_selection_action_, channel_rename_action_, channel_invert_action_,
                               channel_delete_action_);
   channel_panel_->set_layer_actions(channel_new_layer_action_, channel_new_color_layer_action_);
+  channel_panel_->set_duplicate_action(channel_duplicate_action_);
   channel_panel_->set_target_callback([this](ChannelPanel::RowKind kind, ChannelId id, bool overlay) {
     set_channel_edit_target(kind, id, overlay);
   });

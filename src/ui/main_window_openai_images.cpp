@@ -2441,6 +2441,16 @@ void MainWindow::open_image_generation_studio() {
   layout->setContentsMargins(20, 15, 20, 18);
   layout->setSpacing(12);
   auto* top = new QHBoxLayout;
+  auto* studioIconLabel = new QLabel(panel);
+  const QPixmap studioPixmap(QStringLiteral(":/patchy/studio/ai-studio.png"));
+  if (!studioPixmap.isNull()) {
+    studioIconLabel->setPixmap(studioPixmap.scaled(30, 30, Qt::KeepAspectRatio,
+                                                   Qt::SmoothTransformation));
+  }
+  studioIconLabel->setFixedSize(30, 30);
+  bind_window_drag_area(*panel, *studioIconLabel);
+  top->addWidget(studioIconLabel);
+  top->addSpacing(7);
   auto* title = new QLabel(l("AI创作台", "AI Studio"),panel);
   auto titleFont = title->font();
   titleFont.setPixelSize(30);
@@ -2495,15 +2505,6 @@ void MainWindow::open_image_generation_studio() {
   };
   top->addWidget(refresh);
   top->addWidget(configure);
-#if !defined(Q_OS_WASM)
-  auto* supplemental_assets = new QPushButton(tr("Supplemental assets…"), panel);
-  supplemental_assets->setObjectName(QStringLiteral("imageStudioSupplementalAssets"));
-  supplemental_assets->setAutoDefault(false);
-  connect(supplemental_assets, &QPushButton::clicked, panel, [panel] {
-    show_dealer_supplemental_assets(panel);
-  });
-  top->addWidget(supplemental_assets);
-#endif
   layout->addLayout(top);
 
   auto* selectedModels = new QLabel(composer);

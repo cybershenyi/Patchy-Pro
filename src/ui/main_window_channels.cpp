@@ -1,4 +1,5 @@
 #include "ui/channel_panel.hpp"
+#include "ui/color_panel.hpp"
 #include "core/pixel_buffer.hpp"
 #include "core/document_channel.hpp"
 #include "color/color_management.hpp"
@@ -26,37 +27,52 @@
 #include "ui/vector_operations.hpp"
 
 #include <QAction>
+#include <QButtonGroup>
+#include <QCheckBox>
 #include <QColor>
+#include <QColorDialog>
 #include <QComboBox>
+#include <QDialog>
 #include <QDialogButtonBox>
 #include <QFormLayout>
+#include <QFrame>
+#include <QGroupBox>
+#include <QHBoxLayout>
 #include <QImage>
 #include <QInputDialog>
 #include <QKeySequence>
+#include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPainter>
 #include <QPixmap>
 #include <QPoint>
 #include <QPointer>
+#include <QPushButton>
 #include <QRect>
 #include <QSignalBlocker>
 #include <QSize>
+#include <QSlider>
 #include <QString>
+#include <QVBoxLayout>
+#include <QWheelEvent>
 #include <Qt>
 #include <QtGlobal>
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <exception>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -68,10 +84,194 @@ namespace patchy::ui {
 
 namespace {
 
+// Forward mouse-wheel events from the cutout preview into a zoom callback. No Q_OBJECT needed:
+// overriding the virtual eventFilter is enough, so this stays free of an extra .moc step.
+class WheelZoomFilter final : public QObject {
+ public:
+  WheelZoomFilter(QObject* parent, std::function<void(int)> on_zoom)
+      : QObject(parent), on_zoom_(std::move(on_zoom)) {}
+ protected:
+  bool eventFilter(QObject* watched, QEvent* event) override {
+    if (event->type() == QEvent::Wheel) {
+      const auto* wheel = static_cast<const QWheelEvent*>(event);
+      if (on_zoom_) on_zoom_(wheel->angleDelta().y() > 0 ? 1 : -1);
+      return true;
+    }
+    return QObject::eventFilter(watched, event);
+  }
+ private:
+  std::function<void(int)> on_zoom_;
+};
+
 std::uint8_t white_backed_component(std::uint8_t component, std::uint8_t alpha) {
   return static_cast<std::uint8_t>((static_cast<int>(component) * static_cast<int>(alpha) +
                                     255 * (255 - static_cast<int>(alpha))) /
                                    255);
+}
+
+// ---- One-click channel cutout helpers -------------------------------------------------------
+struct CutoutLevels {
+  int black{0};        // input black point, 0..254
+  int white{255};      // input white point, black+1..255
+  double gamma{1.0};   // midtone, > 0
+  bool invert{false};  // swap black/white so dark strokes become selected coverage
+};
+
+// Photoshop-style Levels transfer: clamp into [black, white], normalize to 0..1,
+// apply the gamma power curve, then optionally invert. Built as a 256-entry LUT so
+// live preview and the final selection use byte-identical values.
+[[nodiscard]] std::array<std::uint8_t, 256> cutout_levels_lut(const CutoutLevels& levels) {
+  std::array<std::uint8_t, 256> lut{};
+  const double span = static_cast<double>(levels.white - levels.black);
+  for (int value = 0; value < 256; ++value) {
+    const double normalized = std::clamp((static_cast<double>(value) - levels.black) / span, 0.0, 1.0);
+    const double curved = std::pow(normalized, 1.0 / levels.gamma) * 255.0;
+    int out = static_cast<int>(std::lround(curved));
+    out = std::clamp(out, 0, 255);
+    if (levels.invert) {
+      out = 255 - out;
+    }
+    lut[static_cast<std::size_t>(value)] = static_cast<std::uint8_t>(out);
+  }
+  return lut;
+}
+
+// Contrast score for the "suggest the strongest channel" hint: how far the channel's
+// histogram spreads between its 1st and 99th percentile. A handwritten black-on-white
+// stroke has its widest spread in whichever component separates ink from paper best.
+[[nodiscard]] int cutout_contrast_score(const PixelBuffer& gray) {
+  if (gray.empty()) {
+    return 0;
+  }
+  std::array<std::uint32_t, 256> histogram{};
+  const auto* data = gray.data().data();
+  const std::size_t count = gray.data().size();
+  for (std::size_t i = 0; i < count; ++i) {
+    ++histogram[data[i]];
+  }
+  const std::uint64_t total = count;
+  const std::uint64_t low_target = total / 100;
+  const std::uint64_t high_target = total - low_target;
+  std::uint64_t running = 0;
+  int low = 0;
+  int high = 255;
+  for (int level = 0; level < 256; ++level) {
+    running += histogram[static_cast<std::size_t>(level)];
+    if (running >= low_target) {
+      low = level;
+      break;
+    }
+  }
+  running = 0;
+  for (int level = 255; level >= 0; --level) {
+    running += histogram[static_cast<std::size_t>(level)];
+    if (running >= high_target) {
+      high = level;
+      break;
+    }
+  }
+  return std::max(0, high - low);
+}
+
+// Which of the three synchronized preview panes is showing.
+enum class CutoutView { Source, Transparent, Mask };
+
+// Build the cutout alpha from a channel's grayscale, a Levels LUT, and the (possibly
+// feathered) selection coverage. `invert` semantics live in the LUT already: white in the
+// resulting alpha means "kept". Dark-stroke signing is inverted by the LUT so strokes end
+// up white/kept; the result is then multiplied by the selection coverage so nothing leaks
+// outside an existing selection and its feather is preserved.
+[[nodiscard]] std::vector<std::uint8_t> cutout_alpha(const PixelBuffer& gray,
+                                                      const std::array<std::uint8_t, 256>& lut,
+                                                      const std::vector<std::uint8_t>& coverage) {
+  const std::size_t count = static_cast<std::size_t>(gray.width()) * static_cast<std::size_t>(gray.height());
+  std::vector<std::uint8_t> alpha(count);
+  const auto* src = gray.data().data();
+  for (std::size_t i = 0; i < count; ++i) {
+    const int a = lut[src[i]];
+    const int cov = coverage.empty() ? 255 : static_cast<int>(coverage[i]);
+    alpha[i] = static_cast<std::uint8_t>(a * cov / 255);
+  }
+  return alpha;
+}
+
+// Render one preview pane at the requested size. The source pane shows the original layer
+// pixels; the transparent pane shows those pixels over a checkerboard with the cutout alpha
+// applied; the mask pane shows white=kept / black=removed.
+[[nodiscard]] QImage cutout_render_view(const PixelBuffer& source_rgba, const std::vector<std::uint8_t>& alpha,
+                                        CutoutView view, QSize viewport, double zoom,
+                                        const std::optional<QColor>& fill_color = std::nullopt) {
+  if (source_rgba.empty() || viewport.isEmpty()) {
+    return {};
+  }
+  QImage out(viewport, QImage::Format_ARGB32);
+  out.fill(QColor(58, 58, 58));
+  const int w = std::max(1, static_cast<int>(std::lround(source_rgba.width() * zoom)));
+  const int h = std::max(1, static_cast<int>(std::lround(source_rgba.height() * zoom)));
+  const int ox = (viewport.width() - w) / 2;
+  const int oy = (viewport.height() - h) / 2;
+  const auto checker = [](int x, int y) { return ((x / 8) + (y / 8)) % 2 == 0 ? QColor(220, 220, 220) : QColor(160, 160, 160); };
+  const auto* src = source_rgba.data().data();
+  for (int y = 0; y < h; ++y) {
+    const int dy = oy + y;
+    if (dy < 0 || dy >= viewport.height()) continue;
+    const int sy = std::min(source_rgba.height() - 1, y * source_rgba.height() / h);
+    const auto* row = src + static_cast<std::size_t>(sy) * static_cast<std::size_t>(source_rgba.width()) * 4U;
+    for (int x = 0; x < w; ++x) {
+      const int dx = ox + x;
+      if (dx < 0 || dx >= viewport.width()) continue;
+      const int sx = std::min(source_rgba.width() - 1, x * source_rgba.width() / w);
+      const std::size_t si = static_cast<std::size_t>(sy) * static_cast<std::size_t>(source_rgba.width()) +
+                             static_cast<std::size_t>(sx);
+      const auto* px = row + static_cast<std::size_t>(sx) * 4U;
+      const int a = alpha.empty() ? 255 : static_cast<int>(alpha[si]);
+      QColor color;
+      if (view == CutoutView::Mask) {
+        color = QColor(a, a, a);
+      } else if (view == CutoutView::Source) {
+        color = QColor(px[0], px[1], px[2], 255);
+      } else {
+        const QColor bg = checker(dx, dy);
+        const int r = fill_color.has_value() ? fill_color->red() : px[0];
+        const int g = fill_color.has_value() ? fill_color->green() : px[1];
+        const int b = fill_color.has_value() ? fill_color->blue() : px[2];
+        color = QColor::fromRgbF((r * a + bg.red() * (255 - a)) / 255.0 / 255.0,
+                                 (g * a + bg.green() * (255 - a)) / 255.0 / 255.0,
+                                 (b * a + bg.blue() * (255 - a)) / 255.0 / 255.0, 1.0);
+      }
+      out.setPixelColor(dx, dy, color);
+    }
+  }
+  return out;
+}
+
+// A small thumbnail of one channel, cropped from the same local region for every channel
+// so the four can be compared like-for-like (Codex: "same local thumbnail").
+[[nodiscard]] QPixmap cutout_channel_thumbnail(const PixelBuffer& gray, QRect local, QSize box) {
+  if (gray.empty() || box.isEmpty()) {
+    return {};
+  }
+  if (local.isEmpty()) {
+    local = QRect(0, 0, gray.width(), gray.height());
+  }
+  QImage image(box, QImage::Format_Grayscale8);
+  image.fill(128);
+  const double scale = std::min(static_cast<double>(box.width()) / local.width(),
+                                static_cast<double>(box.height()) / local.height());
+  const int w = std::max(1, static_cast<int>(std::lround(local.width() * scale)));
+  const int h = std::max(1, static_cast<int>(std::lround(local.height() * scale)));
+  const int ox = (box.width() - w) / 2;
+  const int oy = (box.height() - h) / 2;
+  for (int y = 0; y < h; ++y) {
+    const int sy = std::min(local.bottom(), local.y() + y * local.height() / h);
+    const auto row = gray.row(sy);
+    auto* dst = image.scanLine(oy + y);
+    for (int x = 0; x < w; ++x) {
+      const int sx = std::min(local.right(), local.x() + x * local.width() / w);
+      dst[ox + x] = row[static_cast<std::size_t>(sx)];
+    }
+  }
+  return QPixmap::fromImage(image);
 }
 
 [[nodiscard]] std::optional<std::pair<ChannelViewGroup, int>> channel_view_channel(ChannelPanel::RowKind kind) {
@@ -770,6 +970,36 @@ void MainWindow::create_alpha_channel() {
   }
 }
 
+void MainWindow::duplicate_active_channel() {
+  if (!has_active_document() || channel_panel_ == nullptr || canvas_ == nullptr) {
+    return;
+  }
+  const auto selected = channel_panel_->selected_row();
+  if (!selected.has_value() || selected->kind == ChannelPanel::RowKind::QuickMask) {
+    return;
+  }
+  auto& doc = document();
+  if (doc.channels().size() >= doc.maximum_saved_channel_count()) {
+    show_status_error(tr("This document has reached the Photoshop channel limit"));
+    return;
+  }
+  try {
+    auto pixels = channel_row_pixels(selected->kind, selected->id, false);
+    if (!pixels.has_value() || pixels->gray.empty()) {
+      return;
+    }
+    const auto id = doc.allocate_channel_id();
+    const auto name = doc.next_alpha_channel_name();
+    push_undo_snapshot(tr("Duplicate Channel"));
+    doc.add_channel(DocumentChannel(id, name, DocumentChannelKind::Alpha,
+                                    coverage_at_document_depth(doc, std::move(pixels->gray))));
+    set_channel_edit_target(ChannelPanel::RowKind::Alpha, id, false, false);
+    statusBar()->showMessage(tr("Duplicated channel as %1").arg(QString::fromStdString(name)));
+  } catch (const std::exception& error) {
+    QMessageBox::warning(this, tr("Duplicate Channel"), translate_data_text(error.what()));
+  }
+}
+
 void MainWindow::refresh_saved_selection_actions() {
   if (!save_selection_action_ || !load_selection_action_) return;
   const bool available = canvas_ && has_active_document() && !preview_dialog_edit_locked() && !canvas_->quick_mask_active();
@@ -1014,6 +1244,479 @@ std::optional<MainWindow::ChannelRowPixels> MainWindow::channel_row_pixels(Chann
       break;
   }
   return result;
+}
+
+void MainWindow::one_click_channel_cutout() {
+  if (canvas_ == nullptr || !has_active_document()) {
+    show_status_error(tr("Open an image first to run One-Click Channel Cutout"));
+    return;
+  }
+  auto& doc = document();
+  const auto active_id = doc.active_layer_id();
+  if (!active_id.has_value()) {
+    show_status_error(tr("Select a pixel layer to run One-Click Channel Cutout"));
+    return;
+  }
+  const auto* active_layer = static_cast<const Document&>(doc).find_layer(*active_id);
+  if (active_layer == nullptr || active_layer->pixels().empty() ||
+      active_layer->kind() != LayerKind::Pixel) {
+    show_status_error(tr("One-Click Channel Cutout needs an active pixel layer"));
+    return;
+  }
+
+  // Source = the active pixel layer only (never other layers), at its own offset.
+  const QRect layer_rect(active_layer->bounds().x, active_layer->bounds().y,
+                         active_layer->bounds().width, active_layer->bounds().height);
+  const QRect image_rect(0, 0, doc.width(), doc.height());
+  const bool has_selection = canvas_->has_selection() && canvas_->selected_document_rect().has_value();
+  const QRect range = has_selection ? canvas_->selected_document_rect().value().intersected(image_rect) : image_rect;
+  if (range.isEmpty()) {
+    show_status_error(tr("The selection is outside the image"));
+    return;
+  }
+  const QRect sample_rect = range.intersected(layer_rect);
+  if (sample_rect.isEmpty()) {
+    show_status_error(tr("The selection does not overlap the active layer"));
+    return;
+  }
+
+  // Normalize the active layer to 8-bit RGBA into the document-sized image for preview,
+  // and crop the actual working region into `src`.
+  PixelBuffer full_rgba(doc.width(), doc.height(), PixelFormat::rgba8());
+  full_rgba.clear(0);
+  const auto& layer_px = active_layer->pixels();
+  const auto channels = layer_px.format().channels;
+  // Clamp against BOTH the source layer's real pixel extent and the document-sized
+  // destination. A cutout-produced layer can report bounds larger than its pixel buffer
+  // (or extending outside the document after depth conversion); trusting layer_rect alone
+  // used to call full_rgba.pixel() out of range, which throws and aborts the app.
+  const int dst_x0 = std::max(0, layer_rect.left() - image_rect.left());
+  const int dst_y0 = std::max(0, layer_rect.top() - image_rect.top());
+  const int dst_x1 = std::min(doc.width() - 1, layer_rect.right() - image_rect.left());
+  const int dst_y1 = std::min(doc.height() - 1, layer_rect.bottom() - image_rect.top());
+  for (int dy = dst_y0; dy <= dst_y1; ++dy) {
+    for (int dx = dst_x0; dx <= dst_x1; ++dx) {
+      const int lx = dx + image_rect.left() - layer_rect.x();
+      const int ly = dy + image_rect.top() - layer_rect.y();
+      if (lx < 0 || ly < 0 || lx >= layer_px.width() || ly >= layer_px.height()) continue;
+      const auto* p = layer_px.pixel(lx, ly);
+      auto* d = full_rgba.pixel(dx, dy);
+      d[0] = channels >= 3 ? p[0] : p[0];
+      d[1] = channels >= 3 ? p[1] : p[0];
+      d[2] = channels >= 3 ? p[2] : p[0];
+      d[3] = channels == 4 ? p[3] : 255;
+    }
+  }
+  PixelBuffer src(sample_rect.width(), sample_rect.height(), PixelFormat::rgba8());
+  for (int y = 0; y < src.height(); ++y) {
+    std::copy_n(full_rgba.pixel(sample_rect.x(), sample_rect.y() + y),
+                static_cast<std::size_t>(src.width()) * 4U, src.row(y).data());
+  }
+  // Selection coverage inside the working region (feather preserved).
+  std::vector<std::uint8_t> coverage(static_cast<std::size_t>(src.width()) * static_cast<std::size_t>(src.height()), 255);
+  if (has_selection) {
+    const auto cov_buffer = canvas_->selection_coverage_buffer(sample_rect);
+    if (!cov_buffer.empty()) {
+      for (int y = 0; y < cov_buffer.height(); ++y) {
+        std::copy_n(cov_buffer.row(y).data(), static_cast<std::size_t>(cov_buffer.width()),
+                    coverage.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(src.width()));
+      }
+    }
+  }
+
+  // Four fixed-order channels from the active layer's own pixels.
+  struct ChannelChoice {
+    QString name;
+    PixelBuffer gray;
+    QPixmap thumb;
+    int contrast{0};
+  };
+  std::vector<ChannelChoice> choices;
+  const std::array<QString, 4> names{{tr("Original gray"), tr("Red"), tr("Green"), tr("Blue")}};
+  for (int c = 0; c < 4; ++c) {
+    PixelBuffer gray(src.width(), src.height(), PixelFormat::gray8());
+    for (int y = 0; y < src.height(); ++y) {
+      const auto* row = src.row(y).data();
+      auto* dst = gray.row(y).data();
+      for (int x = 0; x < src.width(); ++x) {
+        const auto* p = row + static_cast<std::size_t>(x) * 4U;
+        dst[x] = c == 0 ? channel_selection_luminance(p[0], p[1], p[2]) : p[c - 1];
+      }
+    }
+    choices.push_back(ChannelChoice{names[static_cast<std::size_t>(c)], gray, {}, cutout_contrast_score(gray)});
+  }
+  int recommended = 0;
+  for (int c = 1; c < 4; ++c) {
+    if (choices[static_cast<std::size_t>(c)].contrast > choices[static_cast<std::size_t>(recommended)].contrast) {
+      recommended = c;
+    }
+  }
+  // Same local crop for every channel thumbnail.
+  const QRect local(0, 0, src.width(), src.height());
+  for (auto& choice : choices) choice.thumb = cutout_channel_thumbnail(choice.gray, local, QSize(60, 42));
+
+  // Levels defaults: estimate from the recommended channel's histogram (1st/99th pct),
+  // biased to keep faint strokes. Dark-stroke = invert, light-stroke = no invert.
+  const auto auto_levels = [&](int channel) {
+    const auto& g = choices[static_cast<std::size_t>(channel)].gray;
+    std::array<std::uint32_t, 256> hist{};
+    const auto* data = g.data().data();
+    const std::size_t count = g.data().size();
+    for (std::size_t i = 0; i < count; ++i) ++hist[data[i]];
+    const std::uint64_t total = count;
+    std::uint64_t run = 0;
+    int lo = 0, hi = 255;
+    for (int i = 0; i < 256; ++i) { run += hist[static_cast<std::size_t>(i)]; if (run >= total / 100) { lo = i; break; } }
+    run = 0;
+    for (int i = 255; i >= 0; --i) { run += hist[static_cast<std::size_t>(i)]; if (run >= total - total / 100) { hi = i; break; } }
+    return std::pair{std::clamp(lo + 8, 0, 200), std::clamp(hi - 8, 55, 255)};
+  };
+
+  QPointer<CanvasWidget> owner = canvas_;
+  QDialog dialog(this);
+  dialog.setObjectName(QStringLiteral("channelCutoutDialog"));
+  dialog.setWindowTitle(tr("One-Click Channel Cutout"));
+  auto* root = new QVBoxLayout(&dialog);
+
+  auto* scope = new QLabel(has_selection ? tr("Source: current layer · selection only")
+                                         : tr("Source: current layer · whole image"), &dialog);
+  scope->setStyleSheet(QStringLiteral("color:#888;"));
+  root->addWidget(scope);
+
+  auto* body = new QHBoxLayout();
+  // ---- left: three-view preview ----
+  auto* left = new QVBoxLayout();
+  auto* view_combo = new QComboBox(&dialog);
+  view_combo->setObjectName(QStringLiteral("channelCutoutView"));
+  view_combo->addItems({tr("Original"), tr("Transparent result"), tr("Mask")});
+  view_combo->setCurrentIndex(1);
+  left->addWidget(view_combo);
+  auto* preview = new QLabel(&dialog);
+  preview->setObjectName(QStringLiteral("channelCutoutPreview"));
+  preview->setAlignment(Qt::AlignCenter);
+  preview->setMinimumSize(360, 260);
+  preview->setStyleSheet(QStringLiteral("background:#3a3a3a; border:1px solid #555;"));
+  left->addWidget(preview, 1);
+  auto* zoom_row = new QHBoxLayout();
+  zoom_row->addWidget(new QLabel(tr("Zoom"), &dialog));
+  auto* zoom_slider = new QSlider(Qt::Horizontal, &dialog);
+  zoom_slider->setRange(10, 200);
+  zoom_slider->setValue(100);
+  auto* zoom_label = new QLabel(QStringLiteral("100%"), &dialog);
+  zoom_row->addWidget(zoom_slider, 1);
+  zoom_row->addWidget(zoom_label);
+  left->addLayout(zoom_row);
+  auto* fit_button = new QPushButton(tr("Fit window"), &dialog);
+  zoom_row->addWidget(fit_button);
+  body->addLayout(left, 3);
+
+  // ---- right: channel / levels / output ----
+  auto* right = new QVBoxLayout();
+  right->addWidget(new QLabel(tr("01  Choose channel"), &dialog));
+  auto* channel_group = new QButtonGroup(&dialog);
+  channel_group->setExclusive(true);
+  auto* channel_row = new QHBoxLayout();
+  for (int c = 0; c < 4; ++c) {
+    auto* cell = new QVBoxLayout();
+    cell->setSpacing(2);
+    auto* button = new QToolButton(&dialog);
+    button->setCheckable(true);
+    button->setChecked(c == recommended);
+    button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    button->setIconSize(QSize(60, 42));
+    button->setIcon(choices[static_cast<std::size_t>(c)].thumb);
+    button->setObjectName(QStringLiteral("channelCutoutChannel%1").arg(c));
+    channel_group->addButton(button, c);
+    cell->addWidget(button, 0, Qt::AlignHCenter);
+    auto* name_label = new QLabel(choices[static_cast<std::size_t>(c)].name, &dialog);
+    name_label->setAlignment(Qt::AlignHCenter);
+    name_label->setObjectName(c == recommended ? QStringLiteral("channelCutoutNameRecommended")
+                                               : QStringLiteral("channelCutoutName"));
+    cell->addWidget(name_label);
+    channel_row->addLayout(cell);
+  }
+  right->addLayout(channel_row);
+
+  right->addWidget(new QLabel(tr("02  Adjust levels"), &dialog));
+  auto* polarity_combo = new QComboBox(&dialog);
+  polarity_combo->addItems({tr("Dark strokes"), tr("Light strokes")});
+  right->addWidget(polarity_combo);
+
+  const auto make_slider = [&dialog, right](const QString& text, int value) {
+    auto* row = new QHBoxLayout();
+    row->addWidget(new QLabel(text, &dialog));
+    auto* slider = new QSlider(Qt::Horizontal, &dialog);
+    slider->setRange(0, 120);
+    slider->setValue(value);
+    row->addWidget(slider, 1);
+    right->addLayout(row);
+    return slider;
+  };
+  auto* ink_slider = make_slider(tr("Deepen strokes"), 20);
+  auto* bg_slider = make_slider(tr("Remove paper background"), 30);
+
+  auto* advanced = new QGroupBox(tr("Advanced"), &dialog);
+  advanced->setCheckable(true);
+  advanced->setChecked(false);
+  auto* advanced_layout = new QVBoxLayout(advanced);
+  auto* black_slider = new QSlider(Qt::Horizontal, &dialog);
+  black_slider->setObjectName(QStringLiteral("channelCutoutAdvancedSlider"));
+  black_slider->setRange(0, 254);
+  auto* white_slider = new QSlider(Qt::Horizontal, &dialog);
+  white_slider->setObjectName(QStringLiteral("channelCutoutAdvancedSlider"));
+  white_slider->setRange(1, 255);
+  auto* gamma_slider = new QSlider(Qt::Horizontal, &dialog);
+  gamma_slider->setObjectName(QStringLiteral("channelCutoutAdvancedSlider"));
+  gamma_slider->setRange(20, 300);
+  gamma_slider->setValue(100);
+  advanced_layout->addWidget(new QLabel(tr("Black point"), &dialog));
+  advanced_layout->addWidget(black_slider);
+  advanced_layout->addWidget(new QLabel(tr("White point"), &dialog));
+  advanced_layout->addWidget(white_slider);
+  advanced_layout->addWidget(new QLabel(tr("Gamma"), &dialog));
+  advanced_layout->addWidget(gamma_slider);
+  auto* auto_button = new QPushButton(tr("Restore automatic"), &dialog);
+  advanced_layout->addWidget(auto_button);
+  right->addWidget(advanced);
+
+  right->addStretch();
+  right->addWidget(new QLabel(tr("03  Output"), &dialog));
+  auto* output_combo = new QComboBox(&dialog);
+  output_combo->setObjectName(QStringLiteral("channelCutoutOutput"));
+  output_combo->addItem(tr("New layer (keep original)"), 0);
+  output_combo->addItem(tr("Generate selection"), 1);
+  output_combo->addItem(tr("Add layer mask (coming soon)"), 2);
+  output_combo->setItemData(2, false, Qt::ItemIsEnabled);
+  right->addWidget(output_combo);
+
+  // Color fill: recolor the cut-out pixels to pure black, red, or a custom color.
+  auto* fill_check = new QCheckBox(tr("Fill color"), &dialog);
+  fill_check->setObjectName(QStringLiteral("channelCutoutFillCheck"));
+  fill_check->setChecked(false);
+  right->addWidget(fill_check);
+  QColor fill_color(0, 0, 0);  // default: pure black
+  auto* fill_swatch = new QLabel(&dialog);
+  fill_swatch->setObjectName(QStringLiteral("channelCutoutFillSwatch"));
+  fill_swatch->setFixedSize(22, 22);
+  fill_swatch->setFrameShape(QFrame::Box);
+  auto* fill_pure_black = new QPushButton(tr("Pure black"), &dialog);
+  auto* fill_red = new QPushButton(tr("Red"), &dialog);
+  auto* fill_custom = new QPushButton(tr("Custom..."), &dialog);
+  auto* fill_row = new QHBoxLayout();
+  fill_row->setContentsMargins(0, 0, 0, 0);
+  fill_row->addWidget(fill_swatch);
+  fill_row->addWidget(fill_pure_black);
+  fill_row->addWidget(fill_red);
+  fill_row->addWidget(fill_custom, 1);
+  right->addLayout(fill_row);
+  body->addLayout(right, 2);
+  root->addLayout(body, 1);
+
+  auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, &dialog);
+  auto* apply_button = buttons->addButton(tr("Cut out new layer"), QDialogButtonBox::AcceptRole);
+  root->addWidget(buttons);
+
+  // Map the two friendly sliders (+ advanced overrides) into a Levels LUT.
+  const auto compute_levels = [&](const std::pair<int, int>& auto_bw) {
+    const bool dark = polarity_combo->currentIndex() == 0;
+    int black = std::clamp(auto_bw.first - ink_slider->value() / 2, 0, 254);
+    int white = std::clamp(auto_bw.second + bg_slider->value(), black + 1, 255);
+    if (advanced->isChecked()) {
+      black = black_slider->value();
+      white = std::max(black + 1, white_slider->value());
+    }
+    return CutoutLevels{black, white, gamma_slider->value() / 100.0, dark};
+  };
+  const auto sync_advanced = [&] {
+    QSignalBlocker b1(black_slider), b2(white_slider);
+    const auto bw = auto_levels(channel_group->checkedId());
+    black_slider->setValue(bw.first);
+    white_slider->setValue(bw.second);
+  };
+  const auto refresh = [&] {
+    const int channel = channel_group->checkedId() < 0 ? recommended : channel_group->checkedId();
+    const auto bw = auto_levels(channel);
+    if (!advanced->isChecked()) sync_advanced();
+    const auto levels = compute_levels(bw);
+    const auto lut = cutout_levels_lut(levels);
+    const auto alpha = cutout_alpha(choices[static_cast<std::size_t>(channel)].gray, lut, coverage);
+    const double zoom = zoom_slider->value() / 100.0;
+    const auto view = static_cast<CutoutView>(view_combo->currentIndex());
+    const QSize vp = preview->size() - QSize(4, 4);
+    const std::optional<QColor> fill = fill_check->isChecked() ? std::optional<QColor>(fill_color) : std::nullopt;
+    preview->setPixmap(QPixmap::fromImage(cutout_render_view(src, alpha, view, vp, zoom, fill)));
+    zoom_label->setText(QStringLiteral("%1%").arg(zoom_slider->value()));
+    apply_button->setText(output_combo->currentData().toInt() == 1 ? tr("Generate selection")
+                                                                    : tr("Cut out new layer"));
+  };
+  const auto update_fill_swatch = [&] {
+    fill_swatch->setStyleSheet(QStringLiteral("background:%1;").arg(fill_color.name(QColor::HexRgb)));
+    fill_swatch->setToolTip(fill_color.name(QColor::HexRgb));
+  };
+  // Advanced sliders: desaturated blue when Advanced is unchecked, normal accent when checked.
+  const auto update_advanced_saturation = [&] {
+    const QString style = advanced->isChecked()
+        ? QStringLiteral("")
+        : QStringLiteral("QSlider#channelCutoutAdvancedSlider::groove:horizontal{background:#4a4a4a;}"
+                         "QSlider#channelCutoutAdvancedSlider::sub-page:horizontal{background:#5b6b78;}"
+                         "QSlider#channelCutoutAdvancedSlider::add-page:horizontal{background:#4a4a4a;}"
+                         "QSlider#channelCutoutAdvancedSlider::handle:horizontal{background:#8a9299;}");
+    for (auto* slider : {black_slider, white_slider, gamma_slider}) slider->setStyleSheet(style);
+  };
+  const auto on_channel = [&](int id) { Q_UNUSED(id); sync_advanced(); refresh(); };
+  connect(channel_group, &QButtonGroup::idClicked, &dialog, on_channel);
+  connect(polarity_combo, QOverload<int>::of(&QComboBox::currentIndexChanged), &dialog, [&] { refresh(); });
+  connect(ink_slider, &QSlider::valueChanged, &dialog, [&] { refresh(); });
+  connect(bg_slider, &QSlider::valueChanged, &dialog, [&] { refresh(); });
+  connect(advanced, &QGroupBox::toggled, &dialog, [&](bool) {
+    sync_advanced();
+    update_advanced_saturation();
+    refresh();
+  });
+  connect(black_slider, &QSlider::valueChanged, &dialog, [&] { refresh(); });
+  connect(white_slider, &QSlider::valueChanged, &dialog, [&] { refresh(); });
+  connect(gamma_slider, &QSlider::valueChanged, &dialog, [&] { refresh(); });
+  connect(auto_button, &QPushButton::clicked, &dialog, [&] {
+    gamma_slider->setValue(100);
+    const auto bw = auto_levels(channel_group->checkedId() < 0 ? recommended : channel_group->checkedId());
+    QSignalBlocker b1(black_slider), b2(white_slider), b3(ink_slider), b4(bg_slider);
+    black_slider->setValue(bw.first);
+    white_slider->setValue(bw.second);
+    ink_slider->setValue(20);
+    bg_slider->setValue(30);
+    refresh();
+  });
+  connect(view_combo, QOverload<int>::of(&QComboBox::currentIndexChanged), &dialog, [&] { refresh(); });
+  connect(zoom_slider, &QSlider::valueChanged, &dialog, [&] { refresh(); });
+  connect(fit_button, &QPushButton::clicked, &dialog, [&] {
+    const double fit_x = static_cast<double>(preview->width()) / static_cast<double>(std::max(1, src.width()));
+    const double fit_y = static_cast<double>(preview->height()) / static_cast<double>(std::max(1, src.height()));
+    const int percent = static_cast<int>(std::lround(std::min(fit_x, fit_y) * 100.0));
+    zoom_slider->setValue(std::clamp(percent, zoom_slider->minimum(), zoom_slider->maximum()));
+  });
+  connect(output_combo, QOverload<int>::of(&QComboBox::currentIndexChanged), &dialog, [&] { refresh(); });
+  connect(fill_check, &QCheckBox::toggled, &dialog, [&] { refresh(); });
+  connect(fill_pure_black, &QPushButton::clicked, &dialog, [&] {
+    fill_color = QColor(0, 0, 0);
+    fill_check->setChecked(true);
+    update_fill_swatch();
+    refresh();
+  });
+  connect(fill_red, &QPushButton::clicked, &dialog, [&] {
+    fill_color = QColor(220, 38, 38);
+    fill_check->setChecked(true);
+    update_fill_swatch();
+    refresh();
+  });
+  connect(fill_custom, &QPushButton::clicked, &dialog, [&] {
+    // Use the app's own Figma-style picker instead of the platform-native color wheel.
+    // Live preview while dragging inside the picker; commit on OK, revert on Cancel.
+    const QColor before = fill_color;
+    const auto chosen = request_patchy_color(&dialog, before, tr("Choose fill color"),
+                                             [&](QColor live) {
+                                               fill_color = live;
+                                               fill_check->setChecked(true);
+                                               update_fill_swatch();
+                                               refresh();
+                                             });
+    if (chosen.has_value()) {
+      fill_color = *chosen;
+      fill_check->setChecked(true);
+    } else {
+      fill_color = before;  // Cancel restores the color that was shown on entry.
+    }
+    update_fill_swatch();
+    refresh();
+  });
+  connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+  connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+
+  // Mouse-wheel zoom over the preview image.
+  auto* wheel_filter = new WheelZoomFilter(&dialog, [&](int delta) {
+    const int step = delta > 0 ? 10 : -10;
+    zoom_slider->setValue(std::clamp(zoom_slider->value() + step,
+                                     zoom_slider->minimum(), zoom_slider->maximum()));
+  });
+  preview->installEventFilter(wheel_filter);
+
+  sync_advanced();
+  update_fill_swatch();
+  update_advanced_saturation();
+  dialog.resize(900, 620);
+  refresh();
+  // Requirement: fit the whole preview on first open. The layout is not final until the
+  // event loop starts, so defer the fit to the next event-loop turn.
+  QTimer::singleShot(0, &dialog, [&] {
+    const double fit_x = static_cast<double>(preview->width()) / static_cast<double>(std::max(1, src.width()));
+    const double fit_y = static_cast<double>(preview->height()) / static_cast<double>(std::max(1, src.height()));
+    const int percent = static_cast<int>(std::lround(std::min(fit_x, fit_y) * 100.0));
+    zoom_slider->setValue(std::clamp(percent, zoom_slider->minimum(), zoom_slider->maximum()));
+  });
+
+  if (exec_dialog(dialog) != QDialog::Accepted || !owner || owner != canvas_ || !has_active_document()) {
+    return;
+  }
+  const int channel = channel_group->checkedId() < 0 ? recommended : channel_group->checkedId();
+  const auto levels = compute_levels(auto_levels(channel));
+  const auto lut = cutout_levels_lut(levels);
+  const auto alpha = cutout_alpha(choices[static_cast<std::size_t>(channel)].gray, lut, coverage);
+  const int output = output_combo->currentData().toInt();
+
+  if (output == 2) {
+    show_status_error(tr("Adding a layer mask is not supported in this beta yet"));
+    return;
+  }
+
+  if (output == 1) {
+    // Generate a selection: place the working-region alpha back at its document position.
+    PixelBuffer full_gray(doc.width(), doc.height(), PixelFormat::gray8());
+    full_gray.clear(0);
+    for (int y = 0; y < src.height(); ++y) {
+      std::copy_n(alpha.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(src.width()),
+                  static_cast<std::size_t>(src.width()), full_gray.row(sample_rect.y() + y).begin() + sample_rect.x());
+    }
+    canvas_->replace_selection_from_grayscale(full_gray, tr("One-Click Channel Cutout"));
+    statusBar()->showMessage(tr("Cutout created as a selection"));
+  } else {
+    // New layer at original coordinates, using source pixels and the cutout alpha.
+    // With color fill enabled, the kept pixels are recolored to the chosen fill color.
+    const bool use_fill = fill_check->isChecked();
+    PixelBuffer layer_rgba(doc.width(), doc.height(), PixelFormat::rgba8());
+    layer_rgba.clear(0);
+    for (int y = 0; y < src.height(); ++y) {
+      const auto* sp = src.row(y).data();
+      auto* dp = layer_rgba.pixel(sample_rect.x(), sample_rect.y() + y);
+      for (int x = 0; x < src.width(); ++x) {
+        if (use_fill) {
+          dp[x * 4U] = static_cast<std::uint8_t>(fill_color.red());
+          dp[x * 4U + 1U] = static_cast<std::uint8_t>(fill_color.green());
+          dp[x * 4U + 2U] = static_cast<std::uint8_t>(fill_color.blue());
+        } else {
+          dp[x * 4U] = sp[x * 4U];
+          dp[x * 4U + 1U] = sp[x * 4U + 1U];
+          dp[x * 4U + 2U] = sp[x * 4U + 2U];
+        }
+        dp[x * 4U + 3U] = alpha[static_cast<std::size_t>(y) * static_cast<std::size_t>(src.width()) +
+                               static_cast<std::size_t>(x)];
+      }
+    }
+    if (const auto depth = std::as_const(doc).color_state().bit_depth; depth != BitDepth::UInt8) {
+      layer_rgba = convert_pixel_buffer_depth(layer_rgba, depth, SampleKind::Color);
+    }
+    set_channel_edit_target(ChannelPanel::RowKind::Composite, 0, false, false);
+    auto anchor = active_id;
+    if (const auto selected_ids = selected_layer_ids(); !selected_ids.empty()) anchor = selected_ids.front();
+    push_undo_snapshot(tr("One-Click Channel Cutout"));
+    Layer layer(doc.allocate_layer_id(), tr("Channel Cutout").toStdString(), std::move(layer_rgba));
+    const auto layer_id = layer.id();
+    layer.set_bounds(Rect{0, 0, doc.width(), doc.height()});
+    insert_layer_after_anchor(doc, std::move(layer), anchor);
+    doc.set_active_layer(layer_id);
+    refresh_layer_list();
+    refresh_layer_controls();
+    canvas_->document_changed();
+    statusBar()->showMessage(tr("Cut out to a new layer"));
+  }
 }
 
 void MainWindow::load_channel_as_selection(ChannelPanel::RowKind kind, ChannelId id, int operation) {

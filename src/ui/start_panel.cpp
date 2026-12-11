@@ -587,8 +587,10 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
 #ifdef Q_OS_WASM
   center_row->addStretch(1);
 #endif
+#ifdef Q_OS_WASM
   center_row->addWidget(column);
   center_row->addStretch(1);
+#endif
 #ifndef Q_OS_WASM
   auto* right = new QVBoxLayout;
   right->addWidget(studio_scale_control(this), 0, Qt::AlignRight);
@@ -613,7 +615,6 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
   capacity->addWidget(usage);
   right->addWidget(scratch);
   right->addStretch();
-  center_row->addLayout(right);
   auto refreshSpace = [spaceLabel, usage] {
     const QString path = scratch_directory();
     const auto volume = scratch_volume(path);
@@ -640,10 +641,79 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
 #ifdef Q_OS_WASM
   content_layout->addLayout(center_row);
 #else
+  // Layout: software intro (left) → release notes (middle) → scratch/scale (right).
+#ifdef Q_OS_WIN32
+  // Windows has no system menu-bar language/theme toggles, so expose them on the welcome
+  // page just above the interface-scale control. macOS intentionally omits both.
+  auto* quick_row = new QHBoxLayout;
+  quick_row->setAlignment(Qt::AlignRight);
+  quick_row->setSpacing(6);
+  auto* language_button = new QToolButton(this);
+  language_button->setObjectName(QStringLiteral("welcomeQuickLanguage"));
+  language_button->setToolButtonStyle(Qt::ToolButtonTextOnly);
+  const auto refresh_language_button = [language_button] {
+    const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+    language_button->setText(zh ? QStringLiteral("中 / EN") : QStringLiteral("EN / 中"));
+    language_button->setToolTip(zh ? QStringLiteral("切换语言（当前：简体中文）")
+                                   : QStringLiteral("Switch language (current: English)"));
+  };
+  refresh_language_button();
+  connect(language_button, &QToolButton::clicked, language_button, [this, refresh_language_button] {
+    const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+    LocalizationManager::instance().set_language(zh ? QStringLiteral("en") : QStringLiteral("zh_CN"));
+    refresh_language_button();
+  });
+  retranslation_callbacks_.push_back(refresh_language_button);
+  quick_row->addWidget(language_button);
+
+  auto* theme_button = new QToolButton(this);
+  theme_button->setObjectName(QStringLiteral("welcomeQuickTheme"));
+  theme_button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+  // macOS-style half-dark / half-light disc; deliberately not theme-recolored.
+  const qreal theme_dpr = devicePixelRatioF();
+  const int theme_side = qRound(20 * theme_dpr);
+  QPixmap theme_pm(theme_side, theme_side);
+  theme_pm.setDevicePixelRatio(theme_dpr);
+  theme_pm.fill(Qt::transparent);
+  {
+    QPainter tp(&theme_pm);
+    tp.setRenderHint(QPainter::Antialiasing);
+    const QRectF disc(1, 1, 18, 18);
+    tp.setPen(QPen(QColor(120, 120, 120), 1));
+    tp.setBrush(QColor(245, 245, 245));
+    tp.drawEllipse(disc);
+    tp.setPen(Qt::NoPen);
+    tp.setBrush(QColor(40, 40, 45));
+    tp.drawPie(disc, 90 * 16, 180 * 16);
+  }
+  theme_button->setIcon(QIcon(theme_pm));
+  const auto refresh_theme_button = [theme_button] {
+    using patchy::ui::ColorSchemePreference;
+    const auto pref = patchy::ui::ThemeManager::instance().preference();
+    const bool dark = pref == ColorSchemePreference::Dark;
+    theme_button->setToolTip(dark ? QStringLiteral("切换到浅色主题")
+                                  : QStringLiteral("切换到深色主题"));
+  };
+  refresh_theme_button();
+  connect(theme_button, &QToolButton::clicked, theme_button, [theme_button, refresh_theme_button] {
+    using patchy::ui::ColorSchemePreference;
+    auto& manager = patchy::ui::ThemeManager::instance();
+    const auto next = manager.preference() == ColorSchemePreference::Dark
+                          ? ColorSchemePreference::Light
+                          : ColorSchemePreference::Dark;
+    manager.set_preference(next, true);
+    refresh_theme_button();
+  });
+  QObject::connect(&patchy::ui::ThemeManager::instance(), &patchy::ui::ThemeManager::color_scheme_changed,
+                   theme_button, refresh_theme_button);
+  quick_row->addWidget(theme_button);
+  right->insertLayout(0, quick_row);
+#endif
   desktop_header_ = new QBoxLayout(QBoxLayout::LeftToRight);
   auto* notes = new WelcomeReleaseNotes(this);
+  desktop_header_->addWidget(column, 5, Qt::AlignTop);
   desktop_header_->addWidget(notes, 5, Qt::AlignTop);
-  desktop_header_->addLayout(center_row, 6);
+  desktop_header_->addLayout(right, 6);
   desktop_header_->setSpacing(ui_text_length(16));
   content_layout->addLayout(desktop_header_);
   retranslation_callbacks_.push_back([notes] { notes->retranslate(); });

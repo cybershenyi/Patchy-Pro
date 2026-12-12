@@ -17519,6 +17519,26 @@ Each item&apos;s own View setting still applies.</source>
         <source>Big Bang</source>
         <translation>Big Bang</translation>
     </message>
+    <message>
+        <source>Quick Mask Options</source>
+        <translation>クイックマスクオプション</translation>
+    </message>
+    <message>
+        <source>Tint the masked areas</source>
+        <translation>マスク範囲に色を付ける</translation>
+    </message>
+    <message>
+        <source>Tint the selected areas</source>
+        <translation>選択範囲に色を付ける</translation>
+    </message>
+    <message>
+        <source>Quick Mask color</source>
+        <translation>クイックマスクの色</translation>
+    </message>
+    <message>
+        <source>Quick Mask Color</source>
+        <translation>クイックマスクの色</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -24267,6 +24287,10 @@ Each item&apos;s own View setting still applies.</source>
     <message>
         <source>Editable boost for muted colors, with temperature and tint</source>
         <translation>編集可能なくすんだ色の強調、色温度と色かぶり補正付き</translation>
+    </message>
+    <message>
+        <source>Choose which areas Quick Mask tints, and the tint&apos;s color and opacity</source>
+        <translation>クイックマスクで色を付ける範囲と、その色と不透明度を選択</translation>
     </message>
 </context>
 <context>
@@ -39234,10 +39258,6 @@ Each item&apos;s own View setting still applies.</source>
         <translation>オーバーレイ:</translation>
     </message>
     <message>
-        <source>Color that shows where you are painting</source>
-        <translation>塗っている場所を示すカラー</translation>
-    </message>
-    <message>
         <source>Opacity of that color</source>
         <translation>そのカラーの不透明度</translation>
     </message>
@@ -39818,6 +39838,62 @@ Y: %2
     <message>
         <source>Ultimate Big Bang</source>
         <translation>Ultimate Big Bang</translation>
+    </message>
+    <message>
+        <source>Selection strength of each stroke</source>
+        <translation>ストロークごとの選択の強さ</translation>
+    </message>
+    <message>
+        <source>Color shown over the selection</source>
+        <translation>選択範囲に重ねて表示する色</translation>
+    </message>
+    <message>
+        <source>Paint black to select, white to mask, or gray for partial selection.</source>
+        <translation>黒で塗ると選択され、白で塗るとマスクされます。グレーで塗ると部分的に選択されます。</translation>
+    </message>
+    <message>
+        <source>Click to toggle Quick Mask. Double-click to open Quick Mask Options.</source>
+        <translation>クリックでクイックマスクを切り替えます。ダブルクリックでクイックマスクオプションを開きます。</translation>
+    </message>
+    <message>
+        <source>Quick Mask O&amp;ptions...</source>
+        <translation>クイックマスクオプション(&amp;P)...</translation>
+    </message>
+    <message>
+        <source>Choose which areas Quick Mask tints, and the tint&apos;s color and opacity</source>
+        <translation>クイックマスクで色を付ける範囲と、その色と不透明度を選択</translation>
+    </message>
+    <message>
+        <source>Quick Mask Options...</source>
+        <translation>クイックマスクオプション...</translation>
+    </message>
+    <message>
+        <source>Which areas Quick Mask tints, and the tint&apos;s color and opacity. Double-clicking the Quick Mask icon in the tool palette opens the same options.</source>
+        <translation>クイックマスクで色を付ける範囲と、その色と不透明度です。ツールパレットのクイックマスクアイコンをダブルクリックしても同じオプションが開きます。</translation>
+    </message>
+    <message>
+        <source>Inner radius:</source>
+        <translation>内側の半径:</translation>
+    </message>
+    <message>
+        <source>Rounds every inner corner of a star by the same radius (0 = sharp corners)</source>
+        <translation>星の内側の角をすべて同じ半径で丸めます（0 = 角を丸めない）</translation>
+    </message>
+    <message>
+        <source>Left curve:</source>
+        <translation>左カーブ:</translation>
+    </message>
+    <message>
+        <source>Bows the side on the left of every star point; below 0 it curves inward</source>
+        <translation>星の各頂点の左側の辺を膨らませます。0 未満では内側に曲がります</translation>
+    </message>
+    <message>
+        <source>Right curve:</source>
+        <translation>右カーブ:</translation>
+    </message>
+    <message>
+        <source>Bows the side on the right of every star point; below 0 it curves inward</source>
+        <translation>星の各頂点の右側の辺を膨らませます。0 未満では内側に曲がります</translation>
     </message>
 </context>
 <context>
@@ -44088,6 +44164,10 @@ Dashed · reference</source>
         <translation>次のファイルをコピーできませんでした：
 %1</translation>
     </message>
+    <message>
+        <source>Drop images anywhere on this page to open them.</source>
+        <translation>画像をこのページのどこかにドロップすると開けます。</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::StatusDocumentInfoLabel</name>
@@ -44337,6 +44417,10 @@ Dashed · reference</source>
     <message>
         <source>Release notes could not be loaded.</source>
         <translation>リリースノートを読み込めませんでした。</translation>
+    </message>
+    <message>
+        <source>Never show again</source>
+        <translation>今後は表示しない</translation>
     </message>
 </context>
 </TS>

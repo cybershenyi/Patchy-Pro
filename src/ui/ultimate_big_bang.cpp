@@ -1,3 +1,4 @@
+#include "ui/studio_text_segments.hpp"
 #include "ui/ultimate_big_bang.hpp"
 #include "ui/big_bang_burst.hpp"
 #include "ui/canvas_widget.hpp"
@@ -12,6 +13,8 @@
 #include <QVariantAnimation>
 #include <QLinearGradient>
 #include <QThread>
+#include <QPointer>
+#include <QSet>
 #include "ui/studio_layout.hpp"
 #include "core/layer_metadata.hpp"
 #include "core/rect_utils.hpp"
@@ -223,26 +226,13 @@ OcrLayerStyle match_bigbang_face(OcrLayerStyle style,const ocr::Line& line,const
   style.contextual_alternates = has_centered_time_colons(source,line,story);
   const QString alias = hint["font"].toString().toLower();
   const bool ios = hint["system"].toString().compare("iOS", Qt::CaseInsensitive) == 0;
-  const bool wechatBody = ios && hint["app"].toString().contains(QStringLiteral("微信")) &&
-      (story.contains(QRegularExpression(QStringLiteral(R"(\d{1,2}\s*[:：]\s*\d{2})"))) ||
-       QRegularExpression(QStringLiteral(R"(^\s*\d{12,}\s*$)")).match(story).hasMatch());
-  if (wechatBody) {
-    style.family = QStringLiteral("mod的苹方+text");
-    style.face = QStringLiteral("Regular");
-    return style;
-  }
+  const auto manual = hint["western"].toString();
   const bool wechatAmount = hint["app"].toString().contains(QStringLiteral("微信")) &&
       amount_pattern().match(story.trimmed()).hasMatch() && story.contains('.');
   const bool mixed = story.contains(QRegularExpression(QStringLiteral(R"(\p{Han})"))) &&
       story.contains(QRegularExpression("[A-Za-z0-9]"));
   const bool alipay = hint["app"].toString().contains(QStringLiteral("支付宝"));
   const QString field = hint["key"].toString();
-  if (ios && alipay && (hint["creationTime"].toBool() ||
-      (alias == "sfdisplay" && (field == "year" || field == "md" || field == "time")))) {
-    style.family = QStringLiteral("mod的苹方+display");
-    style.face = QStringLiteral("Regular");
-    return style;
-  }
   const bool alipayAmount = alipay && amount_pattern().match(story.trimmed()).hasMatch() &&
       (field == "amount" || story.contains('.') || alias.startsWith("ali"));
   const bool specific = alias.startsWith("wc") || alias.startsWith("ali") || wechatAmount || alipayAmount;
@@ -251,11 +241,11 @@ OcrLayerStyle match_bigbang_face(OcrLayerStyle style,const ocr::Line& line,const
       alias == "modpftextregular" || alias == "modpfdisplayregular");
   const auto textFamily = QStringLiteral("mod的苹方+text");
   const auto displayFamily = QStringLiteral("mod的苹方+display");
-  if (iosBody) {
-    style.family = textFamily;
+  const bool western = story.contains(QRegularExpression("[A-Za-z0-9]"));
+  if (iosBody && !western) {
+    style.family = alias.contains("display") ? displayFamily : textFamily;
     style.face = QStringLiteral("Regular");
-    if (alias == "sfdisplay" || alias == "modpfdisplayregular") { style.family = displayFamily; return style; }
-    if (alias == "sftext" || alias == "modpftextregular" || !story.contains(QRegularExpression("[0-9]"))) return style;
+    return style;
   }
   const auto b=line.box;
   auto sample=source.copy(QRectF(b.x,b.y,b.width,b.height).toAlignedRect().intersected(source.rect()));
@@ -317,7 +307,60 @@ OcrLayerStyle match_bigbang_face(OcrLayerStyle style,const ocr::Line& line,const
       if (preferred.isEmpty()) style.missingFont = names.front();
     }
   }
-  if (iosBody) preferred = {textFamily, displayFamily};
+  if (iosBody) preferred = {"SF Pro Text","SF Pro Display",textFamily,displayFamily};
+  if (western && !manual.isEmpty()) {
+    if (installed.contains(manual)) preferred = {manual};
+    else style.missingFont=manual;
+  }
+  // Compare the whole line with a shared baseline. A gap is measured in
+  // hundredths of an em, independently of tracking within each segment.
+  if (mixed && !line.vertical && story.size()<=120) {
+    const auto parts=studio_segments(story);
+    const bool hasGap=std::any_of(parts.begin(),parts.end(),[](auto p){return p.addGap;});
+    const QString han=preferred.size()==1 && manual.isEmpty() && !ios ? preferred.front() :
+        installed.contains("PingFang SC") ? QStringLiteral("PingFang SC") : style.family;
+    QStringList choices{han};
+    if (ios || system.isEmpty()) choices << "SF Pro Text" << "SF Pro Display";
+    if (installed.contains(manual)) choices={manual};
+    double lowest=1e20;
+    for(const auto& latin:choices) {
+      if(!installed.contains(latin))continue;
+      for(const auto& weight: {QStringLiteral("Regular"),QStringLiteral("Medium")}) {
+        QFont cn=QFontDatabase::font(han,weight,36),en=QFontDatabase::font(latin,weight,36);
+        cn.setPixelSize(40);en.setPixelSize(40);
+        for(int gap=0; gap<=(hasGap?100:0);gap+=5) {
+          QImage mask(40+int(story.size())*(40+gap*40/100+4),84,QImage::Format_RGB32);
+          mask.fill(Qt::black); // color-literal-ok: binary glyph mask
+          QPainter painter(&mask);
+          painter.setPen(Qt::white); // color-literal-ok: binary glyph mask
+          double x=6;
+          for(auto part:parts) {
+            if(part.addGap)x+=gap*.4;
+            const auto value=story.mid(part.start,part.length);
+            const auto& font=part.western?en:cn;
+            painter.setFont(font);
+            painter.drawText(QPointF(x,59),value);
+            x+=QFontMetricsF(font).horizontalAdvance(value);
+          }
+          painter.end();
+          const auto ink=mask_bounds(mask);
+          if(ink.isEmpty())continue;
+          auto model=mask.copy(ink).scaled(wanted.size(),Qt::IgnoreAspectRatio,Qt::SmoothTransformation);
+          double cost=48.*wanted.width()*wanted.height()*std::abs(std::log(
+              double(ink.width())*bounds.height()/(ink.height()*bounds.width())));
+          for(int y=0;y<wanted.height();++y)for(int u=0;u<wanted.width();++u)
+            cost+=std::abs(qGray(wanted.pixel(u,y))-qGray(model.pixel(u,y)));
+          if(cost<lowest) {
+            lowest=cost;
+            style.family=han;style.face=weight;
+            style.westernFamily=latin;style.westernFace=weight;
+            style.mixedSpacingPercent=gap;
+          }
+        }
+      }
+    }
+    if(!style.westernFamily.isEmpty())return style;
+  }
   if(!preferred.isEmpty())families=preferred;
   families.removeDuplicates();
   double best=1e20;
@@ -462,6 +505,9 @@ public:
   ocr::Result fields;
   QJsonArray hints;
   QRect avatarBox;
+  QSet<int> checked;
+  std::function<void(int)> toggle;
+  QString contextApp,contextSystem;
   static QString sourceKey(const ocr::Line& l) {
     return QString::number(qRound(l.box.x))+"-"+QString::number(qRound(l.box.y))+"-"+QString::fromStdString(l.text);
   }
@@ -510,6 +556,17 @@ protected:
       painter.drawEllipse(r);
     }
     for (const auto& line : fields.lines) {
+      if(toggle){
+        const auto& b=line.box;
+        QRectF area(canvas_->widget_position_f({b.x,b.y}),canvas_->widget_position_f({b.x+b.width,b.y+b.height}));
+        const bool on=checked.contains(int(&line-fields.lines.data()));
+        painter.save();
+        painter.setPen(QPen(on?QColor("#52f3ce"):QColor("#bab0f0"),1.4));
+        if(on)painter.setBrush(QColor(54,233,190,55));
+        painter.drawRoundedRect(area.normalized().adjusted(-2,-2,2,2),4,4);
+        painter.restore();
+        continue;
+      }
       const auto& a=line.quad[3];
       const auto& b=line.quad[2];
       QPointF start = canvas_->widget_position_f({a.x,a.y});
@@ -537,6 +594,10 @@ protected:
   bool eventFilter(QObject* object,QEvent* event) override {
     if (object != canvas_) return false;
     if (event->type()==QEvent::Resize) setGeometry(canvas_->rect());
+    if(toggle && (event->type()==QEvent::MouseButtonPress || event->type()==QEvent::MouseButtonDblClick)){
+      auto* mouse=static_cast<QMouseEvent*>(event);
+      if(mouse->button()==Qt::LeftButton && press(mouse->position(),event->type()==QEvent::MouseButtonPress))return true;
+    }
     if (event->type()==QEvent::Paint) {
       const auto origin=canvas_->widget_position_f({0,0});
       const auto axis=canvas_->widget_position_f({10,0});
@@ -547,11 +608,12 @@ protected:
 public:
   bool press(QPointF position, bool edit = true) {
     const auto point = canvas_->document_point_for_widget_position(position);
-    if (avatarBox.contains(point.toPoint())) { if (edit) avatar_(avatarBox); return true; }
+    if (!toggle && avatarBox.contains(point.toPoint())) { if (edit) avatar_(avatarBox); return true; }
     for (const auto& line : fields.lines) {
       const auto& b = line.box;
       if (QRectF(b.x,b.y,b.width,b.height).adjusted(-1,-1,1,1).contains(point)) {
         if (!edit) return true;
+        if(toggle){toggle(int(&line-fields.lines.data()));return true;}
         const auto hint=fieldHint(line);
         auto fitted=line;
         if (hint["calibratedBounds"].toBool()) {
@@ -567,7 +629,37 @@ public:
     }
     return false;
   }
-private:
+  FieldReview review(bool limited) {
+    FieldReview r;
+    r.limited=limited;
+    r.system=contextSystem;
+    r.page=contextApp;
+    if(!hints.isEmpty()){
+      auto profile=hints.first().toObject();
+      r.device=profile["device"].toString();
+      if(!profile["layout"].toString().isEmpty())r.page=profile["layout"].toString();
+    }
+    if(r.device.isEmpty())r.device=r.system=="iOS"?"iPhone":r.system;
+    for(const auto& line:fields.lines)r.labels<<QString::fromStdString(line.text);
+    QPointer<FieldGuides> safe(this);
+    r.highlight=[safe](int index,bool on){
+      if(!safe)return;
+      if(on)safe->checked.insert(index);else safe->checked.remove(index);
+      safe->update();
+    };
+    r.apply=[safe](int i,const QJsonObject& options){
+      if(!safe||i<0||i>=int(safe->fields.lines.size()))return false;
+      auto line=safe->fields.lines[i];
+      auto hint=safe->fieldHint(line);
+      for(auto it=options.begin();it!=options.end();++it)hint[it.key()]=it.value();
+      if(hint["calibratedBounds"].toBool()&&!options["limited"].toBool()){
+        line.box={hint["x"].toDouble(),hint["y"].toDouble(),hint["w"].toDouble(),hint["h"].toDouble()};
+        line.quad=ocr::quad_from_box(line.box);line.angle_degrees=0.;line.words.clear();
+      }
+      return safe->edit_(line,safe->pixels_,hint);
+    };
+    return r;
+  }
   QJsonObject fieldHint(const ocr::Line& line) const {
     const auto& b = line.box;
     QJsonObject hint;
@@ -618,6 +710,8 @@ private:
         }
       }
     }
+    if(hint["app"].toString().isEmpty())hint["app"]=contextApp;
+    if(hint["system"].toString().isEmpty())hint["system"]=contextSystem;
     const auto key=sourceKey(line);
     hint["sourceKey"]=key;
     if(orderDate.contains(key))hint["orderFor"]=orderDate.value(key);
@@ -648,10 +742,35 @@ bool press_bigbang_field(CanvasWidget* canvas, QPointF position, bool edit) {
   return guides && guides->press(position, edit);
 }
 void scan_editable_fields(CanvasWidget* canvas,QImage image,const QString& path,RecognizedFieldEdit edit,
-                          std::function<void(QString)> status, std::function<void(QRect)> avatar) {
+                          std::function<void(QString)> status, std::function<void(QRect)> avatar, ReviewReady ready,std::function<void(int)> toggle) {
   if (auto* prior=canvas->findChild<QWidget*>("ultimateBigBangGuides")) delete prior;
   auto* guides=new FieldGuides(canvas,image,std::move(edit),std::move(avatar));
-  struct Scan { ocr::Result result; QString error; QJsonArray hints; QRect avatar; };
+  guides->toggle=std::move(toggle);
+  const bool limited=ready && canvas->has_selection();
+  const QRect region=limited?canvas->selected_document_rect().value_or(QRect()).intersected(image.rect()):image.rect();
+  // Vision drops alpha on some inputs. Flatten the recognition copy only,
+  // keeping original pixels for document comparison and editing.
+  auto onPaper=[](const QImage& src){
+    if(!src.hasAlphaChannel())return src;
+    QImage paper(src.size(),QImage::Format_RGB32);
+    paper.fill(Qt::white); // color-literal-ok: OCR paper
+    QPainter p(&paper);
+    p.drawImage(0,0,src);
+    p.end();
+    return paper;
+  };
+  QImage crop;
+  if(limited && !region.isEmpty()){
+    crop=onPaper(image.copy(region)).convertToFormat(QImage::Format_RGB32);
+    const auto mask=canvas->selection_coverage_buffer(region);
+    if(!mask.empty()){
+      for(int y=0;y<region.height();++y){
+        auto* dst=reinterpret_cast<QRgb*>(crop.scanLine(y));
+        for(int x=0;x<region.width();++x)if(!mask.row(y)[x])dst[x]=qRgb(255,255,255);
+      }
+    }
+  }
+  struct Scan { ocr::Result subset,result; QString error; QJsonArray hints; QRect avatar; };
   auto scan=std::make_shared<Scan>();
 #ifndef Q_OS_MACOS
   auto choice=resolve_ocr_choice({}, {}, &scan->error);
@@ -662,10 +781,15 @@ void scan_editable_fields(CanvasWidget* canvas,QImage image,const QString& path,
     try {
       scan->avatar=bigbang_avatar(image);
 #ifdef Q_OS_MACOS
-      scan->result=mac_ocr_fields(image,&scan->error);
+      scan->result=mac_ocr_fields(onPaper(image),&scan->error);
+      if(!crop.isNull()){
+        scan->error.clear();
+        scan->subset=recognition_in_document(mac_ocr_fields(crop,&scan->error),region.topLeft());
+      }
 #else
       ocr::Cancel cancel;
       scan->result=recognize_on_worker(choice.engine,choice.language,image,cancel,[]{});
+      if(!crop.isNull())scan->subset=recognition_in_document(recognize_on_worker(choice.engine,choice.language,crop,cancel,[]{}),region.topLeft());
 #endif
 #ifdef PATCHY_HAS_BIGBANG_TRAINING
       QFile profiles(":/patchy/training/fields.json");
@@ -682,12 +806,26 @@ void scan_editable_fields(CanvasWidget* canvas,QImage image,const QString& path,
   QObject::connect(worker,&QThread::finished,guides,[=] {
     guides->fields=std::move(scan->result);
     guides->hints=std::move(scan->hints);
-    if (scan->error.isEmpty() && !guides->fields.lines.empty()) guides->reveal(image.rect(),false);
-    guides->avatarBox=scan->avatar;
+    if(!guides->fields.lines.empty()){
+      auto meta=guides->fieldHint(guides->fields.lines.front());
+      guides->contextApp=meta["app"].toString();
+      guides->contextSystem=meta["system"].toString();
+      for(const auto& line:guides->fields.lines){
+        const auto label=QString::fromStdString(line.text);
+        if(label.contains("通话记录")||label.contains("通话详情"))guides->contextApp="通话记录";
+        if(label.contains("账单详情"))guides->contextApp="账单详情";
+      }
+    }
+    if(limited)guides->fields=std::move(scan->subset);
+    if(!scan->error.isEmpty())guides->fields.lines.clear();
+    if (scan->error.isEmpty() && !guides->fields.lines.empty()) guides->reveal(region,false);
+    if(!limited)guides->avatarBox=scan->avatar;
     guides->linkDates();
     guides->update();
+    if(ready)ready(guides->review(limited));
     if (!scan->error.isEmpty()) status(scan->error);
     else if (guides->fields.lines.empty()) status(message("No text found","没有识别到文字"));
+    else if(ready)status(message("%1 suggestions · select text to create layers","%1 项建议 · 点选文字后生成图层").arg(guides->fields.lines.size()));
     else status(message("%1 fields · double-click underlined text to edit","识别到 %1 处文字 · 双击浅绿色下划线编辑").arg(guides->fields.lines.size()));
   });
   QObject::connect(worker,&QThread::finished,worker,&QObject::deleteLater);

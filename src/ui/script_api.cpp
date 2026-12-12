@@ -1,3 +1,4 @@
+#include "ui/studio_paragraph_info.hpp"
 // The JS API wrapper objects (docs/scripting.md). Everything resolves through
 // ScriptEngineHost services by session id + LayerId on every call: wrappers
 // survive across event-loop turns while layers get deleted and the layers
@@ -1220,6 +1221,21 @@ QJSValue ScriptLayerObject::text_paragraph() const {
   object.setProperty(QStringLiteral("endIndent"), metrics.end_indent.value_or(0.0));
   object.setProperty(QStringLiteral("spaceBefore"), metrics.space_before.value_or(0.0));
   object.setProperty(QStringLiteral("spaceAfter"), metrics.space_after.value_or(0.0));
+  if(const auto* doc=host_.session_document_const(session_id_)) {
+    if(const auto* textLayer=doc->find_layer(layer_id_)){
+      const auto &meta=textLayer->metadata();
+      auto field=[&](const char* key){
+        auto it=meta.find(key);return it==meta.end()?QString():QString::fromStdString(it->second);
+      };
+      const auto paragraphs=studio_paragraph_info(field(kLayerMetadataTextParagraphRuns),field(kLayerMetadataText));
+      object.setProperty(QStringLiteral("paragraphs"),host_.engine()->toScriptValue(paragraphs.toVariantList()));
+      const int gap=paragraphs.first().toObject()["mixedSpacingPercent"].toInt();
+      const bool uniform=std::all_of(paragraphs.begin(),paragraphs.end(),[gap](const QJsonValue& row){
+        return row.toObject()["mixedSpacingPercent"].toInt()==gap;
+      });
+      object.setProperty(QStringLiteral("mixedSpacingPercent"),uniform?QJSValue(gap):QJSValue(QJSValue::NullValue));
+    }
+  }
   return object;
 }
 

@@ -3129,9 +3129,10 @@ void MainWindow::load_tool_settings() {
   canvas_->set_quick_select_sample_all_layers(
       settings.value(QStringLiteral("tools/quickSelectSampleAllLayers"), canvas_->quick_select_sample_all_layers())
           .toBool());
-  // Selection Brush (GitHub issue 801): Size, Hardness and the stroke tint.
+  // Selection Brush (GitHub issue 801): Size, Hardness, Opacity and the selection tint.
   canvas_->set_selection_brush_size(stored_int(settings, "tools/selectionBrushSize", canvas_->selection_brush_size(),
                                                patchy::kMinSelectionBrushSize, patchy::kMaxSelectionBrushSize));
+  canvas_->set_selection_brush_opacity(stored_int(settings, "tools/selectionBrushOpacity", 100, 0, 100));
   canvas_->set_selection_brush_hardness(
       stored_int(settings, "tools/selectionBrushHardness", canvas_->selection_brush_hardness(), 0, 100));
   {
@@ -3614,17 +3615,29 @@ void MainWindow::load_tool_settings() {
     sides->setValue(
         std::clamp(settings.value(QStringLiteral("tools/polygonSides"), sides->value()).toInt(), 3, 100));
     canvas_->set_polygon_sides(sides->value());
+    current_polygon_sides_ = canvas_->polygon_sides();
   }
   if (auto* inset = findChild<QSpinBox*>(QStringLiteral("polygonStarInsetSpin")); inset != nullptr) {
     QSignalBlocker blocker(inset);
     inset->setValue(std::clamp(
         settings.value(QStringLiteral("tools/polygonStarInset"), inset->value()).toInt(), 0, 99));
     canvas_->set_polygon_star_inset(inset->value());
+    current_polygon_star_inset_ = canvas_->polygon_star_inset();
   }
   // The Polygon tool's Corner radius (GitHub #798), kept like the Rectangle's Radius.
   canvas_->set_polygon_corner_radius(
       settings.value(QStringLiteral("tools/polygonCornerRadius"), canvas_->polygon_corner_radius()).toInt());
   current_polygon_corner_radius_ = canvas_->polygon_corner_radius();
+  // A star's Inner radius and curves (GitHub #820): kept like the Radius; they have no bar field.
+  canvas_->set_polygon_inner_radius(
+      settings.value(QStringLiteral("tools/polygonInnerRadius"), canvas_->polygon_inner_radius()).toInt());
+  canvas_->set_polygon_left_curve(
+      settings.value(QStringLiteral("tools/polygonLeftCurve"), canvas_->polygon_left_curve()).toInt());
+  canvas_->set_polygon_right_curve(
+      settings.value(QStringLiteral("tools/polygonRightCurve"), canvas_->polygon_right_curve()).toInt());
+  current_polygon_inner_radius_ = canvas_->polygon_inner_radius();
+  current_polygon_left_curve_ = canvas_->polygon_left_curve();
+  current_polygon_right_curve_ = canvas_->polygon_right_curve();
   if (auto* corner_radius = findChild<QSpinBox*>(QStringLiteral("polygonCornerRadiusSpin"));
       corner_radius != nullptr) {
     QSignalBlocker blocker(corner_radius);
@@ -4082,6 +4095,7 @@ void MainWindow::save_tool_settings() const {
   }
   settings.setValue(QStringLiteral("tools/quickSelectSize"), canvas_->quick_select_size());
   settings.setValue(QStringLiteral("tools/selectionBrushSize"), canvas_->selection_brush_size());
+  settings.setValue(QStringLiteral("tools/selectionBrushOpacity"), canvas_->selection_brush_opacity());
   settings.setValue(QStringLiteral("tools/selectionBrushHardness"), canvas_->selection_brush_hardness());
   settings.setValue(QStringLiteral("tools/selectionBrushOverlayColor"),
                     canvas_->selection_brush_overlay_color().name(QColor::HexRgb));
@@ -4237,13 +4251,14 @@ void MainWindow::save_tool_settings() const {
   }
   settings.setValue(QStringLiteral("tools/lineArrowStart"), current_line_arrow_start_);
   settings.setValue(QStringLiteral("tools/lineArrowEnd"), current_line_arrow_end_);
-  if (auto* sides = findChild<QSpinBox*>(QStringLiteral("polygonSidesSpin")); sides != nullptr) {
-    settings.setValue(QStringLiteral("tools/polygonSides"), sides->value());
-  }
-  if (auto* inset = findChild<QSpinBox*>(QStringLiteral("polygonStarInsetSpin")); inset != nullptr) {
-    settings.setValue(QStringLiteral("tools/polygonStarInset"), inset->value());
-  }
+  // The tool's own settings, from the canvas: the fields may be showing a selected polygon's
+  // values (GitHub #810).
+  settings.setValue(QStringLiteral("tools/polygonSides"), canvas_->polygon_sides());
+  settings.setValue(QStringLiteral("tools/polygonStarInset"), canvas_->polygon_star_inset());
   settings.setValue(QStringLiteral("tools/polygonCornerRadius"), canvas_->polygon_corner_radius());
+  settings.setValue(QStringLiteral("tools/polygonInnerRadius"), canvas_->polygon_inner_radius());
+  settings.setValue(QStringLiteral("tools/polygonLeftCurve"), canvas_->polygon_left_curve());
+  settings.setValue(QStringLiteral("tools/polygonRightCurve"), canvas_->polygon_right_curve());
   if (custom_shape_combo_ != nullptr) {
     settings.setValue(QStringLiteral("tools/customShapeId"),
                       custom_shape_combo_->currentData().toString());
@@ -4293,6 +4308,7 @@ void MainWindow::stash_active_brush_settings() {
   current_zoom_tool_zooms_out_ = canvas_->zoom_tool_zooms_out();
   current_quick_select_size_ = canvas_->quick_select_size();
   current_selection_brush_size_ = canvas_->selection_brush_size();
+  current_selection_brush_opacity_ = canvas_->selection_brush_opacity();
   current_selection_brush_hardness_ = canvas_->selection_brush_hardness();
   current_selection_brush_overlay_color_ = canvas_->selection_brush_overlay_color();
   current_selection_brush_overlay_opacity_ = canvas_->selection_brush_overlay_opacity();
@@ -4303,6 +4319,9 @@ void MainWindow::stash_active_brush_settings() {
   current_polygon_sides_ = canvas_->polygon_sides();
   current_polygon_star_inset_ = canvas_->polygon_star_inset();
   current_polygon_corner_radius_ = canvas_->polygon_corner_radius();
+  current_polygon_inner_radius_ = canvas_->polygon_inner_radius();
+  current_polygon_left_curve_ = canvas_->polygon_left_curve();
+  current_polygon_right_curve_ = canvas_->polygon_right_curve();
   active_stored_brush_settings() =
       BrushToolSettings{canvas_->brush_size(), canvas_->brush_opacity(), canvas_->brush_flow(),
                         canvas_->brush_softness(), canvas_->brush_build_up()};
@@ -4614,15 +4633,27 @@ void MainWindow::sync_selection_brush_controls() {
   if (canvas_ == nullptr) {
     return;
   }
-  if (auto* spin = findChild<QSpinBox*>(QStringLiteral("selectionBrushSizeSpin")); spin != nullptr) {
+  if (auto* spin = find_options_bar_child<QSpinBox*>(options_flow_container_, *this,
+                                                     QStringLiteral("selectionBrushSizeSpin"));
+      spin != nullptr) {
     QSignalBlocker blocker(spin);
     spin->setValue(canvas_->selection_brush_size());
   }
-  if (auto* slider = findChild<QSlider*>(QStringLiteral("selectionBrushSizeSlider")); slider != nullptr) {
+  if (auto* slider = find_options_bar_child<QSlider*>(options_flow_container_, *this,
+                                                      QStringLiteral("selectionBrushSizeSlider"));
+      slider != nullptr) {
     QSignalBlocker blocker(slider);
     set_slider_to_value(*slider, canvas_->selection_brush_size());
   }
-  if (auto* spin = findChild<QSpinBox*>(QStringLiteral("selectionBrushHardnessSpin")); spin != nullptr) {
+  if (auto* spin = find_options_bar_child<QSpinBox*>(options_flow_container_, *this,
+                                                     QStringLiteral("selectionBrushOpacitySpin"));
+      spin != nullptr) {
+    const QSignalBlocker blocker(spin);
+    spin->setValue(canvas_->selection_brush_opacity());
+  }
+  if (auto* spin = find_options_bar_child<QSpinBox*>(options_flow_container_, *this,
+                                                     QStringLiteral("selectionBrushHardnessSpin"));
+      spin != nullptr) {
     QSignalBlocker blocker(spin);
     spin->setValue(canvas_->selection_brush_hardness());
   }
@@ -5239,7 +5270,8 @@ void MainWindow::refresh_options_bar() {
     const QSignalBlocker blocker(pattern_stamp_aligned_check_);
     pattern_stamp_aligned_check_->setChecked(current_pattern_stamp_aligned_);
   }
-  if (auto* healing_diffusion = findChild<QSpinBox*>(QStringLiteral("healingDiffusionSpin"));
+  if (auto* healing_diffusion = find_options_bar_child<QSpinBox*>(options_flow_container_, *this,
+                                                                  QStringLiteral("healingDiffusionSpin"));
       healing_diffusion != nullptr) {
     QSignalBlocker blocker(healing_diffusion);
     healing_diffusion->setValue(current_healing_diffusion_);
@@ -5329,24 +5361,34 @@ void MainWindow::refresh_options_bar() {
     quick_select_enhance_edge_check_->setChecked(canvas_->quick_select_enhance_edge());
   }
   if (canvas_ != nullptr) {
-    if (auto* spin = findChild<QSpinBox*>(QStringLiteral("quickSelectSizeSpin")); spin != nullptr) {
+    if (auto* spin = find_options_bar_child<QSpinBox*>(options_flow_container_, *this,
+                                                       QStringLiteral("quickSelectSizeSpin"));
+        spin != nullptr) {
       QSignalBlocker blocker(spin);
       spin->setValue(canvas_->quick_select_size());
     }
-    if (auto* slider = findChild<QSlider*>(QStringLiteral("quickSelectSizeSlider")); slider != nullptr) {
+    if (auto* slider = find_options_bar_child<QSlider*>(options_flow_container_, *this,
+                                                        QStringLiteral("quickSelectSizeSlider"));
+        slider != nullptr) {
       QSignalBlocker blocker(slider);
       set_slider_to_value(*slider, canvas_->quick_select_size());
     }
     sync_selection_brush_controls();
-    if (auto* spin = findChild<QSpinBox*>(QStringLiteral("magneticLassoWidthSpin")); spin != nullptr) {
+    if (auto* spin = find_options_bar_child<QSpinBox*>(options_flow_container_, *this,
+                                                       QStringLiteral("magneticLassoWidthSpin"));
+        spin != nullptr) {
       QSignalBlocker blocker(spin);
       spin->setValue(canvas_->magnetic_lasso_width());
     }
-    if (auto* spin = findChild<QSpinBox*>(QStringLiteral("magneticLassoContrastSpin")); spin != nullptr) {
+    if (auto* spin = find_options_bar_child<QSpinBox*>(options_flow_container_, *this,
+                                                       QStringLiteral("magneticLassoContrastSpin"));
+        spin != nullptr) {
       QSignalBlocker blocker(spin);
       spin->setValue(canvas_->magnetic_lasso_edge_contrast());
     }
-    if (auto* spin = findChild<QSpinBox*>(QStringLiteral("magneticLassoFrequencySpin")); spin != nullptr) {
+    if (auto* spin = find_options_bar_child<QSpinBox*>(options_flow_container_, *this,
+                                                       QStringLiteral("magneticLassoFrequencySpin"));
+        spin != nullptr) {
       QSignalBlocker blocker(spin);
       spin->setValue(canvas_->magnetic_lasso_frequency());
     }
@@ -5355,11 +5397,10 @@ void MainWindow::refresh_options_bar() {
   if (canvas_ != nullptr) {
     for (const auto& [name, value] : {
              std::pair{"fillOpacitySpin", canvas_->fill_opacity()},
-             std::pair{"fillSoftnessSpin", canvas_->fill_softness()},
-             std::pair{"polygonSidesSpin", canvas_->polygon_sides()},
-             std::pair{"polygonStarInsetSpin", canvas_->polygon_star_inset()},
-             std::pair{"polygonCornerRadiusSpin", canvas_->polygon_corner_radius()}}) {
-      if (auto* spin = findChild<QSpinBox*>(QString::fromLatin1(name)); spin != nullptr) {
+             std::pair{"fillSoftnessSpin", canvas_->fill_softness()}}) {
+      if (auto* spin = find_options_bar_child<QSpinBox*>(options_flow_container_, *this,
+                                                         QString::fromLatin1(name));
+          spin != nullptr) {
         const QSignalBlocker blocker(spin);
         spin->setValue(value);
       }
@@ -5367,11 +5408,15 @@ void MainWindow::refresh_options_bar() {
     for (const auto& [name, value] : {
              std::pair{"fillOpacitySlider", canvas_->fill_opacity()},
              std::pair{"fillSoftnessSlider", canvas_->fill_softness()}}) {
-      if (auto* slider = findChild<QSlider*>(QString::fromLatin1(name)); slider != nullptr) {
+      if (auto* slider = find_options_bar_child<QSlider*>(options_flow_container_, *this,
+                                                          QString::fromLatin1(name));
+          slider != nullptr) {
         const QSignalBlocker blocker(slider);
         slider->setValue(value);
       }
     }
+    // Sides, Star inset and Radius: the selected live polygon's, else the tool's own.
+    sync_polygon_options_from_selection();
   }
   // Show the active tool's stored combine mode. The temporary Shift/Alt override
   // is applied live from the canvas's key event filter (see
@@ -5422,11 +5467,15 @@ void MainWindow::apply_selection_edge_settings_for_tool(CanvasTool tool) {
     canvas_->set_selection_feather_radius(current_selection_feather_radius_);
     canvas_->set_selection_antialias(current_selection_antialias_);
   }
-  if (auto* feather = findChild<QSpinBox*>(QStringLiteral("selectionFeatherSpin")); feather != nullptr) {
+  if (auto* feather = find_options_bar_child<QSpinBox*>(options_flow_container_, *this,
+                                                        QStringLiteral("selectionFeatherSpin"));
+      feather != nullptr) {
     const QSignalBlocker blocker(feather);
     feather->setValue(current_selection_feather_radius_);
   }
-  if (auto* anti_alias = findChild<QCheckBox*>(QStringLiteral("selectionAntiAliasCheck")); anti_alias != nullptr) {
+  if (auto* anti_alias = find_options_bar_child<QCheckBox*>(options_flow_container_, *this,
+                                                            QStringLiteral("selectionAntiAliasCheck"));
+      anti_alias != nullptr) {
     const QSignalBlocker blocker(anti_alias);
     anti_alias->setChecked(current_selection_antialias_);
   }
@@ -5460,31 +5509,42 @@ void MainWindow::sync_brush_controls_from_canvas() {
     brush_mode_combo_->setCurrentIndex(
         std::max(0, brush_mode_combo_->findData(paint_mode_item_data(canvas_->brush_paint_mode()))));
   }
-  if (auto* brush_size = findChild<QSpinBox*>(QStringLiteral("brushSizeSpin")); brush_size != nullptr) {
+  if (auto* brush_size = find_options_bar_child<QSpinBox*>(options_flow_container_, *this,
+                                                           QStringLiteral("brushSizeSpin"));
+      brush_size != nullptr) {
     QSignalBlocker blocker(brush_size);
     brush_size->setValue(canvas_->brush_size());
   }
-  if (auto* brush_size_slider = findChild<QSlider*>(QStringLiteral("brushSizeSlider"));
+  if (auto* brush_size_slider = find_options_bar_child<QSlider*>(options_flow_container_, *this,
+                                                                 QStringLiteral("brushSizeSlider"));
       brush_size_slider != nullptr) {
     QSignalBlocker blocker(brush_size_slider);
     set_slider_to_value(*brush_size_slider, canvas_->brush_size());
   }
   // The Alt+right-drag size gesture on Quick Select (GitHub issue 428).
-  if (auto* spin = findChild<QSpinBox*>(QStringLiteral("quickSelectSizeSpin")); spin != nullptr) {
+  if (auto* spin = find_options_bar_child<QSpinBox*>(options_flow_container_, *this,
+                                                     QStringLiteral("quickSelectSizeSpin"));
+      spin != nullptr) {
     QSignalBlocker blocker(spin);
     spin->setValue(canvas_->quick_select_size());
   }
-  if (auto* slider = findChild<QSlider*>(QStringLiteral("quickSelectSizeSlider")); slider != nullptr) {
+  if (auto* slider = find_options_bar_child<QSlider*>(options_flow_container_, *this,
+                                                      QStringLiteral("quickSelectSizeSlider"));
+      slider != nullptr) {
     QSignalBlocker blocker(slider);
     set_slider_to_value(*slider, canvas_->quick_select_size());
   }
   // And on the Selection Brush, where the gesture also sets Hardness (GitHub issue 801).
   sync_selection_brush_controls();
-  if (auto* brush_opacity = findChild<QSpinBox*>(QStringLiteral("brushOpacitySpin")); brush_opacity != nullptr) {
+  if (auto* brush_opacity = find_options_bar_child<QSpinBox*>(options_flow_container_, *this,
+                                                              QStringLiteral("brushOpacitySpin"));
+      brush_opacity != nullptr) {
     QSignalBlocker blocker(brush_opacity);
     brush_opacity->setValue(canvas_->brush_opacity());
   }
-  if (auto* brush_flow = findChild<QSpinBox*>(QStringLiteral("brushFlowSpin")); brush_flow != nullptr) {
+  if (auto* brush_flow = find_options_bar_child<QSpinBox*>(options_flow_container_, *this,
+                                                           QStringLiteral("brushFlowSpin"));
+      brush_flow != nullptr) {
     QSignalBlocker blocker(brush_flow);
     brush_flow->setValue(canvas_->brush_flow());
   }
@@ -5493,13 +5553,16 @@ void MainWindow::sync_brush_controls_from_canvas() {
     QSignalBlocker blocker(smudge_strength_spin_);
     smudge_strength_spin_->setValue(current_smudge_strength_);
   }
-  if (auto* brush_airbrush = findChild<QCheckBox*>(QStringLiteral("brushAirbrushCheck"));
+  if (auto* brush_airbrush = find_options_bar_child<QCheckBox*>(options_flow_container_, *this,
+                                                                QStringLiteral("brushAirbrushCheck"));
       brush_airbrush != nullptr) {
     QSignalBlocker blocker(brush_airbrush);
     brush_airbrush->setChecked(canvas_->brush_build_up());
   }
   const auto sync_mixer_spin = [this](const char* object_name, int value) {
-    if (auto* spin = findChild<QSpinBox*>(QString::fromLatin1(object_name)); spin != nullptr) {
+    if (auto* spin = find_options_bar_child<QSpinBox*>(options_flow_container_, *this,
+                                                       QString::fromLatin1(object_name));
+        spin != nullptr) {
       QSignalBlocker blocker(spin);
       spin->setValue(value);
     }
@@ -5510,11 +5573,15 @@ void MainWindow::sync_brush_controls_from_canvas() {
   sync_mixer_spin("mixerFlowSpin", current_mixer_flow_);
   // Blocked setValue skips the live wet->mix-enable and combo-derive
   // connections; re-derive both here.
-  if (auto* mixer_mix = findChild<QSpinBox*>(QStringLiteral("mixerMixSpin")); mixer_mix != nullptr) {
+  if (auto* mixer_mix = find_options_bar_child<QSpinBox*>(options_flow_container_, *this,
+                                                          QStringLiteral("mixerMixSpin"));
+      mixer_mix != nullptr) {
     mixer_mix->setEnabled(current_mixer_wet_ > 0);
   }
   sync_mixer_combination_combo();
-  if (auto* brush_softness = findChild<QSpinBox*>(QStringLiteral("brushSoftnessSpin")); brush_softness != nullptr) {
+  if (auto* brush_softness = find_options_bar_child<QSpinBox*>(options_flow_container_, *this,
+                                                               QStringLiteral("brushSoftnessSpin"));
+      brush_softness != nullptr) {
     QSignalBlocker blocker(brush_softness);
     brush_softness->setValue(100 - canvas_->brush_softness());
   }
@@ -5522,7 +5589,8 @@ void MainWindow::sync_brush_controls_from_canvas() {
   if (shape_pixel_options_ != nullptr) {
     shape_pixel_options_->sync_brush_fields(*canvas_);
   }
-  if (auto* brush_smoothing = findChild<QSpinBox*>(QStringLiteral("brushSmoothingSpin"));
+  if (auto* brush_smoothing = find_options_bar_child<QSpinBox*>(options_flow_container_, *this,
+                                                                QStringLiteral("brushSmoothingSpin"));
       brush_smoothing != nullptr) {
     QSignalBlocker blocker(brush_smoothing);
     brush_smoothing->setValue(canvas_->brush_smoothing());

@@ -5039,7 +5039,8 @@ void MainWindow::begin_deferred_panel_refreshes() {
   ++panel_refresh_deferral_depth_;
 }
 
-void MainWindow::end_deferred_panel_refreshes(bool retire_automation_rows) {
+void MainWindow::end_deferred_panel_refreshes(bool retire_automation_rows,
+                                              const std::vector<LayerId>* changed_rows) {
   if (panel_refresh_deferral_depth_ <= 0 || --panel_refresh_deferral_depth_ > 0) {
     return;
   }
@@ -5047,7 +5048,28 @@ void MainWindow::end_deferred_panel_refreshes(bool retire_automation_rows) {
   const bool retire = std::exchange(deferred_layer_list_retire_rows_, false) || retire_automation_rows;
   const bool layer_controls = std::exchange(deferred_layer_controls_refresh_, false);
   const bool options_bar = std::exchange(deferred_options_bar_refresh_, false);
-  if (layer_list) {
+  // The rows of `changed_rows` rebuilt where they stand. False as soon as one cannot be: the
+  // rows replaced so far are right, and the full rebuild below covers the rest.
+  const auto replace_changed_rows = [this, changed_rows] {
+    if (changed_rows == nullptr || changed_rows->size() > kLayerRowsReplacedInPlaceLimit || !has_active_document()) {
+      return false;
+    }
+    for (const auto id : *changed_rows) {
+      // A layer inside a collapsed folder has no row to refresh.
+      std::vector<LayerId> ancestors;
+      if (collect_layer_ancestor_groups(std::as_const(document()).layers(), id, ancestors) &&
+          std::ranges::any_of(ancestors, [this](LayerId ancestor) {
+            return session().collapsed_layer_groups.contains(ancestor);
+          })) {
+        continue;
+      }
+      if (!replace_layer_row_in_place(id)) {
+        return false;
+      }
+    }
+    return true;
+  };
+  if (layer_list && !replace_changed_rows()) {
     refresh_layer_list(retire);
   }
   if (layer_controls) {
@@ -6701,7 +6723,8 @@ void MainWindow::refresh_document_info() {
                    .arg(canvas_->quick_select_enhance_edge() ? tr("enhance edge") : tr("raw edge"));
     } else if (current_tool_ == CanvasTool::SelectionBrush) {
       lines << tr("Size: %1 px").arg(canvas_->selection_brush_size())
-            << tr("Hardness: %1%").arg(canvas_->selection_brush_hardness());
+            << tr("Hardness: %1%").arg(canvas_->selection_brush_hardness())
+            << tr("Opacity: %1%").arg(canvas_->selection_brush_opacity());
     } else if (current_tool_ == CanvasTool::ObjectSelect) {
       lines << (canvas_->object_select_sample_all_layers() ? tr("Object Selection: sample all layers")
                                                            : tr("Object Selection: active layer"));

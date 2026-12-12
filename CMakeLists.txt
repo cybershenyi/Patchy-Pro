@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.26)
 
 project(
   Patchy
-  VERSION 1.51.84
+  VERSION 1.52.85.001
   DESCRIPTION "A native, PSD-oriented image editor foundation"
   LANGUAGES CXX
 )
@@ -1309,6 +1309,17 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
         COMMENT "Assembling the Patchy control skill")
       add_custom_target(patchy_agent_kit ALL DEPENDS "${PATCHY_AGENT_KIT_STAMP}")
     endif()
+    # The online manifest is announced after packaging. Embed the build version's README
+    # entry and the complete release history, including in the Flatpak executable.
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+      README.md RELEASE-HISTORY.md scripts/bundle-release-notes.py)
+    set(PATCHY_BUNDLED_RELEASE_NOTES "${CMAKE_CURRENT_BINARY_DIR}/bundled_update_info.json")
+    execute_process(
+      COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/scripts/bundle-release-notes.py"
+              "${PROJECT_VERSION}" "${PATCHY_BUNDLED_RELEASE_NOTES}"
+      COMMAND_ERROR_IS_FATAL ANY)
+    configure_file(src/ui/release_history.qrc.in "${CMAKE_CURRENT_BINARY_DIR}/release_history.qrc" COPYONLY)
+
     # Bundled theme packages: every file in a themes/bundled/<name>/ folder but its
     # README.txt, under /patchy/themes/<name>/ in a generated qrc (docs/bundled-themes.md).
     # CONFIGURE_DEPENDS regenerates it when a file is added or removed;
@@ -1397,6 +1408,9 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       src/ui/canvas_view_transform.cpp
       src/ui/canvas_widget_render_rotated.cpp
       src/ui/canvas_widget_rotate_view.cpp
+      src/ui/canvas_widget_edge_scroll.cpp
+      src/ui/drag_edge_scroll.hpp
+      src/ui/drag_edge_scroll.cpp
       src/ui/canvas_widget_painted_pixels.cpp
       src/ui/clipboard_text_paths.hpp
       src/ui/clipboard_text_paths.cpp
@@ -1478,6 +1492,8 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       src/ui/convert_profile_dialog.cpp
       src/ui/painted_pixel_outline.hpp
       src/ui/painted_pixel_outline.cpp
+      src/ui/quick_mask_options.hpp
+      src/ui/quick_mask_options.cpp
       src/ui/view_extras.hpp
       src/ui/view_extras.cpp
       src/ui/document_float_window.hpp
@@ -1987,6 +2003,7 @@ ${PATCHY_LUPDATE_MANIFEST_SOURCES}
       src/ui/icons.qrc
       src/ui/textures.qrc
       src/ui/themes.qrc
+      "${CMAKE_CURRENT_BINARY_DIR}/release_history.qrc"
       "${CMAKE_CURRENT_BINARY_DIR}/theme_packages.qrc"
       src/ui/color_profiles.qrc
       src/ui/shapes.qrc
@@ -2964,6 +2981,7 @@ if(PATCHY_BUILD_TESTS)
       tests/ui/readme_screenshot_test_support.cpp
       tests/ui/app_shell_tests.cpp
       tests/ui/app_shell_tests_workspace.cpp
+      tests/ui/post_upgrade_notes_tests.cpp
       tests/ui/app_shell_tests_updates_preferences.cpp
       tests/ui/app_shell_tests_language_chrome.cpp
       tests/ui/app_shell_tests_theme_status.cpp
@@ -3017,6 +3035,7 @@ if(PATCHY_BUILD_TESTS)
       tests/ui/gradient_fill_handles_tests.cpp
       tests/ui/shape_appearance_panel_tests.cpp
       tests/ui/drag_coalescing_tests.cpp
+      tests/ui/drag_edge_scroll_tests.cpp
       tests/ui/view_shortcut_keys_tests.cpp
       tests/ui/tool_palette_customize_tests.cpp
       tests/ui/layer_row_options_tests.cpp

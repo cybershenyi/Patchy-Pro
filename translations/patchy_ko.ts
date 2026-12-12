@@ -17519,6 +17519,26 @@ Each item&apos;s own View setting still applies.</source>
         <source>Big Bang</source>
         <translation>Big Bang</translation>
     </message>
+    <message>
+        <source>Quick Mask Options</source>
+        <translation>빠른 마스크 옵션</translation>
+    </message>
+    <message>
+        <source>Tint the masked areas</source>
+        <translation>마스크 영역에 색조 표시</translation>
+    </message>
+    <message>
+        <source>Tint the selected areas</source>
+        <translation>선택 영역에 색조 표시</translation>
+    </message>
+    <message>
+        <source>Quick Mask color</source>
+        <translation>빠른 마스크 색상</translation>
+    </message>
+    <message>
+        <source>Quick Mask Color</source>
+        <translation>빠른 마스크 색상</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -24267,6 +24287,10 @@ Each item&apos;s own View setting still applies.</source>
     <message>
         <source>Editable boost for muted colors, with temperature and tint</source>
         <translation>편집 가능한 탁한 색상 강화, 온도와 색조 포함</translation>
+    </message>
+    <message>
+        <source>Choose which areas Quick Mask tints, and the tint&apos;s color and opacity</source>
+        <translation>빠른 마스크가 색조를 표시할 영역과 색조의 색상 및 불투명도 선택</translation>
     </message>
 </context>
 <context>
@@ -39234,10 +39258,6 @@ Each item&apos;s own View setting still applies.</source>
         <translation>오버레이:</translation>
     </message>
     <message>
-        <source>Color that shows where you are painting</source>
-        <translation>칠하는 위치를 보여 주는 색상</translation>
-    </message>
-    <message>
         <source>Opacity of that color</source>
         <translation>해당 색상의 불투명도</translation>
     </message>
@@ -39818,6 +39838,62 @@ Y: %2
     <message>
         <source>Ultimate Big Bang</source>
         <translation>Ultimate Big Bang</translation>
+    </message>
+    <message>
+        <source>Selection strength of each stroke</source>
+        <translation>획마다 적용할 선택 강도</translation>
+    </message>
+    <message>
+        <source>Color shown over the selection</source>
+        <translation>선택 영역 위에 표시할 색상</translation>
+    </message>
+    <message>
+        <source>Paint black to select, white to mask, or gray for partial selection.</source>
+        <translation>검은색으로 칠하면 선택하고 흰색으로 칠하면 마스크를 씌웁니다. 회색으로 칠하면 부분적으로 선택합니다.</translation>
+    </message>
+    <message>
+        <source>Click to toggle Quick Mask. Double-click to open Quick Mask Options.</source>
+        <translation>클릭하면 빠른 마스크를 켜거나 끕니다. 두 번 클릭하면 빠른 마스크 옵션이 열립니다.</translation>
+    </message>
+    <message>
+        <source>Quick Mask O&amp;ptions...</source>
+        <translation>빠른 마스크 옵션(&amp;P)...</translation>
+    </message>
+    <message>
+        <source>Choose which areas Quick Mask tints, and the tint&apos;s color and opacity</source>
+        <translation>빠른 마스크가 색조를 표시할 영역과 색조의 색상 및 불투명도 선택</translation>
+    </message>
+    <message>
+        <source>Quick Mask Options...</source>
+        <translation>빠른 마스크 옵션...</translation>
+    </message>
+    <message>
+        <source>Which areas Quick Mask tints, and the tint&apos;s color and opacity. Double-clicking the Quick Mask icon in the tool palette opens the same options.</source>
+        <translation>빠른 마스크가 색조를 표시할 영역과 색조의 색상 및 불투명도입니다. 도구 팔레트의 빠른 마스크 아이콘을 두 번 클릭해도 같은 옵션이 열립니다.</translation>
+    </message>
+    <message>
+        <source>Inner radius:</source>
+        <translation>안쪽 반지름:</translation>
+    </message>
+    <message>
+        <source>Rounds every inner corner of a star by the same radius (0 = sharp corners)</source>
+        <translation>별의 모든 안쪽 모서리를 같은 반경으로 둥글게 합니다(0 = 날카로운 모서리)</translation>
+    </message>
+    <message>
+        <source>Left curve:</source>
+        <translation>왼쪽 곡선:</translation>
+    </message>
+    <message>
+        <source>Bows the side on the left of every star point; below 0 it curves inward</source>
+        <translation>별의 각 꼭짓점 왼쪽 변을 볼록하게 합니다. 0보다 작으면 안쪽으로 휩니다</translation>
+    </message>
+    <message>
+        <source>Right curve:</source>
+        <translation>오른쪽 곡선:</translation>
+    </message>
+    <message>
+        <source>Bows the side on the right of every star point; below 0 it curves inward</source>
+        <translation>별의 각 꼭짓점 오른쪽 변을 볼록하게 합니다. 0보다 작으면 안쪽으로 휩니다</translation>
     </message>
 </context>
 <context>
@@ -44088,6 +44164,10 @@ Dashed · reference</source>
         <translation>다음 파일을 복사할 수 없습니다.
 %1</translation>
     </message>
+    <message>
+        <source>Drop images anywhere on this page to open them.</source>
+        <translation>이 페이지 어디에나 이미지를 끌어다 놓으면 열립니다.</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::StatusDocumentInfoLabel</name>
@@ -44337,6 +44417,10 @@ Dashed · reference</source>
     <message>
         <source>Release notes could not be loaded.</source>
         <translation>릴리스 노트를 불러올 수 없습니다.</translation>
+    </message>
+    <message>
+        <source>Never show again</source>
+        <translation>다시 표시하지 않음</translation>
     </message>
 </context>
 </TS>

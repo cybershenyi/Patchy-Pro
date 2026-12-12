@@ -974,10 +974,16 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
                     && !app_settings().contains("studio/archiveDaily"));
 #endif
 #ifdef Q_OS_WASM
+  constexpr auto drop_hint_text = QT_TR_NOOP("Drop images anywhere on this page to open them.");
+  auto* drop_hint = new OneLineFirstLabel(tr(drop_hint_text), column);
+  drop_hint->setObjectName(QStringLiteral("startPanelImageDropHint"));
+  drop_hint->setTextFormat(Qt::PlainText);
+  drop_hint->setWordWrap(true);
+  drop_hint->setAlignment(Qt::AlignCenter);
+  bind_translated_text(drop_hint, drop_hint_text, "patchy::ui::StartPanel");
+  column_layout->addWidget(drop_hint);
   column_layout->addSpacing(6);
-#endif
 
-#ifdef Q_OS_WASM
   auto* desktop_card = new QWidget(column);
   desktop_card->setObjectName(QStringLiteral("startPanelDesktopCard"));
   desktop_card->setAttribute(Qt::WA_StyledBackground);

@@ -441,6 +441,7 @@ int main(int argc, char* argv[]) {
   std::vector<TestCase> tests;
   for (const auto& registration : {
            app_shell_tests,
+           post_upgrade_notes_tests,
            localization_tests,
            font_coverage_tests,
            missing_fonts_tests,
@@ -477,6 +478,7 @@ int main(int argc, char* argv[]) {
            gradient_fill_handles_tests,
            shape_appearance_panel_tests,
            drag_coalescing_tests,
+           drag_edge_scroll_tests,
            view_shortcut_keys_tests,
            tool_palette_customize_tests,
            layer_row_options_tests,

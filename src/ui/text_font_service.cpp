@@ -109,6 +109,10 @@ std::optional<QString> available_text_family_match(const QString& family) {
   if (auto match = indexed_text_family_match(families, requested); match.has_value()) {
     return match;
   }
+  const auto compactName=compact_text_family_key(requested).toLower();
+  if (compactName=="ocrb10pitchbt" || compactName=="ocrb10pitchbtregular" || compactName=="ocrb10btregular") {
+    if(auto bt=indexed_text_family_match(families,QStringLiteral("OCR-B 10 BT"))) return bt;
+  }
   if (compact_text_family_key(requested).isEmpty()) {
     return std::nullopt;
   }

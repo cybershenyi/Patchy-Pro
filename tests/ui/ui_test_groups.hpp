@@ -10,6 +10,7 @@
 #include <vector>
 
 std::vector<patchy::test::TestCase> app_shell_tests();
+std::vector<patchy::test::TestCase> post_upgrade_notes_tests();
 std::vector<patchy::test::TestCase> localization_tests();
 std::vector<patchy::test::TestCase> font_coverage_tests();
 std::vector<patchy::test::TestCase> missing_fonts_tests();
@@ -47,6 +48,7 @@ std::vector<patchy::test::TestCase> ruler_tool_tests();
 std::vector<patchy::test::TestCase> gradient_fill_handles_tests();
 std::vector<patchy::test::TestCase> shape_appearance_panel_tests();
 std::vector<patchy::test::TestCase> drag_coalescing_tests();
+std::vector<patchy::test::TestCase> drag_edge_scroll_tests();
 std::vector<patchy::test::TestCase> view_shortcut_keys_tests();
 std::vector<patchy::test::TestCase> tool_palette_customize_tests();
 std::vector<patchy::test::TestCase> layer_row_options_tests();

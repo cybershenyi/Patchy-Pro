@@ -17579,6 +17579,26 @@ Le réglage propre de chaque élément dans le menu Affichage s&apos;applique to
         <source>Big Bang</source>
         <translation>Big Bang</translation>
     </message>
+    <message>
+        <source>Quick Mask Options</source>
+        <translation>Options du masque rapide</translation>
+    </message>
+    <message>
+        <source>Tint the masked areas</source>
+        <translation>Teinter les zones masquées</translation>
+    </message>
+    <message>
+        <source>Tint the selected areas</source>
+        <translation>Teinter les zones sélectionnées</translation>
+    </message>
+    <message>
+        <source>Quick Mask color</source>
+        <translation>Couleur du masque rapide</translation>
+    </message>
+    <message>
+        <source>Quick Mask Color</source>
+        <translation>Couleur du masque rapide</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -24350,6 +24370,10 @@ Le réglage propre de chaque élément dans le menu Affichage s&apos;applique to
     <message>
         <source>Editable boost for muted colors, with temperature and tint</source>
         <translation>Renforcement modifiable des couleurs ternes, avec température et teinte</translation>
+    </message>
+    <message>
+        <source>Choose which areas Quick Mask tints, and the tint&apos;s color and opacity</source>
+        <translation>Choisir les zones que le masque rapide teinte, ainsi que la couleur et l&apos;opacité de la teinte</translation>
     </message>
 </context>
 <context>
@@ -39380,10 +39404,6 @@ Le réglage propre de chaque élément dans le menu Affichage s&apos;applique to
         <translation>Superposition :</translation>
     </message>
     <message>
-        <source>Color that shows where you are painting</source>
-        <translation>Couleur qui montre où vous peignez</translation>
-    </message>
-    <message>
         <source>Opacity of that color</source>
         <translation>Opacité de cette couleur</translation>
     </message>
@@ -39965,6 +39985,62 @@ Y : %2
     <message>
         <source>Ultimate Big Bang</source>
         <translation>Ultimate Big Bang</translation>
+    </message>
+    <message>
+        <source>Selection strength of each stroke</source>
+        <translation>Intensité de la sélection pour chaque coup de pinceau</translation>
+    </message>
+    <message>
+        <source>Color shown over the selection</source>
+        <translation>Couleur affichée sur la sélection</translation>
+    </message>
+    <message>
+        <source>Paint black to select, white to mask, or gray for partial selection.</source>
+        <translation>Peignez en noir pour sélectionner, en blanc pour masquer ou en gris pour sélectionner partiellement.</translation>
+    </message>
+    <message>
+        <source>Click to toggle Quick Mask. Double-click to open Quick Mask Options.</source>
+        <translation>Cliquez pour activer ou désactiver le masque rapide. Double-cliquez pour ouvrir les options du masque rapide.</translation>
+    </message>
+    <message>
+        <source>Quick Mask O&amp;ptions...</source>
+        <translation>O&amp;ptions du masque rapide...</translation>
+    </message>
+    <message>
+        <source>Choose which areas Quick Mask tints, and the tint&apos;s color and opacity</source>
+        <translation>Choisir les zones que le masque rapide teinte, ainsi que la couleur et l&apos;opacité de la teinte</translation>
+    </message>
+    <message>
+        <source>Quick Mask Options...</source>
+        <translation>Options du masque rapide...</translation>
+    </message>
+    <message>
+        <source>Which areas Quick Mask tints, and the tint&apos;s color and opacity. Double-clicking the Quick Mask icon in the tool palette opens the same options.</source>
+        <translation>Les zones que le masque rapide teinte, ainsi que la couleur et l&apos;opacité de la teinte. Un double-clic sur l&apos;icône du masque rapide dans la palette d&apos;outils ouvre les mêmes options.</translation>
+    </message>
+    <message>
+        <source>Inner radius:</source>
+        <translation>Rayon intérieur :</translation>
+    </message>
+    <message>
+        <source>Rounds every inner corner of a star by the same radius (0 = sharp corners)</source>
+        <translation>Arrondit tous les angles intérieurs d&apos;une étoile avec le même rayon (0 = angles vifs)</translation>
+    </message>
+    <message>
+        <source>Left curve:</source>
+        <translation>Courbe gauche :</translation>
+    </message>
+    <message>
+        <source>Bows the side on the left of every star point; below 0 it curves inward</source>
+        <translation>Bombe le côté gauche de chaque branche de l&apos;étoile ; en dessous de 0, il se creuse vers l&apos;intérieur</translation>
+    </message>
+    <message>
+        <source>Right curve:</source>
+        <translation>Courbe droite :</translation>
+    </message>
+    <message>
+        <source>Bows the side on the right of every star point; below 0 it curves inward</source>
+        <translation>Bombe le côté droit de chaque branche de l&apos;étoile ; en dessous de 0, il se creuse vers l&apos;intérieur</translation>
     </message>
 </context>
 <context>
@@ -44240,6 +44316,10 @@ Tirets · référence</translation>
         <translation>Impossible de copier ces fichiers :
 %1</translation>
     </message>
+    <message>
+        <source>Drop images anywhere on this page to open them.</source>
+        <translation>Déposez des images n’importe où sur cette page pour les ouvrir.</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::StatusDocumentInfoLabel</name>
@@ -44490,6 +44570,10 @@ Tirets · référence</translation>
     <message>
         <source>Release notes could not be loaded.</source>
         <translation>Impossible de charger les notes de version.</translation>
+    </message>
+    <message>
+        <source>Never show again</source>
+        <translation>Ne plus afficher</translation>
     </message>
 </context>
 </TS>

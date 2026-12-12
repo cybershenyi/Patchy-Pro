@@ -1437,8 +1437,9 @@ interface PatchyDocument {
    * refreshes the layer, and placing the same file linked again shares that
    * reference (one update refreshes every layer placed from it). Without a
    * position or size the file lands at its physical size (its pixels scaled by
-   * the document's resolution over the file's), centered, and scaled down to fit
-   * a smaller canvas, like the menu commands. `x`/`y` place the top-left corner
+   * the document's resolution over the file's), centered on the canvas, and
+   * scaled down to fit a smaller canvas, like the menu commands; unlike them it
+   * never centers on a selection. `x`/`y` place the top-left corner
    * (an omitted axis centers); `width`/`height` set the placed size in document
    * pixels, one of them alone keeping the aspect ratio; `scale` multiplies the
    * physical size (1 = 100%) and is ignored when a size is given. SVG contents
@@ -2630,7 +2631,7 @@ type PatchyVectorGeometry =
       radius?: number; /** TL, TR, BR, BL */ radii?: [number, number, number, number]}
   | {type: "ellipse"; x: number; y: number; width: number; height: number}
   | {type: "line"; x1: number; y1: number; x2: number; y2: number; weight?: number;
-      /** Head width and length in px, 0..30000: default 5 and 10 times the weight. In updateShape
+      /** Head width and length in px, 0..30000: default 4 and 5 times the weight. In updateShape
        * a line replacing a line keeps its head proportions (scaled with the weight, up to 30000 px)
        * and concavity unless given. A head longer than the line keeps its size. */
       arrowStart?: boolean; arrowEnd?: boolean; arrowWidth?: number; arrowLength?: number;
@@ -2638,8 +2639,16 @@ type PatchyVectorGeometry =
       arrowConcavity?: number}
   | {type: "polygon"; cx: number; cy: number; radius: number; sides?: number;
       /** 0..99 percent, default 0 */ starInset?: number; /** degrees, default -90 */ angle?: number;
-      /** px, default 0: rounds every outer corner (a star's inner corners stay sharp), at most
-       * as much as the sides leave room for. */ cornerRadius?: number}
+      /** px, default 0: rounds every outer corner (a star's inner corners stay sharp). A large
+       * value stops where each side still has a quarter of its length straight. */ cornerRadius?: number;
+      /** px, default 0: rounds every inner corner of a star (starInset above 0) by the same radius,
+       * at most three quarters of what the indents leave room for. */ innerRadius?: number;
+      /** -100..100 percent of half a side's length, default 0: bows the side on the left
+       * (leftCurve) or on the right (rightCurve) of every star point, seen with the point up;
+       * above 0 outward, below 0 inward. Equal values make petals, one alone a pinwheel. A star
+       * that uses innerRadius or a curve stays a live star: the Properties panel edits it and a
+       * PSD keeps the values. A plain polygon ignores all three. */
+      leftCurve?: number; rightCurve?: number}
   | {type: "custom"; resourceId: string; x: number; y: number; width: number; height: number}
   | {type: "path"; path: PatchyVectorPath};
 /** RGB colors use #rrggbb or named colors. Solid alpha belongs to layer opacity/stroke opacity.

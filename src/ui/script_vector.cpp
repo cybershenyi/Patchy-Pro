@@ -2,6 +2,7 @@
 #include "ui/script_api.hpp"
 #include "core/layer_metadata.hpp"
 #include "core/vector_live_shapes.hpp"
+#include "ui/appearance_properties.hpp"
 #include "ui/custom_shape_library.hpp"
 #include <QJSValueIterator>
 #include <QColor>
@@ -215,16 +216,42 @@ VectorShapeContent geometry(ScriptEngineHost& host, const QJsonObject& value, do
     return result;
   }
   if (type == "polygon") {
-    keys(value, {"type", "cx", "cy", "radius", "sides", "starInset", "angle", "cornerRadius"});
+    keys(value, {"type", "cx", "cy", "radius", "sides", "starInset", "angle", "cornerRadius", "innerRadius",
+                 "leftCurve", "rightCurve"});
     const auto cx = required_number(value, "cx"), cy = required_number(value, "cy");
     const auto radius = required_number(value, "radius", 0.5, 30000);
     const auto sides = integer(value, "sides", 5, 3, 100);
     const auto inset = integer(value, "starInset", 0, 0, 99);
     const auto angle = number(value, "angle", -90, -36000, 36000);
-    // One radius for every outer corner (GitHub #798), at most what the sides leave room for.
+    // One radius for every outer corner (GitHub #798), at most what an edit may store: every
+    // side keeps a straight part (polygon_edit_corner_radius_limit).
     const auto corner_radius = number(value, "cornerRadius", 0, 0, 30000);
-    result.path.subpaths.push_back(
-        generate_polygon_subpath(cx, cy, radius, angle * std::numbers::pi / 180.0, sides, inset, corner_radius));
+    // A star's Inner radius and curved sides (GitHub #820): generator values every point
+    // shares. Such a star keeps its live parameters, so it stays editable in Properties and
+    // a PSD carries the values (image resource 4215); any other polygon stays a plain path.
+    const auto inner_radius = number(value, "innerRadius", 0, 0, 30000);
+    const auto left_curve = integer(value, "leftCurve", 0, kPolygonCurveMin, kPolygonCurveMax);
+    const auto right_curve = integer(value, "rightCurve", 0, kPolygonCurveMin, kPolygonCurveMax);
+    if (inset > 0 && (inner_radius > 0 || left_curve != 0 || right_curve != 0)) {
+      LiveShapeParams star;
+      star.kind = LiveShapeKind::Polygon;
+      star.resolution = resolution;
+      star.left = cx - radius; star.top = cy - radius; star.right = cx + radius; star.bottom = cy + radius;
+      star.polygon_sides = sides; star.polygon_star_inset = inset;
+      star.polygon_angle = angle * std::numbers::pi / 180.0;
+      star.polygon_left_curve = left_curve; star.polygon_right_curve = right_curve;
+      star.polygon_corner_radius = std::min(corner_radius, live_polygon_edit_corner_radius_limit(star));
+      set_live_polygon_inner_radius(star, inner_radius);
+      populate_live_shape_box_corners(star);
+      result.path.subpaths = generate_live_shape_subpaths(star);
+      (void)parse_path(path_json(result.path), false);
+      result.origination.push_back(star);
+      return result;
+    }
+    auto outline = generate_polygon_subpath(cx, cy, radius, angle * std::numbers::pi / 180.0, sides, inset);
+    round_polygon_corners(outline, std::min(corner_radius, polygon_edit_corner_radius_limit(outline, inset > 0)),
+                          inset > 0);
+    result.path.subpaths.push_back(std::move(outline));
     (void)parse_path(path_json(result.path), false);
     return result;
   }
@@ -242,10 +269,13 @@ VectorShapeContent geometry(ScriptEngineHost& host, const QJsonObject& value, do
     if (std::hypot(params.line_end_x - params.line_start_x, params.line_end_y - params.line_start_y) < 0.001) { invalid("line.length"); }
     params.line_weight = number(value, "weight", 1, 0.001, 30000);
     params.arrow_start = boolean(value, "arrowStart", false); params.arrow_end = boolean(value, "arrowEnd", false);
-    params.arrow_width = number(value, "arrowWidth", std::min(params.line_weight * 5, kLiveLineArrowMaxSize), 0,
-                                kLiveLineArrowMaxSize);
-    params.arrow_length = number(value, "arrowLength", std::min(params.line_weight * 10, kLiveLineArrowMaxSize), 0,
-                                 kLiveLineArrowMaxSize);
+    // The Line tool's default head (GitHub #813): 4 and 5 times the weight.
+    params.arrow_width = number(value, "arrowWidth",
+                                std::min(params.line_weight * kLineArrowDefaultWidthPercent / 100.0, kLiveLineArrowMaxSize),
+                                0, kLiveLineArrowMaxSize);
+    params.arrow_length = number(value, "arrowLength",
+                                 std::min(params.line_weight * kLineArrowDefaultLengthPercent / 100.0, kLiveLineArrowMaxSize),
+                                 0, kLiveLineArrowMaxSize);
     params.arrow_concavity = integer(value, "arrowConcavity", 0, -50, 50);
     params.left = std::min(params.line_start_x, params.line_end_x); params.right = std::max(params.line_start_x, params.line_end_x);
     params.top = std::min(params.line_start_y, params.line_end_y); params.bottom = std::max(params.line_start_y, params.line_end_y);

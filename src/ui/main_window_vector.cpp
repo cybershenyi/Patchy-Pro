@@ -59,6 +59,7 @@
 #include "ui/gradient_manager_dialog.hpp"
 #include "ui/layer_menu_icons.hpp"
 #include "ui/main_window_shared.hpp"
+#include "ui/options_flow_layout.hpp"
 #include "ui/pattern_library.hpp"
 #include "ui/pattern_manager_dialog.hpp"
 #include "ui/photo_pattern_presets.hpp"
@@ -263,8 +264,8 @@ void MainWindow::handle_vector_shape_drawn(LiveShapeKind kind, QRectF bounds, QP
     params.line_end_x = line_end.x();
     params.line_end_y = line_end.y();
     params.line_weight = std::max(1.0, current_vector_line_weight_);
-    // Photoshop's default arrowhead proportions: width 500%, length 1000% of the weight,
-    // the values Shape Appearance's Arrowheads section shows for a new head.
+    // A new head gets the default proportions (width 400%, length 500% of the weight;
+    // GitHub #813), the values Shape Appearance's Arrowheads section shows for a new head.
     params.arrow_start = current_line_arrow_start_;
     params.arrow_end = current_line_arrow_end_;
     give_line_arrowheads_default_size(params);
@@ -369,11 +370,9 @@ void MainWindow::handle_shape_create_requested(CanvasTool tool, QPointF document
   // Sides spin's handler also reshapes the selected live polygon, which must
   // keep its own count, so its signal is blocked and the tool updated here.
   if (tool == CanvasTool::Polygon && result->polygon_sides != canvas_->polygon_sides()) {
-    if (auto* sides = findChild<QSpinBox*>(QStringLiteral("polygonSidesSpin")); sides != nullptr) {
-      QSignalBlocker blocker(sides);
-      sides->setValue(result->polygon_sides);
-    }
     canvas_->set_polygon_sides(result->polygon_sides);
+    current_polygon_sides_ = canvas_->polygon_sides();
+    sync_polygon_options_from_selection();
     schedule_save_tool_settings();
   }
   if (tool == CanvasTool::CustomShape && custom_shape_combo_ != nullptr &&
@@ -741,8 +740,9 @@ LiveShapeParams MainWindow::polygon_live_shape_params(QRectF box, double angle_r
   params.polygon_sides = canvas_ != nullptr ? canvas_->polygon_sides() : 5;
   params.polygon_star_inset = canvas_ != nullptr ? canvas_->polygon_star_inset() : 0;
   params.polygon_angle = angle_radians;
-  params.polygon_corner_radius = std::min<double>(canvas_ != nullptr ? canvas_->polygon_corner_radius() : 0,
-                                                  live_polygon_max_corner_radius(params));
+  if (canvas_ != nullptr) {
+    canvas_->apply_polygon_tool_shaping(params);  // the tool's radii and curves (GitHub #798, #820)
+  }
   return params;
 }
 
@@ -2927,7 +2927,8 @@ bool MainWindow::sync_shape_bar_state() {
   // A width being typed keeps its field: 0 on the way to 0.5 must not take the box away.
   // Leaving the field settles it.
   if (!draws_stroke && options.shown_stroke) {
-    if (const auto* width = findChild<QDoubleSpinBox*>(QStringLiteral("vectorStrokeWidthSpin"));
+    if (const auto* width = find_options_bar_child<QDoubleSpinBox*>(options_flow_container_, *this,
+                                                                    QStringLiteral("vectorStrokeWidthSpin"));
         width != nullptr && width->hasFocus()) {
       draws_stroke = true;
     }
@@ -3695,13 +3696,45 @@ void MainWindow::refresh_path_component_controls() {
   sync_vector_shape_size_spins();
 }
 
-void MainWindow::refresh_properties_live_shape_panel() {
-  if (properties_live_shape_panel_ == nullptr) {
+void MainWindow::sync_polygon_options_from_selection() {
+  std::optional<LiveShapeParams> params;
+  if (canvas_ != nullptr && has_active_document()) {
+    if (const auto target = path_component_target(); target.has_value()) {
+      params = path_component_live_shape(*target);
+    }
+  }
+  show_polygon_options(params);
+}
+
+void MainWindow::show_polygon_options(const std::optional<LiveShapeParams>& selected) {
+  // Like the Line's Weight (sync_line_options_from_selection): the fields show the selected
+  // live polygon's values, the one a bar edit changes, and the tool's own when none is
+  // selected. Nothing is edited and the tool's settings stay as they are, so the next
+  // polygon is drawn with them (GitHub #810).
+  if (canvas_ == nullptr || polygon_option_edit_active_) {
     return;
   }
+  const bool polygon = selected.has_value() && selected->kind == LiveShapeKind::Polygon;
+  const auto show = [](QSpinBox* spin, int value) {
+    if (spin != nullptr && spin->value() != value) {
+      const QSignalBlocker blocker(spin);
+      spin->setValue(value);
+    }
+  };
+  show(polygon_sides_spin_, polygon ? selected->polygon_sides : canvas_->polygon_sides());
+  show(polygon_star_inset_spin_, polygon ? selected->polygon_star_inset : canvas_->polygon_star_inset());
+  show(polygon_corner_radius_spin_, polygon ? static_cast<int>(std::lround(selected->polygon_corner_radius))
+                                            : canvas_->polygon_corner_radius());
+}
+
+void MainWindow::refresh_properties_live_shape_panel() {
   std::optional<LiveShapeParams> params;
   if (const auto target = path_component_target(); target.has_value()) {
     params = path_component_live_shape(*target);
+  }
+  show_polygon_options(params);  // the options bar's fields follow the same component
+  if (properties_live_shape_panel_ == nullptr) {
+    return;
   }
   const bool rect = params.has_value() &&
                     (params->kind == LiveShapeKind::Rectangle || params->kind == LiveShapeKind::RoundedRectangle);
@@ -3719,6 +3752,27 @@ void MainWindow::refresh_properties_live_shape_panel() {
   if (properties_polygon_star_inset_spin_ != nullptr) {
     const QSignalBlocker blocker(properties_polygon_star_inset_spin_);
     properties_polygon_star_inset_spin_->setValue(polygon ? params->polygon_star_inset : 0);
+  }
+  // A star's own rows (GitHub #820): shown for every polygon, editable once Star inset is
+  // above 0, since a plain polygon has no indents and no points with two sides.
+  const bool star = polygon && params->polygon_star_inset > 0;
+  if (properties_polygon_inner_radius_spin_ != nullptr) {
+    const QSignalBlocker blocker(properties_polygon_inner_radius_spin_);
+    properties_polygon_inner_radius_spin_->setValue(polygon ? params->polygon_inner_radius : 0.0);
+  }
+  if (properties_polygon_left_curve_spin_ != nullptr) {
+    const QSignalBlocker blocker(properties_polygon_left_curve_spin_);
+    properties_polygon_left_curve_spin_->setValue(polygon ? params->polygon_left_curve : 0);
+  }
+  if (properties_polygon_right_curve_spin_ != nullptr) {
+    const QSignalBlocker blocker(properties_polygon_right_curve_spin_);
+    properties_polygon_right_curve_spin_->setValue(polygon ? params->polygon_right_curve : 0);
+  }
+  for (auto* row : {properties_polygon_inner_radius_row_, properties_polygon_curve_row_}) {
+    if (row != nullptr) {
+      row->setVisible(polygon);
+      row->setEnabled(star);
+    }
   }
   if (properties_shape_radius_row_ != nullptr) {
     properties_shape_radius_row_->setVisible(rect || polygon);
@@ -3757,8 +3811,9 @@ void MainWindow::refresh_vector_stroke_controls() {
   // stay usable whether or not a stroke is on.
   const bool enabled = has_active_document() && !preview_dialog_edit_locked();
   for (const char* name : {"vectorStrokeSwatchButton", "vectorStrokeWidthLabel", "vectorStrokeWidthSpin",
-                           "vectorStrokeDashCombo", "vectorStrokePresetButton"}) {
-    if (auto* widget = findChild<QWidget*>(QLatin1String(name)); widget != nullptr) {
+                           "vectorStrokeDashCombo"}) {
+    if (auto* widget = find_options_bar_child<QWidget*>(options_flow_container_, *this, QLatin1String(name));
+        widget != nullptr) {
       widget->setEnabled(enabled);
     }
   }
@@ -3903,9 +3958,11 @@ void MainWindow::sync_shape_appearance_options_from_active_layer() {
   if (layer == nullptr) {
     for (const char* name : {"vectorFillSwatchButton", "vectorStrokeSwatchButton", "vectorStrokeWidthSpin",
                              "vectorStrokeDashCombo", "shapeCornerRadiusSpin"})
-      set_appearance_mixed(findChild<QWidget*>(QLatin1String(name)), false);
+      set_appearance_mixed(find_options_bar_child<QWidget*>(options_flow_container_, *this, QLatin1String(name)),
+                           false);
     refresh_vector_stroke_dash_combo();
-    if (auto* spin = findChild<QSpinBox*>(QStringLiteral("shapeCornerRadiusSpin"))) {
+    if (auto* spin = find_options_bar_child<QSpinBox*>(options_flow_container_, *this,
+                                                       QStringLiteral("shapeCornerRadiusSpin"))) {
       const QSignalBlocker blocker(spin);
       spin->setValue(current_shape_corner_radius_);
     }
@@ -3936,7 +3993,8 @@ void MainWindow::sync_shape_appearance_options_from_active_layer() {
   if (dash_preset.has_value()) set_new_shape_stroke_dash_preset(*dash_preset);
   refresh_vector_stroke_dash_combo(content->stroke);
   refresh_vector_stroke_controls();
-  if (auto* stroke_width = findChild<QDoubleSpinBox*>(QStringLiteral("vectorStrokeWidthSpin"));
+  if (auto* stroke_width = find_options_bar_child<QDoubleSpinBox*>(options_flow_container_, *this,
+                                                                   QStringLiteral("vectorStrokeWidthSpin"));
       stroke_width != nullptr) {
     QSignalBlocker blocker(stroke_width);
     stroke_width->setValue(vector_stroke_field_value());  // a disabled stroke reads 0
@@ -3951,13 +4009,14 @@ void MainWindow::sync_shape_appearance_options_from_active_layer() {
   // Every compared layer has a path: these are the layers a bar edit reaches.
   set_appearance_mixed(vector_fill_swatch_button_, mixed([](const auto& value) { return value.fill; }));
   set_appearance_mixed(vector_stroke_swatch_button_, mixed([](const auto& value) { return value.stroke.content; }));
-  set_appearance_mixed(findChild<QWidget*>(QStringLiteral("vectorStrokeWidthSpin")), mixed([](const auto& value) {
-                         return value.stroke.enabled ? value.stroke.width : 0.0;
-                       }));
+  set_appearance_mixed(find_options_bar_child<QWidget*>(options_flow_container_, *this,
+                                                        QStringLiteral("vectorStrokeWidthSpin")),
+                       mixed([](const auto& value) { return value.stroke.enabled ? value.stroke.width : 0.0; }));
   set_appearance_mixed(vector_stroke_dash_combo_, mixed([](const auto& value) {
                          return stroke_dash_preset_for(value.stroke.dashes, value.stroke.cap);
                        }));
-  if (auto* spin = findChild<QSpinBox*>(QStringLiteral("shapeCornerRadiusSpin"))) {
+  if (auto* spin = find_options_bar_child<QSpinBox*>(options_flow_container_, *this,
+                                                     QStringLiteral("shapeCornerRadiusSpin"))) {
     std::optional<double> radius;
     bool different = false;
     for (const auto id : ids) {
@@ -4205,14 +4264,16 @@ void MainWindow::sync_line_options_from_selection(const std::vector<LayerId>& id
     if (!line) line = value.geometry;
     else weight_mixed |= value.geometry->line_weight != line->line_weight;
   }
-  if (auto* spin = findChild<QDoubleSpinBox*>(QStringLiteral("vectorLineWeightSpin"))) {
+  if (auto* spin = find_options_bar_child<QDoubleSpinBox*>(options_flow_container_, *this,
+                                                           QStringLiteral("vectorLineWeightSpin"))) {
     const QSignalBlocker blocker(spin);
     spin->setValue(line ? line->line_weight : current_vector_line_weight_);
     set_appearance_mixed(spin, weight_mixed);
   }
   for (const bool at_end : {false, true}) {
-    auto* button = findChild<QAbstractButton*>(at_end ? QStringLiteral("lineArrowEndButton")
-                                                      : QStringLiteral("lineArrowStartButton"));
+    auto* button = find_options_bar_child<QAbstractButton*>(
+        options_flow_container_, *this,
+        at_end ? QStringLiteral("lineArrowEndButton") : QStringLiteral("lineArrowStartButton"));
     if (button == nullptr) continue;
     const QSignalBlocker blocker(button);
     button->setChecked(line ? (at_end ? line->arrow_end : line->arrow_start)

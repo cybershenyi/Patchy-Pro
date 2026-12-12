@@ -17553,6 +17553,26 @@ Each item&apos;s own View setting still applies.</source>
         <source>Big Bang</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Quick Mask Options</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tint the masked areas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tint the selected areas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Quick Mask color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Quick Mask Color</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -24323,6 +24343,10 @@ Each item&apos;s own View setting still applies.</source>
     </message>
     <message>
         <source>Editable boost for muted colors, with temperature and tint</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose which areas Quick Mask tints, and the tint&apos;s color and opacity</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -39354,10 +39378,6 @@ Each item&apos;s own View setting still applies.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Color that shows where you are painting</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Opacity of that color</source>
         <translation type="unfinished"></translation>
     </message>
@@ -39870,6 +39890,62 @@ Y: %2
     </message>
     <message>
         <source>Ultimate Big Bang</source>
+        <translation></translation>
+    </message>
+    <message>
+        <source>Selection strength of each stroke</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Color shown over the selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paint black to select, white to mask, or gray for partial selection.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Click to toggle Quick Mask. Double-click to open Quick Mask Options.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Quick Mask O&amp;ptions...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose which areas Quick Mask tints, and the tint&apos;s color and opacity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Quick Mask Options...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Which areas Quick Mask tints, and the tint&apos;s color and opacity. Double-clicking the Quick Mask icon in the tool palette opens the same options.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Inner radius:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rounds every inner corner of a star by the same radius (0 = sharp corners)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Left curve:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bows the side on the left of every star point; below 0 it curves inward</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Right curve:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bows the side on the right of every star point; below 0 it curves inward</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -44141,6 +44217,10 @@ Dashed · reference</source>
     <message>
         <source>Could not copy these files:
 %1</source>
+        <translation></translation>
+    </message>
+    <message>
+        <source>Drop images anywhere on this page to open them.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -44392,6 +44472,10 @@ Dashed · reference</source>
     </message>
     <message>
         <source>Release notes could not be loaded.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Never show again</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

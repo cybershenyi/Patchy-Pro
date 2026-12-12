@@ -2206,6 +2206,11 @@ Document read_document(std::span<const std::uint8_t> bytes, ReadOptions options)
   // Vector shape layers rasterize here (after the pattern blocks decoded so
   // pattern fills resolve); saved/work/clipping paths parse from the preserved
   // image resources.
+  // A star with an Inner radius or curved sides takes its live parameters from Patchy's own
+  // resource (GitHub #820) while its path is still what they generate.
+  if (const auto stars = find_image_resource_payload(image_resources, kImageResourcePatchyStarShapes)) {
+    apply_star_shape_resource(document, *stars);
+  }
   finalize_vector_layers(document);
   if (const auto labels = find_image_resource_payload(image_resources, kImageResourcePatchyCustomLayerLabels))
     apply_custom_layer_label_resource(document, *labels);
@@ -2217,6 +2222,8 @@ Document read_document(std::span<const std::uint8_t> bytes, ReadOptions options)
   }
   if (const auto heights = find_image_resource_payload(image_resources, kImageResourcePatchyAutoHeight))
     apply_text_layer_flag_resource(document, *heights, kPatchyAutoHeightMagic, kLayerMetadataTextAutoHeight);
+  else if (const auto legacy = find_image_resource_payload(image_resources, kImageResourcePatchyStarShapes))
+    apply_text_layer_flag_resource(document, *legacy, kPatchyAutoHeightMagic, kLayerMetadataTextAutoHeight);
   if (const auto mono = find_image_resource_payload(image_resources, kImageResourcePatchyWindowsMonoText)) {
     apply_text_layer_flag_resource(document, *mono, kPatchyWindowsMonoTextMagic, kLayerMetadataTextAntiAlias,
                                    std::to_string(kTextAntiAliasWindowsMono), "0");

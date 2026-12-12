@@ -22,6 +22,26 @@ Every entry below is API 1.
 These permanent fields default to zero. Pinned by `ui_script_text_runs_create_and_read_back`.
 
 
+2026-12-12 (addition): the `polygon` shape geometry takes `innerRadius` (px, 0..30000, default 0), one radius
+for every inner corner of a star, and `leftCurve` / `rightCurve` (-100..100 percent of half a side's length,
+default 0), which bow the side on the left and on the right of every point (GitHub issue 820,
+[vector-tools-polygons.md](vector-tools-polygons.md#a-stars-inner-radius-and-curved-sides)). Permanent
+identifiers. They shape stars only (`starInset` above 0); a star that uses one keeps its live parameters, so the
+Properties panel edits it and a PSD carries the values, while `getShape().liveShapes` leaves it out like every
+live polygon. With all three absent or 0 a polygon is the plain path it was. Pinned by
+`ui_script_vector_star_inner_radius_and_curves`.
+
+2026-12-12 (behavior): the `polygon` geometry's `cornerRadius` now stops where each side still has a quarter of
+its length straight (three quarters of the radius at which neighbouring arcs meet; a star's outer arcs take at
+most three eighths of a side), as every other place that sets the radius does (GitHub issue 798,
+[vector-tools.md](vector-tools.md)). Before, a large value rounded a plain polygon into its inscribed circle.
+Values under the limit are unchanged. Pinned by `ui_script_vector_polygon_corner_radius`.
+
+2026-12-12 (behavior): a `line` geometry that leaves out `arrowWidth` or `arrowLength` gets a head 4 times the
+weight wide and 5 times long, the Line tool's new default (GitHub issue 813,
+[vector-tools-lines.md](vector-tools-lines.md#weight-and-arrowheads)); it was 5 and 10 times. Named sizes are
+unchanged, and `updateShape` on a line still keeps that line's own head proportions. Pinned by
+`ui_script_vector_line_arrowheads_keep_proportions`.
 2026-12-10 (addition and behavior): the `polygon` shape geometry takes `cornerRadius` (px, 0..30000, default
 0), one radius that rounds every outer corner, at most what the sides leave room for (GitHub issues 797, 798,
 [vector-tools.md](vector-tools.md)). A permanent identifier. Behavior: a polygon a PSD carries as Photoshop's own

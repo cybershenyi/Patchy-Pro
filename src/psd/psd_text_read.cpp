@@ -713,6 +713,9 @@ std::string compact_font_key(std::string_view value) {
       compact.push_back(ch);
     }
   }
+  // Bitstream uses OCR-B 10 BT as the family and OCRB10PitchBT-Regular as the PostScript name.
+  if (compact=="ocrb10pitchbt" || compact=="ocrb10pitchbtregular" || compact=="ocrb10btregular")
+    return "ocrb10bt";
   return compact;
 }
 

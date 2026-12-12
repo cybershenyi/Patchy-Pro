@@ -1283,7 +1283,8 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     if (!source) { ultimate->setChecked(false);show_status_error(error); return; }
     const auto id=session().session_id;
     const QSize original=source->image.size();
-    auto edit=[this,id,original,bangLabel](const ocr::Line& field,const QImage& pixels,const QJsonObject& hint) -> bool {
+    auto batchGroup=std::make_shared<LayerId>(0);
+    auto edit=[this,id,original,bangLabel,batchGroup](const ocr::Line& field,const QImage& pixels,const QJsonObject& hint) -> bool {
       if (!active_session() || session().session_id!=id || preview_dialog_edit_locked()) return false;
       if (document().width()!=original.width() || document().height()!=original.height()) return false;
       finish_active_text_editor();
@@ -1292,13 +1293,14 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
         const auto text=row.children().empty()?row.id():row.children().front().id();
         select_layers_in_layer_list({text},text);edit_text_layer(text);
       };
-      LayerId collectionId{};
+      const bool batch=hint["batch"].toBool();
+      LayerId collectionId=batch?*batchGroup:0;
       for(const auto& row:std::as_const(doc).layers()){
         const auto cfg=studio_layer_settings(row,"paut");
-        if(cfg["asset"]=="text" && cfg["sourceKey"]==hint["sourceKey"]){focus(row);return true;}
+        if(cfg["asset"]=="text" && cfg["sourceKey"]==hint["sourceKey"]){if(batch)return false;focus(row);return true;}
         if(cfg["asset"]=="recognizedGroup"){
-          collectionId=row.id();
-          for(const auto& text:row.children())if(studio_layer_settings(text,"paut")["sourceKey"]==hint["sourceKey"]){focus(text);return true;}
+          if(!batch)collectionId=row.id();
+          for(const auto& text:row.children())if(studio_layer_settings(text,"paut")["sourceKey"]==hint["sourceKey"]){if(batch)return false;focus(text);return true;}
         }
       }
       const auto& b=field.box;
@@ -1338,7 +1340,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
              std::lerp(left.blueF(),right.blueF(),t),std::lerp(left.alphaF(),right.alphaF(),t)));
         }
       }
-      push_undo_snapshot(tr("Recognize Text"));
+      if(!batch || hint["first"].toBool())push_undo_snapshot(tr("Recognize Text"));
       merge_bigbang_paper(doc,paper,rect.topLeft());
       if(!collectionId){
         Layer collection(doc.allocate_layer_id(),(LocalizationManager::instance().current_language().startsWith("zh") ? "已识别的文字" : "Recognized text"),LayerKind::Group);
@@ -1350,10 +1352,24 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
       }
       auto* parent=doc.find_layer(collectionId);
       const auto rowId=text.id();parent->children().push_back(std::move(text));
-      if(view==BigBangView::Original)set_bigbang_view(doc,BigBangView::Overlay);
+      if(batch){
+        *batchGroup=collectionId;
+        const QColor chosen(hint["tint"].toString());
+        auto& effect=parent->layer_style().color_overlays.front();
+        effect.color={static_cast<uint8_t>(chosen.red()),static_cast<uint8_t>(chosen.green()),static_cast<uint8_t>(chosen.blue())};
+        effect.enabled=hint["overlay"].toBool();
+        for(auto& l:doc.layers()){
+          auto cfg=studio_layer_settings(l,"paut");
+          if(cfg["asset"]=="paper"){
+            const bool overlay=hint["overlay"].toBool();
+            cfg["view"]=int(overlay?BigBangView::Overlay:BigBangView::Edit);
+            set_studio_layer_settings(l,"paut",cfg);l.set_visible(!overlay);
+          }
+        }
+      }else if(view==BigBangView::Original)set_bigbang_view(doc,BigBangView::Overlay);
       doc.set_active_layer(rowId);
       refresh_layer_list();refresh_layer_controls();canvas_->document_changed();
-      focus(*std::as_const(doc).find_layer(rowId));
+      if(!batch)focus(*std::as_const(doc).find_layer(rowId));
       if (!options.style.missingFont.isEmpty()) {
         statusBar()->showMessage(bangLabel("本机缺少「%1」，已用「%2」临时显示。可从字体官网下载安装，再重新识别。",
             "Missing font: %1. Using %2 for now. Install the font from its official website, then recognize again.")
@@ -1361,9 +1377,19 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
       }
       return true;
     };
+    QPointer<MediumBangPanel> reviewPanel=static_cast<MediumBangPanel*>(findChild<QDockWidget*>("mediumBangPanel"));
+    ReviewReady ready;
+    std::function<void(int)> toggle;
+    if(reviewPanel && reviewPanel->isVisible()){
+      reviewPanel->startReview();
+      ready=[reviewPanel,id](FieldReview result){
+        if(reviewPanel && reviewPanel->current()==id)reviewPanel->showSuggestions(std::move(result));
+      };
+      toggle=[reviewPanel,id](int i){if(reviewPanel && reviewPanel->current()==id)reviewPanel->toggleSuggestion(i);};
+    }
     scan_editable_fields(canvas_,source->image,session().path,edit,[this,id](QString message){
       if (active_session() && session().session_id==id) statusBar()->showMessage(message,6000);
-    },replaceAvatar);
+    },replaceAvatar,ready,toggle);
   });
   auto* medium = new QAction(ultimate->icon(),ultimate->text(),this);
   medium->setObjectName("mediumBangAction");
@@ -1421,7 +1447,13 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
         if(!floating) resizeDocks({panel},{420},Qt::Horizontal);
       });
     }
-    panel->show();panel->raise();panel->refresh();
+    panel->show();panel->raise();
+    if(panel->reviewing())return;
+    panel->refresh();
+    if(!panel->hasText() || canvas_->has_selection()){
+      if(ultimate->isChecked())ultimate->trigger();
+      ultimate->trigger();
+    }
   });
   auto* ocr = new QAction(this);
   register_document_action(ocr);
@@ -2581,6 +2613,23 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
       refresh_document_info();
     }
   });
+  add_option_label(QT_TR_NOOP("Opacity:"), {CanvasTool::SelectionBrush});
+  auto* selection_brush_opacity = new QSpinBox(toolbar);
+  selection_brush_opacity->setObjectName(QStringLiteral("selectionBrushOpacitySpin"));
+  selection_brush_opacity->setRange(0, 100);
+  selection_brush_opacity->setSuffix(percent_suffix());
+  selection_brush_opacity->setValue(canvas_defaults->selection_brush_opacity());
+  configure_toolbar_spinbox(selection_brush_opacity, 60);
+  bind_tooltip(selection_brush_opacity, QT_TR_NOOP("Selection strength of each stroke"));
+  add_option_widget(selection_brush_opacity, {CanvasTool::SelectionBrush});
+  connect(selection_brush_opacity, &QSpinBox::valueChanged, this, [this](int value) {
+    current_selection_brush_opacity_ = value;
+    if (canvas_) {
+      canvas_->set_selection_brush_opacity(value);
+      schedule_save_tool_settings();
+      refresh_document_info();
+    }
+  });
   add_option_separator({CanvasTool::SelectionBrush});
   add_option_label(QT_TR_NOOP("Overlay:"), {CanvasTool::SelectionBrush});
   selection_brush_overlay_color_button_ = new QPushButton(toolbar);
@@ -2588,7 +2637,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   selection_brush_overlay_color_button_->setFixedSize(36, 20);
   set_themed_style(*selection_brush_overlay_color_button_, color_button_style(current_selection_brush_overlay_color_));
   bind_tooltip(selection_brush_overlay_color_button_,
-               QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Color that shows where you are painting"));
+               QT_TRANSLATE_NOOP("patchy::ui::MainWindow", "Color shown over the selection"));
   add_option_widget(selection_brush_overlay_color_button_, {CanvasTool::SelectionBrush});
   connect(selection_brush_overlay_color_button_, &QPushButton::clicked, this,
           [this] { choose_selection_brush_overlay_color(); });
@@ -3708,7 +3757,12 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   // vector appearance/combine widgets below register for the same tools and
   // refresh_vector_tool_options_visibility() refines them per mode.
   add_option_label(QT_TR_NOOP("Mode:"), {CanvasTool::Line, CanvasTool::Rectangle, CanvasTool::Ellipse, CanvasTool::Pen,
-                     CanvasTool::Polygon, CanvasTool::CustomShape});
+                     CanvasTool::CustomShape});
+  // The Polygon bar has its own copy, which drops before its row wraps (the list reads Shape,
+  // Path or Pixels by itself): a selected polygon's row at 1366 px needs the room, and its
+  // Radius label, one of three number fields in a row, has to stay (GitHub #798 follow-up;
+  // docs/options-bar-shape-rows.md, "Widths").
+  add_option_label(QT_TR_NOOP("Mode:"), {CanvasTool::Polygon})->setProperty(kOptionsBarCollapsibleProperty, true);
   vector_mode_combo_ = new QComboBox(toolbar);
   vector_mode_combo_->setObjectName(QStringLiteral("vectorModeCombo"));
   vector_mode_combo_->addItems({tr("Shape"), tr("Path"), tr("Pixels")});
@@ -5838,6 +5892,45 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     });
   }
   add_option_separator(shape_draw_tools);
+  // A thickness has no percent basis: the document extent means nothing to it.
+  const auto thickness_context = [this]() -> UnitConversionContext {
+    auto context = document_unit_context(true);
+    context.percent_reference_pixels = 0.0;
+    return context;
+  };
+  // Line's Weight is the bar's size field: Mode | Weight | Fill | Stroke (GitHub #812; it
+  // used to follow Combine beside the arrowheads). In the vector modes only: Pixels mode
+  // draws with the brush Size.
+  vector_vector_mode_option_widgets_.push_back(
+      add_option_label(QT_TR_NOOP("Weight:"), {CanvasTool::Line}));
+  // Fractional so a 0.5 mm hairline survives a ruler unit of mm; the shape
+  // model's line_weight is a double already.
+  auto* vector_line_weight = new UnitSpinBox(SpinUnit::Pixels, toolbar);
+  vector_line_weight->setObjectName(QStringLiteral("vectorLineWeightSpin"));
+  vector_line_weight->setRange(1.0, 1000.0);
+  vector_line_weight->setDecimals(1);
+  vector_line_weight->setValue(current_vector_line_weight_);
+  vector_line_weight->set_context_provider(thickness_context);
+  bind_tooltip(vector_line_weight, QT_TR_NOOP("Line thickness"));
+  vector_line_weight->setProperty(kToolbarSpinboxSliderCurvedProperty, true);
+  configure_toolbar_spinbox(vector_line_weight, 58);
+  add_option_widget(vector_line_weight, {CanvasTool::Line});
+  vector_vector_mode_option_widgets_.push_back(vector_line_weight);
+  register_ruler_unit_field(vector_line_weight);
+  // A selected line follows, one undo step per edit like Radius (GitHub #622).
+  connect(vector_line_weight, &QDoubleSpinBox::valueChanged, this, [this](double value) {
+    current_vector_line_weight_ = value;
+    apply_selected_line_weight(value);
+    schedule_save_tool_settings();
+  });
+  install_appearance_edit_intent(vector_line_weight, [this, vector_line_weight] {
+    current_vector_line_weight_ = vector_line_weight->value();
+    apply_selected_line_weight(current_vector_line_weight_);
+    schedule_save_tool_settings();
+  });
+  connect(vector_line_weight, &QDoubleSpinBox::editingFinished, this,
+          [this] { finish_pending_shape_appearance_edit(); });
+  add_option_separator({CanvasTool::Line});
   shape_pixel.fill_widgets.push_back(
       add_appearance_widget(add_option_label(QT_TR_NOOP("Fill:"), vector_appearance_tools)));
   // The Fill and Stroke swatches are framed buttons with a wide chip, so they read as
@@ -5863,12 +5956,6 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   // The separators between these groups serve the path-select tools too (GitHub issue 689);
   // with no editable shape layer there the groups hide and stray_option_separators drops them.
   add_option_separator(vector_appearance_tools);
-  // A thickness has no percent basis: the document extent means nothing to it.
-  const auto thickness_context = [this]() -> UnitConversionContext {
-    auto context = document_unit_context(true);
-    context.percent_reference_pixels = 0.0;
-    return context;
-  };
   auto* vector_stroke_width_label = add_option_label(QT_TR_NOOP("Stroke:"), vector_appearance_tools);
   vector_stroke_width_label->setObjectName(QStringLiteral("vectorStrokeWidthLabel"));
   add_appearance_widget(vector_stroke_width_label);
@@ -6131,39 +6218,10 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   });
   update_vector_swatch_icons();
 
-  // Each tool's own settings follow Combine as one group (GitHub issue 311): Line's Weight
-  // and arrowheads, Pen's Auto Add/Delete, Polygon's Sides and Star inset, Custom Shape's
-  // Shape, and Rectangle's Radius. The Line bar used to put Weight before Combine.
+  // Each tool's own settings follow Combine as one group (GitHub issue 311): Line's
+  // arrowheads, Pen's Auto Add/Delete, Polygon's Sides and Star inset, Custom Shape's
+  // Shape, and Rectangle's Radius. Line's Weight is its size field, before Fill (GitHub #812).
   add_option_separator({CanvasTool::Line, CanvasTool::Pen, CanvasTool::Polygon, CanvasTool::CustomShape});
-  vector_vector_mode_option_widgets_.push_back(
-      add_option_label(QT_TR_NOOP("Weight:"), {CanvasTool::Line}));
-  // Fractional so a 0.5 mm hairline survives a ruler unit of mm; the shape
-  // model's line_weight is a double already.
-  auto* vector_line_weight = new UnitSpinBox(SpinUnit::Pixels, toolbar);
-  vector_line_weight->setObjectName(QStringLiteral("vectorLineWeightSpin"));
-  vector_line_weight->setRange(1.0, 1000.0);
-  vector_line_weight->setDecimals(1);
-  vector_line_weight->setValue(current_vector_line_weight_);
-  vector_line_weight->set_context_provider(thickness_context);
-  bind_tooltip(vector_line_weight, QT_TR_NOOP("Line thickness"));
-  vector_line_weight->setProperty(kToolbarSpinboxSliderCurvedProperty, true);
-  configure_toolbar_spinbox(vector_line_weight, 58);
-  add_option_widget(vector_line_weight, {CanvasTool::Line});
-  vector_vector_mode_option_widgets_.push_back(vector_line_weight);
-  register_ruler_unit_field(vector_line_weight);
-  // A selected line follows, one undo step per edit like Radius (GitHub #622).
-  connect(vector_line_weight, &QDoubleSpinBox::valueChanged, this, [this](double value) {
-    current_vector_line_weight_ = value;
-    apply_selected_line_weight(value);
-    schedule_save_tool_settings();
-  });
-  install_appearance_edit_intent(vector_line_weight, [this, vector_line_weight] {
-    current_vector_line_weight_ = vector_line_weight->value();
-    apply_selected_line_weight(current_vector_line_weight_);
-    schedule_save_tool_settings();
-  });
-  connect(vector_line_weight, &QDoubleSpinBox::editingFinished, this,
-          [this] { finish_pending_shape_appearance_edit(); });
 
   // Photoshop's Pen "Auto Add/Delete": on, a click on the target path edits
   // its anchors (add on a segment, delete on a point); off, every click draws.
@@ -6189,10 +6247,16 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   polygon_sides->setValue(5);
   configure_toolbar_spinbox(polygon_sides, 52);
   add_option_widget(polygon_sides, {CanvasTool::Polygon});
+  polygon_sides_spin_ = polygon_sides;
+  // The three fields show the selected live polygon's values and the tool's own when none is
+  // selected (sync_polygon_options_from_selection, GitHub #810). An edit sets the tool's
+  // value and the selected polygon's; while it applies, the fields are not read back.
   connect(polygon_sides, &QSpinBox::valueChanged, this, [this](int value) {
+    current_polygon_sides_ = value;
     if (canvas_ != nullptr) {
       canvas_->set_polygon_sides(value);
       schedule_save_tool_settings();
+      const QScopedValueRollback<bool> editing(polygon_option_edit_active_, true);
       // Like the rectangle Radius: the selected live polygon follows (GitHub #521).
       apply_live_shape_component_edit([value](LiveShapeParams& params) {
         if (params.kind == LiveShapeKind::Polygon) {
@@ -6211,10 +6275,13 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   bind_tooltip(polygon_star_inset, QT_TR_NOOP("0 makes a plain polygon; higher values pull in star points"));
   configure_toolbar_spinbox(polygon_star_inset, 56);
   add_option_widget(polygon_star_inset, {CanvasTool::Polygon});
+  polygon_star_inset_spin_ = polygon_star_inset;
   connect(polygon_star_inset, &QSpinBox::valueChanged, this, [this](int value) {
+    current_polygon_star_inset_ = value;
     if (canvas_ != nullptr) {
       canvas_->set_polygon_star_inset(value);
       schedule_save_tool_settings();
+      const QScopedValueRollback<bool> editing(polygon_option_edit_active_, true);
       apply_live_shape_component_edit([value](LiveShapeParams& params) {
         if (params.kind == LiveShapeKind::Polygon) {
           params.polygon_star_inset = value;
@@ -6224,10 +6291,11 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   });
 
   // One radius for every corner (GitHub #798), like the Rectangle's Radius: a selected live
-  // polygon follows, rounded at most as far as its sides allow. No canvas handle edits it
-  // (docs/legal-constraints-interface.md, "Shape drag points"). Its label drops before the
-  // row wraps (the selected polygon's bar at 1366 px; the tooltip still names it).
-  add_option_label(QT_TR_NOOP("Radius:"), {CanvasTool::Polygon})->setProperty(kOptionsBarCollapsibleProperty, true);
+  // polygon follows, rounded at most as far as an edit may round it (every side keeps a
+  // straight part, live_polygon_edit_corner_radius_limit). No canvas handle edits it
+  // (docs/legal-constraints-interface.md, "Shape drag points"). Its label always shows: three
+  // number fields in a row cannot be told apart without their names.
+  add_option_label(QT_TR_NOOP("Radius:"), {CanvasTool::Polygon});
   auto* polygon_corner_radius = new UnitIntSpinBox(SpinUnit::Pixels, toolbar);
   polygon_corner_radius->setObjectName(QStringLiteral("polygonCornerRadiusSpin"));
   polygon_corner_radius->set_context_provider(document_unit_context_provider(true));
@@ -6237,18 +6305,23 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
                QT_TR_NOOP("Rounded-corner radius for the polygon tool, the same for every corner (0 = sharp corners)"));
   configure_toolbar_spinbox(polygon_corner_radius, 54);
   add_option_widget(polygon_corner_radius, {CanvasTool::Polygon});
+  polygon_corner_radius_spin_ = polygon_corner_radius;
   connect(polygon_corner_radius, &QSpinBox::valueChanged, this, [this](int value) {
     current_polygon_corner_radius_ = value;
     if (canvas_ != nullptr) {
       canvas_->set_polygon_corner_radius(value);
       schedule_save_tool_settings();
+      const QScopedValueRollback<bool> editing(polygon_option_edit_active_, true);
       apply_live_shape_component_edit([value](LiveShapeParams& params) {
         if (params.kind == LiveShapeKind::Polygon) {
-          params.polygon_corner_radius = std::min<double>(value, live_polygon_max_corner_radius(params));
+          params.polygon_corner_radius = std::min<double>(value, live_polygon_edit_corner_radius_limit(params));
         }
       });
     }
   });
+  // A typed radius past the limit is stored at the limit: the field settles on what the
+  // selected polygon holds once the edit is done.
+  connect(polygon_corner_radius, &QSpinBox::editingFinished, this, [this] { sync_polygon_options_from_selection(); });
 
   // On the Custom Shape bar's long rows the picker's label drops before the row wraps: the
   // picker shows the shape and its name (docs/options-bar.md, "Duplicate sliders drop first").

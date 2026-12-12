@@ -298,6 +298,9 @@ struct CanvasWidget::PendingPixelShape {
     int sides{0};
     int star_inset{0};
     int polygon_corner_radius{0};
+    int polygon_inner_radius{0};
+    int polygon_left_curve{0};
+    int polygon_right_curve{0};
     const patchy::VectorPath* custom_shape{nullptr};
     bool grayscale{false};
     QSize document_size;
@@ -538,6 +541,9 @@ void CanvasWidget::draw_shape_preview(QPainter& painter, QRect exposed_rect) {
       !editing_smart_filter_mask() && shape_preview_appearance_callback_) {
     if (const auto appearance = shape_preview_appearance_callback_();
         appearance.has_value() && draw_shape_appearance_preview(painter, *appearance)) {
+      if (shape_drag_fill_shows_outline()) {
+        draw_path_preview_outline(painter, shape_drag_preview_path(static_cast<double>(appearance->line_weight)));
+      }
       return;
     }
   }
@@ -890,11 +896,21 @@ QPainterPath CanvasWidget::shape_drag_preview_path(double line_weight) const {
       if (subpath.anchors.size() < 3) {
         return {};
       }
-      QPolygonF outline;
-      for (const auto& anchor : subpath.anchors) {
-        outline << to_widget(QPointF(anchor.anchor_x, anchor.anchor_y));
+      // Every segment with its handles, so rounded corners preview as the arcs the release
+      // commits (GitHub #798: joined anchor to anchor they showed as bevels).
+      const auto& anchors = subpath.anchors;
+      path.moveTo(to_widget(QPointF(anchors[0].anchor_x, anchors[0].anchor_y)));
+      for (std::size_t i = 0; i < anchors.size(); ++i) {
+        const auto& from = anchors[i];
+        const auto& to = anchors[(i + 1) % anchors.size()];
+        if (from.out_x == from.anchor_x && from.out_y == from.anchor_y && to.in_x == to.anchor_x &&
+            to.in_y == to.anchor_y) {
+          path.lineTo(to_widget(QPointF(to.anchor_x, to.anchor_y)));
+        } else {
+          path.cubicTo(to_widget(QPointF(from.out_x, from.out_y)), to_widget(QPointF(to.in_x, to.in_y)),
+                       to_widget(QPointF(to.anchor_x, to.anchor_y)));
+        }
       }
-      path.addPolygon(outline);
       path.closeSubpath();
       break;
     }
@@ -930,6 +946,15 @@ QPainterPath CanvasWidget::shape_drag_preview_path(double line_weight) const {
       break;
   }
   return path;
+}
+
+QPainterPath CanvasWidget::shape_drag_preview_outline() const {
+  return drawing_shape_ ? shape_drag_preview_path(1.0) : QPainterPath();
+}
+
+bool CanvasWidget::shape_drag_fill_shows_outline() const {
+  return drawing_shape_ && tool_ == CanvasTool::Polygon && vector_tool_mode_ == VectorToolMode::Shape &&
+         target_path_visible_ && extra_shown(ViewExtra::TargetPath);
 }
 
 bool CanvasWidget::draw_shape_appearance_preview(QPainter& painter,
@@ -2340,7 +2365,10 @@ patchy::VectorPath CanvasWidget::pending_pixel_shape_path(const PendingPixelShap
   switch (shape.tool) {
     case CanvasTool::Polygon: {
       // The polygon in the circle its drag drew; a box a handle stretched scales it.
-      if (polygon_corner_radius_ <= 0) {
+      const bool star_shaping =
+          polygon_star_inset_ > 0 &&
+          (polygon_inner_radius_ > 0 || polygon_left_curve_ != 0 || polygon_right_curve_ != 0);
+      if (polygon_corner_radius_ <= 0 && !star_shaping) {
         const double radius = box.width() / 2.0;
         patchy::VectorPath path;
         path.subpaths.push_back(patchy::generate_polygon_subpath(box.center().x(), box.center().y(), radius,
@@ -2353,7 +2381,8 @@ patchy::VectorPath CanvasWidget::pending_pixel_shape_path(const PendingPixelShap
         }
         return turn(std::move(path), box.center());
       }
-      // Rounded corners round after the stretch, as a live polygon's do (GitHub #798).
+      // Rounded corners round after the stretch, as a live polygon's do (GitHub #798), and a
+      // star's Inner radius and curved sides shape it the same way (GitHub #820).
       patchy::LiveShapeParams params;
       params.kind = patchy::LiveShapeKind::Polygon;
       params.left = box.left();
@@ -2363,7 +2392,7 @@ patchy::VectorPath CanvasWidget::pending_pixel_shape_path(const PendingPixelShap
       params.polygon_sides = polygon_sides_;
       params.polygon_star_inset = polygon_star_inset_;
       params.polygon_angle = shape.polygon_angle;
-      params.polygon_corner_radius = polygon_corner_radius_;
+      apply_polygon_tool_shaping(params);
       patchy::VectorPath path;
       path.subpaths = patchy::generate_live_shape_subpaths(params);
       return turn(std::move(path), box.center());
@@ -2498,6 +2527,9 @@ void CanvasWidget::refresh_pending_pixel_shape_preview(PendingPixelShape& shape)
   inputs.sides = polygon_sides_;
   inputs.star_inset = polygon_star_inset_;
   inputs.polygon_corner_radius = polygon_corner_radius_;
+  inputs.polygon_inner_radius = polygon_inner_radius_;
+  inputs.polygon_left_curve = polygon_left_curve_;
+  inputs.polygon_right_curve = polygon_right_curve_;
   inputs.custom_shape = custom_shape_path_.get();
   inputs.grayscale = editing_grayscale_target();
   inputs.document_size = document_ != nullptr ? QSize(document_->width(), document_->height()) : QSize();

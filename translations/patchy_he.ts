@@ -17579,6 +17579,26 @@ Each item&apos;s own View setting still applies.</source>
         <source>Big Bang</source>
         <translation>Big Bang</translation>
     </message>
+    <message>
+        <source>Quick Mask Options</source>
+        <translation>אפשרויות מסכה מהירה</translation>
+    </message>
+    <message>
+        <source>Tint the masked areas</source>
+        <translation>גיוון האזורים הממוסכים</translation>
+    </message>
+    <message>
+        <source>Tint the selected areas</source>
+        <translation>גיוון האזורים הנבחרים</translation>
+    </message>
+    <message>
+        <source>Quick Mask color</source>
+        <translation>צבע המסכה המהירה</translation>
+    </message>
+    <message>
+        <source>Quick Mask Color</source>
+        <translation>צבע המסכה המהירה</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -24350,6 +24370,10 @@ Each item&apos;s own View setting still applies.</source>
     <message>
         <source>Editable boost for muted colors, with temperature and tint</source>
         <translation>חיזוק צבעים עמומים, הניתן לעריכה, עם טמפרטורה וגוון משני</translation>
+    </message>
+    <message>
+        <source>Choose which areas Quick Mask tints, and the tint&apos;s color and opacity</source>
+        <translation>בחירת האזורים שהמסכה המהירה מגוונת, וכן צבע הגיוון והאטימות שלו</translation>
     </message>
 </context>
 <context>
@@ -39380,10 +39404,6 @@ Each item&apos;s own View setting still applies.</source>
         <translation>שכבת-על:</translation>
     </message>
     <message>
-        <source>Color that shows where you are painting</source>
-        <translation>הצבע שמראה היכן צובעים</translation>
-    </message>
-    <message>
         <source>Opacity of that color</source>
         <translation>אטימות הצבע הזה</translation>
     </message>
@@ -39965,6 +39985,62 @@ Y: %2
     <message>
         <source>Ultimate Big Bang</source>
         <translation>Ultimate Big Bang</translation>
+    </message>
+    <message>
+        <source>Selection strength of each stroke</source>
+        <translation>עוצמת הבחירה של כל משיכת מכחול</translation>
+    </message>
+    <message>
+        <source>Color shown over the selection</source>
+        <translation>הצבע המוצג מעל הבחירה</translation>
+    </message>
+    <message>
+        <source>Paint black to select, white to mask, or gray for partial selection.</source>
+        <translation>יש לצבוע בשחור לבחירה, בלבן למיסוך או באפור לבחירה חלקית.</translation>
+    </message>
+    <message>
+        <source>Click to toggle Quick Mask. Double-click to open Quick Mask Options.</source>
+        <translation>לחיצה מפעילה או מכבה את המסכה המהירה. לחיצה כפולה פותחת את אפשרויות המסכה המהירה.</translation>
+    </message>
+    <message>
+        <source>Quick Mask O&amp;ptions...</source>
+        <translation>אפשרויות מסכה מהירה (&amp;P)...</translation>
+    </message>
+    <message>
+        <source>Choose which areas Quick Mask tints, and the tint&apos;s color and opacity</source>
+        <translation>בחירת האזורים שהמסכה המהירה מגוונת, וכן צבע הגיוון והאטימות שלו</translation>
+    </message>
+    <message>
+        <source>Quick Mask Options...</source>
+        <translation>אפשרויות מסכה מהירה...</translation>
+    </message>
+    <message>
+        <source>Which areas Quick Mask tints, and the tint&apos;s color and opacity. Double-clicking the Quick Mask icon in the tool palette opens the same options.</source>
+        <translation>האזורים שהמסכה המהירה מגוונת, וכן צבע הגיוון והאטימות שלו. לחיצה כפולה על סמל המסכה המהירה בלוח הכלים פותחת את אותן אפשרויות.</translation>
+    </message>
+    <message>
+        <source>Inner radius:</source>
+        <translation>רדיוס פנימי:</translation>
+    </message>
+    <message>
+        <source>Rounds every inner corner of a star by the same radius (0 = sharp corners)</source>
+        <translation>מעגל את כל הפינות הפנימיות של כוכב באותו רדיוס (0 = פינות חדות)</translation>
+    </message>
+    <message>
+        <source>Left curve:</source>
+        <translation>עקומה שמאלית:</translation>
+    </message>
+    <message>
+        <source>Bows the side on the left of every star point; below 0 it curves inward</source>
+        <translation>מקמר את הצלע השמאלית של כל חוד בכוכב; מתחת ל-0 היא מתעקלת פנימה</translation>
+    </message>
+    <message>
+        <source>Right curve:</source>
+        <translation>עקומה ימנית:</translation>
+    </message>
+    <message>
+        <source>Bows the side on the right of every star point; below 0 it curves inward</source>
+        <translation>מקמר את הצלע הימנית של כל חוד בכוכב; מתחת ל-0 היא מתעקלת פנימה</translation>
     </message>
 </context>
 <context>
@@ -44240,6 +44316,10 @@ Dashed · reference</source>
         <translation>לא ניתן להעתיק את הקבצים הבאים:
 %1</translation>
     </message>
+    <message>
+        <source>Drop images anywhere on this page to open them.</source>
+        <translation>כדי לפתוח תמונות, יש לגרור ולשחרר אותן בכל מקום בדף הזה.</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::StatusDocumentInfoLabel</name>
@@ -44490,6 +44570,10 @@ Dashed · reference</source>
     <message>
         <source>Release notes could not be loaded.</source>
         <translation>לא ניתן לטעון את הערות הגרסה.</translation>
+    </message>
+    <message>
+        <source>Never show again</source>
+        <translation>לא להציג שוב</translation>
     </message>
 </context>
 </TS>

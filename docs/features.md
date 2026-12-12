@@ -1,13 +1,10 @@
 # Features and compatibility
 
-The canvas selection toolbar offers generative fill, AI removal and content-aware fill while a selection tool is active. The Type tool shows typography controls for the active text layer.
+Selection tools offer generative fill, AI removal and content-aware fill. The Type tool shows active layer typography. Character and Properties share three horizontal text resizing modes.
 
+Photo critique shows the canvas, animated score, four comments and usage.
 
-Character and both Properties panels share the three horizontal text resizing modes.
-
-The photo critique dialog pairs the submitted canvas preview with its animated score, four critique sections and request usage.
-
-Studio’s Home button opens recent files while keeping the editing session open. The document tab is hidden on Home, including above the OneStep sidebar. Choose Return to editor to resume. Release notes include an offline illustration gallery with wrapping feature tabs.
+Home hides document tabs and keeps the session open. Choose Return to editor to resume. Release notes include an offline gallery with wrapping tabs.
 
 [Back to Patchy](../README.md) | [Screenshot gallery](screenshots.md)
 
@@ -16,6 +13,7 @@ Related documents:
 - [Painting, selections, and retouching](features-painting.md): painting and retouching tools, brushes, transforms, selections, filters, guides and measurement, and pen input
 - [Files and formats](features-files.md): multiple documents, templates, import, recovery, Export for Web, the formats Patchy reads and writes, camera raw and HDR photos, PDF documents, and what layered files from other editors keep
 - [Platforms, privacy, and interface](features-interface.md): supported platforms, privacy and file metadata, panels, Search Commands, screen modes, customization, menus, languages and themes
+- [Vectors and typography](features-vectors.md): the pen and shape tools, Shape Appearance, paths, vector preview, image tracing, point, paragraph, area and path text, fonts, Find and Replace Text and text recognition
 
 ## Photoshop documents and non-destructive editing
 

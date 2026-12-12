@@ -7,6 +7,7 @@
 #include <QVariant>
 
 class QLocale;
+class QSettings;
 
 class QAbstractButton;
 class QCheckBox;
@@ -17,14 +18,21 @@ namespace patchy::ui {
 
 struct ReleaseNotesResult;
 
+// The gap below each list item in the "What's New" box, as a fraction of the box's line spacing.
+inline constexpr double kReleaseNotesListItemGap = 0.5;
+
 // The "What's New" box: a read-only QTextBrowser that loads no resources at all, so nothing in
 // the downloaded notes can make it read a file or contact a server (an image or a style sheet
 // it names shows as nothing).
 class ReleaseNotesBrowser : public QTextBrowser {
 public:
-  using QTextBrowser::QTextBrowser;
+  explicit ReleaseNotesBrowser(QWidget* parent = nullptr);
+  void show_notes(const ReleaseNotesResult& result);
   QVariant loadResource(int type, const QUrl& name) override;
 };
+
+// Seeds a profile silently or shows all bundled releases crossed on an interactive upgrade.
+void show_upgrade_notes_if_due(QWidget& parent, QSettings& settings, const QString& running_version);
 
 // The Update Available prompt (MainWindow::show_update_available; docs/auto-update.md): the
 // update sentence, a read-only "What's New" box with the release notes of every version
@@ -53,7 +61,7 @@ public:
 
 private:
   QLabel* text_label_{nullptr};
-  QTextBrowser* notes_{nullptr};
+  ReleaseNotesBrowser* notes_{nullptr};
   QCheckBox* skip_check_{nullptr};
   QDialogButtonBox* buttons_{nullptr};
   QPushButton* default_button_{nullptr};

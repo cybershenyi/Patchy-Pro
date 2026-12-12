@@ -17519,6 +17519,26 @@ Each item&apos;s own View setting still applies.</source>
         <source>Big Bang</source>
         <translation>大爆炸</translation>
     </message>
+    <message>
+        <source>Quick Mask Options</source>
+        <translation>快速蒙版选项</translation>
+    </message>
+    <message>
+        <source>Tint the masked areas</source>
+        <translation>为被蒙版区域着色</translation>
+    </message>
+    <message>
+        <source>Tint the selected areas</source>
+        <translation>为所选区域着色</translation>
+    </message>
+    <message>
+        <source>Quick Mask color</source>
+        <translation>快速蒙版颜色</translation>
+    </message>
+    <message>
+        <source>Quick Mask Color</source>
+        <translation>快速蒙版颜色</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -24267,6 +24287,10 @@ Each item&apos;s own View setting still applies.</source>
     <message>
         <source>Editable boost for muted colors, with temperature and tint</source>
         <translation>可编辑的暗淡颜色增强，含色温和色调</translation>
+    </message>
+    <message>
+        <source>Choose which areas Quick Mask tints, and the tint&apos;s color and opacity</source>
+        <translation>选择快速蒙版为哪些区域着色，以及着色的颜色和不透明度</translation>
     </message>
 </context>
 <context>
@@ -39234,10 +39258,6 @@ Each item&apos;s own View setting still applies.</source>
         <translation>叠加:</translation>
     </message>
     <message>
-        <source>Color that shows where you are painting</source>
-        <translation>显示绘制位置的颜色</translation>
-    </message>
-    <message>
         <source>Opacity of that color</source>
         <translation>该颜色的不透明度</translation>
     </message>
@@ -39818,6 +39838,62 @@ Y: %2
     <message>
         <source>Ultimate Big Bang</source>
         <translation>究极大爆炸</translation>
+    </message>
+    <message>
+        <source>Selection strength of each stroke</source>
+        <translation>每次笔画的选取强度</translation>
+    </message>
+    <message>
+        <source>Color shown over the selection</source>
+        <translation>叠加在选区上的颜色</translation>
+    </message>
+    <message>
+        <source>Paint black to select, white to mask, or gray for partial selection.</source>
+        <translation>用黑色绘制可选中区域，用白色绘制可遮住区域，用灰色绘制可部分选中区域。</translation>
+    </message>
+    <message>
+        <source>Click to toggle Quick Mask. Double-click to open Quick Mask Options.</source>
+        <translation>单击可切换快速蒙版。双击可打开快速蒙版选项。</translation>
+    </message>
+    <message>
+        <source>Quick Mask O&amp;ptions...</source>
+        <translation>快速蒙版选项(&amp;P)...</translation>
+    </message>
+    <message>
+        <source>Choose which areas Quick Mask tints, and the tint&apos;s color and opacity</source>
+        <translation>选择快速蒙版为哪些区域着色，以及着色的颜色和不透明度</translation>
+    </message>
+    <message>
+        <source>Quick Mask Options...</source>
+        <translation>快速蒙版选项...</translation>
+    </message>
+    <message>
+        <source>Which areas Quick Mask tints, and the tint&apos;s color and opacity. Double-clicking the Quick Mask icon in the tool palette opens the same options.</source>
+        <translation>快速蒙版为哪些区域着色，以及着色的颜色和不透明度。双击工具面板中的快速蒙版图标可打开相同的选项。</translation>
+    </message>
+    <message>
+        <source>Inner radius:</source>
+        <translation>内半径:</translation>
+    </message>
+    <message>
+        <source>Rounds every inner corner of a star by the same radius (0 = sharp corners)</source>
+        <translation>以相同半径圆化星形的所有内角 (0 = 尖角)</translation>
+    </message>
+    <message>
+        <source>Left curve:</source>
+        <translation>左曲线:</translation>
+    </message>
+    <message>
+        <source>Bows the side on the left of every star point; below 0 it curves inward</source>
+        <translation>使每个星角左侧的边向外弯曲；小于 0 时向内弯曲</translation>
+    </message>
+    <message>
+        <source>Right curve:</source>
+        <translation>右曲线:</translation>
+    </message>
+    <message>
+        <source>Bows the side on the right of every star point; below 0 it curves inward</source>
+        <translation>使每个星角右侧的边向外弯曲；小于 0 时向内弯曲</translation>
     </message>
 </context>
 <context>
@@ -44088,6 +44164,10 @@ Dashed · reference</source>
         <translation>无法复制以下文件：
 %1</translation>
     </message>
+    <message>
+        <source>Drop images anywhere on this page to open them.</source>
+        <translation>将图像拖放到此页面的任意位置即可打开。</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::StatusDocumentInfoLabel</name>
@@ -44337,6 +44417,10 @@ Dashed · reference</source>
     <message>
         <source>Release notes could not be loaded.</source>
         <translation>无法加载发行说明。</translation>
+    </message>
+    <message>
+        <source>Never show again</source>
+        <translation>不再显示</translation>
     </message>
 </context>
 </TS>

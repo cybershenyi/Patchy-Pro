@@ -74,7 +74,8 @@ QString literal(const QString& text) {
   return QString::fromUtf8(json.mid(1, json.size() - 2));
 }
 // GitHub #798: the polygon geometry's cornerRadius rounds every outer corner (two knots a
-// corner), as far as the sides leave room; a negative radius is refused.
+// corner), as far as an edit may (every side keeps a straight part: a huge radius gives the
+// limit's outline, not a circle); a negative radius is refused.
 void ui_script_vector_polygon_corner_radius() {
   MainWindow window; show_window_empty(window);
   const auto result = run(window, R"JS(
@@ -84,7 +85,8 @@ void ui_script_vector_polygon_corner_radius() {
     check(p.getShape().path.subpaths[0].anchors.length===12);
     check(big.getShape().path.subpaths[0].anchors.length===15);
     reject(function(){ d.addShape('Bad',{type:'polygon',cx:10,cy:10,radius:5,cornerRadius:-1}); });
-    patchy.setResult({rounded:p.id});
+    var round=d.addShape('Round',{type:'polygon',cx:100,cy:100,radius:80,sides:5,cornerRadius:5000});
+    patchy.setResult({rounded:p.id, round:round.id});
   )JS").toObject();
   const auto& doc = std::as_const(patchy::ui::MainWindowTestAccess::document(window));
   const auto* rounded = doc.find_layer(result["rounded"].toString().toULongLong());
@@ -97,6 +99,80 @@ void ui_script_vector_polygon_corner_radius() {
     CHECK(std::abs(actual[i].anchor_x - expected.anchors[i].anchor_x) < 1e-6 &&
           std::abs(actual[i].out_y - expected.anchors[i].out_y) < 1e-6);
   }
+  // The huge radius: three quarters of the pentagon's inscribed circle, so a quarter of each
+  // side stays straight.
+  const auto* round = doc.find_layer(result["round"].toString().toULongLong());
+  CHECK(round != nullptr && round->vector_shape() != nullptr);
+  if (round == nullptr || round->vector_shape() == nullptr) return;
+  const double limit = 0.75 * 80.0 * std::cos(std::numbers::pi / 5.0);
+  const auto limited = patchy::generate_polygon_subpath(100.0, 100.0, 80.0, -std::numbers::pi / 2.0, 5, 0, limit);
+  const auto& capped = round->vector_shape()->path.subpaths.front().anchors;
+  CHECK(capped.size() == 10 && limited.anchors.size() == 10);
+  for (std::size_t i = 0; i < std::min(capped.size(), limited.anchors.size()); ++i) {
+    CHECK(std::abs(capped[i].anchor_x - limited.anchors[i].anchor_x) < 1e-6 &&
+          std::abs(capped[i].anchor_y - limited.anchors[i].anchor_y) < 1e-6);
+  }
+  const double side = 2.0 * 80.0 * std::sin(std::numbers::pi / 5.0);
+  CHECK(std::abs(std::hypot(capped[2].anchor_x - capped[1].anchor_x, capped[2].anchor_y - capped[1].anchor_y) -
+                 (0.25 * side)) < 1e-6);
+}
+// GitHub #820: the polygon geometry's innerRadius, leftCurve and rightCurve shape a star for
+// every point alike. At 0 the path is the plain star's and the layer stays a plain path; a
+// star that uses them keeps its live parameters (Properties edits it, a PSD carries them).
+// A plain polygon ignores them, values out of range are refused, and a huge innerRadius
+// stops at what an edit may store.
+void ui_script_vector_star_inner_radius_and_curves() {
+  MainWindow window; show_window_empty(window);
+  const auto result = run(window, R"JS(
+    var d=app.newDocument(300,300);
+    var base={type:'polygon',cx:150,cy:150,radius:100,sides:5,starInset:50};
+    function star(name, extra) { var g={}; for (var k in base) g[k]=base[k]; for (var e in extra) g[e]=extra[e]; return d.addShape(name,g); }
+    function knots(layer) { return layer.getShape().path.subpaths[0].anchors; }
+    var plain=star('Plain',{});
+    var zero=star('Zero',{innerRadius:0,leftCurve:0,rightCurve:0});
+    check(JSON.stringify(zero.getShape().path)===JSON.stringify(plain.getShape().path),'zero values keep the path');
+    var inner=star('Inner',{innerRadius:8});
+    check(knots(inner).length===15);
+    var petals=star('Petals',{leftCurve:60,rightCurve:60});
+    var tip=knots(petals)[0];
+    check(knots(petals).length===10 && tip.outX!==tip.x && tip.inX!==tip.x,'both sides bow');
+    var wheel=star('Wheel',{rightCurve:60});
+    tip=knots(wheel)[0];
+    check(tip.outX!==tip.x && tip.inX===tip.x && tip.inY===tip.y,'only the right side bows');
+    var both=star('Both',{cornerRadius:4,innerRadius:4,leftCurve:-40,rightCurve:-40});
+    check(knots(both).length===20);
+    var huge=star('Huge',{innerRadius:5000});
+    check(knots(huge).length===15);
+    var pentagon=d.addShape('Pentagon',{type:'polygon',cx:150,cy:150,radius:100,sides:5,innerRadius:8,leftCurve:50,rightCurve:50});
+    check(knots(pentagon).length===5 && knots(pentagon)[0].outX===knots(pentagon)[0].x);
+    reject(function(){ star('Bad',{innerRadius:-1}); });
+    reject(function(){ star('Bad',{leftCurve:101}); });
+    reject(function(){ star('Bad',{rightCurve:-101}); });
+    check(petals.getShape().liveShapes.length===0,'polygons stay out of liveShapes');
+    patchy.setResult({plain:plain.id, petals:petals.id, huge:huge.id, pentagon:pentagon.id});
+  )JS").toObject();
+  const auto& doc = std::as_const(patchy::ui::MainWindowTestAccess::document(window));
+  const auto content = [&](const char* key) -> const patchy::VectorShapeContent* {
+    const auto* layer = doc.find_layer(result[QLatin1String(key)].toString().toULongLong());
+    CHECK(layer != nullptr && layer->vector_shape() != nullptr);
+    return layer != nullptr ? layer->vector_shape() : nullptr;
+  };
+  const auto* plain = content("plain");
+  const auto* petals = content("petals");
+  const auto* huge = content("huge");
+  const auto* pentagon = content("pentagon");
+  if (plain == nullptr || petals == nullptr || huge == nullptr || pentagon == nullptr) return;
+  CHECK(plain->origination.empty() && pentagon->origination.empty());
+  CHECK(petals->origination.size() == 1 && huge->origination.size() == 1);
+  if (petals->origination.size() != 1 || huge->origination.size() != 1) return;
+  const auto& live = petals->origination.front();
+  CHECK(live.kind == patchy::LiveShapeKind::Polygon && live.polygon_sides == 5 && live.polygon_star_inset == 50);
+  CHECK(live.polygon_left_curve == 60 && live.polygon_right_curve == 60 && live.polygon_inner_radius == 0.0);
+  CHECK(live.left == 50.0 && live.top == 50.0 && live.right == 250.0 && live.bottom == 250.0);
+  CHECK(patchy::resolve_live_shape_group(petals->path, petals->origination, live.index).has_value());
+  const auto& capped = huge->origination.front();
+  CHECK(std::abs(capped.polygon_inner_radius - patchy::live_polygon_edit_inner_radius_limit(capped)) < 1e-9);
+  CHECK(capped.polygon_inner_radius > 1.0 && capped.polygon_inner_radius < 100.0);
 }
 void ui_script_vector_native_shapes_and_point_edits() {
   MainWindow window; show_window_empty(window);
@@ -402,7 +478,7 @@ void ui_script_vector_line_arrowheads_keep_proportions() {
     reject(function(){l.updateShape({geometry:{type:'line',x1:0,y1:0,x2:10,y2:0,arrowConcavity:2.5}});});
     var n=d.addShape('Plain',{type:'line',x1:20,y1:20,x2:180,y2:20,weight:2,arrowStart:true});
     g=n.getShape().liveShapes[0].geometry;
-    check(g.arrowWidth===10 && g.arrowLength===20 && g.arrowConcavity===0, 'defaults '+JSON.stringify(g));
+    check(g.arrowWidth===8 && g.arrowLength===10 && g.arrowConcavity===0, 'defaults '+JSON.stringify(g));
   )JS");
 }
 // local-051: a scripted line's stroke is centered unless the style names an alignment (an
@@ -434,6 +510,7 @@ void ui_script_vector_line_stroke_centers_and_heads_grow() {
 std::vector<patchy::test::TestCase> vector_scripting_tests() {
   return {{"ui_script_vector_native_shapes_and_point_edits", ui_script_vector_native_shapes_and_point_edits},
           {"ui_script_vector_polygon_corner_radius", ui_script_vector_polygon_corner_radius},
+          {"ui_script_vector_star_inner_radius_and_curves", ui_script_vector_star_inner_radius_and_curves},
     {"ui_script_vector_refusals_and_reads_preserve_state", ui_script_vector_refusals_and_reads_preserve_state},
     {"ui_script_vector_boolean_groups_and_transforms", ui_script_vector_boolean_groups_and_transforms},
     {"ui_script_vector_masks_paths_selection_and_history", ui_script_vector_masks_paths_selection_and_history},

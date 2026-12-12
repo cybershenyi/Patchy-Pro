@@ -245,6 +245,23 @@ QRegion stroke_samples_dirty_region(const std::vector<QRect>& rects) {
 }  // namespace
 
 bool CanvasWidget::eventFilter(QObject* watched, QEvent* event) {
+  if (event->type() == QEvent::UpdateRequest && !navigation_frame_window_.isNull() &&
+      watched == navigation_frame_window_.data()) {
+    // Service the newest pan or the next wheel step. Widgets schedule their paints
+    // separately. Passing our request to QWidgetWindow would repaint the entire window.
+    if (panning_) {
+      flush_pending_drag_move();
+    }
+    if (zoom_animation_.active) {
+      advance_zoom_animation();
+    }
+    if (zoom_animation_.active) {
+      navigation_frame_window_->requestUpdate();
+    } else {
+      navigation_frame_window_ = nullptr;
+    }
+    return true;
+  }
   if (event->type() == QEvent::Move || event->type() == QEvent::Resize) {
     // A child clip_child_to_view keeps inside the view (GitHub issue 795).
     if (auto* child = qobject_cast<QWidget*>(watched);
@@ -601,7 +618,7 @@ double CanvasWidget::wheel_zoom_factor(const QWheelEvent& event) noexcept {
   if (wheel_event_is_continuous_scroll(event)) {
     return continuous_scroll_zoom_factor(static_cast<double>(primary_delta));
   }
-  return primary_delta > 0 ? 1.1 : 0.9;
+  return stepped_wheel_zoom_factor(event, primary_delta);
 }
 
 double CanvasWidget::continuous_scroll_zoom_factor(double pixels) noexcept {
@@ -752,7 +769,7 @@ void CanvasWidget::wheelEvent(QWheelEvent* event) {
   if (wheel_zooms_) {
     const auto modifiers = wheel_modifiers;
     if ((modifiers & Qt::ControlModifier) == 0 && (modifiers & Qt::ShiftModifier) == 0) {
-      zoom_at_widget_point_animated(event->position(), primary_delta > 0 ? 1.1 : 0.9);
+      zoom_at_widget_point_animated(event->position(), stepped_wheel_zoom_factor(*event, primary_delta));
       event->accept();
       return;
     }
@@ -2355,6 +2372,9 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
     event->accept();
     return;
   }
+  // Edge scrolling (GitHub issue 809): once this move is handled, the drag it belongs to
+  // scrolls the view while the pointer is over the rulers or the scroll bars.
+  const auto edge_scroll = qScopeGuard([this, event] { sync_canvas_drag_edge_scroll(event); });
   if (!handling_tablet_event_) {
     active_pen_input_sample_.reset();
   }
@@ -3325,6 +3345,7 @@ void CanvasWidget::hideEvent(QHideEvent* event) {
   hide_stroke_connect_preview();
   // Never leave the pointer locked on a surface that is going away (GitHub issue 637).
   end_brush_adjust_drag(true);
+  end_drag_edge_scroll();  // nor a hidden view scrolling under a drag (GitHub issue 809)
   QWidget::hideEvent(event);
 }
 
@@ -3359,6 +3380,8 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
   }
   // The last moves before the release land first, so the drop is where the pointer was.
   flush_pending_drag_move();
+  // The drag this release ends stops scrolling the view (GitHub issue 809).
+  const auto end_edge_scroll = qScopeGuard([this] { sync_canvas_drag_edge_scroll(nullptr); });
   // The finished stroke's end is the next Shift+click line's anchor (GitHub issue 445).
   const auto refresh_connect_preview = qScopeGuard([this] { refresh_stroke_connect_preview(); });
   // A painting tool's Ctrl+drag or Ctrl+click (GitHub issues 380, 423) gets its tool cursor
@@ -3446,8 +3469,7 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
     return;
   }
   if (panning_) {
-    panning_ = false;
-    update_tool_cursor();
+    (void)end_pan();
     return;
   }
   if (rotating_view_ && (event->button() == Qt::LeftButton || (event->buttons() & Qt::LeftButton) == 0)) {
@@ -5740,6 +5762,23 @@ bool CanvasWidget::defer_coalesced_drag_move(const QMouseEvent& event) {
   if (!event.spontaneous() && drag_move_coalescing_mode_ != DragMoveCoalescing::AllMoves) {
     return false;
   }
+  if (panning_ && zoom_animation_driver() == ZoomAnimationDriver::WindowUpdates && request_navigation_frame()) {
+    // A Qt event-loop pass can paint several times before the browser presents once.
+    // Keep the newest point for that frame. Keep turns too: a move back from a pan
+    // limit starts at the constrained position. Releases and modifiers flush the tail.
+    if (pending_drag_move_.has_value()) {
+      const QPoint pending = pending_drag_move_->position.toPoint();
+      const QPoint previous_delta = pending - last_mouse_position_;
+      const QPoint next_delta = event.pos() - pending;
+      if (qint64(previous_delta.x()) * next_delta.x() < 0 || qint64(previous_delta.y()) * next_delta.y() < 0) {
+        flush_pending_drag_move();
+      } else {
+        ++render_cache_diagnostics_.drag_moves_coalesced;
+      }
+    }
+    pending_drag_move_ = PendingDragMove{event.position(), event.globalPosition(), event.buttons(), event.modifiers()};
+    return true;
+  }
   if (!drag_move_pass_active_) {
     // The first move of this pass is applied now.
     begin_drag_move_pass();
@@ -5857,6 +5896,7 @@ void CanvasWidget::cancel_pointer_gestures() {
   panning_ = zooming_ = hand_zoom_pending_ = false;
   zoom_scrubbing_ = zoom_scrub_started_ = false;
   spacebar_repositioning_drag_rect_ = spacebar_panning_ = false;
+  sync_canvas_drag_edge_scroll(nullptr);
   update();
 }
 
@@ -6058,8 +6098,8 @@ void CanvasWidget::timerEvent(QTimerEvent* event) {
   }
   if (event->timerId() == selection_timer_.timerId()) {
     selection_dash_offset_ = (selection_dash_offset_ + 1) % 8;
-    if ((!quick_mask_active_ && !selection_.isEmpty() &&
-         selection_edges_drawn()) ||
+    if (((tool_ != CanvasTool::SelectionBrush || free_transform_targets_selection()) &&
+         !quick_mask_active_ && !selection_.isEmpty() && selection_edges_drawn()) ||
         lassoing_ || magnetic_lassoing_ || polygon_lassoing_ || (zooming_ && !zoom_scrubbing_)) {
       update();
     }

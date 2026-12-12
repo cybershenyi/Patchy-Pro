@@ -816,11 +816,11 @@ QString photoshop_style_template() {
       min-height: 30px;
       padding: 0 4px;
     }
-    QListWidget#mediumLayers::item, QListWidget#mediumFollow::item {
+    QListWidget#bangSuggestions::item, QListWidget#mediumLayers::item, QListWidget#mediumFollow::item {
       min-height: 24px;
       padding: 2px 4px;
     }
-    QListWidget#mediumLayers::indicator, QListWidget#mediumFollow::indicator,
+    QListWidget#bangSuggestions::indicator, QListWidget#mediumLayers::indicator, QListWidget#mediumFollow::indicator,
     QTreeWidget#toolPaletteCustomizeTree::indicator, QListWidget#layerFooterButtonsList::indicator {
       width: 12px;
       height: 12px;
@@ -829,7 +829,7 @@ QString photoshop_style_template() {
       background: @checkbox_indicator_bg;
       border: 1px solid @checkbox_indicator_border;
     }
-    QListWidget#mediumLayers::indicator:checked, QListWidget#mediumFollow::indicator:checked,
+    QListWidget#bangSuggestions::indicator:checked, QListWidget#mediumLayers::indicator:checked, QListWidget#mediumFollow::indicator:checked,
     QTreeWidget#toolPaletteCustomizeTree::indicator:checked, QListWidget#layerFooterButtonsList::indicator:checked {
       background: @accent;
       border-color: @checkbox_accent_border;

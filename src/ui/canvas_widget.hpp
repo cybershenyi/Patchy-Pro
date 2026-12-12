@@ -27,6 +27,7 @@
 #include "core/stroke_stabilizer.hpp"
 #include "core/warp_mesh.hpp"
 #include "ui/curves_clipping_preview.hpp"
+#include "ui/drag_edge_scroll.hpp"
 #include "ui/image_document_io.hpp"
 #include "ui/measurement_units.hpp"
 #include "ui/painted_pixel_outline.hpp"
@@ -44,6 +45,7 @@
 #include <QCursor>
 #include <QElapsedTimer>
 #include <QEvent>
+#include <QHash>
 #include <QImage>
 #include <QLine>
 #include <QList>
@@ -60,6 +62,7 @@
 #include <QString>
 #include <QStringList>
 #include <QWidget>
+#include <QWindow>
 
 #include <array>
 #include <atomic>
@@ -289,6 +292,12 @@ public:
   void finish_zoom_animation();
   [[nodiscard]] bool zoom_animation_active() const noexcept;
   static void set_zoom_animation_duration_for_testing(std::optional<int> milliseconds);
+  // What paces the glide's frames. Timer: an 8 ms timer, for platforms that show a paint
+  // as soon as it is made. WindowUpdates: one frame per QWindow::requestUpdate, for the web
+  // build, where a paint only reaches the page when Qt's loop returns to the browser and
+  // a timer that is always overdue never lets it (the glide then showed one frame, late).
+  enum class ZoomAnimationDriver { Timer, WindowUpdates };
+  static void set_zoom_animation_driver_for_testing(std::optional<ZoomAnimationDriver> driver);
   // Shows the frame at `progress` (0 to 1) of the running step, as a timer tick would.
   void step_zoom_animation_for_testing(double progress);
   // A precision touchpad's pan or pinch step from Direct Manipulation on Windows
@@ -594,6 +603,15 @@ public:
     QPointF second;                  // document: a polygon's first vertex, a line's end
   };
   [[nodiscard]] std::optional<ShapeLivePoints> shape_live_points() const;
+  // The outline the shape drag in progress previews, in widget coordinates: the geometry its
+  // release commits, a Polygon's rounded corners included (GitHub #798). Empty when no shape
+  // is being dragged out.
+  [[nodiscard]] QPainterPath shape_drag_preview_outline() const;
+  // Whether that drag draws its outline in the path accent over the previewed fill: a new
+  // Polygon in Shape mode, which shows the same outline once it is drawn and while its
+  // vertex point is dragged (GitHub #815). It hides with the target path (View > Show >
+  // Target Path, View > Extras).
+  [[nodiscard]] bool shape_drag_fill_shows_outline() const;
   using ShapePointCallback =
       std::function<void(LayerId, const patchy::LiveShapeParams& to, ShapeResizePhase, std::uint64_t serial)>;
   void set_shape_point_callback(ShapePointCallback callback);
@@ -925,17 +943,19 @@ public:
   void set_quick_select_enhance_edge(bool enabled) noexcept;
   [[nodiscard]] bool quick_select_enhance_edge() const noexcept;
   // Selection Brush (GitHub issue 801, docs/selection-brush.md): its own Size in document
-  // pixels and Hardness in percent, and the tint a stroke shows while it is painted.
+  // pixels, Hardness and Opacity in percent, and the tint for the resulting selection.
   void set_selection_brush_size(int size);
   [[nodiscard]] int selection_brush_size() const noexcept;
   void set_selection_brush_hardness(int percent);
   [[nodiscard]] int selection_brush_hardness() const noexcept;
+  void set_selection_brush_opacity(int percent);
+  [[nodiscard]] int selection_brush_opacity() const noexcept;
   void set_selection_brush_overlay(QColor color, int opacity_percent);
   [[nodiscard]] QColor selection_brush_overlay_color() const noexcept;
   [[nodiscard]] int selection_brush_overlay_opacity() const noexcept;
   // True while a Selection Brush stroke is being painted (its overlay shows).
   [[nodiscard]] bool selection_brush_stroke_active() const noexcept;
-  // The pixels of the stroke overlay built so far (tests: its cost follows the stroke).
+  // Allocated overlay tile pixels, including the committed selection.
   [[nodiscard]] std::int64_t selection_brush_overlay_pixels() const noexcept;
   // Magnetic Lasso options (Photoshop parity): Width = edge search diameter in document px,
   // Edge Contrast = minimum gradient percentage that counts as an edge, Frequency = how
@@ -1317,6 +1337,17 @@ public:
   // One radius for every outer corner, document pixels (GitHub #798).
   void set_polygon_corner_radius(int radius) noexcept;
   [[nodiscard]] int polygon_corner_radius() const noexcept;
+  // A star's Inner radius (document pixels) and the Left / Right curve of its sides
+  // (percent, -100..100), GitHub #820: generator values every point shares.
+  void set_polygon_inner_radius(int radius) noexcept;
+  [[nodiscard]] int polygon_inner_radius() const noexcept;
+  void set_polygon_left_curve(int percent) noexcept;
+  [[nodiscard]] int polygon_left_curve() const noexcept;
+  void set_polygon_right_curve(int percent) noexcept;
+  [[nodiscard]] int polygon_right_curve() const noexcept;
+  // Gives `params` (a polygon whose box, Sides, Star inset and angle are set) the tool's
+  // curves and both radii, each radius held to what an edit may store.
+  void apply_polygon_tool_shaping(patchy::LiveShapeParams& params) const;
   void set_custom_shape_path(std::shared_ptr<const patchy::VectorPath> path);
   [[nodiscard]] const patchy::VectorPath* custom_shape_path() const noexcept;
   // The options-bar W/H link: on, a Custom Shape drag keeps the shape's own
@@ -1347,6 +1378,16 @@ public:
   // shape layer's path or the work path.
   [[nodiscard]] bool path_edit_has_selection() const noexcept;
   [[nodiscard]] int path_edit_selected_anchor_count() const noexcept;
+  // The arrow tools' hit tests, for tests (GitHub #818). They answer for a shape, a subpath or
+  // a segment from the box of its anchors and handles before sampling a curve; `false` turns
+  // that off, the reference the same questions must agree with. The counter is the number of
+  // segments sampled since the process started. The two questions are what a hover asks on
+  // every move: the shape layer a press would pick (0 for none) and the part of the target
+  // path under the pointer (0 none, 1 anchor, 2 handle, 3 segment, 4 fill).
+  static void set_path_hit_box_rejection_for_testing(bool enabled) noexcept;
+  [[nodiscard]] static std::uint64_t path_hit_segments_sampled_for_testing() noexcept;
+  [[nodiscard]] LayerId path_pick_layer_for_testing(QPointF widget_point) const;
+  [[nodiscard]] int path_hover_target_for_testing(QPointF widget_point) const;
   // The shape groups (components) with a selected anchor on the target path, ascending
   // (GitHub #521: the Properties panel sizes and edits them).
   [[nodiscard]] std::vector<int> path_edit_selected_groups() const;
@@ -1805,6 +1846,11 @@ public:
   void reselect();
   [[nodiscard]] bool quick_mask_active() const noexcept;
   void set_quick_mask_active(bool active);
+  void set_quick_mask_selected_areas(bool selected);
+  // The Quick Mask overlay's color (opaque) and opacity in percent (Quick Mask Options).
+  void set_quick_mask_overlay(QColor color, int opacity_percent);
+  [[nodiscard]] QColor quick_mask_overlay_color() const noexcept;
+  [[nodiscard]] int quick_mask_overlay_opacity() const noexcept;
   [[nodiscard]] const PixelBuffer& quick_mask_pixels() const noexcept;
   [[nodiscard]] std::uint64_t quick_mask_revision() const noexcept;
   [[nodiscard]] QRect fill_quick_mask(QColor color, QString history_label);
@@ -2055,6 +2101,23 @@ public:
   // the drag to the host: begin = true right after the session opened (returns whether a live
   // editor is there to select in), then begin = false with each left-held move's widget point.
   void set_text_entry_selection_drag_callback(std::function<bool(QPointF, bool)> callback);
+  // Edge scrolling during drags (GitHub issue 809; docs/view-navigation.md, "Edge scrolling
+  // during drags"). The canvas's own drags join by themselves (edge_scroll_drag_active). A drag
+  // another object runs over the canvas (the Type tool's selection drags inside an open line,
+  // which MainWindow's event filter handles) calls track_external_drag_edge_scroll with the
+  // pointer of each move it applied; `reapply` applies the drag again at a global position
+  // after each scroll step and returns false once the drag is over. The release, or whatever
+  // else ends the drag, calls end_external_drag_edge_scroll.
+  void track_external_drag_edge_scroll(QPointF global_position,
+                                       std::function<bool(QPointF global_position)> reapply);
+  void end_external_drag_edge_scroll();
+  [[nodiscard]] DragEdgeScroller::State drag_edge_scroll_state() const noexcept;
+  // The viewport and the strips beside it that scroll, in widget coordinates.
+  [[nodiscard]] DragEdgeScrollArea drag_edge_scroll_area() const;
+  // Tests: with the timer off the view scrolls only through step_drag_edge_scroll_for_testing,
+  // which does what one timer shot would and reports whether the view scrolled.
+  void set_drag_edge_scroll_timer_enabled_for_testing(bool enabled);
+  bool step_drag_edge_scroll_for_testing();
   // Type tool + Ctrl (GitHub issue 216): a press on a text layer drags it like the Move tool and
   // the Type tool stays active. text_layer_move_target_at says whether a Ctrl press at
   // widget_point has a text layer to move.
@@ -2252,12 +2315,28 @@ protected:
   // the cursor, and the drag that follows the press that opened a line selects text, which
   // lays the caret and highlight out again and syncs the options bar. On a page of 375 layers
   // each took milliseconds, and the moves of a fast mouse held the repaint back for seconds.
+  // Every move of Path Select and Direct Select coalesces as well (GitHub #818): their hover
+  // asks which shape of the document a press would pick, a walk over every shape layer.
   [[nodiscard]] bool coalescing_drag_active() const noexcept {
     return moving_layer_ || dragging_transform_ || color_picking_ || shape_handle_drag_active() ||
            path_edit_drag_moves_points() || path_transform_drag_handle_ != TransformHandle::None ||
            gradient_handle_drag_.has_value() || selecting_ || magnetic_lassoing_ || panning_ || rotating_view_ ||
-           (zooming_ && zoom_scrubbing_) || coalescing_retouch_stroke() || tool_ == CanvasTool::Text;
+           (zooming_ && zoom_scrubbing_) || coalescing_retouch_stroke() || tool_ == CanvasTool::Text ||
+           tool_ == CanvasTool::PathSelect || tool_ == CanvasTool::DirectSelect;
   }
+  // The canvas drags that scroll the view from its edges (GitHub issue 809): a Move drag (the
+  // Type tool's and the painting tools' Ctrl drags included), a Free Transform move (a pasted
+  // or floating selection too) and the text selection drag that follows the press that opened
+  // a line. Each maps its pointer through the view, so a replayed move after a scroll step
+  // carries it along.
+  [[nodiscard]] bool edge_scroll_drag_active() const noexcept;
+  // Scrolls by `step` widget pixels; false when the view did not move.
+  bool scroll_view_for_drag(QPointF step);
+  // After a handled move, a release or a cancel: tracks the canvas drag that is running, or
+  // ends the tracking of one that stopped. `applied_move` is the move just handled.
+  void sync_canvas_drag_edge_scroll(const QMouseEvent* applied_move);
+  void replay_drag_move_after_edge_scroll();
+  void end_drag_edge_scroll();
   [[nodiscard]] bool path_edit_drag_moves_points() const noexcept {
     return path_drag_mode_ == PathEditDrag::Anchors || path_drag_mode_ == PathEditDrag::HandleIn ||
            path_drag_mode_ == PathEditDrag::HandleOut;
@@ -3429,6 +3508,7 @@ private:
   // is held (shape_shift_constrained_). The preview, the committed shape and Pixels mode all
   // read it, so they agree.
   [[nodiscard]] double polygon_drag_angle(QPointF center, QPointF radius_point) const;
+  [[nodiscard]] patchy::LiveShapeParams polygon_drag_params(QPointF center, QPointF radius_point) const;
   [[nodiscard]] patchy::PathSubpath polygon_drag_subpath(QPointF center, QPointF radius_point) const;
   void commit_polygon_drag(QPointF center, QPointF radius_point);
   void commit_custom_shape_drag(QRectF bounds);
@@ -3463,7 +3543,9 @@ private:
   void finish_selection_brush_stroke();
   void cancel_selection_brush_stroke();
   void stamp_selection_brush_segment(QPoint from, QPoint to);
-  void draw_selection_brush_overlay(QPainter& painter, const QRectF& target_rect) const;
+  void invalidate_selection_brush_tiles(QRect dirty);
+  QImage selection_brush_tile(QRect bounds, const std::array<QRgb, 256>& colors) const;
+  void draw_selection_brush_overlay(QPainter& painter, const QRectF& target_rect, QRect exposed);
   [[nodiscard]] QCursor selection_brush_cursor(SelectionMode mode) const;
   // Object Selection gesture (canvas_widget_object_select.cpp, docs/ai-selection.md). The
   // drag only draws a plain rectangle outline; the network solves ONCE on release from ONE
@@ -4299,10 +4381,30 @@ private:
     QPointF shown_pan;
     int duration_ms{0};
     QElapsedTimer clock;
+    // Steps shown since the glide (re)started and when the last one was, for the rule
+    // that ends a glide whose frames cannot keep up.
+    int steps{0};
+    qint64 last_step_ms{0};
   };
   ZoomAnimation zoom_animation_;
   QBasicTimer zoom_animation_timer_;
-  [[nodiscard]] static int zoom_animation_duration_ms();
+  // The window with an outstanding frame request for a wheel glide or hand drag.
+  QPointer<QWindow> navigation_frame_window_;
+  bool request_navigation_frame();
+#ifdef Q_OS_WASM
+  qint64 last_view_paint_ms_{0};
+  struct PanDisplayImage {
+    QImage pixels;
+    qint64 source_key{0};
+    QSizeF extent;
+    QRect region;
+  };
+  PanDisplayImage pan_display_image_;
+  bool draw_cached_pan_image(QPainter& painter, const QRectF& target, const QImage& source);
+#endif
+  [[nodiscard]] int zoom_animation_duration_ms() const;
+  [[nodiscard]] static ZoomAnimationDriver zoom_animation_driver();
+  void schedule_zoom_animation_frame();
   void advance_zoom_animation();
   void apply_zoom_animation_progress(double progress);
   // Set by a press, cleared by the next ScrollBegin: drops leftover flick momentum.
@@ -4405,6 +4507,9 @@ private:
   int polygon_sides_{5};
   int polygon_star_inset_{0};
   int polygon_corner_radius_{0};
+  int polygon_inner_radius_{0};
+  int polygon_left_curve_{0};
+  int polygon_right_curve_{0};
   std::shared_ptr<const patchy::VectorPath> custom_shape_path_;
   bool custom_shape_keep_proportions_{false};
   std::vector<patchy::PathAnchor> pen_anchors_;
@@ -4673,9 +4778,10 @@ private:
   bool transform_scale_linked_{true};
   int selection_brush_size_{patchy::kDefaultSelectionBrushSize};
   int selection_brush_hardness_{patchy::kDefaultSelectionBrushHardness};
-  // The stroke tint: Quick Mask's red at 50% by default (tools/selectionBrushOverlayColor).
+  // The selection tint: Quick Mask's red at 50% by default (tools/selectionBrushOverlayColor).
   QColor selection_brush_overlay_color_{255, 0, 0};  // color-literal-ok: the user's overlay color, not chrome
   int selection_brush_overlay_opacity_{50};
+  int selection_brush_opacity_{100};
   bool show_transform_controls_{true};
   bool move_transform_box_awaits_layer_pick_{false};
   ShapePixelStyle shape_pixel_style_;
@@ -4810,6 +4916,15 @@ private:
   std::optional<std::vector<QPointF>> replay_stroke_positions_;
   bool drag_move_pass_active_{false};
   bool replaying_drag_move_{false};
+  // Edge scrolling during drags (canvas_widget_edge_scroll.cpp). Canvas: one of the canvas's
+  // own drags is tracked, replayed from drag_edge_scroll_move_ (its last applied move).
+  // External: a drag another object runs, applied again through its callback.
+  enum class DragEdgeScrollOwner { None, Canvas, External };
+  DragEdgeScroller drag_edge_scroller_;
+  DragEdgeScrollOwner drag_edge_scroll_owner_{DragEdgeScrollOwner::None};
+  PendingDragMove drag_edge_scroll_move_;
+  QPointF drag_edge_scroll_external_pointer_;
+  std::function<bool(QPointF)> drag_edge_scroll_external_reapply_;
   DragMoveCoalescing drag_move_coalescing_mode_{DragMoveCoalescing::Default};
   bool color_picking_{false};
   // Set transiently by the Alt key handler so update_tool_cursor() uses the
@@ -4835,13 +4950,13 @@ private:
   QPolygonF quick_select_stroke_points_;
   std::optional<QPoint> selection_brush_endpoint_;
   QPoint quick_select_last_document_point_;
-  // A Selection Brush stroke in progress: its coverage (a plane around the stroke only) and
-  // the tinted copy of that plane the canvas draws, patched per segment.
+  // The coverage plane belongs to one stroke. The display tiles show the combined selection
+  // during the gesture and read from the committed selection between strokes.
   bool selection_brushing_{false};
   std::optional<patchy::SelectionBrushStroke> selection_brush_stroke_;
   QPoint selection_brush_last_document_point_;
-  QImage selection_brush_overlay_image_;
-  QRect selection_brush_overlay_rect_;
+  QHash<QPoint, QImage> selection_brush_tiles_;
+  bool committing_selection_brush_{false};
   bool object_selecting_{false};
   QPoint object_select_press_widget_{};
   QPoint object_select_release_widget_{};
@@ -5298,6 +5413,9 @@ private:
   bool extras_visible_{true};
   std::uint32_t extras_covered_{kAllViewExtras};
   bool quick_mask_active_{false};
+  bool quick_mask_selected_areas_{false};
+  QColor quick_mask_overlay_color_{255, 0, 0};  // color-literal-ok: the user's Quick Mask color, red by default
+  int quick_mask_overlay_opacity_{50};
   PixelBuffer quick_mask_pixels_;
   std::uint64_t quick_mask_revision_{0};
   QColor quick_mask_saved_primary_{Qt::black};

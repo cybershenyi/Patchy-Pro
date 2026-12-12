@@ -1743,6 +1743,142 @@ void polygon_drag_angle_snaps_to_fifteen_degree_steps() {
   CHECK(std::fabs(anchors[1].anchor_y - anchors[2].anchor_y) < 1e-9);  // a level base
 }
 
+// GitHub #815: Shift on the drawing drag also stops where the bottom side lies flat, which
+// for some side counts (8 and 10 near upright, for example) is on no 15 degree step. The
+// nearer of the two kinds of stop wins, every 15 degree step is still a stop, and a polygon
+// or a star generated at a flat-bottom stop has its two lowest outer points level.
+void polygon_drag_angle_shift_also_stops_at_a_flat_bottom() {
+  const double pi = std::numbers::pi;
+  const double degree = pi / 180.0;
+  const auto lowest_two_level = [](int sides, int star_inset, double angle) {
+    patchy::LiveShapeParams polygon;
+    polygon.kind = patchy::LiveShapeKind::Polygon;
+    polygon.left = 0.0;
+    polygon.top = 0.0;
+    polygon.right = 200.0;
+    polygon.bottom = 200.0;
+    polygon.polygon_sides = sides;
+    polygon.polygon_star_inset = star_inset;
+    polygon.polygon_angle = angle;
+    const auto anchors = patchy::generate_live_shape_subpaths(polygon).front().anchors;
+    // The outer points: every one of a polygon, every other one of a star.
+    std::vector<double> ys;
+    for (std::size_t i = 0; i < anchors.size(); i += star_inset > 0 ? 2 : 1) {
+      ys.push_back(anchors[i].anchor_y);
+    }
+    std::sort(ys.begin(), ys.end());
+    return ys.size() >= 2 && std::fabs(ys[ys.size() - 1] - ys[ys.size() - 2]) < 1e-9;
+  };
+  for (const int sides : {3, 4, 5, 6, 7, 8, 9, 10, 12, 17, 100}) {
+    const double side_step = 2.0 * pi / sides;
+    const double flat_base = (pi / 2.0) - (side_step / 2.0);
+    for (int k = -sides; k <= sides; ++k) {
+      const double flat = flat_base + (k * side_step);
+      // A flat-bottom direction stays, and it is one: the bottom side is level.
+      CHECK(std::fabs(patchy::snap_polygon_drag_angle(flat, sides) - flat) < 1e-12);
+      CHECK(lowest_two_level(sides, 0, patchy::snap_polygon_drag_angle(flat + (0.2 * degree), sides)));
+      CHECK(lowest_two_level(sides, 45, patchy::snap_polygon_drag_angle(flat - (0.2 * degree), sides)));
+    }
+    // Every 15 degree step is still a stop, and the result is never further than the step was.
+    for (int k = -24; k <= 24; ++k) {
+      const double step = k * 15.0 * degree;
+      CHECK(std::fabs(patchy::snap_polygon_drag_angle(step, sides) - step) < 1e-12);
+      const double near = step + (3.1 * degree);
+      CHECK(std::fabs(patchy::snap_polygon_drag_angle(near, sides) - near) <= (3.1 * degree) + 1e-12);
+    }
+  }
+  // An octagon dragged 70 degrees above the right: 15 degree steps alone gave -75 (a corner
+  // at the bottom); the flat-bottom stop at -67.5 is nearer.
+  CHECK(std::fabs(patchy::snap_polygon_angle(-70.0 * degree) + (75.0 * degree)) < 1e-12);
+  CHECK(std::fabs(patchy::snap_polygon_drag_angle(-70.0 * degree, 8) + (67.5 * degree)) < 1e-12);
+  CHECK(!lowest_two_level(8, 0, -75.0 * degree));
+  CHECK(lowest_two_level(8, 0, -67.5 * degree));
+  // Ten sides just off upright: -108 and -72 lay it flat, -90 stays a stop (a corner down).
+  CHECK(std::fabs(patchy::snap_polygon_drag_angle(-107.0 * degree, 10) + (108.0 * degree)) < 1e-12);
+  CHECK(std::fabs(patchy::snap_polygon_drag_angle(-73.0 * degree, 10) + (72.0 * degree)) < 1e-12);
+  CHECK(std::fabs(patchy::snap_polygon_drag_angle(-91.0 * degree, 10) + (90.0 * degree)) < 1e-12);
+  // A triangle's flat-bottom directions are 15 degree steps already: nothing changes for it.
+  for (int tenth = -1800; tenth <= 1800; tenth += 7) {
+    const double angle = tenth * 0.1 * degree;
+    CHECK(std::fabs(patchy::snap_polygon_drag_angle(angle, 3) - patchy::snap_polygon_angle(angle)) < 1e-12);
+  }
+}
+
+// GitHub #798 follow-up: a new Corner radius stops at three quarters of the generator's limit,
+// so every side of a plain polygon keeps a quarter of its length straight, and a stored radius
+// past that (an older document, a Photoshop polygon) still generates what it always did.
+void live_polygon_edit_radius_limit_keeps_a_straight_part_of_every_side() {
+  CHECK(patchy::kPolygonEditCornerRadiusShare == 0.75);
+  for (const int sides : {3, 5, 6, 8, 12}) {
+    patchy::LiveShapeParams params;
+    params.kind = patchy::LiveShapeKind::Polygon;
+    params.left = 100.0;
+    params.top = 100.0;
+    params.right = 300.0;
+    params.bottom = 300.0;
+    params.polygon_sides = sides;
+    params.polygon_angle = -std::numbers::pi / 2.0;
+    const double generator_limit = patchy::live_polygon_max_corner_radius(params);
+    const double edit_limit = patchy::live_polygon_edit_corner_radius_limit(params);
+    CHECK(generator_limit > 0.0 && std::fabs(edit_limit - (0.75 * generator_limit)) < 1e-12);
+    // A regular polygon's generator limit is its inscribed circle: every arc meets the next.
+    CHECK(std::fabs(generator_limit - (100.0 * std::cos(std::numbers::pi / sides))) < 1e-9);
+
+    auto sharp = params;
+    const auto corners = patchy::generate_live_shape_subpaths(sharp).front().anchors;
+    const double side =
+        std::hypot(corners[1].anchor_x - corners[0].anchor_x, corners[1].anchor_y - corners[0].anchor_y);
+    auto at_limit = params;
+    at_limit.polygon_corner_radius = edit_limit;
+    const auto rounded = patchy::generate_live_shape_subpaths(at_limit).front().anchors;
+    CHECK(rounded.size() == static_cast<std::size_t>(sides) * 2);
+    for (int corner = 0; corner < sides; ++corner) {
+      // From one corner's arc end to the next corner's arc start: the straight part.
+      const auto& arc_end = rounded[static_cast<std::size_t>((corner * 2) + 1)];
+      const auto& next_start = rounded[static_cast<std::size_t>(((corner * 2) + 2) % (sides * 2))];
+      const double straight =
+          std::hypot(next_start.anchor_x - arc_end.anchor_x, next_start.anchor_y - arc_end.anchor_y);
+      CHECK(std::fabs(straight - (0.25 * side)) < 1e-9);
+      CHECK(arc_end.out_x == arc_end.anchor_x && next_start.in_y == next_start.anchor_y);  // a straight segment
+    }
+
+    // A stored radius past the edit limit is not touched by the generator: at the generator's
+    // limit the arcs still meet (the circle of before), and anything larger draws the same.
+    auto stored = params;
+    stored.polygon_corner_radius = generator_limit;
+    auto huge = params;
+    huge.polygon_corner_radius = 5000.0;
+    const auto stored_path = patchy::generate_live_shape_subpaths(stored);
+    CHECK(stored_path == patchy::generate_live_shape_subpaths(huge));
+    const auto& first_end = stored_path.front().anchors[1];
+    const auto& second_start = stored_path.front().anchors[2];
+    CHECK(std::hypot(second_start.anchor_x - first_end.anchor_x, second_start.anchor_y - first_end.anchor_y) < 1e-6);
+    // And the reader's recognizer gives that stored radius back as it is.
+    patchy::VectorPath path;
+    path.subpaths = stored_path;
+    const auto back = patchy::recognize_live_polygon(path);
+    CHECK(back.has_value() && std::fabs(back->polygon_corner_radius - generator_limit) < 1e-6);
+  }
+  // A star's outer arcs: three quarters of the half side the generator allows.
+  patchy::LiveShapeParams star;
+  star.kind = patchy::LiveShapeKind::Polygon;
+  star.right = 200.0;
+  star.bottom = 200.0;
+  star.polygon_sides = 5;
+  star.polygon_star_inset = 50;
+  CHECK(std::fabs(patchy::live_polygon_edit_corner_radius_limit(star) -
+                  (0.75 * patchy::live_polygon_max_corner_radius(star))) < 1e-12);
+  const auto star_outline = patchy::generate_polygon_subpath(100.0, 100.0, 100.0, 0.0, 5, 50);
+  CHECK(std::fabs(patchy::polygon_edit_corner_radius_limit(star_outline, true) -
+                  (0.75 * patchy::polygon_max_corner_radius(star_outline, true))) < 1e-12);
+  // Other kinds have no polygon radius to limit.
+  patchy::LiveShapeParams rectangle;
+  rectangle.kind = patchy::LiveShapeKind::Rectangle;
+  rectangle.right = 80.0;
+  rectangle.bottom = 50.0;
+  CHECK(patchy::live_polygon_edit_corner_radius_limit(rectangle) == 0.0);
+}
+
 // GitHub #690 follow-up: the two drag points of a live Polygon (center, first vertex) and of
 // a live Line (its ends) edit the parameters the way the drawing drag sets them, the shape
 // regenerates from them, and both reopen from a PSD as live shapes.
@@ -1970,6 +2106,238 @@ void psd_reopened_polygons_are_recognized_as_live() {
   const auto* rect_back = rect_reread.layers().front().vector_shape();
   CHECK(rect_back != nullptr && rect_back->origination.size() == 1 &&
         rect_back->origination.front().kind == patchy::LiveShapeKind::Rectangle);
+}
+
+// GitHub #820: a star's Inner radius and Left / Right curve are generator values every point
+// shares. At 0 the path is the one the generator always made, and a plain polygon keeps the
+// values without using them. The Inner radius turns every indent into a circular arc of that
+// radius. A curve bows one side of every point (the right side is the one that leaves the
+// point clockwise): equal curves are mirror images about the point, one curve alone leaves
+// the other side straight, and a bow stops before the sides of neighbouring points touch.
+void live_star_inner_radius_and_curves_shape_every_point_alike() {
+  using patchy::LiveShapeParams;
+  using patchy::PathAnchor;
+  LiveShapeParams star;
+  star.kind = patchy::LiveShapeKind::Polygon;
+  star.left = 100.0;
+  star.top = 100.0;
+  star.right = 300.0;
+  star.bottom = 300.0;
+  star.polygon_sides = 5;
+  star.polygon_star_inset = 50;
+  star.polygon_angle = -std::numbers::pi / 2.0;  // the first point up
+  const double cx = 200.0, cy = 200.0;
+  const auto outline = [](const LiveShapeParams& params) {
+    auto generated = patchy::generate_live_shape_subpaths(params);
+    CHECK(generated.size() == 1);
+    return generated.empty() ? patchy::PathSubpath{} : generated.front();
+  };
+  const auto distance = [](double ax, double ay, double bx, double by) { return std::hypot(ax - bx, ay - by); };
+  const auto has_in = [](const PathAnchor& a) { return a.in_x != a.anchor_x || a.in_y != a.anchor_y; };
+  const auto has_out = [](const PathAnchor& a) { return a.out_x != a.anchor_x || a.out_y != a.anchor_y; };
+  // The point at `t` on the cubic from one knot to the next.
+  const auto curve_point = [](const PathAnchor& from, const PathAnchor& to, double t) {
+    const double s = 1.0 - t;
+    const double a = s * s * s, b = 3.0 * s * s * t, c = 3.0 * s * t * t, d = t * t * t;
+    return std::pair{(a * from.anchor_x) + (b * from.out_x) + (c * to.in_x) + (d * to.anchor_x),
+                     (a * from.anchor_y) + (b * from.out_y) + (c * to.in_y) + (d * to.anchor_y)};
+  };
+  const auto cross = [](double ax, double ay, double bx, double by) { return (ax * by) - (ay * bx); };
+
+  const auto sharp = outline(star);
+  CHECK(sharp.anchors.size() == 10);
+  CHECK(!patchy::live_polygon_star_shaping_active(star));
+  if (sharp.anchors.size() != 10) return;
+
+  // A plain polygon keeps the values and its path.
+  auto pentagon = star;
+  pentagon.polygon_star_inset = 0;
+  const auto pentagon_outline = outline(pentagon);
+  pentagon.polygon_inner_radius = 12.0;
+  pentagon.polygon_left_curve = 40;
+  pentagon.polygon_right_curve = -30;
+  CHECK(!patchy::live_polygon_star_shaping_active(pentagon));
+  CHECK(outline(pentagon) == pentagon_outline);
+  CHECK(patchy::live_polygon_max_inner_radius(pentagon) == 0.0);
+
+  // Inner radius: each indent is two knots of a circular arc, each point stays one sharp knot.
+  auto inner = star;
+  inner.polygon_inner_radius = 8.0;
+  CHECK(patchy::live_polygon_star_shaping_active(inner));
+  const auto indents = outline(inner);
+  CHECK(indents.anchors.size() == 15);
+  if (indents.anchors.size() != 15) return;
+  double first_tangent = 0.0;
+  for (std::size_t k = 0; k < 5; ++k) {
+    const auto& point = indents.anchors[3 * k];
+    const auto& arc_start = indents.anchors[(3 * k) + 1];
+    const auto& arc_end = indents.anchors[(3 * k) + 2];
+    const auto& sharp_point = sharp.anchors[2 * k];
+    const auto& sharp_indent = sharp.anchors[(2 * k) + 1];
+    CHECK(distance(point.anchor_x, point.anchor_y, sharp_point.anchor_x, sharp_point.anchor_y) < 1e-12);
+    CHECK(!has_in(point) && !has_out(point));
+    const double tangent_in =
+        distance(arc_start.anchor_x, arc_start.anchor_y, sharp_indent.anchor_x, sharp_indent.anchor_y);
+    const double tangent_out =
+        distance(arc_end.anchor_x, arc_end.anchor_y, sharp_indent.anchor_x, sharp_indent.anchor_y);
+    CHECK(tangent_in > 1.0 && std::fabs(tangent_in - tangent_out) < 1e-9);
+    if (k == 0) first_tangent = tangent_in;
+    CHECK(std::fabs(tangent_in - first_tangent) < 1e-9);  // every indent alike
+    // The circle of radius 8 that touches both sides of the indent.
+    const double ux = (arc_start.anchor_x - sharp_indent.anchor_x) / tangent_in;
+    const double uy = (arc_start.anchor_y - sharp_indent.anchor_y) / tangent_in;
+    const double vx = (arc_end.anchor_x - sharp_indent.anchor_x) / tangent_out;
+    const double vy = (arc_end.anchor_y - sharp_indent.anchor_y) / tangent_out;
+    const double half_sine = std::sqrt((1.0 - ((ux * vx) + (uy * vy))) / 2.0);
+    const double bisector = std::hypot(ux + vx, uy + vy);
+    const double center_x = sharp_indent.anchor_x + ((ux + vx) / bisector * (8.0 / half_sine));
+    const double center_y = sharp_indent.anchor_y + ((uy + vy) / bisector * (8.0 / half_sine));
+    CHECK(std::fabs(distance(center_x, center_y, arc_start.anchor_x, arc_start.anchor_y) - 8.0) < 1e-9);
+    CHECK(std::fabs(distance(center_x, center_y, arc_end.anchor_x, arc_end.anchor_y) - 8.0) < 1e-9);
+    const auto [mid_x, mid_y] = curve_point(arc_start, arc_end, 0.5);
+    CHECK(std::fabs(distance(center_x, center_y, mid_x, mid_y) - 8.0) < 0.01);
+    CHECK(!has_in(arc_start) && !has_out(arc_end));  // the sides stay straight
+  }
+  // The generator rounds at most as far as the indents allow; an edit stores three quarters.
+  const double inner_max = patchy::live_polygon_max_inner_radius(star);
+  CHECK(inner_max > 8.0);
+  auto huge = star;
+  huge.polygon_inner_radius = 1.0e6;
+  auto at_max = star;
+  at_max.polygon_inner_radius = inner_max;
+  const auto huge_outline = outline(huge), max_outline = outline(at_max);
+  CHECK(huge_outline.anchors.size() == max_outline.anchors.size());
+  for (std::size_t i = 0; i < std::min(huge_outline.anchors.size(), max_outline.anchors.size()); ++i) {
+    CHECK(distance(huge_outline.anchors[i].anchor_x, huge_outline.anchors[i].anchor_y,
+                   max_outline.anchors[i].anchor_x, max_outline.anchors[i].anchor_y) < 1e-9);
+  }
+  patchy::set_live_polygon_inner_radius(huge, 1.0e6);
+  CHECK(std::fabs(huge.polygon_inner_radius - (patchy::kPolygonEditCornerRadiusShare * inner_max)) < 1e-9);
+  CHECK(std::fabs(patchy::live_polygon_edit_inner_radius_limit(star) -
+                  (patchy::kPolygonEditCornerRadiusShare * inner_max)) < 1e-12);
+
+  // Equal curves: petals. Every knot keeps its place, each side is one curve, and the two
+  // sides of a point are mirror images about the point's axis.
+  auto petals = star;
+  petals.polygon_left_curve = 60;
+  petals.polygon_right_curve = 60;
+  const auto petal = outline(petals);
+  CHECK(petal.anchors.size() == 10);
+  if (petal.anchors.size() != 10) return;
+  const auto& top = petal.anchors[0];
+  CHECK(has_in(top) && has_out(top));
+  CHECK(std::fabs((top.out_x - cx) + (top.in_x - cx)) < 1e-9 && std::fabs(top.out_y - top.in_y) < 1e-9);
+  const double chord_mid_x = (sharp.anchors[0].anchor_x + sharp.anchors[1].anchor_x) / 2.0;
+  const double chord_mid_y = (sharp.anchors[0].anchor_y + sharp.anchors[1].anchor_y) / 2.0;
+  const auto [bowed_x, bowed_y] = curve_point(petal.anchors[0], petal.anchors[1], 0.5);
+  CHECK(distance(bowed_x, bowed_y, cx, cy) > distance(chord_mid_x, chord_mid_y, cx, cy) + 2.0);  // outward
+  for (std::size_t k = 0; k < 5; ++k) {
+    const auto& point = petal.anchors[2 * k];
+    const auto& indent = petal.anchors[(2 * k) + 1];
+    CHECK(distance(point.anchor_x, point.anchor_y, sharp.anchors[2 * k].anchor_x, sharp.anchors[2 * k].anchor_y) <
+          1e-12);
+    CHECK(std::fabs(distance(point.out_x, point.out_y, point.anchor_x, point.anchor_y) -
+                    distance(top.out_x, top.out_y, top.anchor_x, top.anchor_y)) < 1e-9);
+    CHECK(std::fabs(distance(point.in_x, point.in_y, point.anchor_x, point.anchor_y) -
+                    distance(top.in_x, top.in_y, top.anchor_x, top.anchor_y)) < 1e-9);
+    CHECK(has_in(indent) && has_out(indent));
+  }
+  // Below 0 a side bows inward.
+  auto thin = star;
+  thin.polygon_left_curve = -60;
+  thin.polygon_right_curve = -60;
+  const auto thinned = outline(thin);
+  CHECK(thinned.anchors.size() == 10);
+  if (thinned.anchors.size() != 10) return;
+  const auto [inward_x, inward_y] = curve_point(thinned.anchors[0], thinned.anchors[1], 0.5);
+  CHECK(distance(inward_x, inward_y, cx, cy) < distance(chord_mid_x, chord_mid_y, cx, cy) - 2.0);
+
+  // One curve alone: a pinwheel. Right curve bows the side that leaves each point (to the
+  // right of a point that is up); the side that arrives stays a straight line. Left curve is
+  // its mirror image.
+  auto right_only = star;
+  right_only.polygon_right_curve = 60;
+  const auto wheel = outline(right_only);
+  auto left_only = star;
+  left_only.polygon_left_curve = 60;
+  const auto mirrored = outline(left_only);
+  CHECK(wheel.anchors.size() == 10 && mirrored.anchors.size() == 10);
+  if (wheel.anchors.size() != 10 || mirrored.anchors.size() != 10) return;
+  for (std::size_t k = 0; k < 5; ++k) {
+    CHECK(has_out(wheel.anchors[2 * k]) && !has_in(wheel.anchors[2 * k]));
+    CHECK(has_in(wheel.anchors[(2 * k) + 1]) && !has_out(wheel.anchors[(2 * k) + 1]));
+    CHECK(has_in(mirrored.anchors[2 * k]) && !has_out(mirrored.anchors[2 * k]));
+    CHECK(has_out(mirrored.anchors[(2 * k) + 1]) && !has_in(mirrored.anchors[(2 * k) + 1]));
+  }
+  CHECK(wheel.anchors[1].anchor_x > cx && wheel.anchors[0].out_x > cx);
+  CHECK(std::fabs((mirrored.anchors[0].in_x - cx) + (wheel.anchors[0].out_x - cx)) < 1e-9);
+  CHECK(std::fabs(mirrored.anchors[0].in_y - wheel.anchors[0].out_y) < 1e-9);
+
+  // Both radii on curved sides: every corner is an arc between its sides' tangents, joined
+  // smoothly to the curves.
+  auto both = petals;
+  both.polygon_corner_radius = 5.0;
+  both.polygon_inner_radius = 5.0;
+  const auto full = outline(both);
+  CHECK(full.anchors.size() == 20);
+  for (const auto& knot : full.anchors) {
+    CHECK(has_in(knot) && has_out(knot));
+    const double in_x = knot.in_x - knot.anchor_x, in_y = knot.in_y - knot.anchor_y;
+    const double out_x = knot.out_x - knot.anchor_x, out_y = knot.out_y - knot.anchor_y;
+    CHECK(std::fabs(cross(in_x, in_y, out_x, out_y)) < 1e-9 * std::hypot(in_x, in_y) * std::hypot(out_x, out_y) + 1e-9);
+    CHECK((in_x * out_x) + (in_y * out_y) < 0.0);
+  }
+  CHECK(patchy::live_polygon_max_corner_radius(petals) > 5.0 && patchy::live_polygon_max_inner_radius(petals) > 5.0);
+  auto oversized = both;
+  oversized.polygon_corner_radius = 1.0e6;
+  oversized.polygon_inner_radius = 1.0e6;
+  const auto capped = outline(oversized);
+  CHECK(capped.anchors.size() == 20);
+  for (const auto& knot : capped.anchors) {
+    CHECK(std::isfinite(knot.anchor_x) && std::isfinite(knot.anchor_y) && std::isfinite(knot.in_x) &&
+          std::isfinite(knot.out_y));
+    CHECK(distance(knot.anchor_x, knot.anchor_y, cx, cy) < 140.0);
+  }
+
+  // A deep star at full curve: the bows stop before neighbouring sides touch, so the two
+  // sides at every indent (outward) and at every point (inward) keep their order.
+  auto deep = star;
+  deep.polygon_star_inset = 90;
+  const auto deep_sharp = outline(deep);
+  deep.polygon_left_curve = 100;
+  deep.polygon_right_curve = 100;
+  const auto deep_out = outline(deep);
+  deep.polygon_left_curve = -100;
+  deep.polygon_right_curve = -100;
+  const auto deep_in = outline(deep);
+  CHECK(deep_sharp.anchors.size() == 10 && deep_out.anchors.size() == 10 && deep_in.anchors.size() == 10);
+  if (deep_sharp.anchors.size() != 10 || deep_out.anchors.size() != 10 || deep_in.anchors.size() != 10) return;
+  for (std::size_t i = 0; i < 10; ++i) {
+    const auto& here = deep_sharp.anchors[i];
+    const auto& previous = deep_sharp.anchors[(i + 9) % 10];
+    const auto& next = deep_sharp.anchors[(i + 1) % 10];
+    const double straight = cross(previous.anchor_x - here.anchor_x, previous.anchor_y - here.anchor_y,
+                                  next.anchor_x - here.anchor_x, next.anchor_y - here.anchor_y);
+    const auto& bowed = (i % 2 == 0 ? deep_in : deep_out).anchors[i];
+    const double curved = cross(bowed.in_x - bowed.anchor_x, bowed.in_y - bowed.anchor_y,
+                                bowed.out_x - bowed.anchor_x, bowed.out_y - bowed.anchor_y);
+    CHECK(straight * curved > 0.0);
+  }
+
+  // A scale keeps the curves and scales both radii; the group still resolves as live, and
+  // the path recognizer leaves such a star alone (its parameters travel in resource 4215).
+  auto scaled = both;
+  patchy::scale_live_shape_params(scaled, 2.0, 2.0, 10.0, 20.0);
+  CHECK(scaled.polygon_inner_radius == 10.0 && scaled.polygon_corner_radius == 10.0);
+  CHECK(scaled.polygon_left_curve == 60 && scaled.polygon_right_curve == 60);
+  patchy::VectorPath path;
+  path.subpaths = patchy::generate_live_shape_subpaths(both);
+  CHECK(patchy::resolve_live_shape_group(path, {both}, both.index).has_value());
+  CHECK(patchy::live_polygon_matches_group(path, both));
+  CHECK(!patchy::recognize_live_polygon(path).has_value());
+  patchy::VectorPath inner_path;
+  inner_path.subpaths = patchy::generate_live_shape_subpaths(inner);
+  CHECK(!patchy::recognize_live_polygon(inner_path).has_value());
 }
 
 // Compound groups: several contours sharing one shape_group are ONE shape
@@ -4334,8 +4702,13 @@ std::vector<patchy::test::TestCase> psd_vector_fixtures_tests() {
       {"psd_photoshop_polygon_record_opens_live_and_round_trips",
        psd_photoshop_polygon_record_opens_live_and_round_trips},
       {"polygon_drag_angle_snaps_to_fifteen_degree_steps", polygon_drag_angle_snaps_to_fifteen_degree_steps},
+      {"polygon_drag_angle_shift_also_stops_at_a_flat_bottom", polygon_drag_angle_shift_also_stops_at_a_flat_bottom},
+      {"live_polygon_edit_radius_limit_keeps_a_straight_part_of_every_side",
+       live_polygon_edit_radius_limit_keeps_a_straight_part_of_every_side},
       {"live_shape_drag_points_edit_polygon_and_line_parameters",
        live_shape_drag_points_edit_polygon_and_line_parameters},
+      {"live_star_inner_radius_and_curves_shape_every_point_alike",
+       live_star_inner_radius_and_curves_shape_every_point_alike},
       {"live_shape_rotation_keeps_what_its_parameters_can_say",
        live_shape_rotation_keeps_what_its_parameters_can_say},
       {"psd_compound_group_writes_continuation_records_and_round_trips",

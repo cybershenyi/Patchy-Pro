@@ -21,6 +21,7 @@
 #include "ai/segmentation_engine.hpp"
 
 #include "ui/action_icons.hpp"
+#include "ui/app_settings.hpp"
 #include "ui/brush_tip_manager_dialog.hpp"
 #include "ui/modifier_names.hpp"
 #include "ui/tool_modifier_style.hpp"
@@ -786,7 +787,15 @@ protected:
           // The event loop the menu's own loop runs inside: a click handed on waits for it.
           show_loop_level_ = QThread::currentThread()->loopLevel();
           pending_click_ = nullptr;
+          if (hover_session_) {
+            update_opener_hover(QCursor::pos());
+          }
           menu_->setAttribute(Qt::WA_NoMouseReplay, false);
+          break;
+        case QEvent::MouseMove:
+          if (hover_session_) {
+            update_opener_hover(static_cast<QMouseEvent*>(event)->globalPosition().toPoint());
+          }
           break;
         case QEvent::MouseButtonPress: {
           const auto* mouse = static_cast<QMouseEvent*>(event);
@@ -820,13 +829,19 @@ protected:
       case QEvent::Enter:
         // The pointer is on this button now, so no other palette button has it.
         clear_stale_palette_hover();
-        if (mode_ == ToolFlyoutOpenMode::Hover && armed_) {
+        if (mode_ == ToolFlyoutOpenMode::Hover && armed_ && !hover_session_) {
           hover_timer_.start();
         }
         break;
       case QEvent::Leave:
         // Leaving re-arms the hover after a flyout closed with the pointer still on it.
-        armed_ = true;
+        if (hover_session_) {
+          update_opener_hover(QCursor::pos());
+        }
+        // The popup can also return the pointer with a Leave/Enter pair on dismissal.
+        if (!pointer_on_button()) {
+          armed_ = true;
+        }
         hover_timer_.stop();
         break;
       case QEvent::MouseButtonPress:
@@ -847,6 +862,20 @@ private:
   }
 
   [[nodiscard]] bool pointer_on_button() const { return button_global_rect().contains(QCursor::pos()); }
+
+  // A popup can take the button's Leave without any pointer motion (#799). Its grab
+  // also routes later moves to the menu, including moves back over the button.
+  void update_opener_hover(QPoint pointer) const {
+    if (button_ == nullptr) {
+      return;
+    }
+    const bool hovered = button_->isVisible() && button_global_rect().contains(pointer) &&
+                         !(menu_ != nullptr && menu_->isVisible() && menu_->geometry().contains(pointer));
+    if (button_->underMouse() != hovered) {
+      button_->setAttribute(Qt::WA_UnderMouse, hovered);
+      button_->update();
+    }
+  }
 
   // The tool palette the button sits on, or null.
   [[nodiscard]] QToolBar* palette() const {
@@ -969,6 +998,7 @@ private:
     }
     close_timer_.stop();
     hover_session_ = false;
+    update_opener_hover(QCursor::pos());
     // The flyout closed with the pointer on the button (Escape, a pick): no reopening until
     // the pointer leaves it.
     armed_ = !pointer_on_button();
@@ -994,6 +1024,7 @@ private:
       return;
     }
     const QPoint pointer = QCursor::pos();
+    update_opener_hover(pointer);
     QRect button_rect = button_global_rect();
     const QRect menu_rect = menu_->geometry();
     // The gap between the button and a flyout beside it is part of the way across.
@@ -2389,6 +2420,12 @@ void MainWindow::build_tool_palette(ActionBuildContext& ctx) {
   register_hotkey(default_colors_action, "color.default", QKeySequence(Qt::Key_D), QStringLiteral("color"));
   register_hotkey(swap_colors_action, "color.swap", QKeySequence(Qt::Key_X), QStringLiteral("color"));
   tool_palette_footer_ = new ToolPaletteFooter(default_colors_action, swap_colors_action, quick_mask_action_, tool_palette);
+  quick_mask_options_ = load_quick_mask_options();
+  // A double-click on the icon opens Quick Mask Options (GitHub issue 801 follow-up). Queued,
+  // so the dialog's event loop starts after the button has finished with the click.
+  connect(
+      tool_palette_footer_, &ToolPaletteFooter::quick_mask_double_clicked, this,
+      [this] { quick_mask_options_dialog(); }, Qt::QueuedConnection);
   tool_palette_footer_->set_scale(tool_palette_factor_);
 #ifndef Q_OS_WASM
   tool_palette_footer_->configure_ledger([this] {

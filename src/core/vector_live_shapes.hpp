@@ -53,6 +53,50 @@ void round_polygon_corners(PathSubpath& subpath, double corner_radius, bool star
 [[nodiscard]] double polygon_max_corner_radius(const PathSubpath& subpath, bool star);
 // The same for a live polygon (its sharp outline); 0 for other kinds.
 [[nodiscard]] double live_polygon_max_corner_radius(const LiveShapeParams& params);
+// The share of polygon_max_corner_radius an edit may store (GitHub #798 follow-up): at the
+// whole of it a plain polygon's arcs meet and it is a circle or an oval, so a new radius stops
+// where each side still has a quarter of its length straight (a star's outer arcs take at most
+// three eighths of a side). Only what an edit stores is held to it: the generator still rounds
+// a stored radius as far as polygon_max_corner_radius, so older documents and Photoshop's
+// polygons draw as they did.
+inline constexpr double kPolygonEditCornerRadiusShare = 0.75;
+// The largest Corner radius an edit stores for `subpath` (a sharp polygon) or for a live
+// polygon: kPolygonEditCornerRadiusShare of the generator's limit. Every place that sets the
+// radius (the drawing drag, the options bar, Properties, Shape Appearance, scripts) clamps to it.
+[[nodiscard]] double polygon_edit_corner_radius_limit(const PathSubpath& subpath, bool star);
+[[nodiscard]] double live_polygon_edit_corner_radius_limit(const LiveShapeParams& params);
+
+// A star's Inner radius and curved sides (GitHub #820, docs/vector-tools-polygons.md):
+// generator values that apply to every point alike, set in fields only.
+// The range of polygon_left_curve / polygon_right_curve, in percent of half a side's length.
+inline constexpr int kPolygonCurveMin = -100;
+inline constexpr int kPolygonCurveMax = 100;
+// True when `params` is a star (Star inset above 0) with an Inner radius or a curved side:
+// the generator then calls shape_star_outline. False leaves the path exactly what
+// round_polygon_corners makes, the outline every earlier build wrote.
+[[nodiscard]] bool live_polygon_star_shaping_active(const LiveShapeParams& params) noexcept;
+// Shapes a closed corner-only star (even vertices the points, odd ones the indents, in the
+// generator's clockwise order). Each side leaving a point bows by `right_curve`, each side
+// arriving at one by `left_curve`: a quadratic curve whose apex sits over the side's middle,
+// off the side by that percent of half its length (outward above 0), held back before the
+// sides of neighbouring points would touch. Then every point rounds by `corner_radius` and
+// every indent by `inner_radius`, each a circular arc between the tangents of its two
+// sides, at most as far as the shorter of those tangents reaches its side's apex. With
+// straight sides and no inner radius the outline is round_polygon_corners' own.
+void shape_star_outline(PathSubpath& subpath, double corner_radius, double inner_radius, int left_curve,
+                        int right_curve);
+// The largest Inner radius a live star's indents can take with its curves (0 for a plain
+// polygon and other kinds), and what an edit may store: kPolygonEditCornerRadiusShare of it,
+// like the Corner radius. With curved sides live_polygon_max_corner_radius measures the
+// points the same way.
+[[nodiscard]] double live_polygon_max_inner_radius(const LiveShapeParams& params);
+[[nodiscard]] double live_polygon_edit_inner_radius_limit(const LiveShapeParams& params);
+// Stores a new Inner radius on a live polygon, held to live_polygon_edit_inner_radius_limit
+// for a star; a plain polygon keeps the value as typed (it shapes nothing until Star inset
+// is above 0). Every place that sets the Inner radius goes through it (Properties, Shape
+// Appearance, the appearance properties, the tool's new polygons, scripts). Set the curves
+// first: the limit follows them.
+void set_live_polygon_inner_radius(LiveShapeParams& params, double radius);
 
 // The live polygon whose generate_live_shape_subpaths output `path` is (within a
 // fraction of a pixel), or nullopt. Only a path of exactly one closed subpath qualifies:
@@ -141,6 +185,12 @@ struct LiveShapePoint {
 inline constexpr double kPolygonAngleSnapDegrees = 15.0;
 // `radians` at the nearest whole step of kPolygonAngleSnapDegrees (a tie goes away from 0).
 [[nodiscard]] double snap_polygon_angle(double radians) noexcept;
+// What Shift snaps the first vertex direction of a Polygon drawing drag to (GitHub #815): the
+// nearest of the kPolygonAngleSnapDegrees steps and the directions that lay the bottom side of
+// a polygon of `sides` flat (a star's two lowest points level), which are 90 - 180 / sides
+// degrees plus whole turns of 360 / sides. Eight and ten sides have no flat-bottom direction
+// on a 15 degree step. A tie goes to the 15 degree step.
+[[nodiscard]] double snap_polygon_drag_angle(double radians, int sides) noexcept;
 // Puts the first vertex at (x, y) about the unchanged center: the radius and polygon_angle
 // follow exactly as in the Polygon tool's center-out drag without Shift; Sides and Star inset
 // stay. False (params untouched) when the point is under a pixel from the center.

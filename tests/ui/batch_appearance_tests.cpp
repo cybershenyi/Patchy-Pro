@@ -40,6 +40,7 @@
 #include <array>
 #include <cstdint>
 #include <cmath>
+#include <numbers>
 #include <chrono>
 #include <cstring>
 #include <exception>
@@ -807,6 +808,13 @@ void ui_batch_shape_toolbar_undo_selection_and_psd() {
   CHECK(MainWindowTestAccess::active_session_undo_depth(window) == radius_before);
 }
 
+// The heads these fixture lines carry are stored sizes, 5 and 10 times the weight (the default
+// before GitHub #813), so the tests that edit them also show a stored size outliving the default.
+void give_stored_line_heads(LiveShapeParams& params) {
+  if (!params.arrow_start && !params.arrow_end) return;
+  params.arrow_width = params.line_weight * 5.0; params.arrow_length = params.line_weight * 10.0;
+}
+
 Layer line_layer(LayerId id, double weight, bool arrow_start, bool arrow_end) {
   Layer layer(id, "Line " + std::to_string(id), PixelBuffer());
   LiveShapeParams params;
@@ -814,7 +822,7 @@ Layer line_layer(LayerId id, double weight, bool arrow_start, bool arrow_end) {
   params.line_start_x = 60; params.line_start_y = 80.0 * static_cast<double>(id);
   params.line_end_x = 400; params.line_end_y = params.line_start_y;
   params.line_weight = weight; params.arrow_start = arrow_start; params.arrow_end = arrow_end;
-  give_line_arrowheads_default_size(params);
+  give_stored_line_heads(params);
   params.index = static_cast<int>(id);
   VectorShapeContent content;
   content.path.subpaths = generate_live_shape_subpaths(params);
@@ -870,13 +878,14 @@ void ui_line_options_bar_edits_selected_line() {
 
   arrow_end->click();
   CHECK(line_params(doc, first).arrow_end && !line_params(doc, first).arrow_start);
-  CHECK(line_params(doc, first).arrow_width == 80 && line_params(doc, first).arrow_length == 160);
+  // A head switched on for a line that stores no size: 400% by 500% of the weight (GitHub #813).
+  CHECK(line_params(doc, first).arrow_width == 64 && line_params(doc, first).arrow_length == 80);
   CHECK(MainWindowTestAccess::active_session_undo_depth(window) == before + 2);
   // A weight change rescales the heads.
   weight->setValue(8);
   QMetaObject::invokeMethod(weight, "editingFinished", Qt::DirectConnection);
   CHECK(line_params(doc, first).line_weight == 8);
-  CHECK(line_params(doc, first).arrow_width == 40 && line_params(doc, first).arrow_length == 80);
+  CHECK(line_params(doc, first).arrow_width == 32 && line_params(doc, first).arrow_length == 40);
   arrow_start->click();
   CHECK(line_params(doc, first).arrow_start && line_params(doc, first).arrow_end);
   CHECK(MainWindowTestAccess::active_session_undo_depth(window) == before + 4);
@@ -891,7 +900,7 @@ void ui_line_options_bar_edits_selected_line() {
   MainWindowTestAccess::undo(window);
   CHECK(!line_params(doc, first).arrow_start && line_params(doc, first).arrow_end);
   MainWindowTestAccess::undo(window);
-  CHECK(line_params(doc, first).line_weight == 16 && line_params(doc, first).arrow_width == 80);
+  CHECK(line_params(doc, first).line_weight == 16 && line_params(doc, first).arrow_width == 64);
   MainWindowTestAccess::undo(window);
   CHECK(!line_params(doc, first).arrow_end);
   MainWindowTestAccess::undo(window);
@@ -1503,6 +1512,165 @@ void ui_shape_appearance_polygon_corner_radius() {
   CHECK(require_canvas(again)->polygon_corner_radius() == 12);
 }
 
+// GitHub #798 follow-up: a new Corner radius stops where every side still has a quarter of
+// its length straight, wherever it is set (a drawn polygon, the options bar, the Properties
+// panel, Shape Appearance), so a large value no longer turns the polygon into a circle. A
+// radius a document already stores past that limit is left alone: selecting the polygon and
+// editing its Sides keep it and it draws as it did, and it comes back from a PSD the same.
+void ui_polygon_corner_radius_edits_keep_a_straight_part_of_each_side() {
+  VectorSettingsGuard guard;
+  SettingsValueRestorer saved_sides(QStringLiteral("tools/polygonSides"));
+  SettingsValueRestorer saved_inset(QStringLiteral("tools/polygonStarInset"));
+  SettingsValueRestorer saved_radius(QStringLiteral("tools/polygonCornerRadius"));
+  {
+    auto settings = app_settings();
+    for (const char* key : {"tools/polygonSides", "tools/polygonStarInset", "tools/polygonCornerRadius"})
+      settings.remove(QLatin1String(key));
+    settings.setValue(QStringLiteral("tools/vectorFillColor"), QStringLiteral("#f2a33a"));
+    settings.setValue(QStringLiteral("tools/vectorStrokeEnabled"), false);
+    settings.setValue(QStringLiteral("tools/vectorFillFollowsForeground"), false);
+    settings.sync();
+  }
+  MainWindow window; show_window(window);
+  auto& doc = MainWindowTestAccess::document(window);
+  auto* canvas = require_canvas(window);
+  require_action(window, "toolPolygonAction")->trigger();
+  QApplication::processEvents();
+  canvas->set_snap_enabled(false);
+  auto* sides = field<QSpinBox>(window, "polygonSidesSpin");
+  auto* radius = field<QSpinBox>(window, "polygonCornerRadiusSpin");
+  auto* properties_radius = field<QDoubleSpinBox>(window, "propertiesShapeRadiusSpin");
+  if (sides == nullptr || radius == nullptr || properties_radius == nullptr) return;
+  const auto params_of = [&](LayerId id) { return shape_content(doc, id).origination.front(); };
+  // The straight run between the first corner's arc and the second's, as a share of a side.
+  const auto straight_share = [&](LayerId id) {
+    const auto& anchors = shape_content(doc, id).path.subpaths.front().anchors;
+    auto sharp = params_of(id);
+    sharp.polygon_corner_radius = 0.0;
+    const auto corners = generate_live_shape_subpaths(sharp).front().anchors;
+    const double side = std::hypot(corners[1].anchor_x - corners[0].anchor_x, corners[1].anchor_y - corners[0].anchor_y);
+    return std::hypot(anchors[2].anchor_x - anchors[1].anchor_x, anchors[2].anchor_y - anchors[1].anchor_y) / side;
+  };
+
+  // The largest Radius the field takes, on a pentagon of radius 100: three quarters of the
+  // inscribed circle's radius, not the circle.
+  sides->setValue(5);
+  radius->setValue(512);
+  QApplication::processEvents();
+  drag(*canvas, canvas->widget_position_for_document_point(QPoint(300, 300)),
+       canvas->widget_position_for_document_point(QPoint(300, 200)));
+  QApplication::processEvents();
+  const auto drawn = doc.active_layer_id();
+  CHECK(drawn.has_value());
+  if (!drawn) return;
+  const double limit = 75.0 * std::cos(std::numbers::pi / 5.0);
+  CHECK(std::abs(live_polygon_edit_corner_radius_limit(params_of(*drawn)) - limit) < 1e-9);
+  CHECK(std::abs(params_of(*drawn).polygon_corner_radius - limit) < 1e-9);
+  CHECK(shape_content(doc, *drawn).path.subpaths.front().anchors.size() == 10);
+  CHECK(std::abs(straight_share(*drawn) - 0.25) < 1e-9);
+  {
+    const auto image = capture_widget_artifact("issue_798_polygon_radius_limit", *canvas);
+    save_image_artifact("issue_798_polygon_radius_limit",
+                        image.copy(QRect(canvas->widget_position_for_document_point(QPoint(170, 170)),
+                                         canvas->widget_position_for_document_point(QPoint(430, 430)))));
+  }
+  // The tool keeps the typed value for the next polygon; the field settles on what this one holds.
+  CHECK(canvas->polygon_corner_radius() == 512);
+  QMetaObject::invokeMethod(radius, "editingFinished", Qt::DirectConnection);
+  CHECK(radius->value() == static_cast<int>(std::lround(limit)));
+  CHECK(canvas->polygon_corner_radius() == 512);
+
+  // The options bar on the selected polygon: a small radius is taken as typed, a large one stops.
+  radius->setValue(20);
+  CHECK(params_of(*drawn).polygon_corner_radius == 20.0);
+  radius->setValue(300);
+  CHECK(std::abs(params_of(*drawn).polygon_corner_radius - limit) < 1e-9);
+  // The Properties panel.
+  properties_radius->setValue(12.0);
+  CHECK(params_of(*drawn).polygon_corner_radius == 12.0);
+  properties_radius->setValue(4000.0);
+  CHECK(std::abs(params_of(*drawn).polygon_corner_radius - limit) < 1e-9);
+  CHECK(std::abs(straight_share(*drawn) - 0.25) < 1e-9);
+  // Shape Appearance.
+  radius->setValue(10);
+  CHECK(params_of(*drawn).polygon_corner_radius == 10.0);
+  when_dialog_visible(QStringLiteral("shapeAppearanceDialog"), [&](QDialog& dialog) {
+    auto* corner = field<QDoubleSpinBox>(dialog, "shapePolygonCornerRadiusSpin");
+    CHECK(corner->value() == 10.0);
+    corner->setValue(5000.0);
+    CHECK(process_events_until([&] { return std::abs(params_of(*drawn).polygon_corner_radius - limit) < 1e-9; }));
+    dialog.accept();
+  });
+  MainWindowTestAccess::edit_active_shape_appearance(window);
+  CHECK(process_events_until([&] { return !require_canvas(window)->processing_operation_active(); }));
+  CHECK(std::abs(params_of(*drawn).polygon_corner_radius - limit) < 1e-9);
+
+  // A polygon that already stores a radius past the limit (an older document, a Photoshop
+  // file): a hexagon about (540, 300) whose radius, 5000, rounds it into its inscribed circle.
+  LiveShapeParams stored;
+  stored.kind = LiveShapeKind::Polygon;
+  stored.left = 440; stored.top = 200; stored.right = 640; stored.bottom = 400;
+  stored.polygon_sides = 6;
+  stored.polygon_angle = -std::numbers::pi / 2.0;
+  stored.polygon_corner_radius = 5000.0;
+  populate_live_shape_box_corners(stored);
+  auto content = shape_content(doc, *drawn);
+  content.path.subpaths = generate_live_shape_subpaths(stored);
+  content.origination = {stored};
+  Layer old_layer(doc.allocate_layer_id(), "Stored radius", PixelBuffer());
+  old_layer.set_vector_shape(content);
+  old_layer.metadata()[kLayerMetadataVectorShape] = "1";
+  update_vector_shape_raster(old_layer, Rect::from_size(doc.width(), doc.height()), nullptr);
+  const auto old_id = old_layer.id();
+  doc.add_layer(std::move(old_layer));
+  canvas->document_changed();
+  QApplication::processEvents();
+  const auto stored_path = shape_content(doc, old_id).path;
+  // Its arcs meet: no straight part, as before this limit existed.
+  CHECK(stored_path.subpaths.front().anchors.size() == 12 && straight_share(old_id) < 1e-6);
+  const auto depth = MainWindowTestAccess::active_session_undo_depth(window);
+  select_batch_layers(window, {old_id});
+  QApplication::processEvents();
+  // Selected and shown in the bar (the field's own maximum), it is not edited.
+  CHECK(radius->value() == 512 && sides->value() == 6);
+  CHECK(shape_content(doc, old_id).path == stored_path && params_of(old_id).polygon_corner_radius == 5000.0);
+  CHECK(MainWindowTestAccess::active_session_undo_depth(window) == depth);
+  CHECK(process_events_until([&] { return !canvas->processing_operation_active(); }));
+  // It still draws as the circle it was (the hexagon's inscribed circle, radius 86.6): toward
+  // a corner it is filled 83 px from the center and empty at 88, where a radius held to the
+  // limit would still reach (its arc's top is 90 px out).
+  {
+    const QColor fill(0xf2, 0xa3, 0x3a);
+    const CanvasGrab grab(*canvas);
+    CHECK(color_close(grab.pixel(QPoint(570, 330)), fill, 12));  // clear of the center point's disc
+    CHECK(color_close(grab.pixel(QPoint(540, 300 - 83)), fill, 12));
+    CHECK(color_close(grab.pixel(QPoint(540, 300 - 88)), QColor(Qt::white), 12));
+  }
+  save_widget_artifact("issue_798_polygon_stored_radius_stays", *canvas);
+  // A PSD round trip gives the same outline back.
+  {
+    const auto reread = psd::DocumentIo::read(psd::DocumentIo::write_layered_rgb8(doc), {});
+    const Layer* found = nullptr;
+    for (const auto& layer : reread.layers())
+      if (layer.name() == "Stored radius") found = &layer;
+    CHECK(found != nullptr && found->vector_shape() != nullptr);
+    if (found != nullptr && found->vector_shape() != nullptr) {
+      const auto& anchors = found->vector_shape()->path.subpaths.front().anchors;
+      const auto& want = stored_path.subpaths.front().anchors;
+      CHECK(anchors.size() == want.size());
+      for (std::size_t i = 0; i < std::min(anchors.size(), want.size()); ++i)
+        CHECK(std::abs(anchors[i].anchor_x - want[i].anchor_x) < 1e-3 && std::abs(anchors[i].out_y - want[i].out_y) < 1e-3);
+    }
+  }
+  // Another field's edit keeps the stored radius; an edit of the radius itself takes the limit.
+  sides->setValue(8);
+  CHECK(params_of(old_id).polygon_sides == 8 && params_of(old_id).polygon_corner_radius == 5000.0);
+  CHECK(straight_share(old_id) < 1e-6);
+  radius->setValue(400);
+  CHECK(std::abs(params_of(old_id).polygon_corner_radius - (75.0 * std::cos(std::numbers::pi / 8.0))) < 1e-9);
+  CHECK(std::abs(straight_share(old_id) - 0.25) < 1e-9);
+}
+
 // GitHub #643 follow-up: a polygon drawn with the Polygon tool (not built from parameters)
 // opens Shape Appearance with its Polygon section, not the plain-path Shape picker, and so
 // does the same layer after a PSD save and reopen.
@@ -1546,6 +1714,207 @@ void ui_shape_appearance_polygon_drawn_with_tool() {
   CHECK(appearance_has_editable_polygon(settings));
   CHECK(!settings.path_box.has_value());
   CHECK(settings.geometry && settings.geometry->polygon_sides == 6 && settings.geometry->polygon_star_inset == 30);
+}
+
+// GitHub #820: a star's Inner radius and the Left / Right curve of its sides. They are
+// generator values for every point alike, typed in the Properties panel and in Shape
+// Appearance (the Polygon bar has no room, and no canvas handle edits them). A Properties
+// edit while the Polygon tool is active is also the tool's setting, so the next star is drawn
+// with it and the values come back after a restart. A plain polygon keeps the values with
+// the rows disabled. The star reopens from a PSD with the same values.
+void ui_star_inner_radius_and_curves_edit_in_properties_and_shape_appearance() {
+  VectorSettingsGuard guard;
+  SettingsValueRestorer saved_sides(QStringLiteral("tools/polygonSides"));
+  SettingsValueRestorer saved_inset(QStringLiteral("tools/polygonStarInset"));
+  SettingsValueRestorer saved_radius(QStringLiteral("tools/polygonCornerRadius"));
+  SettingsValueRestorer saved_inner(QStringLiteral("tools/polygonInnerRadius"));
+  SettingsValueRestorer saved_left(QStringLiteral("tools/polygonLeftCurve"));
+  SettingsValueRestorer saved_right(QStringLiteral("tools/polygonRightCurve"));
+  {
+    auto settings = app_settings();
+    for (const char* key : {"tools/polygonSides", "tools/polygonStarInset", "tools/polygonCornerRadius",
+                            "tools/polygonInnerRadius", "tools/polygonLeftCurve", "tools/polygonRightCurve"})
+      settings.remove(QLatin1String(key));
+    settings.sync();
+  }
+  {
+    MainWindow window; show_window(window);
+    MainWindowTestAccess::show_panel(window, QStringLiteral("propertiesDock"));
+    auto& doc = MainWindowTestAccess::document(window);
+    auto* canvas = require_canvas(window);
+    require_action(window, "toolPolygonAction")->trigger();
+    QApplication::processEvents();
+    auto* bar_sides = window.findChild<QSpinBox*>(QStringLiteral("polygonSidesSpin"));
+    auto* bar_inset = window.findChild<QSpinBox*>(QStringLiteral("polygonStarInsetSpin"));
+    CHECK(bar_sides != nullptr && bar_inset != nullptr);
+    if (bar_sides == nullptr || bar_inset == nullptr) return;
+    bar_sides->setValue(12);
+    bar_inset->setValue(55);
+    CHECK(canvas->polygon_inner_radius() == 0 && canvas->polygon_left_curve() == 0 &&
+          canvas->polygon_right_curve() == 0);
+    drag(*canvas, canvas->widget_position_for_document_point(QPoint(350, 270)),
+         canvas->widget_position_for_document_point(QPoint(350, 50)));
+    QApplication::processEvents();
+    const auto drawn = doc.active_layer_id();
+    CHECK(drawn.has_value());
+    if (!drawn) return;
+    CHECK(shape_content(doc, *drawn).origination.size() == 1);
+    if (shape_content(doc, *drawn).origination.size() != 1) return;
+    const auto params = [&]() -> const LiveShapeParams& { return shape_content(doc, *drawn).origination.front(); };
+    const auto knots = [&]() -> const std::vector<PathAnchor>& {
+      return shape_content(doc, *drawn).path.subpaths.front().anchors;
+    };
+    const auto has_in = [](const PathAnchor& a) { return a.in_x != a.anchor_x || a.in_y != a.anchor_y; };
+    const auto has_out = [](const PathAnchor& a) { return a.out_x != a.anchor_x || a.out_y != a.anchor_y; };
+    CHECK(knots().size() == 24);
+    const auto sharp_path = shape_content(doc, *drawn).path;
+    // The canvas and the Properties panel, for the issue's screenshots.
+    const auto save_shots = [&](const char* canvas_name, const char* panel_name) {
+      QApplication::processEvents();
+      save_widget_artifact(canvas_name, *canvas);
+      if (auto* panel = window.findChild<QWidget*>(QStringLiteral("propertiesPanel")); panel != nullptr)
+        save_widget_artifact(panel_name, *panel);
+    };
+
+    auto* inner = window.findChild<QDoubleSpinBox*>(QStringLiteral("propertiesPolygonInnerRadiusSpin"));
+    auto* left = window.findChild<QSpinBox*>(QStringLiteral("propertiesPolygonLeftCurveSpin"));
+    auto* right = window.findChild<QSpinBox*>(QStringLiteral("propertiesPolygonRightCurveSpin"));
+    auto* inner_row = window.findChild<QWidget*>(QStringLiteral("propertiesPolygonInnerRadiusRow"));
+    auto* curve_row = window.findChild<QWidget*>(QStringLiteral("propertiesPolygonCurveRow"));
+    CHECK(inner != nullptr && left != nullptr && right != nullptr && inner_row != nullptr && curve_row != nullptr);
+    if (inner == nullptr || left == nullptr || right == nullptr || inner_row == nullptr || curve_row == nullptr) return;
+    CHECK(!inner_row->isHidden() && inner_row->isEnabled() && !curve_row->isHidden() && curve_row->isEnabled());
+    CHECK(inner->value() == 0.0 && left->value() == 0 && right->value() == 0);
+    CHECK(left->minimum() == -100 && left->maximum() == 100 && right->minimum() == -100 && right->maximum() == 100);
+    // The Polygon bar keeps its three fields: the new values have none there.
+    CHECK(window.findChild<QWidget*>(QStringLiteral("polygonInnerRadiusSpin")) == nullptr);
+
+    // Inner radius: every indent becomes an arc; one undo step; the tool keeps the value.
+    const auto undo_before = MainWindowTestAccess::active_session_undo_depth(window);
+    inner->setValue(10.0);
+    QApplication::processEvents();
+    CHECK(params().polygon_inner_radius == 10.0);
+    CHECK(knots().size() == 36);
+    CHECK(canvas->polygon_inner_radius() == 10);
+    CHECK(MainWindowTestAccess::active_session_undo_depth(window) == undo_before + 1);
+    save_shots("issue_820_inner_radius_canvas", "issue_820_inner_radius_properties");
+    // A value past what the indents allow settles on the limit, in the shape and the field.
+    inner->setValue(5000.0);
+    QApplication::processEvents();
+    const double inner_limit = live_polygon_edit_inner_radius_limit(params());
+    CHECK(inner_limit > 10.0 && std::abs(params().polygon_inner_radius - inner_limit) < 1e-9);
+    CHECK(std::abs(inner->value() - inner_limit) < 0.06);
+    inner->setValue(0.0);
+    QApplication::processEvents();
+    CHECK(shape_content(doc, *drawn).path == sharp_path);  // at 0 the star is the one it was
+
+    // Equal curves: petals. Each point keeps its place and both of its sides bow.
+    left->setValue(60);
+    right->setValue(60);
+    QApplication::processEvents();
+    CHECK(params().polygon_left_curve == 60 && params().polygon_right_curve == 60);
+    CHECK(canvas->polygon_left_curve() == 60 && canvas->polygon_right_curve() == 60);
+    CHECK(knots().size() == 24 && has_in(knots().front()) && has_out(knots().front()));
+    save_shots("issue_820_petals_canvas", "issue_820_petals_properties");
+    // One curve alone: a pinwheel. The other side of every point is a straight line again.
+    left->setValue(0);
+    right->setValue(80);
+    QApplication::processEvents();
+    CHECK(params().polygon_left_curve == 0 && params().polygon_right_curve == 80);
+    CHECK(knots().size() == 24 && !has_in(knots().front()) && has_out(knots().front()));
+    save_shots("issue_820_pinwheel_canvas", "issue_820_pinwheel_properties");
+
+    // A plain polygon has no indents and no points with two sides: the rows wait, the values stay.
+    bar_inset->setValue(0);
+    QApplication::processEvents();
+    CHECK(params().polygon_star_inset == 0 && params().polygon_right_curve == 80);
+    CHECK(knots().size() == 12 && !has_out(knots().front()));
+    CHECK(!inner_row->isHidden() && !inner_row->isEnabled() && !curve_row->isEnabled());
+    bar_inset->setValue(55);
+    QApplication::processEvents();
+    CHECK(inner_row->isEnabled() && curve_row->isEnabled());
+    CHECK(knots().size() == 24 && has_out(knots().front()));
+
+    // Shape Appearance: the same three values in its Polygon section; OK is one undo step,
+    // and the dialog edits the shape, never the tool's settings.
+    const auto before = MainWindowTestAccess::active_session_undo_depth(window);
+    when_dialog_visible(QStringLiteral("shapeAppearanceDialog"), [&](QDialog& dialog) {
+      auto* dialog_inner = field<QDoubleSpinBox>(dialog, "shapePolygonInnerRadiusSpin");
+      auto* dialog_left = field<QSpinBox>(dialog, "shapePolygonLeftCurveSpin");
+      auto* dialog_right = field<QSpinBox>(dialog, "shapePolygonRightCurveSpin");
+      auto* dialog_inset = field<QSpinBox>(dialog, "shapePolygonStarInsetSpin");
+      CHECK(inside(dialog_inner, "shapePolygonGroup") && inside(dialog_left, "shapePolygonGroup") &&
+            inside(dialog_right, "shapePolygonGroup"));
+      CHECK(dialog_inner->value() == 0.0 && dialog_left->value() == 0 && dialog_right->value() == 80);
+      CHECK(dialog_inner->isEnabled() && dialog_left->isEnabled() && dialog_right->isEnabled());
+      dialog_inset->setValue(0);
+      CHECK(!dialog_inner->isEnabled() && !dialog_left->isEnabled() && !dialog_right->isEnabled());
+      dialog_inset->setValue(55);
+      CHECK(dialog_inner->isEnabled() && dialog_left->isEnabled() && dialog_right->isEnabled());
+      dialog_left->setValue(40);
+      dialog_right->setValue(40);
+      // Bowed sides leave the indents less room: 3 px is under the limit and is stored as typed.
+      dialog_inner->setValue(3.0);
+      CHECK(process_events_until([&] {
+        return params().polygon_left_curve == 40 && params().polygon_right_curve == 40 &&
+               params().polygon_inner_radius == 3.0;
+      }));
+      CHECK(process_events_until([&] { return !require_canvas(window)->processing_operation_active(); }));
+      save_widget_artifact("issue_820_shape_appearance_star_fields", dialog);
+      dialog.accept();
+    });
+    MainWindowTestAccess::edit_active_shape_appearance(window);
+    CHECK(process_events_until([&] { return !require_canvas(window)->processing_operation_active(); }));
+    CHECK(params().polygon_left_curve == 40 && params().polygon_right_curve == 40);
+    CHECK(params().polygon_inner_radius == 3.0 && params().polygon_star_inset == 55);
+    CHECK(knots().size() == 36);
+    CHECK(MainWindowTestAccess::active_session_undo_depth(window) == before + 1);
+    CHECK(canvas->polygon_left_curve() == 0 && canvas->polygon_right_curve() == 80 &&
+          canvas->polygon_inner_radius() == 0);
+    save_shots("issue_820_petals_inner_radius_canvas", "issue_820_petals_inner_radius_properties");
+
+    // The next star is drawn with the tool's values.
+    left->setValue(25);
+    QApplication::processEvents();
+    CHECK(canvas->polygon_left_curve() == 25);
+    drag(*canvas, canvas->widget_position_for_document_point(QPoint(640, 420)),
+         canvas->widget_position_for_document_point(QPoint(640, 360)));
+    QApplication::processEvents();
+    const auto second = doc.active_layer_id();
+    CHECK(second.has_value() && second != drawn);
+    if (!second || second == drawn) return;
+    CHECK(shape_content(doc, *second).origination.size() == 1);
+    if (shape_content(doc, *second).origination.size() != 1) return;
+    const auto& next = shape_content(doc, *second).origination.front();
+    CHECK(next.polygon_sides == 12 && next.polygon_star_inset == 55);
+    CHECK(next.polygon_left_curve == 25 && next.polygon_right_curve == 80 && next.polygon_inner_radius == 0.0);
+    MainWindowTestAccess::save_tool_settings(window);
+    CHECK(app_settings().value(QStringLiteral("tools/polygonLeftCurve")).toInt() == 25);
+    CHECK(app_settings().value(QStringLiteral("tools/polygonRightCurve")).toInt() == 80);
+    CHECK(app_settings().value(QStringLiteral("tools/polygonInnerRadius")).toInt() == 0);
+
+    // Both stars reopen from a PSD as live stars with their values.
+    const auto reread = psd::DocumentIo::read(psd::DocumentIo::write_layered_rgb8(doc), {});
+    std::vector<const Layer*> reopened;
+    for (const auto& layer : reread.layers())
+      if (layer.vector_shape() != nullptr) reopened.push_back(&layer);
+    CHECK(reopened.size() == 2);
+    if (reopened.size() != 2) return;
+    for (const auto* layer : reopened) {
+      CHECK(layer->vector_shape()->origination.size() == 1);
+      if (layer->vector_shape()->origination.size() != 1) continue;
+      const auto& found = layer->vector_shape()->origination.front();
+      const auto& written = layer->name() == std::as_const(doc).find_layer(*drawn)->name() ? params() : next;
+      CHECK(found.kind == LiveShapeKind::Polygon && found.polygon_sides == 12 && found.polygon_star_inset == 55);
+      CHECK(found.polygon_left_curve == written.polygon_left_curve &&
+            found.polygon_right_curve == written.polygon_right_curve &&
+            found.polygon_inner_radius == written.polygon_inner_radius);
+    }
+  }
+  // A new window starts with the kept values.
+  MainWindow again; show_window(again);
+  CHECK(require_canvas(again)->polygon_left_curve() == 25 && require_canvas(again)->polygon_right_curve() == 80 &&
+        require_canvas(again)->polygon_inner_radius() == 0);
 }
 
 // GitHub #643 follow-up 2: philipzae's route. A fresh document, the Polygon tool on its
@@ -1935,6 +2304,123 @@ void ui_line_tool_new_line_stroke_is_centered() {
   CHECK(window.statusBar()->currentMessage().contains(QStringLiteral("Weight")));
 }
 
+// GitHub #813: a new arrowhead is 400% of the line's Weight wide and 500% long (it was 500%
+// and 1000%), on a line drawn with a head and on a head switched on later. A size a line
+// already stores is kept: through a head switched off and on and a PSD save, and a weight
+// change scales the line's own proportions. The artifacts are the issue shots: arrowed
+// lines at Weight 1, 4, 10 and 30 px.
+void ui_line_tool_new_arrowheads_default_size() {
+  SettingsValueRestorer arrow_start_setting(QStringLiteral("tools/lineArrowStart"));
+  SettingsValueRestorer arrow_end_setting(QStringLiteral("tools/lineArrowEnd"));
+  VectorSettingsGuard guard;
+  MainWindow window; show_window(window);
+  auto* canvas = require_canvas(window);
+  auto& doc = MainWindowTestAccess::document(window);
+  CHECK(!doc.layers().empty());
+  if (doc.layers().empty()) return;
+  const auto base = doc.layers().front().id();
+  require_action_by_text(window, QStringLiteral("Line"))->trigger();
+  QApplication::processEvents();
+  canvas->setFocus(Qt::MouseFocusReason);
+  canvas->set_snap_enabled(false);
+  auto* weight = field<QDoubleSpinBox>(window, "vectorLineWeightSpin");
+  auto* arrow_start = field<QPushButton>(window, "lineArrowStartButton");
+  auto* arrow_end = field<QPushButton>(window, "lineArrowEndButton");
+  if (arrow_start->isChecked()) arrow_start->click();
+  if (!arrow_end->isChecked()) arrow_end->click();
+  auto& fill = MainWindowTestAccess::current_vector_fill(window);
+  fill.kind = VectorFillKind::Solid; fill.color = {0, 0, 0};
+  field<QDoubleSpinBox>(window, "vectorStrokeWidthSpin")->setValue(0.0);  // no stroke
+  QApplication::processEvents();
+  const auto widget = [&](int x, int y) { return canvas->widget_position_for_document_point(QPoint(x, y)); };
+  const auto settle = [&] { return process_events_until([&] { return !canvas->processing_operation_active(); }); };
+  CHECK(kLineArrowDefaultWidthPercent == 400.0 && kLineArrowDefaultLengthPercent == 500.0);
+
+  struct Drawn {
+    double weight;
+    int y;
+    LayerId id;
+  };
+  std::vector<Drawn> lines{{1.0, 60, 0}, {4.0, 110, 0}, {10.0, 180, 0}, {30.0, 300, 0}};
+  for (auto& line : lines) {
+    // With a line selected the Weight field edits that line, so each one is drawn from
+    // another layer.
+    select_batch_layers(window, {base});
+    weight->setValue(line.weight);
+    QMetaObject::invokeMethod(weight, "editingFinished", Qt::DirectConnection);
+    drag(*canvas, widget(80, line.y), widget(420, line.y));
+    CHECK(settle());
+    CHECK(doc.active_layer_id().has_value() && *doc.active_layer_id() != base);
+    line.id = *doc.active_layer_id();
+    const auto& params = line_params(doc, line.id);
+    CHECK(params.line_weight == line.weight && params.arrow_end && !params.arrow_start);
+    CHECK(std::abs(params.arrow_width - line.weight * kLineArrowDefaultWidthPercent / 100.0) < 1e-9);
+    CHECK(std::abs(params.arrow_length - line.weight * kLineArrowDefaultLengthPercent / 100.0) < 1e-9);
+    const auto bounds = std::as_const(doc).find_layer(line.id)->bounds();
+    std::printf("  weight %g px: head %g x %g px, layer %d x %d px\n", line.weight, params.arrow_width,
+                params.arrow_length, bounds.width, bounds.height);
+    // The head is wider than the shaft it ends, also on a 1 px line.
+    CHECK(bounds.height > static_cast<int>(line.weight));
+  }
+  {
+    // For the review: the four lines, and the 1 px line's head close up. Another tool, so no
+    // line shows its end points.
+    select_batch_layers(window, {base});
+    require_action(window, "toolPickAction")->trigger();
+    QApplication::processEvents();
+    const auto zoom = canvas->zoom();
+    canvas->zoom_to_document_rect(QRect(40, 20, 440, 370));
+    QApplication::processEvents();
+    save_widget_artifact("issue_813_line_arrowheads_by_weight", *canvas);
+    canvas->zoom_to_document_rect(QRect(396, 52, 32, 16));
+    QApplication::processEvents();
+    save_widget_artifact("issue_813_line_arrowhead_weight_1", *canvas);
+    canvas->set_zoom(zoom);
+    require_action_by_text(window, QStringLiteral("Line"))->trigger();
+    QApplication::processEvents();
+  }
+
+  // A head switched on later gets the same size.
+  select_batch_layers(window, {base});
+  const auto bare = doc.allocate_layer_id(), stored = doc.allocate_layer_id();
+  doc.add_layer(line_layer(bare, 4, false, false));
+  select_batch_layers(window, {bare});
+  CHECK(!arrow_end->isChecked() && line_params(doc, bare).arrow_width == 0);
+  arrow_end->click();
+  CHECK(line_params(doc, bare).arrow_end);
+  CHECK(std::abs(line_params(doc, bare).arrow_width - 4 * kLineArrowDefaultWidthPercent / 100.0) < 1e-9);
+  CHECK(std::abs(line_params(doc, bare).arrow_length - 4 * kLineArrowDefaultLengthPercent / 100.0) < 1e-9);
+
+  // A line that stores a head size (the old 500% by 1000%: 20 by 40 px at Weight 4) keeps it.
+  doc.add_layer(line_layer(stored, 4, false, true));
+  CHECK(line_params(doc, stored).arrow_width == 20 && line_params(doc, stored).arrow_length == 40);
+  select_batch_layers(window, {stored});
+  CHECK(arrow_end->isChecked());
+  arrow_end->click();
+  CHECK(!line_params(doc, stored).arrow_end);
+  arrow_end->click();
+  CHECK(line_params(doc, stored).arrow_end);
+  CHECK(line_params(doc, stored).arrow_width == 20 && line_params(doc, stored).arrow_length == 40);
+  {
+    const auto reopened = patchy::psd::DocumentIo::read(patchy::psd::DocumentIo::write_layered_rgb8(doc, {}));
+    const auto found = std::find_if(reopened.layers().begin(), reopened.layers().end(), [&](const auto& layer) {
+      return layer.name() == "Line " + std::to_string(stored);
+    });
+    CHECK(found != reopened.layers().end() && found->vector_shape() && found->vector_shape()->origination.size() == 1);
+    if (found != reopened.layers().end() && found->vector_shape() && !found->vector_shape()->origination.empty()) {
+      const auto& saved = found->vector_shape()->origination.front();
+      CHECK(saved.arrow_end && saved.arrow_width == 20 && saved.arrow_length == 40);
+      // The reopened line shows its own 500% and 1000%, not the defaults.
+      CHECK(std::abs(line_arrow_width_percent(saved) - 500.0) < 1e-9);
+      CHECK(std::abs(line_arrow_length_percent(saved) - 1000.0) < 1e-9);
+    }
+  }
+  weight->setValue(8);
+  QMetaObject::invokeMethod(weight, "editingFinished", Qt::DirectConnection);
+  CHECK(line_params(doc, stored).line_weight == 8);
+  CHECK(line_params(doc, stored).arrow_width == 40 && line_params(doc, stored).arrow_length == 80);
+}
+
 Layer stroked_line_layer(LayerId id, const Document& doc, double x1, double x2, double y, double weight,
                          bool arrow_end, double stroke_width, VectorStrokeAlignment alignment) {
   Layer layer(id, "Line " + std::to_string(id), PixelBuffer());
@@ -1943,7 +2429,7 @@ Layer stroked_line_layer(LayerId id, const Document& doc, double x1, double x2, 
   params.line_start_x = x1; params.line_start_y = y;
   params.line_end_x = x2; params.line_end_y = y;
   params.line_weight = weight; params.arrow_end = arrow_end;
-  give_line_arrowheads_default_size(params);
+  give_stored_line_heads(params);
   params.index = static_cast<int>(id);
   VectorShapeContent content;
   content.path.subpaths = generate_live_shape_subpaths(params);
@@ -2563,6 +3049,10 @@ std::vector<patchy::test::TestCase> batch_appearance_tests() {
     {"ui_shape_appearance_arrowheads_multiple_lines", ui_shape_appearance_arrowheads_multiple_lines},
     {"ui_shape_appearance_polygon_geometry_and_sides", ui_shape_appearance_polygon_geometry_and_sides},
     {"ui_shape_appearance_polygon_corner_radius", ui_shape_appearance_polygon_corner_radius},
+    {"ui_star_inner_radius_and_curves_edit_in_properties_and_shape_appearance",
+     ui_star_inner_radius_and_curves_edit_in_properties_and_shape_appearance},
+    {"ui_polygon_corner_radius_edits_keep_a_straight_part_of_each_side",
+     ui_polygon_corner_radius_edits_keep_a_straight_part_of_each_side},
     {"ui_shape_appearance_polygons_multiple", ui_shape_appearance_polygons_multiple},
     {"ui_shape_appearance_custom_path_geometry", ui_shape_appearance_custom_path_geometry},
     {"ui_shape_appearance_custom_shape_picker", ui_shape_appearance_custom_shape_picker},
@@ -2572,6 +3062,7 @@ std::vector<patchy::test::TestCase> batch_appearance_tests() {
     {"ui_shape_appearance_radius_section_layout", ui_shape_appearance_radius_section_layout},
     {"ui_shape_appearance_line_weight_in_geometry", ui_shape_appearance_line_weight_in_geometry},
     {"ui_line_tool_new_line_stroke_is_centered", ui_line_tool_new_line_stroke_is_centered},
+    {"ui_line_tool_new_arrowheads_default_size", ui_line_tool_new_arrowheads_default_size},
     {"ui_shape_appearance_inside_stroke_hint_on_lines", ui_shape_appearance_inside_stroke_hint_on_lines},
     {"ui_shape_appearance_density_note_names_what_spreads", ui_shape_appearance_density_note_names_what_spreads},
     {"ui_shape_appearance_arrowheads_grow_large", ui_shape_appearance_arrowheads_grow_large},

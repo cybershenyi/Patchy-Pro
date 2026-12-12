@@ -1,3 +1,7 @@
+#include <QPainter>
+#include <QFontDatabase>
+#include <QTemporaryDir>
+#include "ui/studio_text_segments.hpp"
 #include "ui/medium_bang_panel.hpp"
 #include "ui/theme_manager.hpp"
 #include <QTranslator>
@@ -34,7 +38,9 @@
 #include <QJsonValue>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QPushButton>
+#include <QScrollBar>
 #include <QTextBlock>
 #include <QTextBlockFormat>
 #include <QTextCharFormat>
@@ -46,6 +52,8 @@
 #include <cstdio>
 #include <filesystem>
 #include <functional>
+#include <map>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -603,6 +611,225 @@ void ui_find_replace_text_replace_and_replace_all_report_counts() {
   CHECK(layer_text(window, "Title") == QStringLiteral("Summer Sale"));
 }
 
+// What the Layers panel shows and holds, for comparing across a Replace All.
+struct PanelState {
+  std::optional<patchy::LayerId> active;
+  std::vector<patchy::LayerId> selected;
+  int scroll{0};
+  // Row order: layer id, the row's widget (a rebuilt row has a new one) and the name it draws.
+  std::vector<patchy::LayerId> ids;
+  std::map<patchy::LayerId, QWidget*> widgets;
+  std::map<patchy::LayerId, QString> names;
+};
+
+PanelState panel_state(MainWindow& window) {
+  PanelState state;
+  auto* list = window.findChild<QListWidget*>(QStringLiteral("layerList"));
+  CHECK(list != nullptr);
+  if (list == nullptr) {
+    return state;
+  }
+  state.active = std::as_const(MainWindowTestAccess::document(window)).active_layer_id();
+  state.selected = MainWindowTestAccess::selected_layer_ids(window);
+  state.scroll = list->verticalScrollBar()->value();
+  for (int row = 0; row < list->count(); ++row) {
+    auto* item = list->item(row);
+    const auto id = static_cast<patchy::LayerId>(item->data(Qt::UserRole).toULongLong());
+    auto* widget = list->itemWidget(item);
+    auto* label = widget != nullptr ? widget->findChild<QLabel*>(QStringLiteral("layerRowName")) : nullptr;
+    state.ids.push_back(id);
+    state.widgets[id] = widget;
+    state.names[id] = label != nullptr ? label->text() : QString();
+  }
+  return state;
+}
+
+// Every row names a layer of the document and draws that layer's current name.
+void check_rows_match_document(MainWindow& window, std::size_t expected_rows) {
+  const auto state = panel_state(window);
+  const auto& document = std::as_const(MainWindowTestAccess::document(window));
+  CHECK(state.ids.size() == expected_rows);
+  for (const auto id : state.ids) {
+    const auto* layer = document.find_layer(id);
+    CHECK(layer != nullptr);
+    if (layer != nullptr) {
+      CHECK(state.names.at(id) == QString::fromStdString(layer->name()));
+    }
+  }
+}
+
+// Replace All refreshes the Layers panel once at most, and only the rows of the layers it
+// changed when they are few (GitHub issue 804: it rebuilt a 375-row panel twice). The active
+// layer, the selected rows, the scroll position and the filter come out as they went in.
+void ui_find_replace_text_replace_all_refreshes_only_the_changed_rows() {
+  MainWindow window;
+  patchy::test::ui::show_window_empty(window);
+  // 24 plain layers under two text layers with "sale" (one named by its text), one without,
+  // a locked one, and nine with "promo": more than the rows refreshed in place at once.
+  run_script(window, QStringLiteral(R"JS(
+    var d = app.newDocument(900, 700);
+    d.activeLayer.fill('#ffffff');
+    for (var i = 0; i < 24; i++) d.addLayer('Filler ' + i);
+    for (var p = 1; p <= 9; p++) {
+      d.addTextLayer('promo ' + p, {font: 'Arial', size: 18, x: 600, y: 20 + p * 30}).name = 'Promo ' + p;
+    }
+    d.addTextLayer('Summer Sale', {font: 'Arial', size: 48, x: 40, y: 30}).name = 'Title';
+    d.addTextLayer('Every sale item is final', {font: 'Arial', size: 28, x: 40, y: 140});
+    d.addTextLayer('Nothing to find here', {font: 'Arial', size: 28, x: 40, y: 220}).name = 'Other';
+    var locked = d.addTextLayer('Sale terms apply', {font: 'Arial', size: 24, x: 40, y: 300});
+    locked.name = 'Locked';
+    locked.locked = true;
+  )JS"));
+  patchy::test::ui::process_events_for(200);
+  auto& document = MainWindowTestAccess::document(window);
+  auto* list = window.findChild<QListWidget*>(QStringLiteral("layerList"));
+  CHECK(list != nullptr);
+  if (list == nullptr) {
+    return;
+  }
+  const auto id_of = [&document](const std::string& name) {
+    const auto* layer = find_named(std::as_const(document).layers(), name);
+    CHECK(layer != nullptr);
+    return layer != nullptr ? layer->id() : patchy::LayerId{};
+  };
+  const auto title = id_of("Title");
+  const auto other = id_of("Other");
+  const auto locked = id_of("Locked");
+  const auto filler_3 = id_of("Filler 3");
+  const auto filler_5 = id_of("Filler 5");
+  // The layer whose name follows its text.
+  patchy::LayerId auto_named{};
+  for (const auto& layer : std::as_const(document).layers()) {
+    if (patchy::ui::stored_layer_text(layer) == QStringLiteral("Every sale item is final")) {
+      auto_named = layer.id();
+    }
+  }
+  CHECK(auto_named != patchy::LayerId{});
+  const std::size_t all_rows = 1U + 24U + 9U + 4U;
+  check_rows_match_document(window, all_rows);
+
+  // Two plain layers selected, one of them active, and the panel scrolled.
+  MainWindowTestAccess::select_layers(window, {filler_3, filler_5}, filler_3);
+  QApplication::processEvents();
+  CHECK(list->verticalScrollBar()->maximum() > 0);
+  list->verticalScrollBar()->setValue(list->verticalScrollBar()->maximum() / 2);
+  QApplication::processEvents();
+  const auto before = panel_state(window);
+  CHECK(before.active == filler_3);
+  CHECK(before.selected.size() == 2U);
+  const auto old_auto_name = before.names.at(auto_named);
+  const auto depth = MainWindowTestAccess::active_session_undo_depth(window);
+
+  with_find_dialog(window, [&](DialogWidgets& widgets) {
+    widgets.find->setText(QStringLiteral("sale"));
+    widgets.replace->setText(QStringLiteral("deal"));
+    const auto rebuilds = MainWindowTestAccess::layer_list_rebuild_count(window);
+    const auto replaced = MainWindowTestAccess::layer_row_replace_count(window);
+    widgets.replace_all->click();
+    patchy::test::ui::process_events_for(100);
+    CHECK(widgets.status->text() ==
+          QStringLiteral("Replaced 2 match(es). 2 text layer(s) changed. 1 locked layer(s) with matches skipped."));
+    // No rebuild: the two changed layers' rows, and nothing else.
+    CHECK(MainWindowTestAccess::layer_list_rebuild_count(window) == rebuilds);
+    CHECK(MainWindowTestAccess::layer_row_replace_count(window) == replaced + 2U);
+  });
+  auto after = panel_state(window);
+  CHECK(after.active == before.active);
+  CHECK(after.selected == before.selected);
+  CHECK(after.scroll == before.scroll);
+  CHECK(after.ids == before.ids);
+  for (const auto id : after.ids) {
+    const bool changed_layer = id == title || id == auto_named;
+    CHECK((after.widgets.at(id) != before.widgets.at(id)) == changed_layer);
+  }
+  check_rows_match_document(window, all_rows);
+  // The row of the layer named by its text follows the new text; a given name stays.
+  CHECK(after.names.at(auto_named) != old_auto_name);
+  CHECK(after.names.at(auto_named).contains(QStringLiteral("deal")));
+  CHECK(after.names.at(title) == QStringLiteral("Title"));
+  CHECK(layer_text(window, "Title") == QStringLiteral("Summer deal"));
+  CHECK(layer_text(window, "Locked") == QStringLiteral("Sale terms apply"));
+  CHECK(MainWindowTestAccess::active_session_undo_depth(window) == depth + 1);
+
+  // One undo takes the whole Replace All back, and the panel shows the old names; redo
+  // brings the new ones back.
+  MainWindowTestAccess::undo(window);
+  patchy::test::ui::process_events_for(100);
+  CHECK(layer_text(window, "Title") == QStringLiteral("Summer Sale"));
+  check_rows_match_document(window, all_rows);
+  CHECK(panel_state(window).names.at(auto_named) == old_auto_name);
+  MainWindowTestAccess::redo(window);
+  patchy::test::ui::process_events_for(100);
+  CHECK(layer_text(window, "Title") == QStringLiteral("Summer deal"));
+  check_rows_match_document(window, all_rows);
+  CHECK(panel_state(window).names.at(auto_named).contains(QStringLiteral("deal")));
+
+  // With a Layers panel filter on, a row cannot be replaced in place: one rebuild, not two,
+  // and the filter, its rows and the selection stay.
+  auto* text_filter = patchy::test::ui::require_action(window, "layerFilterTextAction");
+  CHECK(text_filter != nullptr);
+  if (text_filter == nullptr) {
+    return;
+  }
+  text_filter->trigger();
+  patchy::test::ui::process_events_for(100);
+  CHECK(text_filter->isChecked());
+  MainWindowTestAccess::select_layers(window, {title, other}, other);
+  QApplication::processEvents();
+  CHECK(text_filter->isChecked());
+  const auto filtered_before = panel_state(window);
+  CHECK(filtered_before.ids.size() == 13U);
+  CHECK(filtered_before.selected.size() == 2U);
+  with_find_dialog(window, [&](DialogWidgets& widgets) {
+    widgets.find->setText(QStringLiteral("deal"));
+    widgets.replace->setText(QStringLiteral("offer"));
+    const auto rebuilds = MainWindowTestAccess::layer_list_rebuild_count(window);
+    widgets.replace_all->click();
+    patchy::test::ui::process_events_for(100);
+    CHECK(widgets.status->text() == QStringLiteral("Replaced 2 match(es). 2 text layer(s) changed."));
+    CHECK(MainWindowTestAccess::layer_list_rebuild_count(window) == rebuilds + 1U);
+  });
+  const auto filtered_after = panel_state(window);
+  CHECK(text_filter->isChecked());
+  CHECK(filtered_after.ids == filtered_before.ids);
+  CHECK(filtered_after.active == filtered_before.active);
+  CHECK(filtered_after.selected == filtered_before.selected);
+  CHECK(filtered_after.scroll == filtered_before.scroll);
+  CHECK(filtered_after.names.at(auto_named).contains(QStringLiteral("offer")));
+  check_rows_match_document(window, 13U);
+
+  // More changed layers than are refreshed in place: one rebuild of the whole panel.
+  text_filter->trigger();
+  patchy::test::ui::process_events_for(100);
+  CHECK(!text_filter->isChecked());
+  MainWindowTestAccess::select_layers(window, {filler_3, filler_5}, filler_3);
+  QApplication::processEvents();
+  list->verticalScrollBar()->setValue(list->verticalScrollBar()->maximum() / 2);
+  QApplication::processEvents();
+  const auto many_before = panel_state(window);
+  CHECK(many_before.selected.size() == 2U);
+  with_find_dialog(window, [&](DialogWidgets& widgets) {
+    widgets.find->setText(QStringLiteral("promo"));
+    widgets.replace->setText(QStringLiteral("bonus"));
+    const auto rebuilds = MainWindowTestAccess::layer_list_rebuild_count(window);
+    const auto replaced = MainWindowTestAccess::layer_row_replace_count(window);
+    widgets.replace_all->click();
+    patchy::test::ui::process_events_for(100);
+    CHECK(widgets.status->text() == QStringLiteral("Replaced 9 match(es). 9 text layer(s) changed."));
+    CHECK(MainWindowTestAccess::layer_list_rebuild_count(window) == rebuilds + 1U);
+    CHECK(MainWindowTestAccess::layer_row_replace_count(window) == replaced);
+  });
+  CHECK(layer_text(window, "Promo 9") == QStringLiteral("bonus 9"));
+  // The rebuild selects only the active row; both rows are selected again and the panel has
+  // not moved to show the active one.
+  const auto many_after = panel_state(window);
+  CHECK(many_after.active == many_before.active);
+  CHECK(many_after.selected == many_before.selected);
+  CHECK(many_after.scroll == many_before.scroll);
+  check_rows_match_document(window, all_rows);
+  (void)locked;
+}
+
 // The review file for GitHub issue 804: saved as test-artifacts/issue804-find-replace-text.psd.
 void ui_find_replace_text_review_file() {
   MainWindow window;
@@ -616,6 +843,41 @@ void ui_find_replace_text_review_file() {
 
 void ui_medium_bang_panel() {
   using namespace patchy::ui;
+  const QString story="3分12秒";
+  auto parts=studio_segments(story);
+  CHECK(parts.size()==4 && parts[2].length==2 && parts[3].addGap);
+  for (auto span:studio_segments("3 分 12 秒")) CHECK(!span.addGap);
+  if(QFontDatabase::families().contains("OCR-B 10 BT"))
+    CHECK(available_text_family_match("OCRB 10 Pitch BT").value_or("")=="OCR-B 10 BT");
+  if (QFontDatabase::families().contains("SF Pro Text") && QFontDatabase::families().contains("PingFang SC")) {
+    QImage original(200,84,QImage::Format_RGBA8888);
+    original.fill(Qt::white);
+    QPainter pen(&original);
+    double x=6;
+    for (auto part:parts) {
+      auto font=QFontDatabase::font(part.western?"SF Pro Text":"PingFang SC","Regular",36);
+      font.setPixelSize(40);
+      if(part.addGap)x+=10;
+      pen.setFont(font);
+      const auto value=story.mid(part.start,part.length);
+      pen.drawText(QPointF(x,59),value);
+      x+=QFontMetricsF(font).horizontalAdvance(value);
+    }
+    pen.end();
+    patchy::ocr::Line line;
+    line.text=story.toStdString();line.box={0,0,200,84};
+    line.quad=patchy::ocr::quad_from_box(line.box);
+    auto style=match_bigbang_face({},line,original,{{"system","iOS"}});
+    qInfo()<<"Mixed recognition"<<style.family<<style.westernFamily<<style.mixedSpacingPercent;
+    CHECK(style.westernFamily=="SF Pro Text");
+    CHECK(std::abs(style.mixedSpacingPercent-25)<=5);
+    style.mixedSpacingPercent=25;
+    auto result=bigbang_text_runs(line,style,original);
+    auto layers=build_recognized_text_layers(result,original,QPoint(),OcrGrouping::Lines,style);
+    CHECK(layers.size()==1);
+    CHECK(layers.front().rich_text_runs.count("SF%20Pro%20Text")==2);
+    CHECK(studio_paragraph_info(layers.front().paragraph_runs,story).first().toObject()["mixedSpacingPercent"].toInt()==25);
+  }
   auto settings=app_settings();
   settings.setValue("studio/oneStepOpen",true);
   settings.setValue("studio/oneStepThumbnailMode",0);
@@ -631,7 +893,9 @@ void ui_medium_bang_panel() {
   CHECK(picker->currentFont().family()==default_text_family());
   run_script(window,QStringLiteral(R"JS(
     var d=app.newDocument(600,400);
-    d.addTextLayer('12:57',{font:'Arial',size:32,x:40,y:50}).name='Source';
+    var first=d.addTextLayer('12:57',{font:'Arial',size:32,x:40,y:50});
+    first.name='Source';
+    if(first.textParagraph.mixedSpacingPercent!==0 || first.textParagraph.paragraphs.length!==1)throw Error('paragraph read');
     d.addTextLayer('A 12:57 B',{font:'Arial',size:32,x:40,y:110}).name='Target';
     d.addTextLayer('X 12:57',{font:'Arial',size:32,x:40,y:180}).name='Other';
   )JS"));
@@ -707,8 +971,28 @@ void ui_medium_bang_panel() {
     CHECK(run["tracking"].toDouble()==10.);
     CHECK(std::abs(run["trackingPx"].toDouble()-0.63998193)<0.00001);
   }
+  QTemporaryDir library(out+"/training-XXXXXX");
+  CHECK(library.isValid());
+  const auto previous=qgetenv("PATCHY_TRAINING_LIBRARY");
+  qputenv("PATCHY_TRAINING_LIBRARY",library.path().toUtf8());
+  dock->device->setText("iPhone");dock->pageType->setText("Call");
+  dock->findChild<QPushButton*>("submitTraining")->click();
+  CHECK(QDir(dock->libraryPath()).entryList({"iPhone_Call_*.json"},QDir::Files).size()==1);
+  if(previous.isNull())qunsetenv("PATCHY_TRAINING_LIBRARY");else qputenv("PATCHY_TRAINING_LIBRARY",previous);
   for(bool dark:{true,false}){
     ThemeManager::instance().set_preference(dark?ColorSchemePreference::Dark:ColorSchemePreference::Light,false);
+    FieldReview example;
+    example.labels={"呼入","3分12秒"};example.device="iPhone";example.page="电话";example.limited=true;
+    int generated=0;
+    example.apply=[&](int i,const QJsonObject& opts){
+      CHECK(i==generated && opts["overlay"].toBool() && opts["first"].toBool()==(generated==0));
+      ++generated;return true;
+    };
+    dock->startReview();dock->showSuggestions(example);dock->overlay->setChecked(true);
+    dock->toggleSuggestion(0);dock->toggleSuggestion(1);
+    QApplication::processEvents();
+    CHECK(dock->grab().save(out+QString("/review-%1.png").arg(dark)));
+    dock->generate->click();CHECK(generated==2);
     auto* cycle=window.findChild<QToolButton*>("oneStepCycleLayout");
     auto* title=window.findChild<QLabel*>("oneStepTitle");
     CHECK(cycle&&title);
@@ -737,6 +1021,7 @@ void ui_medium_bang_panel() {
     }
   }
   QApplication::removeTranslator(&translator);
+  list->setCurrentItem(list->findItems("10:57:01", Qt::MatchExactly).first());
   tabs->setCurrentIndex(1);
   dock->findChild<QTableWidget*>()->setCurrentCell(1,0);
   dock->findChild<QDoubleSpinBox*>("mediumShift")->setValue(4.);
@@ -762,6 +1047,8 @@ std::vector<patchy::test::TestCase> text_find_replace_tests() {
        ui_find_replace_text_find_next_selects_matches_across_layers},
       {"ui_find_replace_text_replace_and_replace_all_report_counts",
        ui_find_replace_text_replace_and_replace_all_report_counts},
+      {"ui_find_replace_text_replace_all_refreshes_only_the_changed_rows",
+       ui_find_replace_text_replace_all_refreshes_only_the_changed_rows},
       {"ui_find_replace_text_review_file", ui_find_replace_text_review_file},
   };
 }

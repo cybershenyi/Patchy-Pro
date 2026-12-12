@@ -1,3 +1,4 @@
+#include "ui/studio_text_segments.hpp"
 #include <QTextBoundaryFinder>
 #include "ui/ocr_text_layers.hpp"
 
@@ -109,6 +110,8 @@ struct BlockText {
   double leading{0.0};  // 0: one line, or natural spacing
   QString family;
   QString face;
+  QString westernFamily, westernFace;
+  int mixedSpacingPercent{0};
   bool italic{false};
   bool contextual_alternates{false};
   QColor color;
@@ -121,7 +124,7 @@ struct SerializedText {
   QString paragraphs;
 };
 
-// The layer's text metadata for `block` at `size`: one style run over the whole story and
+// The layer's text metadata for `block` at `size`: one or more style runs and
 // one paragraph per line, through the same serializers the PSD reader uses.
 SerializedText serialize(const BlockText& block, int size, int tracking = 0) {
   const QString text = block.lines.join(QLatin1Char('\n'));
@@ -140,7 +143,18 @@ SerializedText serialize(const BlockText& block, int size, int tracking = 0) {
   if (fixed_leading) {
     run.leading = block.leading;
   }
-  const std::array<psd::PsdTextStyleRun, 1> runs{run};
+  std::vector<psd::PsdTextStyleRun> runs;
+  if (block.westernFamily.isEmpty()) runs.push_back(run);
+  else for (auto part : studio_segments(text)) {
+    auto span=run;
+    span.start=part.start;
+    span.length=part.length;
+    if (part.western) {
+      span.family=block.westernFamily.toStdString();
+      span.style=block.westernFace.toStdString();
+    }
+    runs.push_back(span);
+  }
 
   std::vector<psd::PsdTextParagraphRun> paragraphs;
   int start = 0;
@@ -149,6 +163,7 @@ SerializedText serialize(const BlockText& block, int size, int tracking = 0) {
     paragraph.start = start;
     // Every paragraph but the last owns the line break after it, as a QTextBlock does.
     paragraph.length = static_cast<int>(block.lines[index].size()) + (index + 1 < block.lines.size() ? 1 : 0);
+    paragraph.mixed_spacing_percent = block.mixedSpacingPercent;
     paragraph.justification = justification(block.alignment);
     start += paragraph.length;
     paragraphs.push_back(paragraph);
@@ -168,7 +183,7 @@ SerializedText serialize(const BlockText& block, int size, int tracking = 0) {
   settings.vertical = block.vertical;
   // A fixed leading only lays out under the Photoshop line model (the Character panel's
   // leading field opts a layer in the same way).
-  settings.photoshop_layout = fixed_leading || tracking != 0;
+  settings.photoshop_layout = fixed_leading || tracking != 0 || block.mixedSpacingPercent != 0;
   settings.html = document_html_from_text_runs(text, serialized.runs, settings, block.color);
   return serialized;
 }
@@ -464,6 +479,9 @@ std::vector<RecognizedTextLayer> build_recognized_text_layers(const ocr::Result&
     text.alignment = style.alignment.value_or(block.alignment);
     text.family = style.family;
     text.face = style.face;
+    text.westernFamily=style.westernFamily;
+    text.westernFace=style.westernFace;
+    text.mixedSpacingPercent=style.mixedSpacingPercent;
     text.contextual_alternates = style.contextual_alternates;
     text.anti_alias = style.anti_alias;
     std::vector<LineTarget> targets;

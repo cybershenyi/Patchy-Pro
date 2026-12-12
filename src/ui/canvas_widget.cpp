@@ -674,6 +674,7 @@ void CanvasWidget::set_tool(CanvasTool tool) {
   if (tool_changed) {
     cancel_canvas_color_picker(*this);
     if (transient_read_callback_) clear_transient_read_interaction();
+    selection_brush_tiles_.clear();
     // Taking the Move tool is asking for its box (GitHub issue 785).
     move_transform_box_awaits_layer_pick_ = false;
     // The resize drag belongs to the old tool's brush; it also holds the pointer lock.

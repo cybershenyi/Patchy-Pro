@@ -221,6 +221,7 @@ void CanvasWidget::paint_rotated_document(QPainter& painter, QRect exposed_rect,
       }
     }
   }
+  draw_selection_brush_overlay(painter, document_rect, exposed_rect);
   painter.restore();
 }
 

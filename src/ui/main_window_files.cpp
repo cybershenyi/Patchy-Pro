@@ -3913,8 +3913,13 @@ QStringList MainWindow::place_dropped_files_as_smart_objects(std::int64_t target
   for (const auto& [path, contents] : placeable) {
     files.emplace_back(path, &contents);
   }
-  const auto placed = place_files_as_smart_objects(target_session_id, files, SmartObjectPlaceOptions{},
-                                                   tr("Place Embedded"));
+  // As Place Embedded does: centered on the document's selection when it has one (GitHub
+  // issue 814), never on the drop point.
+  SmartObjectPlaceOptions options;
+  if (const auto* target = session_with_id(target_session_id); target != nullptr) {
+    options.center = selection_place_center(*target);
+  }
+  const auto placed = place_files_as_smart_objects(target_session_id, files, options, tr("Place Embedded"));
   const auto& placed_names = placed.placed_names;
   const auto& failures = placed.failures;
   if (!placed_names.isEmpty() && session_with_id(target_session_id) != nullptr) {
@@ -7822,6 +7827,15 @@ protected:
     QPainter painter(this);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     const auto photo = pixmap();
+    // The checkerboard is only painted under the preview; drag data stays transparent.
+    if (photo.hasAlphaChannel()) {
+      constexpr int cell = 9;
+      for (int y=0; y<height(); y+=cell)
+        for (int x=0; x<width(); x+=cell) {
+          const int gray = ((x/cell+y/cell)%2) ? 180 : 232;
+          painter.fillRect(x,y,cell,cell,QColor(gray,gray,gray));
+        }
+    }
     painter.drawPixmap(rect(), photo, photo.rect());
   }
 };
@@ -8349,6 +8363,12 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
   });
   if (!exportable || is_photoshop_document_extension(extension)) extension = "png";
 
+  const auto inputSuffix = source.suffix().toLower();
+  const bool preferPng = inputSuffix=="psb" || inputSuffix=="png" ||
+      QString::fromStdString(std::as_const(document()).file_info().source_format).toLower()=="png" ||
+      QString::fromStdString(std::as_const(document()).file_info().source_format).toLower()=="psb" ||
+      (session().smart_object_link && !session().smart_object_link->external) ||
+      session().title.contains(".psb",Qt::CaseInsensitive);
   std::optional<WebExportSettings> webSettings;
   if (!save_psd_and_close) {
     const auto preset = decode_web_action_preset(app_settings().value("studio/quickExportPreset").toByteArray());
@@ -8356,9 +8376,14 @@ void MainWindow::studio_quick_export(bool save_psd_and_close) {
       const QSize size(document().width(),document().height());
       webSettings = apply_web_export_preset(*preset,load_web_export_settings(),size);
       webSettings->height = std::max(1,qRound(size.height()*app_settings().value("studio/quickExportHeightScale",1.).toDouble()));
+      if (preferPng) {
+        webSettings->format=WebExportFormat::Png;
+        webSettings->fill_transparent=false;
+      }
       extension = web_export_extension(webSettings->format);
     }
   }
+  if (!save_psd_and_close && preferPng) extension="png";
   if (save_psd_and_close && !app_settings().contains("studio/archiveDaily") && !configure_studio_folders(this))
     return;
   const QString folder = studio_export_folder();

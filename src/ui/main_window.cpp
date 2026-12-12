@@ -1884,6 +1884,8 @@ public:
   // A drag the overlay is running: a text selection, a box handle or a path handle. Its moves
   // coalesce (MainWindow::handle_text_editor_transform_overlay_event).
   [[nodiscard]] bool drag_active() const { return selecting_ || resize_drag_.has_value() || path_drag_.has_value(); }
+  // The text selection drag alone: the one overlay drag that scrolls the view (GitHub issue 809).
+  [[nodiscard]] bool selection_drag_active() const { return selecting_; }
 
   [[nodiscard]] bool wants_canvas_mouse_event(QPointF canvas_point, QEvent::Type event_type,
                                               Qt::MouseButtons buttons) const {
@@ -8126,8 +8128,10 @@ void MainWindow::sync_import_note_status() {
   if (current != nullptr && !current->import_status_note.isEmpty()) {
     zoom_status_bar_->show_notice_message(current->import_status_note);
   } else if (zoom_status_bar_->notice_message_active()) {
-    // Another tab's note, or a batch's (show_open_batch_import_note). Only import notes
-    // use the notice presentation, so every other message stays.
+    // Another tab's note, or a batch's (show_open_batch_import_note), when the active
+    // session's own note is dropped (a save). Only import notes use the notice
+    // presentation, so every other message stays. A document switch has already cleared
+    // the bar by then (activate_document_canvas).
     zoom_status_bar_->clearMessage();
   }
 }
@@ -8573,15 +8577,14 @@ void MainWindow::configure_canvas(CanvasWidget* canvas) {
         appearance.line_weight = static_cast<int>(std::lround(current_vector_line_weight_));
         return appearance;
       });
-  canvas->set_polygon_sides(
-      findChild<QSpinBox*>(QStringLiteral("polygonSidesSpin")) != nullptr
-          ? findChild<QSpinBox*>(QStringLiteral("polygonSidesSpin"))->value()
-          : 5);
-  canvas->set_polygon_star_inset(
-      findChild<QSpinBox*>(QStringLiteral("polygonStarInsetSpin")) != nullptr
-          ? findChild<QSpinBox*>(QStringLiteral("polygonStarInsetSpin"))->value()
-          : 0);
+  // The tool's own settings, not the fields: those may be showing a selected polygon's
+  // values (GitHub #810).
+  canvas->set_polygon_sides(current_polygon_sides_);
+  canvas->set_polygon_star_inset(current_polygon_star_inset_);
   canvas->set_polygon_corner_radius(current_polygon_corner_radius_);
+  canvas->set_polygon_inner_radius(current_polygon_inner_radius_);
+  canvas->set_polygon_left_curve(current_polygon_left_curve_);
+  canvas->set_polygon_right_curve(current_polygon_right_curve_);
   canvas->set_layer_opacity_digit_callback([this, canvas](int percent) {
     if (canvas == canvas_) {
       set_layer_opacity_from_digit_keys(percent);
@@ -15894,6 +15897,15 @@ bool MainWindow::handle_text_editor_viewport_mouse_event(QTextEdit* editor, QEve
   if (editor->property(kTextEditorTransformedOverlayProperty).toBool()) {
     return false;
   }
+  if (event->type() == QEvent::MouseButtonRelease) {
+    // The selection drag is over: a move recorded right before the release lands first, then
+    // the view stops scrolling for it (GitHub issue 809). The editor keeps the release.
+    if (static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton && canvas_ != nullptr) {
+      flush_widget_drag_move();
+      canvas_->end_external_drag_edge_scroll();
+    }
+    return false;
+  }
   if (event->type() != QEvent::MouseButtonPress && event->type() != QEvent::MouseMove &&
       event->type() != QEvent::MouseButtonDblClick) {
     return false;
@@ -15902,6 +15914,9 @@ bool MainWindow::handle_text_editor_viewport_mouse_event(QTextEdit* editor, QEve
   auto* mouse_event = static_cast<QMouseEvent*>(event);
   if (event->type() == QEvent::MouseMove) {
     if ((mouse_event->buttons() & Qt::LeftButton) == 0) {
+      if (canvas_ != nullptr) {
+        canvas_->end_external_drag_edge_scroll();  // the release went elsewhere
+      }
       return false;
     }
     // Each step of a selection drag lays the caret and highlight out again and syncs the
@@ -15944,6 +15959,26 @@ bool MainWindow::handle_text_editor_viewport_mouse_event(QTextEdit* editor, QEve
       return false;
   }
   editor->setTextCursor(cursor);
+  if (event->type() == QEvent::MouseMove && canvas_ != nullptr) {
+    // Over the rulers or the scroll bars the view scrolls, and each step selects again from
+    // the same anchor to the glyph now under the pointer (GitHub issue 809).
+    canvas_->track_external_drag_edge_scroll(
+        mouse_event->globalPosition(), [tracked = QPointer<QTextEdit>(editor)](QPointF global_position) {
+          if (tracked == nullptr || tracked->viewport() == nullptr ||
+              tracked->property(kTextEditorFinishedProperty).toBool() ||
+              tracked->property(kTextEditorTransformedOverlayProperty).toBool()) {
+            return false;
+          }
+          const auto under_pointer =
+              text_editor_position_at_viewport_point(*tracked, tracked->viewport()->mapFromGlobal(global_position));
+          auto selection = tracked->textCursor();
+          if (selection.position() != under_pointer) {
+            selection.setPosition(under_pointer, QTextCursor::KeepAnchor);
+            tracked->setTextCursor(selection);
+          }
+          return true;
+        });
+  }
   mouse_event->accept();
   return true;
 }
@@ -16021,7 +16056,29 @@ bool MainWindow::handle_text_editor_transform_overlay_event(QTextEdit* editor, Q
     }
   }
   const QPointF canvas_position = QPointF(canvas_->mapFromGlobal(mouse_event->globalPosition().toPoint()));
-  return overlay->handle_canvas_mouse_event(mouse_event, canvas_position);
+  const bool handled = overlay->handle_canvas_mouse_event(mouse_event, canvas_position);
+  if (event->type() == QEvent::MouseButtonRelease) {
+    canvas_->end_external_drag_edge_scroll();
+  } else if (event->type() == QEvent::MouseMove && overlay->selection_drag_active() &&
+             (mouse_event->buttons() & Qt::LeftButton) != 0) {
+    // A text selection drag scrolls the view from its edges, and each step hands the overlay
+    // the pointer again so the selection reaches the glyph now under it (GitHub issue 809).
+    canvas_->track_external_drag_edge_scroll(
+        mouse_event->globalPosition(),
+        [canvas = QPointer<CanvasWidget>(canvas_), tracked = QPointer<QTextEdit>(editor)](QPointF global_position) {
+          auto* shown = canvas == nullptr ? nullptr : transformed_text_edit_overlay_for_canvas(canvas);
+          if (shown == nullptr || tracked == nullptr || shown->editor() != tracked ||
+              !shown->selection_drag_active()) {
+            return false;
+          }
+          const QPointF canvas_point(canvas->mapFromGlobal(global_position.toPoint()));
+          QMouseEvent move(QEvent::MouseMove, canvas_point, global_position, Qt::NoButton, Qt::LeftButton,
+                           Qt::NoModifier);
+          shown->handle_canvas_mouse_event(&move, canvas_point);
+          return shown->selection_drag_active();
+        });
+  }
+  return handled;
 }
 
 bool MainWindow::text_editor_box_rotatable(const QTextEdit& editor) const {
@@ -17795,6 +17852,7 @@ bool command_works_without_document(const QAction& action, const QString& comman
       QStringLiteral("view.pixel_grid"),      // a preference
       QStringLiteral("view.painted_pixel_outline"),
       QStringLiteral("view.painted_pixel_outline_options"),
+      QStringLiteral("select.quick_mask_options"),  // app-wide settings, also in Preferences
   };
   if (ids.contains(command_id)) {
     return true;

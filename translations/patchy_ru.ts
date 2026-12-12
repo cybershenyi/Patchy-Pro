@@ -17639,6 +17639,26 @@ Each item&apos;s own View setting still applies.</source>
         <source>Big Bang</source>
         <translation>Big Bang</translation>
     </message>
+    <message>
+        <source>Quick Mask Options</source>
+        <translation>Параметры быстрой маски</translation>
+    </message>
+    <message>
+        <source>Tint the masked areas</source>
+        <translation>Тонировать замаскированные области</translation>
+    </message>
+    <message>
+        <source>Tint the selected areas</source>
+        <translation>Тонировать выделенные области</translation>
+    </message>
+    <message>
+        <source>Quick Mask color</source>
+        <translation>Цвет быстрой маски</translation>
+    </message>
+    <message>
+        <source>Quick Mask Color</source>
+        <translation>Цвет быстрой маски</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -24433,6 +24453,10 @@ Each item&apos;s own View setting still applies.</source>
     <message>
         <source>Editable boost for muted colors, with temperature and tint</source>
         <translation>Редактируемое усиление приглушённых цветов, с температурой и оттенком</translation>
+    </message>
+    <message>
+        <source>Choose which areas Quick Mask tints, and the tint&apos;s color and opacity</source>
+        <translation>Выбрать, какие области тонирует быстрая маска, а также цвет и непрозрачность тонировки</translation>
     </message>
 </context>
 <context>
@@ -39526,10 +39550,6 @@ Each item&apos;s own View setting still applies.</source>
         <translation>Наложение:</translation>
     </message>
     <message>
-        <source>Color that shows where you are painting</source>
-        <translation>Цвет, показывающий, где вы рисуете</translation>
-    </message>
-    <message>
         <source>Opacity of that color</source>
         <translation>Непрозрачность этого цвета</translation>
     </message>
@@ -40112,6 +40132,62 @@ Y: %2
     <message>
         <source>Ultimate Big Bang</source>
         <translation>Ultimate Big Bang</translation>
+    </message>
+    <message>
+        <source>Selection strength of each stroke</source>
+        <translation>Степень выделения для каждого мазка</translation>
+    </message>
+    <message>
+        <source>Color shown over the selection</source>
+        <translation>Цвет наложения на выделенную область</translation>
+    </message>
+    <message>
+        <source>Paint black to select, white to mask, or gray for partial selection.</source>
+        <translation>Рисуйте чёрным для выделения, белым для маскирования или серым для частичного выделения.</translation>
+    </message>
+    <message>
+        <source>Click to toggle Quick Mask. Double-click to open Quick Mask Options.</source>
+        <translation>Щёлкните, чтобы включить или выключить быструю маску. Дважды щёлкните, чтобы открыть параметры быстрой маски.</translation>
+    </message>
+    <message>
+        <source>Quick Mask O&amp;ptions...</source>
+        <translation>&amp;Параметры быстрой маски...</translation>
+    </message>
+    <message>
+        <source>Choose which areas Quick Mask tints, and the tint&apos;s color and opacity</source>
+        <translation>Выбрать, какие области тонирует быстрая маска, а также цвет и непрозрачность тонировки</translation>
+    </message>
+    <message>
+        <source>Quick Mask Options...</source>
+        <translation>Параметры быстрой маски...</translation>
+    </message>
+    <message>
+        <source>Which areas Quick Mask tints, and the tint&apos;s color and opacity. Double-clicking the Quick Mask icon in the tool palette opens the same options.</source>
+        <translation>Какие области тонирует быстрая маска, а также цвет и непрозрачность тонировки. Двойной щелчок по значку быстрой маски на палитре инструментов открывает те же параметры.</translation>
+    </message>
+    <message>
+        <source>Inner radius:</source>
+        <translation>Внутренний радиус:</translation>
+    </message>
+    <message>
+        <source>Rounds every inner corner of a star by the same radius (0 = sharp corners)</source>
+        <translation>Закругляет все внутренние углы звезды одним радиусом (0 = острые углы)</translation>
+    </message>
+    <message>
+        <source>Left curve:</source>
+        <translation>Левая кривая:</translation>
+    </message>
+    <message>
+        <source>Bows the side on the left of every star point; below 0 it curves inward</source>
+        <translation>Изгибает левую сторону каждого луча звезды; ниже 0 она прогибается внутрь</translation>
+    </message>
+    <message>
+        <source>Right curve:</source>
+        <translation>Правая кривая:</translation>
+    </message>
+    <message>
+        <source>Bows the side on the right of every star point; below 0 it curves inward</source>
+        <translation>Изгибает правую сторону каждого луча звезды; ниже 0 она прогибается внутрь</translation>
     </message>
 </context>
 <context>
@@ -44392,6 +44468,10 @@ Dashed · reference</source>
         <translation>Не удалось скопировать эти файлы:
 %1</translation>
     </message>
+    <message>
+        <source>Drop images anywhere on this page to open them.</source>
+        <translation>Перетащите изображения в любое место на этой странице, чтобы открыть их.</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::StatusDocumentInfoLabel</name>
@@ -44643,6 +44723,10 @@ Dashed · reference</source>
     <message>
         <source>Release notes could not be loaded.</source>
         <translation>Не удалось загрузить список изменений.</translation>
+    </message>
+    <message>
+        <source>Never show again</source>
+        <translation>Больше не показывать</translation>
     </message>
 </context>
 </TS>

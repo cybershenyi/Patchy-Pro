@@ -5,6 +5,18 @@
 #include "ui/text_find_replace.hpp"
 #include "ui/text_layout.hpp"
 #include "ui/ultimate_big_bang.hpp"
+#include "ui/studio_paragraph_info.hpp"
+#include <QStandardPaths>
+#include <QDir>
+#include <QDateTime>
+#include <QSaveFile>
+#include <QDesktopServices>
+#include <QColorDialog>
+#include <QPointer>
+#include <QUrl>
+#include <QHideEvent>
+#include <QCryptographicHash>
+#include <QLockFile>
 #include <QBuffer>
 #include <QCheckBox>
 #include <QComboBox>
@@ -69,6 +81,62 @@ public:
   std::function<void(LayerId)> locate;
   std::function<const Document &()> source;
   std::function<int(const std::vector<LayerId> &, const Edit &)> commit;
+  QLineEdit *device=new QLineEdit, *pageType=new QLineEdit;
+  static QString libraryPath(){
+    auto dir=qEnvironmentVariable("PATCHY_TRAINING_LIBRARY");
+    if(dir.isEmpty())dir=QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)+"/Patchy/Training";
+    return QDir(dir).filePath("pending");
+  }
+  FieldReview review;
+  QWidget *reviewBox=new QWidget;
+  QListWidget *suggestions=new QListWidget;
+  QCheckBox *overlay=new QCheckBox("整组颜色叠加 / Color overlay");
+  QPushButton *generate=nullptr;
+  QLabel *scope=new QLabel;
+  QColor tint=Qt::red;
+  QPointer<QAction> scanner;
+  bool searching=false;
+  bool hasText()const{return !data.entries.empty();}
+  bool reviewing()const{return !reviewBox->isHidden();}
+  void leaveReview(){
+    searching=false;
+    review={};
+    reviewBox->hide();layers->show();tabs->show();
+    if(scanner && scanner->isChecked())scanner->trigger();
+  }
+  void hideEvent(QHideEvent* event) override {
+    QDockWidget::hideEvent(event);
+    QTimer::singleShot(0,this,[this]{if(!isVisible()&&reviewing())leaveReview();});
+  }
+  void startReview(){
+    searching=true;review={};
+    layers->hide();tabs->hide();reviewBox->show();
+    suggestions->clear();generate->setEnabled(false);status->clear();
+    scope->setText("正在分析整图… / Analyzing…");
+    summary->setText("识别文字 / Recognize text");
+  }
+  void showSuggestions(FieldReview incoming){
+    if(!reviewing() || current()!=data.session)return;
+    searching=false;
+    review=std::move(incoming);
+    device->setText(review.device);pageType->setText(review.page);
+    if(review.labels.isEmpty()){
+      scope->setText(review.limited?"选区内未发现文字，请调整选区后重试。":"未发现文字 / No text found");
+      return;
+    }
+    scope->setText(QString("%1  ·  %2 处建议\n%3  ·  %4").arg(review.limited?"仅选区":"全图")
+        .arg(review.labels.size()).arg(review.device.isEmpty()?"机型待确认":review.device,
+                                   review.page.isEmpty()?"页面待确认":review.page));
+    QSignalBlocker block(suggestions);
+    for(const auto& label:review.labels){
+      auto* row=new QListWidgetItem(label,suggestions);row->setCheckState(Qt::Unchecked);
+      row->setToolTip(label);
+    }
+    generate->setText("生成文字图层 / Create layers");
+  }
+  void toggleSuggestion(int i){
+    if(auto* row=suggestions->item(i))row->setCheckState(row->checkState()==Qt::Checked?Qt::Unchecked:Qt::Checked);
+  }
   explicit MediumBangPanel(QWidget *owner, QAction *scan)
       : QDockWidget(tr("Ultimate Big Bang"), owner) {
     setObjectName("mediumBangPanel");
@@ -93,7 +161,64 @@ public:
       connect(b, &QPushButton::clicked, this, callback);
       return b;
     };
-    button(head, tr("Analyze again"), [this] { refresh(); });
+    scanner=scan;
+    auto rescan=[this]{
+      leaveReview();refresh();
+      if(scanner && current()>=0)scanner->trigger();
+    };
+    button(head, tr("Analyze again"),rescan);
+    layout->addWidget(reviewBox,1);
+    auto *box=new QVBoxLayout(reviewBox);
+    scope->setTextFormat(Qt::PlainText);
+    scope->setWordWrap(true);box->addWidget(scope);
+    auto *bulk=new QHBoxLayout;
+    auto mark=[this](Qt::CheckState wanted){
+      for(int i=0;i<suggestions->count();++i)suggestions->item(i)->setCheckState(wanted);
+    };
+    button(bulk,"全选 / All",[mark]{mark(Qt::Checked);});
+    button(bulk,"清空 / None",[mark]{mark(Qt::Unchecked);});
+    box->addLayout(bulk);
+    suggestions->setObjectName("bangSuggestions");
+    box->addWidget(suggestions,1);
+    auto *colors=new QHBoxLayout;
+    overlay->setObjectName("bangOverlay");
+    colors->addWidget(overlay,1);
+    auto *swatch=new QPushButton("#ff0000");
+    colors->addWidget(swatch);
+    connect(swatch,&QPushButton::clicked,this,[this,swatch]{
+      auto c=QColorDialog::getColor(tint,this);
+      if(c.isValid()){tint=c;swatch->setText(c.name());overlay->setChecked(true);}
+    });
+    box->addLayout(colors);
+    auto *western=new QComboBox;
+    western->addItems({"自动匹配 / Auto","SF Pro Text","SF Pro Display"});
+    western->setObjectName("bangWestern");
+    box->addWidget(western);
+    generate=button(box,"生成文字图层 / Create layers",[this,western]{
+      if(searching||!review.apply||current()!=data.session)return;
+      int made=0,requested=0;
+      const auto apply=review.apply;
+      for(int i=0;i<suggestions->count();++i){
+        if(suggestions->item(i)->checkState()!=Qt::Checked)continue;
+        ++requested;
+        QJsonObject options{{"batch",true},{"first",made==0},{"limited",review.limited},
+          {"overlay",overlay->isChecked()},{"tint",tint.name()},
+          {"western",western->currentIndex()?western->currentText():QString()}};
+        if(apply(i,options))++made;
+      }
+      leaveReview();refresh();
+      status->setText(QString("已生成 %1 / %2 个图层").arg(made).arg(requested));
+    });
+    generate->setObjectName("bangGenerate");
+    button(box,"返回图层 / Back",[this]{leaveReview();refresh();});
+    connect(suggestions,&QListWidget::itemChanged,this,[this](QListWidgetItem* row){
+      if(review.highlight)review.highlight(suggestions->row(row),row->checkState()==Qt::Checked);
+      int n=0;
+      for(int i=0;i<suggestions->count();++i)n+=suggestions->item(i)->checkState()==Qt::Checked;
+      generate->setEnabled(n>0);
+      generate->setText(QString("生成 %1 个文字图层 / Create layers").arg(n));
+    });
+    reviewBox->hide();
     layers->setMinimumHeight(104);
     layers->setObjectName("mediumLayers");
     layout->addWidget(layers, 1);
@@ -112,10 +237,7 @@ public:
       if (valid())
         locate(item().id);
     });
-    auto *ocr = button(analysis, tr("Recognize text on canvas"),
-                       [scan] { scan->trigger(); });
-    ocr->setCheckable(true);
-    connect(scan, &QAction::toggled, ocr, &QPushButton::setChecked);
+    button(analysis, tr("Recognize text on canvas"),rescan);
 
     auto *adjust = page(tr("Calibrate"));
     auto *row = new QHBoxLayout;
@@ -170,6 +292,33 @@ public:
     note->setWordWrap(true);
     train->addWidget(note);
     train->addWidget(count);
+    auto *identity=new QFormLayout;
+    device->setObjectName("sampleDevice");pageType->setObjectName("samplePage");
+    device->setPlaceholderText("未知机型");pageType->setPlaceholderText("未分类");
+    identity->addRow("设备 / Device",device);identity->addRow("页面 / Page",pageType);
+    train->addLayout(identity);
+    submit=button(train,"提交到本地训练库 / Submit locally",[this]{
+      QDir dir(libraryPath());
+      if(!dir.mkpath(".")){status->setText("无法创建本地训练目录");return;}
+      QLockFile lock(dir.filePath(".submit.lock"));
+      if(!lock.tryLock(100)){status->setText("训练库正忙，请重试");return;}
+      auto clean=[](QString text,QString fallback){
+        text=text.simplified().left(48);text.replace(QRegularExpression(R"([^A-Za-z0-9一-鿿_. -])"),"_");
+        return text.isEmpty()?fallback:text;
+      };
+      const auto name=clean(device->text(),"未知机型")+"_"+clean(pageType->text(),"未分类")+"_"+
+        QDateTime::currentDateTime().toString("yyyyMMdd_HHmmss");
+      auto file=name+".json";
+      for(int n=2;dir.exists(file);++n)file=name+"_"+QString::number(n)+".json";
+      if(saveSample(dir.filePath(file))){
+        status->setText("已入库 · 待审核  "+file);
+        submit->setEnabled(false);
+      }
+    });
+    submit->setObjectName("submitTraining");
+    button(train,"打开待审核目录 / Open folder",[]{
+      QDir dir(libraryPath());if(dir.mkpath("."))QDesktopServices::openUrl(QUrl::fromLocalFile(dir.absolutePath()));
+    });
     train->addStretch();
     button(train, tr("Clear selection"), [this] {
       for (int i = 0; i < layers->count(); ++i)
@@ -224,6 +373,10 @@ public:
       if (checked(i))
         keep.insert(data.entries[i].id);
     const auto old = data.session;
+    if(current()!=old){
+      if(reviewing())leaveReview();
+      device->clear();pageType->clear();
+    }
     data = read();
     {
       QSignalBlocker guard(reference);
@@ -271,6 +424,7 @@ public:
   }
 
 private:
+  QPushButton *submit=nullptr;
   Input data;
   bool busy = false;
   QLabel *summary = new QLabel, *detail = new QLabel, *mixed = new QLabel,
@@ -301,6 +455,7 @@ private:
     summary->setText(count->text() + "  ·  " + data.title);
     summary->setToolTip(data.title);
     save->setEnabled(n > 0);
+    submit->setEnabled(n>0);
   }
   static QString num(double v) { return QString::number(v, 'g', 9); }
   void select() {
@@ -476,6 +631,7 @@ public:
           {"alignment", e.paragraphs.section('\n', 1, 1).section('\t', 2, 2)},
           {"bounds", bounds(e.rect)},
           {"paragraphRuns", e.paragraphs},
+          {"paragraphs",studio_paragraph_info(e.paragraphs,e.text)},
           {"crop", bounds(c.rect)},
           {"originalPng", png(c.original)},
           {"resultPng", png(c.result)},
@@ -485,7 +641,8 @@ public:
       return false;
     const auto bytes =
         QJsonDocument(QJsonObject{{"schema", "patchy.text-samples/1"},
-                                  {"document", data.title},
+                                  {"device",device->text().trimmed()},{"pageType",pageType->text().trimmed()},
+                                  {"submittedAt",QDateTime::currentDateTimeUtc().toString(Qt::ISODate)},
                                   {"width", source().width()},
                                   {"height", source().height()},
                                   {"layers", samples}})

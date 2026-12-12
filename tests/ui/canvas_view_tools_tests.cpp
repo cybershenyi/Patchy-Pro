@@ -1196,17 +1196,12 @@ void ui_shape_pixel_options_bar_follows_the_shape_mode_bar() {
        false},
       {"toolCustomShapeAction", "custom_shape", {QStringLiteral("Shape"), QStringLiteral("customShapeCombo")}, true},
   };
-  // The labels that only name the control beside them drop before a row wraps (Radius only
-  // before the Polygon's field: the Rectangle's Radius label always shows).
+  // The labels that only name the control beside them drop before a row wraps. A Radius
+  // label never does (GitHub #798 follow-up); the Polygon bar drops its Mode label instead,
+  // checked with the selected polygon's row below.
   const auto without_droppable_labels = [](std::vector<QString> tokens) {
     for (const char* label : {"Style", "Width", "Height", "Shape", "Combine"}) {
       tokens.erase(std::remove(tokens.begin(), tokens.end(), QLatin1String(label)), tokens.end());
-    }
-    for (auto it = tokens.begin(); it != tokens.end();) {
-      const auto next = std::next(it);
-      it = *it == QLatin1String("Radius") && next != tokens.end() && *next == QLatin1String("polygonCornerRadiusSpin")
-               ? tokens.erase(it)
-               : next;
     }
     return tokens;
   };
@@ -1401,6 +1396,27 @@ void ui_shape_pixel_options_bar_follows_the_shape_mode_bar() {
                  QStringLiteral("shapeFixedSizeSwapButton"), QStringLiteral("Height"),
                  QStringLiteral("shapeFixedHeightSpin"), QStringLiteral("|"), QStringLiteral("vectorAppearanceButton")},
                 Match::Contains);
+      // GitHub #798 follow-up: at 1366 px that row keeps the names of its three number
+      // fields, Radius included, and gives up its Mode label (the list reads Shape by itself).
+      window.resize(1366, 738);
+      settle();
+      {
+        const auto tokens = options_row_tokens(*options_content);
+        if (!contains_run(tokens, rows[2].own)) {
+          problems.push_back("polygon_shape_selected_1366" + suffix + ": Sides, Star inset and Radius are not all named");
+        }
+        if (tokens.empty() || tokens.front() != QStringLiteral("vectorModeCombo")) {
+          problems.push_back("polygon_shape_selected_1366" + suffix + ": the Mode label did not drop");
+        }
+        if (options_row_extent(*options_content).second != 1) {
+          problems.push_back("polygon_shape_selected_1366" + suffix + ": the row wraps");
+        }
+      }
+      window.resize(1600, 738);
+      settle();
+      if (options_row_tokens(*options_content).front() != QStringLiteral("Mode")) {
+        problems.push_back("polygon_shape_selected" + suffix + ": the Mode label is missing at 1600 px");
+      }
       mode->setCurrentIndex(2);
       settle();
       // A shape layer takes no pixels: the press is refused there, as before. Back on the
@@ -2010,7 +2026,8 @@ void ui_shape_pixel_styled_shape_is_one_undo_step() {
 // GitHub issue 311: the shape bars follow the grouping rules (docs/options-bar.md). In Shape
 // mode each reads mode | the draw-mode buttons (GitHub issue 716; not on Line) | Fill | Stroke,
 // its width, swatch, dashes and alignment | W/H | Combine | the tool's own settings |
-// Appearance, Line's Weight now follows Combine beside the arrowheads, the Fill and Stroke
+// Appearance, Line's Weight is a group of its own between Mode and Fill (GitHub issue 812;
+// it followed Combine beside the arrowheads, which stay there), the Fill and Stroke
 // swatches are framed buttons with a wide chip, and the keep-proportions toggle sits evenly
 // between the W field and the H label. Every bar fits one row at 1366 px (the longest drop
 // the Combine and Shape labels to do it). The artifacts are the issue shots, in both schemes.
@@ -2028,7 +2045,7 @@ void ui_shape_options_bars_group_their_controls() {
       {"toolRectAction", "rectangle", "Radius"},
       {"toolEllipseAction", "ellipse", nullptr},
       {"toolPolygonAction", "polygon", "Sides"},
-      {"toolLineAction", "line", "Weight"},
+      {"toolLineAction", "line", "lineArrowStartButton"},
       {"toolCustomShapeAction", "custom_shape", "Shape"},
   }};
   std::vector<std::string> problems;
@@ -2148,10 +2165,38 @@ void ui_shape_options_bars_group_their_controls() {
         problem("still shows the Stroke checkbox");
       }
       if (line) {
+        // Mode | Weight | Fill (GitHub issue 812): the label and its field move together.
+        expect_next_to(QStringLiteral("vectorModeCombo"), separator);
+        expect_separator_before(QStringLiteral("Weight"));
         expect_next_to(QStringLiteral("Weight"), QStringLiteral("vectorLineWeightSpin"));
-        expect_next_to(QStringLiteral("vectorLineWeightSpin"), QStringLiteral("lineArrowStartButton"));
+        expect_next_to(QStringLiteral("vectorLineWeightSpin"), separator);
+        if (at(tokens, QStringLiteral("Fill")) != at(tokens, QStringLiteral("vectorLineWeightSpin")) + 2 ||
+            at(tokens, QStringLiteral("Weight")) != at(tokens, QStringLiteral("vectorModeCombo")) + 2) {
+          problem("Weight does not sit between Mode and Fill");
+        }
         expect_next_to(QStringLiteral("lineArrowStartButton"), QStringLiteral("lineArrowEndButton"));
         expect_next_to(QStringLiteral("lineArrowEndButton"), separator);
+        // Path mode has no Fill or Stroke: Mode | Weight | Combine | the arrowheads.
+        mode->setCurrentIndex(1);
+        QApplication::processEvents();
+        process_events_for(20);
+        const auto path_tokens = options_row_tokens(*options);
+        std::printf("  %-22s", (std::string("line_path") + suffix).c_str());
+        for (const auto& token : path_tokens) {
+          std::printf(" %s", qPrintable(token));
+        }
+        std::printf("\n");
+        const int path_weight = at(path_tokens, QStringLiteral("Weight"));
+        const int path_combine = at(path_tokens, QStringLiteral("vectorCombineCombo"));
+        if (path_weight != at(path_tokens, QStringLiteral("vectorModeCombo")) + 2 || path_combine < path_weight ||
+            at(path_tokens, QStringLiteral("vectorLineWeightSpin")) != path_weight + 1 ||
+            path_tokens[static_cast<std::size_t>(path_weight) + 2] != separator ||
+            at(path_tokens, QStringLiteral("lineArrowStartButton")) < path_combine) {
+          problem("the Path row is not Mode | Weight | Combine | arrowheads");
+        }
+        mode->setCurrentIndex(0);
+        QApplication::processEvents();
+        process_events_for(20);
       }
       if (const auto [right, lines] = options_row_extent(*options); lines != 1) {
         problem("takes " + std::to_string(lines) + " rows at 1366 px (row " + std::to_string(right) + " px)");
@@ -3886,6 +3931,26 @@ void ui_line_options_bar_fits_one_row_with_room_to_spare() {
     const QRect strip(0, 0, appearance->geometry().right() + 8, options->height());
     save_image_artifact("issue174_line_row_1366", options->grab(strip).toImage());
   }
+
+  // A narrow window (GitHub issue 812: Weight moved up beside Mode): the row wraps onto a
+  // second line with nothing cut off, and Weight stays on the first line with Mode.
+  window.resize(1024, 738);
+  settle();
+  const auto [narrow_right, narrow_lines] = options_row_extent(*options);
+  std::printf("  Line (Shape) at 1024 px: %d rows, right edge %d of %d px\n", narrow_lines, narrow_right,
+              options->width());
+  CHECK(narrow_lines == 2);
+  CHECK(narrow_right <= options->width());
+  auto* line_weight = window.findChild<QWidget*>(QStringLiteral("vectorLineWeightSpin"));
+  CHECK(line_weight != nullptr && line_weight->isVisible());
+  if (line_weight != nullptr) {
+    CHECK(std::abs(line_weight->geometry().center().y() - mode->geometry().center().y()) <= 2);
+    CHECK(line_weight->geometry().left() > mode->geometry().right());
+  }
+  if (appearance != nullptr) {
+    CHECK(appearance->isVisible() && appearance->geometry().top() > mode->geometry().bottom());
+    save_image_artifact("issue812_line_row_1024", options->grab().toImage());
+  }
 }
 
 void ui_text_options_bar_size_shows_photoshop_precision() {
@@ -4085,6 +4150,23 @@ void send_unphased_wheel(patchy::ui::CanvasWidget& canvas, QPoint at, QPoint ang
                     Qt::NoScrollPhase, false);
   QApplication::sendEvent(&canvas, &event);
   QApplication::processEvents();
+}
+
+// The same events with no event processing after them: the wheel glide's own timer and
+// frame requests run only when events are processed, so a test that looks at the glide
+// between its steps sends these and nothing ticks behind its back.
+void send_wheel_only(patchy::ui::CanvasWidget& canvas, QPoint at, int delta,
+                     Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
+  QWheelEvent event(QPointF(at), QPointF(canvas.mapToGlobal(at)), QPoint(), QPoint(0, delta), Qt::NoButton, modifiers,
+                    Qt::NoScrollPhase, false);
+  QApplication::sendEvent(&canvas, &event);
+}
+
+void send_unphased_wheel_only(patchy::ui::CanvasWidget& canvas, QPoint at, QPoint angle_delta,
+                              Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
+  QWheelEvent event(QPointF(at), QPointF(canvas.mapToGlobal(at)), QPoint(), angle_delta, Qt::NoButton, modifiers,
+                    Qt::NoScrollPhase, false);
+  QApplication::sendEvent(&canvas, &event);
 }
 
 // The burst rule is app-wide state: start clean and leave no touchpad burst behind for
@@ -4310,7 +4392,7 @@ void ui_canvas_wheel_zoom_step_glides_to_the_plain_step() {
   // One notch: nothing moves until a frame, frames lie between, the pointer keeps its
   // document point on every frame, and the last frame is the plain step exactly.
   const auto anchor = canvas->document_point_for_widget_position(QPointF(at));
-  send_wheel(*canvas, at, 120);
+  send_wheel_only(*canvas, at, 120);
   CHECK(canvas->zoom_animation_active());
   CHECK(probe_view(*canvas) == start);
   double previous_zoom = start.zoom;
@@ -4332,16 +4414,16 @@ void ui_canvas_wheel_zoom_step_glides_to_the_plain_step() {
   // A notch during the glide starts from the frame shown (no jump) and the burst ends
   // where the same notches end without the animation, each about its own pointer.
   canvas->fit_to_view();
-  send_wheel(*canvas, at, 120);
+  send_wheel_only(*canvas, at, 120);
   canvas->step_zoom_animation_for_testing(0.4);
   const auto mid = probe_view(*canvas);
-  send_wheel(*canvas, at_other, 120);
+  send_wheel_only(*canvas, at_other, 120);
   CHECK(canvas->zoom_animation_active());
   CHECK(probe_view(*canvas) == mid);
   canvas->step_zoom_animation_for_testing(0.5);
   CHECK(canvas->zoom() > mid.zoom);
   CHECK(canvas->zoom() < two_notches.zoom);
-  send_wheel(*canvas, at, -120);
+  send_wheel_only(*canvas, at, -120);
   canvas->finish_zoom_animation();
   CHECK(!canvas->zoom_animation_active());
   CHECK(probe_view(*canvas) == three_notches);
@@ -4349,7 +4431,7 @@ void ui_canvas_wheel_zoom_step_glides_to_the_plain_step() {
   // Alt+wheel glides too (wheel zoom off), and lands on the plain Alt step.
   canvas->set_wheel_zooms(false);
   canvas->fit_to_view();
-  send_wheel(*canvas, at, 120, Qt::AltModifier);
+  send_wheel_only(*canvas, at, 120, Qt::AltModifier);
   CHECK(canvas->zoom_animation_active());
   canvas->finish_zoom_animation();
   CHECK(probe_view(*canvas) == one_notch);
@@ -4357,7 +4439,7 @@ void ui_canvas_wheel_zoom_step_glides_to_the_plain_step() {
 
   // Every other view command finishes the glide first, then acts on the finished view.
   canvas->fit_to_view();
-  send_wheel(*canvas, at, 120);
+  send_wheel_only(*canvas, at, 120);
   canvas->step_zoom_animation_for_testing(0.3);
   send_mouse(*canvas, QEvent::MouseButtonPress, at, Qt::MiddleButton, Qt::MiddleButton);
   CHECK(!canvas->zoom_animation_active());
@@ -4365,7 +4447,7 @@ void ui_canvas_wheel_zoom_step_glides_to_the_plain_step() {
   send_mouse(*canvas, QEvent::MouseButtonRelease, at, Qt::MiddleButton, Qt::NoButton);
 
   canvas->fit_to_view();
-  send_wheel(*canvas, at, 120);
+  send_wheel_only(*canvas, at, 120);
   canvas->step_zoom_animation_for_testing(0.3);
   canvas->zoom_at_widget_point(QPointF(at_other), 1.1);
   CHECK(!canvas->zoom_animation_active());
@@ -4373,7 +4455,7 @@ void ui_canvas_wheel_zoom_step_glides_to_the_plain_step() {
 
   // A touchpad scroll with no phase pans from the finished view.
   canvas->fit_to_view();
-  send_wheel(*canvas, at, 120);
+  send_wheel_only(*canvas, at, 120);
   canvas->step_zoom_animation_for_testing(0.3);
   patchy::ui::reset_wheel_burst_for_testing();
   send_unphased_wheel(*canvas, at, QPoint(0, -24));
@@ -4387,7 +4469,7 @@ void ui_canvas_wheel_zoom_step_glides_to_the_plain_step() {
   send_unphased_wheel(*canvas, at, QPoint(0, 12), Qt::ControlModifier);
   CHECK(!canvas->zoom_animation_active());
   const auto before_pinch_step = canvas->zoom();
-  send_unphased_wheel(*canvas, at, QPoint(0, 120), Qt::ControlModifier);
+  send_unphased_wheel_only(*canvas, at, QPoint(0, 120), Qt::ControlModifier);
   CHECK(canvas->zoom_animation_active());
   CHECK(canvas->zoom() == before_pinch_step);
   canvas->finish_zoom_animation();
@@ -4406,6 +4488,76 @@ void ui_canvas_wheel_zoom_step_glides_to_the_plain_step() {
   CHECK(!canvas->zoom_animation_active());
   CHECK(probe_view(*canvas) == one_notch);
 
+  // The web build paces the glide by the frames its window shows (one step per update
+  // request) and no timer, because a paint reaches the page only between Qt's turns:
+  // frames lie between, and the last one is the plain step exactly.
+  {
+    struct DriverPin {
+      DriverPin() {
+        patchy::ui::CanvasWidget::set_zoom_animation_driver_for_testing(
+            patchy::ui::CanvasWidget::ZoomAnimationDriver::WindowUpdates);
+      }
+      ~DriverPin() { patchy::ui::CanvasWidget::set_zoom_animation_driver_for_testing(std::nullopt); }
+    };
+    const DriverPin driver;
+    const ZoomAnimationPin slow(2000);
+    canvas->fit_to_view();
+    send_wheel_only(*canvas, at, 120);
+    CHECK(canvas->zoom_animation_active());
+    CHECK(probe_view(*canvas) == start);
+    QElapsedTimer first_frame;
+    first_frame.start();
+    while (canvas->zoom() == start.zoom && first_frame.elapsed() < 1500) {
+      QApplication::processEvents(QEventLoop::AllEvents, 10);
+    }
+    CHECK(canvas->zoom_animation_active());
+    CHECK(canvas->zoom() > start.zoom);
+    CHECK(canvas->zoom() < one_notch.zoom);
+    // A notch on the way retargets, and the glide still ends by itself on the plain steps.
+    send_wheel_only(*canvas, at_other, 120);
+    const ZoomAnimationPin quick(60);
+    send_wheel_only(*canvas, at, -120);
+    QElapsedTimer finished;
+    finished.start();
+    while (canvas->zoom_animation_active() && finished.elapsed() < 5000) {
+      QApplication::processEvents(QEventLoop::AllEvents, 10);
+    }
+    CHECK(!canvas->zoom_animation_active());
+    CHECK(probe_view(*canvas) == three_notches);
+    // Frames that cannot keep up: when one takes more than half the glide to show, the
+    // next is the last, so a slow page gets the zoom at once and not a late slide show.
+    {
+      const ZoomAnimationPin long_glide(2000);
+      canvas->fit_to_view();
+      send_wheel_only(*canvas, at, 120);
+      QElapsedTimer first_step;
+      first_step.start();
+      while (canvas->zoom() == start.zoom && first_step.elapsed() < 1500) {
+        QApplication::processEvents(QEventLoop::AllEvents, 10);
+      }
+      CHECK(canvas->zoom_animation_active());
+      QElapsedTimer stall;
+      stall.start();
+      while (stall.elapsed() < 1100) {
+      }
+      QElapsedTimer landed;
+      landed.start();
+      while (canvas->zoom_animation_active() && landed.elapsed() < 400) {
+        QApplication::processEvents(QEventLoop::AllEvents, 10);
+      }
+      CHECK(!canvas->zoom_animation_active());
+      CHECK(probe_view(*canvas) == one_notch);
+    }
+    patchy::ui::CanvasWidget::set_zoom_animation_duration_for_testing(60);
+    // Finishing by hand works in this mode too.
+    canvas->fit_to_view();
+    send_wheel_only(*canvas, at, 120);
+    CHECK(canvas->zoom_animation_active());
+    canvas->finish_zoom_animation();
+    CHECK(probe_view(*canvas) == one_notch);
+  }
+  patchy::ui::CanvasWidget::set_zoom_animation_duration_for_testing(120);
+
   // At the zoom limit there is nothing to glide to.
   canvas->set_view_zoom(128.0);
   send_wheel(*canvas, at, 120);
@@ -4414,7 +4566,7 @@ void ui_canvas_wheel_zoom_step_glides_to_the_plain_step() {
   // A pinned duration of zero is the plain step.
   const ZoomAnimationPin off(0);
   canvas->fit_to_view();
-  send_wheel(*canvas, at, 120);
+  send_wheel_only(*canvas, at, 120);
   CHECK(!canvas->zoom_animation_active());
   CHECK(probe_view(*canvas) == one_notch);
 }
@@ -4491,7 +4643,7 @@ void ui_canvas_touchpad_manipulation_pans_and_zooms() {
   const ZoomAnimationPin pin(120);
   canvas->set_wheel_zooms(true);
   canvas->fit_to_view();
-  send_wheel(*canvas, at, 120);
+  send_wheel_only(*canvas, at, 120);
   CHECK(canvas->zoom_animation_active());
   const auto start_zoom = canvas->zoom();
   canvas->apply_touchpad_manipulation(QPointF(4.0, 0.0), 1.0, QPointF(at));

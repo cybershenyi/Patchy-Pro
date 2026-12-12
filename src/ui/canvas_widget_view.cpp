@@ -26,6 +26,7 @@
 #include <QString>
 #include <QVariant>
 #include <QWidget>
+#include <QWindow>
 #include <Qt>
 #include <QtGlobal>
 
@@ -323,17 +324,73 @@ void CanvasWidget::apply_touchpad_manipulation(QPointF pan_delta, double zoom_fa
   }
 }
 
-int CanvasWidget::zoom_animation_duration_ms() {
+int CanvasWidget::zoom_animation_duration_ms() const {
   if (const auto& pinned = zoom_animation_duration_override(); pinned.has_value()) {
     return *pinned;
   }
+#ifdef Q_OS_WASM
+  // On a slow view the intermediate backing stores cannot reach the browser before
+  // the glide ends. Put the requested zoom in the first available frame.
+  constexpr int frame_budget_ms = 17;
+  return last_view_paint_ms_ >= frame_budget_ms ? 0 : kZoomAnimationMs / 2;
+#else
   static const bool offscreen =
       QGuiApplication::platformName().compare(QStringLiteral("offscreen"), Qt::CaseInsensitive) == 0;
   return offscreen ? 0 : kZoomAnimationMs;
+#endif
 }
 
 void CanvasWidget::set_zoom_animation_duration_for_testing(std::optional<int> milliseconds) {
   zoom_animation_duration_override() = milliseconds;
+}
+
+namespace {
+
+std::optional<CanvasWidget::ZoomAnimationDriver>& zoom_animation_driver_override() {
+  static std::optional<CanvasWidget::ZoomAnimationDriver> driver;
+  return driver;
+}
+
+}  // namespace
+
+CanvasWidget::ZoomAnimationDriver CanvasWidget::zoom_animation_driver() {
+  if (const auto& pinned = zoom_animation_driver_override(); pinned.has_value()) {
+    return *pinned;
+  }
+#ifdef Q_OS_WASM
+  return ZoomAnimationDriver::WindowUpdates;
+#else
+  return ZoomAnimationDriver::Timer;
+#endif
+}
+
+void CanvasWidget::set_zoom_animation_driver_for_testing(std::optional<ZoomAnimationDriver> driver) {
+  zoom_animation_driver_override() = driver;
+}
+
+bool CanvasWidget::request_navigation_frame() {
+  auto* handle = window()->windowHandle();
+  if (handle == nullptr) {
+    return false;
+  }
+  navigation_frame_window_ = handle;
+  handle->requestUpdate();
+  return true;
+}
+
+void CanvasWidget::schedule_zoom_animation_frame() {
+  if (zoom_animation_driver() == ZoomAnimationDriver::WindowUpdates) {
+    // The next frame the window shows: in the web build Qt asks the browser for an
+    // animation frame, so the step before it has reached the page by then. The request
+    // arrives as an UpdateRequest for the window, which eventFilter takes.
+    if (request_navigation_frame()) {
+      zoom_animation_timer_.stop();
+      return;
+    }
+  }
+  if (!zoom_animation_timer_.isActive()) {
+    zoom_animation_timer_.start(kZoomAnimationTickMs, Qt::PreciseTimer, this);
+  }
 }
 
 bool CanvasWidget::zoom_animation_active() const noexcept {
@@ -380,9 +437,9 @@ void CanvasWidget::zoom_at_widget_point_animated(QPointF widget_position, double
   zoom_animation_.duration_ms = duration;
   zoom_animation_.active = true;
   zoom_animation_.clock.start();
-  if (!zoom_animation_timer_.isActive()) {
-    zoom_animation_timer_.start(kZoomAnimationTickMs, Qt::PreciseTimer, this);
-  }
+  zoom_animation_.steps = 0;
+  zoom_animation_.last_step_ms = 0;
+  schedule_zoom_animation_frame();
 }
 
 void CanvasWidget::advance_zoom_animation() {
@@ -390,8 +447,18 @@ void CanvasWidget::advance_zoom_animation() {
     zoom_animation_timer_.stop();
     return;
   }
-  apply_zoom_animation_progress(static_cast<double>(zoom_animation_.clock.elapsed()) /
-                                static_cast<double>(std::max(1, zoom_animation_.duration_ms)));
+  const auto elapsed = zoom_animation_.clock.elapsed();
+  auto progress = static_cast<double>(elapsed) / static_cast<double>(std::max(1, zoom_animation_.duration_ms));
+  // Paced by the window's frames (the web build), a frame that took more than half the
+  // glide to show means two or three frames in all: the glide would only delay the zoom,
+  // so the next frame is the last. The timer mode keeps its steps whatever they cost.
+  if (!navigation_frame_window_.isNull() && zoom_animation_.steps > 0 &&
+      (elapsed - zoom_animation_.last_step_ms) * 2 > zoom_animation_.duration_ms) {
+    progress = 1.0;
+  }
+  ++zoom_animation_.steps;
+  zoom_animation_.last_step_ms = elapsed;
+  apply_zoom_animation_progress(progress);
 }
 
 void CanvasWidget::finish_zoom_animation() {
@@ -765,6 +832,12 @@ bool CanvasWidget::end_pan() {
     return false;
   }
   panning_ = false;
+#ifdef Q_OS_WASM
+  if (!pan_display_image_.pixels.isNull()) {
+    pan_display_image_ = {};
+    update();  // Restore the exact subpixel sampling at the final pan position.
+  }
+#endif
   update_tool_cursor();
   return true;
 }

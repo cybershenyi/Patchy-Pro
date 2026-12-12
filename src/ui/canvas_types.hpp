@@ -424,6 +424,7 @@ struct SelectionSnapshot {
   // serializing the document, and can still restore the resulting selection
   // after Quick Mask has been exited.
   std::optional<PixelBuffer> quick_mask_pixels;
+  bool quick_mask_selected_areas{false};
 };
 
 enum class LayerEditTarget {
@@ -620,6 +621,9 @@ struct CanvasRenderCacheDiagnostics {
   int drag_moves_coalesced{0};
   // Recorded drag moves a pass end, press, release or key applied (flush_pending_drag_move).
   int drag_moves_replayed{0};
+  // View scroll steps an edge-scrolling drag took (GitHub issue 809): each is one scroll and
+  // one replay of the drag at the pointer.
+  int drag_edge_scroll_steps{0};
   // Retouch presses (Clone, Healing, Spot Healing, Patch) whose All Layers snapshot
   // shared the settled render cache instead of rendering the document again (GitHub #597).
   int retouch_snapshot_cache_reuses{0};

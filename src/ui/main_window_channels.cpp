@@ -1,4 +1,11 @@
 #include "ui/channel_panel.hpp"
+#include "ui/brush_tip_library.hpp"
+#include "ui/brush_tip_picker.hpp"
+#include "core/brush_tip.hpp"
+#include <QMouseEvent>
+#include <QCheckBox>
+#include <QSpinBox>
+#include <QPainter>
 #include "ui/color_panel.hpp"
 #include "core/pixel_buffer.hpp"
 #include "core/document_channel.hpp"
@@ -88,10 +95,12 @@ namespace {
 // overriding the virtual eventFilter is enough, so this stays free of an extra .moc step.
 class WheelZoomFilter final : public QObject {
  public:
+  std::function<bool(QEvent*)> draw;
   WheelZoomFilter(QObject* parent, std::function<void(int)> on_zoom)
       : QObject(parent), on_zoom_(std::move(on_zoom)) {}
  protected:
   bool eventFilter(QObject* watched, QEvent* event) override {
+    if (draw && draw(event)) return true;
     if (event->type() == QEvent::Wheel) {
       const auto* wheel = static_cast<const QWheelEvent*>(event);
       if (on_zoom_) on_zoom_(wheel->angleDelta().y() > 0 ? 1 : -1);
@@ -1533,18 +1542,89 @@ void MainWindow::one_click_channel_cutout() {
     black_slider->setValue(bw.first);
     white_slider->setValue(bw.second);
   };
+  // Store local repairs independently of the levels so changing channels never loses a stroke.
+  const bool chinese = LocalizationManager::instance().current_language().startsWith("zh");
+  auto* tools = new QHBoxLayout;
+  auto* repair = new QCheckBox(chinese ? "修补" : "Repair", &dialog);
+  repair->setObjectName("cutoutRepair");
+  auto* picker = new BrushTipPicker(brush_tip_library(), &dialog);
+  picker->set_current_tip_id(builtin_round_brush_tip_id());
+  auto* diameter = new QSpinBox(&dialog);
+  diameter->setRange(1,512); diameter->setValue(24); diameter->setSuffix(" px");
+  auto* hardness = new QSpinBox(&dialog);
+  hardness->setRange(0,100); hardness->setValue(85); hardness->setSuffix("%");
+  tools->addWidget(repair);tools->addWidget(picker);
+  tools->addWidget(new QLabel(chinese?"大小":"Size",&dialog));tools->addWidget(diameter);
+  tools->addWidget(new QLabel(chinese?"硬度":"Hardness",&dialog));tools->addWidget(hardness);
+  left->addLayout(tools);
+  auto* bottom = new QHBoxLayout;
+  auto* mode = new QComboBox(&dialog);
+  mode->addItems(chinese?QStringList{"恢复原色","局部补色","擦除修补"}:QStringList{"Restore original","Paint color","Erase repair"});
+  auto* paintColor = new QPushButton("#ffffff",&dialog);
+  auto* back = new QPushButton(chinese?"撤销笔画":"Undo stroke",&dialog);
+  back->setEnabled(false);
+  bottom->addWidget(mode);bottom->addWidget(paintColor);bottom->addStretch();bottom->addWidget(back);
+  left->addLayout(bottom);
+  QImage strokes;
+  QList<QImage> history;
+  QColor chosenInk(Qt::white);
+  connect(paintColor,&QPushButton::clicked,&dialog,[&]{
+    if(auto c=request_patchy_color(&dialog,chosenInk,chinese?"局部补色":"Paint color",[](QColor){})){
+      chosenInk=*c;paintColor->setText(c->name());mode->setCurrentIndex(1);
+    }
+  });
+  connect(repair,&QCheckBox::toggled,&dialog,[&](bool on){
+    preview->setCursor(on?Qt::CrossCursor:Qt::ArrowCursor);
+    if(on && view_combo->currentIndex()==0)view_combo->setCurrentIndex(1);
+  });
+  connect(mode,&QComboBox::currentIndexChanged,&dialog,[&]{repair->setChecked(true);});
+  connect(picker,&BrushTipPicker::tip_selected,&dialog,[&](const QString& tip){
+    picker->set_current_tip_id(tip);repair->setChecked(true);
+  });
+  const auto compose=[&](std::vector<std::uint8_t>& alpha) {
+    PixelBuffer painted=src;
+    if(strokes.isNull())return painted;
+    for(int y=0;y<src.height();++y){
+      auto* out=painted.row(y).data();
+      const auto* ink=reinterpret_cast<const QRgb*>(strokes.constScanLine(y));
+      for(int x=0;x<src.width();++x,out+=4){
+        const auto index=std::size_t(y)*src.width()+x;
+        const int a=qAlpha(ink[x]);
+        if(!a || !coverage[index])continue;
+        const int base=alpha[index]*(255-a);
+        const int top=coverage[index]*a;
+        const int sum=base+top;
+        const int rgb[]={qRed(ink[x]),qGreen(ink[x]),qBlue(ink[x])};
+        const int flat[]={fill_color.red(),fill_color.green(),fill_color.blue()};
+        for(int c=0;c<3;++c)out[c]=(rgb[c]*top+(fill_check->isChecked()?flat[c]:out[c])*base+sum/2)/sum;
+        alpha[index]=(sum+127)/255;
+      }
+    }
+    return painted;
+  };
   const auto refresh = [&] {
     const int channel = channel_group->checkedId() < 0 ? recommended : channel_group->checkedId();
     const auto bw = auto_levels(channel);
     if (!advanced->isChecked()) sync_advanced();
     const auto levels = compute_levels(bw);
     const auto lut = cutout_levels_lut(levels);
-    const auto alpha = cutout_alpha(choices[static_cast<std::size_t>(channel)].gray, lut, coverage);
+    auto alpha = cutout_alpha(choices[static_cast<std::size_t>(channel)].gray, lut, coverage);
     const double zoom = zoom_slider->value() / 100.0;
     const auto view = static_cast<CutoutView>(view_combo->currentIndex());
     const QSize vp = preview->size() - QSize(4, 4);
     const std::optional<QColor> fill = fill_check->isChecked() ? std::optional<QColor>(fill_color) : std::nullopt;
-    preview->setPixmap(QPixmap::fromImage(cutout_render_view(src, alpha, view, vp, zoom, fill)));
+    if(strokes.isNull() || view==CutoutView::Source)
+      preview->setPixmap(QPixmap::fromImage(cutout_render_view(src,alpha,view,vp,zoom,fill)));
+    else {
+      auto painted=compose(alpha);
+      if(fill)for(int y=0;y<src.height();++y){
+        auto* row=painted.row(y).data();
+        for(int x=0;x<src.width();++x,row+=4)if(!qAlpha(strokes.pixel(x,y))){
+          row[0]=fill->red();row[1]=fill->green();row[2]=fill->blue();
+        }
+      }
+      preview->setPixmap(QPixmap::fromImage(cutout_render_view(painted,alpha,view,vp,zoom)));
+    }
     zoom_label->setText(QStringLiteral("%1%").arg(zoom_slider->value()));
     apply_button->setText(output_combo->currentData().toInt() == 1 ? tr("Generate selection")
                                                                     : tr("Cut out new layer"));
@@ -1637,6 +1717,68 @@ void MainWindow::one_click_channel_cutout() {
     zoom_slider->setValue(std::clamp(zoom_slider->value() + step,
                                      zoom_slider->minimum(), zoom_slider->maximum()));
   });
+  connect(back,&QPushButton::clicked,&dialog,[&]{
+    if(!history.isEmpty())strokes=history.takeLast();
+    back->setEnabled(!history.isEmpty());refresh();
+  });
+  QPointF last;
+  ScaledBrushTip stamp;
+  bool drawing=false;
+  wheel_filter->draw=[&](QEvent* event){
+    if(event->type()==QEvent::MouseButtonRelease){drawing=false;return false;}
+    const bool begin=event->type()==QEvent::MouseButtonPress;
+    if(!repair->isChecked() || (!begin && event->type()!=QEvent::MouseMove))return false;
+    auto* mouse=static_cast<QMouseEvent*>(event);
+    if(!(mouse->buttons()&Qt::LeftButton)||(!begin&&!drawing))return false;
+    const double zoom=zoom_slider->value()/100.;
+    const int w=std::max(1,qRound(src.width()*zoom)),h=std::max(1,qRound(src.height()*zoom));
+    const QPointF point((mouse->position().x()-(preview->width()-w)/2)*src.width()/w,
+                        (mouse->position().y()-(preview->height()-h)/2)*src.height()/h);
+    const int size=diameter->value();
+    if(begin){
+      if(!QRectF(0,0,src.width(),src.height()).contains(point))return false;
+      if(view_combo->currentIndex()==0)view_combo->setCurrentIndex(1);
+      history.push_back(strokes);
+      if(strokes.isNull()){
+        strokes=QImage(src.width(),src.height(),QImage::Format_ARGB32);
+        if(strokes.isNull()){history.removeLast();return false;}
+        strokes.fill(Qt::transparent);
+      }
+      while(history.size()>1 && (history.size()>12 || history.size()*strokes.sizeInBytes()>128*1024*1024))
+        history.removeFirst();
+      back->setEnabled(true);drawing=true;last=point;
+      stamp={};
+      if(auto tip=brush_tip_library().tip(picker->current_tip_id())){
+        stamp=make_scaled_brush_tip(build_brush_tip_mips(*tip),size);
+        if(hardness->value()<100)soften_scaled_brush_tip(stamp,qRound(size*(100-hardness->value())/300.));
+      }
+    }
+    const bool square=picker->current_tip_id()==builtin_square_brush_tip_id();
+    const int sw=stamp.empty()?size:stamp.width,sh=stamp.empty()?size:stamp.height;
+    const int n=std::max(1,int(std::ceil(QLineF(last,point).length()/std::max(1.,size*.16))));
+    for(int i=1;i<=n;++i){
+      const auto at=last+(point-last)*(double(i)/n);
+      const int x0=qFloor(at.x())-sw/2,y0=qFloor(at.y())-sh/2;
+      for(int y=std::max(0,y0);y<std::min(src.height(),y0+sh);++y){
+        auto* dst=reinterpret_cast<QRgb*>(strokes.scanLine(y));
+        for(int x=std::max(0,x0);x<std::min(src.width(),x0+sw);++x){
+          double dx=std::abs(x-x0+.5-sw*.5),dy=std::abs(y-y0+.5-sh*.5);
+          const double d=(square?std::max(dx,dy):std::hypot(dx,dy))*2/size;
+          const int a=stamp.empty()?qRound(255*std::clamp((1.-d)/std::max(.001,1.-hardness->value()/100.),0.,1.))
+            :stamp.mask[(y-y0)*sw+x-x0];
+          if(!a)continue;
+          const auto prev=dst[x];
+          const int old=qAlpha(prev)*(255-a)/255;
+          if(mode->currentIndex()==2){dst[x]=qRgba(qRed(prev),qGreen(prev),qBlue(prev),old);continue;}
+          auto px=src.pixel(x,y);
+          const auto c=mode->currentIndex()==1?chosenInk:QColor(px[0],px[1],px[2]);
+          const auto mix=[&](int v,int prior){return (v*a+prior*old)/(a+old);};
+          dst[x]=qRgba(mix(c.red(),qRed(prev)),mix(c.green(),qGreen(prev)),mix(c.blue(),qBlue(prev)),a+old);
+        }
+      }
+    }
+    last=point;refresh();return true;
+  };
   preview->installEventFilter(wheel_filter);
 
   sync_advanced();
@@ -1659,7 +1801,8 @@ void MainWindow::one_click_channel_cutout() {
   const int channel = channel_group->checkedId() < 0 ? recommended : channel_group->checkedId();
   const auto levels = compute_levels(auto_levels(channel));
   const auto lut = cutout_levels_lut(levels);
-  const auto alpha = cutout_alpha(choices[static_cast<std::size_t>(channel)].gray, lut, coverage);
+  auto alpha = cutout_alpha(choices[static_cast<std::size_t>(channel)].gray, lut, coverage);
+  const auto painted = compose(alpha);
   const int output = output_combo->currentData().toInt();
 
   if (output == 2) {
@@ -1684,10 +1827,10 @@ void MainWindow::one_click_channel_cutout() {
     PixelBuffer layer_rgba(doc.width(), doc.height(), PixelFormat::rgba8());
     layer_rgba.clear(0);
     for (int y = 0; y < src.height(); ++y) {
-      const auto* sp = src.row(y).data();
+      const auto* sp = painted.row(y).data();
       auto* dp = layer_rgba.pixel(sample_rect.x(), sample_rect.y() + y);
       for (int x = 0; x < src.width(); ++x) {
-        if (use_fill) {
+        if (use_fill && (strokes.isNull() || !qAlpha(strokes.pixel(x,y)))) {
           dp[x * 4U] = static_cast<std::uint8_t>(fill_color.red());
           dp[x * 4U + 1U] = static_cast<std::uint8_t>(fill_color.green());
           dp[x * 4U + 2U] = static_cast<std::uint8_t>(fill_color.blue());
@@ -1889,8 +2032,9 @@ void MainWindow::refresh_edit_target_chip() {
   }
   if (canvas_->quick_mask_active()) {
     mask_edit_mode_chip_->setText(tr("Editing Quick Mask (click to exit)"));
-    mask_edit_mode_chip_->setToolTip(
-        tr("Paint white to select, black to mask, or gray for partial selection."));
+    mask_edit_mode_chip_->setToolTip(quick_mask_options_.selected_areas
+        ? tr("Paint black to select, white to mask, or gray for partial selection.")
+        : tr("Paint white to select, black to mask, or gray for partial selection."));
     mask_edit_mode_chip_->show();
     return;
   }
@@ -2007,6 +2151,35 @@ void MainWindow::toggle_quick_mask_mode() {
   refresh_quick_mask_ui();
   statusBar()->showMessage(active ? tr("Entered Quick Mask mode")
                                   : tr("Exited Quick Mask mode"));
+}
+
+void MainWindow::apply_quick_mask_options(const QuickMaskOptions& options) {
+  quick_mask_options_ = options;
+  for (const auto& session : sessions_) {
+    if (session != nullptr && session->canvas != nullptr) {
+      // A direction change while Quick Mask is on inverts the buffer, so soft coverage,
+      // history and the mode itself stay as they are.
+      session->canvas->set_quick_mask_selected_areas(options.selected_areas);
+      session->canvas->set_quick_mask_overlay(options.color, options.opacity);
+    }
+  }
+  refresh_edit_target_chip();
+}
+
+// Every choice shows on the canvases as it is made; Cancel puts the old options back.
+void MainWindow::quick_mask_options_dialog(QWidget* parent) {
+  const auto previous = quick_mask_options_;
+  const auto chosen = request_quick_mask_options(
+      parent != nullptr ? parent : this, previous,
+      [this](const QuickMaskOptions& options) { apply_quick_mask_options(options); });
+  apply_quick_mask_options(chosen.value_or(previous));
+  if (!chosen.has_value()) {
+    return;
+  }
+  save_quick_mask_options(*chosen);
+  statusBar()->showMessage(chosen->selected_areas
+                               ? tr("Paint black to select, white to mask, or gray for partial selection.")
+                               : tr("Paint white to select, black to mask, or gray for partial selection."));
 }
 
 void MainWindow::refresh_quick_mask_ui() {

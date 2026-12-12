@@ -17639,6 +17639,26 @@ Własne ustawienie każdego elementu w menu Widok nadal obowiązuje.</translatio
         <source>Big Bang</source>
         <translation>Big Bang</translation>
     </message>
+    <message>
+        <source>Quick Mask Options</source>
+        <translation>Opcje szybkiej maski</translation>
+    </message>
+    <message>
+        <source>Tint the masked areas</source>
+        <translation>Zabarwiaj obszary zamaskowane</translation>
+    </message>
+    <message>
+        <source>Tint the selected areas</source>
+        <translation>Zabarwiaj obszary zaznaczone</translation>
+    </message>
+    <message>
+        <source>Quick Mask color</source>
+        <translation>Kolor szybkiej maski</translation>
+    </message>
+    <message>
+        <source>Quick Mask Color</source>
+        <translation>Kolor szybkiej maski</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -24433,6 +24453,10 @@ Własne ustawienie każdego elementu w menu Widok nadal obowiązuje.</translatio
     <message>
         <source>Editable boost for muted colors, with temperature and tint</source>
         <translation>Edytowalne wzmocnienie stonowanych kolorów, z temperaturą i odcieniem</translation>
+    </message>
+    <message>
+        <source>Choose which areas Quick Mask tints, and the tint&apos;s color and opacity</source>
+        <translation>Wybierz, które obszary zabarwia szybka maska, oraz kolor i krycie zabarwienia</translation>
     </message>
 </context>
 <context>
@@ -39526,10 +39550,6 @@ Własne ustawienie każdego elementu w menu Widok nadal obowiązuje.</translatio
         <translation>Nakładka:</translation>
     </message>
     <message>
-        <source>Color that shows where you are painting</source>
-        <translation>Kolor pokazujący, gdzie malujesz</translation>
-    </message>
-    <message>
         <source>Opacity of that color</source>
         <translation>Krycie tego koloru</translation>
     </message>
@@ -40112,6 +40132,62 @@ Y: %2
     <message>
         <source>Ultimate Big Bang</source>
         <translation>Ultimate Big Bang</translation>
+    </message>
+    <message>
+        <source>Selection strength of each stroke</source>
+        <translation>Siła zaznaczenia każdego pociągnięcia</translation>
+    </message>
+    <message>
+        <source>Color shown over the selection</source>
+        <translation>Kolor wyświetlany na zaznaczeniu</translation>
+    </message>
+    <message>
+        <source>Paint black to select, white to mask, or gray for partial selection.</source>
+        <translation>Maluj czernią, aby zaznaczać, bielą, aby maskować, lub szarością, aby zaznaczać częściowo.</translation>
+    </message>
+    <message>
+        <source>Click to toggle Quick Mask. Double-click to open Quick Mask Options.</source>
+        <translation>Kliknij, aby włączyć lub wyłączyć szybką maskę. Kliknij dwukrotnie, aby otworzyć opcje szybkiej maski.</translation>
+    </message>
+    <message>
+        <source>Quick Mask O&amp;ptions...</source>
+        <translation>O&amp;pcje szybkiej maski...</translation>
+    </message>
+    <message>
+        <source>Choose which areas Quick Mask tints, and the tint&apos;s color and opacity</source>
+        <translation>Wybierz, które obszary zabarwia szybka maska, oraz kolor i krycie zabarwienia</translation>
+    </message>
+    <message>
+        <source>Quick Mask Options...</source>
+        <translation>Opcje szybkiej maski...</translation>
+    </message>
+    <message>
+        <source>Which areas Quick Mask tints, and the tint&apos;s color and opacity. Double-clicking the Quick Mask icon in the tool palette opens the same options.</source>
+        <translation>Które obszary zabarwia szybka maska oraz kolor i krycie zabarwienia. Dwukrotne kliknięcie ikony szybkiej maski na palecie narzędzi otwiera te same opcje.</translation>
+    </message>
+    <message>
+        <source>Inner radius:</source>
+        <translation>Promień wewnętrzny:</translation>
+    </message>
+    <message>
+        <source>Rounds every inner corner of a star by the same radius (0 = sharp corners)</source>
+        <translation>Zaokrągla wszystkie wewnętrzne narożniki gwiazdy tym samym promieniem (0 = ostre narożniki)</translation>
+    </message>
+    <message>
+        <source>Left curve:</source>
+        <translation>Krzywa lewa:</translation>
+    </message>
+    <message>
+        <source>Bows the side on the left of every star point; below 0 it curves inward</source>
+        <translation>Wygina lewy bok każdego ramienia gwiazdy; poniżej 0 wygina go do środka</translation>
+    </message>
+    <message>
+        <source>Right curve:</source>
+        <translation>Krzywa prawa:</translation>
+    </message>
+    <message>
+        <source>Bows the side on the right of every star point; below 0 it curves inward</source>
+        <translation>Wygina prawy bok każdego ramienia gwiazdy; poniżej 0 wygina go do środka</translation>
     </message>
 </context>
 <context>
@@ -44392,6 +44468,10 @@ Kreski · odniesienie</translation>
         <translation>Nie udało się skopiować tych plików:
 %1</translation>
     </message>
+    <message>
+        <source>Drop images anywhere on this page to open them.</source>
+        <translation>Upuść obrazy w dowolnym miejscu na tej stronie, aby je otworzyć.</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::StatusDocumentInfoLabel</name>
@@ -44643,6 +44723,10 @@ Kreski · odniesienie</translation>
     <message>
         <source>Release notes could not be loaded.</source>
         <translation>Nie udało się wczytać informacji o wydaniu.</translation>
+    </message>
+    <message>
+        <source>Never show again</source>
+        <translation>Nie pokazuj ponownie</translation>
     </message>
 </context>
 </TS>

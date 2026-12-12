@@ -36,6 +36,7 @@
 #include "ui/preferences_themes_page.hpp"
 #include "ui/script_stroke.hpp"
 #include "ui/painted_pixel_outline.hpp"
+#include "ui/quick_mask_options.hpp"
 #include "ui/view_extras.hpp"
 #include "ui/wheel_input.hpp"
 #include "ui/stress_test.hpp"
@@ -2698,6 +2699,11 @@ private:
   // Rewrites the target's live parameters and regenerates its component; one undo step.
   bool apply_live_shape_component_edit(const std::function<void(patchy::LiveShapeParams&)>& edit);
   void refresh_properties_live_shape_panel();
+  // The Polygon bar's Sides, Star inset and Radius show the selected live polygon's values
+  // (the component a bar edit changes), or the tool's own settings when none is selected
+  // (GitHub #810). Showing them edits nothing and leaves the tool's settings alone.
+  void sync_polygon_options_from_selection();
+  void show_polygon_options(const std::optional<patchy::LiveShapeParams>& selected);
   // Path selection changes: the size fields and live rows follow the selected components.
   void refresh_path_component_controls();
   void schedule_vector_shape_size_apply();
@@ -3020,6 +3026,10 @@ private:
     // Top-left corner of the placed rectangle in document pixels; an unset axis centers.
     std::optional<double> x;
     std::optional<double> y;
+    // Where the placed rectangle's center lands when an axis has no x or y, in document
+    // pixels; unset is the canvas center. The Place commands and the canvas drop pass the
+    // selection's center here (selection_place_center, GitHub issue 814); scripts never do.
+    std::optional<QPointF> center;
     // Placed size in document pixels; one of them alone keeps the aspect ratio.
     std::optional<double> width;
     std::optional<double> height;
@@ -3028,6 +3038,11 @@ private:
     // Layer name; the file's base name when empty.
     QString name;
   };
+  // The center of the bounding rectangle of `target`'s selection, in document pixels, or
+  // nullopt with no selection: where File > Place Embedded, Place Linked and a canvas drop
+  // center what they place (GitHub issue 814). The rectangle is Edit > Paste's
+  // (CanvasWidget::selected_document_rect), so an irregular selection uses its bounds.
+  [[nodiscard]] std::optional<QPointF> selection_place_center(const DocumentSession& target) const;
   // The Place Embedded / Place Linked core, shared with doc.addSmartObject: adds
   // `path` to `target` as a smart-object layer on top and makes it active. A linked
   // placement of a file the document already links shares that element. before_mutation
@@ -3289,6 +3304,11 @@ private:
   // Select > Color Range... (GitHub issue 709; main_window_color_range.cpp, docs/color-range.md).
   void color_range_dialog();
   void toggle_quick_mask_mode();
+  // Quick Mask Options (docs/selection-tools.md, "Quick Mask"): the dialog previews on every
+  // canvas and saves on OK. `parent` is Preferences when its button opens it.
+  void quick_mask_options_dialog(QWidget* parent = nullptr);
+  void apply_quick_mask_options(const QuickMaskOptions& options);
+  QuickMaskOptions quick_mask_options_;
   void refresh_quick_mask_ui();
   void flip_active_layer_horizontal();
   void flip_active_layer_vertical();
@@ -3431,7 +3451,16 @@ private:
   // for, the Layers panel first (retiring its old rows when `retire_automation_rows` or a
   // deferred call asked to).
   void begin_deferred_panel_refreshes();
-  void end_deferred_panel_refreshes(bool retire_automation_rows = false);
+  // `changed_rows`: the only layers whose rows the deferred edits changed (the batch text
+  // passes: each edit is one layer's own text, and the active layer is back where it was). A
+  // few such rows are rebuilt in place and the rest of the panel is left alone; more than
+  // kLayerRowsReplacedInPlaceLimit of them, or a row that cannot be replaced in place (a
+  // filter is on, the rows no longer match the tree), rebuilds the panel once (GitHub #804).
+  void end_deferred_panel_refreshes(bool retire_automation_rows = false,
+                                    const std::vector<LayerId>* changed_rows = nullptr);
+  // A row replaced in place also restyles and remeasures every row, so past a handful of rows
+  // one rebuild is the cheaper refresh.
+  static constexpr std::size_t kLayerRowsReplacedInPlaceLimit = 8;
   [[nodiscard]] std::uint64_t layer_list_rebuild_count() const { return layer_list_rebuild_count_; }
   // One Layers panel row's inputs, shared by the rebuild and the incremental insert.
   struct LayerListRowSpec {
@@ -4170,7 +4199,7 @@ private:
   void apply_crop_overlay_options(const CropOverlayOptions& options);
   void sync_crop_overlay_controls();
   void choose_crop_shield_color();
-  // The Selection Brush's stroke tint (docs/selection-brush.md): stored, shown on its
+  // The Selection Brush's selection tint (docs/selection-brush.md): stored, shown on its
   // options-bar swatch and pushed to every canvas.
   void apply_selection_brush_overlay(QColor color, int opacity_percent);
   void choose_selection_brush_overlay_color();
@@ -4835,6 +4864,12 @@ private:
   UnitSpinBox* properties_shape_radius_spin_{nullptr};
   QSpinBox* properties_polygon_sides_spin_{nullptr};
   QSpinBox* properties_polygon_star_inset_spin_{nullptr};
+  // A star's Inner radius and the Left / Right curve of its sides (GitHub #820).
+  QWidget* properties_polygon_inner_radius_row_{nullptr};
+  QWidget* properties_polygon_curve_row_{nullptr};
+  UnitSpinBox* properties_polygon_inner_radius_spin_{nullptr};
+  QSpinBox* properties_polygon_left_curve_spin_{nullptr};
+  QSpinBox* properties_polygon_right_curve_spin_{nullptr};
   QPushButton* properties_shape_link_size_button_{nullptr};
   QWidget* properties_layer_size_panel_{nullptr};
   UnitSpinBox* properties_layer_width_spin_{nullptr};
@@ -5321,12 +5356,13 @@ private:
   bool current_zoom_scrubby_{false};
   bool current_zoom_tool_zooms_out_{false};
   int current_quick_select_size_{30};
-  // Selection Brush (GitHub issue 801): Size, Hardness and the stroke tint, pushed to every
+  // Selection Brush (GitHub issue 801): Size, Hardness, Opacity and the selection tint, pushed to every
   // canvas. The tint's default is Quick Mask's red at 50%.
   int current_selection_brush_size_{patchy::kDefaultSelectionBrushSize};
   int current_selection_brush_hardness_{patchy::kDefaultSelectionBrushHardness};
   QColor current_selection_brush_overlay_color_{255, 0, 0};  // color-literal-ok: the user's overlay color
   int current_selection_brush_overlay_opacity_{50};
+  int current_selection_brush_opacity_{100};
   bool current_quick_select_sample_all_layers_{false};
   bool current_quick_select_enhance_edge_{false};
   bool current_object_select_sample_all_layers_{true};
@@ -5335,6 +5371,17 @@ private:
   int current_polygon_sides_{5};
   int current_polygon_star_inset_{0};
   int current_polygon_corner_radius_{0};
+  // The Polygon tool's star values (GitHub #820): no options-bar field, set from the
+  // Properties rows of a selected star while the Polygon tool is active.
+  int current_polygon_inner_radius_{0};
+  int current_polygon_left_curve_{0};
+  int current_polygon_right_curve_{0};
+  // The Polygon bar's three fields, and whether one of them is applying its own edit (the
+  // fields are then not read back from the selected polygon, GitHub #810).
+  QSpinBox* polygon_sides_spin_{nullptr};
+  QSpinBox* polygon_star_inset_spin_{nullptr};
+  QSpinBox* polygon_corner_radius_spin_{nullptr};
+  bool polygon_option_edit_active_{false};
   QColor foreground_color_{Qt::black};
   QColor background_color_{Qt::white};
   // The pair's Intensity in stops (core/hdr_color.hpp), carried across canvases like the

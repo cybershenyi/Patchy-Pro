@@ -17819,6 +17819,26 @@ Each item&apos;s own View setting still applies.</source>
         <source>Big Bang</source>
         <translation>Big Bang</translation>
     </message>
+    <message>
+        <source>Quick Mask Options</source>
+        <translation>خيارات القناع السريع</translation>
+    </message>
+    <message>
+        <source>Tint the masked areas</source>
+        <translation>تلوين المناطق المقنّعة</translation>
+    </message>
+    <message>
+        <source>Tint the selected areas</source>
+        <translation>تلوين المناطق المحددة</translation>
+    </message>
+    <message>
+        <source>Quick Mask color</source>
+        <translation>لون القناع السريع</translation>
+    </message>
+    <message>
+        <source>Quick Mask Color</source>
+        <translation>لون القناع السريع</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -24682,6 +24702,10 @@ Each item&apos;s own View setting still applies.</source>
     <message>
         <source>Editable boost for muted colors, with temperature and tint</source>
         <translation>تقوية قابلة للتحرير للألوان الباهتة، مع درجة الحرارة والصبغة الثانوية</translation>
+    </message>
+    <message>
+        <source>Choose which areas Quick Mask tints, and the tint&apos;s color and opacity</source>
+        <translation>اختيار المناطق التي يلوّنها القناع السريع، ولون التلوين وعتامته</translation>
     </message>
 </context>
 <context>
@@ -39964,10 +39988,6 @@ Each item&apos;s own View setting still applies.</source>
         <translation>التراكب:</translation>
     </message>
     <message>
-        <source>Color that shows where you are painting</source>
-        <translation>اللون الذي يُظهر مكان الرسم</translation>
-    </message>
-    <message>
         <source>Opacity of that color</source>
         <translation>عتامة ذلك اللون</translation>
     </message>
@@ -40553,6 +40573,62 @@ Y: %2
     <message>
         <source>Ultimate Big Bang</source>
         <translation>Ultimate Big Bang</translation>
+    </message>
+    <message>
+        <source>Selection strength of each stroke</source>
+        <translation>قوة التحديد لكل ضربة فرشاة</translation>
+    </message>
+    <message>
+        <source>Color shown over the selection</source>
+        <translation>اللون المعروض فوق التحديد</translation>
+    </message>
+    <message>
+        <source>Paint black to select, white to mask, or gray for partial selection.</source>
+        <translation>اطلِ بالأسود للتحديد، أو بالأبيض للتقنيع، أو بالرمادي للتحديد الجزئي.</translation>
+    </message>
+    <message>
+        <source>Click to toggle Quick Mask. Double-click to open Quick Mask Options.</source>
+        <translation>انقر لتشغيل القناع السريع أو إيقافه. انقر نقرًا مزدوجًا لفتح خيارات القناع السريع.</translation>
+    </message>
+    <message>
+        <source>Quick Mask O&amp;ptions...</source>
+        <translation>خيارات القناع السريع (&amp;P)...</translation>
+    </message>
+    <message>
+        <source>Choose which areas Quick Mask tints, and the tint&apos;s color and opacity</source>
+        <translation>اختيار المناطق التي يلوّنها القناع السريع، ولون التلوين وعتامته</translation>
+    </message>
+    <message>
+        <source>Quick Mask Options...</source>
+        <translation>خيارات القناع السريع...</translation>
+    </message>
+    <message>
+        <source>Which areas Quick Mask tints, and the tint&apos;s color and opacity. Double-clicking the Quick Mask icon in the tool palette opens the same options.</source>
+        <translation>المناطق التي يلوّنها القناع السريع، ولون التلوين وعتامته. النقر المزدوج على أيقونة القناع السريع في لوحة الأدوات يفتح الخيارات نفسها.</translation>
+    </message>
+    <message>
+        <source>Inner radius:</source>
+        <translation>نصف القطر الداخلي:</translation>
+    </message>
+    <message>
+        <source>Rounds every inner corner of a star by the same radius (0 = sharp corners)</source>
+        <translation>يدوّر كل الزوايا الداخلية للنجمة بنصف القطر نفسه (0 = زوايا حادة)</translation>
+    </message>
+    <message>
+        <source>Left curve:</source>
+        <translation>المنحنى الأيسر:</translation>
+    </message>
+    <message>
+        <source>Bows the side on the left of every star point; below 0 it curves inward</source>
+        <translation>يقوّس الضلع الأيسر لكل رأس من رؤوس النجمة؛ وتحت 0 ينحني إلى الداخل</translation>
+    </message>
+    <message>
+        <source>Right curve:</source>
+        <translation>المنحنى الأيمن:</translation>
+    </message>
+    <message>
+        <source>Bows the side on the right of every star point; below 0 it curves inward</source>
+        <translation>يقوّس الضلع الأيمن لكل رأس من رؤوس النجمة؛ وتحت 0 ينحني إلى الداخل</translation>
     </message>
 </context>
 <context>
@@ -44848,6 +44924,10 @@ Dashed · reference</source>
         <translation>تعذر نسخ هذه الملفات:
 %1</translation>
     </message>
+    <message>
+        <source>Drop images anywhere on this page to open them.</source>
+        <translation>أفلت الصور في أي مكان على هذه الصفحة لفتحها.</translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::StatusDocumentInfoLabel</name>
@@ -45102,6 +45182,10 @@ Dashed · reference</source>
     <message>
         <source>Release notes could not be loaded.</source>
         <translation>تعذر تحميل ملاحظات الإصدار.</translation>
+    </message>
+    <message>
+        <source>Never show again</source>
+        <translation>عدم الإظهار مرة أخرى</translation>
     </message>
 </context>
 </TS>

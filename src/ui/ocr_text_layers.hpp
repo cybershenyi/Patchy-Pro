@@ -55,6 +55,8 @@ struct OcrLayerStyle {
   bool fit_ink_bounds{false};
   bool contextual_alternates{false};
   std::optional<ocr::Alignment> alignment;
+  QString westernFamily, westernFace;
+  int mixedSpacingPercent{0};
 };
 
 // A text layer drawn and placed: what MainWindow stores on a Layer.

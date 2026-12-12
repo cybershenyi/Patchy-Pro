@@ -17356,8 +17356,8 @@ Download only artwork you have permission to use. Continuing downloads, validate
         <translation>ドキュメントを閉じる</translation>
     </message>
     <message>
-        <source>OneDrag</source>
-        <translation>OneDrag</translation>
+        <source>OneStep</source>
+        <translation>OneStep</translation>
     </message>
     <message>
         <source>Drag layers between PSDs</source>
@@ -17368,8 +17368,8 @@ Download only artwork you have permission to use. Continuing downloads, validate
         <translation>Recognize and edit text on the canvas</translation>
     </message>
     <message>
-        <source>Remove from OneDrag</source>
-        <translation>OneDrag から削除</translation>
+        <source>Remove from OneStep</source>
+        <translation>OneStep から削除</translation>
     </message>
     <message>
         <source>Some PDF text used a font with no Unicode mapping and could not be recovered as text (%1).</source>
@@ -17512,12 +17512,12 @@ Each item&apos;s own View setting still applies.</source>
 各項目の表示設定もそのまま適用されます。</translation>
     </message>
     <message>
-        <source>Medium Bang</source>
-        <translation>Medium Bang</translation>
+        <source>Ultimate Big Bang</source>
+        <translation>Ultimate Big Bang</translation>
     </message>
     <message>
-        <source>Small Bang</source>
-        <translation>Small Bang</translation>
+        <source>Big Bang</source>
+        <translation>Big Bang</translation>
     </message>
 </context>
 <context>
@@ -39811,7 +39811,13 @@ Y: %2
     </message>
     <message numerus="yes">
         <source>%n recovery file(s) were set aside because the last launch stopped while opening them; the copies are in %1</source>
-        <translation><numerusform>%n recovery file(s) were set aside because the last launch stopped while opening them; the copies are in %1</numerusform></translation>
+        <translation>
+            <numerusform>%n recovery file(s) were set aside because the last launch stopped while opening them; the copies are in %1</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Ultimate Big Bang</source>
+        <translation>Ultimate Big Bang</translation>
     </message>
 </context>
 <context>
@@ -39961,6 +39967,145 @@ Y: %2
     <message>
         <source>%1 is too old for this version of Patchy; update it</source>
         <translation>%1 はこのバージョンの Patchy には古すぎます。更新してください</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::MediumBangPanel</name>
+    <message>
+        <source>Ultimate Big Bang</source>
+        <translation>中爆発</translation>
+    </message>
+    <message>
+        <source>Analyze again</source>
+        <translation>再解析</translation>
+    </message>
+    <message>
+        <source>Analysis</source>
+        <translation>解析</translation>
+    </message>
+    <message>
+        <source>Locate layer</source>
+        <translation>レイヤーを表示</translation>
+    </message>
+    <message>
+        <source>Recognize text on canvas</source>
+        <translation>キャンバスの文字認識</translation>
+    </message>
+    <message>
+        <source>Calibrate</source>
+        <translation>調整</translation>
+    </message>
+    <message>
+        <source>Overlay</source>
+        <translation>重ね合わせ</translation>
+    </message>
+    <message>
+        <source>Original</source>
+        <translation>原画像</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>結果</translation>
+    </message>
+    <message>
+        <source>Difference</source>
+        <translation>差分</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>文字</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>サイズ</translation>
+    </message>
+    <message>
+        <source>Tracking</source>
+        <translation>字間</translation>
+    </message>
+    <message>
+        <source>Gap px</source>
+        <translation>間隔 px</translation>
+    </message>
+    <message>
+        <source>Shift px</source>
+        <translation>移動 px</translation>
+    </message>
+    <message>
+        <source>Apply to selected run</source>
+        <translation>選択範囲に適用</translation>
+    </message>
+    <message>
+        <source>Samples</source>
+        <translation>サンプル</translation>
+    </message>
+    <message>
+        <source>Only checked text layers and their image crops are saved locally. Check the crops for private information before sharing.</source>
+        <translation>選択したテキストレイヤーと対応する画像範囲だけをローカルに保存します。共有前に個人情報を確認してください。</translation>
+    </message>
+    <message>
+        <source>Clear selection</source>
+        <translation>選択解除</translation>
+    </message>
+    <message>
+        <source>Save training sample…</source>
+        <translation>学習サンプルを保存…</translation>
+    </message>
+    <message>
+        <source>Linked edits</source>
+        <translation>連動編集</translation>
+    </message>
+    <message>
+        <source>Replace the entire source text in checked rows</source>
+        <translation>チェックした行の一致する元テキストを置換</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>適用</translation>
+    </message>
+    <message>
+        <source>Bold</source>
+        <translation>太字</translation>
+    </message>
+    <message>
+        <source>%1 of %2 selected</source>
+        <translation>%2 件中 %1 件を選択</translation>
+    </message>
+    <message>
+        <source>No editable text layers. Try canvas recognition.</source>
+        <translation>編集可能な文字がありません。キャンバスで文字認識を実行してください。</translation>
+    </message>
+    <message>
+        <source>Position %1, %2  ·  %3 × %4 px</source>
+        <translation>位置 %1, %2  ·  %3 × %4 px</translation>
+    </message>
+    <message>
+        <source>Mixed</source>
+        <translation>混在</translation>
+    </message>
+    <message>
+        <source>Preview unavailable</source>
+        <translation>プレビュー不可</translation>
+    </message>
+    <message>
+        <source>Sample saved</source>
+        <translation>保存しました</translation>
+    </message>
+    <message>
+        <source>Document changed. Analyze again.</source>
+        <translation>文書が変更されました。再解析してください。</translation>
+    </message>
+    <message>
+        <source>Updated %1 of %2 layers</source>
+        <translation>%2 層中 %1 層を更新</translation>
+    </message>
+    <message>
+        <source>Apply to %1</source>
+        <translation>%1 件に適用</translation>
     </message>
 </context>
 <context>

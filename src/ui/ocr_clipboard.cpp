@@ -572,7 +572,7 @@ public:
     QDockWidget::setVisible(visible);
   }
 
-  explicit BigBangDock(QMainWindow* parent) : QDockWidget(QObject::tr("Small Bang"), parent) {
+  explicit BigBangDock(QMainWindow* parent) : QDockWidget(QObject::tr("Big Bang"), parent) {
     setObjectName("studio.bigBangDock");
     scroll = new QScrollArea;
     scroll->setObjectName("bigBangContentScroll");
@@ -720,7 +720,7 @@ public:
     QDockWidget::changeEvent(event);
     if (event->type() != QEvent::LanguageChange || !credit) return;
     show_result();
-    setWindowTitle(QObject::tr("Small Bang"));
+    setWindowTitle(QObject::tr("Big Bang"));
     toggleViewAction()->setToolTip(windowTitle());
     credit->setText(QObject::tr("Inspired by SmartisanOS"));
     all->setText(QObject::tr("Copy all"));

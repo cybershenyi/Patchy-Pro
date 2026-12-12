@@ -17356,8 +17356,8 @@ Download only artwork you have permission to use. Continuing downloads, validate
         <translation>문서 닫기</translation>
     </message>
     <message>
-        <source>OneDrag</source>
-        <translation>OneDrag</translation>
+        <source>OneStep</source>
+        <translation>OneStep</translation>
     </message>
     <message>
         <source>Drag layers between PSDs</source>
@@ -17368,8 +17368,8 @@ Download only artwork you have permission to use. Continuing downloads, validate
         <translation>Recognize and edit text on the canvas</translation>
     </message>
     <message>
-        <source>Remove from OneDrag</source>
-        <translation>OneDrag에서 제거</translation>
+        <source>Remove from OneStep</source>
+        <translation>OneStep에서 제거</translation>
     </message>
     <message>
         <source>Some PDF text used a font with no Unicode mapping and could not be recovered as text (%1).</source>
@@ -17512,12 +17512,12 @@ Each item&apos;s own View setting still applies.</source>
 각 항목의 보기 설정도 그대로 적용됩니다.</translation>
     </message>
     <message>
-        <source>Medium Bang</source>
-        <translation>Medium Bang</translation>
+        <source>Ultimate Big Bang</source>
+        <translation>Ultimate Big Bang</translation>
     </message>
     <message>
-        <source>Small Bang</source>
-        <translation>Small Bang</translation>
+        <source>Big Bang</source>
+        <translation>Big Bang</translation>
     </message>
 </context>
 <context>
@@ -39811,7 +39811,13 @@ Y: %2
     </message>
     <message numerus="yes">
         <source>%n recovery file(s) were set aside because the last launch stopped while opening them; the copies are in %1</source>
-        <translation><numerusform>%n recovery file(s) were set aside because the last launch stopped while opening them; the copies are in %1</numerusform></translation>
+        <translation>
+            <numerusform>%n recovery file(s) were set aside because the last launch stopped while opening them; the copies are in %1</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Ultimate Big Bang</source>
+        <translation>Ultimate Big Bang</translation>
     </message>
 </context>
 <context>
@@ -39961,6 +39967,145 @@ Y: %2
     <message>
         <source>%1 is too old for this version of Patchy; update it</source>
         <translation>%1은(는) 이 Patchy 버전에 비해 너무 오래되었습니다. 업데이트하세요</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::MediumBangPanel</name>
+    <message>
+        <source>Ultimate Big Bang</source>
+        <translation>중간 폭발</translation>
+    </message>
+    <message>
+        <source>Analyze again</source>
+        <translation>다시 분석</translation>
+    </message>
+    <message>
+        <source>Analysis</source>
+        <translation>분석</translation>
+    </message>
+    <message>
+        <source>Locate layer</source>
+        <translation>레이어 찾기</translation>
+    </message>
+    <message>
+        <source>Recognize text on canvas</source>
+        <translation>캔버스 문자 인식</translation>
+    </message>
+    <message>
+        <source>Calibrate</source>
+        <translation>보정</translation>
+    </message>
+    <message>
+        <source>Overlay</source>
+        <translation>겹쳐 보기</translation>
+    </message>
+    <message>
+        <source>Original</source>
+        <translation>원본</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>결과</translation>
+    </message>
+    <message>
+        <source>Difference</source>
+        <translation>차이</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>텍스트</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>크기</translation>
+    </message>
+    <message>
+        <source>Tracking</source>
+        <translation>자간</translation>
+    </message>
+    <message>
+        <source>Gap px</source>
+        <translation>간격 px</translation>
+    </message>
+    <message>
+        <source>Shift px</source>
+        <translation>이동 px</translation>
+    </message>
+    <message>
+        <source>Apply to selected run</source>
+        <translation>선택한 구간에 적용</translation>
+    </message>
+    <message>
+        <source>Samples</source>
+        <translation>샘플</translation>
+    </message>
+    <message>
+        <source>Only checked text layers and their image crops are saved locally. Check the crops for private information before sharing.</source>
+        <translation>선택한 텍스트 레이어와 해당 이미지 영역만 로컬에 저장합니다. 공유 전 개인정보를 확인하세요.</translation>
+    </message>
+    <message>
+        <source>Clear selection</source>
+        <translation>선택 해제</translation>
+    </message>
+    <message>
+        <source>Save training sample…</source>
+        <translation>학습 샘플 저장…</translation>
+    </message>
+    <message>
+        <source>Linked edits</source>
+        <translation>연동 편집</translation>
+    </message>
+    <message>
+        <source>Replace the entire source text in checked rows</source>
+        <translation>체크한 행에서 원본 텍스트 전체 바꾸기</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>취소</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>적용</translation>
+    </message>
+    <message>
+        <source>Bold</source>
+        <translation>굵게</translation>
+    </message>
+    <message>
+        <source>%1 of %2 selected</source>
+        <translation>%2개 중 %1개 선택</translation>
+    </message>
+    <message>
+        <source>No editable text layers. Try canvas recognition.</source>
+        <translation>편집 가능한 텍스트가 없습니다. 캔버스 문자 인식을 시도하세요.</translation>
+    </message>
+    <message>
+        <source>Position %1, %2  ·  %3 × %4 px</source>
+        <translation>위치 %1, %2  ·  %3 × %4 px</translation>
+    </message>
+    <message>
+        <source>Mixed</source>
+        <translation>혼합</translation>
+    </message>
+    <message>
+        <source>Preview unavailable</source>
+        <translation>미리 보기 불가</translation>
+    </message>
+    <message>
+        <source>Sample saved</source>
+        <translation>샘플 저장됨</translation>
+    </message>
+    <message>
+        <source>Document changed. Analyze again.</source>
+        <translation>문서가 변경되었습니다. 다시 분석하세요.</translation>
+    </message>
+    <message>
+        <source>Updated %1 of %2 layers</source>
+        <translation>%2개 중 %1개 레이어 변경</translation>
+    </message>
+    <message>
+        <source>Apply to %1</source>
+        <translation>%1곳에 적용</translation>
     </message>
 </context>
 <context>

@@ -537,20 +537,7 @@ QIcon layer_filter_clear_icon() {
 }
 
 QIcon channel_cutout_icon() {
-  // Codex's design: a channel tile crossed by one contrasting stroke. Painted on the same
-  // 16 px grid as the lock buttons it sits beside, so its glyph spans 1 to 15 like theirs;
-  // the SVG version rendered at its own viewBox and sat visibly larger and lower in the row.
-  return themed_glyph_icon(QStringLiteral("channel-cutout"), 16.0, &ThemePalette::icon_ink,
-                           [](QPainter& painter, const QColor& ink) {
-                             painter.setRenderHint(QPainter::Antialiasing);
-                             QPen pen(ink, 1.3);
-                             pen.setCapStyle(Qt::RoundCap);
-                             pen.setJoinStyle(Qt::RoundJoin);
-                             painter.setPen(pen);
-                             painter.setBrush(Qt::NoBrush);
-                             painter.drawRoundedRect(QRectF(1.6, 3.9, 12.8, 8.2), 2.0, 2.0);
-                             painter.drawLine(QPointF(5.1, 10.3), QPointF(10.9, 5.7));
-                           });
+  return QIcon(QStringLiteral(":/patchy/studio/channel-cutout.png"));
 }
 
 QIcon layer_lock_icon(const QString& kind, QColor ThemePalette::* ink_role) {

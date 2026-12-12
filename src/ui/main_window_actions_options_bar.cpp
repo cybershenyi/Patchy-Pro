@@ -1,3 +1,4 @@
+#include "ui/medium_bang_panel.hpp"
 #include "ui/palette_glyph.hpp"
 #include "ui/studio_layout.hpp"
 #include "core/rect_utils.hpp"
@@ -1173,13 +1174,13 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   auto* one_step = new QToolButton(toolbar);
   one_step->setObjectName("studioOneStep");
   register_retranslation([one_step] {
-    one_step->setText(QObject::tr("OneDrag"));
+    one_step->setText(QObject::tr("OneStep"));
     one_step->setToolTip(QObject::tr("Drag layers between PSDs"));
   });
   one_step->setIcon(QIcon(QStringLiteral(":/patchy/studio/onestep.png")));
   align_feature_button(one_step);
   one_step->setCheckable(true);
-  // Put OneDrag at the far left of the feature buttons, before the Pin button.
+  // Put OneStep at the far left of the feature buttons, before the Pin button.
   toolbar->insertWidget(pin_action, one_step);
   connect(one_step, &QToolButton::toggled, this, [this, one_step, panel = QPointer<OneStepPanel>()](bool open) mutable {
     if (!document_tabs_) return;
@@ -1234,28 +1235,11 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   ultimate->setObjectName("studioUltimateBigBang");
   register_document_action(ultimate);
   register_retranslation([ultimate] {
-    ultimate->setText(QObject::tr("Medium Bang"));
-    ultimate->setToolTip(QObject::tr("Medium Bang") + QStringLiteral(" — ") +
+    ultimate->setText(QObject::tr("Ultimate Big Bang"));
+    ultimate->setToolTip(QObject::tr("Ultimate Big Bang") + QStringLiteral(" — ") +
                          QObject::tr("Recognize and edit text on the canvas"));
   });
   ultimate->setIcon(QIcon(":/patchy/studio/ultimate-bigbang.svg"));
-  toolbar->addAction(ultimate);
-  auto* ultimateButton=qobject_cast<QToolButton*>(toolbar->widgetForAction(ultimate));
-  align_feature_button(ultimateButton);
-  // Icon only; the name/function shows on hover through the action's tooltip.
-  // QToolBar reapplies its button style after the action's text changes, so also re-force
-  // IconOnly on every action change and once more after the first event-loop turn.
-  if (ultimateButton != nullptr) {
-    // Keep icon-only even when FeatureButtonLayout::sync() re-applies styles on resize/show.
-    ultimateButton->setProperty("studioAlwaysIconOnly", true);
-    ultimateButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    const auto force_ultimate_icon = [ultimateButton] {
-      ultimateButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
-      ultimateButton->setText(QString());
-    };
-    connect(ultimate, &QAction::changed, ultimateButton, force_ultimate_icon);
-    QTimer::singleShot(0, ultimateButton, force_ultimate_icon);
-  }
   ultimate->setCheckable(true);
   const auto bangLabel=[](const char* zh,const char* en){return QString::fromUtf8(LocalizationManager::instance().current_language().startsWith("zh")?zh:en);};
   const auto replaceAvatar=[this,bangLabel](QRect box){
@@ -1381,6 +1365,64 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
       if (active_session() && session().session_id==id) statusBar()->showMessage(message,6000);
     },replaceAvatar);
   });
+  auto* medium = new QAction(ultimate->icon(),ultimate->text(),this);
+  medium->setObjectName("mediumBangAction");
+  register_document_action(medium);
+  register_retranslation([medium]{
+    medium->setText(QObject::tr("Ultimate Big Bang"));
+    medium->setToolTip(medium->text()+" — "+QObject::tr("Recognize and edit text on the canvas"));
+  });
+  toolbar->addAction(medium);
+  auto* panelButton=qobject_cast<QToolButton*>(toolbar->widgetForAction(medium));
+  align_feature_button(panelButton);
+  panelButton->setAccessibleName(medium->text());
+  connect(medium,&QAction::triggered,this,[this,ultimate]{
+    if(!has_active_document()||preview_dialog_edit_locked())return;
+    finish_active_text_editor();
+    auto* panel=static_cast<MediumBangPanel*>(findChild<QDockWidget*>("mediumBangPanel"));
+    if(!panel){
+      panel=new MediumBangPanel(this,ultimate);
+      panel->current=[this]()->qint64{return has_active_document()?session().session_id:-1;};
+      panel->source=[this]()->const Document&{return document();};
+      panel->read=[this]{
+        MediumBangPanel::Input result;
+        if(!has_active_document())return result;
+        result.session=session().session_id;
+        result.title=session().title;
+        const auto& doc=std::as_const(document());
+        result.active=doc.active_layer_id().value_or(0);
+        for(auto id:find_replace_text_layers(false)){
+          const auto* l=doc.find_layer(id);
+          if(!l)continue;
+          const auto b=l->bounds();
+          const auto meta=[&](const char* k){
+            auto it=l->metadata().find(k);
+            return it==l->metadata().end()?QString():QString::fromStdString(it->second);
+          };
+          result.entries.push_back({id,stored_layer_text(*l),{b.x,b.y,b.width,b.height},
+            meta(kLayerMetadataTextParagraphRuns),meta(kLayerMetadataTextRuns),script_engine_host().text_layer_runs(result.session,id)});
+        }
+        return result;
+      };
+      panel->locate=[this](LayerId id){
+        if(!preview_dialog_edit_locked()&&std::as_const(document()).find_layer(id))select_layers_in_layer_list({id},id);
+      };
+      panel->commit=[this](const std::vector<LayerId>& ids,const MediumBangPanel::Edit& edit){
+        if(!canvas_||preview_dialog_edit_locked()||canvas_->findChild<QTextEdit*>("inlineTextEditor"))return 0;
+        for(auto id:ids)if(text_layer_refuses_text_edits(std::as_const(document()),id))return 0;
+        return commit_text_layers_in_hidden_sessions(ids,tr("Ultimate Big Bang"),[&](QTextEdit& editor){
+          return edit(document().active_layer_id().value_or(0),editor);
+        },true);
+      };
+      addDockWidget(Qt::LeftDockWidgetArea,panel);
+      panel->setFloating(true);
+      panel->resize(460,720);
+      connect(panel,&QDockWidget::topLevelChanged,this,[this,panel](bool floating){
+        if(!floating) resizeDocks({panel},{420},Qt::Horizontal);
+      });
+    }
+    panel->show();panel->raise();panel->refresh();
+  });
   auto* ocr = new QAction(this);
   register_document_action(ocr);
   auto* ocr_button = new QToolButton(toolbar);
@@ -1388,23 +1430,10 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   ocr->setIcon(QIcon(QStringLiteral(":/patchy/studio/bigbang.png")));
   ocr_button->setDefaultAction(ocr);
   align_feature_button(ocr_button);
-  // Icon only; the name/function shows on hover through the action's tooltip.
-  // Re-force after the action text is (re)set via translation, matching ultimateButton.
-  {
-    // Keep icon-only even when FeatureButtonLayout::sync() re-applies styles on resize/show.
-    ocr_button->setProperty("studioAlwaysIconOnly", true);
-    const auto force_ocr_icon = [ocr_button] {
-      ocr_button->setToolButtonStyle(Qt::ToolButtonIconOnly);
-      ocr_button->setText(QString());
-    };
-    ocr_button->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    connect(ocr, &QAction::changed, ocr_button, force_ocr_icon);
-    QTimer::singleShot(0, ocr_button, force_ocr_icon);
-  }
   ocr_button->setObjectName("studioOcrClipboard");
   register_retranslation([ocr] {
-    ocr->setText(QObject::tr("Small Bang"));
-    ocr->setToolTip(QObject::tr("Small Bang") + QStringLiteral(" — ") +
+    ocr->setText(QObject::tr("Big Bang"));
+    ocr->setToolTip(QObject::tr("Big Bang") + QStringLiteral(" — ") +
                     QObject::tr("Recognize and copy text"));
   });
   toolbar->addWidget(ocr_button);
@@ -1511,7 +1540,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   align_feature_button(channel_cutout);
   channel_cutout->setProperty("studioAlwaysIconOnly", true);
   channel_cutout->setToolButtonStyle(Qt::ToolButtonIconOnly);
-  channel_cutout->setIconSize(QSize(18, 18));
+  channel_cutout->setIconSize(toolbar->iconSize());
   register_retranslation([channel_cutout] {
     const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
     const auto label = zh ? QStringLiteral("一键通道抠图（拍照签名→选区）")
@@ -6749,8 +6778,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   bind_canvas_font_preview(text_font_combo_);
   text_font_combo_->setObjectName(QStringLiteral("textFontCombo"));
   // The installed family, never a generic name like Linux's "Sans Serif" (GitHub issue 442).
-  text_font_combo_->setCurrentFont(QFont(QFontDatabase::hasFamily(QStringLiteral("PingFang SC"))
-                                            ? QStringLiteral("PingFang SC") : default_text_family()));
+  text_font_combo_->setCurrentFont(QFont(default_text_family()));
   // GitHub issue 91: narrower closed controls keep the Text row on one line at
   // 1366 px; the family popup sizes itself, and the style list opens wider.
   text_font_combo_->setFixedWidth(ui_text_length(160));

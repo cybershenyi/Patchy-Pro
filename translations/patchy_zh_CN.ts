@@ -17356,8 +17356,8 @@ Download only artwork you have permission to use. Continuing downloads, validate
         <translation>关闭文档</translation>
     </message>
     <message>
-        <source>OneDrag</source>
-        <translation>OneDrag</translation>
+        <source>OneStep</source>
+        <translation>OneStep</translation>
     </message>
     <message>
         <source>Drag layers between PSDs</source>
@@ -17368,8 +17368,8 @@ Download only artwork you have permission to use. Continuing downloads, validate
         <translation>扫描整图，点选文字生成可编辑图层</translation>
     </message>
     <message>
-        <source>Remove from OneDrag</source>
-        <translation>从 OneDrag 移除</translation>
+        <source>Remove from OneStep</source>
+        <translation>从 OneStep 移除</translation>
     </message>
     <message>
         <source>Some PDF text used a font with no Unicode mapping and could not be recovered as text (%1).</source>
@@ -17512,12 +17512,12 @@ Each item&apos;s own View setting still applies.</source>
 每个项目自己的视图设置仍然有效。</translation>
     </message>
     <message>
-        <source>Medium Bang</source>
-        <translation>中爆炸</translation>
+        <source>Ultimate Big Bang</source>
+        <translation>究极大爆炸</translation>
     </message>
     <message>
-        <source>Small Bang</source>
-        <translation>小爆炸</translation>
+        <source>Big Bang</source>
+        <translation>大爆炸</translation>
     </message>
 </context>
 <context>
@@ -39811,7 +39811,13 @@ Y: %2
     </message>
     <message numerus="yes">
         <source>%n recovery file(s) were set aside because the last launch stopped while opening them; the copies are in %1</source>
-        <translation><numerusform>%n 份恢复文件已另行保存，因为上次启动在打开它们时崩溃了；副本位于 %1</numerusform></translation>
+        <translation>
+            <numerusform>%n 份恢复文件已另行保存，因为上次启动在打开它们时崩溃了；副本位于 %1</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Ultimate Big Bang</source>
+        <translation>究极大爆炸</translation>
     </message>
 </context>
 <context>
@@ -39961,6 +39967,145 @@ Y: %2
     <message>
         <source>%1 is too old for this version of Patchy; update it</source>
         <translation>%1 对此版本的 Patchy 来说太旧了，请更新它</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::MediumBangPanel</name>
+    <message>
+        <source>Ultimate Big Bang</source>
+        <translation>究极大爆炸</translation>
+    </message>
+    <message>
+        <source>Analyze again</source>
+        <translation>重新分析</translation>
+    </message>
+    <message>
+        <source>Analysis</source>
+        <translation>智能分析</translation>
+    </message>
+    <message>
+        <source>Locate layer</source>
+        <translation>定位图层</translation>
+    </message>
+    <message>
+        <source>Recognize text on canvas</source>
+        <translation>画布文字识别</translation>
+    </message>
+    <message>
+        <source>Calibrate</source>
+        <translation>参数校准</translation>
+    </message>
+    <message>
+        <source>Overlay</source>
+        <translation>原图叠合</translation>
+    </message>
+    <message>
+        <source>Original</source>
+        <translation>原图</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>修改结果</translation>
+    </message>
+    <message>
+        <source>Difference</source>
+        <translation>差异</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>文字</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>字号</translation>
+    </message>
+    <message>
+        <source>Tracking</source>
+        <translation>字距</translation>
+    </message>
+    <message>
+        <source>Gap px</source>
+        <translation>间距 px</translation>
+    </message>
+    <message>
+        <source>Shift px</source>
+        <translation>偏移 px</translation>
+    </message>
+    <message>
+        <source>Apply to selected run</source>
+        <translation>应用到当前文字段</translation>
+    </message>
+    <message>
+        <source>Samples</source>
+        <translation>训练样本</translation>
+    </message>
+    <message>
+        <source>Only checked text layers and their image crops are saved locally. Check the crops for private information before sharing.</source>
+        <translation>仅在本地保存勾选的文字层及其对应区域的图像。分享前请检查是否含有个人信息。</translation>
+    </message>
+    <message>
+        <source>Clear selection</source>
+        <translation>取消全选</translation>
+    </message>
+    <message>
+        <source>Save training sample…</source>
+        <translation>提交为训练样本…</translation>
+    </message>
+    <message>
+        <source>Linked edits</source>
+        <translation>联动修改</translation>
+    </message>
+    <message>
+        <source>Replace the entire source text in checked rows</source>
+        <translation>勾选跟随项，替换其中与来源相同的文字</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>应用</translation>
+    </message>
+    <message>
+        <source>Bold</source>
+        <translation>粗体</translation>
+    </message>
+    <message>
+        <source>%1 of %2 selected</source>
+        <translation>已选 %1 / %2 层</translation>
+    </message>
+    <message>
+        <source>No editable text layers. Try canvas recognition.</source>
+        <translation>没有可编辑文字层，可以先识别画布文字。</translation>
+    </message>
+    <message>
+        <source>Position %1, %2  ·  %3 × %4 px</source>
+        <translation>位置 %1, %2  ·  %3 × %4 px</translation>
+    </message>
+    <message>
+        <source>Mixed</source>
+        <translation>混合</translation>
+    </message>
+    <message>
+        <source>Preview unavailable</source>
+        <translation>无法预览</translation>
+    </message>
+    <message>
+        <source>Sample saved</source>
+        <translation>样本已保存</translation>
+    </message>
+    <message>
+        <source>Document changed. Analyze again.</source>
+        <translation>文档已变化，请重新分析。</translation>
+    </message>
+    <message>
+        <source>Updated %1 of %2 layers</source>
+        <translation>已更新 %1 / %2 层</translation>
+    </message>
+    <message>
+        <source>Apply to %1</source>
+        <translation>应用到 %1 处</translation>
     </message>
 </context>
 <context>

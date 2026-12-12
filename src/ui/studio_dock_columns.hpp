@@ -123,6 +123,16 @@ public:
         continue;
       installPanel(d);
     }
+    // QObject child order changes whenever a dock is raised.
+    const QStringList defaults{character_->objectName(),paragraph_->objectName(),"studio.colorDock",
+                               "studio.layersDock","studio.channelsDock","studio.pathsDock","studio.propertiesDock"};
+    std::stable_sort(panels_.begin(),panels_.end(),[&](auto* a, auto* b) {
+      const auto rank=[&](auto* panel) {
+        const auto index=defaults.indexOf(panel->objectName());
+        return index<0 ? defaults.size() : index;
+      };
+      return rank(a)<rank(b);
+    });
     window_->installEventFilter(this);
     refresh_.start(0);
   }
@@ -495,15 +505,15 @@ private:
     label->hide();
   }
   void selectStartupTabs() {
-    if (!chooseInitialTabs_ || std::ranges::none_of(panels_, [this](auto* dock) { return onScreen(dock); }))
+    if (!window_->property("studioFirstTabsPending").toBool() || std::ranges::none_of(panels_, [this](auto* dock) { return onScreen(dock); }))
       return;
-    chooseInitialTabs_ = false;
+    window_->setProperty("studioFirstTabsPending",false);
     QSet<QDockWidget*> seen;
     for (auto* dock : panels_) {
       if (seen.contains(dock) || dock->isHidden() || dock->isFloating() || collapsed(dock)) continue;
       auto group = window_->tabifiedDockWidgets(dock);
       group.removeIf([](auto* member) { return member->isHidden(); });
-      if (group.size() != 2) continue;
+      if (group.isEmpty()) continue;
       group.append(dock);
       seen.unite(QSet<QDockWidget*>(group.begin(),group.end()));
       std::sort(group.begin(),group.end(),[this](auto* a,auto* b) { return panels_.indexOf(a) < panels_.indexOf(b); });
@@ -655,7 +665,7 @@ private:
     window_->resizeDocks(columns,widths,Qt::Horizontal);
     refreshHeaders();
   }
-  bool chooseInitialTabs_ = true;
+
   QMainWindow *window_;
   QDockWidget *character_, *paragraph_;
   QList<QDockWidget *> panels_;

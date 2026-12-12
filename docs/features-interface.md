@@ -21,7 +21,7 @@ Drag a OneStep thumbnail onto a highlighted pane in Window > Arrange tiled layou
 
 ## Platforms, privacy and updates
 
-- Cross-platform: Windows (x64, and native ARM64 without PDF import) leads, with native macOS (Apple Silicon), Linux (x86_64 Flatpak and AppImage; ARM64 Flatpak for the Raspberry Pi 5 and other ARM64 Linux) and a browser build; see the [platform support table](../README.md#platform-support)
+- Cross-platform: Windows (x64, and native ARM64 without PDF import) leads, with native macOS (Apple Silicon), Linux (x86_64 Flatpak and AppImage; ARM64 Flatpak for the Raspberry Pi 5 and other ARM64 Linux) and a browser build; see the [platform support table](../README.md)
 - The browser build keeps the commands it cannot run (printing, scanner import, Open Folder, Files as Layers, Place Linked, folder and image-sequence export, text recognition, G'MIC and GEGL filters, OpenAI Image Tools, float windows, AI control setup) in its menus: choosing one says it needs the desktop version and offers the download page
 - The browser build asks before the page closes, reloads or goes Back while any open document has unsaved changes (the browser's own "Leave site?" question)
 - Native C++ and Qt with CPU rendering. Large documents, high bit depths and Object Selection need more memory and time

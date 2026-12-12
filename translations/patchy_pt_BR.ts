@@ -17416,8 +17416,8 @@ Baixe apenas imagens que você tem permissão para usar. Ao continuar, o ZIP ser
         <translation>Fechar documento</translation>
     </message>
     <message>
-        <source>OneDrag</source>
-        <translation>OneDrag</translation>
+        <source>OneStep</source>
+        <translation>OneStep</translation>
     </message>
     <message>
         <source>Drag layers between PSDs</source>
@@ -17428,8 +17428,8 @@ Baixe apenas imagens que você tem permissão para usar. Ao continuar, o ZIP ser
         <translation>Recognize and edit text on the canvas</translation>
     </message>
     <message>
-        <source>Remove from OneDrag</source>
-        <translation>Remover do OneDrag</translation>
+        <source>Remove from OneStep</source>
+        <translation>Remover do OneStep</translation>
     </message>
     <message>
         <source>Some PDF text used a font with no Unicode mapping and could not be recovered as text (%1).</source>
@@ -17572,12 +17572,12 @@ Each item&apos;s own View setting still applies.</source>
 A configuração própria de cada item no menu Visualizar continua valendo.</translation>
     </message>
     <message>
-        <source>Medium Bang</source>
-        <translation>Medium Bang</translation>
+        <source>Ultimate Big Bang</source>
+        <translation>Ultimate Big Bang</translation>
     </message>
     <message>
-        <source>Small Bang</source>
-        <translation>Small Bang</translation>
+        <source>Big Bang</source>
+        <translation>Big Bang</translation>
     </message>
 </context>
 <context>
@@ -39957,7 +39957,14 @@ Y: %2
     </message>
     <message numerus="yes">
         <source>%n recovery file(s) were set aside because the last launch stopped while opening them; the copies are in %1</source>
-        <translation><numerusform>%n recovery file(s) were set aside because the last launch stopped while opening them; the copies are in %1</numerusform><numerusform>%n recovery file(s) were set aside because the last launch stopped while opening them; the copies are in %1</numerusform></translation>
+        <translation>
+            <numerusform>%n recovery file(s) were set aside because the last launch stopped while opening them; the copies are in %1</numerusform>
+            <numerusform>%n recovery file(s) were set aside because the last launch stopped while opening them; the copies are in %1</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Ultimate Big Bang</source>
+        <translation>Ultimate Big Bang</translation>
     </message>
 </context>
 <context>
@@ -40107,6 +40114,145 @@ Y: %2
     <message>
         <source>%1 is too old for this version of Patchy; update it</source>
         <translation>%1 é antigo demais para esta versão do Patchy; atualize-o</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::MediumBangPanel</name>
+    <message>
+        <source>Ultimate Big Bang</source>
+        <translation>Ultimate Big Bang</translation>
+    </message>
+    <message>
+        <source>Analyze again</source>
+        <translation>Reanalisar</translation>
+    </message>
+    <message>
+        <source>Analysis</source>
+        <translation>Análise</translation>
+    </message>
+    <message>
+        <source>Locate layer</source>
+        <translation>Localizar camada</translation>
+    </message>
+    <message>
+        <source>Recognize text on canvas</source>
+        <translation>Reconhecer texto na tela</translation>
+    </message>
+    <message>
+        <source>Calibrate</source>
+        <translation>Calibrar</translation>
+    </message>
+    <message>
+        <source>Overlay</source>
+        <translation>Sobrepor</translation>
+    </message>
+    <message>
+        <source>Original</source>
+        <translation>Original</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>Resultado</translation>
+    </message>
+    <message>
+        <source>Difference</source>
+        <translation>Diferença</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Texto</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Tamanho</translation>
+    </message>
+    <message>
+        <source>Tracking</source>
+        <translation>Espaço</translation>
+    </message>
+    <message>
+        <source>Gap px</source>
+        <translation>Intervalo px</translation>
+    </message>
+    <message>
+        <source>Shift px</source>
+        <translation>Desloc. px</translation>
+    </message>
+    <message>
+        <source>Apply to selected run</source>
+        <translation>Aplicar ao trecho selecionado</translation>
+    </message>
+    <message>
+        <source>Samples</source>
+        <translation>Amostras</translation>
+    </message>
+    <message>
+        <source>Only checked text layers and their image crops are saved locally. Check the crops for private information before sharing.</source>
+        <translation>Só as camadas de texto marcadas e os recortes serão salvos localmente. Confira os dados pessoais antes de compartilhar.</translation>
+    </message>
+    <message>
+        <source>Clear selection</source>
+        <translation>Limpar seleção</translation>
+    </message>
+    <message>
+        <source>Save training sample…</source>
+        <translation>Salvar amostra de treino…</translation>
+    </message>
+    <message>
+        <source>Linked edits</source>
+        <translation>Vínculos</translation>
+    </message>
+    <message>
+        <source>Replace the entire source text in checked rows</source>
+        <translation>Substituir o texto original nas linhas marcadas</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Aplicar</translation>
+    </message>
+    <message>
+        <source>Bold</source>
+        <translation>Negrito</translation>
+    </message>
+    <message>
+        <source>%1 of %2 selected</source>
+        <translation>%1 de %2 selecionadas</translation>
+    </message>
+    <message>
+        <source>No editable text layers. Try canvas recognition.</source>
+        <translation>Nenhum texto editável. Tente o reconhecimento.</translation>
+    </message>
+    <message>
+        <source>Position %1, %2  ·  %3 × %4 px</source>
+        <translation>Posição %1, %2  ·  %3 × %4 px</translation>
+    </message>
+    <message>
+        <source>Mixed</source>
+        <translation>Misto</translation>
+    </message>
+    <message>
+        <source>Preview unavailable</source>
+        <translation>Prévia indisponível</translation>
+    </message>
+    <message>
+        <source>Sample saved</source>
+        <translation>Amostra salva</translation>
+    </message>
+    <message>
+        <source>Document changed. Analyze again.</source>
+        <translation>Documento alterado. Analise novamente.</translation>
+    </message>
+    <message>
+        <source>Updated %1 of %2 layers</source>
+        <translation>%1 de %2 camadas atualizadas</translation>
+    </message>
+    <message>
+        <source>Apply to %1</source>
+        <translation>Aplicar a %1</translation>
     </message>
 </context>
 <context>

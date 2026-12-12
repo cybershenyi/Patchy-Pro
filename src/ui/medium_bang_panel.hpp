@@ -1,0 +1,631 @@
+#pragma once
+#include "core/layer_metadata.hpp"
+#include "ui/image_document_io.hpp"
+#include "ui/script_engine.hpp"
+#include "ui/text_find_replace.hpp"
+#include "ui/text_layout.hpp"
+#include "ui/ultimate_big_bang.hpp"
+#include <QBuffer>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QCoreApplication>
+#include <QDockWidget>
+#include <QDoubleSpinBox>
+#include <QFileDialog>
+#include <QFormLayout>
+#include <QHeaderView>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QPainter>
+#include <QPushButton>
+#include <QResizeEvent>
+#include <QSaveFile>
+#include <QScrollArea>
+#include <QTabWidget>
+#include <QTableWidget>
+#include <QTextBlock>
+#include <QTextEdit>
+#include <QTimer>
+#include <QVBoxLayout>
+#include <set>
+
+namespace patchy::ui {
+class MediumPreview final : public QLabel {
+public:
+  QImage frame;
+  void resizeEvent(QResizeEvent *event) override {
+    QLabel::resizeEvent(event);
+    updateFrame();
+  }
+  void updateFrame() {
+    if (!frame.isNull())
+      setPixmap(QPixmap::fromImage(
+          frame.scaled(size(), Qt::KeepAspectRatio, Qt::SmoothTransformation)));
+  }
+};
+class MediumBangPanel final : public QDockWidget {
+  Q_DECLARE_TR_FUNCTIONS(patchy::ui::MediumBangPanel)
+public:
+  using Run = ScriptEngineHost::TextRunInfo;
+  struct Entry {
+    LayerId id;
+    QString text;
+    QRect rect;
+    QString paragraphs, raw;
+    std::vector<Run> runs;
+  };
+  struct Input {
+    qint64 session = -1;
+    QString title;
+    LayerId active{};
+    std::vector<Entry> entries;
+  };
+  using Edit = std::function<bool(LayerId, QTextEdit &)>;
+  std::function<Input()> read;
+  std::function<qint64()> current;
+  std::function<void(LayerId)> locate;
+  std::function<const Document &()> source;
+  std::function<int(const std::vector<LayerId> &, const Edit &)> commit;
+  explicit MediumBangPanel(QWidget *owner, QAction *scan)
+      : QDockWidget(tr("Ultimate Big Bang"), owner) {
+    setObjectName("mediumBangPanel");
+    summary->setTextFormat(Qt::PlainText);
+    setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
+    auto *root = new QWidget(this);
+    auto *scroll = new QScrollArea;
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidget(root);
+    setWidget(scroll);
+    root->setMinimumSize(362, 574);
+    auto *layout = new QVBoxLayout(root);
+    auto *head = new QHBoxLayout;
+    layout->addLayout(head);
+    head->addWidget(summary, 1);
+    summary->setMinimumWidth(80);
+    summary->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    auto button = [this](QLayout *box, QString text, auto callback) {
+      auto *b = new QPushButton(text);
+      box->addWidget(b);
+      connect(b, &QPushButton::clicked, this, callback);
+      return b;
+    };
+    button(head, tr("Analyze again"), [this] { refresh(); });
+    layers->setMinimumHeight(104);
+    layers->setObjectName("mediumLayers");
+    layout->addWidget(layers, 1);
+    layout->addWidget(tabs, 3);
+    auto page = [this](QString title) {
+      auto *w = new QWidget;
+      tabs->addTab(w, title);
+      return new QVBoxLayout(w);
+    };
+    auto *analysis = page(tr("Analysis"));
+    detail->setWordWrap(true);
+    detail->setTextFormat(Qt::PlainText);
+    analysis->addWidget(detail);
+    analysis->addStretch();
+    button(analysis, tr("Locate layer"), [this] {
+      if (valid())
+        locate(item().id);
+    });
+    auto *ocr = button(analysis, tr("Recognize text on canvas"),
+                       [scan] { scan->trigger(); });
+    ocr->setCheckable(true);
+    connect(scan, &QAction::toggled, ocr, &QPushButton::setChecked);
+
+    auto *adjust = page(tr("Calibrate"));
+    auto *row = new QHBoxLayout;
+    adjust->addLayout(row);
+    mode->addItems(
+        {tr("Overlay"), tr("Original"), tr("Result"), tr("Difference")});
+    row->addWidget(mode);
+    row->addWidget(mixed, 1);
+    reference->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    reference->setObjectName("mediumReference");
+    adjust->addWidget(reference);
+    connect(reference, &QComboBox::currentIndexChanged, this,
+            [this] { render(); });
+    preview->setMinimumSize(120, 64);
+    preview->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
+    preview->setAlignment(Qt::AlignCenter);
+    adjust->addWidget(preview, 2);
+    table->setColumnCount(5);
+    table->setHorizontalHeaderLabels(
+        {tr("Text"), tr("Size"), tr("Tracking"), tr("Gap px"), tr("Shift px")});
+    table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    table->setSelectionMode(QAbstractItemView::SingleSelection);
+    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    table->horizontalHeader()->setMinimumSectionSize(36);
+    table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    table->verticalHeader()->setDefaultSectionSize(24);
+    table->setMinimumHeight(90);
+    adjust->addWidget(table, 3);
+    auto *form = new QGridLayout;
+    adjust->addLayout(form);
+    for (auto *spin : {size, tracking, shift}) {
+      spin->setRange(-9999, 9999);
+      spin->setDecimals(6);
+      spin->setMinimumWidth(70);
+      spin->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    }
+    size->setMinimum(0.01);
+    form->addWidget(fontName, 0, 0, 1, 2);
+    form->addWidget(bold, 0, 2);
+    const QStringList labels = {tr("Size"), tr("Tracking"), tr("Shift px")};
+    int col = 0;
+    for (auto *spin : {size, tracking, shift}) {
+      form->addWidget(new QLabel(labels[col]), 1, col);
+      form->addWidget(spin, 2, col++);
+    }
+    applyRun =
+        button(adjust, tr("Apply to selected run"), [this] { calibrate(); });
+    auto *train = page(tr("Samples"));
+    auto *note = new QLabel(
+        tr("Only checked text layers and their image crops are saved locally. "
+           "Check the crops for private information before sharing."));
+    note->setWordWrap(true);
+    train->addWidget(note);
+    train->addWidget(count);
+    train->addStretch();
+    button(train, tr("Clear selection"), [this] {
+      for (int i = 0; i < layers->count(); ++i)
+        layers->item(i)->setCheckState(Qt::Unchecked);
+    });
+    save = button(train, tr("Save training sample…"), [this] {
+      const auto path = QFileDialog::getSaveFileName(
+          this, tr("Save training sample…"), "sample.json", "JSON (*.json)");
+      if (!path.isEmpty())
+        saveSample(path.endsWith(".json", Qt::CaseInsensitive)
+                       ? path
+                       : path + ".json");
+    });
+    auto *link = page(tr("Linked edits"));
+    link->addWidget(
+        new QLabel(tr("Replace the entire source text in checked rows")));
+    link->addWidget(value);
+    link->addWidget(follow, 1);
+    auto *actions = new QHBoxLayout;
+    link->addLayout(actions);
+    button(actions, tr("Cancel"), [this] { resetLinks(); });
+    applyLinks = button(actions, tr("Apply"), [this] { linkEdits(); });
+    status->setWordWrap(true);
+    layout->addWidget(status);
+    connect(layers, &QListWidget::currentRowChanged, this,
+            [this] { select(); });
+    connect(layers, &QListWidget::itemChanged, this, [this] { updateCount(); });
+    connect(mode, &QComboBox::currentIndexChanged, this, [this] { render(); });
+    connect(tabs, &QTabWidget::currentChanged, this, [this] { render(); });
+    connect(table, &QTableWidget::currentCellChanged, this,
+            [this] { loadRun(); });
+    connect(value, &QLineEdit::textChanged, this, [this] { updateLinks(); });
+    connect(follow, &QListWidget::itemChanged, this, [this] { updateLinks(); });
+    value->setObjectName("mediumValue");
+    follow->setObjectName("mediumFollow");
+    shift->setObjectName("mediumShift");
+    applyRun->setObjectName("mediumApplyRun");
+    applyLinks->setObjectName("mediumApplyLinks");
+    auto *timer = new QTimer(this);
+    connect(timer, &QTimer::timeout, this, [this] {
+      if (isVisible() && !busy && current && current() != data.session)
+        refresh();
+    });
+    timer->start(350);
+  }
+
+  void refresh() {
+    if (busy)
+      return;
+    std::set<LayerId> keep;
+    for (int i = 0; i < layers->count(); ++i)
+      if (checked(i))
+        keep.insert(data.entries[i].id);
+    const auto old = data.session;
+    data = read();
+    {
+      QSignalBlocker guard(reference);
+      auto last = reference->currentData();
+      reference->clear();
+      reference->addItem(tr("Original"), qulonglong(0));
+      if (data.session != -1) {
+        const auto &doc = source();
+        auto visit = [&](auto &&self, const auto &stack) -> void {
+          for (auto it = stack.rbegin(); it != stack.rend(); ++it) {
+            if (it->kind() == LayerKind::Pixel && !it->pixels().empty() &&
+                std::none_of(data.entries.begin(), data.entries.end(),
+                             [&](const auto &e) { return e.id == it->id(); }))
+              reference->addItem(tr("Original") + " · " +
+                                     QString::fromStdString(it->name()),
+                                 qulonglong(it->id()));
+            self(self, it->children());
+          }
+        };
+        visit(visit, doc.layers());
+        if (old == data.session && reference->findData(last) >= 0)
+          reference->setCurrentIndex(reference->findData(last));
+        else if (reference->count() > 1)
+          reference->setCurrentIndex(reference->count()-1);
+      }
+    }
+    int focus = 0;
+    {
+      QSignalBlocker block(layers);
+      layers->clear();
+      for (const auto &e : data.entries) {
+        if (e.id == data.active)
+          focus = layers->count();
+        auto *l = new QListWidgetItem(e.text.simplified(), layers);
+        l->setCheckState(old == data.session && keep.count(e.id)
+                             ? Qt::Checked
+                             : Qt::Unchecked);
+      }
+    }
+    status->clear();
+    layers->setCurrentRow(layers->count() ? focus : -1);
+    if (!layers->count())
+      select();
+    updateCount();
+  }
+
+private:
+  Input data;
+  bool busy = false;
+  QLabel *summary = new QLabel, *detail = new QLabel, *mixed = new QLabel,
+         *count = new QLabel, *status = new QLabel;
+  QTabWidget *tabs = new QTabWidget;
+  QListWidget *layers = new QListWidget, *follow = new QListWidget;
+  MediumPreview *preview = new MediumPreview;
+  QComboBox *mode = new QComboBox, *reference = new QComboBox;
+  QTableWidget *table = new QTableWidget;
+  QLineEdit *fontName = new QLineEdit, *value = new QLineEdit;
+  QCheckBox *bold = new QCheckBox(tr("Bold"));
+  QDoubleSpinBox *size = new QDoubleSpinBox, *tracking = new QDoubleSpinBox,
+                 *shift = new QDoubleSpinBox;
+  QPushButton *applyRun, *applyLinks, *save;
+  bool valid() const {
+    return current() == data.session && layers->currentRow() >= 0 &&
+           layers->currentRow() < int(data.entries.size());
+  }
+  const Entry &item() const { return data.entries[layers->currentRow()]; }
+  bool checked(int i) const {
+    return layers->item(i)->checkState() == Qt::Checked;
+  }
+  void updateCount() {
+    int n = 0;
+    for (int i = 0; i < layers->count(); ++i)
+      n += checked(i);
+    count->setText(tr("%1 of %2 selected").arg(n).arg(layers->count()));
+    summary->setText(count->text() + "  ·  " + data.title);
+    summary->setToolTip(data.title);
+    save->setEnabled(n > 0);
+  }
+  static QString num(double v) { return QString::number(v, 'g', 9); }
+  void select() {
+    status->clear();
+    table->setRowCount(0);
+    preview->frame = {};
+    preview->clear();
+    mixed->clear();
+    detail->clear();
+    tabs->setTabEnabled(1, valid());
+    tabs->setTabEnabled(3, valid());
+    resetLinks();
+    if (!valid()) {
+      detail->setText(tr("No editable text layers. Try canvas recognition."));
+      return;
+    }
+    const auto &e = item();
+    detail->setText(e.text.left(100) + "\n" +
+                    tr("Position %1, %2  ·  %3 × %4 px")
+                        .arg(e.rect.x())
+                        .arg(e.rect.y())
+                        .arg(e.rect.width())
+                        .arg(e.rect.height()));
+    bool varies = false;
+    for (const auto &r : e.runs) {
+      const int i = table->rowCount();
+      table->insertRow(i);
+      varies |= r.baseline_shift != e.runs.front().baseline_shift;
+      const QStringList cells = {r.text, num(r.size), num(r.tracking),
+                                 num(r.tracking_pixels), num(r.baseline_shift)};
+      for (int j = 0; j < cells.size(); ++j) {
+        auto *c = new QTableWidgetItem(cells[j]);
+        c->setToolTip(cells[j]);
+        table->setItem(i, j, c);
+      }
+    }
+    if (!e.runs.empty()) {
+      const auto &r = e.runs.front();
+      mixed->setText(varies ? tr("Mixed") : num(r.baseline_shift) + " px");
+      detail->setText(detail->text() + "\n\n" + r.family + "  " + r.style +
+                      "  " + num(r.size) + " px\n" + tr("Tracking") + "  " +
+                      num(r.tracking) + "  /  " + num(r.tracking_pixels) +
+                      " px\n" + tr("Shift px") + "  " + mixed->text());
+      table->setCurrentCell(0, 0);
+    }
+    loadRun();
+    render();
+  }
+  void loadRun() {
+    const int i = table->currentRow();
+    applyRun->setEnabled(valid() && i >= 0 && i < int(item().runs.size()));
+    if (!applyRun->isEnabled())
+      return;
+    const auto &r = item().runs[i];
+    fontName->setText(r.family);
+    bold->setChecked(r.bold);
+    size->setValue(r.size);
+    tracking->setValue(r.tracking);
+    shift->setValue(r.baseline_shift);
+  }
+  struct Comparison {
+    QRect rect;
+    QImage original, result, diff;
+  };
+  Comparison compare(const Entry &e) {
+    auto doc = source();
+    const auto area = e.rect.adjusted(-12, -12, 12, 12)
+                          .intersected(QRect(0, 0, doc.width(), doc.height()));
+    if (area.isEmpty() || qint64(area.width()) * area.height() > 16000000)
+      return {};
+    QImage a, b;
+    const auto ref = reference->currentData().toULongLong();
+    if (ref) {
+      const auto *base = std::as_const(doc).find_layer(ref);
+      const auto *target = std::as_const(doc).find_layer(e.id);
+      if (!base || !target)
+        return {};
+      Layer background = *base, text = *target;
+      background.set_visible(true);
+      text.set_visible(true);
+      doc.layers().clear();
+      doc.layers().push_back(std::move(background));
+      a = qimage_from_document_rect(doc, area, true);
+      doc.layers().push_back(std::move(text));
+      b = qimage_from_document_rect(doc, area, true);
+    } else {
+      set_bigbang_view(doc, BigBangView::Original);
+      auto *layer = doc.find_layer(e.id);
+      if (!layer)
+        return {};
+      layer->set_visible(false);
+      a = qimage_from_document_rect(doc, area, true);
+      set_bigbang_view(doc, BigBangView::Edit);
+      doc.find_layer(e.id)->set_visible(true);
+      b = qimage_from_document_rect(doc, area, true);
+    }
+    if (a.isNull() || a.size() != b.size())
+      return {};
+    auto diff = a.copy();
+    QPainter p(&diff);
+    p.setCompositionMode(QPainter::CompositionMode_Difference);
+    p.drawImage(0, 0, b);
+    p.end();
+    return {area, a, b, diff};
+  }
+  void render() {
+    if (!valid() || tabs->currentIndex() != 1)
+      return;
+    auto c = compare(item());
+    QImage img = mode->currentIndex() == 3   ? c.diff
+                 : mode->currentIndex() == 2 ? c.result
+                                             : c.original;
+    if (img.isNull()) {
+      preview->setText(tr("Preview unavailable"));
+      return;
+    }
+    if (mode->currentIndex() == 0) {
+      QPainter p(&img);
+      p.setOpacity(0.5);
+      p.drawImage(0, 0, c.result);
+    }
+    preview->frame = img;
+    preview->updateFrame();
+  }
+  static QString png(const QImage &image) {
+    QByteArray bytes;
+    QBuffer buffer(&bytes);
+    buffer.open(QIODevice::WriteOnly);
+    if (!image.save(&buffer, "PNG"))
+      return {};
+    return QString::fromLatin1(bytes.toBase64());
+  }
+
+public:
+  bool saveSample(const QString &path) {
+    if (!fresh())
+      return false;
+    QJsonArray samples;
+    for (int i = 0; i < layers->count(); ++i) {
+      if (!checked(i))
+        continue;
+      const auto &e = data.entries[i];
+      auto c = compare(e);
+      if (c.original.isNull()) {
+        status->setText(tr("Preview unavailable"));
+        return false;
+      }
+      QJsonArray runs;
+      int offset = 0;
+      for (const auto &r : e.runs) {
+        runs.append(QJsonObject{{"start", offset},
+                                {"length", int(r.text.size())},
+                                {"text", r.text},
+                                {"font", r.family},
+                                {"style", r.style},
+                                {"size", r.size},
+                                {"bold", r.bold},
+                                {"italic", r.italic},
+                                {"color", r.color},
+                                {"tracking", r.tracking},
+                                {"trackingPx", r.tracking_pixels},
+                                {"baselineShift", r.baseline_shift}});
+        offset += r.text.size();
+      }
+      const auto bounds = [](QRect a) {
+        return QJsonArray{a.x(), a.y(), a.width(), a.height()};
+      };
+      samples.append(QJsonObject{
+          {"id", QString::number(e.id)},
+          {"text", e.text},
+          {"runs", runs},
+          {"referenceLayer", reference->currentData().toString()},
+          {"alignment", e.paragraphs.section('\n', 1, 1).section('\t', 2, 2)},
+          {"bounds", bounds(e.rect)},
+          {"paragraphRuns", e.paragraphs},
+          {"crop", bounds(c.rect)},
+          {"originalPng", png(c.original)},
+          {"resultPng", png(c.result)},
+          {"differencePng", png(c.diff)}});
+    }
+    if (samples.isEmpty())
+      return false;
+    const auto bytes =
+        QJsonDocument(QJsonObject{{"schema", "patchy.text-samples/1"},
+                                  {"document", data.title},
+                                  {"width", source().width()},
+                                  {"height", source().height()},
+                                  {"layers", samples}})
+            .toJson(QJsonDocument::Compact);
+    QSaveFile file(path);
+    bool ok = file.open(QIODevice::WriteOnly) &&
+              file.write(bytes) == bytes.size() && file.commit();
+    status->setText(ok ? tr("Sample saved") : file.errorString());
+    return ok;
+  }
+
+private:
+  bool fresh() {
+    if (!valid() || busy)
+      return false;
+    const auto now = read();
+    if (now.session == data.session &&
+        now.entries.size() == data.entries.size() &&
+        std::equal(now.entries.begin(), now.entries.end(), data.entries.begin(),
+                   [](const Entry &a, const Entry &b) {
+                     return a.id == b.id && a.text == b.text &&
+                            a.rect == b.rect && a.paragraphs == b.paragraphs &&
+                            a.raw == b.raw;
+                   }))
+      return true;
+    status->setText(tr("Document changed. Analyze again."));
+    return false;
+  }
+  void apply(const std::vector<LayerId> &ids, const Edit &edit) {
+    if (ids.empty() || !fresh())
+      return;
+    busy = true;
+    const auto changed = commit(ids, edit);
+    busy = false;
+    refresh();
+    status->setText(tr("Updated %1 of %2 layers").arg(changed).arg(ids.size()));
+  }
+  void calibrate() {
+    if (!valid() || table->currentRow() < 0 ||
+        table->currentRow() >= int(item().runs.size()))
+      return;
+    const auto &e = item();
+    int start = 0;
+    for (int i = 0; i < table->currentRow(); ++i)
+      start += e.runs[i].text.size();
+    const auto r = e.runs[table->currentRow()];
+    apply({e.id}, [&](LayerId, QTextEdit &editor) {
+      if (editor.toPlainText() != e.text || r.text.isEmpty())
+        return false;
+      QTextCursor cursor(editor.document());
+      cursor.setPosition(start);
+      cursor.setPosition(start + int(r.text.size()), QTextCursor::KeepAnchor);
+      auto format = cursor.charFormat();
+      const auto family = fontName->text().trimmed();
+      if (!family.isEmpty() && family != r.family) {
+        format.setFontFamilies({family});
+        format.setProperty(kTextDisplayFamilyFormatProperty, family);
+        format.clearProperty(kTextStyleNameFormatProperty);
+      }
+      if (r.bold != bold->isChecked())
+        format.setFontWeight(bold->isChecked() ? QFont::Bold : QFont::Normal);
+      if (std::abs(size->value() - r.size) > 0.00000051) {
+        format.setProperty(kTextExactSizeFormatProperty, size->value());
+        format.setProperty(QTextFormat::FontPixelSize,
+                           qMax(1, qRound(size->value())));
+      }
+      if (std::abs(tracking->value() - r.tracking) > 0.00000051) {
+        format.setProperty(kTextTrackingFormatProperty, tracking->value());
+        format.clearProperty(kTextTrackingPixelsFormatProperty);
+      }
+      refresh_text_format_tracking(format, size->value());
+      format.setProperty(kTextBaselineShiftFormatProperty, shift->value());
+      cursor.setCharFormat(format);
+      return true;
+    });
+  }
+  void resetLinks() {
+    QSignalBlocker guard(follow);
+    follow->clear();
+    if (!valid())
+      return;
+    const auto key = item().text;
+    value->setText(key);
+    for (int i = 0; i < int(data.entries.size()); ++i) {
+      const auto &e = data.entries[i];
+      if (i == layers->currentRow() || key.trimmed().isEmpty() ||
+          e.text.count(key) != 1)
+        continue;
+      auto *row = new QListWidgetItem(follow);
+      row->setData(Qt::UserRole, i);
+      row->setCheckState(Qt::Unchecked);
+    }
+    updateLinks();
+  }
+  void updateLinks() {
+    if (!valid())
+      return;
+    QSignalBlocker guard(follow);
+    int n = 1;
+    for (int i = 0; i < follow->count(); ++i) {
+      auto *row = follow->item(i);
+      const auto text = data.entries[row->data(Qt::UserRole).toInt()].text;
+      const bool on = row->checkState() == Qt::Checked;
+      n += on;
+      row->setText(text + (on ? "  →  " + QString(text).replace(item().text,
+                                                                value->text())
+                              : QString()));
+      row->setToolTip(row->text());
+    }
+    applyLinks->setText(tr("Apply to %1").arg(n));
+    applyLinks->setEnabled(
+        !value->text().isEmpty() && value->text() != item().text &&
+        !item().text.trimmed().isEmpty() && !item().text.contains('\n'));
+  }
+  void linkEdits() {
+    if (!valid())
+      return;
+    std::vector<LayerId> ids{item().id};
+    for (int i = 0; i < follow->count(); ++i) {
+      const auto *row = follow->item(i);
+      if (row->checkState() == Qt::Checked)
+        ids.push_back(data.entries[row->data(Qt::UserRole).toInt()].id);
+    }
+    const auto before = item().text, after = value->text();
+    apply(ids, [&](LayerId, QTextEdit &editor) {
+      const auto pos = editor.toPlainText().indexOf(before);
+      if (pos < 0)
+        return false;
+      if (before.size() == after.size() &&
+          !before.contains(QRegularExpression("[^\\x{20}-\\x{7e}]")) &&
+          !after.contains(QRegularExpression("[^\\x{20}-\\x{7e}]"))) {
+        for (int i = int(before.size()) - 1; i >= 0; --i)
+          if (before[i] != after[i])
+            replace_text_range(*editor.document(), int(pos) + i, 1,
+                               after.mid(i, 1));
+      } else
+        replace_text_range(*editor.document(), int(pos), int(before.size()),
+                           after);
+      return true;
+    });
+  }
+};
+} // namespace patchy::ui

@@ -41,6 +41,8 @@ Related documents:
 
 ## Vectors and typography
 
+- Studio: Ultimate Big Bang inspects text runs, overlays a reference, saves checked samples locally and groups linked edits for undo. Big Bang copies recognized text. OneStep supports cross-document drag and drop.
+
 - **Vector tools**
   - Pen paths and shape layers (Rectangle, Ellipse, Line, Polygon, Custom Shape) with solid, gradient or pattern paint, and editable dash and stroke presets with offsets
   - Rectangles, ellipses, polygons and custom shapes painted straight onto a layer or a mask (Pixels mode) from the same Fill and Stroke controls and the same remembered paints as shape layers: a fill, a stroke or both, in a solid color, a gradient or a pattern, with dashed strokes and saved stroke presets, and inside, center or outside alignment. A pixel shape stays editable (move it, resize it by its handles, change any of its settings) until you click off it, press Enter or switch tools

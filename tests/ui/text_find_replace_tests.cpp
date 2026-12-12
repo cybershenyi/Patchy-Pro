@@ -1,3 +1,11 @@
+#include "ui/medium_bang_panel.hpp"
+#include "ui/theme_manager.hpp"
+#include <QTranslator>
+#include "ui/app_settings.hpp"
+#include <QToolButton>
+#include <QTabBar>
+#include <QFontComboBox>
+#include "ui/text_font_service.hpp"
 // Edit > Find and Replace Text (GitHub issue 804; docs/text-find-replace.md): the matcher, the
 // replace that keeps the formatting around a match, Replace All across text layers as one undo
 // step with locked layers skipped, the script calls for both, and the window.
@@ -606,10 +614,146 @@ void ui_find_replace_text_review_file() {
   CHECK(std::filesystem::exists(path));
 }
 
+void ui_medium_bang_panel() {
+  using namespace patchy::ui;
+  auto settings=app_settings();
+  settings.setValue("studio/oneStepOpen",true);
+  settings.setValue("studio/oneStepThumbnailMode",0);
+  settings.remove("studio/workspaces");
+  settings.remove("studio/dockLayout5");
+  settings.remove("studio/dockTabOrder");
+  settings.sync();
+  MainWindow window;
+  patchy::test::ui::show_window_empty(window);
+  auto* picker=window.findChild<QFontComboBox*>("textFontCombo");
+  CHECK(picker);
+  qInfo()<<"Default font"<<picker->currentFont().family()<<default_text_family();
+  CHECK(picker->currentFont().family()==default_text_family());
+  run_script(window,QStringLiteral(R"JS(
+    var d=app.newDocument(600,400);
+    d.addTextLayer('12:57',{font:'Arial',size:32,x:40,y:50}).name='Source';
+    d.addTextLayer('A 12:57 B',{font:'Arial',size:32,x:40,y:110}).name='Target';
+    d.addTextLayer('X 12:57',{font:'Arial',size:32,x:40,y:180}).name='Other';
+  )JS"));
+  window.resize(1550,960);
+  patchy::test::ui::process_events_for(350);
+  int groups=0;
+  for (auto* bar : window.findChildren<QTabBar*>("studioTitleTabs")) {
+    if(bar->count()>1&&bar->isVisible()&&window.rect().contains(bar->mapTo(&window,bar->rect().center()))){
+      qInfo()<<"First dock tab"<<bar->tabText(0)<<bar->currentIndex()<<bar->tabData(0);
+      CHECK(bar->currentIndex()==0);
+      if(bar->count()==3)CHECK(bar->tabData(0)=="customCharacterDock"||bar->tabData(0)=="studio.layersDock");
+      ++groups;
+    }
+  }
+  CHECK(groups>=2);
+  for (const auto& key: {"channelCutoutButton","toolbarChannelCutout","studioOcrClipboard","studioOneStep"}){
+    auto* button=window.findChild<QToolButton*>(key);
+    CHECK(button&&!button->icon().isNull());
+  }
+  auto* action=window.findChild<QAction*>("mediumBangAction");
+  CHECK(action);
+  QTranslator translator;
+  CHECK(translator.load("translations/patchy_zh_CN.qm"));
+  QApplication::installTranslator(&translator);
+  action->trigger();
+  auto* dock=static_cast<MediumBangPanel*>(window.findChild<QDockWidget*>("mediumBangPanel"));
+  CHECK(dock);
+  auto* list=dock->findChild<QListWidget*>("mediumLayers");
+  CHECK(list->count()==3);
+  list->setCurrentItem(list->findItems("12:57",Qt::MatchExactly).first());
+  auto* tabs=dock->findChild<QTabWidget*>();
+  tabs->setCurrentIndex(3);
+  auto* followers=dock->findChild<QListWidget*>("mediumFollow");
+  CHECK(followers->count()==2);
+  followers->findItems("A ",Qt::MatchStartsWith).first()->setCheckState(Qt::Checked);
+  dock->findChild<QLineEdit*>("mediumValue")->setText("11:57");
+  dock->findChild<QPushButton*>("mediumApplyLinks")->click();
+  CHECK(layer_text(window,"Source")=="11:57");
+  CHECK(layer_text(window,"Target")=="A 11:57 B");
+  CHECK(layer_text(window,"Other")=="X 12:57");
+  MainWindowTestAccess::undo(window);
+  CHECK(layer_text(window,"Source")=="12:57");
+  CHECK(layer_text(window,"Target")=="A 12:57 B");
+  MainWindowTestAccess::redo(window);
+  CHECK(layer_text(window,"Source")=="11:57");
+  CHECK(layer_text(window,"Target")=="A 11:57 B");
+  auto path=qEnvironmentVariable("PATCHY_MEDIUM_FIXTURE");
+  if(path.isEmpty())return;
+  window.add_document_session(patchy::psd::DocumentIo::read_file(std::filesystem::path(path.toStdU16String())),"Sample");
+  window.resize(1440,900);
+  dock->refresh();
+  auto matches=list->findItems("10:57:01",Qt::MatchExactly);
+  CHECK(matches.size()==1);
+  list->setCurrentItem(matches.first());
+  matches.first()->setCheckState(Qt::Checked);
+  const auto out=qEnvironmentVariable("PATCHY_MEDIUM_OUTPUT");
+  auto* ref=dock->findChild<QComboBox*>("mediumReference");
+  CHECK(ref->count()>1);
+  for(int i=1;i<ref->count();++i){
+    ref->setCurrentIndex(i);
+    CHECK(dock->saveSample(out+QString("/ref-%1.json").arg(i)));
+  }
+  ref->setCurrentIndex(ref->count()-1);
+  CHECK(dock->saveSample(out+"/sample.json"));
+  QFile file(out+"/sample.json");CHECK(file.open(QIODevice::ReadOnly));
+  const auto samples=QJsonDocument::fromJson(file.readAll()).object()["layers"].toArray();
+  CHECK(samples.size()==1);
+  const auto runs=samples[0].toObject()["runs"].toArray();
+  CHECK(runs.size()==5);
+  for(int i=0;i<5;++i){
+    auto run=runs[i].toObject();
+    CHECK(std::abs(run["baselineShift"].toDouble()-(i%2?5.969312:0.))<0.00001);
+    CHECK(run["tracking"].toDouble()==10.);
+    CHECK(std::abs(run["trackingPx"].toDouble()-0.63998193)<0.00001);
+  }
+  for(bool dark:{true,false}){
+    ThemeManager::instance().set_preference(dark?ColorSchemePreference::Dark:ColorSchemePreference::Light,false);
+    auto* cycle=window.findChild<QToolButton*>("oneStepCycleLayout");
+    auto* title=window.findChild<QLabel*>("oneStepTitle");
+    CHECK(cycle&&title);
+    for(int next:{2,3,0}){
+      cycle->click();
+      patchy::test::ui::process_events_for(420);
+      CHECK(app_settings().value("studio/oneStepThumbnailMode").toInt()==next);
+      CHECK(!title->geometry().intersects(cycle->geometry()));
+      qInfo()<<"OneStep"<<next<<title->text()<<title->font()<<title->width()<<title->fontMetrics().horizontalAdvance(title->text())<<cycle->geometry();
+      CHECK(title->fontMetrics().horizontalAdvance(title->text())<=title->width());
+      CHECK(cycle->parentWidget()->grab(QRect(0,0,cycle->parentWidget()->width(),36)).save(out+QString("/switch-%1-%2.png").arg(dark).arg(next)));
+    }
+    for(bool floating:{true,false}){
+      dock->setFloating(floating);
+      dock->show();dock->raise();
+      for(int j=0;j<4;++j){
+        tabs->setCurrentIndex(j);QApplication::processEvents();
+        if(j==1){
+          auto* layerButton=window.findChild<QToolButton*>("channelCutoutButton");
+          auto* topButton=window.findChild<QToolButton*>("toolbarChannelCutout");
+          CHECK(layerButton->parentWidget()->grab().save(out+QString("/layer-%1.png").arg(dark)));
+          CHECK(topButton->parentWidget()->grab().save(out+QString("/top-%1.png").arg(dark)));
+        }
+        CHECK(dock->grab().save(out+QString("/%1-%2-%3.png").arg(dark).arg(floating).arg(j)));
+      }
+    }
+  }
+  QApplication::removeTranslator(&translator);
+  tabs->setCurrentIndex(1);
+  dock->findChild<QTableWidget*>()->setCurrentCell(1,0);
+  dock->findChild<QDoubleSpinBox*>("mediumShift")->setValue(4.);
+  dock->findChild<QPushButton*>("mediumApplyRun")->click();
+  CHECK(dock->saveSample(out+"/adjusted.json"));
+  QFile adjusted(out+"/adjusted.json");CHECK(adjusted.open(QIODevice::ReadOnly));
+  const auto changed=QJsonDocument::fromJson(adjusted.readAll()).object()["layers"].toArray()[0].toObject()["runs"].toArray();
+  CHECK(changed.size()==5);
+  CHECK(std::abs(changed[1].toObject()["baselineShift"].toDouble()-4.)<0.00001);
+  CHECK(std::abs(changed[3].toObject()["baselineShift"].toDouble()-5.969312)<0.00001);
+}
+
 }  // namespace
 
 std::vector<patchy::test::TestCase> text_find_replace_tests() {
   return {
+      {"ui_medium_bang_panel", ui_medium_bang_panel},
       {"ui_find_text_matches_case_words_and_unicode", ui_find_text_matches_case_words_and_unicode},
       {"ui_replace_text_matches_keeps_run_formatting", ui_replace_text_matches_keeps_run_formatting},
       {"ui_script_replace_text_keeps_runs_and_skips_locked_layers",

@@ -17416,8 +17416,8 @@ Download only artwork you have permission to use. Continuing downloads, validate
         <translation>סגירת מסמך</translation>
     </message>
     <message>
-        <source>OneDrag</source>
-        <translation>OneDrag</translation>
+        <source>OneStep</source>
+        <translation>OneStep</translation>
     </message>
     <message>
         <source>Drag layers between PSDs</source>
@@ -17428,8 +17428,8 @@ Download only artwork you have permission to use. Continuing downloads, validate
         <translation>Recognize and edit text on the canvas</translation>
     </message>
     <message>
-        <source>Remove from OneDrag</source>
-        <translation>הסרה מ־OneDrag</translation>
+        <source>Remove from OneStep</source>
+        <translation>הסרה מ־OneStep</translation>
     </message>
     <message>
         <source>Some PDF text used a font with no Unicode mapping and could not be recovered as text (%1).</source>
@@ -17572,12 +17572,12 @@ Each item&apos;s own View setting still applies.</source>
 ההגדרה של כל פריט בתפריט תצוגה עדיין חלה.</translation>
     </message>
     <message>
-        <source>Medium Bang</source>
-        <translation>Medium Bang</translation>
+        <source>Ultimate Big Bang</source>
+        <translation>Ultimate Big Bang</translation>
     </message>
     <message>
-        <source>Small Bang</source>
-        <translation>Small Bang</translation>
+        <source>Big Bang</source>
+        <translation>Big Bang</translation>
     </message>
 </context>
 <context>
@@ -39957,7 +39957,14 @@ Y: %2
     </message>
     <message numerus="yes">
         <source>%n recovery file(s) were set aside because the last launch stopped while opening them; the copies are in %1</source>
-        <translation><numerusform>%n recovery file(s) were set aside because the last launch stopped while opening them; the copies are in %1</numerusform><numerusform>%n recovery file(s) were set aside because the last launch stopped while opening them; the copies are in %1</numerusform></translation>
+        <translation>
+            <numerusform>%n recovery file(s) were set aside because the last launch stopped while opening them; the copies are in %1</numerusform>
+            <numerusform>%n recovery file(s) were set aside because the last launch stopped while opening them; the copies are in %1</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Ultimate Big Bang</source>
+        <translation>Ultimate Big Bang</translation>
     </message>
 </context>
 <context>
@@ -40107,6 +40114,145 @@ Y: %2
     <message>
         <source>%1 is too old for this version of Patchy; update it</source>
         <translation>%1 ישן מדי לגרסה הזו של Patchy; יש לעדכן אותו</translation>
+    </message>
+</context>
+<context>
+    <name>patchy::ui::MediumBangPanel</name>
+    <message>
+        <source>Ultimate Big Bang</source>
+        <translation>Ultimate Big Bang</translation>
+    </message>
+    <message>
+        <source>Analyze again</source>
+        <translation>ניתוח מחדש</translation>
+    </message>
+    <message>
+        <source>Analysis</source>
+        <translation>ניתוח</translation>
+    </message>
+    <message>
+        <source>Locate layer</source>
+        <translation>איתור שכבה</translation>
+    </message>
+    <message>
+        <source>Recognize text on canvas</source>
+        <translation>זיהוי טקסט בבד</translation>
+    </message>
+    <message>
+        <source>Calibrate</source>
+        <translation>כיול</translation>
+    </message>
+    <message>
+        <source>Overlay</source>
+        <translation>שכבות</translation>
+    </message>
+    <message>
+        <source>Original</source>
+        <translation>מקור</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>תוצאה</translation>
+    </message>
+    <message>
+        <source>Difference</source>
+        <translation>הפרש</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>טקסט</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>גודל</translation>
+    </message>
+    <message>
+        <source>Tracking</source>
+        <translation>ריווח</translation>
+    </message>
+    <message>
+        <source>Gap px</source>
+        <translation>מרווח px</translation>
+    </message>
+    <message>
+        <source>Shift px</source>
+        <translation>היסט px</translation>
+    </message>
+    <message>
+        <source>Apply to selected run</source>
+        <translation>החלה על הקטע הנבחר</translation>
+    </message>
+    <message>
+        <source>Samples</source>
+        <translation>דוגמאות</translation>
+    </message>
+    <message>
+        <source>Only checked text layers and their image crops are saved locally. Check the crops for private information before sharing.</source>
+        <translation>רק שכבות הטקסט המסומנות וחלקי התמונה שלהן יישמרו מקומית. יש לבדוק מידע פרטי לפני שיתוף.</translation>
+    </message>
+    <message>
+        <source>Clear selection</source>
+        <translation>ניקוי בחירה</translation>
+    </message>
+    <message>
+        <source>Save training sample…</source>
+        <translation>שמירת דוגמה לאימון…</translation>
+    </message>
+    <message>
+        <source>Linked edits</source>
+        <translation>קישור</translation>
+    </message>
+    <message>
+        <source>Replace the entire source text in checked rows</source>
+        <translation>החלפת טקסט המקור בשורות המסומנות</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>ביטול</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>החלה</translation>
+    </message>
+    <message>
+        <source>Bold</source>
+        <translation>מודגש</translation>
+    </message>
+    <message>
+        <source>%1 of %2 selected</source>
+        <translation>נבחרו %1 מתוך %2</translation>
+    </message>
+    <message>
+        <source>No editable text layers. Try canvas recognition.</source>
+        <translation>אין טקסט לעריכה. אפשר לנסות זיהוי טקסט.</translation>
+    </message>
+    <message>
+        <source>Position %1, %2  ·  %3 × %4 px</source>
+        <translation>מיקום %1, %2  ·  %3 × %4 px</translation>
+    </message>
+    <message>
+        <source>Mixed</source>
+        <translation>מעורב</translation>
+    </message>
+    <message>
+        <source>Preview unavailable</source>
+        <translation>אין תצוגה מקדימה</translation>
+    </message>
+    <message>
+        <source>Sample saved</source>
+        <translation>הדוגמה נשמרה</translation>
+    </message>
+    <message>
+        <source>Document changed. Analyze again.</source>
+        <translation>המסמך השתנה. יש לנתח שוב.</translation>
+    </message>
+    <message>
+        <source>Updated %1 of %2 layers</source>
+        <translation>עודכנו %1 מתוך %2 שכבות</translation>
+    </message>
+    <message>
+        <source>Apply to %1</source>
+        <translation>החלה על %1</translation>
     </message>
 </context>
 <context>

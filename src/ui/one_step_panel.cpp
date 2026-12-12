@@ -49,6 +49,38 @@ constexpr int kCardBottom = 7;
 constexpr int kHeaderHeight = 32;
 constexpr int kSmallPreviewHeight = 53;
 
+int next_thumbnail_mode(int mode) {
+  return mode == kLargeSingleColumn ? kSmallSingleColumn
+       : mode == kSmallSingleColumn ? kLargeTwoColumns : kLargeSingleColumn;
+}
+
+class ThumbnailSwitch final : public QToolButton {
+public:
+  explicit ThumbnailSwitch(QWidget* parent) : QToolButton(parent) {
+    setObjectName("oneStepCycleLayout");
+    setAutoRaise(true);
+    setFixedSize(26,26);
+    setCursor(Qt::PointingHandCursor);
+    set_themed_style(*this, "QToolButton {border:0; padding:0; min-width:0; min-height:0; border-radius:5px;background:transparent;}"
+                            "QToolButton:hover{background:@list_row_hover_bg;} QToolButton:pressed{background:@accent;}");
+  }
+  void paintEvent(QPaintEvent* event) override {
+    QToolButton::paintEvent(event);
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing);
+    auto ink=theme().text_primary;
+    if(!isEnabled()) ink=theme().text_disabled;
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(ink);
+    const auto mode=parentWidget()->property("thumbnailMode").toInt();
+    const int columns=mode==kLargeTwoColumns?2:1;
+    const int rows=mode==kSmallSingleColumn?3:2;
+    const qreal w=(16.-(columns-1)*2)/columns, h=(16.-(rows-1)*2)/rows;
+    for(int y=0;y<rows;y++)for(int x=0;x<columns;x++)
+      painter.drawRoundedRect(QRectF(5+x*(w+2),5+y*(h+2),w,h),1.2,1.2);
+  }
+};
+
 bool is_two_column(const QObject& view) {
   return view.property("thumbnailMode").toInt() == kLargeTwoColumns;
 }
@@ -148,10 +180,15 @@ QRect home_rect_with_project_sidebar(const QTabWidget& tabs) {
 
 OneStepPanel::OneStepPanel(QTabWidget* tabs) : QListWidget(tabs), tabs_(tabs), slide_(new QPropertyAnimation(this,"pos",this)), width_slide_(new QPropertyAnimation(this,"size",this)) {
   setObjectName("studioOneStepProjects");
-  setAccessibleName(QObject::tr("OneDrag"));
+  setAccessibleName(QObject::tr("OneStep"));
   set_themed_style(*this, "QListWidget#studioOneStepProjects {background:@panel_bg;"
                           "border:0;border-right:1px solid @panel_card_border;}");
   title_ = new QLabel(this);
+  title_->setObjectName("oneStepTitle");
+  auto* cycle = new ThumbnailSwitch(this);
+  connect(cycle,&QToolButton::clicked,this,[this]{
+    set_thumbnail_mode(next_thumbnail_mode(property("thumbnailMode").toInt()),true);
+  });
   set_themed_style(*title_, "color:@text_primary; background:transparent;font-weight:600;");
   close_button_ = new QToolButton(this);
   close_button_->setObjectName("oneStepClose");
@@ -201,7 +238,7 @@ OneStepPanel::OneStepPanel(QTabWidget* tabs) : QListWidget(tabs), tabs_(tabs), s
       close->setObjectName(QStringLiteral("oneStepCloseDocumentAction"));
       connect(close, &QAction::triggered, this, [this, id] { request_document_close(id); });
     }
-    auto* hide=card ? menu.addAction(QObject::tr("Remove from OneDrag")) : nullptr;
+    auto* hide=card ? menu.addAction(QObject::tr("Remove from OneStep")) : nullptr;
     auto* restore=excluded_.isEmpty() ? nullptr : menu.addAction(zh ? QStringLiteral("显示已移除的工程") : QStringLiteral("Restore hidden projects"));
     if (menu.isEmpty()) return;
     if (hide) connect(hide,&QAction::triggered,this,[this,id] { excluded_.insert(id); sync(); });
@@ -263,6 +300,7 @@ void OneStepPanel::set_thumbnail_mode(int mode,bool user) {
   if (mode != kSmallSingleColumn && mode != kLargeTwoColumns) mode = kLargeSingleColumn;
   setProperty("thumbnailMode", mode);
   setProperty("compact", mode == kSmallSingleColumn);
+  layoutCredit();
   setFlow(mode == kLargeTwoColumns ? QListView::LeftToRight : QListView::TopToBottom);
   setWrapping(mode == kLargeTwoColumns);
   setResizeMode(QListView::Adjust);
@@ -288,8 +326,21 @@ void OneStepPanel::layoutCredit() {
   if (!credit_) return;
   const bool zh=LocalizationManager::instance().current_language().startsWith("zh");
   const auto credit = QObject::tr("Inspired by SmartisanOS");
-  constexpr int side = 8, credit_side = 2, top = 6, bottom = 7, credit_gap = 12;
-  const int width = std::max(1, this->width() - 2 * side);
+  const int side = this->width() <= kSmallSidebarWidth ? 4 : 8;
+  constexpr int credit_side = 2, top = 6, bottom = 7, credit_gap = 12;
+  auto* cycle=findChild<QToolButton*>("oneStepCycleLayout",Qt::FindDirectChildrenOnly);
+  if(!cycle)return;
+  cycle->move(this->width()-cycle->width()-4,(kHeaderHeight-cycle->height())/2);
+  const int mode=property("thumbnailMode").toInt();
+  const auto label=[zh](int layout) {
+    if(layout==kLargeTwoColumns)return QObject::tr("Large two columns");
+    if(layout==kSmallSingleColumn)return zh?QStringLiteral("小图单列"):QStringLiteral("Small single column");
+    return zh?QStringLiteral("大图单列"):QStringLiteral("Large single column");
+  };
+  cycle->setToolTip(label(mode)+" → "+label(next_thumbnail_mode(mode)));
+  cycle->setAccessibleName(cycle->toolTip());
+  cycle->update();
+  const int width=std::max(1,cycle->x()-side-2);
   const int credit_width = std::max(1, this->width() - 2 * credit_side);
   credit_->ensurePolished();
   const int text_height = credit_->fontMetrics().height();
@@ -301,13 +352,17 @@ void OneStepPanel::layoutCredit() {
   close_button_->move((this->width() - close_button_->width()) / 2,
                       height() - footer + top);
   title_->setGeometry(side, 0, width, kHeaderHeight);
-  title_->setText(QObject::tr("OneDrag"));
+  title_->setText(QObject::tr("OneStep"));
   auto title_font = font();
-  title_font.setBold(true);
+  title_font.setWeight(QFont::DemiBold);
   const int base_pixels = QFontInfo(title_font).pixelSize();
   const int text_width = QFontMetrics(title_font).horizontalAdvance(title_->text());
-  if (text_width > width)
-    title_font.setPixelSize(std::max(8, base_pixels * width / text_width));
+  if (text_width > width - 2) {
+    int px=std::max(8,base_pixels * (width-2) / text_width);
+    title_font.setPixelSize(px);
+    while(px>8 && QFontMetrics(title_font).horizontalAdvance(title_->text())>width)
+      title_font.setPixelSize(--px);
+  }
   if (title_->font() != title_font) title_->setFont(title_font);
   if (viewportMargins().top() != kHeaderHeight || viewportMargins().bottom() != footer)
     setViewportMargins(0, kHeaderHeight, 0, footer);

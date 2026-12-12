@@ -985,6 +985,7 @@ void MainWindow::create_action_panel() {
     columns->restoreCollapsed();
   } else if (preset == "author") {
     setProperty("studioSizeOnDocumentOpen", true);
+    setProperty("studioFirstTabsPending", true);
   } else {
     arrange_studio_workspace(preset);
   }

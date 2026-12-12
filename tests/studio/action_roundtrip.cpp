@@ -1237,7 +1237,7 @@ public:
     auto* step_button=w.findChild<QToolButton*>("studioOneStep");
     const auto icon=step_button->icon().pixmap({144,144});
     require(!icon.isNull() && step_button->toolButtonStyle() == Qt::ToolButtonIconOnly &&
-            step_button->text() == "OneDrag", "OneDrag has an icon and name in compact mode");
+            step_button->text() == "OneStep", "OneStep has an icon and name in compact mode");
     if (!capture.isEmpty()) icon.save(capture+"/OneStep.png");
     click_at(ref,QEvent::MouseButtonPress,ref->mapToGlobal(ref->rect().center()));
     click_at(ref,QEvent::MouseButtonRelease,ref->mapToGlobal(ref->rect().center()));
@@ -1754,18 +1754,18 @@ public:
     require(wait([&] {
       strip = w.findChild<QListWidget*>("studioOneStepProjects");
       return strip && strip->count() == 2 && strip->isVisible() && strip->x() == 0;
-    }), "OneDrag shows two PSD test documents");
+    }), "OneStep shows two PSD test documents");
     const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
-    require(step->text() == "OneDrag", "OneDrag visible label");
-    require(small->text() == (zh ? QStringLiteral("小爆炸") : QStringLiteral("Big Bang")), "small OCR visible label");
-    require(mid->text() == (zh ? QStringLiteral("中爆炸") : QStringLiteral("Ultimate Big Bang")), "whole-image OCR visible label");
+    require(step->text() == "OneStep", "OneStep visible label");
+    require(small->text() == (zh ? QStringLiteral("大爆炸") : QStringLiteral("Big Bang")), "small OCR visible label");
+    require(mid->text() == (zh ? QStringLiteral("究极大爆炸") : QStringLiteral("Ultimate Big Bang")), "whole-image OCR visible label");
     if (zh) {
       require(step->toolTip().contains(QStringLiteral("跨 PSD 拖图层")) &&
               small->toolTip().contains(QStringLiteral("识别选区文字")) &&
               mid->toolTip().contains(QStringLiteral("扫描整图，点选文字生成可编辑图层")), "Chinese tooltips match the requested descriptions");
     }
     const auto capture = qEnvironmentVariable("PATCHY_STUDIO_RENDER_DIR");
-    if (!capture.isEmpty()) require(w.grab().save(capture + "/renamed-toolbar.png"), "capture renamed toolbar and OneDrag");
+    if (!capture.isEmpty()) require(w.grab().save(capture + "/renamed-toolbar.png"), "capture renamed toolbar and OneStep");
     auto* target_item = strip->item(0);
     if (target_item->data(Qt::UserRole).toLongLong() != dest_id) target_item = strip->item(1);
     require(target_item->data(Qt::UserRole).toLongLong() == dest_id, "distinguish destination PSD by session");
@@ -1777,10 +1777,10 @@ public:
     QApplication::sendEvent(strip->viewport(), &enter);
     QDropEvent drop(QPointF(target), Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
     QApplication::sendEvent(strip->viewport(), &drop);
-    require(wait([&] { return w.session().session_id == dest_id && w.document().layers().size() == 2; }), "OneDrag copies a layer into another PSD");
+    require(wait([&] { return w.session().session_id == dest_id && w.document().layers().size() == 2; }), "OneStep copies a layer into another PSD");
     const auto saved = dir + "/onedrag-destination.psd";
     require(w.save_document_to_path(saved) && psd::DocumentIo::read_file(saved.toStdString()).layers().size() == 2,
-            "OneDrag copied layer survives PSD reopen");
+            "OneStep copied layer survives PSD reopen");
     if (!capture.isEmpty()) {
       QTimer::singleShot(60, strip, [capture] {
         if (auto* popup = qobject_cast<QMenu*>(QApplication::activePopupWidget())) {
@@ -1790,7 +1790,7 @@ public:
       });
       strip->customContextMenuRequested(strip->visualItemRect(strip->item(0)).center());
     }
-    std::cout << "PASS OneDrag cross-PSD layer drop and PSD reopen" << std::endl;
+    std::cout << "PASS OneStep cross-PSD layer drop and PSD reopen" << std::endl;
     auto* active_source = w.session_with_id(source_id);
     require(active_source != nullptr, "source PSD remains open");
     w.activate_document_session(*active_source);
@@ -1809,8 +1809,8 @@ public:
     require(text.contains("Garden Lantern", Qt::CaseInsensitive), "small OCR recognizes words inside the selection");
     if (!capture.isEmpty()) require(dock->grab().save(capture + "/small-bang.png"), "capture small OCR title");
     std::cout << (text.contains("Mountain Cabin", Qt::CaseInsensitive)
-        ? "FINDING Small Bang also reads words outside the selection"
-        : "PASS Small Bang excludes the words outside the selection") << std::endl;
+        ? "FINDING Big Bang also reads words outside the selection"
+        : "PASS Big Bang excludes the words outside the selection") << std::endl;
     dock->hide();
     canvas->clear_selection();
     w.activate_tool(CanvasTool::Move);
@@ -1827,7 +1827,7 @@ public:
     require(wait([&] { return w.document().layers().size() > before && canvas->findChild<QTextEdit*>("inlineTextEditor"); }),
             "double-click selects OCR text and creates an editable text layer");
     if (!capture.isEmpty()) require(w.grab().save(capture + "/medium-bang-edit.png"), "capture whole-image OCR editing");
-    std::cout << "PASS Medium Bang whole-image OCR and editable text layer" << std::endl;
+    std::cout << "PASS Ultimate Big Bang whole-image OCR and editable text layer" << std::endl;
   }
 
   static void check_ocr_bursts() {
@@ -4481,7 +4481,7 @@ public:
           }
           const auto labels = list->findChildren<QLabel*>(QString(), Qt::FindDirectChildrenOnly);
           const auto title = std::find_if(labels.begin(), labels.end(),
-                                          [](const QLabel* label){ return label->text() == "OneDrag"; });
+                                          [](const QLabel* label){ return label->text() == "OneStep"; });
           require(title != labels.end() && (*title)->fontMetrics().horizontalAdvance((*title)->text()) <= (*title)->width(),
                   "OneStep title fits the selected sidebar width");
         }

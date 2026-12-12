@@ -15333,17 +15333,16 @@ void MainWindow::relayout_text_editor(QTextEdit* editor, bool /*allow_point_auto
       return layout_document != nullptr ? text_editor_line_geometry(*editor, *layout_document).bounding_rect()
                                         : QRectF();
     };
-    std::optional<QRectF> floor_font_layout;
-    if (static_cast<double>(document_text_size) * zoom < 8.0) {
-      if (const auto bounds = glyph_layout_bounds(); bounds.isValid() && bounds.width() > 0.0) {
-        floor_font_layout = bounds;
-      }
-    }
-    const auto content_width =
-        (floor_font_layout.has_value() ? static_cast<int>(std::ceil(floor_font_layout->right() * zoom))
-                                       : static_cast<int>(std::ceil(editor->document()->idealWidth()))) +
-        6;
-    width = std::max(editor->toPlainText().isEmpty() ? width_floor : 1, content_width);
+    // Mixed-script spacing is applied only to the shaped render copy. The
+    // editable document's idealWidth therefore misses every Han/Latin gap.
+    // Use the same bounds as hit testing, including at fractional zoom.
+    const auto layout_bounds = glyph_layout_bounds();
+    const bool font_at_floor = static_cast<double>(document_text_size) * zoom < 8.0 &&
+                               layout_bounds.isValid() && layout_bounds.width() > 0.0;
+    int content_width = font_at_floor ? 0 : qCeil(editor->document()->idealWidth());
+    if (layout_bounds.isValid() && layout_bounds.width() > 0.0)
+      content_width = std::max(content_width, qCeil(layout_bounds.right() * zoom));
+    width = std::max(editor->toPlainText().isEmpty() ? width_floor : 1, content_width + 6);
     document_editor_width = std::max(1, static_cast<int>(std::ceil(width / zoom)));
     editor->setProperty("patchy.documentTextWidth", document_editor_width);
     editor->document()->setTextWidth(width);
@@ -15354,8 +15353,8 @@ void MainWindow::relayout_text_editor(QTextEdit* editor, bool /*allow_point_auto
     // session instead.
     auto text_height = std::max(
         height_floor,
-        floor_font_layout.has_value() ? 0 : static_cast<int>(std::ceil(editor->document()->size().height())) + 2);
-    if (const auto layout_bounds = glyph_layout_bounds(); layout_bounds.isValid() && layout_bounds.height() > 0.0) {
+        font_at_floor ? 0 : static_cast<int>(std::ceil(editor->document()->size().height())) + 2);
+    if (layout_bounds.isValid() && layout_bounds.height() > 0.0) {
       text_height = std::max(text_height, static_cast<int>(std::ceil(layout_bounds.bottom() * zoom)) + 2);
     }
     const auto minimum_height = std::max(

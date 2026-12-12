@@ -3,6 +3,8 @@
 #include "ui/brush_tip_picker.hpp"
 #include "core/brush_tip.hpp"
 #include <QMouseEvent>
+#include <QApplication>
+#include <QKeyEvent>
 #include <QCheckBox>
 #include <QSpinBox>
 #include <QPainter>
@@ -91,25 +93,13 @@ namespace patchy::ui {
 
 namespace {
 
-// Forward mouse-wheel events from the cutout preview into a zoom callback. No Q_OBJECT needed:
-// overriding the virtual eventFilter is enough, so this stays free of an extra .moc step.
-class WheelZoomFilter final : public QObject {
+// The last slider or button may still own focus when Space is pressed.
+class CutoutInput final : public QObject {
  public:
-  std::function<bool(QEvent*)> draw;
-  WheelZoomFilter(QObject* parent, std::function<void(int)> on_zoom)
-      : QObject(parent), on_zoom_(std::move(on_zoom)) {}
- protected:
-  bool eventFilter(QObject* watched, QEvent* event) override {
-    if (draw && draw(event)) return true;
-    if (event->type() == QEvent::Wheel) {
-      const auto* wheel = static_cast<const QWheelEvent*>(event);
-      if (on_zoom_) on_zoom_(wheel->angleDelta().y() > 0 ? 1 : -1);
-      return true;
-    }
-    return QObject::eventFilter(watched, event);
+  std::function<bool(QObject*, QEvent*)> handle;
+  bool eventFilter(QObject* target, QEvent* event) override {
+    return handle(target, event);
   }
- private:
-  std::function<void(int)> on_zoom_;
 };
 
 std::uint8_t white_backed_component(std::uint8_t component, std::uint8_t alpha) {
@@ -208,7 +198,7 @@ enum class CutoutView { Source, Transparent, Mask };
 // pixels; the transparent pane shows those pixels over a checkerboard with the cutout alpha
 // applied; the mask pane shows white=kept / black=removed.
 [[nodiscard]] QImage cutout_render_view(const PixelBuffer& source_rgba, const std::vector<std::uint8_t>& alpha,
-                                        CutoutView view, QSize viewport, double zoom,
+                                        CutoutView view, QSize viewport, double zoom, QPoint offset,
                                         const std::optional<QColor>& fill_color = std::nullopt) {
   if (source_rgba.empty() || viewport.isEmpty()) {
     return {};
@@ -217,18 +207,16 @@ enum class CutoutView { Source, Transparent, Mask };
   out.fill(QColor(58, 58, 58));
   const int w = std::max(1, static_cast<int>(std::lround(source_rgba.width() * zoom)));
   const int h = std::max(1, static_cast<int>(std::lround(source_rgba.height() * zoom)));
-  const int ox = (viewport.width() - w) / 2;
-  const int oy = (viewport.height() - h) / 2;
+  const int ox = (viewport.width() - w) / 2 + offset.x();
+  const int oy = (viewport.height() - h) / 2 + offset.y();
   const auto checker = [](int x, int y) { return ((x / 8) + (y / 8)) % 2 == 0 ? QColor(220, 220, 220) : QColor(160, 160, 160); };
   const auto* src = source_rgba.data().data();
-  for (int y = 0; y < h; ++y) {
+  for (int y = std::max(0,-oy); y < std::min(h,viewport.height()-oy); ++y) {
     const int dy = oy + y;
-    if (dy < 0 || dy >= viewport.height()) continue;
     const int sy = std::min(source_rgba.height() - 1, y * source_rgba.height() / h);
     const auto* row = src + static_cast<std::size_t>(sy) * static_cast<std::size_t>(source_rgba.width()) * 4U;
-    for (int x = 0; x < w; ++x) {
+    for (int x = std::max(0,-ox); x < std::min(w,viewport.width()-ox); ++x) {
       const int dx = ox + x;
-      if (dx < 0 || dx >= viewport.width()) continue;
       const int sx = std::min(source_rgba.width() - 1, x * source_rgba.width() / w);
       const std::size_t si = static_cast<std::size_t>(sy) * static_cast<std::size_t>(source_rgba.width()) +
                              static_cast<std::size_t>(sx);
@@ -1404,6 +1392,7 @@ void MainWindow::one_click_channel_cutout() {
   preview->setObjectName(QStringLiteral("channelCutoutPreview"));
   preview->setAlignment(Qt::AlignCenter);
   preview->setMinimumSize(360, 260);
+  preview->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Ignored);
   preview->setStyleSheet(QStringLiteral("background:#3a3a3a; border:1px solid #555;"));
   left->addWidget(preview, 1);
   auto* zoom_row = new QHBoxLayout();
@@ -1602,29 +1591,44 @@ void MainWindow::one_click_channel_cutout() {
     }
     return painted;
   };
+  // Panning only resamples the visible region. Cache the mask and the
+  // composited repair pixels until a level, channel or stroke changes.
+  QPoint offset;
+  std::vector<std::uint8_t> previewAlpha;
+  std::optional<PixelBuffer> repaired;
+  const auto renderPreview = [&] {
+    if (previewAlpha.empty()) return;
+    const double zoom = zoom_slider->value() / 100.0;
+    const auto view = static_cast<CutoutView>(view_combo->currentIndex());
+    const QSize vp = preview->size() - QSize(4, 4);
+    const std::optional<QColor> fill = fill_check->isChecked() ? std::optional<QColor>(fill_color) : std::nullopt;
+    const int limitX=std::max(0,(vp.width()+qRound(src.width()*zoom))/2-32);
+    const int limitY=std::max(0,(vp.height()+qRound(src.height()*zoom))/2-32);
+    offset.setX(std::clamp(offset.x(),-limitX,limitX));
+    offset.setY(std::clamp(offset.y(),-limitY,limitY));
+    preview->setPixmap(QPixmap::fromImage(cutout_render_view(repaired ? *repaired : src,
+        previewAlpha,view,vp,zoom,offset,repaired ? std::nullopt : fill)));
+  };
   const auto refresh = [&] {
     const int channel = channel_group->checkedId() < 0 ? recommended : channel_group->checkedId();
     const auto bw = auto_levels(channel);
     if (!advanced->isChecked()) sync_advanced();
     const auto levels = compute_levels(bw);
     const auto lut = cutout_levels_lut(levels);
-    auto alpha = cutout_alpha(choices[static_cast<std::size_t>(channel)].gray, lut, coverage);
-    const double zoom = zoom_slider->value() / 100.0;
-    const auto view = static_cast<CutoutView>(view_combo->currentIndex());
-    const QSize vp = preview->size() - QSize(4, 4);
-    const std::optional<QColor> fill = fill_check->isChecked() ? std::optional<QColor>(fill_color) : std::nullopt;
-    if(strokes.isNull() || view==CutoutView::Source)
-      preview->setPixmap(QPixmap::fromImage(cutout_render_view(src,alpha,view,vp,zoom,fill)));
-    else {
-      auto painted=compose(alpha);
+    previewAlpha = cutout_alpha(choices[static_cast<std::size_t>(channel)].gray, lut, coverage);
+    repaired.reset();
+    if(!strokes.isNull() && static_cast<CutoutView>(view_combo->currentIndex())!=CutoutView::Source){
+      repaired.emplace(compose(previewAlpha));
+      auto& painted=*repaired;
+      const std::optional<QColor> fill = fill_check->isChecked() ? std::optional<QColor>(fill_color) : std::nullopt;
       if(fill)for(int y=0;y<src.height();++y){
         auto* row=painted.row(y).data();
         for(int x=0;x<src.width();++x,row+=4)if(!qAlpha(strokes.pixel(x,y))){
           row[0]=fill->red();row[1]=fill->green();row[2]=fill->blue();
         }
       }
-      preview->setPixmap(QPixmap::fromImage(cutout_render_view(painted,alpha,view,vp,zoom)));
     }
+    renderPreview();
     zoom_label->setText(QStringLiteral("%1%").arg(zoom_slider->value()));
     apply_button->setText(output_combo->currentData().toInt() == 1 ? tr("Generate selection")
                                                                     : tr("Cut out new layer"));
@@ -1667,13 +1671,22 @@ void MainWindow::one_click_channel_cutout() {
     refresh();
   });
   connect(view_combo, QOverload<int>::of(&QComboBox::currentIndexChanged), &dialog, [&] { refresh(); });
-  connect(zoom_slider, &QSlider::valueChanged, &dialog, [&] { refresh(); });
-  connect(fit_button, &QPushButton::clicked, &dialog, [&] {
-    const double fit_x = static_cast<double>(preview->width()) / static_cast<double>(std::max(1, src.width()));
-    const double fit_y = static_cast<double>(preview->height()) / static_cast<double>(std::max(1, src.height()));
-    const int percent = static_cast<int>(std::lround(std::min(fit_x, fit_y) * 100.0));
-    zoom_slider->setValue(std::clamp(percent, zoom_slider->minimum(), zoom_slider->maximum()));
+  int previousZoom=zoom_slider->value();
+  connect(zoom_slider, &QSlider::valueChanged, &dialog, [&](int value) {
+    offset=offset*(double(value)/previousZoom);
+    previousZoom=value;
+    renderPreview();
+    zoom_label->setText(QStringLiteral("%1%").arg(value));
   });
+  const auto fitPreview=[&] {
+    offset={};
+    const auto vp=preview->size()-QSize(4,4);
+    int percent=qFloor(100.*std::min(double(vp.width())/src.width(),double(vp.height())/src.height()));
+    const int value=std::clamp(percent,zoom_slider->minimum(),zoom_slider->maximum());
+    if(value==zoom_slider->value())renderPreview();
+    else zoom_slider->setValue(value);
+  };
+  connect(fit_button, &QPushButton::clicked, &dialog, fitPreview);
   connect(output_combo, QOverload<int>::of(&QComboBox::currentIndexChanged), &dialog, [&] { refresh(); });
   connect(fill_check, &QCheckBox::toggled, &dialog, [&] { refresh(); });
   connect(fill_pure_black, &QPushButton::clicked, &dialog, [&] {
@@ -1711,12 +1724,8 @@ void MainWindow::one_click_channel_cutout() {
   connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
   connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
 
-  // Mouse-wheel zoom over the preview image.
-  auto* wheel_filter = new WheelZoomFilter(&dialog, [&](int delta) {
-    const int step = delta > 0 ? 10 : -10;
-    zoom_slider->setValue(std::clamp(zoom_slider->value() + step,
-                                     zoom_slider->minimum(), zoom_slider->maximum()));
-  });
+  preview->setToolTip(chinese ? "按住中键拖动，或按住空格键并用左键拖动。滚轮缩放。"
+                              : "Pan with middle drag or Space + left drag. Scroll to zoom.");
   connect(back,&QPushButton::clicked,&dialog,[&]{
     if(!history.isEmpty())strokes=history.takeLast();
     back->setEnabled(!history.isEmpty());refresh();
@@ -1724,16 +1733,69 @@ void MainWindow::one_click_channel_cutout() {
   QPointF last;
   ScaledBrushTip stamp;
   bool drawing=false;
-  wheel_filter->draw=[&](QEvent* event){
-    if(event->type()==QEvent::MouseButtonRelease){drawing=false;return false;}
-    const bool begin=event->type()==QEvent::MouseButtonPress;
-    if(!repair->isChecked() || (!begin && event->type()!=QEvent::MouseMove))return false;
+  bool space=false;
+  Qt::MouseButton panButton=Qt::NoButton;
+  QPoint dragOrigin;
+  CutoutInput input;
+  input.handle=[&](QObject* target,QEvent* event){
+    const auto type=event->type();
+    if(target==&dialog && type==QEvent::WindowDeactivate){
+      space=drawing=false;
+      panButton=Qt::NoButton;
+      preview->unsetCursor();
+    }
+    if(type==QEvent::KeyPress || type==QEvent::KeyRelease || type==QEvent::ShortcutOverride){
+      auto* key=static_cast<QKeyEvent*>(event);
+      auto* widget=qobject_cast<QWidget*>(target);
+      if(key->key()!=Qt::Key_Space || !widget || widget->window()!=&dialog ||
+         (!space && key->modifiers()!=Qt::NoModifier))return false;
+      key->accept();
+      if(type!=QEvent::ShortcutOverride && !key->isAutoRepeat()){
+        space=type==QEvent::KeyPress;
+        if(!panButton){
+          if(space)preview->setCursor(Qt::OpenHandCursor);
+          else preview->unsetCursor();
+        }
+      }
+      return true;
+    }
+    if(target!=preview)return false;
+    if(type==QEvent::Resize)renderPreview();
+    if(type==QEvent::Wheel){
+      const int delta=static_cast<QWheelEvent*>(event)->angleDelta().y();
+      if(delta && !panButton)zoom_slider->setValue(zoom_slider->value()+(delta>0?10:-10));
+      return true;
+    }
+    const bool begin=type==QEvent::MouseButtonPress || type==QEvent::MouseButtonDblClick;
+    if(!begin && type!=QEvent::MouseMove && type!=QEvent::MouseButtonRelease)return false;
     auto* mouse=static_cast<QMouseEvent*>(event);
+    if(panButton){
+      if(type==QEvent::MouseMove){
+        offset=mouse->position().toPoint()-dragOrigin;
+        renderPreview();
+      }else if(type==QEvent::MouseButtonRelease && mouse->button()==panButton){
+        panButton=Qt::NoButton;
+        if(space)preview->setCursor(Qt::OpenHandCursor);
+        else preview->unsetCursor();
+      }
+      return true;
+    }
+    if(begin && (mouse->button()==Qt::MiddleButton || (space && mouse->button()==Qt::LeftButton))){
+      drawing=false;
+      panButton=mouse->button();
+      dragOrigin=mouse->position().toPoint()-offset;
+      preview->setCursor(Qt::ClosedHandCursor);
+      return true;
+    }
+    if(type==QEvent::MouseButtonRelease){drawing=false;return false;}
+    if(!repair->isChecked() || (!begin && event->type()!=QEvent::MouseMove))return false;
     if(!(mouse->buttons()&Qt::LeftButton)||(!begin&&!drawing))return false;
     const double zoom=zoom_slider->value()/100.;
     const int w=std::max(1,qRound(src.width()*zoom)),h=std::max(1,qRound(src.height()*zoom));
-    const QPointF point((mouse->position().x()-(preview->width()-w)/2)*src.width()/w,
-                        (mouse->position().y()-(preview->height()-h)/2)*src.height()/h);
+    const auto vp=preview->size()-QSize(4,4);
+    const auto origin=QPoint(2+(vp.width()-w)/2,2+(vp.height()-h)/2)+offset;
+    const auto local=mouse->position()-origin;
+    const QPointF point(local.x()*src.width()/w,local.y()*src.height()/h);
     const int size=diameter->value();
     if(begin){
       if(!QRectF(0,0,src.width(),src.height()).contains(point))return false;
@@ -1779,7 +1841,7 @@ void MainWindow::one_click_channel_cutout() {
     }
     last=point;refresh();return true;
   };
-  preview->installEventFilter(wheel_filter);
+
 
   sync_advanced();
   update_fill_swatch();
@@ -1788,14 +1850,11 @@ void MainWindow::one_click_channel_cutout() {
   refresh();
   // Requirement: fit the whole preview on first open. The layout is not final until the
   // event loop starts, so defer the fit to the next event-loop turn.
-  QTimer::singleShot(0, &dialog, [&] {
-    const double fit_x = static_cast<double>(preview->width()) / static_cast<double>(std::max(1, src.width()));
-    const double fit_y = static_cast<double>(preview->height()) / static_cast<double>(std::max(1, src.height()));
-    const int percent = static_cast<int>(std::lround(std::min(fit_x, fit_y) * 100.0));
-    zoom_slider->setValue(std::clamp(percent, zoom_slider->minimum(), zoom_slider->maximum()));
-  });
-
-  if (exec_dialog(dialog) != QDialog::Accepted || !owner || owner != canvas_ || !has_active_document()) {
+  QTimer::singleShot(0, &dialog, fitPreview);
+  qApp->installEventFilter(&input);
+  const auto result=exec_dialog(dialog);
+  qApp->removeEventFilter(&input);
+  if (result != QDialog::Accepted || !owner || owner != canvas_ || !has_active_document()) {
     return;
   }
   const int channel = channel_group->checkedId() < 0 ? recommended : channel_group->checkedId();

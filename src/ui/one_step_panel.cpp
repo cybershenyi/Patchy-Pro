@@ -70,14 +70,15 @@ public:
     painter.setRenderHint(QPainter::Antialiasing);
     auto ink=theme().text_primary;
     if(!isEnabled()) ink=theme().text_disabled;
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(ink);
+    painter.setPen(QPen(ink,1.0,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
+    painter.setBrush(Qt::NoBrush);
     const auto mode=parentWidget()->property("thumbnailMode").toInt();
     const int columns=mode==kLargeTwoColumns?2:1;
     const int rows=mode==kSmallSingleColumn?3:2;
-    const qreal w=(16.-(columns-1)*2)/columns, h=(16.-(rows-1)*2)/rows;
+    // Pixel-aligned 14 px outline; keep the entire 26 px button clickable.
+    const qreal w=columns==2?5.:13., h=rows==3?2.:5.;
     for(int y=0;y<rows;y++)for(int x=0;x<columns;x++)
-      painter.drawRoundedRect(QRectF(5+x*(w+2),5+y*(h+2),w,h),1.2,1.2);
+      painter.drawRoundedRect(QRectF(6.5+x*8,(rows==3?7.:6.5)+y*(rows==3?5:8),w,h),.8,.8);
   }
 };
 

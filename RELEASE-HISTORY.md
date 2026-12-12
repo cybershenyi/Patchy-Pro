@@ -3,6 +3,10 @@
 Older Patchy release notes are collected here. The most recent release
 remains in [README.md](https://github.com/SethRobinson/Patchy#whats-new).
 
+## 1.52.85.002 - December 13, 2026
+
+Pan the channel cutout preview with a middle drag or Space + left drag. Fit window recenters the image. Mixed-script text stays selectable after adding spacing. OneStep has a lighter layout switch.
+
 ## 1.52.85.001 - December 12, 2026
 
 Patchy Super local trial. Test editable text recognition, channel cutout repairs, and transparent PNG previews.

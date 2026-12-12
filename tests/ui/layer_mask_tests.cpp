@@ -437,11 +437,24 @@ void ui_layer_mask_add_without_selection_targets_mask_and_chip_exits() {
   auto* edit_mask_action = require_action(window, "layerEditMaskAction");
   CHECK(!edit_mask_action->isEnabled());
 
+  const QColor original_fg(37, 82, 193);
+  const QColor original_bg(217, 129, 34);
+  canvas->set_primary_color(original_fg);
+  canvas->set_secondary_color(original_bg);
+  canvas->paint_intensity() = {1.5, -0.5};
   require_action(window, "layerAddMaskAction")->trigger();
   QApplication::processEvents();
 
   CHECK(color_close(canvas_pixel(*canvas, QPoint(32, 32)), QColor(220, 30, 30), 8));
   CHECK(canvas->layer_edit_target() == patchy::ui::CanvasWidget::LayerEditTarget::Mask);
+  CHECK(canvas->mask_colors_locked());
+  CHECK(canvas->primary_color() == QColor(Qt::black));
+  CHECK(canvas->secondary_color() == QColor(Qt::white));
+  canvas->set_primary_color(Qt::white);
+  canvas->set_primary_color(Qt::red);
+  canvas->set_secondary_color(Qt::gray);
+  CHECK(canvas->primary_color() == QColor(Qt::white));
+  CHECK(canvas->secondary_color() == QColor(Qt::black));
   CHECK(chip->isVisible());
   CHECK(edit_mask_action->isEnabled());
   CHECK(edit_mask_action->isChecked());
@@ -462,6 +475,12 @@ void ui_layer_mask_add_without_selection_targets_mask_and_chip_exits() {
   CHECK(canvas->layer_edit_target() == patchy::ui::CanvasWidget::LayerEditTarget::Content);
   CHECK(!chip->isVisible());
   CHECK(!edit_mask_action->isChecked());
+
+  CHECK(!canvas->mask_colors_locked());
+  CHECK(canvas->primary_color() == original_fg);
+  CHECK(canvas->secondary_color() == original_bg);
+  CHECK(canvas->paint_intensity().foreground == 1.5);
+  CHECK(canvas->paint_intensity().background == -0.5);
 
   edit_mask_action->trigger();
   QApplication::processEvents();

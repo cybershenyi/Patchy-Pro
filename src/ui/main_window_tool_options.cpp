@@ -2577,6 +2577,10 @@ void MainWindow::show_color_panel(bool foreground) {
   if (canvas_ == nullptr) {
     return;
   }
+  if (canvas_->mask_colors_locked()) {
+    swap_colors();
+    return;
+  }
   const auto color_target = foreground ? QStringLiteral("foreground") : QStringLiteral("background");
   if (color_dialog_ != nullptr) {
     if (color_dialog_->property("patchy.colorTarget").toString() == color_target) {
@@ -2593,7 +2597,7 @@ void MainWindow::show_color_panel(bool foreground) {
       foreground ? tr("Foreground Color") : tr("Background Color"),
       [this, foreground](QColor color) {
         // The panel is non-modal and outlives sessions: after Close All there is no canvas.
-        if (canvas_ == nullptr) {
+        if (canvas_ == nullptr || canvas_->mask_colors_locked()) {
           return;
         }
         color.setAlpha(255);
@@ -2617,7 +2621,7 @@ void MainWindow::show_color_panel(bool foreground) {
   // refresh_hdr_exposure_control while the active document is 32-bit.
   auto* hdr = add_hdr_color_controls(*dialog);
   connect(hdr, &HdrColorControls::intensity_changed, this, [this, foreground](double stops) {
-    if (canvas_ == nullptr) {
+    if (canvas_ == nullptr || canvas_->mask_colors_locked()) {
       return;
     }
     (foreground ? canvas_->paint_intensity().foreground : canvas_->paint_intensity().background) = stops;
@@ -2625,7 +2629,7 @@ void MainWindow::show_color_panel(bool foreground) {
     statusBar()->showMessage(foreground ? tr("Foreground color changed") : tr("Background color changed"));
   });
   connect(hdr, &HdrColorControls::linear_color_entered, this, [this, foreground, dialog](QColor base, double stops) {
-    if (canvas_ == nullptr) {
+    if (canvas_ == nullptr || canvas_->mask_colors_locked()) {
       return;
     }
     if (foreground) {
@@ -2687,7 +2691,7 @@ void MainWindow::swap_colors() {
   canvas_->set_primary_color(canvas_->secondary_color());
   canvas_->set_secondary_color(primary);
   canvas_->paint_intensity() = {intensity.background, intensity.foreground};
-  apply_primary_color_to_active_text_editor(canvas_->primary_color());
+  if (!canvas_->mask_colors_locked()) apply_primary_color_to_active_text_editor(canvas_->primary_color());
   refresh_color_buttons();
   statusBar()->showMessage(tr("Swapped foreground/background"));
 }
@@ -2699,7 +2703,7 @@ void MainWindow::default_colors() {
   canvas_->set_primary_color(Qt::black);
   canvas_->set_secondary_color(Qt::white);
   canvas_->paint_intensity() = {};
-  apply_primary_color_to_active_text_editor(canvas_->primary_color());
+  if (!canvas_->mask_colors_locked()) apply_primary_color_to_active_text_editor(canvas_->primary_color());
   refresh_color_buttons();
   statusBar()->showMessage(tr("Default colors"));
 }
@@ -2709,7 +2713,14 @@ void MainWindow::refresh_color_buttons() {
   stash_active_colors();
   const auto primary_color = canvas_ != nullptr ? canvas_->primary_color() : foreground_color_;
   const auto secondary_color = canvas_ != nullptr ? canvas_->secondary_color() : background_color_;
-  if (vector_fill_swatch_button_) apply_foreground_color_to_shape_paint(primary_color);
+  const bool locked = canvas_ != nullptr && canvas_->mask_colors_locked();
+  if (locked && color_dialog_ != nullptr) {
+    const auto target = color_dialog_->property("patchy.colorTarget").toString();
+    if (target == QStringLiteral("foreground") || target == QStringLiteral("background")) {
+      color_dialog_->close();
+    }
+  }
+  if (!locked && vector_fill_swatch_button_) apply_foreground_color_to_shape_paint(primary_color);
   if (gradient_library_ != nullptr) {
     gradient_library_->set_preview_colors(gradient_preview_colors(primary_color, secondary_color));
   }
@@ -2732,6 +2743,7 @@ void MainWindow::refresh_color_buttons() {
     secondary_color_button_->set_color(secondary_color);
   }
   if (color_dock_panel_ != nullptr) {
+    color_dock_panel_->set_mask_colors_locked(locked);
     color_dock_panel_->set_colors(primary_color, secondary_color);
     color_dock_panel_->foreground_chip()->setToolTip(
         named_tooltip(tr("Foreground color %1").arg(primary_color.name(QColor::HexRgb).toUpper()), primary_color));
@@ -4354,8 +4366,8 @@ void MainWindow::apply_active_brush_settings_to_canvas() {
 }
 
 void MainWindow::stash_active_colors() {
-  // Quick Mask paints in black and white and restores the canvas's own colors on exit.
-  if (canvas_ == nullptr || canvas_->quick_mask_active()) {
+  // Temporary mask colors must never become the shared or persisted pair.
+  if (canvas_ == nullptr || canvas_->quick_mask_active() || canvas_->mask_colors_locked()) {
     return;
   }
   paint_intensity_ = canvas_->paint_intensity();
@@ -4382,7 +4394,7 @@ void MainWindow::stash_active_colors() {
 }
 
 void MainWindow::apply_active_colors_to_canvas() {
-  if (canvas_ == nullptr || canvas_->quick_mask_active()) {
+  if (canvas_ == nullptr || canvas_->quick_mask_active() || canvas_->mask_colors_locked()) {
     return;
   }
   canvas_->set_primary_color(foreground_color_);

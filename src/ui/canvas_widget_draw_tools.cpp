@@ -1985,6 +1985,10 @@ void CanvasWidget::set_picked_color(QColor picked, double intensity_stops) {
   if (color_picking_ && color_pick_reported_ && picked == current && intensity_stops == intensity) {
     return;
   }
+  if (mask_colors_locked()) {
+    if (!set_mask_paint_color(picked, color_pick_to_background_)) return;
+    intensity_stops = 0.0;
+  }
   color_pick_reported_ = true;
   // Set before the callbacks: their set_primary_color/set_secondary_color with the same
   // color keeps it.

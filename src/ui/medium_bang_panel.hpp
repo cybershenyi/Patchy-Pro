@@ -138,7 +138,7 @@ public:
     if(auto* row=suggestions->item(i))row->setCheckState(row->checkState()==Qt::Checked?Qt::Unchecked:Qt::Checked);
   }
   explicit MediumBangPanel(QWidget *owner, QAction *scan)
-      : QDockWidget(tr("Ultimate Big Bang"), owner) {
+      : QDockWidget(tr("Ultimate Big Bang") + QStringLiteral(" · Beta"), owner) {
     setObjectName("mediumBangPanel");
     summary->setTextFormat(Qt::PlainText);
     setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);

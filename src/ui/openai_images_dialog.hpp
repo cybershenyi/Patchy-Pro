@@ -137,6 +137,7 @@ class OpenAiImagesDialog final : public QDialog {
   // True while the Poker Dealer board is open and visible. MainWindow asks this
   // before a canvas paste: while the board is up, an image paste belongs in its
   // shared reference area instead of on the canvas.
+  void open_dealer();
   [[nodiscard]] bool dealer_board_open() const;
   // Routes a clipboard image into the open dealer board's references. Returns
   // false (so the caller falls through to the canvas) when the board is closed
@@ -196,7 +197,6 @@ class OpenAiImagesDialog final : public QDialog {
 
   std::vector<std::unique_ptr<DispatchLane>> lanes_;
   bool dispatching_{};
-  QPushButton* dispatch_button_{};
   QLabel* dispatch_status_{};
   QString latest_status_;
   void dispatch_models();

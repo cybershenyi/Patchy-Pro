@@ -1992,18 +1992,10 @@ void OpenAiImagesDialog::build_ui() {
     refresh_key_state();
     emit account_catalog_changed();
   });
-  dispatch_button_=new QPushButton(tr("Poker Dealer"),this);
-  dispatch_button_->setIcon(QIcon(QStringLiteral(":/patchy/studio/poker-dealer.png")));
-  dispatch_button_->setIconSize(QSize(20,20));
-  dispatch_button_->setObjectName("imageDispatchModels");
-  dispatch_button_->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
-  connect(dispatch_button_,&QPushButton::clicked,this,&OpenAiImagesDialog::dispatch_models);
   auto* headerGrid = new QGridLayout;
   headerGrid->setSpacing(3);
   for (int column=0; column<6; ++column) headerGrid->setColumnStretch(column,1);
-  dispatch_button_->setMinimumSize(132, 32);
-  headerGrid->addWidget(service_strip,1,0,1,docked_ ? 4 : 6);
-  headerGrid->addWidget(dispatch_button_,0,0,1,6,Qt::AlignCenter);
+  headerGrid->addWidget(service_strip,0,0,1,docked_ ? 4 : 6);
   content->addLayout(headerGrid);
   openai_url_ = client_->base_url();
   auto* config_page = new QWidget(this);
@@ -2810,8 +2802,8 @@ void OpenAiImagesDialog::build_ui() {
       set_themed_style(*button, QStringLiteral(
           "QToolButton { min-width: 0; min-height: 18px; padding: 1px 3px; }"
           "QToolButton:checked:enabled { color: @text_on_accent; }"));
-      if (index == ConfigTab) headerGrid->addWidget(button,1,4,1,2);
-      else headerGrid->addWidget(button,2+index/3,2*(index%3),1,2);
+      if (index == ConfigTab) headerGrid->addWidget(button,0,4,1,2);
+      else headerGrid->addWidget(button,1+index/3,2*(index%3),1,2);
       operations->addButton(button, index);
     }
     connect(operations,&QButtonGroup::idClicked,this,[this](int index) {
@@ -3263,7 +3255,6 @@ void OpenAiImagesDialog::build_ui() {
     const bool images = mode_tabs_->currentIndex() != DescribeTab && mode_tabs_->currentIndex() != ConfigTab;
     shared_options->setRowVisible(count_row, images);
     const int tab = mode_tabs_->currentIndex();
-    dispatch_button_->setVisible(tab==EditTab || tab==CreateTab || tab==RemoveTab || tab==ConfigTab);
     const auto settings = app_settings();
     const int previous = settings.value(kCountKey, 1).toInt();
     const int count = tab == RemoveTab ? 1 : tab == EditTab ? settings.value("imageServices/editCount", previous).toInt() : previous;
@@ -3878,7 +3869,6 @@ void OpenAiImagesDialog::build_ui() {
         button->setText(tabs[index]);
       }
     }
-    dispatch_button_->setText(tr("Poker Dealer"));
     stop_button_->setText(tr("Stop"));
     close_button->setText(tr("Close"));
     view_dispatch_results_->setText(tr("Model results"));
@@ -3992,7 +3982,6 @@ void OpenAiImagesDialog::set_account_page_only(bool enabled) {
   if (enabled) mode_tabs_->setCurrentIndex(ConfigTab);
   if (account_workbench_) account_workbench_(enabled);
   mode_tabs_->tabBar()->setVisible(!docked_ && !enabled);
-  dispatch_button_->setVisible(!enabled);
   for (int index = RemoveTab; index <= ConfigTab; ++index)
     if (auto* button = findChild<QToolButton*>(QStringLiteral("openAiOperation%1").arg(index)))
       button->setVisible(!enabled);
@@ -5092,6 +5081,10 @@ void OpenAiImagesDialog::send_image_request(DispatchLane* lane,const openai::Gen
     lane->finished=true; update_dispatch();
   });
 }
+void OpenAiImagesDialog::open_dealer() {
+  if (!busy()) dispatch_models();
+}
+
 void OpenAiImagesDialog::dispatch_models() {
   if (!window_) return;
   const auto sourceSession = window_->openai_target_session_id();
@@ -6394,7 +6387,9 @@ void OpenAiImagesDialog::dispatch_models() {
   if (placement == QStringLiteral("center")) {
     pos = room.center() - QPoint(board->width()/2, board->height()/2);
   } else if (placement == QStringLiteral("anchor")) {
-    pos = dispatch_button_->mapToGlobal(QPoint(dispatch_button_->width() - board->width(),dispatch_button_->height()+4));
+    if (auto* anchor = window_->findChild<QWidget*>("studioPokerDealer")) {
+      pos = anchor->mapToGlobal(QPoint(anchor->width() - board->width(), anchor->height() + 4));
+    }
   } else if (settings.contains("studio/dealerPosition")) {
     pos = settings.value("studio/dealerPosition").toPoint();
   }
@@ -6564,7 +6559,6 @@ void OpenAiImagesDialog::cancel_request() {
 
 void OpenAiImagesDialog::set_busy(bool busy, const QString& message, const QString& button_text) {
   if (dispatching_) return;
-  dispatch_button_->setEnabled(!busy);
   key_edit_->setEnabled(!busy);
   provider_combo_->setEnabled(!busy);
   endpoint_edit_->setEnabled(!busy);

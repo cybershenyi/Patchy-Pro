@@ -58,6 +58,7 @@ public:
   ColorDockPanel(QAction* swap_colors, QAction* default_colors, QWidget* parent = nullptr);
 
   // Shows the current pair. Cheap: it stores the colors and repaints only what changed.
+  void set_mask_colors_locked(bool locked);
   void set_colors(QColor foreground, QColor background);
 
   [[nodiscard]] View view() const noexcept { return view_; }

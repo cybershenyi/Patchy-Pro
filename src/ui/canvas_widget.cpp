@@ -592,6 +592,7 @@ void CanvasWidget::set_document_internal(Document* document, bool preserve_frame
       mask_display_mode_ = restore_channel_display_mode;
     }
   }
+  sync_mask_colors();
   channel_view_ = layer_edit_target_ == LayerEditTarget::DocumentChannel
                       ? composite_channel_view()
                       : channel_view_for_target(restore_channel_view, channel_view_target_for(layer_edit_target_));
@@ -911,6 +912,7 @@ void CanvasWidget::set_layer_edit_target(LayerEditTarget target) noexcept {
     mask_display_image_revision_ = 0;
   }
   layer_edit_target_ = target;
+  sync_mask_colors();
   channel_view_ = target == LayerEditTarget::DocumentChannel
                       ? composite_channel_view()
                       : channel_view_for_target(channel_view_, channel_view_target_for(target));
@@ -952,6 +954,7 @@ void CanvasWidget::set_document_channel_edit_target(ChannelId id, MaskDisplayMod
     clear_smart_filter_mask_edit_target();
   }
   layer_edit_target_ = LayerEditTarget::DocumentChannel;
+  sync_mask_colors();
   channel_view_ = composite_channel_view();
   active_document_channel_id_ = id;
   mask_display_mode_ = mode == MaskDisplayMode::None ? MaskDisplayMode::Grayscale : mode;
@@ -1098,7 +1101,42 @@ MoveAutoSelectTarget CanvasWidget::auto_select_target() const noexcept {
   return auto_select_target_;
 }
 
+void CanvasWidget::sync_mask_colors() {
+  const bool mask = layer_edit_target_ == LayerEditTarget::Mask ||
+                    layer_edit_target_ == LayerEditTarget::SmartFilterMask;
+  if (mask == mask_colors_locked()) return;
+  if (mask) {
+    before_mask_colors_ = MaskColorBackup{primary_color_, secondary_color_, paint_intensity_};
+    primary_color_ = Qt::black;
+    secondary_color_ = Qt::white;
+    paint_intensity_ = {};
+  } else {
+    primary_color_ = before_mask_colors_->foreground;
+    secondary_color_ = before_mask_colors_->background;
+    paint_intensity_ = before_mask_colors_->intensity;
+    before_mask_colors_.reset();
+  }
+  invalidate_brush_overlay();
+  if (mask_colors_changed_callback_) mask_colors_changed_callback_();
+}
+
+bool CanvasWidget::set_mask_paint_color(QColor color, bool background) {
+  if (!color.isValid() || (color.rgb() != qRgb(0, 0, 0) && color.rgb() != qRgb(255, 255, 255))) {
+    return false;
+  }
+  const bool black_foreground = (color.red() == 0) != background;
+  primary_color_ = black_foreground ? Qt::black : Qt::white;
+  secondary_color_ = black_foreground ? Qt::white : Qt::black;
+  paint_intensity_ = {};
+  invalidate_brush_overlay();
+  return true;
+}
+
 void CanvasWidget::set_primary_color(QColor color) {
+  if (mask_colors_locked()) {
+    set_mask_paint_color(color, false);
+    return;
+  }
   if (color.alpha() == 0) {
     color.setAlpha(255);
   }
@@ -1122,6 +1160,10 @@ QColor CanvasWidget::primary_color() const noexcept {
 }
 
 void CanvasWidget::set_secondary_color(QColor color) {
+  if (mask_colors_locked()) {
+    set_mask_paint_color(color, true);
+    return;
+  }
   if (color.alpha() == 0) {
     color.setAlpha(255);
   }
@@ -1599,6 +1641,7 @@ bool CanvasWidget::set_smart_filter_mask_edit_target(LayerId owner_id, PixelBuff
   smart_filter_mask_edit_label_.clear();
   smart_filter_mask_edit_dirty_ = QRegion();
   layer_edit_target_ = LayerEditTarget::SmartFilterMask;
+  sync_mask_colors();
   active_document_channel_id_ = 0;
   mask_display_mode_ = mode;
   invalidate_mask_display();
@@ -1641,6 +1684,7 @@ void CanvasWidget::clear_smart_filter_mask_edit_target() {
   ++smart_filter_mask_revision_;
   if (layer_edit_target_ == LayerEditTarget::SmartFilterMask) {
     layer_edit_target_ = LayerEditTarget::Content;
+    sync_mask_colors();
   }
   mask_display_mode_ = MaskDisplayMode::None;
   invalidate_mask_display();
@@ -2560,6 +2604,7 @@ void CanvasWidget::activate_layer(Layer& layer) {
     document_->set_active_layer(layer.id());
   }
   layer_edit_target_ = LayerEditTarget::Content;
+  sync_mask_colors();
   drop_point_selection_if_target_changed();
   if (active_layer_changed_callback_) {
     active_layer_changed_callback_(layer.id());

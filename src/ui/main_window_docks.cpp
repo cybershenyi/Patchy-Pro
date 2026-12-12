@@ -4055,7 +4055,7 @@ void MainWindow::create_color_dock(std::vector<PanelSpec>& specs) {
           [this](QColor color, bool background) { apply_color_panel_pick(color, background); });
   connect(color_dock_panel_, &ColorDockPanel::pick_finished, this, [this] { finish_color_panel_drag(); });
   connect(color_dock_panel_->hdr_controls(), &HdrColorControls::intensity_changed, this, [this](double stops) {
-    if (canvas_ == nullptr) {
+    if (canvas_ == nullptr || canvas_->mask_colors_locked()) {
       return;
     }
     canvas_->paint_intensity().foreground = stops;
@@ -4090,7 +4090,7 @@ void MainWindow::create_color_dock(std::vector<PanelSpec>& specs) {
 
 void MainWindow::apply_color_panel_pick(QColor color, bool background) {
   // The panel outlives sessions: after Close All there is no canvas.
-  if (canvas_ == nullptr) {
+  if (canvas_ == nullptr || canvas_->mask_colors_locked()) {
     return;
   }
   color.setAlpha(255);
@@ -4143,6 +4143,11 @@ void MainWindow::create_palette_dock(std::vector<PanelSpec>& specs) {
     const QColor color(colors[static_cast<std::size_t>(index)].red, colors[static_cast<std::size_t>(index)].green,
                        colors[static_cast<std::size_t>(index)].blue);
     canvas_->set_primary_color(color);
+    if (canvas_->mask_colors_locked()) {
+      apply_color_to_open_color_picker(color);
+      refresh_color_buttons();
+      return;
+    }
     apply_primary_color_to_active_text_editor(color);
     // A swatch click also lands in any open color picker: the transient request
     // picker (layer-style colors, gradient stops, ...) takes it live through its

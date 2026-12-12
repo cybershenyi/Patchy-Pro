@@ -1,3 +1,4 @@
+#include "ui/openai_images_dialog.hpp"
 #include "ui/medium_bang_panel.hpp"
 #include "ui/palette_glyph.hpp"
 #include "ui/studio_layout.hpp"
@@ -1068,7 +1069,10 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   };
   const auto align_feature_button = [toolbar](QToolButton* button) {
     button->setProperty("studioFeatureButton", true);
-    button->setIconSize(toolbar->iconSize());
+    // Match the visible disc across assets with different transparent margins.
+    const int side = toolbar->iconSize().height();
+    const int inset = (button->objectName() == "studioOneStep" || button->objectName() == "studioOcrClipboard") ? 1 : 0;
+    button->setIconSize(QSize(side - inset, side - inset));
     button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     button->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     button->setMinimumHeight(std::max(27, button->fontMetrics().height() + 6));
@@ -1086,6 +1090,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   connect(imageStudio, &QToolButton::clicked, this, &MainWindow::open_image_generation_studio);
   auto* pin_image = new PinReferenceButton(toolbar);
   align_feature_button(pin_image);
+  pin_image->setIconSize(toolbar->iconSize() + QSize(1, 1));
   register_retranslation([pin_image] {
     pin_image->setText(LocalizationManager::instance().current_language().startsWith("zh") ? QStringLiteral("图钉") : QStringLiteral("Pin"));
     pin_image->setToolTip(pin_image->text());
@@ -1168,8 +1173,7 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   connect(launchDealer, &QAction::triggered, this, [this] {
     if (!has_active_document()) return;
     if (!openai_images_dialog_) open_openai_images_dialog(true);
-    if (openai_images_dialog_)
-      if (auto* button = openai_images_dialog_->findChild<QPushButton*>("imageDispatchModels")) button->click();
+    if (auto* tools = qobject_cast<OpenAiImagesDialog*>(openai_images_dialog_.data())) tools->open_dealer();
   });
   auto* one_step = new QToolButton(toolbar);
   one_step->setObjectName("studioOneStep");
@@ -1401,6 +1405,8 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   toolbar->addAction(medium);
   auto* panelButton=qobject_cast<QToolButton*>(toolbar->widgetForAction(medium));
   align_feature_button(panelButton);
+  panelButton->setProperty("studioAlwaysIconOnly", true);
+  panelButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
   panelButton->setAccessibleName(medium->text());
   connect(medium,&QAction::triggered,this,[this,ultimate]{
     if(!has_active_document()||preview_dialog_edit_locked())return;
@@ -1461,8 +1467,8 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
   ocr->setCheckable(true);
   ocr->setIcon(QIcon(QStringLiteral(":/patchy/studio/bigbang.png")));
   ocr_button->setDefaultAction(ocr);
-  align_feature_button(ocr_button);
   ocr_button->setObjectName("studioOcrClipboard");
+  align_feature_button(ocr_button);
   register_retranslation([ocr] {
     ocr->setText(QObject::tr("Big Bang"));
     ocr->setToolTip(QObject::tr("Big Bang") + QStringLiteral(" — ") +

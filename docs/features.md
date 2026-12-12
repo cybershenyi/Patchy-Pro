@@ -39,6 +39,7 @@ Related documents:
 
 ## Vectors and typography
 
+- Studio: Channel cutout supports brush repairs and panning. Layer masks lock and restore the paint colors. The toolbar opens Poker Dealer and Ultimate Big Bang (Beta).
 - Studio: Ultimate Big Bang inspects text runs, overlays a reference, saves checked samples locally and groups linked edits for undo. Big Bang copies recognized text. OneStep supports cross-document drag and drop.
 
 - **Vector tools**

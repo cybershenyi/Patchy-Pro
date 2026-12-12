@@ -2,6 +2,7 @@
 // reference file reader, and the dialog end to end against a local stand-in for the API.
 // Nothing here reaches the network or the system key store.
 #include "formats/gif_document_io.hpp"
+#include <QStackedWidget>
 #include "formats/miniz/miniz.h"
 #include "ui/dealer_card_artwork.hpp"
 #include "test_harness.hpp"
@@ -1755,14 +1756,12 @@ void ui_ai_expansion_and_remembered_key() {
   dock.resize(375,750);
   dock.show();
   QApplication::processEvents();
-  auto* dealer = dock.findChild<QPushButton*>("imageDispatchModels");
+  CHECK(dock.findChild<QPushButton*>("imageDispatchModels") == nullptr);
   auto* config = dock.findChild<QToolButton*>("openAiOperation6");
   auto* create = dock.findChild<QToolButton*>("openAiOperation2");
-  CHECK(dealer && config && create);
-  if (dealer && config && create) {
+  CHECK(config && create);
+  if (config && create) {
     const auto center = [](QWidget* w) { return w->mapToGlobal(w->rect().center()); };
-    CHECK(dealer->mapToGlobal(dealer->rect().bottomLeft()).y() < config->mapToGlobal(QPoint()).y());
-    CHECK(dealer->width() >= 132);
     CHECK(std::abs(center(config).x() - center(create).x()) <= 2);
   }
   CHECK(openai::selection_expansion_pixels({500,40},1) == QSize(35,3));
@@ -1787,7 +1786,7 @@ void ui_ai_expansion_and_remembered_key() {
     CHECK(canvas->selected_document_rect() == QRect(1,4,30,20));
   }
   dock.show_operation(patchy::ui::OpenAiImagesDialog::EditTab);
-  dealer->click();
+  dock.open_dealer();
   auto* board = dock.findChild<QDialog*>("studioDealer");
   CHECK(board && !board->isModal());
   if (!board) return;
@@ -1803,8 +1802,12 @@ void ui_ai_expansion_and_remembered_key() {
   CHECK(configButton);
   if (!configButton) return;
   configButton->click();
-  CHECK(!board->isVisible());
-  dock.findChild<QPushButton*>("dealerReturn")->click();
+  auto* accounts = window.findChild<QDialog*>("studioImageGenerationWindow");
+  CHECK(accounts && accounts->isVisible() && accounts->property("returnToCaller").toBool());
+  auto* pages = accounts->findChild<QStackedWidget*>("imageStudioPages");
+  CHECK(pages && pages->currentIndex() == 1);
+  accounts->close();
+  CHECK(!accounts->isVisible());
   CHECK(board->isVisible() && large->isChecked());
 
 }
@@ -1892,9 +1895,7 @@ void ui_panel_sliders_follow_every_builtin_theme() {
   patchy::PixelBuffer mask(30, 20, patchy::PixelFormat::gray8());
   std::fill(mask.data().begin(), mask.data().end(), std::uint8_t{255});
   canvas->set_selection_from_coverage({1, 4, 30, 20}, mask);
-  auto* dealer_button = dock.findChild<QPushButton*>(QStringLiteral("imageDispatchModels"));
-  CHECK(dealer_button);
-  dealer_button->click();
+  dock.open_dealer();
   auto* board = dock.findChild<QDialog*>(QStringLiteral("studioDealer"));
   CHECK(board && board->isVisible());
   QSlider* dealer_edge = nullptr;
@@ -2106,9 +2107,7 @@ void ui_dealer_card_theme_menu_filters_and_previews_local_art() {
   dock.show();
   dock.show_operation(OpenAiImagesDialog::CreateTab);
   QApplication::processEvents();
-  auto* dealerButton = dock.findChild<QPushButton*>("imageDispatchModels");
-  CHECK(dealerButton);
-  dealerButton->click();
+  dock.open_dealer();
   auto* board = dock.findChild<QDialog*>("studioDealer");
   CHECK(board && board->isVisible());
   auto* themes = board->findChild<QPushButton*>("dealerCardThemes");
@@ -2201,16 +2200,16 @@ void ui_dealer_refreshes_live_board_after_compatible_account_save() {
 
   dock.show();
   dock.show_operation(OpenAiImagesDialog::CreateTab);
-  auto* dealer = dock.findChild<QPushButton*>("imageDispatchModels");
+  CHECK(dock.findChild<QPushButton*>("imageDispatchModels") == nullptr);
   auto* receiver = dock.findChild<QComboBox*>("imageServiceProvider");
   auto* preset = donor.findChild<QAction*>("imageAccountPreset2");
   auto* save = donor.findChild<QPushButton*>("apiAccountSave");
   auto* endpoint = donor.findChild<QLineEdit*>("imageServiceBaseUrl");
   auto* model = donor.findChild<QLineEdit*>("imageServiceModel");
   auto* key = donor.findChild<QLineEdit*>("openAiImagesKeyEdit");
-  CHECK(dealer && receiver && preset && save && endpoint && model && key);
-  if (!dealer || !receiver || !preset || !save || !endpoint || !model || !key) return;
-  dealer->click();
+  CHECK(receiver && preset && save && endpoint && model && key);
+  if (!receiver || !preset || !save || !endpoint || !model || !key) return;
+  dock.open_dealer();
   QPointer<QDialog> board = dock.findChild<QDialog*>("studioDealer");
   CHECK(board && board->isVisible());
   if (!board) return;
@@ -2284,7 +2283,7 @@ void ui_dealer_refreshes_live_board_after_compatible_account_save() {
   // Another editor can update the endpoint before the in-memory key is synced.
   // The old key must not make that changed destination ready to submit.
   app_settings().setValue(accountPath + "url", QStringLiteral("http://127.0.0.1:10/v1"));
-  dealer->click();
+  dock.open_dealer();
   CHECK(board && board->isVisible() && dock.findChild<QDialog*>("studioDealer") == board.data());
   if (board) {
     CHECK(prompt->toPlainText() == QStringLiteral("Keep this shared prompt"));
@@ -2392,10 +2391,7 @@ void ui_dealer_paste_routes_into_open_board_references() {
   CHECK(dealer.reference_count() == 0);
 
   // Open the Poker Dealer board.
-  auto* dealerButton = dealer.findChild<QPushButton*>("imageDispatchModels");
-  CHECK(dealerButton != nullptr);
-  if (!dealerButton) return;
-  dealerButton->click();
+  dealer.open_dealer();
   QApplication::processEvents();
   auto* board = dealer.findChild<QDialog*>(QStringLiteral("studioDealer"));
   CHECK(board != nullptr && board->isVisible());

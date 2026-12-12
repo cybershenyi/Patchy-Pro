@@ -8295,6 +8295,9 @@ void MainWindow::configure_canvas(CanvasWidget* canvas) {
       }
     }
   });
+  canvas->set_mask_colors_changed_callback([this, canvas] {
+    if (canvas_ == canvas) refresh_color_buttons();
+  });
   const auto sampled_text_color = std::make_shared<QColor>();
   canvas->set_color_picked_callback([this, canvas, sampled_text_color](QColor color) {
     canvas->set_primary_color(color);

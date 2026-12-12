@@ -431,6 +431,10 @@ public:
   // selection rectangle would select if released now, in release order; empty
   // when no rectangle is being dragged.
   [[nodiscard]] std::vector<LayerId> move_layer_selection_preview_ids() const;
+  [[nodiscard]] bool mask_colors_locked() const noexcept { return before_mask_colors_.has_value(); }
+  void set_mask_colors_changed_callback(std::function<void()> callback) {
+    mask_colors_changed_callback_ = std::move(callback);
+  }
   void set_primary_color(QColor color);
   [[nodiscard]] QColor primary_color() const noexcept;
   void set_secondary_color(QColor color);
@@ -4687,6 +4691,15 @@ private:
   // Each plate's ink alone on paper per ink level, for views of several plates.
   std::array<std::array<QRgb, 256>, 4> plate_ink_colors_{};
   std::shared_ptr<const CmykWorkingSpace> plate_ink_colors_space_;
+  struct MaskColorBackup {
+    QColor foreground;
+    QColor background;
+    PaintIntensity intensity;
+  };
+  std::optional<MaskColorBackup> before_mask_colors_;
+  std::function<void()> mask_colors_changed_callback_;
+  void sync_mask_colors();
+  bool set_mask_paint_color(QColor color, bool background);
   QColor primary_color_{Qt::black};
   PaintIntensity paint_intensity_{};
   QColor secondary_color_{Qt::white};

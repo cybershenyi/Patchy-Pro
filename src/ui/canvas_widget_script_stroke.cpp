@@ -45,7 +45,10 @@ ScriptStroke CanvasWidget::current_script_brush() const {
 }
 void CanvasWidget::apply_script_brush(const ScriptStroke& s) {
   tool_ = s.mixer ? CanvasTool::MixerBrush : s.erase ? CanvasTool::Eraser : CanvasTool::Brush;
-  primary_color_ = s.color; secondary_color_ = s.background;
+  if (!mask_colors_locked() || layer_edit_target_ == LayerEditTarget::Content) {
+    primary_color_ = s.color;
+    secondary_color_ = s.background;
+  }
   brush_size_ = s.size; brush_opacity_ = s.opacity; brush_flow_ = s.flow;
   brush_softness_ = s.softness; brush_build_up_ = s.airbrush;
   set_brush_paint_mode(s.mode);
@@ -92,13 +95,13 @@ QRect CanvasWidget::paint_script_stroke(const ScriptStroke& stroke, const std::f
     brush_opacity_ = saved_brush_opacity; brush_build_up_ = saved_build_up;
     script_brush_progress_ = saved_progress; script_brush_cancelled_ = saved_cancelled;
   });
+  layer_edit_target_ = LayerEditTarget::Content; quick_mask_active_ = false;
   apply_script_brush(stroke);
   script_brush_cancelled_ = false;
   script_brush_progress_ = [&](const QRect& changed) {
     if (progress && progress(changed)) script_brush_cancelled_ = true;
     return script_brush_cancelled_;
   };
-  layer_edit_target_ = LayerEditTarget::Content; quick_mask_active_ = false;
   brush_dynamics_test_seed_ = stroke.dynamics.seed;
   clear_brush_stroke_tracking(); reset_brush_smoothing();
   if (stroke.mixer) begin_mixer_brush_stroke();

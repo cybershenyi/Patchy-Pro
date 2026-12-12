@@ -604,6 +604,12 @@ void ColorDockPanel::end_channel_drag() {
   end_field_pick();
 }
 
+void ColorDockPanel::set_mask_colors_locked(bool locked) {
+  // Keep Swap and Default available outside the color editing pages.
+  views_->setEnabled(!locked);
+  hdr_controls_->setEnabled(!locked);
+}
+
 void ColorDockPanel::set_colors(QColor foreground, QColor background) {
   foreground_chip_->set_color(foreground);
   background_chip_->set_color(background);

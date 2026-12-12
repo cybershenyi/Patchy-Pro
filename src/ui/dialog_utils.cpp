@@ -4293,10 +4293,15 @@ QMessageBox::StandardButton warning_with_rename(QWidget* parent, const QString& 
   auto* save = dialog.button(QMessageBox::Save);
   auto* discard = dialog.button(QMessageBox::Discard);
   if (save != nullptr && discard != nullptr) {
-    save->setText(QObject::tr("&Yes") + QStringLiteral(" (Y)"));
-    discard->setText(QObject::tr("&No") + QStringLiteral(" (N)"));
+    // Some translations already include a parenthesized mnemonic.
+    const auto answer = [](const QString& label, QChar key) {
+      return label.contains(QStringLiteral("(&%1)").arg(key), Qt::CaseInsensitive)
+                 ? label : label + QStringLiteral(" (%1)").arg(key);
+    };
+    save->setText(answer(QObject::tr("&Yes"), QLatin1Char('Y')));
+    discard->setText(answer(QObject::tr("&No"), QLatin1Char('N')));
     if (auto* cancel = dialog.button(QMessageBox::Cancel); cancel != nullptr) {
-      cancel->setText(QObject::tr("&Cancel") + QStringLiteral(" (C)"));
+      cancel->setText(answer(QObject::tr("&Cancel"), QLatin1Char('C')));
     }
     // Closing several documents adds No to All (A), which discards the rest unasked.
     if (auto* no_to_all = dialog.button(QMessageBox::NoToAll); no_to_all != nullptr) {
@@ -4340,6 +4345,13 @@ QMessageBox::StandardButton warning_with_rename(QWidget* parent, const QString& 
       while (auto* item = layout->takeAt(0)) delete item;
       layout->setDirection(QBoxLayout::TopToBottom);
       layout->setSpacing(ui_text_length(6));
+      // The long archive caption must not widen every short answer.
+      int answer_width = ui_text_length(74);
+      for (auto role : {QMessageBox::Discard, QMessageBox::Cancel, QMessageBox::Save}) {
+        if (auto* button = dialog.button(role)) {
+          answer_width = std::max(answer_width, button->fontMetrics().horizontalAdvance(button->text()) + ui_text_length(28));
+        }
+      }
       const auto add_row = [&](std::initializer_list<QMessageBox::StandardButton> roles) {
         auto* row = new QHBoxLayout;
         row->setSpacing(ui_text_length(7));
@@ -4347,7 +4359,7 @@ QMessageBox::StandardButton warning_with_rename(QWidget* parent, const QString& 
         for (auto role : roles) {
           if (auto* button = dialog.button(role)) {
             const int label_width = button->fontMetrics().horizontalAdvance(button->text());
-            button->setMinimumWidth(std::max(button->minimumWidth(), label_width + ui_text_length(24)));
+            button->setFixedWidth(std::max(answer_width, label_width + ui_text_length(28)));
             row->addWidget(button);
           }
         }

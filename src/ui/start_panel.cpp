@@ -248,6 +248,9 @@ constexpr int kHeaderSpacing = 18;
 // translation or a larger text size wraps the tagline and folds the credit line at this cap
 // instead of widening the block further.
 constexpr int kColumnMaxWidth = 560;
+constexpr int kIntroWeight = 42;
+constexpr int kNotesWeight = 34;
+constexpr int kToolsWeight = 24;
 // Between the credit and the repository on the header's credit line, and between its two
 // lines when it folds.
 constexpr int kCreditLineGap = 14;
@@ -711,9 +714,9 @@ StartPanel::StartPanel(QWidget* parent) : QWidget(parent) {
 #endif
   desktop_header_ = new QBoxLayout(QBoxLayout::LeftToRight);
   auto* notes = new WelcomeReleaseNotes(this);
-  desktop_header_->addWidget(column, 5, Qt::AlignTop);
-  desktop_header_->addWidget(notes, 5, Qt::AlignTop);
-  desktop_header_->addLayout(right, 6);
+  desktop_header_->addWidget(column, kIntroWeight, Qt::AlignTop);
+  desktop_header_->addWidget(notes, kNotesWeight, Qt::AlignTop);
+  desktop_header_->addLayout(right, kToolsWeight);
   desktop_header_->setSpacing(ui_text_length(16));
   content_layout->addLayout(desktop_header_);
   retranslation_callbacks_.push_back([notes] { notes->retranslate(); });
@@ -1858,7 +1861,21 @@ void StartPanel::pin_recent_header_buttons() {
 
 void StartPanel::update_buttons_placement() {
   if (desktop_header_) {
-    desktop_header_->setDirection(width() < ui_text_length(930) ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+    // The translated shortcut button can be wider than its share at high UI scale.
+    const int available = width() - 2 * (kPanelMargin + desktop_header_->spacing());
+    const int tools_min = desktop_header_->itemAt(2)->minimumSize().width();
+    const int intro_min = kArtworkSize + kHeaderSpacing + header_text_->minimumSize().width() +
+                          kButtonColumnGap + buttons_column_width();
+    const int notes_min = desktop_header_->itemAt(1)->minimumSize().width();
+    const bool stacked = width() < ui_text_length(930) || available < intro_min + notes_min + tools_min;
+    const auto direction = stacked ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight;
+    if (desktop_header_->direction() != direction) {
+      desktop_header_->setDirection(direction);
+      // Width weights must not dictate heights when the sections stack.
+      desktop_header_->setStretch(0, stacked ? 0 : kIntroWeight);
+      desktop_header_->setStretch(1, stacked ? 0 : kNotesWeight);
+      desktop_header_->setStretch(2, stacked ? 0 : kToolsWeight);
+    }
   }
   pin_recent_header_buttons();
   const bool beside = buttons_fit_beside_header();
@@ -1883,7 +1900,9 @@ void StartPanel::update_buttons_placement() {
   }
   // Every pass, not only on a move: a language change or the first polish changes the
   // buttons' widths, and the block's cap and the grid's floor follow them.
-  const int cap = ui_text_length(kColumnMaxWidth) + (beside ? kButtonColumnGap + buttons_column_width() : 0);
+  const bool wide = desktop_header_ && desktop_header_->direction() == QBoxLayout::LeftToRight;
+  const int cap = wide ? QWIDGETSIZE_MAX
+                       : ui_text_length(kColumnMaxWidth) + (beside ? kButtonColumnGap + buttons_column_width() : 0);
   if (column_->maximumWidth() != cap) {
     column_->setMaximumWidth(cap);
   }

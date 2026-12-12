@@ -3,13 +3,24 @@
 Older Patchy release notes are collected here. The most recent release
 remains in [README.md](https://github.com/SethRobinson/Patchy#whats-new).
 
-## 1.52.85.002 - December 13, 2026
+## 1.52.85 - December 13, 2026
 
-Pan the channel cutout preview with a middle drag or Space + left drag. Fit window recenters the image. Mixed-script text stays selectable after adding spacing. OneStep has a lighter layout switch.
+Ultimate Big Bang · Beta
 
-## 1.52.85.001 - December 12, 2026
+- Open the purple toolbar icon to recognize text. Select suggestions to create editable text layers. A selection limits suggestions while the full image still informs device and font matching.
+- Apply a color overlay to the group to check alignment. Calibration records CJK–Latin spacing and names training samples automatically. Review recognition results before creating layers.
 
-Patchy Super local trial. Test editable text recognition, channel cutout repairs, and transparent PNG previews.
+Cutout and masks
+
+- Brush missing details back into a channel cutout. Pan with the middle mouse button or Space and left drag. Fit to Window recenters the preview.
+- Layer masks lock the foreground and background to black and white. Press X to swap them. Leaving the mask restores your colors.
+
+Editing and export
+
+- Fixed text selection after adjusting CJK–Latin spacing, particularly in dates.
+- Improved PNG format selection for F12 exports. Floating previews show transparent PNGs on a checkerboard.
+- Rebalanced the welcome page, aligned toolbar icons and compacted the save prompt. Open Poker Dealer from the toolbar.
+- Integrated upstream Patchy 1.52, including Selection Brush opacity, Quick Mask options and auto-scroll when dragging beyond the canvas.
 
 ## 1.52 - December 12, 2026
 

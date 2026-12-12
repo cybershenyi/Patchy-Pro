@@ -1,8 +1,10 @@
-# Patchy Pro 需求与交接清单
+# Patchy Super 需求与交接清单
 
-本清单维护在 `studio` 分支。开工前看本页和根目录 [AGENTS.md](../AGENTS.md)，从远端最新的 `studio` 开任务分支。当前发版为 [1.48.70](releases/studio-v1.48.70-zh-CN.md)，保留 [1.48.69](releases/studio-v1.48.69-zh-CN.md) 作为回退基线。完整已交付能力见[分支功能清单](studio-feature-inventory.md)。
+本清单维护在 `studio` 分支。开工前看本页和根目录 [AGENTS.md](../AGENTS.md)，从远端最新的 `studio` 开任务分支。本次版本为 [1.52.85](releases/studio-v1.52.85-zh-CN.md)，回退基线为 [1.51.84](releases/studio-v1.51.84-zh-CN.md)。完整已交付能力见[分支功能清单](studio-feature-inventory.md)。
 
-当前批次见 [1.48.69 之后的需求与验收](studio-worklist-2026-12-09.md)。
+1.52.85 验收范围包括究极大爆炸 Beta、通道抠图画笔、蒙版配色、透明导出、混排选字、工具栏与欢迎页。
+
+历史批次见 [1.48.69 之后的需求与验收](studio-worklist-2026-12-09.md)。
 
 本地试用：[1.49.73 验收](studio-worklist-1.49.73.md) · [1.49.72 验收](studio-worklist-1.49.72.md) · [中文日志](releases/studio-v1.49.72-zh-CN.md) · [English](releases/studio-v1.49.72-en.md)。
 

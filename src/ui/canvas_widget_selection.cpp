@@ -401,6 +401,7 @@ void CanvasWidget::set_quick_mask_active(bool active) {
     if (layer_edit_target_ == LayerEditTarget::SmartFilterMask) {
       clear_smart_filter_mask_edit_target();
     }
+    if (mask_colors_locked()) set_layer_edit_target(LayerEditTarget::Content);
     quick_mask_pixels_ = selection_as_grayscale();
     if (quick_mask_selected_areas_) {
       invert_coverage(quick_mask_pixels_);

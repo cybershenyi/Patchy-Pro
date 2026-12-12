@@ -15,6 +15,8 @@ A redesigned One-Click Channel Cutout, Duplicate Channel, selection-aware Small 
 - New color fill: the cut-out result can be filled with pure black, red, or a custom color; the custom color uses the app's own picker.
 - Output to a new layer or a selection. Canceling or previewing never writes an undo step.
 - Fixed a crash when clicking the cutout button again on a layer produced by an earlier cutout; the cutout button icon now follows the light/dark theme and aligns with its neighbors.
+- The cutout button in the layer lock row now uses the same 16 px icon grid as the lock and visibility buttons: same row, same size, vertically centered, no longer larger or brighter than its neighbours.
+- The same cutout button now also sits right of the watermark settings in the options bar, icon only, with the feature name on hover.
 
 ## Channels and text recognition
 
@@ -23,10 +25,15 @@ A redesigned One-Click Channel Cutout, Duplicate Channel, selection-aware Small 
 
 ## Interface and interaction
 
-- Click the dealer's current-selection preview to enlarge it; press Space or Esc to close and return to the dealer.
+- Click the dealer's current-selection preview to enlarge it (this click did nothing in earlier builds; fixed here); press Space or Esc to close and return to the dealer. It opens the frame at full resolution, not the small preview scaled up.
 - AI Studio has a new green icon, and the "Supplemental assets" button in the top-right corner is gone.
 - The Move tool is no longer blocked while a single channel is shown.
 - Welcome-page modules were rearranged. On Windows, language and theme shortcuts now sit left of the UI-scale control.
+
+## Stability
+
+- Fixed a crash when reopening a large recovered document: while the copy was being opened the canvas could be asked to repaint before the document's first frame had been composed, and the program died in that paint. The canvas now draws only the pasteboard until the session is fully installed.
+- Fixed the loop that followed (crash, next launch reopens the same copy, crash again). A recovery copy now carries an "opening" note; if that note is still there at the next launch, the previous launch died on that copy. It is moved to a quarantine folder under the recovery root with its location reported in the status bar — moved, never deleted, so the file is still there and can be opened by hand. The note clears once the copy is adopted, written into a fresh snapshot, or the session is saved or closed.
 
 ## Upstream (Patchy 1.51)
 

@@ -2963,6 +2963,21 @@ std::vector<ScriptEngineHost::TextRunInfo> ScriptEngineHost::text_layer_runs(std
     run.italic = fields[4].toInt() != 0;
     run.color = fields[5];
     run.family = decode(fields[6]);
+    const double tracking = fields.value(8).toDouble();
+    if (std::isfinite(tracking) && std::abs(tracking) < 10000.0) {
+      run.tracking = tracking;
+    }
+    run.tracking_pixels = run.tracking * run.size / 1000.0;
+    // v10 stores exact pixel spacing alongside a potentially rounded legacy value.
+    bool has_pixels = false;
+    const double pixels = fields.value(18).toDouble(&has_pixels);
+    if (has_pixels && std::isfinite(pixels) && std::abs(pixels) <= 1000000.0) {
+      run.tracking_pixels = pixels;
+    }
+    const double shift = fields.value(15).toDouble();
+    if (std::isfinite(shift) && std::abs(shift) < 100000.0) {
+      run.baseline_shift = shift;
+    }
     if (fields.size() >= 13) {
       run.style = decode(fields[12]);
     }

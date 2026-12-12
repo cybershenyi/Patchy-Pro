@@ -1042,6 +1042,9 @@ QJSValue ScriptLayerObject::text_runs() const {
     object.setProperty(QStringLiteral("font"), run.family);
     object.setProperty(QStringLiteral("style"), run.style);
     object.setProperty(QStringLiteral("size"), run.size);
+    object.setProperty(QStringLiteral("tracking"), run.tracking);
+    object.setProperty(QStringLiteral("trackingPx"), run.tracking_pixels);
+    object.setProperty(QStringLiteral("baselineShift"), run.baseline_shift);
     object.setProperty(QStringLiteral("bold"), run.bold);
     object.setProperty(QStringLiteral("italic"), run.italic);
     object.setProperty(QStringLiteral("color"), run.color);

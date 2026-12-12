@@ -297,6 +297,7 @@ void ui_script_text_runs_create_and_read_back() {
     // before it, so "\n" lands between the bold run and the italic one it was typed with.
     var runs = rich.textRuns;
     console.log('count=' + runs.length);
+    console.log('spacing=' + [runs[0].tracking, runs[0].trackingPx, runs[0].baselineShift].join(','));
     console.log('run0=' + runs[0].text + '|' + runs[0].bold + '|' + runs[0].size + '|' + runs[0].color + '|' + runs[0].font);
     console.log('run1=' + runs[1].text + '|' + runs[1].bold + '|' + runs[1].size + '|' + runs[1].color);
     console.log('run2=' + JSON.stringify(runs[2].text));
@@ -308,6 +309,7 @@ void ui_script_text_runs_create_and_read_back() {
     console.log('plain-runs=' + plain.textRuns.length + '|' + plain.textRuns[0].text);
   )JS")));
   CHECK(backlog_contains(window, QStringLiteral("text=\"Hold the LEFT TRIGGER\\nsmall print\"")));
+  CHECK(backlog_contains(window, QStringLiteral("spacing=0,0,0")));
   CHECK(backlog_contains(window, QStringLiteral("count=4")));
   CHECK(backlog_contains(window, QStringLiteral("run0=Hold the |false|24|#000000|Arial")));
   CHECK(backlog_contains(window, QStringLiteral("run1=LEFT TRIGGER|true|24|#ff0000")));
@@ -391,6 +393,16 @@ void ui_text_baseline_shift_moves_individual_runs() {
   if (!id) return;
   auto* layer = document.find_layer(*id);
   layer->metadata()[patchy::kLayerMetadataTextLayoutMode] = patchy::kTextLayoutModePhotoshop;
+  layer->metadata()[patchy::kLayerMetadataTextRuns] =
+      "v10\n0\t1\t48\t0\t0\t#000000\tArial\tauto\t10\t1\t1\t0\t\t0\t0\t5.5\t\t\t"
+      "\n1\t1\t48\t0\t0\t#000000\tArial\tauto\t-5\t1\t1\t0\t\t0\t0\t-8\t\t\t-0.25";
+  CHECK(run_script(window, QStringLiteral(R"JS(
+    var spacing = app.activeDocument.activeLayer.textRuns.map(function (run) {
+      return [run.tracking, run.trackingPx, run.baselineShift].join(',');
+    });
+    console.log('run-spacing=' + spacing.join('|'));
+  )JS")));
+  CHECK(backlog_contains(window, QStringLiteral("run-spacing=10,0.48,5.5|-5,-0.25,-8")));
   layer->metadata()[patchy::kLayerMetadataTextRuns] =
       "v8\n0\t1\t48\t0\t0\t#000000\tArial\tauto\t0\t1\t1\t0\t\t0\t0\t0"
       "\n1\t1\t48\t0\t0\t#000000\tArial\tauto\t0\t1\t1\t0\t\t0\t0\t-8";

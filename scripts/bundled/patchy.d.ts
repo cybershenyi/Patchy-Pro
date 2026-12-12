@@ -284,6 +284,12 @@ interface PatchyTextSearchOptions {
 
 /** A stored run read back from a text layer (see PatchyLayer.textRuns). */
 interface PatchyTextRunInfo {
+  /** Stored tracking in thousandths of an em. */
+  tracking: number;
+  /** Letter spacing in text-local pixels, before glyph and layer scaling. */
+  trackingPx: number;
+  /** Text-local pixels before the layer transform. Positive raises the run. */
+  baselineShift: number;
   text: string; font: string; style: string; size: number; bold: boolean; italic: boolean; color: string;
   caps: "all" | "small" | "none"; script: "superscript" | "subscript" | "none";
   underline: boolean; strikethrough: boolean; ordinals: boolean; fractions: boolean;

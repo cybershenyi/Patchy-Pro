@@ -17,6 +17,11 @@ feature's doc, never "the change log, <date>", so a rollover breaks nothing.
 
 Every entry below is API 1.
 
+2026-12-12 (addition): `layer.textRuns` exposes read-only `tracking` (thousandths of an em),
+`trackingPx` (local pixels before glyph scaling) and `baselineShift` (local pixels, positive up).
+These permanent fields default to zero. Pinned by `ui_script_text_runs_create_and_read_back`.
+
+
 2026-12-10 (addition and behavior): the `polygon` shape geometry takes `cornerRadius` (px, 0..30000, default
 0), one radius that rounds every outer corner, at most what the sides leave room for (GitHub issues 797, 798,
 [vector-tools.md](vector-tools.md)). A permanent identifier. Behavior: a polygon a PSD carries as Photoshop's own

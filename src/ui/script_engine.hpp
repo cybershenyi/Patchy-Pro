@@ -506,6 +506,9 @@ public:
     bool italic{false};
     QString color;   // #rrggbb
     TextCharacterStyles styles;
+    double tracking{0.0};        // Thousandths of an em.
+    double tracking_pixels{0.0}; // Text-local pixels before scaling.
+    double baseline_shift{0.0};  // Positive raises the run.
   };
   std::optional<LayerId> add_text_layer(std::int64_t session_id, const TextLayerParams& params);
   bool set_text_layer_text(std::int64_t session_id, LayerId layer_id, const QString& text);

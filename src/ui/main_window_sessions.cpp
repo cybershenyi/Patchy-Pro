@@ -674,6 +674,29 @@ void MainWindow::activate_document_canvas(CanvasWidget* canvas, const std::funct
     if (progress) {
       edit_lock.emplace(*this);
     }
+    // The pump below runs the event loop, so the canvas can be asked to paint
+    // while this session is still half installed (a recovered document's first
+    // frame is composed on a worker). That paint started the background refresh
+    // from inside the paint and then crashed in QPainter::save(); the next
+    // launch recovered the same copy and did it again. Hold the canvas on the
+    // pasteboard for the length of the pump only (see CanvasWidget::paintEvent).
+    struct PaintHold {
+      CanvasWidget* canvas{nullptr};
+      explicit PaintHold(CanvasWidget* target, bool on) : canvas(on ? target : nullptr) {
+        if (canvas != nullptr) {
+          canvas->setProperty("studioPaintHold", true);
+        }
+      }
+      ~PaintHold() {
+        if (canvas != nullptr) {
+          canvas->setProperty("studioPaintHold", false);
+          // The frames drawn under the hold were pasteboard; draw the session now.
+          canvas->update();
+        }
+      }
+      PaintHold(const PaintHold&) = delete;
+      PaintHold& operator=(const PaintHold&) = delete;
+    } paint_hold(canvas_, progress != nullptr);
     refresh_layer_list(false, progress);
   }
   refresh_layer_controls();

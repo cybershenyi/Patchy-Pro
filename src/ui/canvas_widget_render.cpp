@@ -1329,8 +1329,25 @@ void CanvasWidget::draw_outside_canvas(QPainter& painter, QRect exposed) {
 void CanvasWidget::paintEvent(QPaintEvent* event) {
   ZoomTraceScope trace("paint", zoom_);
   QPainter painter(this);
+  if (!painter.isActive()) {
+    return;
+  }
   const auto exposed_rect = event != nullptr ? event->rect() : rect();
   fill_pasteboard(painter, QRectF(exposed_rect));
+
+  // "studioPaintHold" is set by the open path (activate_document_canvas) for the
+  // length of its layer-row pump. That pump runs the event loop, so the canvas is
+  // asked to paint while the session it is showing is still half installed: the
+  // document's first frame is being composed on a worker and nothing has been
+  // installed yet. Painting that state started the background refresh from inside
+  // the paint and then died in QPainter::save() on a recovered 600 MB document, and
+  // the next launch recovered the same copy and died again. Until the session is
+  // fully installed, only the pasteboard is drawn. A dynamic property rather than a
+  // member keeps canvas_widget.hpp — and every UI object built against it — out of
+  // the rebuild; it is read once per frame.
+  if (property("studioPaintHold").toBool()) {
+    return;
+  }
 
   if (document_ == nullptr || document_->width() == 0 || document_->height() == 0) {
     painter.setPen(theme().canvas_empty_text);

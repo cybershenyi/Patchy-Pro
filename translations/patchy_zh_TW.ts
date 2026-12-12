@@ -39809,6 +39809,10 @@ Y：%2
         <source>Choose fill color</source>
         <translation>選擇填入顏色</translation>
     </message>
+    <message numerus="yes">
+        <source>%n recovery file(s) were set aside because the last launch stopped while opening them; the copies are in %1</source>
+        <translation><numerusform>%n 份恢復檔案已另行保存，因為上次啟動在開啟它們時崩潰了；副本位於 %1</numerusform></translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -41001,6 +41005,14 @@ Dashed · reference</source>
         <translation>實線&#x3000;原選取範圍
 點線&#x3000;擴充外框
 虛線&#x3000;參考範圍</translation>
+    </message>
+    <message>
+        <source>Click the image, or press Space / Esc to close</source>
+        <translation>單擊圖片，或按空格 / Esc 關閉</translation>
+    </message>
+    <message>
+        <source>Click to view the selection at full size</source>
+        <translation>點擊可放大檢視完整選取範圍</translation>
     </message>
 </context>
 <context>

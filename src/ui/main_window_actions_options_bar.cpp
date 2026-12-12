@@ -1502,6 +1502,25 @@ void MainWindow::build_options_bar(ActionBuildContext& ctx) {
     button->setToolButtonStyle(Qt::ToolButtonIconOnly);
     toolbar->addWidget(button);
   }
+  // The one-click channel cutout sits right of the watermark controls, icon only: the
+  // tooltip and accessible name carry the feature name, like the proof stamp buttons.
+  auto* channel_cutout = new QToolButton(toolbar);
+  channel_cutout->setObjectName(QStringLiteral("toolbarChannelCutout"));
+  channel_cutout->setIcon(channel_cutout_icon());
+  channel_cutout->setAutoRaise(true);
+  align_feature_button(channel_cutout);
+  channel_cutout->setProperty("studioAlwaysIconOnly", true);
+  channel_cutout->setToolButtonStyle(Qt::ToolButtonIconOnly);
+  channel_cutout->setIconSize(QSize(18, 18));
+  register_retranslation([channel_cutout] {
+    const bool zh = LocalizationManager::instance().current_language().startsWith("zh");
+    const auto label = zh ? QStringLiteral("一键通道抠图（拍照签名→选区）")
+                          : QStringLiteral("One-Click Channel Cutout");
+    channel_cutout->setToolTip(label);
+    channel_cutout->setAccessibleName(label);
+  });
+  connect(channel_cutout, &QToolButton::clicked, this, [this] { one_click_channel_cutout(); });
+  toolbar->addWidget(channel_cutout);
   if (auto* action = findChild<QAction*>("filterQualityCopyAction")) {
     const auto add_compression_button = [&](const char* object_name, const QIcon& icon) {
       auto* button = new QToolButton(toolbar);

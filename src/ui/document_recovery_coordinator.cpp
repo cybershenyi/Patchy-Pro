@@ -31,6 +31,59 @@ QString original_path_from_entry(const recovery::RecoveryEntry& entry) {
   return to_qstring(std::filesystem::path(std::u8string(entry.original_path.begin(), entry.original_path.end())));
 }
 
+// "<session>.recovery-attempt.patchy-tmp": the note that this copy is being opened
+// right now. It is written before the open and removed once the copy is adopted, so a
+// marker still on disk at the next launch means the launch that wrote it died in the
+// middle of opening that very document. Judged a store file by
+// recovery::is_store_file_name (its `.patchy-tmp` tail drops to `<session>.recovery`),
+// so the instance folders stay removable.
+std::filesystem::path attempt_marker_path(const std::filesystem::path& instance_dir, std::int64_t session_id) {
+  return instance_dir / std::filesystem::path(std::to_string(session_id) + ".recovery-attempt.patchy-tmp");
+}
+
+void write_attempt_marker(const std::filesystem::path& path, std::int64_t session_id) {
+  const auto text = QByteArray::number(static_cast<qlonglong>(QCoreApplication::applicationPid())) + ' ' +
+                    QByteArray::number(static_cast<qlonglong>(session_id)) + ' ' +
+                    QByteArray::number(QDateTime::currentMSecsSinceEpoch()) + '\n';
+  QFile marker(to_qstring(path));
+  // Best effort: without the marker the copy is merely recovered twice, which is what
+  // happened before this existed.
+  if (marker.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+    (void)marker.write(text);
+    marker.close();
+  }
+}
+
+void remove_attempt_marker(const std::filesystem::path& path) noexcept {
+  std::error_code error;
+  std::filesystem::remove(path, error);
+}
+
+// Moves one copy out of an orphaned instance folder into `<root>/quarantine/`, beside
+// the instance folders (same volume, so the rename is cheap and atomic), and returns
+// the directory it went to; empty when nothing could be moved. The files are only
+// ever moved, never deleted: this is how a document the user wants back survives a
+// launch that cannot open it.
+std::filesystem::path quarantine_entry(const OrphanedRecoveryFolder& orphan, std::int64_t session_id,
+                                       const std::filesystem::path& psb_path,
+                                       const std::filesystem::path& sidecar_path) {
+  std::error_code error;
+  const auto directory = orphan.directory.parent_path() / "quarantine";
+  std::filesystem::create_directories(directory, error);
+  if (error) {
+    return {};
+  }
+  // The instance folder name is <pid>-<msecs>, always ASCII, so a plain std::string
+  // round-trip is exact here (no wstring locale conversion on the way).
+  const auto stem = orphan.directory.filename().string() + '-' + std::to_string(session_id);
+  const auto target = directory / std::filesystem::path(stem + ".psb");
+  if (!QFile::rename(to_qstring(psb_path), to_qstring(target))) {
+    return {};
+  }
+  QFile::rename(to_qstring(sidecar_path), to_qstring(directory / std::filesystem::path(stem + ".recovery")));
+  return directory;
+}
+
 }  // namespace
 
 DocumentRecoveryCoordinator::DocumentRecoveryCoordinator(RecoveryHost& host, const QString& root, QObject* parent)
@@ -110,6 +163,8 @@ void DocumentRecoveryCoordinator::discard_for_session(std::int64_t session_id) {
   marks_.erase(session_id);
   if (folder_->created()) {
     recovery::remove_entry(folder_->directory(), session_id);
+    // Saved or closed: nothing is left to reopen, so the "being opened" note goes.
+    remove_attempt_marker(attempt_marker_path(folder_->directory(), session_id));
   }
 }
 
@@ -215,6 +270,12 @@ void DocumentRecoveryCoordinator::finish_write(const std::vector<RecoveryMark>& 
       continue;
     }
     marks_[mark.session_id] = mark;
+    // A copy of the live state landed, so this launch clearly survived long enough to
+    // snapshot the session again: the "we are opening this copy" note has done its job
+    // and no longer sets it aside at the next launch.
+    if (folder_->created()) {
+      remove_attempt_marker(attempt_marker_path(folder_->directory(), mark.session_id));
+    }
   }
   if (!errors.isEmpty()) {
     host_.report_recovery_write_error(errors.front());
@@ -228,15 +289,39 @@ std::vector<std::int64_t> DocumentRecoveryCoordinator::recover_orphaned_document
   std::vector<std::int64_t> recovered;
   int failed = 0;
   int left_in_place = 0;
+  int quarantined = 0;
+  QString quarantine_directory;
   for (const auto& orphan : list_orphaned()) {
     bool folder_clean = true;
     for (const auto& entry : orphan.entries) {
       const auto orphan_session_id = std::stoll(entry.file_stem);
       const auto psb_path = recovery::document_path(orphan.directory, orphan_session_id);
       const auto sidecar_path = recovery::sidecar_path(orphan.directory, orphan_session_id);
+      const auto attempt_path = attempt_marker_path(orphan.directory, orphan_session_id);
+      std::error_code marker_error;
+      if (std::filesystem::exists(attempt_path, marker_error)) {
+        // The launch that was opening this copy died doing it. Opening it again is
+        // exactly what turned one crash into a launch loop ("crashed, so the next
+        // start recovered the same document, so it crashed"), so the copy is set aside
+        // instead and the launch gets on with the rest.
+        const auto moved_to = quarantine_entry(orphan, orphan_session_id, psb_path, sidecar_path);
+        if (moved_to.empty()) {
+          ++failed;
+          folder_clean = false;
+        } else {
+          ++quarantined;
+          quarantine_directory = to_qstring(moved_to);
+          remove_attempt_marker(attempt_path);
+        }
+        continue;
+      }
+      write_attempt_marker(attempt_path, orphan_session_id);
       std::int64_t session_id = 0;
       if (!host_.open_recovered_document(to_qstring(psb_path), host_.recovered_document_title(entry.title),
                                          original_path_from_entry(entry), &session_id)) {
+        // A refused open is a handled failure, not a crash: the copy stays where it is
+        // and the next launch may try it again.
+        remove_attempt_marker(attempt_path);
         ++failed;
         folder_clean = false;
         continue;
@@ -264,8 +349,13 @@ std::vector<std::int64_t> DocumentRecoveryCoordinator::recover_orphaned_document
             }
           }
           marks_[session_id] = *mark;
+          // The copy now lives in this instance's folder, so the "we are opening it"
+          // note has to live there too, or a crash in the next minute would find an
+          // unmarked copy and recover it again.
+          write_attempt_marker(attempt_marker_path(directory, session_id), session_id);
         }
       }
+      remove_attempt_marker(attempt_path);
       if (adopted) {
         recovery::remove_entry(orphan.directory, orphan_session_id);
       } else {
@@ -278,6 +368,9 @@ std::vector<std::int64_t> DocumentRecoveryCoordinator::recover_orphaned_document
     }
   }
   host_.report_recovery_result(static_cast<int>(recovered.size()), failed, left_in_place);
+  if (quarantined > 0) {
+    host_.report_recovery_quarantine(quarantine_directory, quarantined);
+  }
   return recovered;
 }
 

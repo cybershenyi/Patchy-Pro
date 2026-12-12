@@ -39955,6 +39955,10 @@ Y : %2
         <source>Choose fill color</source>
         <translation>Choose fill color</translation>
     </message>
+    <message numerus="yes">
+        <source>%n recovery file(s) were set aside because the last launch stopped while opening them; the copies are in %1</source>
+        <translation><numerusform>%n recovery file(s) were set aside because the last launch stopped while opening them; the copies are in %1</numerusform><numerusform>%n recovery file(s) were set aside because the last launch stopped while opening them; the copies are in %1</numerusform></translation>
+    </message>
 </context>
 <context>
     <name>patchy::ui::MarkdownViewerDialog</name>
@@ -41150,6 +41154,14 @@ Dashed · reference</source>
         <translation>Trait plein · sélection
 Pointillés · limites de retouche
 Tirets · référence</translation>
+    </message>
+    <message>
+        <source>Click the image, or press Space / Esc to close</source>
+        <translation>Click the image, or press Space / Esc to close</translation>
+    </message>
+    <message>
+        <source>Click to view the selection at full size</source>
+        <translation>Click to view the selection at full size</translation>
     </message>
 </context>
 <context>

@@ -89,6 +89,7 @@
 #include <QPainterPath>
 #include <QPropertyAnimation>
 #include <QVariantAnimation>
+#include <QGuiApplication>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -1298,12 +1299,30 @@ void select_data(QComboBox& combo, const QString& value) {
 // Full-size, zoomable view of the dealer's "Current selection" thumbnail. Clicking the
 // small preview opens this; Space / Esc (or clicking the image) closes it and focus returns
 // to the dealer board automatically.
+class ClickLabel final : public QLabel {
+ public:
+  using QLabel::QLabel;
+  // A plain label with one left-click action. Used where a preview should open on click but
+  // the host builds its layout from plain widgets (the dealer's selection sample).
+  std::function<void()> on_click;
+
+ protected:
+  void mousePressEvent(QMouseEvent* event) override {
+    if (on_click && event->button() == Qt::LeftButton) {
+      event->accept();
+      on_click();
+      return;
+    }
+    QLabel::mousePressEvent(event);
+  }
+};
+
 class SelectionZoomDialog final : public QDialog {
  public:
   explicit SelectionZoomDialog(const QImage& image, QWidget* parent)
       : QDialog(parent), preview_(new ZoomableImagePreview(this)) {
     setObjectName(QStringLiteral("dealerSelectionZoom"));
-    setWindowTitle(QStringLiteral("当前选区"));
+    setWindowTitle(QCoreApplication::translate("patchy::ui::OpenAiImagesDialog", "Current selection"));
     setModal(true);
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(10, 10, 10, 8);
@@ -1312,13 +1331,22 @@ class SelectionZoomDialog final : public QDialog {
     preview_->set_image(image);
     preview_->setFocusPolicy(Qt::StrongFocus);
     layout->addWidget(preview_, 1);
-    auto* hint = new QLabel(QStringLiteral("单击图片，或按空格 / Esc 关闭"), this);
+    auto* hint = new QLabel(
+        QCoreApplication::translate("patchy::ui::OpenAiImagesDialog", "Click the image, or press Space / Esc to close"),
+        this);
     hint->setAlignment(Qt::AlignCenter);
     hint->setStyleSheet(QStringLiteral("color:#888;"));
     layout->addWidget(hint);
     // Clicking anywhere on the image closes the zoom.
     preview_->installEventFilter(this);
-    resize(QSize(std::max(720, image.width() + 40), std::max(520, image.height() + 90)));
+    // A large selection would otherwise open a window taller than the screen.
+    QSize limit(1280, 900);
+    if (auto* screen = parent != nullptr ? parent->screen() : QGuiApplication::primaryScreen()) {
+      const auto available = screen->availableGeometry().size();
+      limit = QSize(available.width() * 9 / 10, available.height() * 9 / 10);
+    }
+    resize(QSize(std::clamp(image.width() + 40, 720, limit.width()),
+                 std::clamp(image.height() + 90, 520, limit.height())));
   }
 
  protected:
@@ -5233,13 +5261,16 @@ void OpenAiImagesDialog::dispatch_models() {
   scroll->setWidget(surface);
   layout->addWidget(scroll,1);
   layout->setAlignment(Qt::AlignTop);
-  auto* source = new QLabel;
+  auto* source = new ClickLabel;
   source->setAlignment(Qt::AlignCenter);
   auto selection = std::make_shared<QRegion>(window_->openai_selection_snapshot().selection);
   const auto canvasSize = window_->openai_canvas_size();
   const QRect canvasRect(QPoint(), canvasSize);
   auto frame = std::make_shared<QImage>(window_->dealer_canvas_frame());
   if (frame->isNull()) *frame = window_->openai_reference_from_visible_image(nullptr);
+  // The same crop at full canvas resolution, for the click-to-zoom view: the panel preview
+  // above is scaled down to a 166 px column and would look soft when enlarged.
+  auto zoomImage = std::make_shared<QImage>();
   auto* sampleFrame = new QFrame(surface);
   sampleFrame->setObjectName("dealerSourceFrame");
   set_themed_style(*sampleFrame, QStringLiteral(
@@ -5251,6 +5282,13 @@ void OpenAiImagesDialog::dispatch_models() {
   sampleFrame->setFixedWidth(sourceWidth);
   source->setFixedSize(sourceWidth - 18, 128);
   source->setObjectName("dealerRangePreview");
+  source->setCursor(Qt::PointingHandCursor);
+  source->setToolTip(tr("Click to view the selection at full size"));
+  source->on_click = [board, zoomImage] {
+    if (zoomImage->isNull()) return;
+    SelectionZoomDialog zoom(*zoomImage, board);
+    zoom.exec();
+  };
   sample->addWidget(source);
   auto* dimensions = new QLabel(board);
   dimensions->setWordWrap(true);
@@ -5955,6 +5993,32 @@ void OpenAiImagesDialog::dispatch_models() {
     source->setPixmap(photo);
     dimensions->setText(QStringLiteral("%1 × %2 px   ·   %3 MP").arg(edit.width()).arg(edit.height())
         .arg(double(edit.width())*edit.height()/1e6,0,'f',2));
+    // Compose the zoom crop from the unscaled frame with the same boundaries, so the enlarged
+    // view shows real pixels instead of the downscaled panel preview.
+    *zoomImage = frame->copy(shown);
+    if (!zoomImage->isNull()) {
+      QPainter zoom(zoomImage.get());
+      zoom.setRenderHint(QPainter::Antialiasing);
+      const auto to_zoom = [shown](const QRect& area) {
+        return QRect(area.x() - shown.x(), area.y() - shown.y(), area.width(), area.height());
+      };
+      const qreal line = std::max<qreal>(2.0, shown.width() / 320.0);
+      if (!selection->isEmpty() && operation != CreateTab) {
+        zoom.setPen(QPen(Qt::white, line));  // color-literal-ok: selection outline over reference artwork
+        QTransform transform;
+        transform.translate(-shown.x(), -shown.y());
+        zoom.drawPath(transform.map(selectionPath));
+        if (expand->checkedId() != 0) {
+          zoom.setPen(QPen(Qt::white, line, Qt::DotLine));  // color-literal-ok: expansion boundary over reference artwork
+          zoom.drawRect(to_zoom(edit));
+        }
+        if (reference != edit) {
+          zoom.setPen(QPen(theme().accent, line, Qt::DashLine));
+          zoom.drawRect(to_zoom(reference));
+        }
+      }
+      zoom.end();
+    }
   };
   connect(&ThemeManager::instance(), &ThemeManager::color_scheme_changed, source, refreshPreview);
   connect(scope,&QButtonGroup::idToggled,source,[refreshPreview](int,bool checked){if(checked)refreshPreview();});

@@ -79,6 +79,10 @@ public:
   // After a reopen pass: how many copies opened, how many failed to open, and how many
   // opened but could not be moved under this instance (their copies stay put).
   virtual void report_recovery_result(int recovered, int failed_to_open, int left_in_place) = 0;
+  // Copies set aside because the launch that last opened them died in the process
+  // (see recover_orphaned_documents): `count` of them now sit in `directory`, where
+  // the user can open them by hand.
+  virtual void report_recovery_quarantine(const QString& directory, int count) = 0;
 };
 
 class DocumentRecoveryCoordinator : public QObject {

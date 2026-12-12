@@ -154,6 +154,15 @@ public:
     }
   }
 
+  void report_recovery_quarantine(const QString& directory, int count) override {
+    // The launch this copy came from died while opening it; opening it again on every
+    // start is a loop the user cannot get out of from inside the app.
+    window_.show_status_error(MainWindow::tr("%n recovery file(s) were set aside because the last launch stopped "
+                                             "while opening them; the copies are in %1",
+                                             nullptr, count)
+                                  .arg(QDir::toNativeSeparators(directory)));
+  }
+
 private:
   static recovery::RecoveryEntry entry_for(const DocumentSession& target_session) {
     recovery::RecoveryEntry entry;

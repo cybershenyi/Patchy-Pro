@@ -2337,9 +2337,9 @@ void MainWindow::create_docks() {
   channel_cutout_button_->setAutoRaise(true);
   channel_cutout_button_->setToolButtonStyle(Qt::ToolButtonIconOnly);
   channel_cutout_button_->setIcon(channel_cutout_icon());
-  // Match the neighboring organize/AI button (18x18 icon in a 24x24 button) so this
-  // row of icon-only buttons stays visually aligned and the same glyph weight.
-  channel_cutout_button_->setIconSize(QSize(18, 18));
+  // Match the lock buttons exactly (16x16 icon in a 24x24 button): same glyph box, same
+  // glyph weight and same vertical centre. A larger icon read as a bigger, brighter tile.
+  channel_cutout_button_->setIconSize(QSize(16, 16));
   channel_cutout_button_->setFixedSize(24, 24);
   register_document_widget(channel_cutout_button_);
   register_retranslation([this] {
